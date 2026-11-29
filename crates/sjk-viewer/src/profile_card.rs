@@ -521,6 +521,7 @@ mod tests {
         Profile {
             tag_cards: Vec::new(),
             gif_tags: None,
+            passkeys: None,
             credits: 0,
             cards: Vec::new(),
             keys: Vec::new(),

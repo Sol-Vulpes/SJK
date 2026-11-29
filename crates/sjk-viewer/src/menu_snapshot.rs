@@ -1563,6 +1563,7 @@ fn identity_page(shots: &Snapshot, art: ArtSet) {
         me: Some(Profile {
             tag_cards: Vec::new(),
             gif_tags: None,
+            passkeys: None,
             credits: 0,
             cards: Vec::new(),
             keys: Vec::new(),
@@ -1932,6 +1933,7 @@ fn player_card_profile(shots: &mut Snapshot) {
     let profile = sjk_identity::Profile {
         tag_cards: Vec::new(),
         gif_tags: None,
+        passkeys: None,
         credits: 0,
         cards: Vec::new(),
         keys: Vec::new(),
@@ -3702,6 +3704,7 @@ fn medals_snapshot() {
         me: Some(Profile {
             tag_cards: Vec::new(),
             gif_tags: None,
+            passkeys: None,
             credits: 0,
             cards: Vec::new(),
             keys: Vec::new(),

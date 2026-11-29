@@ -5621,6 +5621,7 @@ mod tests {
         Profile {
             tag_cards: Vec::new(),
             gif_tags: None,
+            passkeys: None,
             key_id: "0123456789abcdef".to_owned(),
             key: String::new(),
             name: name.to_owned(),

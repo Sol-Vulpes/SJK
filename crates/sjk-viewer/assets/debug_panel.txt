@@ -10948,3 +10948,12 @@ change: The hub's odds change ships with the release (hub branch no-raygun).
 test: Open boxes: no Ray Gun rolls by; the drops panel lists no Ray Gun once the hub is updated.
 test: Monitor: a hit player still falls as a ragdoll and gets up as before.
 test: First person: your weapon and saber show as before (no prop gun in the hand).
+
+[key-backup]
+area: Menus & settings
+title: A lost identity.key comes back from a copy outside the game folder
+change: Every key used is copied to %APPDATA%\SJK\key-backup; a missing one is put back.
+change: Identity page: the second key line asks for a passkey once the hub says none.
+test: Start once, close, move GameData\SJK\identity.key away, start: same name/medals.
+test: The log says identity.key was missing; put back from ...key-backup\<id>.key.
+test: A damaged identity.key (edit it) is still reported and not replaced.

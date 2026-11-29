@@ -19,6 +19,7 @@ pub mod emoji;
 pub mod feed;
 pub mod history;
 pub mod hub;
+pub mod key_backup;
 pub mod key_login;
 mod keys;
 pub mod logs;

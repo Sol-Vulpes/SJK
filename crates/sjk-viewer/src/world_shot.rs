@@ -1414,6 +1414,7 @@ mod tests {
         let me = sjk_identity::Profile {
             tag_cards: Vec::new(),
             gif_tags: None,
+            passkeys: None,
             credits: 0,
             cards: Vec::new(),
             keys: Vec::new(),
@@ -1643,6 +1644,7 @@ like this one.",
         let profile = |key: &str, name: &str| sjk_identity::Profile {
             tag_cards: Vec::new(),
             gif_tags: None,
+            passkeys: None,
             credits: 0,
             cards: Vec::new(),
             keys: Vec::new(),

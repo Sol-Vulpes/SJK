@@ -258,10 +258,7 @@ fn view(inputs: &Inputs<'_>, revealed: bool) -> View {
     };
     let key = format!("Key id: {HIDDEN}");
     // Two lines: the path can be long.
-    let backup = [
-        format!("Key file: {key_file}"),
-        "Back it up: losing it loses this identity.".to_owned(),
-    ];
+    let backup = [format!("Key file: {key_file}"), recovery_line(snapshot)];
     let mut view = match &snapshot.status {
         Status::Disabled => plain("Identity is off", &["The settings were just changed."]),
         Status::NoHub => View {
@@ -328,6 +325,17 @@ fn plain_name(name: &str) -> String {
         }
     }
     out
+}
+
+/// What gets this identity back if `identity.key` is lost: the copy outside the game
+/// folder always, and on a new PC a passkey on the player's SJK page, which the line
+/// asks for once the hub says it has none (hubs before passkeys say nothing).
+fn recovery_line(snapshot: &Snapshot) -> String {
+    match snapshot.me.as_ref().and_then(|me| me.passkeys) {
+        Some(0) => "For a new PC: add a passkey on your SJK page (identity site).".to_owned(),
+        Some(_) => "A passkey on your SJK page gets this identity back on a new PC.".to_owned(),
+        None => "A copy is kept outside the game folder; back it up for a new PC.".to_owned(),
+    }
 }
 
 fn online(snapshot: &Snapshot, key: String, backup: [String; 2]) -> View {
@@ -741,6 +749,7 @@ mod tests {
         Profile {
             tag_cards: Vec::new(),
             gif_tags: None,
+            passkeys: None,
             credits: 0,
             cards: Vec::new(),
             keys: Vec::new(),
