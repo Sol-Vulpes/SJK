@@ -27,6 +27,8 @@ pub(crate) use task::{JoinPoll, JoinTask, JoinedSession};
 impl crate::GpuState {
     /// End a failed live session and retain its reason on the connection screen.
     pub(crate) fn session_disconnected(&mut self, reason: String) {
+        // A server's string reference ("@@@WAS_KICKED") in the player's words.
+        let reason = self.localization.translate(&reason);
         // What the server saw of our commands before it dropped us (`server_view`):
         // the evidence a time-nudge kick leaves on our side.
         if let Some(line) = self.server_view.drop_report(std::time::Instant::now()) {
@@ -185,6 +187,8 @@ impl crate::GpuState {
     }
 
     fn connection_error(&mut self, error: String) {
+        // "connection rejected: @@@SERVER_IS_FULL" in the player's words.
+        let error = self.localization.translate(&error);
         log::progress(format_args!("Connection failed: {error}"));
         if let Some(console) = &mut self.console {
             console.push_log(format!("^1Connection failed: {error}"));
@@ -235,6 +239,15 @@ impl crate::GpuState {
     pub(crate) fn poll_client_shell(&mut self) {
         self.poll_resident_connection();
         self.rejoin_on_new_password();
+        // A full server's failure screen trying again by itself.
+        if let Some(address) = self
+            .client_menu
+            .as_mut()
+            .and_then(|menu| menu.due_rejoin(Instant::now()))
+        {
+            log::progress(format_args!("keep trying: joining {address} again"));
+            self.begin_address_join(address);
+        }
         if let Some(menu) = &mut self.client_menu {
             if let Some(console) = &mut self.console {
                 menu.configure_browser(console);

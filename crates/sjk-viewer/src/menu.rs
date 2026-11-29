@@ -16,6 +16,7 @@ mod destination;
 pub(crate) mod emblem;
 pub(crate) mod first_setup;
 mod hosting;
+pub(crate) mod join_failure;
 pub(crate) mod levelshot;
 pub(crate) mod main_view;
 mod map_picker;
@@ -183,6 +184,8 @@ pub(crate) struct ClientMenu {
     /// The classic browser's SERVER INFO pop-up is open.
     classic_info: bool,
     password_target: Option<String>,
+    /// A failed join of a full server being tried again by itself.
+    keep_trying: Option<join_failure::KeepTrying>,
     password: String,
     address_editing: bool,
     /// What the address prompt is for ([`controller::AddressPurpose`]).
@@ -286,6 +289,7 @@ impl ClientMenu {
             field_was_open: false,
             classic_info: false,
             password_target: None,
+            keep_trying: None,
             destination_map: None,
             first_setup_offered: false,
             first_setup_resume: None,
@@ -1227,18 +1231,11 @@ impl ClientMenu {
                 self.create_game_result(result)
             }
             ClientPhase::Connecting(_) if key == KeyCode::Escape => self.cancel_join(),
-            ClientPhase::ConnectionError
-                if matches!(
-                    key,
-                    KeyCode::Escape | KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space
-                ) =>
-            {
-                self.state.open_browser();
-                MenuAction::None
-            }
-            ClientPhase::Connecting(_) | ClientPhase::ConnectionError | ClientPhase::InGame => {
-                MenuAction::None
-            }
+            ClientPhase::ConnectionError => match join_failure::Choice::of_key(key) {
+                Some(choice) => self.failure_choice(choice),
+                None => MenuAction::None,
+            },
+            ClientPhase::Connecting(_) | ClientPhase::InGame => MenuAction::None,
         }
     }
 
@@ -1369,6 +1366,7 @@ impl ClientMenu {
 
     pub(crate) fn join_failed(&mut self, error: impl Into<String>) {
         self.state.connection_failed(error);
+        self.keep_trying_after_failure(std::time::Instant::now());
     }
 
     pub(crate) fn return_to_main_menu(&mut self) {

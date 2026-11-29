@@ -2364,7 +2364,7 @@ like this one.",
                 bool,
                 Option<&'static str>,
             );
-            let states: [State; 4] = [
+            let states: [State; 6] = [
                 (
                     "duel6-loading-joining",
                     Stage::Challenging,
@@ -2387,7 +2387,7 @@ like this one.",
                     true,
                     None,
                     false,
-                    Some("server is full"),
+                    Some("connection rejected: Server is full."),
                 ),
                 (
                     "duel6-loading-failed-early",
@@ -2395,7 +2395,23 @@ like this one.",
                     false,
                     None,
                     false,
-                    Some("no answer from the server after 5 seconds"),
+                    Some("timed out waiting for challenge response"),
+                ),
+                (
+                    "duel6-loading-failed-password",
+                    Stage::Challenging,
+                    false,
+                    None,
+                    false,
+                    Some("connection rejected: Invalid password"),
+                ),
+                (
+                    "duel6-loading-failed-kicked",
+                    Stage::Loading,
+                    true,
+                    Some(WorldStage::Ready),
+                    true,
+                    Some("was kicked: spamming the chat"),
                 ),
             ];
             for (name, stage, map, world, joined, error) in states {
@@ -2415,6 +2431,21 @@ like this one.",
                 }
                 println!("{}", shoot(&mut gpu, 4, name).display());
             }
+            // A full server the screen keeps trying.
+            if let Some(menu) = gpu.client_menu.as_mut() {
+                menu.loading_for_shot(
+                    Stage::Loading,
+                    true,
+                    None,
+                    false,
+                    Some("connection rejected: @@@SERVER_IS_FULL"),
+                );
+                let _ = menu.failure_choice(menu::join_failure::Choice::KeepTrying);
+            }
+            println!(
+                "{}",
+                shoot(&mut gpu, 4, "duel6-loading-keep-trying").display()
+            );
             // A server's change of map, its world (not the menu's) behind:
             // the UI's ground instead, until the new map is named.
             gpu.is_menu_world = false;

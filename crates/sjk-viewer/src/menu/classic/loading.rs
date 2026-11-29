@@ -14,6 +14,7 @@ use super::layout::{CANVAS, Placement};
 use super::view::art;
 use crate::log::TimelinePhase;
 use crate::menu::art::{ArtPiece, ArtSet};
+use crate::menu::join_failure::{Failure, Offers};
 use crate::menu::levelshot::Preview;
 use crate::menu_widgets::MenuCanvas;
 use crate::ui_renderer::LEVELSHOT_TEXTURE;
@@ -544,6 +545,7 @@ fn cover(viewport: [f32; 2]) -> Rect {
 
 /// Build the connect or loading screen into `canvas`. The whole screen is
 /// the cancel target (token 0), as the notice it replaces was.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build(
     canvas: &mut MenuCanvas,
     viewport: [f32; 2],
@@ -551,6 +553,8 @@ pub(crate) fn build(
     art_set: ArtSet,
     levelshot: Preview,
     error: Option<&str>,
+    offers: Offers,
+    retry: Option<u64>,
 ) {
     let place = Placement::new(viewport);
     canvas.begin_transparent(viewport);
@@ -574,8 +578,7 @@ pub(crate) fn build(
     }
     if let Some(error) = error {
         connect_lines(canvas, &place, loading);
-        line(canvas, &place, error, 258.0, 15.0);
-        line(canvas, &place, "Press Escape to return.", 306.0, 13.0);
+        error_lines(canvas, &place, error, offers, retry);
     } else if information {
         information_lines(canvas, &place, loading);
         load_bar(canvas, &place, loading.ticks, art_set);
@@ -584,6 +587,65 @@ pub(crate) fn build(
     }
     canvas.hit_region(0, Rect::new(0.0, 0.0, viewport[0], viewport[1]));
     canvas.finish(0);
+}
+
+/// A failed join: what went wrong in words, the server's own line, then the
+/// keys that go on from here (`join_failure`); `retry` is the seconds to the
+/// next try while the screen keeps trying.
+fn error_lines(
+    canvas: &mut MenuCanvas,
+    place: &Placement,
+    error: &str,
+    offers: Offers,
+    retry: Option<u64>,
+) {
+    let failure = Failure::of(error);
+    let mut y = 258.0;
+    if !failure.title.is_empty() {
+        line(canvas, place, failure.title, y, 16.0);
+        y += 24.0;
+    }
+    line(canvas, place, failure.advice, y, 13.0);
+    y += 20.0;
+    if failure.shows_detail() {
+        line(
+            canvas,
+            place,
+            &format!("Server: {}", failure.detail),
+            y,
+            12.0,
+        );
+        y += 20.0;
+    }
+    if let Some(seconds) = retry {
+        line(
+            canvas,
+            place,
+            &format!("Trying again in {seconds} s..."),
+            y,
+            13.0,
+        );
+        y += 20.0;
+    }
+    let mut keys = String::from("Escape: back");
+    if offers.password {
+        keys.push_str("    Enter: password");
+    }
+    if offers.reconnect {
+        keys.push_str(if offers.password {
+            "    R: reconnect"
+        } else {
+            "    Enter: reconnect"
+        });
+    }
+    if offers.keep_trying {
+        keys.push_str(if retry.is_some() {
+            "    K: stop trying"
+        } else {
+            "    K: keep trying"
+        });
+    }
+    line(canvas, place, &keys, y + 12.0, 13.0);
 }
 
 /// `UI_DrawConnectScreen` before the gamestate: rows at 130 + 48 and + 80.

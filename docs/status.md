@@ -1,3 +1,17 @@
+## Failed joins say why, and offer Reconnect (29/11/2026)
+
+Branch `personal/loading-errors`, based on `main` `380cdd846` (Sol: "improve loading
+screen, detect errors and display them better, especially like server full. Also add
+a reconnect button when we get disconnected"). A failed join or a lost connection is
+worded by a table (`menu/join_failure.rs` `REASONS`: full, password, banned, kicked,
+too soon, protocol, ping, no answer, timed out, closed, download, address): a title,
+advice and the server's own line, with Reconnect, Keep trying (every 8 s, for a full
+server and the like) and Enter password buttons on the SJK UI's loading screen and
+their keys on the classic one ([sjk-ui.md](sjk-ui.md#loading)). Servers' `@@@` string
+references in reject and drop reasons are now translated (`@@@SERVER_IS_FULL` showed
+as it came before). Verified: fmt, clippy, the workspace build and tests, and the
+world shot `duel6_sjk_loading`; not tried against a real full server in game.
+
 ## A lost identity key comes back (29/11/2026)
 
 - `identity.key` is copied to the user's data folder (`%APPDATA%\SJK\key-backup` on

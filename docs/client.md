@@ -750,8 +750,12 @@ registration steps. Colour codes in the host name are dropped. The destination
 world is adopted only once it is built from the session's own gamestate with the
 session in hand, and the player never walks a
 preview world: the screen stays until the map is live. Escape or a click
-cancels, as before. A failed join shows the connect screen with the reason; a
-retail-style error page (`error.menu`) is not drawn yet. The loading screen is
+cancels, as before. A failed join shows the connect screen with the reason worded
+as the SJK UI's ([sjk-ui.md](sjk-ui.md#loading), `menu/join_failure.rs`): its
+title, the advice, the server's own line, then the keys ("Escape: back    Enter:
+reconnect    K: keep trying"); Enter reconnects, P opens the password prompt and K
+keeps trying where the reason offers them, a click returns. A retail-style error page
+(`error.menu`) is not drawn yet. The loading screen is
 in [loading.rs](../crates/sjk-viewer/src/menu/classic/loading.rs).
 
 The profile pages are in
