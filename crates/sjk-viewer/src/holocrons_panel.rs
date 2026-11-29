@@ -32,7 +32,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 #[path = "holocrons_panel_ask_all.rs"]
 mod ask_all;
 #[path = "holocrons_panel_batch.rs"]
-mod batch;
+pub(crate) mod batch;
 #[path = "holocrons_panel_loot.rs"]
 mod loot;
 #[path = "holocrons_panel_opening.rs"]
@@ -1821,10 +1821,15 @@ mod tests {
                 panel.ceremony,
                 Some(opening::Ceremony::Batch { .. })
             ));
-            for quarter in 0..120 {
+            // Every round, the flights and the finds settled (a grand prize lengthens its
+            // round), every quarter second; the busiest frame is printed.
+            let mut peak = 0;
+            for quarter in 0..160 {
                 panel.build_at(viewport, start + Duration::from_millis(quarter * 250));
                 assert!(!panel.overflowed(), "batch at {quarter} in {viewport:?}");
+                peak = peak.max(panel.ui.draw_list().len());
             }
+            println!("batch of twenty in {viewport:?}: at most {peak} draw commands");
             // Twenty Holo cards, the most shapes a light tile takes (its credits, its card
             // tucked in its corner, the rainbow across it).
             let holo: Vec<opening::Prize> = (0..20)

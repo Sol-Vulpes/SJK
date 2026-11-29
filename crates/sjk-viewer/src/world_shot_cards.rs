@@ -25,6 +25,7 @@ use super::*;
 use crate::cards::binder::{Filter, Show};
 use crate::cards::{FINISHES, RARITIES};
 use crate::console::holocrons_panel::Data;
+use crate::console::holocrons_panel::batch;
 use crate::console::holocrons_panel::opening::{Prize, Shown};
 use crate::profile_hub::Tab;
 
@@ -925,14 +926,21 @@ fn duel6_sjk_crate_open() {
             keep(&mut gpu, 40, name);
         }
         // Twelve at once (the batch's clock runs from its start).
+        let batch = &twelve();
         for (elapsed, name) in [
+            (0.6, "batch-gems"),
             (1.2, "batch-unseal"),
-            (1.7 + 1.4, "batch-running"),
-            (1.7 + 4.3, "batch-stopping"),
-            (1.7 + 5.5, "batch-rest"),
-            (1.7 + 5.9 * 2.0 + 5.5, "batch-last-round"),
-            (1.7 + 5.9 * 3.0 + 0.4, "batch-found-coming"),
-            (1.7 + 5.9 * 3.0 + 3.0, "batch-found"),
+            (batch::round_at(batch, 0, -3.0), "batch-running"),
+            (batch::round_at(batch, 0, -1.3), "batch-crawl"),
+            (batch::round_at(batch, 0, 0.1), "batch-pop"),
+            (batch::round_at(batch, 0, 0.4), "batch-rest"),
+            (batch::round_at(batch, 0, 0.8), "batch-flying"),
+            (batch::round_at(batch, 1, -0.6), "batch-grand-crawl"),
+            (batch::round_at(batch, 1, 0.15), "batch-grand-pop"),
+            (batch::round_at(batch, 2, 0.4), "batch-last-round"),
+            (batch::found_at(batch, 0.35, false), "batch-found-flying"),
+            (batch::found_at(batch, 1.0, false), "batch-found-coming"),
+            (batch::found_at(batch, 0.5, true), "batch-found"),
         ] {
             if let Some(console) = gpu.console.as_mut() {
                 console.preview_opening(Some(twelve()), elapsed, 3.1);
@@ -959,8 +967,12 @@ fn duel6_sjk_crate_open_windows() {
             let mut moments = Vec::new();
             for (prizes, elapsed, name) in [
                 (vec![Prize::Card(shown(2, 2, 1, 96))], 1.1 - 7.7, "unseal"),
-                (twelve(), 1.7 + 5.5, "batch-rest"),
-                (twelve(), 1.7 + 5.9 * 3.0 + 3.0, "batch-found"),
+                (twelve(), batch::round_at(&twelve(), 0, 0.4), "batch-rest"),
+                (
+                    twelve(),
+                    batch::found_at(&twelve(), 0.5, true),
+                    "batch-found",
+                ),
             ] {
                 if let Some(console) = gpu.console.as_mut() {
                     console.preview_opening(Some(prizes), elapsed, 3.1);
@@ -1063,7 +1075,8 @@ fn duel6_sjk_blade_card() {
                     Prize::Card(shown(2, 0, 0, 90)),
                 ];
                 if let Some(console) = gpu.console.as_mut() {
-                    console.preview_opening(Some(five), 1.7 + 5.9 + 3.0, 3.1);
+                    let at = batch::found_at(&five, 0.5, true);
+                    console.preview_opening(Some(five), at, 3.1);
                 }
                 let path = shoot(&mut gpu, 40, "duel6-blade-card-batch");
                 println!("{}", path.display());

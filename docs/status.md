@@ -1,3 +1,22 @@
+## Opening many holocrons: a livelier batch (29/11/2026)
+
+Branch `personal/holocron-batch-anim`, based on `main` `380cdd846` (Sol: "make the
+opening of holocrons animation better, especially the multiple loots one"). Open all's
+batch ([cards.md](cards.md#in-the-client), `holocrons_panel_batch.rs`) is reworked: the
+holocrons' gems are drawn into the finest one as it cracks open; each round's strips come
+up, pull back and run, each stop pops (swell, white flash, a ring of the prize's colour);
+a grand prize's strip crawls on alone while the others dim, then lands in a burst with the
+fanfare; at each rest the prizes fly up into a tray of every holocron opened that counts
+the credits and shards so far; last, the finds fly out of the tray to their places, the
+finest first, a grand one on its own beat, with the totals counting up and "Best find" on
+the finest grand one. Tab skips straight to the finds. The round's length now follows its
+strips (a short last round ends sooner, a grand prize adds a second); twenty take about
+27 seconds to the finds (25.3 before). The single opening is unchanged.
+
+Verified: fmt, clippy, the workspace build and tests; new tests pin the rounds' lengths,
+the grand hold, Enter's and Tab's skips, the tray's order and fit. Not seen in game; the
+world shots (`duel6_sjk_crate_open`) were updated to the new moments.
+
 ## A lost identity key comes back (29/11/2026)
 
 - `identity.key` is copied to the user's data folder (`%APPDATA%\SJK\key-backup` on
