@@ -5,7 +5,8 @@
   ([identity.md](identity.md#the-key-file)). Every key used is kept there by key id.
 - The Identity page asks for a passkey on the player's SJK page once the hub reports
   none (`Profile::passkeys`); the hub side (passkey sign-in on the players' site, then
-  `identity link`) is on the hub's `site-passkeys` branch, not deployed.
+  `identity link`) is live since 29/11/2026: the players' site is
+  https://sjk-auth.dfox.app, where `/passkey` signs in without a game.
 
 ## Entity numbers past 1023: `jofents` (27/11/2026)
 
