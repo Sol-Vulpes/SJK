@@ -5938,7 +5938,7 @@ are in [identity.md](identity.md).
   this PC only ([hub-chat.md](hub-chat.md#blocking-a-player)). `cl_sjkChat 0` (Settings > Network > SJK
   chat) hides it and stops the reading. `sjkemote <id>` sends an emote the SJK players
   on the server see (`sjkemote` alone lists the installed ones; none ship yet).
-- Back up `identity.key`: losing it loses the identity.
+- `identity.key` is also copied to `%APPDATA%\SJK\key-backup` (Windows) and put back if the game folder loses it; for a new PC, back it up or add a passkey on your SJK page.
 
 ### Player card
 

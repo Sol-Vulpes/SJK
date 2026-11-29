@@ -95,7 +95,7 @@ pub(crate) fn key_lines(
                 "Key id hidden (it is never shown in the game); copying it failed.".to_owned()
             },
             format!(
-                "The private key is in {}. Back it up: losing it loses this identity, and nobody else may have it.",
+                "The private key is in {}. Keep it private: whoever has it is you. A copy is kept outside the game folder; for a new PC, back it up or add a passkey on your SJK page.",
                 file.display()
             ),
         ],
@@ -261,6 +261,7 @@ mod tests {
             me: Some(Profile {
                 tag_cards: Vec::new(),
                 gif_tags: None,
+                passkeys: None,
                 credits: 0,
                 cards: Vec::new(),
                 keys: Vec::new(),
@@ -476,6 +477,7 @@ mod tests {
             Profile {
                 tag_cards: Vec::new(),
                 gif_tags: None,
+                passkeys: None,
                 credits: 0,
                 cards: Vec::new(),
                 keys: Vec::new(),

@@ -9,7 +9,7 @@
 //! nothing. The key file is created the first time the feature is on.
 
 use sjk_client::{LegacyClientInfo, decode_legacy};
-use sjk_identity::{HttpHub, Hub, Identity, Location, Service, Settings, Snapshot};
+use sjk_identity::{HttpHub, Hub, Location, Service, Settings, Snapshot};
 use sjk_protocol::GameState;
 use std::net::SocketAddr;
 use std::path::Path;
@@ -277,13 +277,27 @@ pub(crate) fn apply(
         if !settings.enabled || runtime.key_error.is_some() {
             return;
         }
-        match Identity::load_or_create(&config_directory.join(KEY_FILE)) {
-            Ok(identity) => {
+        let backup = sjk_identity::key_backup::default_folder();
+        match sjk_identity::key_backup::load_or_create(
+            &config_directory.join(KEY_FILE),
+            backup.as_deref(),
+        ) {
+            Ok(loaded) => {
+                let identity = loaded.identity;
                 crate::log::progress(format_args!(
                     "identity: key {} ({})",
                     identity.key_id(),
                     KEY_FILE
                 ));
+                if let sjk_identity::key_backup::Origin::Restored(copy) = &loaded.origin {
+                    crate::log::progress(format_args!(
+                        "identity: {KEY_FILE} was missing; put back from {}",
+                        copy.display()
+                    ));
+                }
+                if let Some(error) = loaded.backup_error {
+                    crate::log::progress(format_args!("identity: {error}"));
+                }
                 let service = Service::start_with_threads(
                     identity,
                     Box::new(make_hub),

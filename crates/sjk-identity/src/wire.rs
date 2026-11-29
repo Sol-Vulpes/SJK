@@ -196,6 +196,11 @@ pub struct Profile {
     /// GIF tags, which refuse a `gif:` tag in a look: a client offers none then.
     #[serde(default)]
     pub gif_tags: Option<Vec<GifTag>>,
+    /// How many passkeys the person added on their SJK page (`PROTOCOL.md`, "Passkeys"),
+    /// which get the account back on a new PC; only in the person's own profile. `None`
+    /// from hubs before passkeys and in other players' profiles.
+    #[serde(default)]
+    pub passkeys: Option<u32>,
 }
 
 /// A GIF tag the person made (`PROTOCOL.md`, "GIF tags"): a GIPHY GIF's id, stuck in a

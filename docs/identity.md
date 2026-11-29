@@ -1640,10 +1640,25 @@ leaves the game.
 `identity.key` holds the private key as two lines (`SJK-IDENTITY-1` and the base64url
 seed). It is created once and never overwritten; a damaged file is reported and
 left alone, and the feature stays off until it is restored, because replacing it
-would silently end that identity. The player must back it up: it cannot be
-recovered, and copying it to another PC makes that PC the same identity. On Unix it
-is created readable by its owner only; on Windows it relies on the folder's default
-permissions.
+would silently end that identity. Copying it to another PC makes that PC the same
+identity. On Unix it is created readable by its owner only; on Windows it relies on
+the folder's default permissions.
+
+Since 29/11/2026 a second copy is kept outside the game folder
+([key_backup.rs](../crates/sjk-identity/src/key_backup.rs)): in
+`%APPDATA%\SJK\key-backup` on Windows, `~/Library/Application Support/SJK/key-backup`
+on macOS, `$XDG_DATA_HOME/SJK/key-backup` (`~/.local/share`) elsewhere. Every key the
+PC uses gets a file there named after its key id, never overwritten or removed, and
+`current` names the one used last. When `identity.key` is missing (the game
+reinstalled, its folder wiped), that key is put back instead of a new one being made,
+and the log says so (`identity: identity.key was missing; put back from ...`). A
+damaged `identity.key` is never replaced by the copy. Starting afresh on purpose now
+means removing the copy too. A new PC or a reinstalled system has no copy: a passkey
+on the player's SJK page gets the account back there
+([Your SJK page](#your-sjk-page)). The Identity page's second key line says which
+applies: a nudge to add a passkey once the hub reports none (`Profile::passkeys`,
+own profile only, `None` from older hubs), a reassurance once there is one, else that
+the copy is kept.
 
 ## Admin key login
 

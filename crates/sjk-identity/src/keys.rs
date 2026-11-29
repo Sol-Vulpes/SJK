@@ -128,7 +128,7 @@ impl Identity {
 
     /// Write the key to a file that must not exist yet, readable by its owner only
     /// where the system has such permissions.
-    fn create_file(&self, path: &Path) -> Result<(), KeyError> {
+    pub(crate) fn create_file(&self, path: &Path) -> Result<(), KeyError> {
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder)?;
         }
