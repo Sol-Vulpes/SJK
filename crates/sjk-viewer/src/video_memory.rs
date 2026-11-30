@@ -16,6 +16,10 @@
 //! a 60 FPS menu cap (`com_maxfpsMenu 60`), each only from its default. A card in the
 //! menus then says what changed and offers to keep it or go back
 //! (`small_card_notice.rs`).
+//!
+//! Since 30/11/2026 a card under 6.5 GiB also gets texture compression once
+//! ([`COMPRESSION_CVAR`], [`compress_for`]), only from its default: the 6 GB cards keep
+//! full texture detail, and big custom maps (Expedition) overflowed them uncompressed.
 
 use crate::console::ViewerConsole;
 use std::sync::OnceLock;
@@ -25,6 +29,9 @@ pub(crate) const CVAR: &str = "r_videoMemoryChecked";
 /// The video memory (MiB) the lighter graphics were last considered for; 0 never. Its
 /// own setting, so profiles [`CVAR`] already chose for are considered once too.
 pub(crate) const PRESET_CVAR: &str = "r_smallCardPreset";
+/// The video memory (MiB) texture compression was last considered for; 0 never. Its own
+/// setting, so profiles [`CVAR`] already chose for are considered once too.
+pub(crate) const COMPRESSION_CVAR: &str = "r_videoMemoryCompression";
 /// The menus' frame cap the lighter graphics set.
 const MENU_FPS: &str = "60";
 const MIB: u64 = 1 << 20;
@@ -92,7 +99,22 @@ pub(crate) fn register(cvars: &mut sjk_shell::CvarRegistry) -> Result<(), sjk_sh
         sjk_shell::CvarFlags::ARCHIVE,
         "The graphics card's video memory (MiB) SJK last considered lighter graphics for \
          (Vanilla graphics, stock blades for others, a menu cap); 0 to consider them again",
+    ))?;
+    cvars.register(sjk_shell::CvarDefinition::new(
+        COMPRESSION_CVAR,
+        0_i64,
+        sjk_shell::CvarFlags::ARCHIVE,
+        "The graphics card's video memory (MiB) SJK last considered texture compression for;          0 to consider it again",
     ))
+}
+
+/// Whether a card with `dedicated` bytes of its own starts with texture compression on:
+/// under 6.5 GiB, so 6 GB cards too, which keep full texture detail. Big custom maps
+/// overflow them uncompressed: Expedition's 415 textures (many 1024² TGAs) take 652 MiB
+/// as RGBA8, about 1.2 GiB with the rest of the Vanilla Plus world, ~2 GiB on Solar
+/// High (`low_end_vram_audit`, 30/11/2026); BC1/BC3 keep an eighth to a quarter of that.
+pub(crate) fn compress_for(dedicated: u64) -> bool {
+    matches!(dedicated / MIB, 1..6656)
 }
 
 /// The texture detail a card with `dedicated` bytes of its own starts on: `None` when it
@@ -123,7 +145,10 @@ pub(crate) fn at_start(console: &mut ViewerConsole) {
         let summary = format!("{} MiB video memory{budget}", memory.dedicated / MIB);
         crate::log::progress(format_args!("graphics card: {}, {summary}", memory.name));
         let _ = SUMMARY.set(summary);
-        for line in apply(console, memory.dedicated) {
+        for line in apply(console, memory.dedicated)
+            .into_iter()
+            .chain(compress(console, memory.dedicated))
+        {
             crate::log::progress(format_args!("{line}"));
             console.push_log_quiet(&line);
         }
@@ -166,6 +191,25 @@ fn apply(console: &mut ViewerConsole, dedicated: u64) -> Vec<String> {
         lines.push("The menus use pictures to save video memory (Settings, Menu pictures).".into());
     }
     lines
+}
+
+/// Turn texture compression on for a card of `dedicated` bytes [`compress_for`] picks,
+/// once a card and only from its default: the line saying so.
+fn compress(console: &mut ViewerConsole, dedicated: u64) -> Option<String> {
+    let mib = (dedicated / MIB) as i64;
+    if mib == 0 || console.integer_cvar(COMPRESSION_CVAR) == Some(mib) {
+        return None;
+    }
+    console.set_cvar(COMPRESSION_CVAR, &mib.to_string());
+    let cvar = crate::world_materials::filtering::mips::compress::CVAR;
+    (compress_for(dedicated)
+        && console.integer_cvar(cvar).unwrap_or(0) == 0
+        && console.set_cvar(cvar, "1"))
+    .then(|| {
+        format!(
+            "Your graphics card has {mib} MiB of video memory: Texture compression turned on              (Settings, Graphics, Image)."
+        )
+    })
 }
 
 /// Give a card of `dedicated` bytes under 3.5 GiB lighter graphics, once a card: Vanilla
@@ -250,6 +294,28 @@ mod tests {
         assert_eq!(picmip_for(4 * GIB), Some(1));
         assert_eq!(picmip_for(6 * GIB), None);
         assert_eq!(picmip_for(0), None, "a driver that does not say");
+    }
+
+    #[test]
+    fn cards_up_to_6_gb_start_compressed() {
+        assert!(compress_for(512 * MIB), "an integrated GPU");
+        assert!(compress_for(4 * GIB));
+        assert!(compress_for(6 * GIB));
+        assert!(!compress_for(8 * GIB));
+        assert!(!compress_for(0), "a driver that does not say");
+    }
+
+    #[test]
+    fn compression_is_chosen_once_a_card_and_keeps_what_the_player_set() {
+        let (_directory, mut console) = fresh();
+        let cvar = crate::world_materials::filtering::mips::compress::CVAR;
+        assert!(compress(&mut console, 6 * GIB).is_some());
+        assert_eq!(console.integer_cvar(cvar), Some(1));
+        console.set_cvar(cvar, "0");
+        assert!(compress(&mut console, 6 * GIB).is_none(), "once a card");
+        assert_eq!(console.integer_cvar(cvar), Some(0));
+        assert!(compress(&mut console, 12 * GIB).is_none(), "a big card");
+        assert_eq!(console.integer_cvar(cvar), Some(0));
     }
 
     #[test]

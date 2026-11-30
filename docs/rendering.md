@@ -322,9 +322,21 @@ one block between surfaces whose light is alike (often one black in style 0), an
 written there lit unstyled surfaces sharing it too. A style whose block does not line up
 is left out (64 surface styles on `t3_bounty`, 3 on `t3_stamp`), and the load log says
 how many ([lightmap_styles.rs](../crates/sjk-viewer/src/lightmap_styles.rs)). The map
-loads with every style white; in a game the world composes a block again whenever a
-colour it uses changes and uploads its rectangle
-([world_light_styles.rs](../crates/sjk-viewer/src/world_light_styles.rs)).
+loads with every style white; in a game the world composes the blocks again whenever a
+colour they use changes, on the GPU
+([world_light_styles.rs](../crates/sjk-viewer/src/world_light_styles.rs)): each styled
+page has a source array uploaded once at load (layer 0 the blocks' own light, layers 1-3
+their slots' style light, RGBA8 laid out as the page), the style colours are a 256-byte
+uniform written when one changes, and a pass at the start of the frame's encoder
+(`encode_light_styles`, before anything samples the pages) draws one quad per block
+through an `Rgba8Unorm` view of the sRGB page, so the sum stays in bytes:
+`(texel × colour + 127) / 255` per style, clamped, as `StyledBlock::compose`.
+`the_gpu_sum_matches_the_processors` checks every texel of a map against the processor's
+sum (Expedition: 685,415 texels, identical). Until 30/11/2026 the blocks were composed on
+the processor and uploaded whole at each change: Expedition's torches flicker every 50 ms
+and its 1250 styled surfaces cost the render thread 3 ms each time on Sol's PC (the
+frame's p99 4.5 ms against 0.7 on ffa3), a stutter every few frames on a slow processor;
+now its p99 is 1.5 ms (`live_map_cost`, Vanilla Plus).
 
 Checked 02/11/2026 over every map of the retail paks and the JoF content: the file's
 pages unchanged, no unstyled surface moved, and off-screen world shots of JoF Shuttle's
@@ -580,7 +592,7 @@ run is handed back to it in the next, so a pipeline built once does not start fr
 - **Loading and invalidation.** It is loaded once at start with `fallback`: wgpu checks the
   header it wrote (header version and ABI, backend, vendor and device, the driver's pipeline
   cache UUID, the body's length) and starts an empty cache when anything differs, so a driver
-  update, another card or another wgpu version simply begins again; a file over 64 MiB is not
+  update, another card or another wgpu version simply begins again; a file over 256 MiB is not
   read. Log: `pipeline cache: loaded N bytes from ... (M bytes kept by the driver)` (M far below
   N means the driver dropped it), or `created empty (... is new)`. Deleting the file is always
   safe.
@@ -588,7 +600,9 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   made with the cache, and the client saves it again at a clean exit; each save writes a
   temporary file and renames it over the old one, and skips data identical to the last save
   (log: `pipeline cache: saved N bytes to ...`). The file only grows (wgpu cannot trim a cache);
-  data over 64 MiB is not saved.
+  data over 256 MiB is not saved and the file is removed, so the next start begins a new one
+  rather than keeping a frozen one (the cap was 64 MiB until 30/11/2026, which long-played
+  profiles passed at ~71 MiB and then never saved again).
 - **Which pipelines use it.** The blade pipelines (the shared ones in `saber_gpu::Runtime::new`,
   every signature's main, view, half-size volume and solid pipelines and its menu one), the
   world and model stage pipelines (`world_material_gpu::create_pipeline_for_vertex`: the keys
@@ -1044,7 +1058,11 @@ process's RAM in Task Manager.
   RGBA, 32 MiB since they are R8, below), the UI icon atlas (56 MiB) and the world's
   shadow, GI and froxel targets (about 200 MiB) a picture menu does not draw.
 - Texture compression (`r_textureCompression`, 0 by default, Settings > Graphics > Image;
-  [texture_compression.rs](../crates/sjk-viewer/src/texture_compression.rs), 25/10/2026)
+  [texture_compression.rs](../crates/sjk-viewer/src/texture_compression.rs), 25/10/2026;
+  since 30/11/2026 turned on once for a card under 6.5 GiB, integrated GPUs included,
+  where it is still at its default: `video_memory::compress_for`, `r_videoMemoryCompression`
+  keeps the card it chose for. Expedition's 415 textures take 652 MiB as RGBA8, its world
+  1153 MiB at Vanilla Plus and 594 compressed; a 6 GB card keeps full texture detail)
   keeps the textures of the world and model materials block-compressed: BC1 (half a byte
   a texel, an eighth of RGBA8) for an array whose texels are all opaque, BC3 (a byte, a
   quarter) for one with a translucent texel, in the sRGB forms that decode as

@@ -1,3 +1,32 @@
+## Expedition lag on weaker PCs (30/11/2026)
+
+Branch `personal/expedition-perf`, based on `main` `380cdd846`. Players on lower-end PCs
+lagged on JoF's Expedition, not on EJK. Measured off screen in live local games
+(`live_map_cost`, new: any map, `SJK_SHOT_PRESET`, GPU sections, host phases and the
+slowest frames' phases) and with `low_end_vram_audit`:
+
+- **Light styles stuttered.** Expedition's torches flicker every 50 ms and light 1250
+  surfaces (685,415 composed texels); each change was composed on the processor and
+  uploaded whole, 3 ms of the render thread 20 times a second on Sol's PC (p99 frame
+  4.5 ms against 0.7 on ffa3). Now composed on the GPU by a small pass at the start of
+  the frame, byte for byte the same (checked over every styled texel of Expedition):
+  p99 1.5 ms ([rendering.md](rendering.md#light-styles)). EJK adds style stages on the
+  GPU too.
+- **Video memory.** Expedition is the heaviest map measured: 1153 MiB at Vanilla Plus
+  (ffa3 776), 652 of them its textures as RGBA8; ~2 GiB at Solar High. A card under 6.5
+  GiB now gets texture compression once, from its default (594 MiB on Expedition): the
+  6 GB cards kept full detail and no compression before
+  ([rendering.md](rendering.md#gpu-memory)).
+- **Pipeline cache never saved.** Sol's file passed the 64 MiB limit (~71 MiB) and was
+  then never written again, so every map's new pipelines compiled again each run. The
+  limit is 256 MiB, and data over it removes the file so the next start begins a new one
+  ([rendering.md](rendering.md#pipeline-cache-on-disk)).
+
+Not changed: floor mirrors are already off at Low, Medium and the Vanilla presets; on
+Sol's card the drawing itself is light (Vanilla 0.2 ms, Vanilla Plus 0.8 ms of GPU).
+Verified: fmt, clippy, the viewer's and sjk-bsp's tests; the off-screen timings above.
+Not run in the client nor on a weak PC.
+
 ## A lost identity key comes back (29/11/2026)
 
 - `identity.key` is copied to the user's data folder (`%APPDATA%\SJK\key-backup` on

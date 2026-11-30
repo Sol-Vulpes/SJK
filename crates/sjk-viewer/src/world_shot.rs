@@ -288,6 +288,9 @@ mod notes;
 #[path = "world_shot_dynamic_light_cost.rs"]
 mod dynamic_light_cost;
 #[cfg(test)]
+#[path = "world_shot_live_map_cost.rs"]
+mod live_map_cost;
+#[cfg(test)]
 #[path = "world_shot_movers.rs"]
 mod movers;
 

@@ -156,7 +156,8 @@ fn dynamic_light_shadow_cost() {
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
 fn frame_section_cost() {
     on_big_stack(|| {
-        let Some((mut gpu, _profile)) = open(MAP, size(), None, &[]) else {
+        let map = std::env::var("SJK_SHOT_MAP").unwrap_or_else(|_| MAP.to_owned());
+        let Some((mut gpu, _profile)) = open(&map, size(), None, &[]) else {
             return;
         };
         let _ = frame(&mut gpu, WARM_UP);

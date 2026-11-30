@@ -98,6 +98,17 @@ impl StyledBlock {
         sum.into_iter().map(|value| value.min(255) as u8).collect()
     }
 
+    /// The surface's own light, border included: RGB rows of `size[0]` texels.
+    pub fn base(&self) -> &[u8] {
+        &self.base
+    }
+
+    /// Each style lighting the block (at most three, a surface's further lightmap
+    /// slots) and its light, laid out as [`Self::base`].
+    pub fn styles(&self) -> &[(u8, Box<[u8]>)] {
+        &self.styles
+    }
+
     /// Whether `style` lights this block.
     pub fn uses(&self, style: usize) -> bool {
         self.styles

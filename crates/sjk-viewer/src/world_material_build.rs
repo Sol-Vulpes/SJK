@@ -403,7 +403,7 @@ fn build(
         })
         .collect();
     result.0.remaps.map = super::map_remaps::MapRemaps::load(bsp, vfs, shaders);
-    result.0.light_styles = super::light_styles::Live::new(bsp, &lightmaps);
+    result.0.light_styles = super::light_styles::Live::new(device, queue, bsp, &lightmaps);
     result.0.lamps = lamps;
     result.0.lamp_fixtures = lamp_fixtures;
     result.0.lamp_edits = lamp_edits.clone();

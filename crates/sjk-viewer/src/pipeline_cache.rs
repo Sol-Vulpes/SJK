@@ -18,8 +18,10 @@ use std::time::{Duration, Instant};
 
 /// The folder beside `config.cfg` the cache files go in.
 pub(crate) const FOLDER: &str = "cache";
-/// A cache file larger than this is neither read nor written (a few MiB is usual).
-pub(crate) const MAX_BYTES: usize = 64 << 20;
+/// A cache file larger than this is neither read nor written. A long-played profile reached
+/// 71 MiB by 30/11/2026, over the 64 MiB first chosen, and was then never saved again: every
+/// map's new pipelines compiled again each run (Expedition lagged on weaker PCs).
+pub(crate) const MAX_BYTES: usize = 256 << 20;
 /// How long after the last new pipeline the cache is saved: a map load or a round of blade
 /// builds makes many in a row, saved once.
 const SETTLE: Duration = Duration::from_secs(10);
@@ -157,9 +159,18 @@ impl Disk {
         self.touched.store(0, Ordering::Release);
         let data = self.cache.get_data()?;
         if data.len() > MAX_BYTES {
+            // The cache only grows: rather than keep a file frozen at what it held when it
+            // reached the limit, drop it so the next start fills a fresh one with what is
+            // played now.
+            let removed = std::fs::remove_file(&self.path).is_ok();
             return Some(format!(
-                "pipeline cache: not saved, {} bytes is over {MAX_BYTES}",
-                data.len()
+                "pipeline cache: not saved, {} bytes is over {MAX_BYTES}{}",
+                data.len(),
+                if removed {
+                    "; file removed, the next start begins a new one"
+                } else {
+                    ""
+                }
             ));
         }
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
