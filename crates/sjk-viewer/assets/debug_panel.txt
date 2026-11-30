@@ -10992,3 +10992,40 @@ change: No buffer space, a reset or a brief network drop loses that packet, as s
 change: The session log says "network: N packet(s) could not be sent" at most every 10 s.
 test: Play on a server a few minutes: nothing changes, no "could not be sent" line.
 note: The error itself was not reproduced; the fix is pinned by unit tests.
+
+[chat-gifs-giphy-webp]
+area: Console & chat
+title: GIPHY GIFs play GIPHY's WebP file, as giphy.com shows them (hub #349)
+change: Chat GIFs, the picker and GIF tags fetch 200.webp (200w_d.webp for tiles) before the GIF.
+change: GIPHY's own GIF file could keep smears of earlier frames that its site does not show.
+test: Post a GIPHY link in SJK chat: it plays as on giphy.com, page, docks and in-play box.
+test: The GIF picker's tiles and favourites still fill and play.
+test: Log: no "GIF source" errors; a GIF GIPHY has no WebP of still plays (its GIF).
+note: Ask the #349 reporter for the GIF's link and compare it with giphy.com.
+
+[gif-tags-chat-gifs-off]
+area: Menus & settings
+title: GIF tags show with chat GIFs off (Kushina's lost GIF tag)
+change: A GIF tag's file was refused while cl_sjkChatGifs was 0: no tile, "the tag is lost".
+change: Now the GIF tags switch (cg_toyGifTags) alone decides, for the Tags tab and walls.
+test: cl_sjkChatGifs 0, cg_toyGifTags 1, Collection > Tags: your GIF tags play in their tiles.
+test: The blank tag's Paste link shows the pasted GIF with chat GIFs off.
+test: cg_toyGifTags 0: GIF tags stay dark; chat GIFs still follow cl_sjkChatGifs alone.
+
+[model-sync-deleted-by-hand]
+area: Menus & settings
+title: Model sync: a model deleted by hand downloads again, and a Delete button
+change: A download whose zzz_sjk-model-<name>.pk3 is gone reads as not downloaded (Hormorn).
+change: The Model sync page's Delete (twice) removes a model sync download; deletemodel <name>.
+test: Download a model, quit, delete its zzz_sjk-model pk3, start: Download is offered, works.
+test: Delete on a downloaded row asks; the second press deletes the pk3 and the row says so.
+test: Delete is not offered for a model you installed yourself; its pk3 is never touched.
+test: deletemodel <name> yes deletes at once; deletemodel on a model not downloaded refuses.
+
+[model-sync-hub-busy]
+area: Menus & settings
+title: Model sync says the hub is busy instead of "list of hosts is unreadable" (hub #345)
+change: A refusal (429 rate limited, 5xx while it restarts) was read as the hosts' list.
+change: The Sith cloud the hub named is kept 5 minutes, and used when the hub cannot answer.
+test: Open the Model sync page, Refresh a few times quickly: the list comes, no "unreadable".
+test: getmodel <name> works right after opening the page (no extra wait on the hub).

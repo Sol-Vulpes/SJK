@@ -3307,6 +3307,7 @@ dependencies = [
  "clipboard-win",
  "fontdue",
  "getrandom 0.3.4",
+ "gif",
  "glam",
  "half",
  "image",

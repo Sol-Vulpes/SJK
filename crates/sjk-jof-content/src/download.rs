@@ -73,6 +73,7 @@ pub fn sources(
             .call()
             .map_err(|error| error.to_string())
             .and_then(|mut response| {
+                refused(response.status().as_u16())?;
                 response
                     .body_mut()
                     .with_config()
@@ -106,6 +107,24 @@ pub fn sources(
         Err(error) => Err(FetchError::Failed(format!(
             "cannot ask the SJK hub where it is: {error}"
         ))),
+    }
+}
+
+/// Why the hub's answer of `status` is no list of hosts, in words; `Ok` for a success.
+/// An agent made with `http_status_as_error(false)` (model sync's) hands every answer
+/// over: until 30/11/2026 a refusal's body (the hub's `rate_limited` when a PC asks more
+/// than 30 times a minute, a proxy's error page while the hub restarts) was read as the
+/// list and said "the SJK hub's list of hosts is unreadable" (hub report #345).
+fn refused(status: u16) -> Result<(), String> {
+    match status {
+        200..=299 => Ok(()),
+        429 => Err(
+            "the SJK hub is busy (too many requests from this PC); try again in a minute".into(),
+        ),
+        500..=599 => Err(format!(
+            "the SJK hub is not answering (HTTP {status}); try again soon"
+        )),
+        _ => Err(format!("the SJK hub answered HTTP {status}")),
     }
 }
 
@@ -327,6 +346,49 @@ pub(crate) mod tests {
         let error = sources(&agent, Some(&directory("", "sith", None)), &[]).unwrap_err();
         assert!(matches!(error, FetchError::Failed(reason) if reason.contains("cl_hubUrl")));
         assert_eq!(sources(&agent, None, fallback).unwrap(), fallback);
+    }
+
+    /// Hub report #345: model sync's agent hands every answer over, and the hub's
+    /// refusal (`rate_limited`, 429) read as the list said it was unreadable.
+    #[test]
+    fn a_refusal_from_the_hub_is_said_as_one() {
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build()
+            .into();
+        for (status, said) in [
+            ("429 Too Many Requests", "busy"),
+            ("502 Bad Gateway", "not answering (HTTP 502)"),
+            ("404 Not Found", "answered HTTP 404"),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let hub = format!("http://{}", listener.local_addr().unwrap());
+            let server = std::thread::spawn(move || {
+                let (stream, _) = listener.accept().unwrap();
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                let body = r#"{"error":"rate_limited"}"#;
+                let mut stream = stream;
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            });
+            let error = sources(&agent, Some(&directory(&hub, "sith", None)), &[]).unwrap_err();
+            let FetchError::Failed(reason) = error else {
+                panic!("not a failure");
+            };
+            assert!(reason.contains(said), "{status}: {reason}");
+            assert!(!reason.contains("unreadable"), "{status}: {reason}");
+            server.join().unwrap();
+        }
+        assert_eq!(refused(200), Ok(()));
+        assert_eq!(refused(204), Ok(()));
     }
 
     /// A one-file HTTP server on 127.0.0.1 for `requests` requests, answering

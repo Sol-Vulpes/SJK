@@ -1251,7 +1251,10 @@ impl crate::GpuState {
                 self.sync_cursor_policy();
             }
             #[cfg(feature = "mod-jof")]
-            crate::model_sync::GET | crate::model_sync::SHARE | crate::model_sync::ROLLBACK => {
+            crate::model_sync::GET
+            | crate::model_sync::SHARE
+            | crate::model_sync::ROLLBACK
+            | crate::model_sync::DELETE => {
                 let Some(console) = self.console.as_ref() else {
                     return Ok(Vec::new());
                 };

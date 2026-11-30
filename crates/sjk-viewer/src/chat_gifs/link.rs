@@ -60,15 +60,48 @@ impl GifId {
 }
 
 /// Which of a GIF's files is fetched.
+///
+/// The WebP files come first (30/11/2026, hub report #349): they are what giphy.com
+/// shows a browser. GIPHY makes its GIF files apart, optimised frame by frame, and one
+/// can carry smears from earlier frames ("bleeding") that its WebP files and its site do
+/// not show, so a GIF fixed on GIPHY still looked broken in SJK. SJK composes a GIF's
+/// frames as browsers do (`decode.rs`'s tests, and the same pixels as Pillow on GIPHY's
+/// files); the difference was in the file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Rendition {
-    /// `200.gif`: 200 pixels high, as GIPHY makes for every GIF.
+    /// `200.webp`: 200 pixels high, as GIPHY makes for every GIF, as giphy.com shows it.
+    SmallWebp,
+    /// `200.gif`: the same as a GIF, when GIPHY has no WebP of it.
     Small,
-    /// `giphy.gif`, the original, fetched only when the small one is not there.
+    /// `giphy.gif`, the original, fetched only when the small ones are not there.
     Original,
-    /// `200w_d.gif`: 200 pixels wide at a lower frame rate, the GIF picker's tiles
-    /// (a third of `200.gif`'s bytes, typically).
+    /// `200w_d.webp`: 200 pixels wide at a lower frame rate, the GIF picker's and the
+    /// Tags tab's tiles (a third of `200.webp`'s bytes, typically).
+    PreviewWebp,
+    /// `200w_d.gif`: the same as a GIF.
     Preview,
+}
+
+impl Rendition {
+    /// The file's name on [`MEDIA_HOST`].
+    pub(crate) fn file(self) -> &'static str {
+        match self {
+            Self::SmallWebp => "200.webp",
+            Self::Small => "200.gif",
+            Self::Original => "giphy.gif",
+            Self::PreviewWebp => "200w_d.webp",
+            Self::Preview => "200w_d.gif",
+        }
+    }
+
+    /// Every rendition, for [`fetchable`].
+    const ALL: [Self; 5] = [
+        Self::SmallWebp,
+        Self::Small,
+        Self::Original,
+        Self::PreviewWebp,
+        Self::Preview,
+    ];
 }
 
 /// The one address fetched for `id`'s `rendition`, on [`MEDIA_HOST`].
@@ -76,12 +109,11 @@ pub(crate) fn media_url(id: &GifId, rendition: Rendition) -> String {
     if id.is_url() {
         return id.as_str().to_owned();
     }
-    let file = match rendition {
-        Rendition::Small => "200.gif",
-        Rendition::Original => "giphy.gif",
-        Rendition::Preview => "200w_d.gif",
-    };
-    format!("https://{MEDIA_HOST}/media/{}/{file}", id.as_str())
+    format!(
+        "https://{MEDIA_HOST}/media/{}/{}",
+        id.as_str(),
+        rendition.file()
+    )
 }
 
 /// Whether `url` is one [`media_url`] makes: `https://` on [`MEDIA_HOST`], a checked id
@@ -96,7 +128,10 @@ pub(crate) fn fetchable(url: &str) -> bool {
     };
     match path.split_once('/') {
         Some((id, file)) => {
-            GifId::new(id).is_some() && matches!(file, "200.gif" | "giphy.gif" | "200w_d.gif")
+            GifId::new(id).is_some()
+                && Rendition::ALL
+                    .iter()
+                    .any(|rendition| rendition.file() == file)
         }
         None => false,
     }
@@ -400,8 +435,19 @@ mod tests {
             format!("https://media.giphy.com/media/{ID}/200w_d.gif")
         );
         assert!(fetchable(&small) && fetchable(&original) && fetchable(&preview));
+        let webp = media_url(&found, Rendition::SmallWebp);
+        let preview_webp = media_url(&found, Rendition::PreviewWebp);
+        assert_eq!(webp, format!("https://media.giphy.com/media/{ID}/200.webp"));
+        assert_eq!(
+            preview_webp,
+            format!("https://media.giphy.com/media/{ID}/200w_d.webp")
+        );
+        assert!(fetchable(&webp) && fetchable(&preview_webp));
+        assert!(!fetchable(&format!(
+            "https://media.giphy.com/media/{ID}/giphy.webp"
+        )));
         assert_eq!(page_url(&found), format!("https://giphy.com/gifs/{ID}"));
-        // Whatever was pasted, only those three are ever fetched.
+        // Whatever was pasted, only those five are ever fetched.
         let pasted = "https://media2.giphy.com/media/v1.Y2lk/3o7TKSjRrfIPjeiVyM/giphy.gif?x=1";
         assert_eq!(media_url(&parse(pasted).unwrap(), Rendition::Small), small);
         for url in [

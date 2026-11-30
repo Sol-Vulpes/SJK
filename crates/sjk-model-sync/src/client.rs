@@ -303,12 +303,19 @@ pub struct Record {
 }
 
 impl Record {
-    /// The record in `game_data`; empty when there is none or it is unreadable.
+    /// The record in `game_data`; empty when there is none or it is unreadable. A model
+    /// whose file is no longer there (the player deleted it by hand) is left out, so it
+    /// reads as not downloaded and can be fetched again; the next save forgets it.
+    /// Until 30/11/2026 the record alone said what was downloaded (Hormorn's report).
     pub fn load(game_data: &Path) -> Self {
-        std::fs::read(game_data.join(RECORD))
+        let mut record: Self = std::fs::read(game_data.join(RECORD))
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        record
+            .models
+            .retain(|_, fetched| game_data.join(&fetched.file).is_file());
+        record
     }
 
     fn save(&self, game_data: &Path) -> std::io::Result<()> {
@@ -348,6 +355,29 @@ impl Record {
         );
         self.save(game_data)?;
         Ok(path)
+    }
+
+    /// Delete the model `name` that model sync fetched: its file, only when it is the
+    /// one model sync names it ([`file_name`]), and its line of the record. Answers what
+    /// was recorded, `None` (and nothing touched) for a model it did not fetch. A file
+    /// already gone is no error.
+    pub fn remove(&mut self, game_data: &Path, name: &str) -> std::io::Result<Option<Fetched>> {
+        let Some(fetched) = self.models.get(name) else {
+            return Ok(None);
+        };
+        if fetched.file.file_name() != Some(std::ffi::OsStr::new(&file_name(name))) {
+            return Err(std::io::Error::other(
+                "the record names a file model sync does not write",
+            ));
+        }
+        match std::fs::remove_file(game_data.join(&fetched.file)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        let removed = self.models.remove(name);
+        self.save(game_data)?;
+        Ok(removed)
     }
 
     /// Whether `entry` is newer than what was fetched of `name` (or it changed).
@@ -463,5 +493,85 @@ mod tests {
             .unwrap();
         assert!(!path.exists());
         assert!(assets.join("zzz_sjk-model-solfox.pk3").exists());
+    }
+
+    fn entry(md5: &str) -> Entry {
+        Entry {
+            version: 1,
+            size: 3,
+            md5: md5.repeat(16),
+            content_md5: String::new(),
+            at: 0,
+        }
+    }
+
+    /// Hormorn's report (30/11/2026): a model whose file the player deleted by hand
+    /// stayed "downloaded" and could not be fetched again.
+    #[test]
+    fn a_model_deleted_by_hand_is_no_longer_downloaded() {
+        let game_data = tempfile::tempdir().unwrap();
+        let base = game_data.path().join("base");
+        let (solfox, kyle) = (entry("ab"), entry("cd"));
+        let mut record = Record::load(game_data.path());
+        let path = record
+            .install(game_data.path(), &base, "solfox", &solfox, b"pk3")
+            .unwrap();
+        record
+            .install(game_data.path(), &base, "kyle", &kyle, b"pk3")
+            .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let record = Record::load(game_data.path());
+        assert!(!record.models.contains_key("solfox"));
+        assert!(record.wants("solfox", &solfox), "it can be fetched again");
+        assert!(!record.wants("kyle", &kyle), "the other one is still there");
+        // A folder of that name is no file either.
+        std::fs::create_dir(&path).unwrap();
+        assert!(!Record::load(game_data.path()).models.contains_key("solfox"));
+    }
+
+    #[test]
+    fn remove_deletes_only_what_model_sync_fetched() {
+        let game_data = tempfile::tempdir().unwrap();
+        let base = game_data.path().join("base");
+        let mut record = Record::load(game_data.path());
+        let path = record
+            .install(game_data.path(), &base, "solfox", &entry("ab"), b"pk3")
+            .unwrap();
+        let theirs = base.join("solfox.pk3");
+        std::fs::write(&theirs, b"the player's own").unwrap();
+        // A model it did not fetch: nothing happens.
+        assert_eq!(record.remove(game_data.path(), "kyle").unwrap(), None);
+        let removed = record.remove(game_data.path(), "solfox").unwrap();
+        assert_eq!(removed.map(|fetched| fetched.version), Some(1));
+        assert!(!path.exists());
+        assert!(theirs.exists(), "a file it did not write stays");
+        assert!(Record::load(game_data.path()).models.is_empty());
+        // A record naming another file (edited by hand) deletes nothing.
+        let mut record = Record::default();
+        record.models.insert(
+            "solfox".into(),
+            Fetched {
+                version: 1,
+                md5: String::new(),
+                file: Path::new("base").join("solfox.pk3"),
+            },
+        );
+        assert!(record.remove(game_data.path(), "solfox").is_err());
+        assert!(theirs.exists());
+        // A file already gone is no error.
+        let mut record = Record::load(game_data.path());
+        record
+            .install(game_data.path(), &base, "solfox", &entry("ab"), b"pk3")
+            .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        record.models.insert(
+            "solfox".into(),
+            Fetched {
+                version: 1,
+                md5: String::new(),
+                file: Path::new("base").join("zzz_sjk-model-solfox.pk3"),
+            },
+        );
+        assert!(record.remove(game_data.path(), "solfox").unwrap().is_some());
     }
 }

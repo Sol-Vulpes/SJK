@@ -376,19 +376,31 @@ is never fetched, in the chat box, the docks and the SJK chat page
   `birthday` is not an id). A message shows at most one GIF, its first link's; that link
   reads `GIF` in the line, and other links stay text.
 - **What is fetched for GIPHY** ([fetch.rs](../crates/sjk-viewer/src/chat_gifs/fetch.rs)): never
-  the pasted address. SJK rebuilds `https://media.giphy.com/media/<id>/200.gif` (the
-  rendition 200 pixels high GIPHY makes for every GIF; a typical one is 0.2 to 0.6 MB)
-  and checks it again before the request; only when GIPHY answers 404 for it,
-  `https://media.giphy.com/media/<id>/giphy.gif`, the original. For an id it does not
+  the pasted address. SJK rebuilds `https://media.giphy.com/media/<id>/200.webp` (the
+  rendition 200 pixels high GIPHY makes for every GIF, as WebP, what giphy.com shows a
+  browser; about half the bytes of its GIF twin) and checks it again before the request;
+  when GIPHY answers 404 for it, `200.gif`, the same as a GIF; only when that is missing
+  too, `https://media.giphy.com/media/<id>/giphy.gif`, the original. The WebP comes first
+  since 30/11/2026 (hub report #349): GIPHY optimises its GIF files frame by frame on its
+  own, and one can keep smears of earlier frames ("bleeding") that its WebP files and its
+  site do not show, so a GIF that looked right on giphy.com looked broken in SJK. SJK's
+  own composing was not at fault: it follows the browsers' rules for every disposal
+  method (`decode.rs`'s tests) and gives the same pixels as Pillow on GIPHY's files. The
+  `Accept` header names the file's type. For an id it does not
   know, GIPHY answers the original with 200 and a "not found" picture of its own, marked
   with an `x-retry-not-found-metric` header (seen 10/10/2026), which SJK takes as a 404.
   HTTPS only, no redirect followed, 10 seconds for the whole request, at most 8 MiB read
-  (more is refused), `Accept: image/gif`, the user agent `SJK/<version>`. No cookie, no
-  key, nothing about the player is sent.
+  (more is refused), the user agent `SJK/<version>`. No cookie, no key, nothing about
+  the player is sent. A GIF tag's file (the Tags tab, walls) is fetched while GIF tags are
+  on (`cg_toyGifTags`), whatever the chat's switch says: until 30/11/2026 the request
+  still checked the chat's switch, so with chat GIFs off no GIF tag ever showed and its
+  card said GIPHY had lost it.
 - **Decoding** ([decode.rs](../crates/sjk-viewer/src/chat_gifs/decode.rs)), on the
   `sjk-chat-gifs` worker thread, never on the frame thread, with the `image` crate's GIF
   decoder (its `gif` feature): a canvas over 2048 pixels a side is refused; each frame is
-  composed as the file says and scaled to fit 480 pixels a side; an animation over 240
+  composed as the file says (each disposal method, offset frames and the transparent
+  index as browsers apply them, checked against a reference composer over hand-made GIFs)
+  and scaled to fit 480 pixels a side; an animation over 240
   frames or 32 MiB of RGBA keeps its first frame only, still. Delays under 20 ms are
   shown as 100 ms, as browsers do.
 - **The cache** ([chat_gifs.rs](../crates/sjk-viewer/src/chat_gifs.rs)): decoded GIFs
@@ -552,9 +564,9 @@ new GIPHY key allows 100 requests an hour, too few for every player to share.
   chat: the GIFs of the chat's messages, newest first, each once, at most 60, muted
   senders' left out. Seen in chat and Favourites ask GIPHY's API nothing.
 - **Tiles**: five columns by three rows, each GIF whole and animated in its tile.
-  A tile shows GIPHY's preview file, `200w_d.gif` (200 pixels wide at a lower frame rate,
-  a third of `200.gif`'s bytes, seen 12/10/2026), falling back to `200.gif`, then the
-  original, on a 404, with the same rules as a message's GIF (rebuilt address, 8 MiB,
+  A tile shows GIPHY's preview file, `200w_d.webp` (200 pixels wide at a lower frame
+  rate, a third of `200.gif`'s bytes, seen 12/10/2026), falling back to `200w_d.gif`,
+  then the small files and the original as a message's GIF, each on a 404, with the same rules as a message's GIF (rebuilt address, 8 MiB,
   no redirect). Tiles are cached apart from messages' GIFs, in the same cache: it holds
   48 GIFs and 128 MiB of pixels now, 24 can be drawn at once, and three workers fetch, so
   a page of tiles fills together; a tile scrolled away before its turn is not fetched.

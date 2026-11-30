@@ -1,3 +1,32 @@
+## Chat GIFs, GIF tags and model sync fixes (30/11/2026)
+
+Branch `personal/gifs-modelsync`, based on `main` `d789493b2`, Windows 11.
+
+- **GIF "bleeding" (hub #349).** SJK's composing of GIF frames was checked and is not
+  at fault: hand-made GIFs with each disposal method (unspecified, keep, background,
+  previous, all 16 pairs), offset frames, frames past the canvas and transparent holes
+  give the same pixels as a reference composer written to the browsers' rules
+  (`chat_gifs::decode::tests`), and two GIPHY GIFs (`200.gif`, partial frames) decoded
+  byte for byte as Pillow 12.2 does. The difference is GIPHY's own GIF file, optimised
+  apart from the WebP files its site shows: SJK now asks `200.webp` (`200w_d.webp` for
+  tiles) first, the GIF files after a 404 ([hub-chat.md](hub-chat.md#gifs-from-giphy)).
+  Our WebP decoding of GIPHY's files is within 1 of Pillow's (libwebp) on every channel.
+  Not verified against the reporter's GIF (its link is not in the report).
+- **Kushina's GIF tags without pictures.** A GIF tag's request checked the chat GIFs'
+  switch (`cl_sjkChatGifs`), not the GIF tags' one, so with chat GIFs off a GIF tag never
+  loaded and its card said GIPHY had lost it. The hub keeps GIF tags as it should (made
+  and the blank spent in one transaction, listed in every own profile); that this was
+  her case is inferred, not confirmed.
+- **Model sync after a manual delete (Hormorn).** The record of downloads
+  (`sjk-model-sync.json`) now counts only models whose file is still there, and the
+  Model sync page has Delete for model sync's own downloads (`deletemodel`)
+  ([model-sync.md](model-sync.md#client)). Unit tests; not tried in the client.
+- **"The SJK hub's list of hosts is unreadable" (hub #345, 2026.1125.2).** Still
+  possible on `d789493b2`: model sync's agent passes every HTTP status, and a refusal's
+  body (most likely the hub's 429, 30 requests a minute an address) was read as the list.
+  The live list (`GET /v1/content-sources`, 30/11/2026) parses. A refusal is now said as
+  one and the Sith cloud's address is kept 5 minutes. Unit tests with a local server.
+
 ## Expedition lag on weaker PCs (30/11/2026)
 
 Branch `personal/expedition-perf`, based on `main` `380cdd846`. Players on lower-end PCs

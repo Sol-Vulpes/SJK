@@ -58,6 +58,11 @@ pub(crate) trait Get {
 pub(crate) struct Http {
     agent: ureq::Agent,
     media: ureq::Agent,
+    /// The request is for a GIF tag (`cg_toyGifTags`), not a chat line: the GIF tags'
+    /// switch allows it, whatever the chat's (`cl_sjkChatGifs`) says. Until 30/11/2026
+    /// the chat's switch alone was checked, so with chat GIFs off a GIF tag never showed
+    /// on the Tags tab and its card said GIPHY had lost it (Kushina's report).
+    pub(crate) wall: bool,
 }
 
 impl Http {
@@ -83,8 +88,22 @@ impl Http {
             ureq::unversioned::transport::DefaultConnector::default(),
             PublicResolver,
         );
-        Self { agent, media }
+        Self {
+            agent,
+            media,
+            wall: false,
+        }
     }
+    /// Whether the switch this request answers to is on: the GIF tags' for a GIF tag
+    /// ([`Http::wall`]), the chat's for the rest.
+    fn switched_on(&self) -> bool {
+        if self.wall {
+            super::walls()
+        } else {
+            super::enabled()
+        }
+    }
+
     /// One generic request; policy is checked again immediately before I/O.
     pub(crate) fn media_request(
         &mut self,
@@ -92,7 +111,7 @@ impl Http {
         page: bool,
     ) -> Result<super::discover::Response, Failure> {
         let checked = super::sources::checked_url(url).ok_or(Failure::Refused)?;
-        if !super::enabled() || !super::sources::permits(&checked) {
+        if !self.switched_on() || !super::sources::permits(&checked) {
             return Err(Failure::Refused);
         }
         let video = super::video::available();
@@ -146,13 +165,18 @@ impl Http {
 
 impl Get for Http {
     fn get(&mut self, url: &str) -> Result<(u16, Vec<u8>), Failure> {
-        if !super::enabled() || !super::sources::trusted_host("giphy.com") {
+        if !self.switched_on() || !super::sources::trusted_host("giphy.com") {
             return Err(Failure::Refused);
         }
+        let accept = if url.ends_with(".webp") {
+            "image/webp"
+        } else {
+            "image/gif"
+        };
         let mut response = self
             .agent
             .get(url)
-            .header("Accept", "image/gif")
+            .header("Accept", accept)
             .call()
             .map_err(|error| Failure::Network(error.to_string()))?;
         let status = response.status().as_u16();
@@ -177,13 +201,15 @@ impl Get for Http {
     }
 }
 
-/// The file of `id`'s GIF: the small rendition, or the original when GIPHY has no
-/// small one; for a picker's tile (`preview`), the preview before them.
+/// The file of `id`'s GIF: the small rendition, its WebP before its GIF
+/// ([`Rendition`]), or the original when GIPHY has no small one; for a tile
+/// (`preview`), the preview's before them.
 pub(crate) fn fetch(get: &mut impl Get, id: &GifId, preview: bool) -> Result<Vec<u8>, Failure> {
+    use Rendition::{Original, Preview, PreviewWebp, Small, SmallWebp};
     let renditions: &[Rendition] = if preview {
-        &[Rendition::Preview, Rendition::Small, Rendition::Original]
+        &[PreviewWebp, Preview, SmallWebp, Small, Original]
     } else {
-        &[Rendition::Small, Rendition::Original]
+        &[SmallWebp, Small, Original]
     };
     let mut answer = Err(Failure::Status(404));
     for rendition in renditions {
@@ -245,51 +271,59 @@ mod tests {
     }
 
     #[test]
-    fn the_small_rendition_is_asked_first() {
+    fn the_small_webp_is_asked_first_then_the_small_gif() {
+        let webp = link::media_url(&id(), Rendition::SmallWebp);
         let small = link::media_url(&id(), Rendition::Small);
+        assert!(webp.ends_with("/200.webp"));
+        let mut get = script(vec![(webp.clone(), Ok((200, b"RIFF".to_vec())))]);
+        assert_eq!(fetch(&mut get, &id(), false), Ok(b"RIFF".to_vec()));
+        assert_eq!(get.asked, std::slice::from_ref(&webp));
+        // No WebP: the GIF GIPHY made.
         let mut get = script(vec![(small.clone(), Ok((200, b"GIF89a".to_vec())))]);
         assert_eq!(fetch(&mut get, &id(), false), Ok(b"GIF89a".to_vec()));
-        assert_eq!(get.asked, [small]);
+        assert_eq!(get.asked, [webp, small]);
     }
 
     #[test]
-    fn the_original_only_when_the_small_one_is_missing() {
+    fn the_original_only_when_the_small_ones_are_missing() {
+        let webp = link::media_url(&id(), Rendition::SmallWebp);
         let small = link::media_url(&id(), Rendition::Small);
         let original = link::media_url(&id(), Rendition::Original);
         let mut get = script(vec![(original.clone(), Ok((200, b"GIF87a".to_vec())))]);
         assert_eq!(fetch(&mut get, &id(), false), Ok(b"GIF87a".to_vec()));
-        assert_eq!(get.asked, [small.clone(), original.clone()]);
+        assert_eq!(get.asked, [webp.clone(), small.clone(), original.clone()]);
         // Any other refusal, a redirect included, ends there.
         for status in [301, 302, 403, 500] {
-            let mut get = script(vec![(small.clone(), Ok((status, Vec::new())))]);
+            let mut get = script(vec![(webp.clone(), Ok((status, Vec::new())))]);
             assert_eq!(fetch(&mut get, &id(), false), Err(Failure::Status(status)));
-            assert_eq!(get.asked, std::slice::from_ref(&small));
+            assert_eq!(get.asked, std::slice::from_ref(&webp));
         }
-        let mut get = script(vec![(small.clone(), Err(Failure::TooLarge))]);
+        let mut get = script(vec![(webp.clone(), Err(Failure::TooLarge))]);
         assert_eq!(fetch(&mut get, &id(), false), Err(Failure::TooLarge));
         assert_eq!(get.asked.len(), 1);
-        // Neither there.
+        // None there.
         let mut get = script(Vec::new());
         assert_eq!(fetch(&mut get, &id(), false), Err(Failure::Status(404)));
-        assert_eq!(get.asked, [small, original]);
+        assert_eq!(get.asked, [webp, small, original]);
     }
 
     #[test]
     fn a_tile_asks_the_preview_first() {
+        let preview_webp = link::media_url(&id(), Rendition::PreviewWebp);
         let preview = link::media_url(&id(), Rendition::Preview);
-        let small = link::media_url(&id(), Rendition::Small);
-        let mut get = script(vec![(preview.clone(), Ok((200, b"GIF89a".to_vec())))]);
-        assert_eq!(fetch(&mut get, &id(), true), Ok(b"GIF89a".to_vec()));
-        assert_eq!(get.asked, std::slice::from_ref(&preview));
+        let webp = link::media_url(&id(), Rendition::SmallWebp);
+        let mut get = script(vec![(preview_webp.clone(), Ok((200, b"RIFF".to_vec())))]);
+        assert_eq!(fetch(&mut get, &id(), true), Ok(b"RIFF".to_vec()));
+        assert_eq!(get.asked, std::slice::from_ref(&preview_webp));
         // No preview: the small one, as a message's GIF.
-        let mut get = script(vec![(small.clone(), Ok((200, b"GIF87a".to_vec())))]);
-        assert_eq!(fetch(&mut get, &id(), true), Ok(b"GIF87a".to_vec()));
-        assert_eq!(get.asked, [preview, small]);
+        let mut get = script(vec![(webp.clone(), Ok((200, b"RIFF".to_vec())))]);
+        assert_eq!(fetch(&mut get, &id(), true), Ok(b"RIFF".to_vec()));
+        assert_eq!(get.asked, [preview_webp, preview, webp]);
     }
 
     #[test]
     fn a_body_over_the_cap_is_refused() {
-        let small = link::media_url(&id(), Rendition::Small);
+        let small = link::media_url(&id(), Rendition::SmallWebp);
         let big = vec![0_u8; MAX_BYTES as usize + 1];
         let mut get = script(vec![(small, Ok((200, big)))]);
         assert_eq!(fetch(&mut get, &id(), false), Err(Failure::TooLarge));
