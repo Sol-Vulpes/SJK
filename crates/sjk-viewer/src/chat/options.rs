@@ -29,6 +29,10 @@ pub(crate) const BACKDROP_CVAR: &str = "cg_chatBoxBackdrop";
 /// `cg_chatBoxOutline`: chat text edged in a dark outline instead of its drop shadow
 /// ([`crate::text::CodePalette::DarkOutlined`]); off by default.
 pub(crate) const OUTLINE_CVAR: &str = "cg_chatBoxOutline";
+/// `cg_chatPurpleWhispersOnly`: magenta (`^6`, the colour of a tell) in a player's
+/// public or team message turns into that channel's own colour, so nobody can
+/// dress a public line up as a whisper; on by default (Sol's request, 30/11/2026).
+pub(crate) const PURPLE_CVAR: &str = "cg_chatPurpleWhispersOnly";
 
 /// `cg_centerSize` as drawn: zero, which would hide the text, is 1 as in
 /// EternalJK's `CG_DrawCenterString`.
@@ -70,6 +74,8 @@ pub(super) struct Options {
     pub(super) history: bool,
     /// Incoming body colour-cleaning mode.
     pub(super) clean: i64,
+    /// Magenta kept for whispers ([`PURPLE_CVAR`]).
+    pub(super) purple_whispers_only: bool,
     /// Local display-only message colour.
     pub(super) incoming: Option<sjk_ui::Color>,
     /// Centre-print lifetime in milliseconds.
@@ -130,6 +136,7 @@ impl Options {
             history: integer("cg_chatboxshowhistory", 0) != 0
                 && console.is_some_and(ViewerConsole::is_open),
             clean: integer("cg_cleanchatbox", 0),
+            purple_whispers_only: integer(PURPLE_CVAR, 1) != 0,
             incoming: super::incoming_color::read(console),
             center_time: (scalar(console, "cg_centertime", 3.0).clamp(0.0, 3600.0) * 1000.0) as u64,
             center_size: center_size(scalar(console, "cg_centersize", 1.0)),
@@ -333,6 +340,15 @@ pub(super) fn clean_body(body: &str, mode: i64) -> String {
     } else {
         body.to_owned()
     }
+}
+
+/// A message body's magenta (`^6`) as `colour`: the stock colour of a public
+/// (`2`, green) or team (`5`, cyan) message, for [`PURPLE_CVAR`].
+pub(super) fn unpurple(body: String, colour: char) -> String {
+    if !body.contains("^6") {
+        return body;
+    }
+    body.replace("^6", &format!("^{colour}"))
 }
 
 impl ChatOverlay {

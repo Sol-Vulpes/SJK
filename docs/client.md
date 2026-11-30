@@ -8920,6 +8920,17 @@ shader-state change or a `remapShader` command) or a new map loads. As in
 EternalJK, destination time offsets are kept. See [rendering](rendering.md#server-shader-remaps)
 for scope and remaining limitations. These controls do not edit map geometry.
 
+### Purple only for whispers
+
+`cg_chatPurpleWhispersOnly` (on by default, archived; Settings > Chat > Chat box
+"Purple only in whispers") keeps magenta for real whispers: when a player's public
+or team message arrives, every `^6` in its body becomes the channel's stock colour,
+`^2` green for All and `^5` cyan for Team, so a line like `Fox: [Wolf^7]: ^6psst`
+can't pass for a whisper. Only lines with a known sender that the server did not
+mark as private (`[`) are touched; whispers, encrypted whispers, the server's
+own lines and sender names keep their colours. It applies as a message arrives, so
+history received while it was off stays as it was.
+
 ### Incoming chat colour
 
 `cg_chatColor` forces only the game server's public **All** message bodies.
