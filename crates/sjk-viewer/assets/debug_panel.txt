@@ -10967,3 +10967,13 @@ test: devmap expedition, walk by the torches: they still flicker, no stutter (r_
 test: JoF Shuttle (switchable lights) and t3_bounty still look lit as before.
 test: Log after a few minutes: "pipeline cache: saved N bytes" (not "not saved, over").
 note: Ask a low-end player to try Expedition on this build.
+
+[ffa1-academy-perf]
+area: Rendering & effects
+title: FFA1 academy slowdown (hub #351): not reproduced, needs a capture
+change: No fix yet. Off-screen tests of FFA1 with JoF's academy2 piece in its void are cheap.
+change: New shot bsp_instance_cost; live_map_cost takes SJK_VIEWPOS (stand anywhere, noclip).
+test: On JoF FFA1, walk into the academy with r_drawTimings 2: which row grows there?
+test: Type /viewpos in the academy and note the position (for SJK_VIEWPOS).
+test: Same spot with r_logTimings 1: keep GameData\SJK\logs\timings.log and session.log.
+note: Compare with EJK at the same spot: if EJK slows too, it is the server (academy NPCs).
