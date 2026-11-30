@@ -10967,3 +10967,12 @@ test: devmap expedition, walk by the torches: they still flicker, no stutter (r_
 test: JoF Shuttle (switchable lights) and t3_bounty still look lit as before.
 test: Log after a few minutes: "pipeline cache: saved N bytes" (not "not saved, over").
 note: Ask a low-end player to try Expedition on this build.
+
+[limb-tint]
+area: Rendering & effects
+title: A cut limb keeps the owner's RGB tint (hub #347)
+change: A severed limb is drawn in the limb entity's colour, else in the owner's colour.
+change: It used to ignore both and draw the model's untinted colours.
+test: devmap ffa1 (g_dismember 100), tinted jedi_ model (char_color_*): limbs keep the tint.
+test: Team game: limbs red or blue as the team's, as before.
+test: An untinted model's limb looks as before.

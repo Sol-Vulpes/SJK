@@ -1477,6 +1477,14 @@ Both follow EternalJK's cgame (`cg_ents.c`, `cg_players.c`) and rd-vanilla's ren
   turns the limb off on the owner with the stump's cap on; a cut right arm, right hand
   or waist takes the weapon with it. Both cuts smoke, and a flying limb trails smoke.
   A body left behind keeps the missing limbs; the player is whole again once alive.
+  The limb keeps the owner's skin and is drawn in the limb entity's own `customRGBA`,
+  as `CG_General` does: base `G_Dismember` fills it in team games only (red, blue, or
+  the owner's for a player on neither), so a tinted model (`char_color_*`, a shader with
+  `rgbGen lightingDiffuseEntity`) keeps its tint on the limb. When the server leaves it
+  empty (base outside team games, and a mod may too), where the renderer would
+  multiply by an empty colour, it takes the owner's colour
+  ([dismember.rs](../crates/sjk-viewer/src/dismember.rs) `limb_color`). SJK used to
+  ignore the limb's colour and draw it untinted (hub report #347, 30/11/2026).
   `cg_dismember` defaults to 2 (EternalJK: 0), so a server that enables
   dismemberment shows every cut limb (0 shows none, and a config that saved 0
   keeps it). `g_dismember` (0 to 100) set in the

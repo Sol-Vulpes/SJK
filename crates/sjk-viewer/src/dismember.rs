@@ -9,7 +9,9 @@
 //! (`blaster/smoke_bolton`), and so does a moving limb every 0.4 s. `cg_dismember`
 //! 0 shows none of it, 1 everything but heads and waists. A body copied from the owner
 //! keeps the missing limbs; the player gets them back once alive again
-//! (`CG_ReattachLimb`).
+//! (`CG_ReattachLimb`). The limb is drawn in the limb entity's own `customRGBA`, as
+//! `CG_General` does: base `G_Dismember` fills it in team games only (red, blue or the
+//! owner's); when the server left it empty ([`limb_color`]), in the owner's colour.
 
 use super::*;
 use sjk_model::GlmSurfaceHierarchy;
@@ -304,6 +306,21 @@ pub(crate) struct Limb {
     pub(crate) pivot: [f32; 3],
     trail: Cell<i64>,
     previous_origin: Cell<Option<[f32; 3]>>,
+    /// The colour the limb is drawn in ([`limb_color`]).
+    pub(crate) color: [u8; 4],
+}
+
+/// The colour a limb is drawn in, from the limb entity's `customRGBA` (`limb`) and the
+/// owner's colour when it was cut (`owner`). `CG_General` draws the limb in its own
+/// `customRGBA`, which base `G_Dismember` fills only in team games (red, blue or the
+/// owner's) and JA+ and other mods may leave empty: then a model whose shader reads the
+/// entity colour (`rgbGen lightingDiffuseEntity`, a tinted model) would lose its tint on
+/// the limb (hub report #347), so an empty one takes the owner's colour instead.
+pub(crate) fn limb_color(limb: [u8; 4], owner: Option<[u8; 4]>) -> [u8; 4] {
+    if limb != [0; 4] {
+        return limb;
+    }
+    owner.unwrap_or(limb)
 }
 
 impl Limb {
@@ -376,6 +393,8 @@ struct LimbCut {
     owner_flags: u32,
     /// The owner's torso animation, unless the owner is the local player.
     owner_torso: Option<usize>,
+    /// The limb entity's `customRGBA`.
+    limb_rgba: [u8; 4],
 }
 
 impl GpuState {
@@ -505,6 +524,7 @@ impl GpuState {
             owner,
             owner_flags,
             owner_torso,
+            limb_rgba: state.custom_rgba(),
         })
     }
 
@@ -515,6 +535,7 @@ impl GpuState {
             owner,
             owner_flags: flags,
             owner_torso,
+            limb_rgba,
         } = request;
         let owner_id = EntityId::new(u64::from(owner) + 1);
         let Some(owner_index) = self.actor_meshes.iter().position(|mesh| {
@@ -556,6 +577,7 @@ impl GpuState {
                 .map(|entity| Vec3::from_array(entity.sample(presentation_time).translation))
         };
         let (limb_origin, owner_origin) = (origin_of(limb_id), origin_of(owner_id));
+        let color = limb_color(limb_rgba, world.entity(owner_id).map(|owner| owner.color()));
         let hierarchy = &owner_mesh.preview.mesh.hierarchy;
         let names = cut(
             &owner_mesh.surfaces,
@@ -581,6 +603,7 @@ impl GpuState {
             weapon,
             limb_id,
             animation_state,
+            color,
             &mut uploads,
         )?;
         if moved.is_none() {
@@ -607,7 +630,7 @@ impl GpuState {
     /// owner's model, else a new upload while `uploads` allows (one fewer each). The
     /// limb shows its part alone with its cap on; the owner loses it (with everything
     /// below) and shows the stump's cap, and its weapon too when `weapon`. `bit` is the
-    /// part's in [`Surfaces::lost`] (0 for the trunk). Returns the limb mesh's index,
+    /// part's in [`Surfaces::lost`] (0 for the trunk); the limb is drawn in `color`. Returns the limb mesh's index,
     /// or `None` without a mesh or when the layouts differ (the owner is left as it was).
     #[allow(clippy::too_many_arguments)]
     fn move_limb(
@@ -618,6 +641,7 @@ impl GpuState {
         weapon: bool,
         limb_id: EntityId,
         animation_state: sjk_runtime::AnimationState,
+        color: [u8; 4],
         uploads: &mut usize,
     ) -> Result<Option<usize>, Box<dyn Error>> {
         let owner_mesh = &self.actor_meshes[owner_index];
@@ -661,6 +685,7 @@ impl GpuState {
             pivot: [0.0; 3],
             trail: Cell::new(i64::MIN),
             previous_origin: Cell::new(None),
+            color,
         });
 
         // The owner: limb off with everything below it, the stump's cap on.
@@ -819,6 +844,17 @@ mod tests {
         let defaults = reveal_caps(&mut hierarchy);
         let surfaces = Surfaces::new(&hierarchy, defaults, 0..6);
         assert_eq!(surfaces.variant(&hierarchy, "l_arm"), "l_arma");
+    }
+
+    #[test]
+    fn a_limb_keeps_the_servers_colour_or_else_its_owners() {
+        let tinted = [40, 200, 90, 255];
+        // Copied by the server (base `G_Dismember` in team games, or a mod).
+        assert_eq!(limb_color(tinted, Some([255; 4])), tinted);
+        assert_eq!(limb_color([255, 0, 0, 0], Some(tinted)), [255, 0, 0, 0]);
+        // Left empty: the owner's colour (#347).
+        assert_eq!(limb_color([0; 4], Some(tinted)), tinted);
+        assert_eq!(limb_color([0; 4], None), [0; 4]);
     }
 
     #[test]
