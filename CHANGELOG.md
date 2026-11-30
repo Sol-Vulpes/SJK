@@ -30,8 +30,26 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1130.2 (Beta) | 30/11/2026
 
+Calmer weather, a chat you can size, less memory, and a steadier connection.
+
+> Weather: Rain and wind from `s_weatherSounds` play at the game's own volume, and turning them off stops them at once.
+> Chat: A Chat width slider keeps the chat from covering half the screen, and purple is kept for real whispers.
+> Memory: The game uses far less memory on busy servers.
+> Connection: A brief network hiccup no longer throws you back to the menu.
+> Fullscreen: `r_displayRefresh` picks the refresh rate of exclusive fullscreen, as in EternalJK.
+> Model sync: Delete a downloaded model from its page, and a model removed by hand downloads again.
+
+- Weather sounds (`s_weatherSounds`): rain and wind play at the level of the game's own rainy ambient sound, about half as loud as before, thunder and gusts too; turning it off stops a thunder or gust still sounding. A map's own ambient sounds are not affected (#bugs, rollembones) _(Sol)_
+- Settings > Chat > Chat width (`cg_chatBoxCutOffLength`, 60 to 640 in 640ths of the screen, default 350): how wide the chat runs before a message wraps, in both chat styles; it was only reachable from the console (#ideas, Hormorn) _(Sol)_
+- Chat: purple (`^6`) in a public or team message turns into that channel's own colour, so nobody can dress a line up as a whisper; real whispers, encrypted whispers, server lines and names keep their colours. Off with `cg_chatPurpleWhispersOnly 0` (Settings > Chat > Purple only in whispers) _(Sol)_
+- Less memory: a map's decoded textures are no longer kept for as long as the map is loaded, the player skeleton is read once instead of once per model loading at the same time, and players' bodies share their copies; the session log notes memory use once a minute (hub #348) _(Sol)_
+- Connection: a failed send or read on the game's network socket (no buffer space, a reset, a brief outage) loses that one packet instead of disconnecting you with "os error 10055"; lost packets are counted in the session log (hub #344) _(Sol)_
+- `r_displayRefresh` (EternalJK's name; default 0): exclusive fullscreen takes the monitor's refresh rate nearest that many Hz at `r_resolution`, 0 its highest; `vid_restart` applies it (#ideas, Dante) _(Sol)_
+- Dismemberment: a cut limb keeps its owner's colour on tinted models instead of turning white (hub #347) _(Sol)_
+- Map effects in a sky portal (jofmemorial's beam in the sky) are drawn in the sky again instead of in the hidden skybox room (hub #346) _(Sol)_
+- Far from a map's centre, a surface one unit off a wall no longer risks flickering through it: the world is projected around the camera, as the original renderer does (hub #350, #bugs Hormorn) _(Sol)_
 - Chat GIFs from GIPHY look as they do on giphy.com: SJK now plays GIPHY's WebP file of a GIF, the one its site shows, before its GIF file, which GIPHY makes apart and which could keep smears of earlier frames that its site does not show (hub #349) _(Sol)_
 - Collection > Tags: your GIF tags play again with chat GIFs turned off (`cl_sjkChatGifs` 0); their GIF was refused, so a new GIF tag showed no picture and its card said GIPHY had lost it. The GIF tags switch (`cg_toyGifTags`) alone decides now _(Sol)_
 - Model sync: a model whose file you deleted by hand is no longer marked as downloaded, so it can be downloaded again; the Model sync page has a Delete button for the models it downloaded (`deletemodel`), asked twice _(Sol)_
