@@ -150,13 +150,17 @@ impl Mesh {
         slots.clear();
 
         slots.extend(particles.iter().map(|particle| {
-            if matches!(
-                particle.shape,
-                PrimitiveShape::Billboard
-                    | PrimitiveShape::FrameBillboard
-                    | PrimitiveShape::ScreenFlash
-                    | PrimitiveShape::Spark
-            ) {
+            // A sky-portal effect's cylinders and bolts are not drawn: they belong to the
+            // sky portal's view, which draws billboards only ([`Particle::sky_portal`]).
+            if particle.sky_portal
+                || matches!(
+                    particle.shape,
+                    PrimitiveShape::Billboard
+                        | PrimitiveShape::FrameBillboard
+                        | PrimitiveShape::ScreenFlash
+                        | PrimitiveShape::Spark
+                )
+            {
                 return 0u8;
             }
             let age = now.saturating_duration_since(particle.spawned_at);

@@ -476,6 +476,7 @@ pub(crate) fn frame(gpu: &mut crate::GpuState, now: Instant) {
             length: None,
             streak: None,
             trace_streak: false,
+            sky_portal: false,
             normal: None,
             alpha: crate::effect_envelope::Envelope::from_values(
                 1.0,
@@ -564,6 +565,7 @@ fn mist(
         length: None,
         streak: None,
         trace_streak: false,
+        sky_portal: false,
         normal: None,
         alpha: thinning(MIST_ALPHA),
         use_alpha: true,

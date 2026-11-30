@@ -84,6 +84,7 @@ pub(crate) fn emit(
             length: None,
             streak: None,
             trace_streak: false,
+            sky_portal: false,
             normal: None,
             alpha: envelope(1.0, 1.0),
             use_alpha: false,

@@ -141,6 +141,7 @@ pub(crate) fn push(
         length: None,
         streak: None,
         trace_streak: false,
+        sky_portal: false,
         normal: None,
         alpha: constant(0.7),
         use_alpha: true,

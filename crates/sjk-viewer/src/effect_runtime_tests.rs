@@ -337,3 +337,79 @@ fn a_runner_rolls_its_count_and_plays_one_random_entry() {
     // 1/6 of 600 is 100.
     assert!((60..=140).contains(&runs), "{runs} runs in {plays}");
 }
+
+/// `effects/perso/coffin_beam_portalsky.efx` of JoF's `jofmemorial` (hub report #346): the
+/// sky beam that the map's `fx_runner` in its sky portal room plays (`isPortalEnt`).
+const MEMORIAL_SKY_BEAM: &str = "repeatDelay				300
+
+Line
+{
+	flags				useAlpha
+
+	spawnFlags			org2fromTrace
+
+	life				300
+
+	size
+	{
+		start			3
+		end				2 3
+		parm			6
+		flags			wave
+	}
+
+	shaders
+	[
+		gfx/misc/coffin_beam.jpg
+	]
+}
+";
+
+#[test]
+fn the_memorial_sky_beam_parses_as_one_traced_line() {
+    let definition = sjk_effect::parse_effect(MEMORIAL_SKY_BEAM).expect("parses");
+    assert_eq!(definition.components.len(), 1);
+    let line = &definition.components[0];
+    assert_eq!(line.kind, ComponentKind::Line);
+    assert!(line.spawn_flags.origin2_from_trace);
+    assert!(line.flags.use_alpha);
+    assert_eq!(line.shaders, ["gfx/misc/coffin_beam.jpg"]);
+}
+
+#[test]
+fn a_sky_portal_entity_s_beam_is_drawn_by_the_sky_portal_alone() {
+    let mut vfs = VirtualFileSystem::new();
+    vfs.mount_memory(
+        "test",
+        [("effects/perso/coffin_beam_portalsky.efx", MEMORIAL_SKY_BEAM)],
+    )
+    .expect("mount the effect");
+    let bsp = room(1);
+    let mut scratch = bsp.trace_scratch();
+    let mut particles = Vec::new();
+    // `angles "-90 0 90"`: straight up, from the floor of the room to its ceiling.
+    spawn_effect(
+        &mut particles,
+        &mut crate::effect_aux::Runtime::default(),
+        &mut EffectLibrary::default(),
+        &vfs,
+        "perso/coffin_beam_portalsky",
+        Vec3::new(0.0, 0.0, FLOOR + 8.0),
+        Instant::now(),
+        7,
+        0,
+        &mut None,
+        combat_effects::rotation_from_direction([0.0, 0.0, 1.0]),
+    );
+    assert_eq!(particles.len(), 1);
+    assert!(
+        !particles[0].sky_portal,
+        "an ordinary request stays in the main view"
+    );
+    mark_sky_portal(&mut particles);
+    let particle = &mut particles[0];
+    assert!(particle.sky_portal);
+    crate::effect_geometry::resolve_traced_streak(particle, &bsp, &mut scratch);
+    let (_, end) = line_ends(particle);
+    assert!((end.z - CEILING).abs() < 0.2, "{end}");
+}

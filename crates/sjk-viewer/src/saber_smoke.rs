@@ -267,6 +267,7 @@ fn let_go(smoke: &SmokeSpec, puff: Puff, sink: &mut Sink<'_>) {
         length: None,
         streak: None,
         trace_streak: false,
+        sky_portal: false,
         normal: None,
         alpha: envelope(smoke.opacity, 0.0),
         use_alpha: !additive,

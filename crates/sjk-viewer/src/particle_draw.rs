@@ -150,9 +150,11 @@ impl GpuState {
         pass.set_vertex_buffer(0, self.entity_instance_buffer.slice(..));
         self.particle_pipelines
             .draw(pass, ranges.blended(), depth.is_some());
-        self.effect_geometry
-            .draw(pass, camera, &self.particle_atlas.bind_group);
-        self.saber_gpu.draw(pass, camera);
+        if ranges.world {
+            self.effect_geometry
+                .draw(pass, camera, &self.particle_atlas.bind_group);
+            self.saber_gpu.draw(pass, camera);
+        }
     }
 
     /// Composite the frame's blended effects over `color` in rd-vanilla's 8-bit, per-channel
@@ -178,10 +180,12 @@ impl GpuState {
         let merge = resolve == EffectResolve::Merge;
         // Weather belongs to the main view only and reaches the whole screen.
         let weather = merge && self.weather.visible();
+        let world = ranges.world;
         let present = ranges.blended().any(|range| !range.is_empty())
-            || self.effect_geometry.stats().indices != 0
-            || self.tag_render.has_draws()
-            || self.saber_gpu.has_draws()
+            || world
+                && (self.effect_geometry.stats().indices != 0
+                    || self.tag_render.has_draws()
+                    || self.saber_gpu.has_draws())
             || weather;
         // The main view encodes and merges only the rectangle its effects can reach.
         let region = if weather {
@@ -215,21 +219,25 @@ impl GpuState {
             self.weather
                 .encode_fog(encoder, camera, &depth.sample_bind_group);
         }
-        self.saber_gpu
-            .draw_volumes(encoder, camera, &depth.view, layer.size(), region);
+        if world {
+            self.saber_gpu
+                .draw_volumes(encoder, camera, &depth.view, layer.size(), region);
+        }
         let mut pass = layer.begin_effects(encoder, &depth.view);
         if let Some([x, y, w, h]) = region {
             pass.set_scissor_rect(x, y, w, h);
         }
         // First of all: a blade skin's heat haze replaces the pixels it bends with the
         // scene's, which the layer still holds there only before anything else draws.
-        self.saber_gpu
-            .draw_haze(&self.device, &mut pass, camera, layer.original());
-        // Impact marks lie on the world, so the haze covers them as it covers the wall;
-        // players' tags too, over the marks (`tag_render.rs`).
-        self.effect_geometry
-            .draw_decals(&mut pass, camera, &self.particle_atlas.bind_group);
-        self.tag_render.draw(&mut pass, camera);
+        if world {
+            self.saber_gpu
+                .draw_haze(&self.device, &mut pass, camera, layer.original());
+            // Impact marks lie on the world, so the haze covers them as it covers the wall;
+            // players' tags too, over the marks (`tag_render.rs`).
+            self.effect_geometry
+                .draw_decals(&mut pass, camera, &self.particle_atlas.bind_group);
+            self.tag_render.draw(&mut pass, camera);
+        }
         // Weather before the other effects, though `RB_RenderWorldEffects` runs after
         // every surface. Effects write no depth, so weather drawn after them lay over every
         // blade and puff in front of it: the haze, measured to the wall behind, greyed

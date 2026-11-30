@@ -145,6 +145,7 @@ pub(crate) fn append_frame(gpu: &mut crate::GpuState, now: Instant) {
             length: None,
             streak: None,
             trace_streak: false,
+            sky_portal: false,
             normal: None,
             alpha: constant(item.simple_color[3]),
             use_alpha: true,

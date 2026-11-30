@@ -28,6 +28,10 @@ pub(crate) struct Particle {
     /// ([`crate::effect_shapes::origin2_trace_target`]); the first draw traces it
     /// ([`crate::effect_geometry::resolve_traced_streak`]).
     pub(crate) trace_streak: bool,
+    /// Played by a sky-portal entity (`isPortalEnt`, `FX_PlayEffectID(..., isPortal)`): drawn
+    /// in the sky portal's view only, never in the main view, as `FX_Add(portal)` adds only
+    /// the primitives whose `mPortal` matches the pass (`FxUtil.cpp:190-205`).
+    pub(crate) sky_portal: bool,
     pub(crate) normal: Option<Vec3>,
     pub(crate) alpha: crate::effect_envelope::Envelope,
     pub(crate) use_alpha: bool,
