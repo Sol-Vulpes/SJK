@@ -1982,7 +1982,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::world_materials::filtering::mips::compress::CVAR,
-        "Keeps map and model textures compressed: a quarter or less of their video memory, a little blockier. Turned on by itself once on graphics cards under 6.5 GB.",
+        "Keeps textures compressed: a quarter of the video memory, a little blockier. Turns on by itself once on graphics cards under 6.5 GB.",
     ),
     (
         "r_flares",
