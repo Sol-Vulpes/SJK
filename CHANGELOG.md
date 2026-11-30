@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Chat GIFs from GIPHY look as they do on giphy.com: SJK now plays GIPHY's WebP file of a GIF, the one its site shows, before its GIF file, which GIPHY makes apart and which could keep smears of earlier frames that its site does not show (hub #349) _(Sol)_
+
 ## 2026.1130.1 (Beta) | 30/11/2026
 
 Big maps run smoother on lower-end PCs, and a lost identity key comes back by itself.

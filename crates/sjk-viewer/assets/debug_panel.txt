@@ -10967,3 +10967,13 @@ test: devmap expedition, walk by the torches: they still flicker, no stutter (r_
 test: JoF Shuttle (switchable lights) and t3_bounty still look lit as before.
 test: Log after a few minutes: "pipeline cache: saved N bytes" (not "not saved, over").
 note: Ask a low-end player to try Expedition on this build.
+
+[chat-gifs-giphy-webp]
+area: Console & chat
+title: GIPHY GIFs play GIPHY's WebP file, as giphy.com shows them (hub #349)
+change: Chat GIFs, the picker and GIF tags fetch 200.webp (200w_d.webp for tiles) before the GIF.
+change: GIPHY's own GIF file could keep smears of earlier frames that its site does not show.
+test: Post a GIPHY link in SJK chat: it plays as on giphy.com, page, docks and in-play box.
+test: The GIF picker's tiles and favourites still fill and play.
+test: Log: no "GIF source" errors; a GIF GIPHY has no WebP of still plays (its GIF).
+note: Ask the #349 reporter for the GIF's link and compare it with giphy.com.

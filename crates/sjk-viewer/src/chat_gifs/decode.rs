@@ -445,6 +445,194 @@ mod tests {
         assert!(gif.bytes() <= budget);
     }
 
+    /// One frame of a hand-made GIF: a `size` rectangle at `at` on the canvas, its
+    /// pixels indices into [`PALETTE`], what is done with it after it shows.
+    struct Raw {
+        at: [u16; 2],
+        size: [u16; 2],
+        indices: Vec<u8>,
+        dispose: gif::DisposalMethod,
+        transparent: Option<u8>,
+    }
+
+    /// Black, red, green, blue.
+    const PALETTE: [u8; 12] = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
+
+    /// A GIF file of `frames` on a `canvas`, 50 ms each, written by the `gif` crate.
+    fn raw_gif(canvas: [u16; 2], frames: &[Raw]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        {
+            let mut encoder =
+                gif::Encoder::new(&mut bytes, canvas[0], canvas[1], &PALETTE).expect("encoder");
+            for raw in frames {
+                let frame = gif::Frame {
+                    delay: 5,
+                    dispose: raw.dispose,
+                    transparent: raw.transparent,
+                    left: raw.at[0],
+                    top: raw.at[1],
+                    width: raw.size[0],
+                    height: raw.size[1],
+                    buffer: std::borrow::Cow::Borrowed(&raw.indices),
+                    ..gif::Frame::default()
+                };
+                encoder.write_frame(&frame).expect("frame");
+            }
+        }
+        bytes
+    }
+
+    /// What a browser shows for each of `frames` (the GIF89a specification's rules as
+    /// Chrome and Firefox apply them): the canvas starts transparent; a frame draws its
+    /// rectangle's pixels over it, but for its transparent index; after it shows,
+    /// "keep" (and "unspecified") leaves it, "background" clears its rectangle to
+    /// transparent, "previous" puts back the canvas as it was before it.
+    fn reference(canvas: [u16; 2], frames: &[Raw]) -> Vec<Vec<u8>> {
+        let [width, height] = [usize::from(canvas[0]), usize::from(canvas[1])];
+        let mut screen = vec![0u8; width * height * 4];
+        let mut shown = Vec::new();
+        for raw in frames {
+            let before = screen.clone();
+            let rect = |x: usize, y: usize| {
+                let [left, top] = [usize::from(raw.at[0]), usize::from(raw.at[1])];
+                let [w, h] = [usize::from(raw.size[0]), usize::from(raw.size[1])];
+                (x >= left && x < left + w && y >= top && y < top + h)
+                    .then(|| (y - top) * w + (x - left))
+            };
+            for y in 0..height {
+                for x in 0..width {
+                    let Some(at) = rect(x, y) else { continue };
+                    let index = raw.indices[at];
+                    if Some(index) != raw.transparent {
+                        let pixel = &mut screen[(y * width + x) * 4..][..4];
+                        pixel[..3].copy_from_slice(&PALETTE[usize::from(index) * 3..][..3]);
+                        pixel[3] = 255;
+                    }
+                }
+            }
+            shown.push(screen.clone());
+            match raw.dispose {
+                gif::DisposalMethod::Any | gif::DisposalMethod::Keep => {}
+                gif::DisposalMethod::Background => {
+                    for y in 0..height {
+                        for x in 0..width {
+                            if rect(x, y).is_some() {
+                                screen[(y * width + x) * 4..][..4].fill(0);
+                            }
+                        }
+                    }
+                }
+                gif::DisposalMethod::Previous => screen = before,
+            }
+        }
+        shown
+    }
+
+    /// A full red 6 x 4 frame disposed as `first`; a green 2 x 2 patch at (1, 1) with a
+    /// transparent hole at (2, 1), disposed as `second`; a blue 2 x 1 strip at (3, 2),
+    /// half transparent; a fully transparent pixel at (0, 3). Every frame is checked
+    /// against [`reference`]; the second and the last frames are given back.
+    fn disposal_case(first: gif::DisposalMethod, second: gif::DisposalMethod) -> [Vec<u8>; 2] {
+        use gif::DisposalMethod::Keep;
+        let frames = [
+            Raw {
+                at: [0, 0],
+                size: [6, 4],
+                indices: vec![1; 24],
+                dispose: first,
+                transparent: None,
+            },
+            Raw {
+                at: [1, 1],
+                size: [2, 2],
+                indices: vec![2, 0, 2, 2],
+                dispose: second,
+                transparent: Some(0),
+            },
+            Raw {
+                at: [3, 2],
+                size: [2, 1],
+                indices: vec![3, 0],
+                dispose: Keep,
+                transparent: Some(0),
+            },
+            Raw {
+                at: [0, 3],
+                size: [1, 1],
+                indices: vec![0],
+                dispose: Keep,
+                transparent: Some(0),
+            },
+        ];
+        let gif = decode(&raw_gif([6, 4], &frames)).expect("decoded");
+        let ours: Vec<Vec<u8>> = gif.frames.iter().map(|f| f.rgba.to_vec()).collect();
+        let theirs = reference([6, 4], &frames);
+        assert_eq!(ours.len(), theirs.len());
+        for (index, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
+            assert_eq!(ours, theirs, "frame {index}, {first:?} then {second:?}");
+        }
+        [ours[1].clone(), ours[3].clone()]
+    }
+
+    #[test]
+    fn every_disposal_method_composes_as_browsers_do() {
+        use gif::DisposalMethod::{Any, Background, Keep, Previous};
+        for first in [Any, Keep, Background, Previous] {
+            for second in [Any, Keep, Background, Previous] {
+                disposal_case(first, second);
+            }
+        }
+        // The cases spelled out: (1, 1) is the green patch's corner, (2, 1) its hole,
+        // (0, 0) only the red frame's.
+        let pixel = |rgba: &[u8], x: usize, y: usize| -> [u8; 4] {
+            rgba[(y * 6 + x) * 4..][..4].try_into().expect("a pixel")
+        };
+        const RED: [u8; 4] = [255, 0, 0, 255];
+        const GREEN: [u8; 4] = [0, 255, 0, 255];
+        const CLEAR: [u8; 4] = [0, 0, 0, 0];
+        let [second, last] = disposal_case(Keep, Keep);
+        assert_eq!(pixel(&second, 2, 1), RED, "the hole shows the frame before");
+        assert_eq!((pixel(&last, 1, 1), pixel(&last, 0, 0)), (GREEN, RED));
+        let [second, last] = disposal_case(Background, Keep);
+        assert_eq!(pixel(&second, 2, 1), CLEAR, "the red frame was cleared");
+        assert_eq!((pixel(&last, 1, 1), pixel(&last, 0, 0)), (GREEN, CLEAR));
+        let [_, last] = disposal_case(Keep, Background);
+        assert_eq!((pixel(&last, 1, 1), pixel(&last, 2, 1)), (CLEAR, CLEAR));
+        assert_eq!(
+            pixel(&last, 0, 0),
+            RED,
+            "only the patch's rectangle is cleared"
+        );
+        let [_, last] = disposal_case(Keep, Previous);
+        assert_eq!((pixel(&last, 1, 1), pixel(&last, 0, 0)), (RED, RED));
+        let [_, last] = disposal_case(Background, Previous);
+        assert_eq!((pixel(&last, 1, 1), pixel(&last, 0, 0)), (CLEAR, CLEAR));
+    }
+
+    #[test]
+    fn a_frame_reaching_past_its_canvas_is_cut_to_it() {
+        use gif::DisposalMethod::Keep;
+        let frames = [
+            Raw {
+                at: [0, 0],
+                size: [4, 4],
+                indices: vec![1; 16],
+                dispose: Keep,
+                transparent: None,
+            },
+            Raw {
+                at: [3, 3],
+                size: [3, 3],
+                indices: vec![2; 9],
+                dispose: Keep,
+                transparent: None,
+            },
+        ];
+        let gif = decode(&raw_gif([4, 4], &frames)).expect("decoded");
+        assert_eq!(gif.size, [4, 4]);
+        assert_eq!(gif.frames[1].rgba.to_vec(), reference([4, 4], &frames)[1]);
+    }
+
     #[test]
     fn what_is_not_a_gif_or_too_big_is_refused() {
         assert!(decode(b"").is_none());
