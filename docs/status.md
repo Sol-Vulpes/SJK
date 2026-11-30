@@ -1,3 +1,25 @@
+## RAM in play: decoded map textures, skeletons and body copies (30/11/2026)
+
+Branch `personal/ram-growth`, based on `main` `d789493b2`. Hub report #348 (2026.1128.1,
+Academy6 on JoF, Vanilla): 6 GB after start, 11 to 17 GB in play. Measured off screen in
+live local games with bots (`live_map_memory`, new; Sol's PC, Vanilla):
+
+- Every world kept its map textures' decoded pixels for its life (360 MiB on ffa3) only
+  to keep the shared-texture key unique; the key now uses a content id and holds none
+  (heap at the join 1014 to 716 MiB).
+- `_humanoid.gla` (about 55 MiB parsed) was parsed again by each model load started
+  before the first came back, and by the menu stage and card scenes: five copies with
+  24 bots. One copy for the process now.
+- Players' meshes were deep-copied per body and limb copy, and those pools only grew per
+  model seen on the map; now shared and reused.
+- `host memory at ...` lines in the session log (Windows), once a minute in play.
+
+Details and what stays: [rendering.md](rendering.md#host-memory). Not reproduced: the
+growth to 11-17 GB (nothing grew over 10,000 frames on one map, nor over six map
+changes, without JoF's players, models and chat); decoded sounds still stay for the
+process. Verified: fmt, clippy on the changed files, the viewer's and sjk-gpu-memory's
+tests, the off-screen measurements above. Not run in the client.
+
 ## Expedition lag on weaker PCs (30/11/2026)
 
 Branch `personal/expedition-perf`, based on `main` `380cdd846`. Players on lower-end PCs

@@ -616,6 +616,8 @@ impl GpuState {
             // The map transition is reported when the next map is in, not now.
             loaded.transition_report_pending = false;
         }
+        // The built world holds no decoded map texture: let them go now (#348).
+        crate::decoded_image_cache::sweep();
         crate::vfs_lifetime::log("world attach", loaded.vfs.as_ref());
         loaded
     }

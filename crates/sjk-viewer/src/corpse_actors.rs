@@ -110,10 +110,9 @@ impl GpuState {
         mesh.body_identity = Some(body);
         let client_num = mesh.body_identity.as_ref().map(|body| body.client_num);
         self.release_body_slot(id);
-        self.actor_meshes.push(mesh);
-        self.actor_groups.push(Vec::with_capacity(4));
+        let index = self.add_pooled_actor(mesh, 4);
         if let Some(client_num) = client_num {
-            self.copy_body_surfaces(client_num, self.actor_meshes.len() - 1);
+            self.copy_body_surfaces(client_num, index);
         }
         Ok(())
     }
@@ -167,6 +166,38 @@ impl GpuState {
     /// that model uploaded it again: on a map where a crowd dies every second (one
     /// spawn point, telefrags) that was a full actor upload several times a second,
     /// into shared buffers that only grow.
+    /// Put a new body or limb copy in the pool: in place of an idle copy of a model no
+    /// one wears any more when there is one, else at the end. Before #348 the pools only
+    /// grew, one copy per model seen on the map (and its limbs), until the map changed.
+    pub(crate) fn add_pooled_actor(&mut self, mesh: ActorMesh, group_capacity: usize) -> usize {
+        let worn = |appearance: &Appearance, meshes: &[ActorMesh]| {
+            meshes.iter().any(|mesh| {
+                !mesh.corpse_pool
+                    && mesh.limb.is_none()
+                    && mesh.entity_id.is_some()
+                    && &mesh.appearance == appearance
+            })
+        };
+        let spare = self.actor_meshes.iter().position(|old| {
+            (old.corpse_pool || old.limb.is_some())
+                && old.entity_id.is_none()
+                && old.body_identity.is_none()
+                && !worn(&old.appearance, &self.actor_meshes)
+        });
+        match spare {
+            Some(index) => {
+                self.actor_meshes[index] = mesh;
+                self.actor_groups[index] = Vec::with_capacity(group_capacity);
+                index
+            }
+            None => {
+                self.actor_meshes.push(mesh);
+                self.actor_groups.push(Vec::with_capacity(group_capacity));
+                self.actor_meshes.len() - 1
+            }
+        }
+    }
+
     fn release_body_slot(&mut self, id: EntityId) {
         for old in &mut self.actor_meshes {
             if old.corpse_pool && old.entity_id == Some(id) {

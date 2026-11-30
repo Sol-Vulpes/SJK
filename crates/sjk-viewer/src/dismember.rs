@@ -70,6 +70,28 @@ pub(crate) fn reveal_caps(hierarchy: &mut [GlmSurfaceHierarchy]) -> Vec<u32> {
         .collect()
 }
 
+/// [`reveal_caps`] on a shared mesh, copying it only when a cap is still hidden (its
+/// first upload): the same flags come back for the copies that share it revealed.
+pub(crate) fn reveal_shared_caps(mesh: &mut Arc<sjk_model::Glm>) -> Vec<u32> {
+    let hidden = mesh
+        .hierarchy
+        .iter()
+        .any(|surface| is_cap(&surface.name) && surface.flags & OFF != 0);
+    if hidden {
+        return reveal_caps(&mut Arc::make_mut(mesh).hierarchy);
+    }
+    mesh.hierarchy
+        .iter()
+        .map(|surface| {
+            if is_cap(&surface.name) {
+                surface.flags | OFF
+            } else {
+                surface.flags
+            }
+        })
+        .collect()
+}
+
 fn is_cap(name: &str) -> bool {
     name.to_ascii_lowercase().contains("_cap_")
 }
@@ -634,9 +656,7 @@ impl GpuState {
                 *uploads -= 1;
                 let preview = self.actor_meshes[owner_index].preview.clone();
                 let mesh = self.upload_actor(preview, &appearance, limb_id, [None, None])?;
-                self.actor_meshes.push(mesh);
-                self.actor_groups.push(Vec::with_capacity(2));
-                self.actor_meshes.len() - 1
+                self.add_pooled_actor(mesh, 2)
             }
             None => return Ok(None),
         };

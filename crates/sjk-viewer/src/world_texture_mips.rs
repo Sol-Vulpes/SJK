@@ -186,38 +186,48 @@ pub(crate) enum Levels {
 }
 
 /// What the worlds of one context share a map texture as ([`crate::shared_textures`]):
-/// the view, and the images it was made from, held so their addresses (the key) cannot
-/// name other pixels while it lives.
-type Shared = (wgpu::TextureView, Arc<[Arc<RgbaImage>]>);
+/// the view, and, when an image has no content id (it was not decoded from a file),
+/// the images it was made from, held so their addresses (in the key) cannot name other
+/// pixels while it lives. Images from files are keyed by their content id and not held:
+/// once the world is built their pixels can go (hub report #348).
+type Shared = (wgpu::TextureView, Option<Arc<[Arc<RgbaImage>]>>);
 const SHARED: &str = "map texture";
 
-/// The key of the `width` x `height` array `images` become, `skip` levels off. Decoded
-/// map images are one `Arc` per mounted file and content for the process
-/// ([`crate::decoded_image_cache`]), so two maps using the same file give one key; a
-/// world built after `r_picmip` changed (or a `nopicmip` stage) gets its own size, and
-/// one built after `r_textureCompression` changed its own format.
-fn shared_key(images: &[Arc<RgbaImage>], width: u32, height: u32, skip: u32) -> u64 {
+/// The key of the `width` x `height` array `images` become, `skip` levels off, and
+/// whether it names an image by address (which the shared entry must then hold).
+/// Decoded map images have a content id for their file name and content
+/// ([`crate::decoded_image_cache::content_id`]), so two maps using the same file give
+/// one key; a world built after `r_picmip` changed (or a `nopicmip` stage) gets its own
+/// size, and one built after `r_textureCompression` changed its own format.
+fn shared_key(images: &[Arc<RgbaImage>], width: u32, height: u32, skip: u32) -> (u64, bool) {
     let mut parts = vec![
         width.to_le_bytes().to_vec(),
         height.to_le_bytes().to_vec(),
         skip.to_le_bytes().to_vec(),
     ];
-    parts.extend(
-        images
-            .iter()
-            .map(|image| (Arc::as_ptr(image) as usize as u64).to_le_bytes().to_vec()),
-    );
+    let mut by_address = false;
+    parts.extend(images.iter().map(
+        |image| match crate::decoded_image_cache::content_id(image) {
+            Some(id) => [b"c".as_slice(), &id.to_le_bytes()].concat(),
+            None => {
+                by_address = true;
+                let address = Arc::as_ptr(image) as usize as u64;
+                [b"a".as_slice(), &address.to_le_bytes()].concat()
+            }
+        },
+    ));
     if compress::applies(width >> skip, height >> skip) {
         parts.push(b"bc".to_vec());
     }
-    crate::shared_textures::key(&parts.iter().map(Vec::as_slice).collect::<Vec<_>>())
+    let key = crate::shared_textures::key(&parts.iter().map(Vec::as_slice).collect::<Vec<_>>());
+    (key, by_address)
 }
 
 /// The mipmapped array of `images` at `picmip` another world of this context holds,
 /// if any.
 pub(crate) fn find_shared(images: &[Arc<RgbaImage>], picmip: u32) -> Option<wgpu::TextureView> {
     let (width, height) = extent(images);
-    let key = shared_key(images, width, height, skipped(width, height, picmip));
+    let (key, _) = shared_key(images, width, height, skipped(width, height, picmip));
     crate::shared_textures::find::<Shared>(SHARED, key).map(|(view, _)| view)
 }
 
@@ -231,12 +241,12 @@ pub(crate) fn upload_shared(
     picmip: u32,
     levels: impl FnOnce() -> Levels,
 ) -> Result<wgpu::TextureView, Box<dyn Error>> {
-    let key = shared_key(images, width, height, skipped(width, height, picmip));
+    let (key, by_address) = shared_key(images, width, height, skipped(width, height, picmip));
     if let Some((view, _)) = crate::shared_textures::find::<Shared>(SHARED, key) {
         return Ok(view);
     }
     let view = upload_levels(device, queue, width, height, &levels(), picmip)?;
-    let shared: Shared = (view.clone(), images.into());
+    let shared: Shared = (view.clone(), by_address.then(|| images.into()));
     crate::shared_textures::share(SHARED, key, || shared);
     Ok(view)
 }

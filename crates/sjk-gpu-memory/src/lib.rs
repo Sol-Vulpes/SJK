@@ -8,6 +8,9 @@
 //! performance, the one wgpu's `PowerPreference::HighPerformance` picks, skipping
 //! software adapters. Elsewhere it reads nothing.
 //!
+//! [`process`] reads this process's own host memory (private bytes and working set),
+//! for the session log's memory lines.
+//!
 //! This crate is allowed `unsafe` (as sjk-mediafoundation is): the calls below are
 //! DXGI COM calls.
 
@@ -73,8 +76,105 @@ pub fn high_performance() -> Option<VideoMemory> {
     None
 }
 
+/// This process's host memory, in bytes (Task Manager's "Memory" column is close to
+/// [`ProcessMemory::private`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProcessMemory {
+    /// Memory committed for this process alone (`PrivateUsage`).
+    pub private: u64,
+    /// The pages of it in physical memory now (`WorkingSetSize`).
+    pub working_set: u64,
+    /// The most the working set has been (`PeakWorkingSetSize`).
+    pub peak_working_set: u64,
+}
+
+/// This process's host memory, `None` off Windows or when the call fails.
+#[cfg(windows)]
+pub fn process() -> Option<ProcessMemory> {
+    use windows::Win32::System::ProcessStatus::{
+        GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    let mut counters = PROCESS_MEMORY_COUNTERS_EX {
+        cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: GetCurrentProcess returns a pseudo handle that needs no closing; the
+    // counters are a valid PROCESS_MEMORY_COUNTERS_EX whose size `cb` states, which
+    // GetProcessMemoryInfo accepts through the base struct's pointer.
+    unsafe {
+        GetProcessMemoryInfo(
+            GetCurrentProcess(),
+            (&raw mut counters).cast::<PROCESS_MEMORY_COUNTERS>(),
+            counters.cb,
+        )
+    }
+    .ok()?;
+    Some(ProcessMemory {
+        private: counters.PrivateUsage as u64,
+        working_set: counters.WorkingSetSize as u64,
+        peak_working_set: counters.PeakWorkingSetSize as u64,
+    })
+}
+
+/// This process's host memory: not read off Windows.
+#[cfg(not(windows))]
+pub fn process() -> Option<ProcessMemory> {
+    None
+}
+
+/// A global allocator that passes every call to the system's and counts the bytes in
+/// use, for memory measurements (`#[global_allocator]` in a test build).
+pub struct CountingAllocator;
+
+static HEAP_IN_USE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+impl CountingAllocator {
+    /// Bytes allocated through it and not yet freed.
+    pub fn in_use() -> usize {
+        HEAP_IN_USE.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+// SAFETY: every call goes on to the system allocator with its arguments unchanged; the
+// counter only adds and subtracts sizes.
+unsafe impl std::alloc::GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        HEAP_IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        // SAFETY: the caller's contract for `alloc` is the system allocator's.
+        unsafe { std::alloc::System.alloc(layout) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        HEAP_IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        // SAFETY: as for `alloc`.
+        unsafe { std::alloc::System.alloc_zeroed(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        HEAP_IN_USE.fetch_sub(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        // SAFETY: `ptr` came from this allocator, so from the system's, with `layout`.
+        unsafe { std::alloc::System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
+        HEAP_IN_USE.fetch_add(new_size, std::sync::atomic::Ordering::Relaxed);
+        HEAP_IN_USE.fetch_sub(layout.size(), std::sync::atomic::Ordering::Relaxed);
+        // SAFETY: as for `dealloc`, with the caller's new size.
+        unsafe { std::alloc::System.realloc(ptr, layout, new_size) }
+    }
+}
+
 #[cfg(all(test, windows))]
 mod tests {
+    #[test]
+    fn this_process_has_memory() {
+        let memory = super::process().expect("GetProcessMemoryInfo");
+        assert!(memory.private > 0 && memory.working_set > 0);
+        assert!(memory.peak_working_set >= memory.working_set);
+    }
+
     #[test]
     fn a_windows_machine_names_its_card_and_memory() {
         // A machine without a GPU (a CI runner) may have only the software adapter.

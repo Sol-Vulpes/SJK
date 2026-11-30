@@ -291,6 +291,9 @@ mod dynamic_light_cost;
 #[path = "world_shot_live_map_cost.rs"]
 mod live_map_cost;
 #[cfg(test)]
+#[path = "world_shot_live_memory.rs"]
+mod live_memory;
+#[cfg(test)]
 #[path = "world_shot_movers.rs"]
 mod movers;
 
