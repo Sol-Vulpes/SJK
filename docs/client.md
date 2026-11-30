@@ -2189,11 +2189,20 @@ outdoor loops with the weather ([weather_sound.rs](../crates/sjk-viewer/src/weat
 loops, registered the first time they are heard.
 
 - Rain is as loud as the rain clouds' haze against a downpour's: `heavyrain` a full loop
-  (0.6 of the effects volume), `rain` 0.57 of it, `lightrain` 0.32; snow, sand and fog
-  make no rain sound.
+  (0.3 of the effects volume in each ear), `rain` 0.57 of it, `lightrain` 0.32; snow,
+  sand and fog make no rain sound.
 - Wind is as loud as the wind's speed across the ground against a gale of 3000 units a
-  second (the gusting wind's strongest, 0.5 of the effects volume), so it rises and falls
-  with the gusts; `constantwind ( -5000 0 0 )` blows at full.
+  second (the gusting wind's strongest, 0.2 of the effects volume in each ear), so it
+  rises and falls with the gusts; `constantwind ( -5000 0 0 )` blows at full.
+- Loudness: the game plays its own `rainy` ambient set (the same loop) at full at the
+  listener, which `s_separation` 0.5 makes a half in each ear. A downpour in a gale
+  together stay at that (0.3 + 0.2), and thunder and gusts play at half their own
+  loudness, the closest thunder at 0.45. The first levels (rain 0.6, wind 0.5, thunder
+  up to 0.9, in both ears) were about twice the game's own and heard as far too loud
+  (#bugs, 30/11/2026); a check when compiling keeps a full storm at or below the stock loop.
+- Turning `s_weatherSounds` off silences them at once: the loops leave the next frame's
+  set and a thunder or gust still sounding is stopped. It plays only these sounds: a
+  map's own ambient sounds (`target_speaker`, ambient sets) are the map's and stay.
 - Shelter: the weather cover's columns ([rendering.md](rendering.md#weather)) within 192
   units of the listener, every 64, count by nearness; a column counts as open when its
   weather comes down to 64 units above the listener and its sky is above them. Under open

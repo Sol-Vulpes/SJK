@@ -10976,3 +10976,11 @@ change: It used to ignore both and draw the model's untinted colours.
 test: devmap ffa1 (g_dismember 100), tinted jedi_ model (char_color_*): limbs keep the tint.
 test: Team game: limbs red or blue as the team's, as before.
 test: An untinted model's limb looks as before.
+
+[weather-sound-levels]
+area: Audio
+title: Rain, wind and thunder sounds at the game's own level (s_weatherSounds)
+change: Loops at half (rain 0.3, wind 0.2 per ear), thunder and gusts at half.
+change: s_weatherSounds 0 stops a thunder or gust still sounding at once.
+test: s_weatherSounds 1, r_weatherForce 3, r_weatherLightning 1: rain and thunder, not too loud.
+test: s_weatherSounds 0 during a thunder: silence at once; 1 again: rain is back.

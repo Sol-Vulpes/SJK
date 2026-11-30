@@ -3,13 +3,15 @@
 
 use super::*;
 use crate::weather::lightning::{Cue, GUSTS, THUNDER_CLOSE, THUNDER_DISTANT};
-use crate::weather::sound::{Levels, RAIN_LOOP, RAIN_VOLUME, WIND_LOOP, WIND_VOLUME};
+use crate::weather::sound::{CUE_VOLUME, Levels, RAIN_LOOP, RAIN_VOLUME, WIND_LOOP, WIND_VOLUME};
 
 /// The loops' sources: no entity's, so nothing mutes or moves them.
 const RAIN_SOURCE: SourceId = SourceId(0x6300_0000);
 const WIND_SOURCE: SourceId = SourceId(0x6300_0001);
 /// Thunder and single gusts: one source, each sound on channel 0 (never replaced).
 const CUE_SOURCE: SourceId = SourceId(0x6300_0002);
+/// Longer than any of the game's thunders and gusts play.
+const CUE_LONGEST: std::time::Duration = std::time::Duration::from_secs(12);
 
 impl GameAudio {
     /// The rain and wind heard this frame; their loops are registered the first time
@@ -44,17 +46,38 @@ impl GameAudio {
             let Some(handle) = self.find_handle(cue.path) else {
                 continue;
             };
+            self.weather_cue_at = Some(std::time::Instant::now());
             self.output.send(AudioCommand::Play(
                 handle,
                 PlayRequest {
                     origin: None,
                     source: CUE_SOURCE,
                     channel: ChannelId(0),
-                    volume: cue.volume,
+                    volume: cue.volume * CUE_VOLUME,
                     attenuation: sjk_audio::Attenuation::None,
                 },
             ));
         }
+    }
+
+    /// `s_weatherSounds` is now `on`: turned off, the thunder and gusts still sounding stop
+    /// at once (the loops leave the next frame's set on their own).
+    pub(crate) fn set_weather_sounds(&mut self, on: bool) {
+        if self.weather_sounds
+            && !on
+            && self
+                .weather_cue_at
+                .take()
+                .is_some_and(|at| at.elapsed() < CUE_LONGEST)
+        {
+            // Each stop ends one voice of the source (or, with none, a free or the oldest
+            // voice: hence only after a recent cue): a thunder and a gust can overlap.
+            for _ in 0..2 {
+                self.output
+                    .send(AudioCommand::StopChannel(CUE_SOURCE, ChannelId(0)));
+            }
+        }
+        self.weather_sounds = on;
     }
 
     /// The rain and wind loops in this frame's set, while `s_weatherSounds` is on.

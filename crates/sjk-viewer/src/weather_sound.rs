@@ -22,9 +22,23 @@ pub(crate) const CVAR: &str = "s_weatherSounds";
 /// The game's own loops (`assets0.pk3`).
 pub(crate) const RAIN_LOOP: &str = "sound/ambience/outdoor/rainy_lp.wav";
 pub(crate) const WIND_LOOP: &str = "sound/ambience/outdoor/windy1_lp.wav";
-/// Each loop's loudness at a full downpour or gale in the open.
-pub(crate) const RAIN_VOLUME: f32 = 0.6;
-pub(crate) const WIND_VOLUME: f32 = 0.5;
+/// Each loop's loudness at a full downpour or gale in the open. The loops play in both
+/// ears at this level, where the game plays its own `rainy` ambient set (the same loop,
+/// at full) at the listener, so at `s_separation` 0.5 a half in each ear
+/// ([`STOCK_AMBIENT`]). A downpour in a gale together stay about that loud: 0.6 and 0.5,
+/// as first shipped, were twice it and heard as far too loud (#bugs, 30/11/2026).
+pub(crate) const RAIN_VOLUME: f32 = 0.3;
+pub(crate) const WIND_VOLUME: f32 = 0.2;
+/// What each ear hears of the game's own ambient loops at full (`snd_dma.cpp`
+/// `S_SpatializeOrigin` at the listener, `s_separation` 0.5): checked when compiling.
+pub(crate) const STOCK_AMBIENT: f32 = 0.5;
+/// Thunder and single gusts, of their own loudness (`weather_lightning.rs`), so a close
+/// strike stays below a stock ambient loop at full.
+pub(crate) const CUE_VOLUME: f32 = 0.5;
+// A downpour in a gale in the open, and the loudest thunder (0.9 of its file), stay at
+// or below the game's own ambient loop.
+const _: () =
+    assert!(RAIN_VOLUME + WIND_VOLUME <= STOCK_AMBIENT && 0.9 * CUE_VOLUME <= STOCK_AMBIENT);
 /// What reaches the listener under a roof or indoors, of what the open sky gives.
 pub(crate) const SHELTERED: f32 = 0.2;
 /// The rain haze of a downpour (`heavyrain`, `weather_effects.rs`): a full rain loop.

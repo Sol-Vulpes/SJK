@@ -708,7 +708,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::weather::sound::CVAR,
-        "Hear the rain and the wind with the weather, as loud as they fall and blow, quieter under a roof. The game's own outdoor sounds.",
+        "Adds rain, wind and thunder sounds to the weather, quieter under a roof; off, none plays. The map's own sounds stay.",
     ),
     (
         crate::footprints::PRINTS_CVAR,

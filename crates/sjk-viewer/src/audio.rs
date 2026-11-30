@@ -161,6 +161,9 @@ pub(crate) struct GameAudio {
     weather_levels: crate::weather::sound::Levels,
     weather_sounds: bool,
     weather_registered: Option<u64>,
+    /// When the weather's last thunder or gust started, so turning `s_weatherSounds` off
+    /// stops one still sounding (and nothing else).
+    weather_cue_at: Option<std::time::Instant>,
 }
 
 /// The source the blade skins' snaps play from: no entity's, so they stay where they
@@ -297,6 +300,7 @@ impl GameAudio {
             weather_levels: Default::default(),
             weather_sounds: false,
             weather_registered: None,
+            weather_cue_at: None,
             map_music: None,
             music_tracks: Vec::with_capacity(8),
             duel_music: None,
