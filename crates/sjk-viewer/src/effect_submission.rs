@@ -29,6 +29,12 @@ pub(crate) struct Ranges {
     blended: [Range<u32>; crate::effect_blend::PIPELINE_COUNT],
     /// The dynamic glow layers at the end of each blended range.
     glow: [Range<u32>; crate::effect_blend::PIPELINE_COUNT],
+    /// Per blend slot, the billboards of sky-portal effects ([`Particle::sky_portal`]),
+    /// left out of `blended` and drawn by the sky portal's view alone.
+    sky_portal: [Range<u32>; crate::effect_blend::PIPELINE_COUNT],
+    /// The view also draws the frame's world-bound effects (geometry primitives, impact
+    /// marks, tags, blades); false for the sky portal's billboards.
+    pub(crate) world: bool,
 }
 
 impl Ranges {
@@ -40,6 +46,37 @@ impl Ranges {
     pub(crate) fn glow(&self) -> impl Iterator<Item = Range<u32>> + '_ {
         self.glow.iter().cloned()
     }
+
+    /// The sky portal's view of the frame: only the sky-portal effects' billboards, without
+    /// glow, or `None` when no sky-portal effect is live.
+    pub(crate) fn sky_portal_view(&self) -> Option<Self> {
+        self.sky_portal
+            .iter()
+            .any(|range| !range.is_empty())
+            .then(|| Self {
+                opaque: 0..0,
+                blended: self.sky_portal.clone(),
+                glow: std::array::from_fn(|_| 0..0),
+                sky_portal: std::array::from_fn(|_| 0..0),
+                world: false,
+            })
+    }
+}
+
+/// Marks a sky-portal effect's billboard while the slots are gathered; cleared on packing.
+const SKY_PORTAL_MARK: u32 = 1 << 30;
+
+/// Move `group`'s sky-portal billboards behind the others, keeping each part's order, and
+/// return how many are not. Sorts (and may allocate) only when there is one to move.
+fn split_sky_portal(group: &mut [EntityInstance]) -> usize {
+    let marked = |instance: &EntityInstance| instance.kind & SKY_PORTAL_MARK != 0;
+    if group.iter().any(marked) {
+        group.sort_by_key(marked);
+    }
+    group
+        .iter()
+        .take_while(|instance| !marked(instance))
+        .count()
 }
 
 /// Marks a glowing billboard layer while the slots are gathered; cleared on packing.
@@ -158,7 +195,13 @@ pub(crate) fn prepare(timing: &mut frame_pacing::budget::Timer, inputs: Inputs<'
             };
             let instance = EntityInstance {
                 position,
-                kind: if layer.glow { kind | GLOW_MARK } else { kind },
+                kind: kind
+                    | if layer.glow { GLOW_MARK } else { 0 }
+                    | if particle.sky_portal {
+                        SKY_PORTAL_MARK
+                    } else {
+                        0
+                    },
                 size,
                 alpha: vertex_alpha * layer.alpha,
                 uv_rect: layer.uv_rect,
@@ -182,20 +225,36 @@ pub(crate) fn prepare(timing: &mut frame_pacing::budget::Timer, inputs: Inputs<'
         let right_distance = Vec3::from_array(right.position).distance_squared(inputs.camera);
         right_distance.total_cmp(&left_distance)
     });
+    let split: [usize; crate::effect_blend::PIPELINE_COUNT] =
+        std::array::from_fn(|index| split_sky_portal(&mut inputs.blended[index]));
     let opaque = 0..u32::try_from(inputs.entity_instances.len()).unwrap_or(1_024);
     let mut glow = std::array::from_fn(|_| 0..0);
     let blended = std::array::from_fn(|index| {
+        let group = &inputs.blended[index][..split[index]];
         if !inputs.atlas.any_glow {
-            return append_instance_group(inputs.entity_instances, &inputs.blended[index]);
+            return append_instance_group(inputs.entity_instances, group);
         }
-        let (range, glowing) = append_slot(inputs.entity_instances, &inputs.blended[index]);
+        let (range, glowing) = append_slot(inputs.entity_instances, group);
         glow[index] = glowing;
+        range
+    });
+    // The sky portal's view draws no glow pass: its glowing layers stay in line.
+    let sky_portal = std::array::from_fn(|index| {
+        let range = append_instance_group(
+            inputs.entity_instances,
+            &inputs.blended[index][split[index]..],
+        );
+        for instance in &mut inputs.entity_instances[range.start as usize..range.end as usize] {
+            instance.kind &= !(SKY_PORTAL_MARK | GLOW_MARK);
+        }
         range
     });
     Ranges {
         opaque,
         blended,
         glow,
+        sky_portal,
+        world: true,
     }
 }
 
@@ -245,6 +304,21 @@ mod tests {
             rotation: 0.0,
             uv_transform: [1.0, 1.0, 0.0, 0.0],
         }
+    }
+
+    #[test]
+    fn sky_portal_billboards_go_last_in_their_order() {
+        let mut group = vec![
+            instance(3 | SKY_PORTAL_MARK, 1.0),
+            instance(3, 2.0),
+            instance(4 | SKY_PORTAL_MARK, 3.0),
+            instance(5, 4.0),
+        ];
+        assert_eq!(split_sky_portal(&mut group), 2);
+        let sizes = group.iter().map(|i| i.size).collect::<Vec<_>>();
+        assert_eq!(sizes, [2.0, 4.0, 1.0, 3.0]);
+        let mut plain = vec![instance(3, 1.0), instance(4, 2.0)];
+        assert_eq!(split_sky_portal(&mut plain), 2);
     }
 
     fn effect_particle(kind: &str, flags: &str) -> Particle {

@@ -50,7 +50,9 @@ struct VertexOut {
 @vertex
 fn vertex_main(input: VertexIn) -> VertexOut {
     var out: VertexOut;
-    out.clip = camera.view_projection * vec4(input.position, 1.0);
+    // About the eye, as vertex_transform.wgsl's `world_clip`: tags lie on walls.
+    out.clip = camera.view_projection * vec4(input.position - camera.position, 0.0)
+        + camera.view_projection * vec4(camera.position, 1.0);
     out.uv = input.uv;
     out.world = input.position;
     out.right = input.right;

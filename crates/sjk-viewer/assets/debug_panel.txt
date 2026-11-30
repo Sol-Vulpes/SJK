@@ -4673,6 +4673,24 @@ test: Play a long session on a busy server: Task Manager's memory stays flat aft
 test: Change maps a few times: textures look the same, loads take no longer than before.
 test: Kill players and cut limbs (bodies, limbs keep their model); models change mid-match.
 note: logs/session.log "host memory" lines show when memory grows; send them if it does.
+
+[decal-depth-precision]
+area: Rendering & effects
+title: Pictures a unit off a wall no longer flicker (Expedition, hub #350)
+change: World depth is taken about the eye: far from the map's centre it lost units before.
+test: Expedition, the Sith mask walls: walk back and turn, the masks stay whole at any angle.
+test: Other wall decals (mp/ctf4 imperial symbol, signs, impact marks) as clean as in EJK.
+test: Sky, sky portals, the first-person weapon, mirrors and portals look as before.
+test: Real-time lighting on (Solar presets): no speckles on walls or floors.
+
+[sky-portal-effects]
+area: Rendering & effects
+title: Effects in a sky portal show in the sky (JoF Memorial beam, hub #346)
+change: An effect of a sky-portal entity is drawn in the sky portal's view, not the main view.
+test: JoFMemorial (JoF server): when the coffins open, the beam shows up in the sky too.
+test: Duel6 and other sky portal maps: sky looks as before, no stray effects in it.
+note: Cylinders and bolts of sky-portal effects are not drawn; beams and particles are.
+
 [low-fps-night-saber-glow]
 area: Rendering & effects
 title: Low FPS Night: a soft saber glow, Saber glow slider (Kushina, PR #453)

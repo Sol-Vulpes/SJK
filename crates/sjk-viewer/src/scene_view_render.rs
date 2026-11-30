@@ -338,13 +338,25 @@ impl GpuState {
                 }
             }
             drop(pass);
-            if index == 0 {
+            // The map portal shows the frame's effects; the sky portal only those of
+            // sky-portal entities (`AddScheduledEffects(true)` in `CG_DrawSkyBoxPortal`).
+            let sky_effects = if index == 1 {
+                particles.sky_portal_view()
+            } else {
+                None
+            };
+            let effects = if index == 0 {
+                Some(particles)
+            } else {
+                sky_effects.as_ref()
+            };
+            if let Some(effects) = effects {
                 self.composite_effects(
                     encoder,
                     &target.color,
                     &target.depth,
                     camera,
-                    particles,
+                    effects,
                     crate::particle_draw::EffectResolve::WriteBack,
                     None,
                 );

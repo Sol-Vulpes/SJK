@@ -133,6 +133,7 @@ fn particle(field: Field, effects: &mut EffectLibrary, now: Instant) -> Particle
         length: None,
         streak: None,
         trace_streak: false,
+        sky_portal: false,
         normal: None,
         alpha: constant(1.0),
         use_alpha: true,

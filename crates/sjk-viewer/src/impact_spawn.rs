@@ -224,6 +224,7 @@ pub(crate) fn spawn_line(
         length: None,
         streak: Some(Vec3::from_array(line.end) - start),
         trace_streak: false,
+        sky_portal: false,
         normal: None,
         alpha: crate::effect_envelope::Envelope::from_values(
             line.alpha[0],

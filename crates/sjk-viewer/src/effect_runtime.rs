@@ -184,6 +184,7 @@ pub(crate) fn spawn_map_effect_requests(
     now: Instant,
 ) {
     for request in map_effects.requests() {
+        let first = particles.len();
         spawn_effect(
             particles,
             auxiliary,
@@ -197,6 +198,19 @@ pub(crate) fn spawn_map_effect_requests(
             audio,
             combat_effects::rotation_from_direction(request.direction),
         );
+        // A sky-portal entity's effect (the memorial's sky beam, `jofmemorial`) belongs to
+        // the sky portal's view; drawn in the main view it stood in the unseen skybox room.
+        if request.portal {
+            let first = first.min(particles.len());
+            mark_sky_portal(&mut particles[first..]);
+        }
+    }
+}
+
+/// Send `spawned` to the sky portal's view ([`Particle::sky_portal`]).
+pub(crate) fn mark_sky_portal(spawned: &mut [Particle]) {
+    for particle in spawned {
+        particle.sky_portal = true;
     }
 }
 
@@ -531,6 +545,7 @@ pub(crate) fn spawn_effect(
                 }),
                 streak,
                 trace_streak,
+                sky_portal: false,
                 normal,
                 alpha: crate::effect_envelope::Envelope::from_curve(
                     component.alpha,

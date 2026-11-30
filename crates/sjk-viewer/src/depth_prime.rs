@@ -153,3 +153,7 @@ fn eligible_cull(material: &Material, forge: &Forge) -> Option<usize> {
         None => 2,
     })
 }
+
+#[cfg(test)]
+#[path = "world_clip_tests.rs"]
+mod world_clip_tests;

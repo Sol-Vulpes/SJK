@@ -44,7 +44,7 @@ struct LightOutput {
 };
 @vertex fn static_vertex(input: VertexInput) -> LightOutput {
     var result: LightOutput;
-    result.position = camera.view_projection*vec4(input.position, 1.0);
+    result.position = world_clip(input.position);
     result.world = input.position;
     result.normal = input.normal;
     result.uv = input.texture_coordinates;
@@ -53,7 +53,7 @@ struct LightOutput {
 // Static world vertices with the lamp cache's page stream at slot 1.
 @vertex fn static_vertex_cached(input: VertexInput, @location(5) page: f32) -> LightOutput {
     var result: LightOutput;
-    result.position = camera.view_projection*vec4(input.position, 1.0);
+    result.position = world_clip(input.position);
     result.world = input.position;
     result.normal = input.normal;
     result.uv = input.texture_coordinates;
@@ -65,7 +65,7 @@ struct LightOutput {
 @vertex fn mover_vertex(input: VertexInput, instance: InstanceInput) -> LightOutput {
     var result: LightOutput;
     let world = instance_position(input, instance);
-    result.position = camera.view_projection*vec4(world, 1.0);
+    result.position = world_clip(world);
     result.world = world;
     result.normal = rotate_vector(instance.rotation, input.normal);
     result.uv = input.texture_coordinates;

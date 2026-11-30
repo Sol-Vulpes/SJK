@@ -381,6 +381,7 @@ fn burst(spec: &SparkSpec, at: Vec3, axis: Vec3, seed: u32, target: &mut Target<
             length,
             streak,
             trace_streak: false,
+            sky_portal: false,
             normal: None,
             alpha: envelope(spec.opacity, 0.0),
             use_alpha: !additive,
