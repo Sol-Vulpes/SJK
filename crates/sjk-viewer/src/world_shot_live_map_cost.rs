@@ -1,0 +1,130 @@
+//! Frame cost on a live local game of the map `SJK_SHOT_MAP` names (`mp/ffa3` by default,
+//! without `maps/` or `.bsp`): its server (named by `JKA_DEDICATED`) runs the map's effects,
+//! movers and speakers, so the cost includes what a static world shot leaves out. Prints
+//! each GPU section's median and the host phases' means over `SJK_PROFILE_FRAMES` (600)
+//! frames, under `SJK_SHOT_CVARS`. `SJK_COST_SIZE` sets the window (default 1920x1080), `SJK_SHOT_PRESET`
+//! a graphics preset (`vanilla`, `vanillaplus`, `low` .. `ultra`).
+//!
+//! Run: `JKA_GAME_DATA=<GameData> JKA_DEDICATED=<sjk-server> cargo test --release -p
+//! sjk-viewer --bin sjk live_map_cost -- --ignored --test-threads=1 --nocapture`.
+
+use super::dynamic_light_cost::section_medians;
+use super::graphics_reload::{step, until};
+use super::*;
+
+#[test]
+#[ignore = "renders with the GPU, the installed game data named by JKA_GAME_DATA and a local sjk-server named by JKA_DEDICATED"]
+fn live_map_cost() {
+    on_big_stack(|| {
+        let size = std::env::var("SJK_COST_SIZE")
+            .ok()
+            .and_then(|size| {
+                let (w, h) = size.split_once('x')?;
+                Some([w.parse().ok()?, h.parse().ok()?])
+            })
+            .unwrap_or([1920, 1080]);
+        let map = std::env::var("SJK_SHOT_MAP").unwrap_or_else(|_| "mp/ffa3".to_owned());
+        let frames: usize = std::env::var("SJK_PROFILE_FRAMES")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(600);
+        let menu = menu::ClientMenu::new(true, String::new());
+        let mut cvars = vec![
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+        ];
+        // `SJK_SHOT_PRESET`: vanilla, vanillaplus, low, medium, high or ultra.
+        use crate::graphics_quality::{Level, preset_cvars};
+        let level = match std::env::var("SJK_SHOT_PRESET").as_deref() {
+            Ok("vanilla") => Some(Level::Vanilla),
+            Ok("vanillaplus") => Some(Level::VanillaPlus),
+            Ok("low") => Some(Level::SolarLow),
+            Ok("medium") => Some(Level::SolarMedium),
+            Ok("high") => Some(Level::SolarHigh),
+            Ok("ultra") => Some(Level::SolarUltra),
+            _ => None,
+        };
+        if let Some(level) = level {
+            cvars.extend(preset_cvars(level));
+        }
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars) else {
+            return;
+        };
+        let mut parked = crate::menu_world::Parked::new();
+        gpu.start_local_game(crate::connection::local_server::HostSettings {
+            map: map.clone(),
+            gametype: "ffa",
+            hostname: "SJK map cost".into(),
+            bots: vec![],
+            bot_skill: 1,
+            fraglimit: 0,
+            timelimit: 0,
+            capturelimit: 0,
+            allow_lan: false,
+            cheats: true,
+            server_mod: crate::connection::local_server::BASE_SERVER_MOD,
+        });
+        until(&mut gpu, &mut parked, size, 180, "joined", |gpu| {
+            gpu.live_map_installed && gpu.live_session.is_some()
+        });
+        // Let the map's effects start and pipelines settle.
+        for _ in 0..600 {
+            step(&mut gpu, &mut parked, size);
+        }
+        let mut sections: Vec<(&'static str, Vec<f32>)> = Vec::new();
+        let mut hosts = Vec::with_capacity(frames);
+        for _ in 0..frames {
+            for (name, ms) in section_medians(&mut gpu, 1) {
+                match sections.iter_mut().find(|(seen, _)| *seen == name) {
+                    Some((_, values)) => values.push(ms),
+                    None => sections.push((name, vec![ms])),
+                }
+            }
+            hosts.push(gpu.frame_pacer.last);
+        }
+        let tag = std::env::var("SJK_SHOT_TAG").unwrap_or_else(|_| "live".to_owned());
+        println!("{tag} on {map}, {frames} frames, GPU section medians (ms):");
+        for (name, mut values) in sections {
+            values.sort_by(f32::total_cmp);
+            let median = values[values.len() / 2];
+            let p99 = values[values.len() * 99 / 100];
+            if median >= 0.02 || name == "total" {
+                println!("  {name:<28} {median:7.3}   p99 {p99:7.3}");
+            }
+        }
+        let mut work: Vec<f64> = hosts.iter().map(|sample| sample.work).collect();
+        work.sort_by(f64::total_cmp);
+        println!(
+            "{tag} host work ms: mean {:.3}, median {:.3}, p99 {:.3}, max {:.3}",
+            work.iter().sum::<f64>() / work.len() as f64,
+            work[work.len() / 2],
+            work[work.len() * 99 / 100],
+            work[work.len() - 1]
+        );
+        let names = frame_pacing::budget::NAMES;
+        // The slowest frames' own phases: what a spike is made of.
+        let mut worst: Vec<_> = hosts.iter().collect();
+        worst.sort_by(|a, b| b.work.total_cmp(&a.work));
+        for sample in worst.iter().take(5) {
+            let mut phases: Vec<_> = names.iter().zip(sample.phases).collect();
+            phases.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let top: Vec<String> = phases
+                .iter()
+                .take(4)
+                .map(|(name, ms)| format!("{name}={ms:.2}"))
+                .collect();
+            println!("{tag} slow frame {:.2} ms: {}", sample.work, top.join(" "));
+        }
+        let mut means = [0.0; frame_pacing::budget::NAMES.len()];
+        for sample in &hosts {
+            for (mean, value) in means.iter_mut().zip(sample.phases) {
+                *mean += value / hosts.len() as f64;
+            }
+        }
+        for (name, value) in names.iter().zip(means) {
+            if value >= 0.05 {
+                println!("  {name:<32} {value:.3}");
+            }
+        }
+    });
+}

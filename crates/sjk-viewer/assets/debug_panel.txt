@@ -10957,3 +10957,13 @@ change: Identity page: the second key line asks for a passkey once the hub says 
 test: Start once, close, move GameData\SJK\identity.key away, start: same name/medals.
 test: The log says identity.key was missing; put back from ...key-backup\<id>.key.
 test: A damaged identity.key (edit it) is still reported and not replaced.
+
+[expedition-perf]
+area: Rendering & effects
+title: Expedition no longer stutters: light styles on the GPU, compression on small cards
+change: Flickering lights (torches) are recomposed by the GPU, not the CPU, 20 times a second.
+change: Cards under 6.5 GB turn Texture compression on once; the pipeline cache saves again.
+test: devmap expedition, walk by the torches: they still flicker, no stutter (r_drawTimings 2).
+test: JoF Shuttle (switchable lights) and t3_bounty still look lit as before.
+test: Log after a few minutes: "pipeline cache: saved N bytes" (not "not saved, over").
+note: Ask a low-end player to try Expedition on this build.

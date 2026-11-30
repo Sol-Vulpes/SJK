@@ -3236,6 +3236,8 @@ impl GpuState {
         if let Some(phases) = &self.gpu_phases {
             phases.begin(&mut encoder);
         }
+        // Light styles that changed are composed before anything samples their pages.
+        self.world_materials.encode_light_styles(&mut encoder);
         dynamic_lights::entities::finish(self, presentation_time, visual_now, game_audio);
         // Bright flashes (`cg_reduceFlashes`, the clash flare's settings), once a frame.
         let clash_flare = saber_clash_flare::Options::read(self.console.as_ref());

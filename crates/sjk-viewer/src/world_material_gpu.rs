@@ -442,6 +442,13 @@ pub(crate) fn upload_lightmaps(
     bsp: &Bsp,
 ) -> Result<HashMap<i32, wgpu::TextureView>, Box<dyn Error>> {
     let mut result = HashMap::new();
+    // The pages light styles are composed on are drawn into while the map runs
+    // (`world_light_styles.rs`), through a non-sRGB view so the sum stays in bytes.
+    let styled: std::collections::HashSet<usize> = bsp
+        .render()
+        .light_style_layers()
+        .map(|layers| layers.blocks().iter().map(|block| block.page).collect())
+        .unwrap_or_default();
     for index in 0..bsp.render().lightmap_count() {
         // An external page that was not found draws with the fallback lightmap.
         let Some(lightmap) = bsp.render().lightmap(index) else {
@@ -451,8 +458,9 @@ pub(crate) fn upload_lightmaps(
         for rgb in lightmap.rgb.chunks_exact(3) {
             rgba.extend_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
         }
-        result.insert(
-            i32::try_from(index)?,
+        let view = if styled.contains(&index) {
+            super::light_styles::create_page(device, queue, lightmap.width, lightmap.height, &rgba)
+        } else {
             create_rgba8_texture(
                 device,
                 queue,
@@ -461,8 +469,9 @@ pub(crate) fn upload_lightmaps(
                 lightmap.height,
                 &rgba,
                 true,
-            ),
-        );
+            )
+        };
+        result.insert(i32::try_from(index)?, view);
     }
     Ok(result)
 }
