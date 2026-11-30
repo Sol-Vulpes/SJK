@@ -990,6 +990,55 @@ FXAA or bloom. Moving the slider uploads the 16-byte amount
 the render scale below 100 % the stretch's own fixed sharpen (0.5) still runs before it.
 The world shot `sharpen_shots` renders mp/ffa3 at 0, 50 and 100 %.
 
+## Host memory
+
+What the process holds in RAM besides the graphics driver's own. Hub report #348
+(2026.1128.1, Academy6 on JoF) saw 6 GB after start and 11 to 17 GB in play. The
+ignored world shot `live_map_memory`
+([world_shot_live_memory.rs](../crates/sjk-viewer/src/world_shot_live_memory.rs))
+plays local games map after map with bots (`SJK_SHOT_MAPS`, `SJK_MEMORY_BOTS`,
+`SJK_PROFILE_FRAMES`, `SJK_SHOT_PRESET`, Vanilla by default) and prints private bytes,
+working set, the Rust heap (a counting allocator in the release test build,
+`sjk_gpu_memory::CountingAllocator`) and the decoded images kept; with
+`SJK_MEMORY_BREAKDOWN` it also says what dropping each part of the players' meshes
+frees, after the first map. Measured on Sol's PC (RTX 5080, Vanilla, 30/11/2026), before and after:
+
+- Map changes leave nothing behind: six local games in a row (ffa3, duel6,
+  academy6, ffa5, ffa3, duel6) ended at the private bytes they began with (about
+  2.6 GB, of which the Rust heap 1.1 GB; the rest is the driver's).
+- Every world held its map textures' decoded pixels (360 MiB on ffa3, the menu world
+  230 MiB) for its whole life, only so that the shared texture key, made of the
+  images' addresses, could not name other pixels
+  ([world_texture_mips.rs](../crates/sjk-viewer/src/world_texture_mips.rs)). Images
+  decoded from a file now have a content id from the image cache (file name and
+  content, [decoded_image_cache.rs](../crates/sjk-viewer/src/decoded_image_cache.rs)
+  `content_id`), the key uses it and holds nothing, and the cache sweeps at each
+  world attach: 54 MiB kept on ffa3, the heap at the join 1014 to 716 MiB. Only
+  generated images (no file) are still held by address.
+- Each player-model load that began before the first `_humanoid.gla` parse came back
+  parsed its own (about 55 MiB each), and the menu stage, card scenes and model scans
+  their own too: five copies in one world with 24 bots joining. Parsed skeletons are
+  now shared by the whole process by path and content, held weakly, and parsed under
+  one lock ([player_assets.rs](../crates/sjk-viewer/src/player_assets.rs)
+  `shared_gla`): one copy.
+- A model's mesh (`PlayerPreview::mesh`) is an `Arc` shared by its slot, body and limb
+  copies instead of a deep copy each (0.6 MiB a retail model, more for community ones),
+  and a new body or limb copy takes the place of an idle copy of a model no one wears
+  any more (`add_pooled_actor`, [corpse_actors.rs](../crates/sjk-viewer/src/corpse_actors.rs)):
+  the pools only grew, one copy per model seen on the map.
+
+The session log has `host memory at <event>` lines (Windows) at each world attach,
+connect and disconnect and once a minute on a server, with the decoded images kept and
+the number of actor meshes, so a report of growing memory shows when it grew.
+
+Not found locally: nothing grew in 10,000 frames on one map with 6 bots. 24 distinct
+retail models still add about 15 MiB of heap each (360 MiB); about 8 MiB of each sits
+in the player's slot mesh (bounded by the players, not broken down further) and most of
+the rest in bounded caches (the 128 MiB CPU mip cache). Still unbounded, not changed: decoded sounds stay for the
+process (`audio.rs` handles; `soundinfo` prints the total), and a new blade-skin
+generation decodes its sounds again without releasing the old ones
+(`follow_blade_skins`).
+
 ## GPU memory
 
 A world's GPU memory belongs to its `GpuState`: map textures (uncompressed

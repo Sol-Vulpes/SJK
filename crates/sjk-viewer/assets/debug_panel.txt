@@ -4663,6 +4663,16 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[ram-growth]
+area: Rendering & effects
+title: Less RAM: map textures, skeletons, body copies (hub #348)
+change: Worlds no longer keep their map textures' decoded pixels after building them.
+change: One parsed _humanoid skeleton for the whole game; bodies share their model's mesh.
+change: Session log: "host memory at ..." lines at map changes and once a minute in play.
+test: Play a long session on a busy server: Task Manager's memory stays flat after joining.
+test: Change maps a few times: textures look the same, loads take no longer than before.
+test: Kill players and cut limbs (bodies, limbs keep their model); models change mid-match.
+note: logs/session.log "host memory" lines show when memory grows; send them if it does.
 [low-fps-night-saber-glow]
 area: Rendering & effects
 title: Low FPS Night: a soft saber glow, Saber glow slider (Kushina, PR #453)

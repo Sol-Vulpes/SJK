@@ -55,6 +55,12 @@ impl GpuState {
             && let Some(line) = self.server_view.frame(Instant::now())
         {
             crate::log::progress(format_args!("{line}"));
+            // Once a minute in play too: a report of memory growing in a long session
+            // (#348) then shows when it grew.
+            crate::vfs_lifetime::log_host_memory(
+                "the minute's end",
+                format_args!(", {} actor meshes", self.actor_meshes.len()),
+            );
         }
         let caught_up = drain_snapshots(|| {
             let Some(session) = &mut self.live_session else {

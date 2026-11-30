@@ -37,10 +37,37 @@ impl GlaCache {
         if let Some(animation) = self.animations.get(path) {
             return Ok(animation.clone());
         }
-        let animation = Arc::new(Gla::parse(&bytes()?)?);
+        let animation = shared_gla(path, &bytes()?)?;
         self.animations.insert(path.to_owned(), animation.clone());
         Ok(animation)
     }
+}
+
+/// The process's parsed skeletons by path and content, held weakly: every cache and
+/// worker that needs one takes the copy alive anywhere rather than parsing its own.
+/// `_humanoid.gla` parsed is about 55 MiB, and each world, the menu stage, the card
+/// scenes and every player-model worker that started before the first parse came back
+/// held their own (five copies in one world with 24 bots joining; hub report #348).
+type SharedGlas = HashMap<(String, [u8; 16]), std::sync::Weak<Gla>>;
+static SHARED_GLAS: std::sync::Mutex<Option<SharedGlas>> = std::sync::Mutex::new(None);
+
+/// The skeleton `bytes` (read from `path`) parse to: the copy alive anywhere in the
+/// process, else a new parse. The parse runs under the lock, so workers asking for the
+/// same file at once wait for one parse instead of each making its own.
+fn shared_gla(path: &str, bytes: &[u8]) -> Result<Arc<Gla>, Box<dyn Error>> {
+    use md4::{Digest, Md4};
+    let key = (path.to_ascii_lowercase(), Md4::digest(bytes).into());
+    let mut shared = SHARED_GLAS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let shared = shared.get_or_insert_with(HashMap::new);
+    if let Some(animation) = shared.get(&key).and_then(std::sync::Weak::upgrade) {
+        return Ok(animation);
+    }
+    let animation = Arc::new(Gla::parse(bytes)?);
+    shared.retain(|_, kept| kept.strong_count() > 0);
+    shared.insert(key, Arc::downgrade(&animation));
+    Ok(animation)
 }
 
 /// Split a legacy `model` cvar (`kyle/default`, `jedi_hm/head_a1|torso_a1|lower_a1`)
@@ -57,7 +84,9 @@ pub(crate) fn split_model_cvar(value: &str) -> (String, &str) {
 
 #[derive(Clone)]
 pub(super) struct PlayerPreview {
-    pub(super) mesh: Glm,
+    /// Shared by every copy of the model a world holds (the client's slot, its body and
+    /// limb copies): a copy of a custom model's mesh was megabytes (hub report #348).
+    pub(super) mesh: Arc<Glm>,
     pub(super) animation: Arc<Gla>,
     pub(super) skin: Skin,
     pub(super) config: Arc<AnimationConfig>,
@@ -324,7 +353,7 @@ fn load_appearance(
         sequence.first_frame + sequence.frame_count
     ));
     Ok(PlayerPreview {
-        mesh,
+        mesh: Arc::new(mesh),
         animation,
         skin,
         config: Arc::new(config),
@@ -444,5 +473,58 @@ mod skeleton_tests {
             .to_string();
         assert!(error.contains("uses bone 60"), "{error}");
         assert!(error.contains("has 53"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod shared_gla_tests {
+    use super::*;
+
+    /// A one-bone, one-frame `.gla` named `name`.
+    fn gla(name: &str) -> Vec<u8> {
+        let mut bytes = vec![0_u8; 293];
+        bytes[..4].copy_from_slice(b"2LGA");
+        bytes[4..8].copy_from_slice(&6_i32.to_le_bytes());
+        bytes[8..8 + name.len()].copy_from_slice(name.as_bytes());
+        bytes[72..76].copy_from_slice(&1.0_f32.to_le_bytes());
+        for (at, value) in [
+            (76, 1_i32),
+            (80, 276),
+            (84, 1),
+            (88, 279),
+            (92, 104),
+            (96, 293),
+        ] {
+            bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        // The bone's offset from the header, its name, no parent.
+        bytes[100..104].copy_from_slice(&4_i32.to_le_bytes());
+        bytes[104..108].copy_from_slice(b"root");
+        bytes[172..176].copy_from_slice(&(-1_i32).to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn caches_take_the_skeleton_another_one_parsed() {
+        let bytes = gla("shared_gla_test_one");
+        let mut first = GlaCache::default();
+        let mut second = GlaCache::default();
+        let path = "models/players/test/shared_one.gla";
+        let one = first.get(path, || Ok(bytes.clone())).expect("parses");
+        let two = second.get(path, || Ok(bytes.clone())).expect("parses");
+        assert!(Arc::ptr_eq(&one, &two), "one parse for both caches");
+
+        // Other content at the same path is another skeleton.
+        let other = GlaCache::default()
+            .get(path, || Ok(gla("shared_gla_test_two")))
+            .expect("parses");
+        assert!(!Arc::ptr_eq(&one, &other));
+
+        // Once no one holds it, the next ask parses anew.
+        drop((one, two, first, second));
+        let again = GlaCache::default()
+            .get(path, || Ok(bytes.clone()))
+            .expect("parses");
+        assert_eq!(again.name, "shared_gla_test_one");
     }
 }

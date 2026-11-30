@@ -468,8 +468,7 @@ impl GpuState {
             Ok(mut mesh) => {
                 mesh.corpse_pool = true;
                 mesh.entity_id = None;
-                self.actor_meshes.push(mesh);
-                self.actor_groups.push(Vec::with_capacity(4));
+                self.add_pooled_actor(mesh, 4);
             }
             Err(error) => log::progress(format_args!(
                 "body copy of {}/{} not prepared: {error}",

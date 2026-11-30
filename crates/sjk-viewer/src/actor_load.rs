@@ -88,7 +88,8 @@ pub(crate) fn build_actor_mesh(
         crate::jetpack::Worn::new(&preview, matrices)
     });
     // Cap surfaces ride along, hidden until a limb is cut (`dismember`).
-    let default_flags = crate::dismember::reveal_caps(&mut preview.mesh.hierarchy);
+    // Only the first upload of a loaded mesh changes it: the copies share the revealed one.
+    let default_flags = crate::dismember::reveal_shared_caps(&mut preview.mesh);
     let (draws, vertex_ranges) = match preview.rig.clone() {
         Some(rig) => append_rig_mesh(scene, &rig)?,
         None => append_actor_mesh(scene, &preview, frame)?,

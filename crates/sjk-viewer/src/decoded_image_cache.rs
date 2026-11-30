@@ -29,6 +29,9 @@ struct Images {
     decoded: HashMap<ImageKey, Arc<RgbaImage>>,
     /// The image a file system generation's path resolved to.
     resolved: HashMap<ResolvedKey, Arc<RgbaImage>>,
+    /// The content id of each image in `decoded`, by its address: a hash of its file
+    /// name and content ([`content_id`]).
+    ids: HashMap<usize, u64>,
     /// Bytes of the images in `decoded`.
     bytes: usize,
     /// Held bytes past which the next new image sweeps.
@@ -40,6 +43,7 @@ impl Images {
         Self {
             decoded: HashMap::with_capacity(1_024),
             resolved: HashMap::with_capacity(1_024),
+            ids: HashMap::with_capacity(1_024),
             bytes: 0,
             sweep_at: SPARE_BYTES,
         }
@@ -52,6 +56,13 @@ impl Images {
             return Arc::clone(kept);
         }
         self.bytes += image.as_raw().len();
+        let id = {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            key.hash(&mut hasher);
+            hasher.finish()
+        };
+        self.ids.insert(Arc::as_ptr(&image) as usize, id);
         self.decoded.insert(key, Arc::clone(&image));
         if self.bytes > self.sweep_at {
             self.sweep();
@@ -70,7 +81,15 @@ impl Images {
             Arc::strong_count(image) > held.get(&Arc::as_ptr(image)).copied().unwrap_or(0)
         };
         self.resolved.retain(|_, image| used(image));
-        self.decoded.retain(|_, image| used(image));
+        let ids = &mut self.ids;
+        self.decoded.retain(|_, image| {
+            let keep = used(image);
+            if !keep {
+                // Freed now (nothing else held it), so its address may name other pixels.
+                ids.remove(&(Arc::as_ptr(image) as usize));
+            }
+            keep
+        });
         self.bytes = self
             .decoded
             .values()
@@ -112,8 +131,23 @@ pub(crate) fn cached_decoded_image(
     Ok(image)
 }
 
-/// Bytes of decoded images the cache holds now, for measurements.
-#[cfg(test)]
+/// Drop every decoded image nothing outside the cache holds now, rather than at the
+/// next decode past the spare bytes: a world just built holds none of its map
+/// textures' pixels any more ([`content_id`]).
+pub(crate) fn sweep() {
+    images().sweep();
+}
+
+/// A stable id for `image`'s file name and content while the cache has it, `None` for
+/// an image it did not decode (a generated one) or no longer keeps. Unlike the image's
+/// address, it stays the same when the file is decoded again after a sweep, so a key
+/// made from it need not hold the pixels (hub report #348: every world held its map's
+/// decoded textures, hundreds of MiB, only so their addresses stayed unique).
+pub(crate) fn content_id(image: &Arc<RgbaImage>) -> Option<u64> {
+    images().ids.get(&(Arc::as_ptr(image) as usize)).copied()
+}
+
+/// Bytes of decoded images the cache holds now, for measurements and the session log.
 pub(crate) fn held_bytes() -> usize {
     images().bytes
 }
@@ -175,6 +209,30 @@ mod tests {
         // The same file again is the same image while it is held.
         let again = images.keep(key("held"), Arc::new(RgbaImage::new(64, 64)));
         assert!(Arc::ptr_eq(&held, &again));
+    }
+
+    #[test]
+    fn content_ids_name_the_file_and_content_and_go_with_the_image() {
+        let mut images = Images::new();
+        let held = images.keep(key("held"), Arc::new(RgbaImage::new(8, 8)));
+        let dropped = images.keep(key("dropped"), Arc::new(RgbaImage::new(8, 8)));
+        let id = |images: &Images, image: &Arc<RgbaImage>| {
+            images.ids.get(&(Arc::as_ptr(image) as usize)).copied()
+        };
+        let held_id = id(&images, &held).expect("an id");
+        assert_ne!(Some(held_id), id(&images, &dropped));
+        let dropped_address = Arc::as_ptr(&dropped) as usize;
+        drop(dropped);
+        images.sweep();
+        assert!(
+            !images.ids.contains_key(&dropped_address),
+            "freed with its image"
+        );
+        // The same file decoded again (another address) has the same id.
+        drop(held);
+        images.sweep();
+        let again = images.keep(key("held"), Arc::new(RgbaImage::new(8, 8)));
+        assert_eq!(id(&images, &again), Some(held_id));
     }
 
     #[test]
