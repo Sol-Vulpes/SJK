@@ -10996,3 +10996,11 @@ test: Download a model, quit, delete its zzz_sjk-model pk3, start: Download is o
 test: Delete on a downloaded row asks; the second press deletes the pk3 and the row says so.
 test: Delete is not offered for a model you installed yourself; its pk3 is never touched.
 test: deletemodel <name> yes deletes at once; deletemodel on a model not downloaded refuses.
+
+[model-sync-hub-busy]
+area: Menus & settings
+title: Model sync says the hub is busy instead of "list of hosts is unreadable" (hub #345)
+change: A refusal (429 rate limited, 5xx while it restarts) was read as the hosts' list.
+change: The Sith cloud the hub named is kept 5 minutes, and used when the hub cannot answer.
+test: Open the Model sync page, Refresh a few times quickly: the list comes, no "unreadable".
+test: getmodel <name> works right after opening the page (no extra wait on the hub).

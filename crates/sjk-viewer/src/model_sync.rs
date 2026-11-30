@@ -135,14 +135,33 @@ enum Job {
 /// What the network thread does: one job at a time, with the index it last read.
 struct Worker {
     agent: ureq::Agent,
+    /// The Sith cloud the hub named last, when, and for which `url|hub`.
+    cloud: Option<(Instant, String, Cloud)>,
     index: Option<(Instant, String, Arc<Index>)>,
     /// The models written during the current job.
     installed: std::cell::RefCell<Vec<String>>,
 }
 
 impl Worker {
-    fn cloud(&self, place: &Place) -> Result<Cloud, String> {
-        Cloud::find(&self.agent, &place.url, &place.hub).map_err(|error| error.to_string())
+    /// The Sith cloud: the one found within [`INDEX_FOR`], else the hub is asked again;
+    /// when the hub cannot say (busy, restarting), the last one it named. Every job
+    /// asked the hub before (30/11/2026), part of a PC's 30 requests a minute.
+    fn cloud(&mut self, place: &Place) -> Result<Cloud, String> {
+        let key = format!("{}|{}", place.url, place.hub);
+        let known = self.cloud.as_ref().filter(|(_, known, _)| *known == key);
+        if let Some((at, _, cloud)) = known
+            && at.elapsed() < INDEX_FOR
+        {
+            return Ok(cloud.clone());
+        }
+        match Cloud::find(&self.agent, &place.url, &place.hub) {
+            Ok(cloud) => {
+                self.cloud = Some((Instant::now(), key, cloud.clone()));
+                Ok(cloud)
+            }
+            Err(_) if known.is_some() => Ok(known.expect("checked").2.clone()),
+            Err(error) => Err(error.to_string()),
+        }
     }
 
     fn index(&mut self, cloud: &Cloud, place: &Place, fresh: bool) -> Result<Arc<Index>, String> {
@@ -399,6 +418,7 @@ impl State {
                 .spawn(move || {
                     let mut worker = Worker {
                         agent: sjk_model_sync::client::agent(crate::build_info::VERSION),
+                        cloud: None,
                         index: None,
                         installed: Default::default(),
                     };
@@ -1313,6 +1333,7 @@ models/players/other/x { }"
             .unwrap();
         let mut worker = Worker {
             agent: sjk_model_sync::client::agent("test"),
+            cloud: None,
             index: None,
             installed: Default::default(),
         };

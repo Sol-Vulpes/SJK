@@ -253,6 +253,15 @@ be fetched again (Hormorn's report). `getmodel` fetches what is asked; automatic
 downloads skip a model the game already has, unless it is a hosts' pack name with a
 shared version.
 
+The Sith cloud's address comes from the hub's `GET /v1/content-sources` (its `sith`
+list). The model sync thread keeps the address five minutes and, when the hub cannot
+answer, the last one it gave. A refusal is said as one: "the SJK hub is busy" for a
+`429` (the hub allows 30 requests a minute from one address, every endpoint together),
+"not answering (HTTP 5xx)" while it restarts. Until 30/11/2026 every job asked the hub
+again, and model sync's HTTP agent, which hands every answer over, read a refusal's body
+as the list and said "the SJK hub's list of hosts is unreadable" (hub report #345, build
+2026.1125.2).
+
 ## Verification
 
 `cargo test -p sjk-model-sync --features client`: allowed and refused packs (paths,
@@ -262,7 +271,8 @@ the gatherer (a voice of another name moved and its table rewritten, shaders fro
 shared file, outside textures copied and their references rewritten, stock files left
 alone, animation event sounds), a download checked against its listing, the record replacing
 only its own file, forgetting a model whose file was deleted by hand and deleting only
-its own downloads. `sjk-identity`'s `model_tickets_come_back_with_a_serial` covers the
+its own downloads. `sjk-jof-content`'s `a_refusal_from_the_hub_is_said_as_one` covers
+a 429, 502 and 404 from the hub's hosts list. `sjk-identity`'s `model_tickets_come_back_with_a_serial` covers the
 ticket request; `model_sync::tests` in the viewer the setting's default, the files
 a share takes, the Delete job and its confirmation kept apart from a share's; `model_sync_page::tests` the page's buttons for each state, its status
 words, the search, keys and clicks, and that it fits windows from 1280x720 to 4K;

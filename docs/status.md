@@ -21,6 +21,11 @@ Branch `personal/gifs-modelsync`, based on `main` `d789493b2`, Windows 11.
   (`sjk-model-sync.json`) now counts only models whose file is still there, and the
   Model sync page has Delete for model sync's own downloads (`deletemodel`)
   ([model-sync.md](model-sync.md#client)). Unit tests; not tried in the client.
+- **"The SJK hub's list of hosts is unreadable" (hub #345, 2026.1125.2).** Still
+  possible on `d789493b2`: model sync's agent passes every HTTP status, and a refusal's
+  body (most likely the hub's 429, 30 requests a minute an address) was read as the list.
+  The live list (`GET /v1/content-sources`, 30/11/2026) parses. A refusal is now said as
+  one and the Sith cloud's address is kept 5 minutes. Unit tests with a local server.
 
 ## Expedition lag on weaker PCs (30/11/2026)
 
