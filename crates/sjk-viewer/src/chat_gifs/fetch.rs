@@ -58,6 +58,11 @@ pub(crate) trait Get {
 pub(crate) struct Http {
     agent: ureq::Agent,
     media: ureq::Agent,
+    /// The request is for a GIF tag (`cg_toyGifTags`), not a chat line: the GIF tags'
+    /// switch allows it, whatever the chat's (`cl_sjkChatGifs`) says. Until 30/11/2026
+    /// the chat's switch alone was checked, so with chat GIFs off a GIF tag never showed
+    /// on the Tags tab and its card said GIPHY had lost it (Kushina's report).
+    pub(crate) wall: bool,
 }
 
 impl Http {
@@ -83,8 +88,22 @@ impl Http {
             ureq::unversioned::transport::DefaultConnector::default(),
             PublicResolver,
         );
-        Self { agent, media }
+        Self {
+            agent,
+            media,
+            wall: false,
+        }
     }
+    /// Whether the switch this request answers to is on: the GIF tags' for a GIF tag
+    /// ([`Http::wall`]), the chat's for the rest.
+    fn switched_on(&self) -> bool {
+        if self.wall {
+            super::walls()
+        } else {
+            super::enabled()
+        }
+    }
+
     /// One generic request; policy is checked again immediately before I/O.
     pub(crate) fn media_request(
         &mut self,
@@ -92,7 +111,7 @@ impl Http {
         page: bool,
     ) -> Result<super::discover::Response, Failure> {
         let checked = super::sources::checked_url(url).ok_or(Failure::Refused)?;
-        if !super::enabled() || !super::sources::permits(&checked) {
+        if !self.switched_on() || !super::sources::permits(&checked) {
             return Err(Failure::Refused);
         }
         let video = super::video::available();
@@ -146,7 +165,7 @@ impl Http {
 
 impl Get for Http {
     fn get(&mut self, url: &str) -> Result<(u16, Vec<u8>), Failure> {
-        if !super::enabled() || !super::sources::trusted_host("giphy.com") {
+        if !self.switched_on() || !super::sources::trusted_host("giphy.com") {
             return Err(Failure::Refused);
         }
         let accept = if url.ends_with(".webp") {

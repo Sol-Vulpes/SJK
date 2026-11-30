@@ -639,6 +639,7 @@ fn work(inbox: &Mutex<Receiver<Key>>, outbox: &Sender<(Key, Option<Gif>)>) {
             continue;
         }
         let id = &key.id;
+        http.wall = key.wall;
         let result = if id.is_url() {
             discover::fetch(&mut http, id, key.revision)
         } else if sources::trusted(id) {

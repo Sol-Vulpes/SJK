@@ -391,7 +391,10 @@ is never fetched, in the chat box, the docks and the SJK chat page
   with an `x-retry-not-found-metric` header (seen 10/10/2026), which SJK takes as a 404.
   HTTPS only, no redirect followed, 10 seconds for the whole request, at most 8 MiB read
   (more is refused), the user agent `SJK/<version>`. No cookie, no key, nothing about
-  the player is sent.
+  the player is sent. A GIF tag's file (the Tags tab, walls) is fetched while GIF tags are
+  on (`cg_toyGifTags`), whatever the chat's switch says: until 30/11/2026 the request
+  still checked the chat's switch, so with chat GIFs off no GIF tag ever showed and its
+  card said GIPHY had lost it.
 - **Decoding** ([decode.rs](../crates/sjk-viewer/src/chat_gifs/decode.rs)), on the
   `sjk-chat-gifs` worker thread, never on the frame thread, with the `image` crate's GIF
   decoder (its `gif` feature): a canvas over 2048 pixels a side is refused; each frame is

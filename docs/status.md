@@ -12,6 +12,11 @@ Branch `personal/gifs-modelsync`, based on `main` `d789493b2`, Windows 11.
   tiles) first, the GIF files after a 404 ([hub-chat.md](hub-chat.md#gifs-from-giphy)).
   Our WebP decoding of GIPHY's files is within 1 of Pillow's (libwebp) on every channel.
   Not verified against the reporter's GIF (its link is not in the report).
+- **Kushina's GIF tags without pictures.** A GIF tag's request checked the chat GIFs'
+  switch (`cl_sjkChatGifs`), not the GIF tags' one, so with chat GIFs off a GIF tag never
+  loaded and its card said GIPHY had lost it. The hub keeps GIF tags as it should (made
+  and the blank spent in one transaction, listed in every own profile); that this was
+  her case is inferred, not confirmed.
 
 ## Expedition lag on weaker PCs (30/11/2026)
 
