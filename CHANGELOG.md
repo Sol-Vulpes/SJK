@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Settings > Mods: **Let these players kiss (JA+)** (`japlus.antiAmKissAllow`, empty by default) lets the players you name, separated by commas, kiss you while Push away kiss attempts is on; part of a name is enough and colours and case do not matter _(Sanji)_
+
 ## 2026.1130.1 (Beta) | 30/11/2026
 
 Big maps run smoother on lower-end PCs, and a lost identity key comes back by itself.
