@@ -1781,7 +1781,7 @@ fn submit_limb(
     let (position, rotation) = crate::dismember::limb_instance(limb, transform);
     let mut instance =
         ActorInstance::new(position.to_array(), rotation.to_array(), transform.scale)
-            .with_model_color(entity.color());
+            .with_model_color(limb.color);
     instance.view_flags = sinks.entity_view_flags;
     sinks.actor_groups[index].push(instance);
     meshes[index]

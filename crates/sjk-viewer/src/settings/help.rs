@@ -708,7 +708,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::weather::sound::CVAR,
-        "Hear the rain and the wind with the weather, as loud as they fall and blow, quieter under a roof. The game's own outdoor sounds.",
+        "Adds rain, wind and thunder sounds to the weather, quieter under a roof; off, none plays. The map's own sounds stay.",
     ),
     (
         crate::footprints::PRINTS_CVAR,
@@ -1982,7 +1982,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::world_materials::filtering::mips::compress::CVAR,
-        "Keeps map and model textures compressed: a quarter or less of their video memory, a little blockier. Turned on by itself once on graphics cards under 6.5 GB.",
+        "Keeps textures compressed: a quarter of the video memory, a little blockier. Turns on by itself once on graphics cards under 6.5 GB.",
     ),
     (
         "r_flares",

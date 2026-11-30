@@ -258,9 +258,11 @@ impl GameAudio {
             .and_then(|console| console.float_cvar(spatial::REVERB_CVAR))
             .unwrap_or(spatial::DEFAULT_REVERB)
             .clamp(0.0, 2.0) as f32;
-        self.weather_sounds = console
-            .and_then(|console| console.bool_cvar(crate::weather::sound::CVAR))
-            .unwrap_or(false);
+        self.set_weather_sounds(
+            console
+                .and_then(|console| console.bool_cvar(crate::weather::sound::CVAR))
+                .unwrap_or(false),
+        );
         let mode = console
             .and_then(|console| console.integer_cvar(SKIN_SOUNDS_CVAR))
             .unwrap_or(1);

@@ -182,6 +182,7 @@ impl ClientSession {
             ),
             demo_recorder: DemoRecorder::default(),
             sent_packets: Default::default(),
+            lost_sends: Default::default(),
             snapshot_ping: None,
         };
         for command in &bootstrap_commands {

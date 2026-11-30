@@ -100,6 +100,7 @@ impl ClientSession {
             ),
             demo_recorder: Default::default(),
             sent_packets: Default::default(),
+            lost_sends: Default::default(),
             snapshot_ping: None,
         }
     }

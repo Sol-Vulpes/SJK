@@ -70,6 +70,7 @@ use sjk_game_jka::intermission;
 mod join_bootstrap;
 mod join_session;
 mod lagometer;
+mod lost_sends;
 use sjk_game_jka::legacy_animation;
 mod jetpack_sounds;
 mod legacy_text;
@@ -454,6 +455,8 @@ pub struct ClientSession {
     demo_recorder: DemoRecorder,
     /// The move packets sent, for each snapshot's stock ping ([`snapshot_ping`]).
     sent_packets: snapshot_ping::SentPackets,
+    /// Packets the socket could not send, told in the session log ([`lost_sends`]).
+    lost_sends: lost_sends::LostSends,
     /// The latest snapshot's ping ([`ClientSession::snapshot_ping`]).
     snapshot_ping: Option<i32>,
 }
@@ -811,6 +814,7 @@ impl ClientSession {
             )?;
         // `CL_WritePacket`'s `p_realtime` and `p_serverTime`.
         self.sent_packets.sent(newest_stamp, Instant::now());
+        self.tell_lost_sends();
         Ok(())
     }
 
@@ -923,7 +927,19 @@ impl ClientSession {
                 self.reliable_sequence,
                 &pending,
             )?;
+        self.tell_lost_sends();
         Ok(())
+    }
+
+    /// Log the packets the socket could not send since the last line, at most every
+    /// ten seconds ([`lost_sends`]).
+    fn tell_lost_sends(&mut self) {
+        let Some(connection) = self.connection.as_ref() else {
+            return;
+        };
+        if let Some(line) = self.lost_sends.line(&connection.traffic(), Instant::now()) {
+            diagnostics::line(format_args!("{line}"));
+        }
     }
 
     fn acknowledge_client_commands(&mut self, acknowledge: i32) {
