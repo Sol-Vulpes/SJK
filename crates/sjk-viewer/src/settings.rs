@@ -38,7 +38,7 @@ mod wheel_editor_view;
 use catalog::*;
 pub(crate) use catalog::{FIRST_SETUP_CAPTION, RESOLUTIONS};
 pub(crate) use display::{
-    DisplayMode, EXCLUSIVE_CVAR, HIGH_DPI_CVAR, HIGH_DPI_DEFAULT, MonitorModes,
+    DisplayMode, EXCLUSIVE_CVAR, HIGH_DPI_CVAR, HIGH_DPI_DEFAULT, MonitorModes, REFRESH_CVAR,
     exclusive_supported, exclusive_video_mode, high_dpi, minimise_after_focus,
     suspended_after_focus, window_size, window_size_request,
 };

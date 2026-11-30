@@ -1117,6 +1117,10 @@ const HELP: &[(&str, &str)] = &[
         "Adds space between the letters of chat messages; below zero packs them closer.",
     ),
     (
+        "cg_chatBoxCutOffLength",
+        "How wide the chat runs before a message wraps, in 640ths of the screen: 640 is the full width, 350 (the default) a little over half.",
+    ),
+    (
         crate::chat::options::BACKDROP_CVAR,
         "A dark band behind each chat line, so it reads over bright maps: how dark, in per cent. 0 shows none.",
     ),

@@ -7725,7 +7725,10 @@ toggles it. `r_exclusiveFullscreen` chooses the kind: 0 (default) is a borderles
 window at the desktop size, 1 switches the monitor to the `r_resolution` video
 mode. Stock JA's fullscreen is always the exclusive kind. Choosing Windowed leaves `r_exclusiveFullscreen` alone, so Alt+Enter
 returns to the last fullscreen kind. Exclusive fullscreen without a monitor mode
-of that size falls back to borderless.
+of that size falls back to borderless. `r_displayRefresh` (EternalJK's name;
+archived, default 0) picks the exclusive mode's refresh rate: the monitor's rate
+nearest that many Hz at `r_resolution` (144 takes a 143.98 Hz mode), 0 the highest
+it has; `vid_restart` applies a change. Borderless runs at the desktop's rate.
 
 Exclusive fullscreen is paused while the window lacks focus: winit makes an
 exclusive window topmost and keeps the monitor's video mode, which left the game
@@ -8695,6 +8698,11 @@ the letters closer; the default -0.5 tightens the fixed-width game chat font a
 little, and 0 is each font's own spacing. Wrapping measures the same spacing (an emoji picture keeps its
 own width), so a wider setting wraps sooner. Sender names, tags and the composer
 keep their own spacing.
+
+`cg_chatBoxCutOffLength` (default 350, archived; also Settings > Chat > Chat width,
+60 to 640 in steps of 10, added 30/11/2026 from a player's #ideas post that the chat
+took half the screen) is how wide the chat runs before a message wraps, in 640ths of
+the window's width, in both chat styles.
 
 `cg_chatCardScale` (default 1, archived; 0.5 to 2; also Settings > Chat > Chat card
 size, and HUD in the classic views) sizes the player card a chat name

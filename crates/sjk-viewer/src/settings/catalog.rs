@@ -1248,6 +1248,15 @@ pub(super) const HUD: &[Setting] = &[
         },
     },
     Setting {
+        label: "Chat width",
+        cvar: "cg_chatBoxCutOffLength",
+        kind: ValueKind::Float {
+            min: 60.0,
+            max: 640.0,
+            step: 10.0,
+        },
+    },
+    Setting {
         label: "Chat backdrop",
         cvar: crate::chat::options::BACKDROP_CVAR,
         kind: ValueKind::Integer {
