@@ -10986,3 +10986,13 @@ change: Now the GIF tags switch (cg_toyGifTags) alone decides, for the Tags tab 
 test: cl_sjkChatGifs 0, cg_toyGifTags 1, Collection > Tags: your GIF tags play in their tiles.
 test: The blank tag's Paste link shows the pasted GIF with chat GIFs off.
 test: cg_toyGifTags 0: GIF tags stay dark; chat GIFs still follow cl_sjkChatGifs alone.
+
+[model-sync-deleted-by-hand]
+area: Menus & settings
+title: Model sync: a model deleted by hand downloads again, and a Delete button
+change: A download whose zzz_sjk-model-<name>.pk3 is gone reads as not downloaded (Hormorn).
+change: The Model sync page's Delete (twice) removes a model sync download; deletemodel <name>.
+test: Download a model, quit, delete its zzz_sjk-model pk3, start: Download is offered, works.
+test: Delete on a downloaded row asks; the second press deletes the pk3 and the row says so.
+test: Delete is not offered for a model you installed yourself; its pk3 is never touched.
+test: deletemodel <name> yes deletes at once; deletemodel on a model not downloaded refuses.

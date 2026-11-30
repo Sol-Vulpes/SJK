@@ -34,6 +34,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 
 - Chat GIFs from GIPHY look as they do on giphy.com: SJK now plays GIPHY's WebP file of a GIF, the one its site shows, before its GIF file, which GIPHY makes apart and which could keep smears of earlier frames that its site does not show (hub #349) _(Sol)_
 - Collection > Tags: your GIF tags play again with chat GIFs turned off (`cl_sjkChatGifs` 0); their GIF was refused, so a new GIF tag showed no picture and its card said GIPHY had lost it. The GIF tags switch (`cg_toyGifTags`) alone decides now _(Sol)_
+- Model sync: a model whose file you deleted by hand is no longer marked as downloaded, so it can be downloaded again; the Model sync page has a Delete button for the models it downloaded (`deletemodel`), asked twice _(Sol)_
 
 ## 2026.1130.1 (Beta) | 30/11/2026
 

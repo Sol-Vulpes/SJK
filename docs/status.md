@@ -17,6 +17,10 @@ Branch `personal/gifs-modelsync`, based on `main` `d789493b2`, Windows 11.
   loaded and its card said GIPHY had lost it. The hub keeps GIF tags as it should (made
   and the blank spent in one transaction, listed in every own profile); that this was
   her case is inferred, not confirmed.
+- **Model sync after a manual delete (Hormorn).** The record of downloads
+  (`sjk-model-sync.json`) now counts only models whose file is still there, and the
+  Model sync page has Delete for model sync's own downloads (`deletemodel`)
+  ([model-sync.md](model-sync.md#client)). Unit tests; not tried in the client.
 
 ## Expedition lag on weaker PCs (30/11/2026)
 

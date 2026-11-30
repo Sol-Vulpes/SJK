@@ -11,6 +11,9 @@
 //! - `modelsync share|get|check|rollback ...` are the same commands under one name;
 //!   `modelsync` alone opens the page.
 //! - `modelrollback <name> <version>` (staff) makes an earlier version current.
+//! - `deletemodel <name>` deletes a model model sync downloaded (its own file only),
+//!   asked twice; the page's Delete runs it. A downloaded model whose file the player
+//!   deleted by hand reads as not downloaded ([`Record::load`]) and is fetched again.
 //!
 //! Every download is checked again here before it is written ([`sjk_model_sync::client`]),
 //! and goes where the Sith cloud's files go ([`crate::sith_cloud::folder`]); in a game,
@@ -33,6 +36,7 @@ pub(crate) const AUTO: &str = "cl_autoModels";
 pub(crate) const GET: &str = "getmodel";
 pub(crate) const SHARE: &str = "sharemodel";
 pub(crate) const ROLLBACK: &str = "modelrollback";
+pub(crate) const DELETE: &str = "deletemodel";
 /// Opens the Model sync page (`console_model_sync.rs`); with a word, the command it
 /// names ([`subcommand`]).
 pub(crate) const PAGE: &str = "modelsync";
@@ -54,6 +58,10 @@ pub(crate) const COMMANDS: &[(&str, &str)] = &[
     (
         ROLLBACK,
         "Make an earlier version of a shared model current again: modelrollback <name> <version> (staff)",
+    ),
+    (
+        DELETE,
+        "Delete a player model model sync downloaded (only the file it wrote): deletemodel <name>, twice to confirm",
     ),
 ];
 
@@ -120,6 +128,8 @@ enum Job {
         name: String,
         ticket: String,
     },
+    /// Delete a model model sync fetched (on the thread, so never while it writes one).
+    Delete(String),
 }
 
 /// What the network thread does: one job at a time, with the index it last read.
@@ -166,6 +176,9 @@ impl Worker {
     }
 
     fn try_run(&mut self, job: Job, place: &Place) -> Result<Vec<String>, String> {
+        if let Job::Delete(name) = &job {
+            return delete(place, name);
+        }
         let cloud = self.cloud(place)?;
         match job {
             Job::Fetch(names, quiet) => {
@@ -236,6 +249,7 @@ impl Worker {
                     )
                 }])
             }
+            Job::Delete(_) => unreachable!("deleted before the cloud is asked"),
             Job::Rollback { name, ticket } => {
                 let version = cloud
                     .rollback(&self.agent, &name, &ticket)
@@ -287,6 +301,21 @@ impl Worker {
             }
             Err(why) => format!("^3Model sync: {name}: {why}."),
         })
+    }
+}
+
+/// Delete model `name`'s file that model sync fetched, and its record.
+fn delete(place: &Place, name: &str) -> Result<Vec<String>, String> {
+    let mut record = Record::load(&place.game_data);
+    match record.remove(&place.game_data, name) {
+        Ok(Some(fetched)) => Ok(vec![format!(
+            "Model sync: {name} (version {}) deleted. A game that loaded it keeps it until the next map.",
+            fetched.version
+        )]),
+        Ok(None) => Err(format!(
+            "{name} was not downloaded by model sync; it deletes only its own downloads"
+        )),
+        Err(error) => Err(format!("{name} could not be deleted: {error}")),
     }
 }
 
@@ -406,6 +435,7 @@ pub(crate) fn subcommand(args: &[String]) -> Option<(&'static str, &[String])> {
         "get" | "download" => GET,
         "check" => CHECK,
         "rollback" => ROLLBACK,
+        "delete" | "remove" => DELETE,
         _ => return None,
     };
     Some((name, rest))
@@ -517,7 +547,10 @@ fn run_command(
             // A rig model is most often taken from another game: share one only with
             // its author's leave (Sol, 11/11/2026). The second press within a minute,
             // or `sharemodel <name> mine`, confirms it.
-            if checked.rig && !confirmed(&model, args.get(1).map(String::as_str)) {
+            let mine = args
+                .get(1)
+                .is_some_and(|word| word.eq_ignore_ascii_case("mine"));
+            if checked.rig && !confirmed(&format!("{SHARE} {model}"), mine) {
                 return Ok(vec![format!(
                     "Model sync: {model} is a rig model. Share only a model you made, or one its author lets you share: press Share again to confirm (or sharemodel {model} mine)."
                 )]);
@@ -566,26 +599,49 @@ fn run_command(
                 "Model sync: rolling {model} back to version {version}..."
             )])
         }
+        DELETE => {
+            let model = args
+                .first()
+                .map(|model| model.trim().to_ascii_lowercase())
+                .filter(|model| sjk_model_sync::valid_name(model))
+                .ok_or("usage: deletemodel <name>")?;
+            if !Record::load(game_data).models.contains_key(&model) {
+                return Err(format!(
+                    "{model} was not downloaded by model sync; it deletes only its own downloads"
+                ));
+            }
+            let yes = args
+                .get(1)
+                .is_some_and(|word| word.eq_ignore_ascii_case("yes"));
+            if !confirmed(&format!("{DELETE} {model}"), yes) {
+                return Ok(vec![format!(
+                    "Model sync: delete {model}? Press Delete again to confirm (or deletemodel {model} yes)."
+                )]);
+            }
+            lock().send(Job::Delete(model.clone()), place);
+            Ok(vec![format!("Model sync: deleting {model}...")])
+        }
         _ => Err(format!("unknown model sync command {name}")),
     }
 }
 
-/// How long a rig model's confirmation waits for the second press.
+/// How long a confirmation (a rig model's share, a delete) waits for the second press.
 const CONFIRM_FOR: Duration = Duration::from_secs(60);
 
-/// Whether sharing rig model `model` is confirmed: `mine` given, or a second
-/// `sharemodel` for it within [`CONFIRM_FOR`] of the first (which arms it).
-fn confirmed(model: &str, word: Option<&str>) -> bool {
+/// Whether the command `asked` (`sharemodel <rig model>`, `deletemodel <name>`) is
+/// confirmed: `given` (its `mine` or `yes` word), or the same command a second time
+/// within [`CONFIRM_FOR`] of the first (which arms it).
+fn confirmed(asked: &str, given: bool) -> bool {
     let mut state = lock();
     let now = Instant::now();
     let armed = state
         .confirm
         .take()
-        .is_some_and(|(name, at)| name == model && now.duration_since(at) < CONFIRM_FOR);
-    if armed || word.is_some_and(|word| word.eq_ignore_ascii_case("mine")) {
+        .is_some_and(|(name, at)| name == asked && now.duration_since(at) < CONFIRM_FOR);
+    if armed || given {
         return true;
     }
-    state.confirm = Some((model.to_owned(), now));
+    state.confirm = Some((asked.to_owned(), now));
     false
 }
 
@@ -908,6 +964,8 @@ pub(crate) enum RowAction {
     Update,
     /// Fetch the cloud's version.
     Download,
+    /// Delete the version model sync fetched (asked twice).
+    Delete,
 }
 
 impl RowAction {
@@ -916,6 +974,7 @@ impl RowAction {
             Self::Share => "Share",
             Self::Update => "Update",
             Self::Download => "Download",
+            Self::Delete => "Delete",
         }
     }
 
@@ -924,6 +983,7 @@ impl RowAction {
         match self {
             Self::Share | Self::Update => SHARE,
             Self::Download => GET,
+            Self::Delete => DELETE,
         }
     }
 }
@@ -931,8 +991,9 @@ impl RowAction {
 impl PageRow {
     /// The row's buttons: Share or Update for a model the game has, when the player may
     /// share (`can_share`, [`can_share`]); Download when the cloud has a version this
-    /// game did not fetch (none fetched, or an older one), installed from elsewhere or not.
-    pub(crate) fn actions(&self, can_share: bool) -> [Option<RowAction>; 2] {
+    /// game did not fetch (none fetched, or an older one), installed from elsewhere or not;
+    /// Delete when model sync downloaded it (Hormorn's idea, 30/11/2026).
+    pub(crate) fn actions(&self, can_share: bool) -> [Option<RowAction>; 3] {
         let upload =
             (can_share && self.installed).then_some(if self.cloud.is_some() || self.host_pack {
                 RowAction::Update
@@ -945,7 +1006,11 @@ impl PageRow {
         let download = self
             .cloud
             .is_some_and(|cloud| self.fetched.is_none_or(|fetched| fetched < cloud));
-        [upload, download.then_some(RowAction::Download)]
+        [
+            upload,
+            download.then_some(RowAction::Download),
+            self.fetched.map(|_| RowAction::Delete),
+        ]
     }
 
     /// Where the model stands, in a few words (`has_index`: the cloud's list was read).
@@ -1163,18 +1228,108 @@ models/players/other/x { }"
     #[test]
     fn a_rig_model_is_shared_on_the_second_press_or_with_mine() {
         lock().confirm = None;
-        assert!(!confirmed("vinfox", None), "the first press only asks");
-        assert!(confirmed("vinfox", None), "the second one shares");
-        assert!(!confirmed("vinfox", None), "and the next asks again");
-        assert!(!confirmed("solfox", None));
+        let share = |model: &str| format!("{SHARE} {model}");
         assert!(
-            !confirmed("vinfox", None),
+            !confirmed(&share("vinfox"), false),
+            "the first press only asks"
+        );
+        assert!(confirmed(&share("vinfox"), false), "the second one shares");
+        assert!(
+            !confirmed(&share("vinfox"), false),
+            "and the next asks again"
+        );
+        assert!(!confirmed(&share("solfox"), false));
+        assert!(
+            !confirmed(&share("vinfox"), false),
             "another model's press does not count"
         );
+        // A Delete press never confirms a Share, nor the other way round.
         lock().confirm = None;
-        assert!(confirmed("vinfox", Some("MINE")));
-        lock().confirm = Some(("vinfox".into(), Instant::now() - CONFIRM_FOR));
-        assert!(!confirmed("vinfox", None), "a confirmation goes stale");
+        assert!(!confirmed(&share("vinfox"), false));
+        assert!(!confirmed(&format!("{DELETE} vinfox"), false));
+        assert!(!confirmed(&share("vinfox"), false));
         lock().confirm = None;
+        assert!(confirmed(&share("vinfox"), true), "`mine` or `yes` given");
+        lock().confirm = Some((share("vinfox"), Instant::now() - CONFIRM_FOR));
+        assert!(
+            !confirmed(&share("vinfox"), false),
+            "a confirmation goes stale"
+        );
+        lock().confirm = None;
+    }
+
+    #[test]
+    fn delete_is_a_subcommand_and_offered_only_for_downloads() {
+        let args = |words: &[&str]| {
+            words
+                .iter()
+                .map(|word| word.to_string())
+                .collect::<Vec<_>>()
+        };
+        for word in ["delete", "remove", "DELETE"] {
+            assert_eq!(
+                subcommand(&args(&[word, "vinfox"])).map(|(name, _)| name),
+                Some(DELETE)
+            );
+        }
+        let row = PageRow {
+            name: "vinfox".into(),
+            cloud: Some(2),
+            fetched: None,
+            host_pack: false,
+            installed: true,
+            worn: false,
+        };
+        assert!(!row.actions(true).contains(&Some(RowAction::Delete)));
+        let fetched = PageRow {
+            fetched: Some(1),
+            ..row
+        };
+        assert_eq!(fetched.actions(false)[2], Some(RowAction::Delete));
+        assert_eq!(RowAction::Delete.command(), DELETE);
+    }
+
+    /// Delete runs on the model sync thread without asking the hub or the cloud, and
+    /// deletes only what model sync wrote.
+    #[test]
+    fn a_delete_job_removes_the_download_and_its_record() {
+        let game_data = tempfile::tempdir().unwrap();
+        let place = Place {
+            url: String::new(),
+            hub: String::new(),
+            game_data: game_data.path().to_owned(),
+            base: game_data.path().join("base"),
+        };
+        let entry = sjk_model_sync::client::Entry {
+            version: 3,
+            size: 3,
+            md5: "ab".repeat(16),
+            content_md5: String::new(),
+            at: 0,
+        };
+        let mut record = Record::load(game_data.path());
+        let path = record
+            .install(game_data.path(), &place.base, "vinfox", &entry, b"pk3")
+            .unwrap();
+        let mut worker = Worker {
+            agent: sjk_model_sync::client::agent("test"),
+            index: None,
+            installed: Default::default(),
+        };
+        let done = worker.run(Job::Delete("vinfox".into()), &place);
+        assert_eq!(done.lines.len(), 1);
+        assert!(
+            done.lines[0].contains("vinfox (version 3) deleted"),
+            "{:?}",
+            done.lines
+        );
+        assert!(!path.exists());
+        assert!(Record::load(game_data.path()).models.is_empty());
+        let done = worker.run(Job::Delete("vinfox".into()), &place);
+        assert!(
+            done.lines[0].contains("not downloaded by model sync"),
+            "{:?}",
+            done.lines
+        );
     }
 }

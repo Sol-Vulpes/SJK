@@ -1,6 +1,6 @@
 //! The Model sync page (`docs/model-sync.md`): the models this game has and those
-//! shared on the Sith cloud, with where each stands and its Share, Update and Download
-//! buttons, a search over the names, and what model sync said last.
+//! shared on the Sith cloud, with where each stands and its Share, Update, Download and
+//! Delete buttons, a search over the names, and what model sync said last.
 //!
 //! Opened by the `modelsync` command, Settings > Mods' "Model sync" row and the
 //! Profile page's Share my model. It lives in the console and is drawn in place of it
@@ -24,8 +24,8 @@ mod view;
 const ROWS: usize = 10;
 /// Longest search the field takes.
 const SEARCH_MAX: usize = 40;
-/// Buttons a row has at most (an upload and a download).
-const ROW_BUTTONS: usize = 2;
+/// Buttons a row has at most (an upload, a download and a delete).
+const ROW_BUTTONS: usize = 3;
 /// Pointer tokens: a row's buttons are `slot * ROW_BUTTONS + button`, the rows
 /// `ROW_TOKEN + slot`.
 const ROW_TOKEN: u16 = 100;
@@ -540,13 +540,15 @@ mod tests {
         assert_eq!(labels(&page, "ahsoka_rebels"), ["Share"]);
         assert_eq!(labels(&page, "darth_revan"), ["Update"]);
         assert_eq!(labels(&page, "grogu"), ["Download"]);
-        assert_eq!(labels(&page, "kylo_tros"), ["Update", "Download"]);
-        assert_eq!(labels(&page, "vinfox"), ["Update"]);
+        // Downloaded through model sync: it can be deleted (Hormorn's idea, 30/11/2026).
+        assert_eq!(labels(&page, "kylo_tros"), ["Update", "Download", "Delete"]);
+        assert_eq!(labels(&page, "vinfox"), ["Update", "Delete"]);
         let page = super::tests::page(false);
         assert_eq!(labels(&page, "solfox"), ["Download"]);
         assert!(labels(&page, "ahsoka_rebels").is_empty());
         assert_eq!(labels(&page, "grogu"), ["Download"]);
-        assert_eq!(labels(&page, "kylo_tros"), ["Download"]);
+        assert_eq!(labels(&page, "kylo_tros"), ["Download", "Delete"]);
+        assert_eq!(labels(&page, "vinfox"), ["Delete"]);
     }
 
     #[test]
@@ -588,7 +590,7 @@ mod tests {
     #[test]
     fn keys_move_between_the_buttons_and_enter_presses_them() {
         let mut page = page(true);
-        // Down to kylo_tros (the fifth row): Update then Download.
+        // Down to kylo_tros (the fifth row): Update, Download, then Delete.
         for _ in 0..4 {
             let _ = press(&mut page, KeyCode::ArrowDown, None);
         }
@@ -603,12 +605,17 @@ mod tests {
             PageAction::Run(RowAction::Download, "kylo_tros".into())
         );
         let _ = press(&mut page, KeyCode::Tab, None);
+        assert_eq!(
+            press(&mut page, KeyCode::Enter, None),
+            PageAction::Run(RowAction::Delete, "kylo_tros".into())
+        );
+        let _ = press(&mut page, KeyCode::Tab, None);
         assert_eq!(press(&mut page, KeyCode::Enter, None), PageAction::Refresh);
         let _ = press(&mut page, KeyCode::ArrowRight, None);
         assert_eq!(press(&mut page, KeyCode::Enter, None), PageAction::GetAll);
         let _ = press(&mut page, KeyCode::ArrowRight, None);
         assert_eq!(press(&mut page, KeyCode::Enter, None), PageAction::Close);
-        // Down to vinfox, which has one button: the focus goes to a button that exists.
+        // Down to vinfox: the focus goes to its first button.
         let _ = press(&mut page, KeyCode::ArrowDown, None);
         assert_eq!(page.focus, Focus::Row(0));
         assert_eq!(press(&mut page, KeyCode::Escape, None), PageAction::Close);
@@ -690,15 +697,16 @@ mod tests {
                     }
                 }
             }
-            // The two buttons of a row do not overlap.
+            // The three buttons of a row do not overlap.
             let slot = page
                 .shown
                 .iter()
                 .position(|&index| page.rows[index].name == "kylo_tros")
                 .unwrap() as u16;
-            let update = page.ui.rect_for(slot * 2).unwrap();
-            let download = page.ui.rect_for(slot * 2 + 1).unwrap();
+            let button = |at: u16| page.ui.rect_for(slot * ROW_BUTTONS as u16 + at).unwrap();
+            let (update, download, delete) = (button(0), button(1), button(2));
             assert!(update.right() <= download.x, "{viewport:?}");
+            assert!(download.right() <= delete.x, "{viewport:?}");
         }
     }
 

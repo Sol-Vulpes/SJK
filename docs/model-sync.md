@@ -166,6 +166,12 @@ cloud: v3", "In the Sith cloud's packs", "Not shared", "Downloaded v2") and offe
   the local copy, as the player chose (since 11/11/2026; before, an installed model
   offered only Update, so `rollem`'s shared version could not be fetched). It runs
   `getmodel <name>`.
+- **Delete** (since 30/11/2026, Hormorn's idea): a model model sync downloaded. The
+  first press asks, the second within a minute runs `deletemodel <name>`, which deletes
+  the file model sync wrote for it (`zzz_sjk-model-<name>.pk3`, the one its record names,
+  nothing else) and its line of the record. A game that loaded it keeps it until the next
+  map. A model installed any other way offers no Delete. `deletemodel <name> yes` (or
+  `modelsync delete <name> yes`) deletes without asking.
 
 The page's foot shows the last lines model sync said (the same as the console's) and
 "Working..." while a job is on its way, and whether `cl_autoModels` is on. Keys: type
@@ -239,8 +245,13 @@ A download is checked again (`sjk_model_sync::check`) and saved as
 `zzz_sjk-model-<name>.pk3` in `base` (or `assets/S/base`), after the hosts' `zz_`
 packs, so a newer version of one of their models wins; `GameData/sjk-model-sync.json`
 records what it fetched (name, version, MD5), so only those files are ever replaced or
-removed. `getmodel` fetches what is asked; automatic downloads skip a model the game already
-has, unless it is a hosts' pack name with a shared version.
+removed. What is downloaded is what the record names *and* is still on disk: a model
+whose file the player deleted by hand reads as not downloaded (the page offers Download,
+`getmodel` and `cl_autoModels` fetch it again) and the next save forgets it. Until
+30/11/2026 the record alone counted, so such a model stayed "Downloaded" and could not
+be fetched again (Hormorn's report). `getmodel` fetches what is asked; automatic
+downloads skip a model the game already has, unless it is a hosts' pack name with a
+shared version.
 
 ## Verification
 
@@ -249,10 +260,11 @@ types, the shader's names, images, GLM, limits, zip bombs), the packer's output
 passing the checks, sounds (WAV and MP3 headers, only under the model's name, sizes),
 the gatherer (a voice of another name moved and its table rewritten, shaders from a
 shared file, outside textures copied and their references rewritten, stock files left
-alone, animation event sounds), a download checked against its listing, and the record replacing
-only its own file. `sjk-identity`'s `model_tickets_come_back_with_a_serial` covers the
-ticket request; `model_sync::tests` in the viewer the setting's default and the files
-a share takes; `model_sync_page::tests` the page's buttons for each state, its status
+alone, animation event sounds), a download checked against its listing, the record replacing
+only its own file, forgetting a model whose file was deleted by hand and deleting only
+its own downloads. `sjk-identity`'s `model_tickets_come_back_with_a_serial` covers the
+ticket request; `model_sync::tests` in the viewer the setting's default, the files
+a share takes, the Delete job and its confirmation kept apart from a share's; `model_sync_page::tests` the page's buttons for each state, its status
 words, the search, keys and clicks, and that it fits windows from 1280x720 to 4K;
 `model_sync_page_shot` (ignored, GPU and game data) renders it. Not verified: an
 upload and a download against a running Sith cloud and hub, and the page in game.
