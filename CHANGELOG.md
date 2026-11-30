@@ -30,6 +30,21 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## 2026.1130.1 (Beta) | 30/11/2026
+
+Big maps run smoother on lower-end PCs, and a lost identity key comes back by itself.
+
+> Smoother maps: Flickering torches and fires no longer make slower PCs stutter (Expedition and other big maps).
+> Video memory: Graphics cards under 6.5 GB keep map textures compressed, about half the memory on big maps.
+> Fewer hitches: The shader cache saves again, so maps no longer rebuild their shaders at every start.
+> Identity: A missing identity.key is put back from a copy outside the game folder, so a reinstall keeps your name and medals.
+
+- Flickering lights (torches, fires, switchable lights) are now worked out by the graphics card instead of the processor. On maps with many of them, like Expedition, this cost the processor 3 ms twenty times a second, a stutter every few frames on slower PCs; they look exactly as before _(Sol)_
+- Graphics cards with less than 6.5 GB of video memory turn Texture compression (`r_textureCompression`, Settings > Graphics > Image) on by themselves, once, unless you changed it: Expedition needs 594 MB instead of 1153. Turn it off there if you prefer _(Sol)_
+- The shader cache is saved again once it grows big: it had stopped being saved past 64 MB, so every map rebuilt its shaders at each start and hitched the first time you looked around _(Sol)_
+- Identity: every key the PC uses is copied to your user folder (`%APPDATA%\SJK\key-backup` on Windows); when `identity.key` is missing from the game folder, the one used last is put back, so reinstalling the game keeps your identity. A damaged key is still reported and left alone _(Sol)_
+- Identity page: when your account has no passkey yet, the second key line suggests adding one on your SJK page, which gets your account back on a new PC _(Sol)_
+
 ## 2026.1128.1 (Beta) | 28/11/2026
 
 Chat cards that stay put, a trade list that scrolls, and fixes across the HUD and scoreboards.
