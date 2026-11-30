@@ -3,7 +3,8 @@
 //! movers and speakers, so the cost includes what a static world shot leaves out. Prints
 //! each GPU section's median and the host phases' means over `SJK_PROFILE_FRAMES` (600)
 //! frames, under `SJK_SHOT_CVARS`. `SJK_COST_SIZE` sets the window (default 1920x1080), `SJK_SHOT_PRESET`
-//! a graphics preset (`vanilla`, `vanillaplus`, `low` .. `ultra`).
+//! a graphics preset (`vanilla`, `vanillaplus`, `low` .. `ultra`), `SJK_VIEWPOS` (`x y z yaw`)
+//! where the player stands, in noclip.
 //!
 //! Run: `JKA_GAME_DATA=<GameData> JKA_DEDICATED=<sjk-server> cargo test --release -p
 //! sjk-viewer --bin sjk live_map_cost -- --ignored --test-threads=1 --nocapture`.
@@ -67,6 +68,29 @@ fn live_map_cost() {
         until(&mut gpu, &mut parked, size, 180, "joined", |gpu| {
             gpu.live_map_installed && gpu.live_session.is_some()
         });
+        // `SJK_VIEWPOS` (`x y z yaw`): stand there in noclip, e.g. in a map's void where
+        // a server places its `misc_bsp` arenas.
+        if let Ok(position) = std::env::var("SJK_VIEWPOS") {
+            // The command's angles are the camera's: turn it too.
+            if let Some(yaw) = position
+                .split_whitespace()
+                .nth(3)
+                .and_then(|yaw| yaw.parse::<f32>().ok())
+            {
+                gpu.camera_yaw = yaw.to_radians();
+                gpu.camera_pitch = 0.0;
+            }
+            for command in ["noclip".to_owned(), format!("setviewpos {position}")] {
+                gpu.console
+                    .as_mut()
+                    .expect("a console")
+                    .queue_command(&command)
+                    .expect("the command queues");
+                for _ in 0..30 {
+                    step(&mut gpu, &mut parked, size);
+                }
+            }
+        }
         // Let the map's effects start and pipelines settle.
         for _ in 0..600 {
             step(&mut gpu, &mut parked, size);
@@ -83,6 +107,14 @@ fn live_map_cost() {
             hosts.push(gpu.frame_pacer.last);
         }
         let tag = std::env::var("SJK_SHOT_TAG").unwrap_or_else(|_| "live".to_owned());
+        if let Some(texture) = gpu.headless_frame.as_ref() {
+            std::fs::create_dir_all(directory()).expect("the shot directory");
+            let path = directory().join(format!("live-cost-{tag}.png"));
+            read_back(&gpu.device, &gpu.queue, texture)
+                .save(&path)
+                .expect("write the shot");
+            println!("{}", path.display());
+        }
         println!("{tag} on {map}, {frames} frames, GPU section medians (ms):");
         for (name, mut values) in sections {
             values.sort_by(f32::total_cmp);

@@ -11057,3 +11057,13 @@ change: A refusal (429 rate limited, 5xx while it restarts) was read as the host
 change: The Sith cloud the hub named is kept 5 minutes, and used when the hub cannot answer.
 test: Open the Model sync page, Refresh a few times quickly: the list comes, no "unreadable".
 test: getmodel <name> works right after opening the page (no extra wait on the hub).
+
+[ffa1-academy-perf]
+area: Rendering & effects
+title: FFA1 academy slowdown (hub #351): not reproduced, needs a capture
+change: No fix yet. Off-screen tests of FFA1 with JoF's academy2 piece in its void are cheap.
+change: New shot bsp_instance_cost; live_map_cost takes SJK_VIEWPOS (stand anywhere, noclip).
+test: On JoF FFA1, walk into the academy with r_drawTimings 2: which row grows there?
+test: Type /viewpos in the academy and note the position (for SJK_VIEWPOS).
+test: Same spot with r_logTimings 1: keep GameData\SJK\logs\timings.log and session.log.
+note: Compare with EJK at the same spot: if EJK slows too, it is the server (academy NPCs).

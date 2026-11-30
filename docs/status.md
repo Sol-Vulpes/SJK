@@ -85,6 +85,37 @@ split from the main view's, `world_clip` spelled alike in every equal-depth prog
 Not verified: the beam on the JoF server (it needs the coffins' `target_activate1`), the
 masks in a game window, other maps' decals, and sky-portal cylinders and bolts (not drawn).
 
+## FFA1's academy slows the game (hub #351, 30/11/2026): not reproduced
+
+Branch `personal/ffa1-academy-perf`, based on `main` `d789493b2`. A player on 2026.1130.1
+reported the game slowing "in the academy of FFA1 (not on other maps' academy)" on JoF.
+`mp/ffa1` is retail Vjun Sentinel (no override in the JoF content); it has no academy of
+its own and no light styles. JoF's server places retail map pieces in a map's void as
+`misc_bsp` instances (T2_Rancor's session log: `mp/duel7` and `academy2`), so the academy
+is most likely `academy2` (436 surfaces, 22 lightmaps, no light styles) or one of
+`academy1`-`academy5` (alike), seen from outside every cluster of FFA1, where the whole
+map is drawn without PVS as rd-vanilla does too. Measured on Sol's PC (fast GPU, other
+builds running, so only relative numbers count):
+
+- **Static instance** (`bsp_instance_cost`, new: `academy2` appended at load as a session
+  with `CS_BSP_MODELS` builds it and drawn as a mover; the camera at its start in 8
+  directions, Vanilla, 1920x1080): GPU 0.09-0.17 ms, render thread median 0.3-0.6 ms,
+  with the instance far out (12000,0,0), beside the map and above it, on FFA1 and
+  T2_Rancor alike.
+- **Live local game** (`live_map_cost`, now with `SJK_VIEWPOS`, noclip and `setviewpos`;
+  Vanilla and Vanilla Plus): FFA1 in its void facing the whole map (drawn, picture
+  checked) GPU 0.13 ms / host median 0.7 ms, against 0.26 / 0.7 in the map and 0.11 / 0.5
+  for ffa3's void; Vanilla Plus 0.28 ms GPU in the void against 0.63 in the map. One run
+  of FFA1's void had 10-20 ms frames spread over unrelated phases; two repeats had none
+  (another agent's build on the PC).
+
+So neither the instance's drawing nor FFA1 seen from its void costs anything here, and
+no fix is made. Not covered by these tests: the real academy's position and piece on
+FFA1, players, NPCs and effects there (in codemp `SP_misc_bsp` also spawns the piece's
+entities: `academy2` holds 12 `NPC_Jedi`, Luke, Kyle and Rosh, which run on the server
+and would slow EJK players too), a low-end card. The `ffa1-academy-perf` debug-panel
+entry asks for the timings, `viewpos` and logs at the spot.
+
 ## Expedition lag on weaker PCs (30/11/2026)
 
 Branch `personal/expedition-perf`, based on `main` `380cdd846`. Players on lower-end PCs
