@@ -653,6 +653,23 @@ impl ChatOverlay {
         // The stock prefix as the server wrote it, for the classic chat box.
         let lead = display[..display.len() - body.len()].to_owned();
         let body = options::clean_body(body, self.options.clean);
+        // Magenta is a whisper's colour: a player's public or team line can't wear it.
+        let body = match kind {
+            ServerEventKind::Chat | ServerEventKind::TeamChat
+                if self.options.purple_whispers_only
+                    && target.is_some()
+                    && !private
+                    && !server_private =>
+            {
+                let colour = if kind == ServerEventKind::TeamChat {
+                    '5'
+                } else {
+                    '2'
+                };
+                options::unpurple(body, colour)
+            }
+            _ => body,
+        };
         let (body, emojis) = if self.options.emojis {
             self.emojis.markup(&body)
         } else {

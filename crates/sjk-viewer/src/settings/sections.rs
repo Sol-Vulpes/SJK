@@ -432,6 +432,7 @@ const CHAT: &[Section] = &[
             "cg_chatBoxEmojis",
             "cg_chatRememberChannel",
             "cg_chatColor",
+            "cg_chatPurpleWhispersOnly",
             "cg_pmOnlyChat",
             "cl_logChat",
             "cl_charset",

@@ -200,6 +200,47 @@ mod tests {
     }
 
     #[test]
+    fn purple_is_kept_for_whispers() {
+        let game = roster(0, &[(0, "Sol"), (4, "Bob")]);
+        let mut chat = chat_with(&game);
+        let now = Instant::now();
+        chat.receive(
+            ServerEventKind::Chat,
+            "Bob^7: ^2[Sol^7]: ^6psst".into(),
+            Some(4),
+            now,
+        );
+        chat.receive(
+            ServerEventKind::TeamChat,
+            "(Bob^7): ^6go ^1now".into(),
+            Some(4),
+            now,
+        );
+        chat.receive(
+            ServerEventKind::Chat,
+            "\u{19}[Bob^7]: ^6real".into(),
+            Some(4),
+            now,
+        );
+        // The server's own words keep theirs.
+        chat.receive(ServerEventKind::Chat, "^6{JoF}^7 says hi".into(), None, now);
+        let bodies: Vec<&str> = chat.lines.iter().map(|line| line.body.as_str()).collect();
+        assert_eq!(
+            bodies,
+            [
+                "^2[Sol^7]: ^2psst",
+                "^5go ^1now",
+                "^6real",
+                "^6{JoF}^7 says hi"
+            ]
+        );
+        // Off, a public line keeps its purple.
+        chat.options.purple_whispers_only = false;
+        chat.receive(ServerEventKind::Chat, "Bob^7: ^6hi".into(), Some(4), now);
+        assert_eq!(chat.lines.back().unwrap().body, "^6hi");
+    }
+
+    #[test]
     fn our_private_echo_exposes_only_its_body_for_console_metadata() {
         let chat = chat_with(&roster(0, &[(0, "^2Sol"), (4, "Bob")]));
         assert_eq!(

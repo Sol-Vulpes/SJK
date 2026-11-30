@@ -1262,6 +1262,11 @@ pub(super) const HUD: &[Setting] = &[
         kind: ValueKind::Choice(crate::chat::incoming_color::CHOICES),
     },
     Setting {
+        label: "Purple only in whispers",
+        cvar: crate::chat::options::PURPLE_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Chat text outline",
         cvar: crate::chat::options::OUTLINE_CVAR,
         kind: ValueKind::Bool,

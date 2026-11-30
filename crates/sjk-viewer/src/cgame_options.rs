@@ -80,6 +80,11 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
             "Incoming message colour: 0 original, 1-9 chat codes, 10 black; names and outgoing text unchanged",
         ),
         (
+            crate::chat::options::PURPLE_CVAR,
+            1,
+            "Magenta (^6, a whisper's colour) in public and team messages shows green or cyan, so no message can pass for a whisper",
+        ),
+        (
             "cg_cleanChatbox",
             0,
             "Clean body colours and suppress repeated messages",

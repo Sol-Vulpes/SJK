@@ -1125,6 +1125,10 @@ const HELP: &[(&str, &str)] = &[
         "Colour public All chat text. Names, team/admin chat, whispers and SJK chat keep their colours. 0 keeps originals.",
     ),
     (
+        crate::chat::options::PURPLE_CVAR,
+        "Purple is a whisper's colour: purple in a public or team message shows green or cyan instead, so nobody can fake a whisper.",
+    ),
+    (
         crate::chat::options::OUTLINE_CVAR,
         "Edges chat letters and what you type in a dark outline instead of a shadow, so they read over bright maps.",
     ),

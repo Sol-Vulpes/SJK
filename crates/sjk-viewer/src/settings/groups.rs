@@ -113,6 +113,7 @@ const CHAT_ROWS: &[&str] = &[
     crate::chat::options::OUTLINE_CVAR,
     crate::text::DARK_OUTLINE_CVAR,
     crate::chat::incoming_color::CVAR,
+    crate::chat::options::PURPLE_CVAR,
     crate::chat::options::CARD_SCALE_CVAR,
     crate::text::charset::CVAR,
     "cl_sjkChat",
@@ -704,6 +705,7 @@ impl Group {
                 crate::chat::options::OUTLINE_CVAR,
                 crate::text::DARK_OUTLINE_CVAR,
                 crate::chat::incoming_color::CVAR,
+                crate::chat::options::PURPLE_CVAR,
                 crate::chat::options::CARD_SCALE_CVAR,
             ],
             Self::Scoreboard => &[
