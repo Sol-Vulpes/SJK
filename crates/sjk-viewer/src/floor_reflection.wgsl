@@ -27,7 +27,7 @@ struct FloorOutput {
     @location(2) uv: vec2<f32>,
 };
 @vertex fn floor_vertex(input: VertexInput) -> FloorOutput {
-    return FloorOutput(camera.view_projection*vec4(input.position,1.0),input.position,input.normal,
+    return FloorOutput(world_clip(input.position),input.position,input.normal,
         input.texture_coordinates);
 }
 fn floor_screen(world: vec3<f32>) -> vec2<f32> {

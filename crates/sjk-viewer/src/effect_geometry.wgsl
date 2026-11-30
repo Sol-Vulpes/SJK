@@ -31,7 +31,9 @@ fn vertex_main(
     @location(5) depth_hack: f32,
 ) -> VertexOutput {
     var output: VertexOutput;
-    output.position = camera.view_projection * vec4(position, 1.0);
+    // About the eye, as vertex_transform.wgsl's `world_clip`: impact marks lie on walls.
+    output.position = camera.view_projection * vec4(position - camera.position, 0.0)
+        + camera.view_projection * vec4(camera.position, 1.0);
     output.position.z *= mix(1.0, 0.3, depth_hack);
     if (u32(camera.view_flags) & 1u) != 0u && depth_hack > 0.5 { output.position = vec4(2.0, 2.0,
         2.0, 1.0); }

@@ -11,8 +11,13 @@ struct Camera {
 // Scene pixel to buffer texel, xy.
 @group(1) @binding(2) var<uniform> scale: vec4<f32>;
 
+// `world_clip` of vertex_transform.wgsl, word for word: this pass tests for equal depth.
+fn world_clip(world: vec3<f32>) -> vec4<f32> {
+    let eye = camera.eye;
+    return camera.matrix * vec4(world - eye, 0.0) + camera.matrix * vec4(eye, 1.0);
+}
 @vertex fn vertex(@location(0) position: vec3<f32>) -> @builtin(position) @invariant vec4<f32> {
-    return camera.matrix * vec4(position, 1.0);
+    return world_clip(position);
 }
 
 @fragment fn fragment(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {

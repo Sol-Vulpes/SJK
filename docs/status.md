@@ -1,3 +1,39 @@
+## Decals a unit off a wall, sky portal effects (30/11/2026)
+
+Branch `personal/zfight-decals`, based on `main` `d789493b2`.
+
+- **Z-fighting far from the map's centre (hub report #350, Hormorn).** Expedition's Sith
+  masks (`textures/duelroom/sithmask_shader`, `polygonOffset` patches exactly a unit in
+  front of their wall around x -21952, y -22536) are the surfaces matching the report
+  ("an image 1 unit off the wall"). Likely cause, found in the code: every vertex was
+  projected with the whole `view_projection * vec4(world, 1)`, whose depth and w rows
+  each round terms the size of the world's coordinates, so their difference (the depth)
+  can lose units at a few hundred units' distance; rd-vanilla projects the eye-space
+  point, which keeps them together. World passes now project about the eye
+  (`world_clip`, see the decals in [rendering.md](rendering.md)). Depth format
+  (Depth32Float), near plane (2, stock 4) and bias (rd-vanilla's -1/-2) are unchanged.
+  Evidence: a CPU f32 model (`world_clip_tests.rs`: the wall covers the mask at 316 of
+  2000 camera positions 500 to 1500 units away projected whole, at none about the eye).
+  Not reproduced on the GPU: the ignored world shot `expedition_sith_mask_depth` (13
+  views straight on and grazing, 8 eye steps each) showed no flicker before or after on
+  Sol's card at default shot settings, so the fix is unproven against the report; other
+  drivers, settings (real-time lighting) or views may differ. Also the likely cause of
+  "decals flicker on every map" (open below), not checked there.
+- **Sky portal effects (hub report #346).** JoF's `jofmemorial` plays
+  `perso/coffin_beam_portalsky` (an `org2fromTrace` line) from an `fx_runner` in its
+  `misc_skyportal` room, so its entity is `isPortalEnt`; the client dropped that flag and
+  drew the beam in the main view, inside the unseen skybox room, so the sky beam over the
+  coffins never showed. Such effects are now drawn by the sky portal's view alone, as
+  stock's `FX_Add(portal)` does. The EFX itself parsed and played correctly.
+
+Verified: fmt, clippy on the viewer (no new warnings), the viewer's and sjk-effect's tests
+(new: the memorial beam's EFX parsed and played up to a ceiling, sky-portal billboards
+split from the main view's, `world_clip` spelled alike in every equal-depth program).
+`settings::help` `every_setting_says_what_it_does_in_two_lines` fails on `main` too
+(`r_textureCompression`'s help is three lines).
+Not verified: the beam on the JoF server (it needs the coffins' `target_activate1`), the
+masks in a game window, other maps' decals, and sky-portal cylinders and bolts (not drawn).
+
 ## Expedition lag on weaker PCs (30/11/2026)
 
 Branch `personal/expedition-perf`, based on `main` `380cdd846`. Players on lower-end PCs
@@ -13966,7 +14002,8 @@ Sol is reviewing every retail world shader on the test maps of
   finds nothing new: nearly every switch and door control already glows through its
   shader, and the three that do not have no lights painted. 31 textures emit.
   Not yet looked at in game.
-- Open: decals flicker on every map (Sol). Their bias matches rd-vanilla; only the
+- Open: decals flicker on every map (Sol); likely the depth rounding fixed on 30/11/2026
+  (top of this page), not yet checked there. Their bias matches rd-vanilla; only the
   fog pass lacked it (fixed, and since 13/10/2026 decals take their wall's fog). The
   cause outside fog needs a reproduction (map, decal, distance): `world_note_flicker`
   at the `mp/ctf4` decal showed none, and the sky flicker found on `jofmemorial` was the

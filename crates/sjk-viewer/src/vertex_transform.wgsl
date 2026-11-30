@@ -51,8 +51,20 @@ fn instance_position(input: VertexInput, instance: InstanceInput) -> vec3<f32> {
         + rotate_vector(instance.rotation, input.position * instance.scale);
 }
 
+// The clip position of a world point: `view_projection * vec4(world, 1)` taken about the
+// eye, the same in every pass that draws the world (`world_clip` in vertex_transform.wgsl).
+// Multiplied out whole, the depth row and the w row each round terms as large as the
+// world's coordinates, and their tiny difference (the depth) lost several units at a few
+// hundred units' distance: a surface a unit off a wall fought with it as the camera turned
+// (Expedition's Sith masks, hub report #350). About the eye, the terms are the point's
+// distance; the eye's own clip, the same for every vertex, shifts all depths alike.
+fn world_clip(world: vec3<f32>) -> vec4<f32> {
+    let eye = camera.camera_position;
+    return camera.view_projection * vec4(world - eye, 0.0) + camera.view_projection * vec4(eye, 1.0);
+}
+
 fn clip_position(position: vec3<f32>, depth_hack: f32) -> vec4<f32> {
-    var clip = camera.view_projection * vec4(position, 1.0);
+    var clip = world_clip(position);
     // RF_DEPTHHACK, codemp/rd-vanilla/tr_backend.cpp:906.
     clip.z *= mix(1.0, 0.3, depth_hack);
     return clip;

@@ -217,8 +217,28 @@ pass is left out: with the decal's bias and no depth of its own, its `Equal` tes
 nothing, in rd-vanilla too (whose `RB_FogPass` runs before the offset is disabled), and
 until 13/10/2026 such a decal kept its full strength in fog, taking about 40% of the fog
 of its wall (`textures/decals/mp_imperial_symbol` on `mp/ctf4`). A decal that writes
-depth keeps its biased fog pass, which meets its own depth. Flicker of decals outside fog
-is not explained by this; it is open in [status](status.md).
+depth keeps its biased fog pass, which meets its own depth.
+
+Every pass that draws the world into the scene's depth takes a vertex's clip position
+about the eye, `view_projection * vec4(world - eye, 0) + view_projection * vec4(eye, 1)`
+(`world_clip` in [vertex_transform.wgsl](../crates/sjk-viewer/src/vertex_transform.wgsl),
+word for word in `depth_prime.wgsl`, `ssao.wgsl`, `ssao_buffered.wgsl` and
+`sun_shadow_receiver.wgsl`, as they test for equal depth against it; impact marks and
+tags too). Until 30/11/2026 they multiplied `vec4(world, 1)` whole: the depth row and the
+w row each rounded terms the size of the world's coordinates, and the depth is their
+small difference, so far from the map's origin it lost a few units at a few hundred
+units' distance. Expedition's Sith masks (`textures/duelroom/sithmask_shader`, patches a
+unit in front of their wall at x -21952) fought with the wall as the camera turned, where
+EJK shows them clean (hub report #350): rd-vanilla multiplies by the modelview first and
+projects the eye-space point, so its depth and w share one rounded eye depth. A CPU f32
+model of the masks' wall ([world_clip_tests.rs](../crates/sjk-viewer/src/world_clip_tests.rs))
+loses the wall-versus-mask test at 316 of 2000 views from 500 to 1500 units projected
+whole and at none about the eye; on Sol's card the world shot `expedition_sith_mask_depth`
+showed no flicker either way, so the report itself is not reproduced. The eye's own clip is the same for every vertex,
+so its rounding moves all depths alike and never reorders two surfaces. The programs on
+the sky faces (`sky_stage.wgsl`, `clouds.wgsl`, `sky_portal_main`) keep the plain product,
+alike among themselves: their push
+([below](#sky-faces-depth)) already covers the old rounding.
 
 An effect atlas stage takes the effect's own colour (its EFX `rgb` and the fade of an
 effect without `useAlpha`) except where it multiplies the scene (`GL_DST_COLOR` with
@@ -3942,6 +3962,16 @@ renders through each secondary view (floor mirrors on ffa3, duel6's sky portal, 
 of `sjk_shaders_e`) and prints which targets a world holds; `scene_view_targets_resize`
 checks the mirror target follows `r_superSample` and a resize (with
 `SJK_SHOT_CVARS=r_superSample=1,r_renderScale=50`, the render scale).
+
+An effect played by a sky-portal entity (`isPortalEnt`: a map's `fx_runner` in its
+`misc_skyportal` room) is drawn by the sky portal's view only, never by the main view, as
+stock's `FX_Add(portal)` adds only the primitives of its own pass. Its particles carry
+`Particle::sky_portal`; their billboards fill ranges of their own
+(`Ranges::sky_portal_view`), which the sky view composites after its world, without the
+frame's impact marks, tags, blades, geometry primitives or glow. Until 30/11/2026 the flag
+was dropped and such an effect stood in the unseen skybox room: the sky beam over the
+coffins of JoF's `jofmemorial` (`perso/coffin_beam_portalsky`, hub report #346) never
+showed in the sky. Cylinders and bolts of a sky-portal effect are not drawn at all.
 
 Camera-range caches also retain their PVS/area selection independently of the
 camera frustum. Turning or moving within a cluster rechecks bounds but reuses

@@ -2,7 +2,7 @@
 @group(1) @binding(1) var<uniform> portal_control: vec4<f32>;
 @vertex fn portal_main(vertex: VertexInput,
     instance: InstanceInput) -> @builtin(position) vec4<f32> {
-    return camera.view_projection * vec4(instance_position(vertex, instance), 1.0);
+    return world_clip(instance_position(vertex, instance));
 }
 // A sky face's depth, pushed back by `SKY_FACE_PUSH` of its distance (the clip-space
 // share between its depth and the far plane's). The world's absolute coordinates round

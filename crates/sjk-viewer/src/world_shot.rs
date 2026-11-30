@@ -285,6 +285,10 @@ mod lamp_light;
 mod notes;
 
 #[cfg(test)]
+#[path = "world_shot_decal_depth.rs"]
+mod decal_depth;
+
+#[cfg(test)]
 #[path = "world_shot_dynamic_light_cost.rs"]
 mod dynamic_light_cost;
 #[cfg(test)]

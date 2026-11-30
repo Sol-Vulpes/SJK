@@ -18,9 +18,14 @@ struct Output {
     @builtin(position) @invariant position: vec4<f32>, @location(0) world: vec3<f32>,
     @location(1) normal: vec3<f32>,
 };
+// `world_clip` of vertex_transform.wgsl, word for word: this pass tests for equal depth.
+fn world_clip(world: vec3<f32>) -> vec4<f32> {
+    let eye = camera.position;
+    return camera.vp * vec4(world - eye, 0.0) + camera.vp * vec4(eye, 1.0);
+}
 @vertex fn vertex(input: Input) -> Output {
     var result: Output;
-    result.position = camera.vp * vec4(input.position, 1.0);
+    result.position = world_clip(input.position);
     result.world = input.position;
     result.normal = input.normal;
     return result;
