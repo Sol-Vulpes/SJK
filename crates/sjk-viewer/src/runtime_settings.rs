@@ -142,11 +142,15 @@ impl GpuState {
             .text_value("r_resolution")
             .and_then(parse_resolution);
         let pixels = high_dpi(console);
+        let refresh = console
+            .integer_cvar(crate::settings::REFRESH_CVAR)
+            .unwrap_or(0)
+            .clamp(0, 1000) as u32;
         let exclusive = display == DisplayMode::Exclusive;
         // An exclusive video mode is the resolution, so a new size re-enters it.
         let resized = exclusive && resolution.is_some_and(|size| size != self.applied_resolution);
         if Some(display) != self.applied_display || resized {
-            window.set_fullscreen(fullscreen_for(window, display, resolution));
+            window.set_fullscreen(fullscreen_for(window, display, resolution, refresh));
             self.display_changed_at = Instant::now();
             // Leaving fullscreen restores the old window size; ask for
             // r_resolution again in case it changed meanwhile.
@@ -318,6 +322,7 @@ fn fullscreen_for(
     window: &winit::window::Window,
     display: DisplayMode,
     resolution: Option<[u32; 2]>,
+    refresh: u32,
 ) -> Option<Fullscreen> {
     match display {
         DisplayMode::Windowed => None,
@@ -325,7 +330,7 @@ fn fullscreen_for(
         DisplayMode::Exclusive => {
             let mode = resolution
                 .filter(|_| exclusive_supported(window))
-                .and_then(|size| exclusive_video_mode(window, size));
+                .and_then(|size| exclusive_video_mode(window, size, refresh));
             if mode.is_none() {
                 eprintln!(
                     "exclusive fullscreen unavailable at r_resolution {resolution:?};                     using borderless fullscreen"

@@ -287,6 +287,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Fullscreen kind: 0 borderless at the desktop size, 1 exclusive video mode at r_resolution",
         ),
         CvarDefinition::new(
+            crate::settings::REFRESH_CVAR,
+            0_i64,
+            archive,
+            "Exclusive fullscreen refresh rate in Hz, the nearest the monitor has at r_resolution; 0 is its highest (vid_restart applies it)",
+        ),
+        CvarDefinition::new(
             "r_swapInterval",
             false,
             archive,

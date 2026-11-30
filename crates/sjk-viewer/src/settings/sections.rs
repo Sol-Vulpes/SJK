@@ -446,6 +446,7 @@ const CHAT: &[Section] = &[
             "cg_chatFont",
             "cg_chatBoxLineSpacing",
             "cg_chatBoxLetterSpacing",
+            "cg_chatBoxCutOffLength",
             "cg_chatBoxBackdrop",
             "cg_chatBoxOutline",
             "cg_darkTextOutline",

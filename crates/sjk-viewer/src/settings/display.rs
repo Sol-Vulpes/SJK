@@ -15,6 +15,9 @@ use winit::window::Window;
 
 /// Cvar choosing the kind of fullscreen `r_fullscreen 1` gives.
 pub(crate) const EXCLUSIVE_CVAR: &str = "r_exclusiveFullscreen";
+/// EternalJK's `r_displayRefresh`: exclusive fullscreen's refresh rate in Hz, 0 the
+/// monitor's highest at `r_resolution`.
+pub(crate) const REFRESH_CVAR: &str = "r_displayRefresh";
 
 /// Cvar: whether the window's size (`r_resolution`) and the world's resolution count the
 /// screen's pixels (1) or its points (0), the units its display scaling sizes things in.
@@ -267,22 +270,57 @@ pub(crate) fn exclusive_supported(window: &Window) -> bool {
     })
 }
 
-/// The monitor's video mode of exactly `size`, at its highest refresh rate
-/// and colour depth, for exclusive fullscreen.
+/// The monitor's video mode of exactly `size` for exclusive fullscreen: at the
+/// refresh rate nearest `refresh` Hz (`r_displayRefresh`), or the highest when it
+/// is 0; the deepest colour among equals.
 pub(crate) fn exclusive_video_mode(
     window: &Window,
     size: [u32; 2],
+    refresh: u32,
 ) -> Option<winit::monitor::VideoModeHandle> {
     window
         .current_monitor()?
         .video_modes()
         .filter(|mode| [mode.size().width, mode.size().height] == size)
-        .max_by_key(|mode| (mode.refresh_rate_millihertz(), mode.bit_depth()))
+        .max_by_key(|mode| refresh_rank(mode.refresh_rate_millihertz(), mode.bit_depth(), refresh))
+}
+
+/// How well a mode of `millihertz` and `depth` bits suits `r_displayRefresh`
+/// `refresh`, higher better: the nearest rate (a 144 Hz ask takes 143.981 Hz),
+/// then the higher of two equally near, then the colour depth.
+fn refresh_rank(millihertz: u32, depth: u16, refresh: u32) -> (i64, u32, u16) {
+    let nearness = if refresh == 0 {
+        0
+    } else {
+        -(i64::from(millihertz) - i64::from(refresh) * 1000).abs()
+    };
+    (nearness, millihertz, depth)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_refresh_picks_the_nearest_rate() {
+        let pick = |refresh| {
+            [
+                (59_940, 32),
+                (60_000, 32),
+                (143_981, 32),
+                (240_000, 24),
+                (240_000, 32),
+            ]
+            .into_iter()
+            .max_by_key(|&(mhz, depth)| refresh_rank(mhz, depth, refresh))
+            .unwrap()
+        };
+        assert_eq!(pick(0), (240_000, 32));
+        assert_eq!(pick(144), (143_981, 32));
+        assert_eq!(pick(60), (60_000, 32));
+        assert_eq!(pick(59), (59_940, 32));
+        assert_eq!(pick(1000), (240_000, 32));
+    }
 
     #[test]
     fn cvars_map_to_modes() {
