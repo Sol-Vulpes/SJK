@@ -10984,3 +10984,11 @@ change: Loops at half (rain 0.3, wind 0.2 per ear), thunder and gusts at half.
 change: s_weatherSounds 0 stops a thunder or gust still sounding at once.
 test: s_weatherSounds 1, r_weatherForce 3, r_weatherLightning 1: rain and thunder, not too loud.
 test: s_weatherSounds 0 during a thunder: silence at once; 1 again: rain is back.
+
+[lost-packets]
+area: Gameplay
+title: A failed packet send no longer disconnects (hub #344, os error 10055)
+change: No buffer space, a reset or a brief network drop loses that packet, as stock does.
+change: The session log says "network: N packet(s) could not be sent" at most every 10 s.
+test: Play on a server a few minutes: nothing changes, no "could not be sent" line.
+note: The error itself was not reproduced; the fix is pinned by unit tests.

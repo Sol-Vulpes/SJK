@@ -735,6 +735,27 @@ works from the menu. This does not change server noclip permissions.
 Servers using `g_inactivity` can still drop a flying player: talk-only commands
 do not reset the inactivity timer, as with fake noclip.
 
+## Socket errors
+
+A failed send or read on the game connection's socket loses that one datagram, as the
+engine's `NET_SendPacket` and `NET_GetPacket` do (`codemp/qcommon/net_ip.cpp`), instead
+of ending the session ([transient.rs](../crates/sjk-network/src/transient.rs)): no buffer
+space (`WSAENOBUFS` 10055, `ENOBUFS`), a full queue (`WouldBlock`), the reset Windows
+hands a UDP socket for an earlier datagram's "port unreachable" (`WSAECONNRESET`), an
+interrupted call, and the network briefly gone (unreachable network or host, network
+down). The outgoing sequence still counts the lost packet, as `Netchan_Transmit` does,
+so the server sees an ordinary gap; a server that is really gone ends the session by the
+usual timeout. Other errors (an invalid or closed socket, a datagram too large) still
+end it. A poll reads past up to eight such errors in a row. Lost sends are counted in
+`ConnectionTraffic::send_failed` and told in the session log at most every ten seconds
+([lost_sends.rs](../crates/sjk-client/src/lost_sends.rs)). Before this a single
+`WSAENOBUFS` sent a player to the menu with "Disconnected: ... (os error 10055)" (hub
+report #344, build 2026.1125.2). The connection socket sends only move and reliable
+packets (`cl_maxpackets`, 125 a second by default, each well under 1 KB) and stays
+blocking for sends, so SJK does not fill its own send buffer: `WSAENOBUFS` on a blocking
+UDP send means Windows ran short of buffers system-wide (a VPN or network driver, other
+programs), and `SO_SNDBUF` is left at its default.
+
 ## User commands and move packets
 
 The client makes user commands on a clock of their own, on a steady grid rather

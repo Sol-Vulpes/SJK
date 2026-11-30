@@ -90,6 +90,7 @@ pub use server_move::{
 };
 pub mod query;
 mod receive_poll;
+mod transient;
 
 pub use status::{ServerStatus, StatusPlayer, parse_status_response, query_server_status};
 
@@ -245,6 +246,11 @@ pub struct ConnectionTraffic {
     /// Packets discarded because they are out-of-band, not part of the
     /// sequenced stream.
     pub out_of_band: u64,
+    /// Packets the socket could not send, lost as `NET_SendPacket` loses them
+    /// ([`transient`]): no buffer space, a full queue, a reset or the network gone.
+    pub send_failed: u64,
+    /// The latest of those failures: its kind and operating-system code.
+    pub last_send_error: Option<(io::ErrorKind, Option<i32>)>,
 }
 
 impl LegacyConnection {
@@ -626,9 +632,17 @@ impl LegacyConnection {
         packet.extend_from_slice(&self.outgoing_sequence.to_le_bytes());
         packet.extend_from_slice(&self.qport.to_le_bytes());
         packet.extend_from_slice(payload);
-        self.socket.send_to(&packet, self.server)?;
-        self.traffic.sent += 1;
+        // `Netchan_Transmit` counts the sequence whether or not `NET_SendPacket` got the
+        // datagram out; a lost one is a gap the server already lives with.
         self.outgoing_sequence += 1;
+        match self.socket.send_to(&packet, self.server) {
+            Ok(_) => self.traffic.sent += 1,
+            Err(error) if transient::lost_datagram(&error) => {
+                self.traffic.send_failed += 1;
+                self.traffic.last_send_error = Some((error.kind(), error.raw_os_error()));
+            }
+            Err(error) => return Err(error.into()),
+        }
         Ok(())
     }
 }
@@ -1315,12 +1329,9 @@ fn receive_until(
     loop {
         match socket.recv_from(packet) {
             Ok(received) => return Ok(Some(received)),
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-                ) =>
-            {
+            // A reset (an earlier datagram's "port unreachable") or no buffer space
+            // loses that datagram only (`NET_GetPacket`, [`transient`]).
+            Err(error) if transient::lost_datagram(&error) => {
                 if Instant::now() >= deadline {
                     return Ok(None);
                 }
