@@ -602,7 +602,8 @@ Where they show:
   black edges, Supporter violet with gold edges and a gold centre stripe), sized after the emblem; they take room from the name,
   never the columns, and fewer show where the name would keep less than half its room
   (the SJK UI: what the whole name leaves, and a third of its room at least, so a
-  short name shows every bar). Derived only when the roster or the rows change.
+  short name shows every bar; a compact board's name column grows by the bars'
+  room, so every bar shows there, [sjk-ui.md](sjk-ui.md)). Derived only when the roster or the rows change.
 - The player card (`inspect`): the medallions in a row under the hub name; a pinned card
   names them too in small print, with a repeatable one's count.
 - The SJK UI's Players page: the chosen player's card lists their medallions and names.

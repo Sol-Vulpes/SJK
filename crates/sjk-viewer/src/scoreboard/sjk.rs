@@ -98,8 +98,10 @@ const ROW_LEAST: f32 = 20.0;
 const COMPACT_MOST: f32 = 32.0;
 const COMPACT_FLOOR: f32 = 20.0;
 /// A compact list's name column: at least this wide, so a server of short
-/// names still reads as a board, and at most this wide (a longer name ends in
-/// an ellipsis); squeezed to [`COMPACT_NAME_SQUEEZED`] at the least when the
+/// names still reads as a board, and a name at most this wide (a longer one
+/// ends in an ellipsis), with the room of its emblem and every medal bar on
+/// top (01/12/2026: the bars no longer share the name's cap, where a fourth
+/// was left out); squeezed to [`COMPACT_NAME_SQUEEZED`] at the least when the
 /// board would otherwise run past [`RIGHT`].
 const COMPACT_NAME_LEAST: f32 = 140.0;
 const COMPACT_NAME_MOST: f32 = 320.0;
@@ -1087,8 +1089,9 @@ impl Painter<'_> {
         (centre - width * 0.5).max(clear).min(RIGHT - width)
     }
 
-    /// A compact name column for names that need `need`: within
-    /// [`COMPACT_NAME_LEAST`] and [`COMPACT_NAME_MOST`], and narrower when
+    /// A compact name column for names that need `need` ([`Self::names_need`],
+    /// each name counted to [`COMPACT_NAME_MOST`] at most): at least
+    /// [`COMPACT_NAME_LEAST`], and narrower when
     /// `across` such lists side by side would not stand between `clear` (the
     /// least left edge, [`Self::place`]) and [`RIGHT`], or be wider than the full
     /// board (down to [`COMPACT_NAME_SQUEEZED`]).
@@ -1098,7 +1101,7 @@ impl Painter<'_> {
         // Never wider than the full board, however far the chat column lies.
         let room = (RIGHT - clear).min(BOARD_WIDTH);
         let fits = (room - GUTTER * (across - 1.0)) / across - fixed;
-        need.clamp(COMPACT_NAME_LEAST, COMPACT_NAME_MOST)
+        need.max(COMPACT_NAME_LEAST)
             .min(fits)
             .max(COMPACT_NAME_SQUEEZED)
     }
@@ -1123,7 +1126,8 @@ impl Painter<'_> {
 
     /// The name column the rows `member` takes need in a compact list of
     /// rows `height` tall: the widest name, measured as [`Self::row`] draws
-    /// it, with what follows it (the emblem and every bar, "Ready").
+    /// it and counted to [`COMPACT_NAME_MOST`] at most (a longer one ends in an
+    /// ellipsis), with what follows it (the emblem and every bar, "Ready").
     fn names_need(
         &self,
         rows: &[ScoreRow],
@@ -1135,8 +1139,9 @@ impl Painter<'_> {
         rows.iter()
             .filter(|row| member(row))
             .map(|row| {
-                let name = self.width(TextFamily::Body, &shown_name(row), size, FontWeight::Regular)
-                    + jof_room(&row.name, size);
+                let name = (self.width(TextFamily::Body, &shown_name(row), size, FontWeight::Regular)
+                    + jof_room(&row.name, size))
+                .min(COMPACT_NAME_MOST);
                 let marks = row.identity.map_or(0.0, |tag| {
                     let bars = super::identity_mark::ribbon_count(tag.medals, side, f32::MAX);
                     super::identity_mark::marks_width(side, bars) + 10.0
@@ -2135,10 +2140,17 @@ impl Painter<'_> {
         ) + jof;
         // The bars take what the whole name leaves, and a third of the
         // name's room at least, so a long name is cut no shorter than it
-        // was when only three bars could show.
+        // was when only three bars could show; on a compact board, whose
+        // column holds a name to [`COMPACT_NAME_MOST`] and every bar besides,
+        // what lies past that name.
         let ribbons = row.identity.map_or(0, |tag| {
             let left = room - ready_width - full_name - 10.0;
-            super::identity_mark::ribbon_count(tag.medals, side, (room / 3.0).max(left))
+            let past = if self.header.compact {
+                room - ready_width - COMPACT_NAME_MOST - 10.0
+            } else {
+                0.0
+            };
+            super::identity_mark::ribbon_count(tag.medals, side, (room / 3.0).max(left).max(past))
         });
         let marks = if row.identity.is_some() {
             super::identity_mark::marks_width(side, ribbons) + 10.0
@@ -3224,6 +3236,86 @@ mod tests {
             })
             .count();
         assert!(bars >= 3, "{bars} bars");
+    }
+
+    /// Every known medal shows as a bar on a compact board, a long name's too:
+    /// the column grows by the bars' room, and the name is cut where it was
+    /// (01/12/2026: a fourth bar was left out after a middling name).
+    #[test]
+    fn a_compact_board_shows_every_bar() {
+        let viewport = [1920.0, 1080.0];
+        let mut ffa = header(0, 0);
+        ffa.compact = true;
+        let short: Vec<_> = (0..8).map(|client| row(client, 0, 9)).collect();
+        let medals = |ids: &[&str]| {
+            let list: Vec<sjk_identity::Medal> = ids
+                .iter()
+                .map(|id| sjk_identity::Medal {
+                    id: (*id).to_owned(),
+                    count: 1,
+                    awarded: 0,
+                    note: String::new(),
+                    rank: 1,
+                })
+                .collect();
+            crate::medals::Medals::from_wire(&list)
+        };
+        let tag = |medals| crate::player_identity::Tag {
+            verified: true,
+            tick: sjk_identity::Tick::None,
+            trust: None,
+            emoji: Default::default(),
+            medals,
+            client: None,
+        };
+        let every: Vec<&str> = crate::medals::Medal::ALL
+            .iter()
+            .map(|medal| medal.id())
+            .collect();
+        let side = 20.0 * 1.05;
+        let (bar_width, bar_height, _) = super::super::identity_mark::ribbon_size(side);
+        // The bars on the row whose middle is `middle`: how many, and where the
+        // last ends.
+        let bars_on = |ui: &MenuCanvas, middle: f32| {
+            let mut edges: Vec<(i32, f32)> = ui
+                .draw_list()
+                .commands()
+                .iter()
+                .filter_map(|command| match command {
+                    DrawCommand::SolidRect { rect, .. }
+                        if (rect.width - bar_width).abs() < 0.01
+                            && (rect.height - bar_height).abs() < 0.01
+                            && (rect.y + rect.height * 0.5 - middle).abs() < 8.0 =>
+                    {
+                        Some((rect.x.round() as i32, rect.x + rect.width))
+                    }
+                    _ => None,
+                })
+                .collect();
+            edges.sort_unstable_by_key(|(x, _)| *x);
+            edges.dedup_by_key(|(x, _)| *x);
+            let end = edges.iter().map(|(_, end)| *end).fold(0.0, f32::max);
+            (edges.len(), end)
+        };
+        for name in [
+            "^2JoF''kushina^5deer . i",
+            "^1Mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        ] {
+            let mut rows = short.clone();
+            rows[4].name = name.to_owned();
+            rows[4].identity = Some(tag(medals(&every)));
+            rows[2].name = "^5Padawan^7Rexxxxxxxxxxx".to_owned();
+            rows[2].identity = Some(tag(medals(&every[..4])));
+            let ui = draw(&rows, &ffa, viewport);
+            let score = text_rect(&ui, "9").expect("a score");
+            let shown = text_rect(&ui, name).expect("the name");
+            let (count, end) = bars_on(&ui, shown.y + shown.height * 0.5);
+            assert_eq!(count, every.len(), "{name}");
+            // The bars end short of the first score's digits.
+            assert!(end <= score.x, "{name}: {end} {}", score.x);
+            let other = text_rect(&ui, &rows[2].name).expect("the other name");
+            assert_eq!(bars_on(&ui, other.y + other.height * 0.5).0, 4, "{name}");
+        }
     }
 
     fn three_medals() -> crate::medals::Medals {
