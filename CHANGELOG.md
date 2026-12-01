@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Ticks: one sun per rank. SJK staff wear an eclipse, the creator's sun takes the Sun blade's colours with sixteen turning rays and a red glow, and a pale dawn sun marks the players SJK's creator made trusted, who also get an SJK TRUSTED pill on their player card _(Sol)_
 - Collection > Toys: with a larger menu text size (`ui_textScale` above 1) the rows grow with the text, so the line under each toy's name no longer falls on the row's bottom edge _(Kushina)_
 
 ## 2026.1201.1 (Beta) | 01/12/2026

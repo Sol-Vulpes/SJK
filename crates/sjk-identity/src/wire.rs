@@ -46,7 +46,9 @@ pub enum Tick {
     Jawa,
     /// JKR's creator: rust.
     Jkr,
-    /// SJK staff.
+    /// A trusted player (`PROTOCOL.md`, "Trusted"), who verifies others: a pale dawn sun.
+    Trusted,
+    /// SJK staff: an eclipse.
     Staff,
     /// SJK's creator: the solar tick.
     Creator,
@@ -90,6 +92,7 @@ impl Tick {
             Self::Sith => "Sith",
             Self::Jawa => "Jawa",
             Self::Jkr => "JKR creator",
+            Self::Trusted => "SJK trusted",
             Self::Staff => "SJK staff",
             Self::Creator => "SJK creator",
         }
@@ -126,6 +129,16 @@ pub struct Profile {
     /// up (the hub's `PROTOCOL.md`, "All access"; absent when false and from older hubs).
     #[serde(default)]
     pub all_access: bool,
+    /// Whether SJK's creator made this person trusted (the hub's `PROTOCOL.md`,
+    /// "Trusted", since 01/12/2026): a role between players and staff, not the chat's
+    /// automatic [`Trust::Trusted`]. Absent when false and from older hubs.
+    #[serde(default)]
+    pub trusted: bool,
+    /// The rights the creator gave a trusted person, one by one (`world_edit`, `chat`,
+    /// `pictures`; [`Profile::has_right`]); absent when none and from older hubs. A
+    /// right the client does not know is kept and ignored.
+    #[serde(default)]
+    pub rights: Vec<String>,
     /// The player's tick as the hub sends it (absent from older hubs); draw
     /// [`Tick::shown`].
     #[serde(default)]
@@ -249,6 +262,52 @@ impl Profile {
     /// Whether `key_id` is this person's: their main key or one linked to it.
     pub fn has_key(&self, key_id: &str) -> bool {
         self.key_id == key_id || self.keys.iter().any(|key| key == key_id)
+    }
+
+    /// Whether this person may use the tools of `right` ([`Right`]): staff hold every
+    /// right, a trusted person those the creator gave them, nobody else any.
+    pub fn has_right(&self, right: Right) -> bool {
+        self.staff || (self.trusted && self.rights.iter().any(|held| held == right.wire()))
+    }
+
+    /// Whether this person verifies players: staff, or trusted (within a daily number).
+    pub fn can_verify(&self) -> bool {
+        self.staff || self.trusted
+    }
+
+    /// Whether this person is trusted and not staff: the hub lets them act only on plain
+    /// players (`out_of_reach`), and the Staff page opens for them in its reduced form.
+    pub fn trusted_only(&self) -> bool {
+        self.trusted && !self.staff
+    }
+
+    /// Whether a trusted person may act on this one: not staff, trusted or the creator
+    /// (the hub's `out_of_reach`).
+    pub fn in_reach_of_trusted(&self) -> bool {
+        !(self.staff || self.trusted || self.creator)
+    }
+}
+
+/// A right SJK's creator gives a trusted person (`PROTOCOL.md`, "Trusted"); staff hold
+/// them all.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Right {
+    /// Publish map edits (`POST /v1/staff/map-edits`).
+    WorldEdit,
+    /// Delete SJK chat lines and mute players there.
+    Chat,
+    /// Block a player's pictures and GIFs.
+    Pictures,
+}
+
+impl Right {
+    /// The right as the hub's `rights` names it.
+    pub fn wire(self) -> &'static str {
+        match self {
+            Self::WorldEdit => "world_edit",
+            Self::Chat => "chat",
+            Self::Pictures => "pictures",
+        }
     }
 }
 

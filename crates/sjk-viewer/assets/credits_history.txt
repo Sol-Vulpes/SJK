@@ -9,6 +9,82 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 01/12/2026 | - | Trusted: a reduced Staff page, rights-gated moderation and three suns
+- cdf8979 |  | Trusted: a reduced Staff page, rights-gated moderation and three suns
++ 01/12/2026 | - | Trusted: the Map editor icon only for a key that may edit maps
+- b447625 |  | Trusted: the Map editor icon only for a key that may edit maps
++ 01/12/2026 | - | Rule of Two blade (302), Sol's fourth Secret blade: red and Sith
+- 1886d67 |  | Rule of Two blade (302), Sol's fourth Secret blade: red and Sith
++ 01/12/2026 | - | Live map cost: print the process CPU time (cores busy), for hub report #354
+- 90cece2 |  | Live map cost: print the process CPU time (cores busy), for hub report #354
++ 01/12/2026 | - | Status: hub #354 (CPU on 2026.1130.x) measured, not reproduced
+- 050e4b5 |  | Status: hub #354 (CPU on 2026.1130.x) measured, not reproduced
++ 01/12/2026 | - | Release 2026.1201.1 (Beta): failed joins say why, a livelier Open all
+- 06105eb |  | Release 2026.1201.1 (Beta): failed joins say why, a livelier Open all
++ 01/12/2026 | - | Holocrons: a livelier Open all (gems drawn in, popping stops, a tray, flying finds)
+- 0ab2c49 |  | Holocrons: a livelier Open all (gems drawn in, popping stops, a tray, flying finds)
++ 01/12/2026 | - | Holocrons: Open all's prize drawn once at rest; Best find's rays kept to its column
+- f280d9e |  | Holocrons: Open all's prize drawn once at rest; Best find's rays kept to its column
++ 01/12/2026 | - | Loading screen: failed joins say why, with Reconnect and Keep trying
+- d26e473 |  | Loading screen: failed joins say why, with Reconnect and Keep trying
++ 30/11/2026 | - | Release 2026.1130.2 (Beta): calmer weather, chat width, less memory, steadier connection
+- 5967e3b |  | Release 2026.1130.2 (Beta): calmer weather, chat width, less memory, steadier connection
++ 30/11/2026 | - | Chat width slider; r_displayRefresh picks exclusive fullscreen's refresh rate
+- 0362500 |  | Chat width slider; r_displayRefresh picks exclusive fullscreen's refresh rate
++ 30/11/2026 | - | Chat: purple only in whispers (cg_chatPurpleWhispersOnly, on by default)
+- 52d9ca5 |  | Chat: purple only in whispers (cg_chatPurpleWhispersOnly, on by default)
++ 30/11/2026 | - | World shots: sort the test modules after the merges
+- 941c9cb |  | World shots: sort the test modules after the merges
++ 30/11/2026 | - | FFA1 academy slowdown (hub #351): measuring tools, not reproduced
+- 65bba3e |  | FFA1 academy slowdown (hub #351): measuring tools, not reproduced
++ 30/11/2026 | - | Effects of sky-portal entities are drawn in the sky portal (hub #346)
+- e4b65c9 |  | Effects of sky-portal entities are drawn in the sky portal (hub #346)
++ 30/11/2026 | - | World passes project about the eye (hub #350), docs for #346 and #350
+- fca6b54 |  | World passes project about the eye (hub #350), docs for #346 and #350
++ 30/11/2026 | - | Less RAM: no decoded map textures per world, one skeleton, shared body copies (#348)
+- 5abbbd4 |  | Less RAM: no decoded map textures per world, one skeleton, shared body copies (#348)
++ 30/11/2026 | - | Chat GIFs: play GIPHY's WebP file first, as giphy.com shows it (hub #349)
+- 113cb69 |  | Chat GIFs: play GIPHY's WebP file first, as giphy.com shows it (hub #349)
++ 30/11/2026 | - | GIF tags: load with chat GIFs off (Kushina's GIF tag "gone")
+- 3002a29 |  | GIF tags: load with chat GIFs off (Kushina's GIF tag "gone")
++ 30/11/2026 | - | Model sync: a model deleted by hand downloads again; Delete on the page
+- f10cbcd |  | Model sync: a model deleted by hand downloads again; Delete on the page
++ 30/11/2026 | - | Model sync: say the hub is busy, not "list of hosts is unreadable" (hub #345)
+- 6e43c1a |  | Model sync: say the hub is busy, not "list of hosts is unreadable" (hub #345)
++ 30/11/2026 | - | Dismemberment: a cut limb keeps the owner's RGB tint (hub #347)
+- 2f3c6e7 |  | Dismemberment: a cut limb keeps the owner's RGB tint (hub #347)
++ 30/11/2026 | - | Weather sounds: at the game's own level, and off stops them at once
+- 37e2bd9 |  | Weather sounds: at the game's own level, and off stops them at once
++ 30/11/2026 | - | Network: a failed packet send or read no longer drops the connection (hub #344)
+- 6964ce2 |  | Network: a failed packet send or read no longer drops the connection (hub #344)
++ 30/11/2026 | - | Settings help: texture compression line fits the two help lines
+- 4a5c43d |  | Settings help: texture compression line fits the two help lines
++ 30/11/2026 | - | Release 2026.1130.1 (Beta): smoother big maps on lower-end PCs, identity key backup
+- f1e3702 |  | Release 2026.1130.1 (Beta): smoother big maps on lower-end PCs, identity key backup
++ 30/11/2026 | - | Expedition: light styles on the GPU, compression on small cards, pipeline cache saved again
+- e5242be |  | Expedition: light styles on the GPU, compression on small cards, pipeline cache saved again
++ 29/11/2026 | - | Status: the players' site and passkeys are live at sjk-auth.dfox.app
+- 380cdd8 |  | Status: the players' site and passkeys are live at sjk-auth.dfox.app
++ 29/11/2026 | - | Identity: a lost identity.key comes back from a copy outside the game folder
+- c6f174c |  | Identity: a lost identity.key comes back from a copy outside the game folder
++ 28/11/2026 | - | Release 2026.1128.1 (Beta): pinned chat cards, a scrolling trade list, HUD and scoreboard fixes, wide entities
+- 19faa57 |  | Release 2026.1128.1 (Beta): pinned chat cards, a scrolling trade list, HUD and scoreboard fixes, wide entities
++ 28/11/2026 | - | Credits: Kushina's #459 #461 #462-#465
+- ecf0b6d |  | Credits: Kushina's #459 #461 #462-#465
++ 28/11/2026 | - | Credits: Milamber's #466
+- 522a4ed |  | Credits: Milamber's #466
++ 26/11/2026 | - | Classic scoreboard: read PM_INTERMISSION (7), not PM_FREEZE (6)
+- a3af672 |  | Classic scoreboard: read PM_INTERMISSION (7), not PM_FREEZE (6)
++ 26/11/2026 | - | Players: catch up a joiner's clientinfo only after a worker's load
+- 6d95588 |  | Players: catch up a joiner's clientinfo only after a worker's load
++ 26/11/2026 | - | Session log: late chat, intermission false freezes, packets a second (hub #335, #324, #336)
+- e4198bb |  | Session log: late chat, intermission false freezes, packets a second (hub #335, #324, #336)
++ 26/11/2026 | - | Chat: a typed backslash reaches the server (hub #341)
+- 937c496 |  | Chat: a typed backslash reaches the server (hub #341)
++ 26/11/2026 | - | Force Throw: the last Monitor names players read renamed (hub #337)
+- 067198e |  | Force Throw: the last Monitor names players read renamed (hub #337)
++ 26/11/2026 | - | Docs: hidden map edit surfaces still stop real-time light (hub #342)
+- 6b08363 |  | Docs: hidden map edit surfaces still stop real-time light (hub #342)
 + 25/11/2026 | - | Release 2026.1125.2 (Beta): full scoreboards on big servers, refusals said, players move again, lighter status bar
 - 75ca619 |  | Release 2026.1125.2 (Beta): full scoreboards on big servers, refusals said, players move again, lighter status bar
 + 25/11/2026 | - | Staff page: staff give to themselves too
@@ -3591,6 +3667,29 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 28/11/2026 | SJK #462 | Collection: Kybers headline into the breadcrumb, so the pills clear the saber switch
+- c6ddaf8 |  | Collection: Kybers headline into the breadcrumb, so the pills clear the switch
+- fbb77bb |  | CHANGELOG: PR number
+- a41d62f |  | Collection: import after_headline in the shaders page
+- 4390852 |  | Collection: the kind pills' count gets room for 146/299
++ 28/11/2026 | SJK #463 | Trade window: list every own item and scroll them
+- 10a93e1 |  | Trade window: list every own item and scroll them
+- bafcd71 |  | CHANGELOG: PR number for the trade list scroll
++ 28/11/2026 | SJK #464 | Kill feed: keep the names' last row of pixels
+- a817533 |  | Kill feed: keep the names' last row of pixels
+- 2f489fe |  | CHANGELOG: PR number for the kill feed fix
+- e976b93 |  | Re-run CI: flaky macOS timing test in sjk-identity
++ 28/11/2026 | SJK #465 | SJK chat: a clicked face pins its player's card
+- 2b6771c |  | SJK chat: a clicked face pins its player's card
+- 49be1c3 |  | CHANGELOG: PR number for the pinned chat card
++ 26/11/2026 | SJK #461 | Players: a joiner's blade no longer stays invisible until they change sabers
+- 4e87694 |  | Players: apply a joiner's clientinfo again once their model is on
+- 87d39e6 |  | Docs: a joiner's sabers caught up once their model is on
+- 82e6cfd |  | CHANGELOG: PR number
++ 26/11/2026 | SJK #459 | Scoreboard: centre a compact free for all split in two halves
+- f2c275c |  | Scoreboard: centre a compact free for all split in two halves
+- 81bcd6c |  | CHANGELOG: Unreleased line
+- 26f46ac |  | CHANGELOG: wording
 + 25/11/2026 | SJK #453 | Low FPS Night: a soft saber glow instead of a white disc, Saber glow slider
 - 0784702 |  | Low FPS Night: a soft saber glow in the light's colour instead of a white disc
 - d5e8efb |  | Changelog: PR number for the Low FPS Night saber glow
@@ -4004,6 +4103,9 @@
 - 8d21001 |  | Clip visible saber blades at world walls
 
 = Milamber
++ 28/11/2026 | SJK #466 | Read entity numbers past 1023 from servers that offer jofents
+- edbd691 |  | Read entity numbers past 1023 from servers that offer jofents
+- 08636f4 | Sol | jofents: leave the server's internals out of the code and docs
 + 07/11/2026 | SJK #380 | Stamp commands with the previous frame's server time, as stock
 - f89a623 |  | Stamp commands with the previous frame's server time, as stock
 - 31d61a3 | Sol | Keep the frame's own stamp on SJK's servers

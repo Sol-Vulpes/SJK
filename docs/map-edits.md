@@ -3,7 +3,9 @@
 SJK's own fixes to maps, drawn by SJK clients only (Sol's request, 18/10/2026): staff hide
 a map's props and surfaces, place models and swap shaders in game, publish them through
 the hub, and every SJK player sees them while `cg_mapEdits` is on (Settings > GAME > "SJK
-map edits", on by default). Code: [map_edits](../crates/sjk-viewer/src/map_edits/mod.rs),
+map edits", on by default). Since 01/12/2026 a trusted player SJK's creator gave the map
+edits right edits and publishes too ([Trusted](identity.md#trusted)); the browser editor
+stays the creator's. Code: [map_edits](../crates/sjk-viewer/src/map_edits/mod.rs),
 the hub copies in [sjk-identity's map_edits](../crates/sjk-identity/src/map_edits.rs).
 
 ## What an edit does

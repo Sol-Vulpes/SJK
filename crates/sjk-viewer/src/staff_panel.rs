@@ -18,6 +18,15 @@
 //! `sjk_identity::StaffQuery`); the hub refuses it from any other key, and the page
 //! only opens for a key whose profile says staff.
 //!
+//! Since 01/12/2026 it also opens, reduced, for a person SJK's creator made trusted
+//! (`PROTOCOL.md` of the hub, "Trusted"), who is not staff: the search and its scopes, the
+//! chosen player's Overview with Verify and the tick buttons, Block and Allow pictures with
+//! the `pictures` right, Mute and Unmute at the hub with the `chat` right, and My actions,
+//! their own actions of the last day with Undo and how many verifies are left. Everything
+//! else is not drawn at all ([`trusted_may`]), and on staff, trusted players, the creator
+//! and themselves (whom the hub keeps out of their reach) the buttons are dimmed. The
+//! creator gets Make trusted and the rights' switches on the Overview.
+//!
 //! Opened by the Profile page's Staff tools button or the `staff` command. Like the
 //! Profile page it lives in the console and has the SJK UI's look ([`view`]). Tab
 //! and Shift+Tab walk every control; Enter or Space works the one focused; the
@@ -149,6 +158,21 @@ const TOYS_PREV_TOKEN: u16 = 9_032;
 const TOYS_NEXT_TOKEN: u16 = 9_033;
 const TOY_ROW_BASE: u16 = 9_040;
 const TOY_ROWS_SHOWN: usize = 14;
+/// A trusted person's My actions tab, its Refresh, and Undo, one token per action listed.
+const ACTIONS_TAB_TOKEN: u16 = 9_050;
+const ACTIONS_REFRESH_TOKEN: u16 = 9_051;
+const ACTION_UNDO_BASE: u16 = 9_060;
+const ACTION_ROWS_SHOWN: usize = 16;
+/// The creator's Make trusted (or Remove trusted), and a switch per right of
+/// [`RIGHTS`] for a trusted player.
+const SET_TRUSTED_TOKEN: u16 = 9_080;
+const RIGHT_BASE: u16 = 9_081;
+/// The rights SJK's creator gives a trusted person, in the order their switches show.
+const RIGHTS: [(sjk_identity::Right, &str); 3] = [
+    (sjk_identity::Right::WorldEdit, "Map edits"),
+    (sjk_identity::Right::Chat, "Chat"),
+    (sjk_identity::Right::Pictures, "Pictures"),
+];
 /// Longest shader filter.
 const FILTER_MAX: usize = 32;
 /// Longest amount of credits or shards, in digits.
@@ -196,6 +220,45 @@ fn gift(token: u16) -> bool {
         || within(RANK_BASE, crate::medals::Medal::COUNT)
         || within(GIVE_BASE, crate::medals::Medal::COUNT)
         || within(UNLOCK_BASE, crate::unlockables::ALL.len())
+}
+
+/// What a trusted person (not staff) may do on the page this frame: whether the chosen
+/// player is within their reach (a plain player, not themselves), and their rights.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct TrustedView {
+    reach: bool,
+    chat: bool,
+    pictures: bool,
+}
+
+/// Whether a trusted person sees and may use `token` (`PROTOCOL.md` of the hub,
+/// "Trusted"): finding players, the Overview and My actions; Verify and the ticks on a
+/// player in reach; Mute and Unmute with the `chat` right; Block and Allow pictures with
+/// `pictures`. The rest of the page (medals, gifts, credits, logs, crashes, keys, the
+/// chat bans, toys) stays staff's and is not drawn for them.
+fn trusted_may(token: u16, view: TrustedView) -> bool {
+    let within = |base: u16, count: usize| (base..base + count as u16).contains(&token);
+    match token {
+        SEARCH_TOKEN
+        | ME_TOKEN
+        | RECENT_TOKEN
+        | HERE_TOKEN
+        | ONLINE_TOKEN
+        | TEAM_TOKEN
+        | PLAYERS_PREV_TOKEN
+        | PLAYERS_NEXT_TOKEN
+        | OVERVIEW_TAB_TOKEN
+        | ACTIONS_TAB_TOKEN
+        | ACTIONS_REFRESH_TOKEN => true,
+        VERIFY_TOKEN => view.reach,
+        HUB_MUTE_TOKEN | HUB_UNMUTE_TOKEN => view.reach && view.chat,
+        AVATAR_BLOCK_TOKEN | AVATAR_ALLOW_TOKEN => view.reach && view.pictures,
+        _ => {
+            within(PLAYER_BASE, PLAYERS_SHOWN)
+                || within(ACTION_UNDO_BASE, ACTION_ROWS_SHOWN)
+                || (view.reach && within(TICK_BASE, sjk_identity::Tick::GROUPS.len()))
+        }
+    }
 }
 
 /// Whether staff who are not the creator may give `unlockable`: only what holocrons can
@@ -297,6 +360,8 @@ enum View {
     /// How long players have their look toys out, of every player, and the chosen
     /// toy's top players.
     Toys,
+    /// A trusted person's own actions of the last day, with Undo.
+    Actions,
 }
 
 /// A merge waiting for its confirmation: who is kept and who goes.
@@ -359,6 +424,17 @@ struct Shown {
     unlock_rows_for: Option<(String, bool, String, usize)>,
     /// The gifts listed with Undo, by number, with who got them.
     gift_rows: Vec<(i64, String)>,
+    /// The player's own is trusted and not staff: the page's reduced form.
+    trusted: bool,
+    /// What that trusted person may do on the chosen player.
+    trusted_view: TrustedView,
+    /// How many verifies a trusted person has left, once the hub said.
+    verifies_left: Option<u32>,
+    /// A trusted person's actions listed with Undo, by number, with who they were about.
+    action_rows: Vec<(i64, String)>,
+    /// The chosen player is trusted, with these rights (the creator's switches).
+    target_trusted: bool,
+    target_rights: Vec<String>,
     /// The chosen player's key, how many of each medal they hold and which
     /// unlockables.
     target: Option<String>,
@@ -663,6 +739,9 @@ impl Panel {
         if owner_only(token) && !self.shown.creator {
             return PanelAction::None;
         }
+        if self.shown.trusted && !trusted_may(token, self.shown.trusted_view) {
+            return PanelAction::None;
+        }
         if gift(token) && self.shown.gift_block.is_some() {
             return PanelAction::None;
         }
@@ -710,6 +789,56 @@ impl Panel {
                 {
                     Some((id, key_id)) if self.second_press(token) => {
                         PanelAction::Request(StaffRequest::GiftUndo { id, key_id })
+                    }
+                    _ => PanelAction::None,
+                }
+            }
+            ACTIONS_TAB_TOKEN | ACTIONS_REFRESH_TOKEN => {
+                self.view = View::Actions;
+                PanelAction::Query(StaffQuery::TrustedActions)
+            }
+            token
+                if (ACTION_UNDO_BASE..ACTION_UNDO_BASE + ACTION_ROWS_SHOWN as u16)
+                    .contains(&token) =>
+            {
+                match self
+                    .shown
+                    .action_rows
+                    .get(usize::from(token - ACTION_UNDO_BASE))
+                    .cloned()
+                {
+                    Some((id, key_id)) if self.second_press(token) => {
+                        PanelAction::Request(StaffRequest::TrustedUndo { id, key_id })
+                    }
+                    _ => PanelAction::None,
+                }
+            }
+            SET_TRUSTED_TOKEN => match target {
+                Some(key_id) if self.shown.creator && self.second_press(SET_TRUSTED_TOKEN) => {
+                    PanelAction::Request(StaffRequest::SetTrusted {
+                        key_id,
+                        trusted: !self.shown.target_trusted,
+                        rights: None,
+                    })
+                }
+                _ => PanelAction::None,
+            },
+            // A right's switch: the trusted player's rights with that one turned over.
+            token if (RIGHT_BASE..RIGHT_BASE + RIGHTS.len() as u16).contains(&token) => {
+                let wire = RIGHTS[usize::from(token - RIGHT_BASE)].0.wire();
+                match target {
+                    Some(key_id) if self.shown.creator && self.shown.target_trusted => {
+                        let mut rights = self.shown.target_rights.clone();
+                        if rights.iter().any(|held| held == wire) {
+                            rights.retain(|held| held != wire);
+                        } else {
+                            rights.push(wire.to_owned());
+                        }
+                        PanelAction::Request(StaffRequest::SetTrusted {
+                            key_id,
+                            trusted: true,
+                            rights: Some(rights),
+                        })
                     }
                     _ => PanelAction::None,
                 }
@@ -1361,6 +1490,8 @@ mod tests {
             creator: false,
             jkr_creator: false,
             all_access: false,
+            trusted: false,
+            rights: Vec::new(),
             trust: None,
             emoji: String::new(),
             created: 1_791_250_000,

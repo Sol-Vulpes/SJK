@@ -1,8 +1,9 @@
 //! The ticks beside the gold one (`PROTOCOL.md` of the hub, "Ticks"), drawn once at start
 //! into icon cells ([`super::tick_texture`]): the verified seal's scalloped shape in a
-//! group's colours (JoF cyan, Sith crimson, Jawa leather), rusted for JKR's creator, a
-//! silver starburst edged in the team's teal for SJK staff, and a sun for SJK's creator
-//! whose rays turn and over which a glint passes, in [`CREATOR_FRAMES`] cells the
+//! group's colours (JoF cyan, Sith crimson, Jawa leather), rusted for JKR's creator, and
+//! three suns, one per rank (Sol's picks, 01/12/2026): a pale dawn sun for trusted
+//! players, an eclipse for SJK staff, and for SJK's creator a sun in the Sun blade's
+//! colours whose rays turn and over which a glint passes, in [`CREATOR_FRAMES`] cells the
 //! renderer steps through ([`super::animated`]), so it costs no more to draw than any
 //! icon.
 //!
@@ -17,21 +18,29 @@ const LOBES: f32 = 8.0;
 const LOBE_DEPTH: f32 = 0.075;
 const RADIUS: f32 = 0.43;
 
-/// The staff's starburst: its points, how far their tips and the valleys between them
-/// reach, and the radius the face's shading and the tick are drawn to, as shares of the
-/// cell.
-const STAR_POINTS: f32 = 16.0;
-const STAR_REACH: f32 = 0.49;
-const STAR_VALLEY: f32 = 0.36;
-const STAR_FACE: f32 = 0.35;
+/// The trusted player's dawn sun: long rays and as many short ones between them, the
+/// disc's radius and how far each ring of rays reaches, as shares of the cell.
+const DAWN_RAYS: f32 = 8.0;
+const DAWN_RADIUS: f32 = 0.3;
+const DAWN_REACH: f32 = 0.5;
+const DAWN_SHORT_REACH: f32 = 0.4;
+
+/// The staff's eclipse: its rays, the dark disc's radius, the rays' reach and how far
+/// the corona's glow spreads past the disc, as shares of the cell.
+const ECLIPSE_RAYS: f32 = 16.0;
+const ECLIPSE_RADIUS: f32 = 0.31;
+const ECLIPSE_REACH: f32 = 0.49;
+const CORONA_GLOW: f32 = 0.13;
 
 /// The creator's sun: cells in its loop, and how many the renderer shows a second.
 pub(crate) const CREATOR_FRAMES: u32 = 40;
 pub(crate) const CREATOR_FPS: f64 = 10.0;
-/// Its rays, the disc's radius and the rays' reach, as shares of the cell.
-const RAYS: f32 = 12.0;
-const SUN_RADIUS: f32 = 0.33;
-const RAY_REACH: f32 = 0.49;
+/// Its rays (as many as the staff's eclipse), the disc's radius, the rays' reach and
+/// how far its red glow spreads past the disc, as shares of the cell.
+const RAYS: f32 = 16.0;
+const SUN_RADIUS: f32 = 0.31;
+const RAY_REACH: f32 = 0.5;
+const SUN_GLOW: f32 = 0.24;
 /// The share of the loop the glint takes to cross; the rest it waits.
 const GLINT_SHARE: f32 = 0.35;
 
@@ -69,16 +78,29 @@ const JKR: Palette = Palette {
     rim: [0.33, 0.12, 0.04],
     tick: [1.0, 0.93, 0.84],
 };
-/// Silver with the SJK TEAM pill's teal (`hud/player_card.rs`), darkened, as edge and
-/// tick: the tick coloured on a light face, where every seal has a white tick.
-const STAFF: Palette = Palette {
-    top: [0.97, 0.98, 0.99],
-    bottom: [0.62, 0.67, 0.73],
-    rim: [0.06, 0.42, 0.38],
-    tick: [0.08, 0.55, 0.5],
+/// The dawn sun's pale gold disc with an amber edge and tick (the tick coloured on a
+/// light face, where every seal has a white one).
+const DAWN: Palette = Palette {
+    top: [1.0, 0.95, 0.75],
+    bottom: [0.98, 0.78, 0.38],
+    rim: [0.8, 0.45, 0.1],
+    tick: [0.8, 0.42, 0.05],
 };
-/// The shaded side of the starburst's points.
-const STAFF_SHADE: [f32; 3] = [0.5, 0.56, 0.63];
+/// The dawn sun's rays, amber at the disc going pale at their points.
+const DAWN_RAY: [f32; 3] = [1.0, 0.85, 0.5];
+const DAWN_RAY_TIP: [f32; 3] = [1.0, 0.95, 0.8];
+/// The eclipse's night-blue disc, its rim lit by the corona, and its gold tick.
+const ECLIPSE: Palette = Palette {
+    top: [0.16, 0.18, 0.32],
+    bottom: [0.06, 0.06, 0.14],
+    rim: [1.0, 0.85, 0.45],
+    tick: [1.0, 0.84, 0.35],
+};
+/// The corona, white-gold at the disc going gold at the rays' points.
+const CORONA: [f32; 3] = [1.0, 0.95, 0.7];
+const CORONA_OUTER: [f32; 3] = [1.0, 0.7, 0.2];
+/// The creator's tick, deep red: white would vanish on the sun's white-gold core.
+const SUN_TICK: [f32; 3] = [0.75, 0.12, 0.02];
 
 /// The colour a word about tick `tick` is written in beside it (the player card's
 /// VERIFIED): its face's, the gold seal's for gold; `None` for no tick.
@@ -90,8 +112,9 @@ pub(crate) fn accent(tick: Tick) -> Option<[f32; 3]> {
         Tick::Sith => [0.95, 0.3, 0.3],
         Tick::Jawa => JAWA.top,
         Tick::Jkr => JKR.top,
-        Tick::Staff => [0.22, 0.86, 0.78],
-        Tick::Creator => [1.0, 0.6, 0.22],
+        Tick::Trusted => [1.0, 0.8, 0.45],
+        Tick::Staff => [1.0, 0.88, 0.55],
+        Tick::Creator => [1.0, 0.5, 0.15],
     })
 }
 
@@ -103,7 +126,8 @@ pub(crate) fn pixels(size: u32, tick: Tick, frame: u32) -> Vec<u8> {
         Tick::Sith => seal(size, &SITH, false),
         Tick::Jawa => seal(size, &JAWA, false),
         Tick::Jkr => seal(size, &JKR, true),
-        Tick::Staff => starburst(size, &STAFF),
+        Tick::Trusted => dawn(size),
+        Tick::Staff => eclipse(size),
         Tick::Creator => sun(size, frame),
         Tick::None | Tick::Gold | Tick::Other => Vec::new(),
     }
@@ -154,87 +178,161 @@ fn seal(size: u32, palette: &Palette, rusted: bool) -> Vec<u8> {
     out
 }
 
-/// The staff's starburst in `palette`: [`STAR_POINTS`] straight points, one up, each
-/// with its clockwise side in shade, a bright band slanting across the silver, the
-/// edge in the rim's colour and a tick a little bolder than the seals'.
-fn starburst(size: u32, palette: &Palette) -> Vec<u8> {
+/// One ring of rays for [`rays`], its sizes in pixels: `count` rays round a disc of
+/// radius `core`, each narrowing from `width` of a spoke at the disc to a point at
+/// `reach`.
+#[derive(Clone, Copy)]
+struct Ring {
+    count: f32,
+    core: f32,
+    reach: f32,
+    width: f32,
+}
+
+/// How much of the pixel at `p`, `length` from the centre, the rays of `ring` turned by
+/// `phase` radians cover, and how far out along them it lies (0 at the disc, 1 at their
+/// reach).
+fn rays(p: [f32; 2], length: f32, ring: Ring, phase: f32) -> (f32, f32) {
+    let spoke = std::f32::consts::TAU / ring.count;
+    let angle = p[1].atan2(p[0]) + phase;
+    // Off the nearest ray's middle line, in pixels at this distance.
+    let off = ((angle / spoke).round() * spoke - angle).abs() * length;
+    let along = ((length - ring.core) / (ring.reach - ring.core)).clamp(0.0, 1.0);
+    let half = (1.0 - along) * ring.core * spoke * ring.width;
+    (
+        coverage(off - half).min(coverage(length - ring.reach)),
+        along,
+    )
+}
+
+/// A disc's face in `palette` at `unit` (the pixel in disc radii), `inside` pixels in
+/// from its edge: top colour to bottom, going to the rim's within `rim_width`, at most
+/// `rim`.
+fn disc_face(palette: &Palette, unit: [f32; 2], inside: f32, rim_width: f32, rim: f32) -> [f32; 3] {
+    let face = mix(
+        palette.top,
+        palette.bottom,
+        ((unit[1] + 1.0) * 0.5).clamp(0.0, 1.0),
+    );
+    mix(
+        face,
+        palette.rim,
+        (1.0 - inside / rim_width).clamp(0.0, 1.0) * rim,
+    )
+}
+
+/// The trusted player's dawn sun: a pale gold disc edged in amber with an amber tick,
+/// [`DAWN_RAYS`] long pale rays and as many short ones between them.
+fn dawn(size: u32) -> Vec<u8> {
     let side = size as f32;
     let centre = side * 0.5;
-    let face = STAR_FACE * side;
-    let spoke = std::f32::consts::TAU / STAR_POINTS;
-    // The edge of a point lying along +x, from its tip to the valley on its +y side.
-    let tip = [STAR_REACH * side, 0.0];
-    let valley = [
-        STAR_VALLEY * side * (spoke * 0.5).cos(),
-        STAR_VALLEY * side * (spoke * 0.5).sin(),
-    ];
-    let along = [valley[0] - tip[0], valley[1] - tip[1]];
+    let core = DAWN_RADIUS * side;
+    let long = Ring {
+        count: DAWN_RAYS,
+        core,
+        reach: DAWN_REACH * side,
+        width: 0.42,
+    };
+    let short = Ring {
+        reach: DAWN_SHORT_REACH * side,
+        ..long
+    };
     let mut out = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
         for x in 0..size {
             let p = [x as f32 + 0.5 - centre, y as f32 + 0.5 - centre];
             let length = (p[0] * p[0] + p[1] * p[1]).sqrt();
-            // The angle off the nearest point's middle line, the first point straight up.
-            let angle = p[1].atan2(p[0]) + std::f32::consts::FRAC_PI_2;
-            let off = angle - (angle / spoke).round() * spoke;
-            // Folded onto that edge: the distance to it in pixels, negative inside.
-            let folded = [length * off.cos(), length * off.abs().sin()];
-            let inside = along[0] * (folded[1] - tip[1]) - along[1] * (folded[0] - tip[0]);
-            let outside = segment(folded, tip, valley).copysign(-inside);
-            let unit = [p[0] / face, p[1] / face];
-            let mut colour = mix(
-                palette.top,
-                palette.bottom,
-                ((unit[1] + 1.0) * 0.5).clamp(0.0, 1.0),
-            );
-            let band = (1.0 - (unit[0] * 0.4 + unit[1] + 0.35).abs() / 0.18).clamp(0.0, 1.0);
-            colour = mix(colour, [1.0; 3], band * 0.5);
-            // From where the points leave the face, each one's far side in shade.
-            let points = ((length - 0.3 * side) / (0.08 * side)).clamp(0.0, 1.0);
-            let shaded = (off * length + 0.5).clamp(0.0, 1.0);
-            colour = mix(colour, STAFF_SHADE, shaded * points * 0.5);
-            let rim = (1.0 - (-outside / (side * 0.05)).clamp(0.0, 1.0)) * 0.9;
-            colour = mix(colour, palette.rim, rim);
-            let tick = coverage((tick_distance(unit) - TICK_HALF * 1.1) * face);
-            colour = mix(colour, palette.tick, tick);
-            push(&mut out, colour, coverage(outside));
+            let (long_cover, along) = rays(p, length, long, 0.0);
+            let (short_cover, _) = rays(p, length, short, std::f32::consts::PI / DAWN_RAYS);
+            let disc = coverage(length - core);
+            let unit = [p[0] / core, p[1] / core];
+            let mut colour = disc_face(&DAWN, unit, core - length, side * 0.035, 0.85);
+            let tick = coverage((tick_distance(unit) - TICK_HALF * 1.25) * core);
+            colour = mix(colour, DAWN.tick, tick * disc);
+            let colour = mix(mix(DAWN_RAY, DAWN_RAY_TIP, along), colour, disc);
+            push(&mut out, colour, disc.max(long_cover).max(short_cover));
         }
     }
     out
 }
 
-/// Frame `frame` of the creator's sun: a gold disc going orange at its edge, a ring of
-/// pointed rays turning one ray's width over the loop (so the loop joins), a glint
-/// crossing the disc in the loop's first [`GLINT_SHARE`], and the white tick.
-fn sun(size: u32, frame: u32) -> Vec<u8> {
+/// The staff's eclipse: a night-blue disc with a gold tick, its rim lit, inside a
+/// white-gold corona of [`ECLIPSE_RAYS`] rays and a glow.
+fn eclipse(size: u32) -> Vec<u8> {
     let side = size as f32;
     let centre = side * 0.5;
-    let core = SUN_RADIUS * side;
-    let reach = RAY_REACH * side;
-    let phase = (frame % CREATOR_FRAMES) as f32 / CREATOR_FRAMES as f32;
-    let spoke = std::f32::consts::TAU / RAYS;
-    let turn = phase * spoke;
-    let glint = phase / GLINT_SHARE;
+    let core = ECLIPSE_RADIUS * side;
+    let ring = Ring {
+        count: ECLIPSE_RAYS,
+        core,
+        reach: ECLIPSE_REACH * side,
+        width: 0.5,
+    };
     let mut out = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
         for x in 0..size {
             let p = [x as f32 + 0.5 - centre, y as f32 + 0.5 - centre];
             let length = (p[0] * p[0] + p[1] * p[1]).sqrt();
-            let angle = p[1].atan2(p[0]) - turn;
-            // Off the nearest ray's middle line, in pixels at this distance.
-            let off = ((angle / spoke).round() * spoke - angle).abs() * length;
-            // Each ray narrows from a third of a spoke at the disc to a point at `reach`.
-            let along = ((length - core) / (reach - core)).clamp(0.0, 1.0);
-            let half = (1.0 - along) * core * spoke * 0.36;
-            let ray = coverage(off - half).min(coverage(length - reach));
+            let (ray, _) = rays(p, length, ring, 0.0);
+            let glow = if length > core {
+                (1.0 - (length - core) / (CORONA_GLOW * side)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let disc = coverage(length - core);
             let unit = [p[0] / core, p[1] / core];
-            // The disc: warm gold in the middle, deep orange at the rim, dark enough
-            // under the white tick.
+            let corona = mix(
+                CORONA,
+                CORONA_OUTER,
+                ((length - core) / (0.18 * side)).clamp(0.0, 1.0),
+            );
+            let mut face = disc_face(&ECLIPSE, unit, core - length, side * 0.035, 0.9);
+            let tick = coverage((tick_distance(unit) - TICK_HALF * 1.1) * core);
+            face = mix(face, ECLIPSE.tick, tick);
+            let colour = mix(corona, face, disc);
+            push(&mut out, colour, disc.max(ray * 0.95).max(glow * 0.9));
+        }
+    }
+    out
+}
+
+/// Frame `frame` of the creator's sun, in the Sun blade's colours (`sjk_ui::SUN_*`): a
+/// white-gold core going gold then hot red at its edge, [`RAYS`] pointed rays from gold
+/// to red turning one ray's width over the loop (so the loop joins), a red glow, a glint
+/// crossing the disc in the loop's first [`GLINT_SHARE`], and a deep red tick.
+fn sun(size: u32, frame: u32) -> Vec<u8> {
+    let side = size as f32;
+    let centre = side * 0.5;
+    let core = SUN_RADIUS * side;
+    let phase = (frame % CREATOR_FRAMES) as f32 / CREATOR_FRAMES as f32;
+    let turn = phase * std::f32::consts::TAU / RAYS;
+    let glint = phase / GLINT_SHARE;
+    let ring = Ring {
+        count: RAYS,
+        core,
+        reach: RAY_REACH * side,
+        width: 0.5,
+    };
+    let mut out = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let p = [x as f32 + 0.5 - centre, y as f32 + 0.5 - centre];
+            let length = (p[0] * p[0] + p[1] * p[1]).sqrt();
+            let (ray, along) = rays(p, length, ring, -turn);
+            let disc = coverage(length - core);
+            let unit = [p[0] / core, p[1] / core];
+            // The disc: white-gold in the middle, gold, then hot red at the rim.
             let depth = (length / core).clamp(0.0, 1.0);
-            let mut colour = mix([1.0, 0.72, 0.2], [0.96, 0.42, 0.06], depth * depth);
-            let rim = (1.0 - ((core - length) / (side * 0.03)).clamp(0.0, 1.0)) * 0.7;
-            colour = mix(colour, [0.85, 0.35, 0.05], rim);
+            let mut colour = mix(
+                sjk_ui::SUN_CORE,
+                sjk_ui::SUN_INNER,
+                ((depth - 0.18) / 0.82).clamp(0.0, 1.0).powf(1.3),
+            );
+            colour = mix(
+                colour,
+                sjk_ui::SUN_RIM_HOT,
+                ((depth - 0.82) / 0.18).clamp(0.0, 1.0) * 0.9,
+            );
             if glint < 1.0 {
                 // A band across the disc at 45 degrees, moving from top left to bottom right.
                 let across = (unit[0] + unit[1]) * 0.5;
@@ -242,14 +340,17 @@ fn sun(size: u32, frame: u32) -> Vec<u8> {
                 let band = (1.0 - ((across - at).abs() / 0.16)).clamp(0.0, 1.0);
                 colour = mix(colour, [1.0, 1.0, 0.92], band * band * 0.75 * disc);
             }
-            let tick =
-                coverage((tick_distance([unit[0] / 0.98, unit[1] / 0.98]) - TICK_HALF) * core);
-            colour = mix(colour, [1.0; 3], tick * disc);
-            // Outside the disc, the rays: orange going to amber at their points.
-            let ray_colour = mix([1.0, 0.62, 0.15], [1.0, 0.82, 0.3], along);
-            let colour = mix(ray_colour, colour, disc);
-            let alpha = disc.max(ray * (1.0 - along * 0.35));
-            push(&mut out, colour, alpha);
+            let tick = coverage((tick_distance(unit) - TICK_HALF * 1.15) * core);
+            colour = mix(colour, SUN_TICK, tick * disc);
+            // Outside the disc, the rays from gold to hot red over the red glow.
+            let glow = (1.0 - (length - core * 0.95) / (SUN_GLOW * side))
+                .clamp(0.0, 1.0)
+                .powf(1.5)
+                * 0.75;
+            let ray_colour = mix(sjk_ui::SUN_INNER, sjk_ui::SUN_RIM_HOT, along);
+            let outside = mix(sjk_ui::SUN_RIM_COOL, ray_colour, ray);
+            let colour = mix(outside, colour, disc);
+            push(&mut out, colour, disc.max(ray).max(glow));
         }
     }
     out
@@ -305,7 +406,6 @@ mod tests {
             (Tick::Sith, |c| c[0] > 130 && c[1] < 40 && c[2] < 40),
             (Tick::Jawa, |c| c[0] > c[1] && c[1] > c[2] && c[0] < 230),
             (Tick::Jkr, |c| c[0] > 120 && c[2] < 90),
-            (Tick::Staff, |c| c[0] > 180 && c[1] > 180 && c[2] > 180),
         ] {
             let badge = pixels(size, tick, 0);
             assert_eq!(badge.len(), (size * size * 4) as usize, "{tick:?}");
@@ -317,23 +417,54 @@ mod tests {
         assert!(pixels(size, Tick::Gold, 0).is_empty());
     }
 
+    /// The opacity of `cell` at `distance` shares of the cell from its middle, `turn`
+    /// radians clockwise from straight right (y down).
+    fn alpha_at(cell: &[u8], size: u32, distance: f32, turn: f32) -> u8 {
+        let reach = distance * size as f32;
+        let x = size as f32 * 0.5 + reach * turn.cos();
+        let y = size as f32 * 0.5 + reach * turn.sin();
+        at(cell, size, x as u32, y as u32)[3]
+    }
+
     #[test]
-    fn the_staff_tick_is_a_starburst() {
+    fn the_staff_eclipse_is_a_dark_disc_in_a_corona_of_rays() {
         let size = 128;
-        let star = pixels(size, Tick::Staff, 0);
-        let spoke = std::f32::consts::TAU / STAR_POINTS;
-        // Alpha at `turn` radians clockwise from straight up, past the valleys' reach.
-        let alpha = |turn: f32| {
-            let reach = 0.44 * size as f32;
-            let x = 64.0 + reach * turn.sin();
-            let y = 64.0 - reach * turn.cos();
-            at(&star, size, x as u32, y as u32)[3]
-        };
-        for point in 0..STAR_POINTS as u32 {
-            let turn = point as f32 * spoke;
-            assert!(alpha(turn) > 200, "point {point}: {}", alpha(turn));
-            assert_eq!(alpha(turn + spoke * 0.5), 0, "between points {point}");
+        let eclipse = pixels(size, Tick::Staff, 0);
+        // The disc is dark, opaque and blue above its tick.
+        let face = at(&eclipse, size, 64, 36);
+        assert_eq!(face[3], 255);
+        assert!(face[2] > face[0] && face[0] < 80, "{face:?}");
+        // The corona's rays reach past its glow, the gaps between them do not.
+        let spoke = std::f32::consts::TAU / ECLIPSE_RAYS;
+        for ray in 0..ECLIPSE_RAYS as u32 {
+            let turn = ray as f32 * spoke;
+            assert!(alpha_at(&eclipse, size, 0.47, turn) > 120, "ray {ray}");
+            assert!(
+                alpha_at(&eclipse, size, 0.47, turn + spoke * 0.5) < 40,
+                "gap {ray}"
+            );
         }
+        assert_eq!(at(&eclipse, size, 0, 0)[3], 0);
+    }
+
+    #[test]
+    fn the_trusted_dawn_sun_has_long_and_short_rays() {
+        let size = 128;
+        let dawn = pixels(size, Tick::Trusted, 0);
+        let face = at(&dawn, size, 64, 36);
+        assert_eq!(face[3], 255);
+        // Pale gold: red and green high, blue lower.
+        assert!(face[0] > 230 && face[1] > 200 && face[2] < 220, "{face:?}");
+        let spoke = std::f32::consts::TAU / DAWN_RAYS;
+        for ray in 0..DAWN_RAYS as u32 {
+            let turn = ray as f32 * spoke;
+            let between = turn + spoke * 0.5;
+            // The long rays reach past the short ones, which reach past the disc.
+            assert!(alpha_at(&dawn, size, 0.45, turn) > 120, "long {ray}");
+            assert!(alpha_at(&dawn, size, 0.45, between) < 40, "short {ray}");
+            assert!(alpha_at(&dawn, size, 0.34, between) > 120, "short {ray}");
+        }
+        assert_eq!(at(&dawn, size, 0, 0)[3], 0);
     }
 
     #[test]
@@ -343,10 +474,10 @@ mod tests {
         assert_ne!(first, pixels(size, Tick::Creator, CREATOR_FRAMES / 2));
         // The frame after the last is the first again.
         assert_eq!(first, pixels(size, Tick::Creator, CREATOR_FRAMES));
-        // The disc's middle is opaque gold, the cell's corner clear.
+        // The disc's middle is opaque white-gold, the cell's corner clear.
         let middle = at(&first, size, 64, 40);
         assert_eq!(middle[3], 255);
-        assert!(middle[0] > 230 && middle[2] < 200, "{middle:?}");
+        assert!(middle[0] > 240 && middle[1] > 180, "{middle:?}");
         assert_eq!(at(&first, size, 0, 0)[3], 0);
     }
 
@@ -359,7 +490,14 @@ mod tests {
         };
         let size = 128;
         let mut cells = vec![super::super::verified_badge::pixels(size)];
-        for tick in [Tick::Jof, Tick::Sith, Tick::Jawa, Tick::Jkr, Tick::Staff] {
+        for tick in [
+            Tick::Jof,
+            Tick::Sith,
+            Tick::Jawa,
+            Tick::Jkr,
+            Tick::Trusted,
+            Tick::Staff,
+        ] {
             cells.push(pixels(size, tick, 0));
         }
         for frame in (0..CREATOR_FRAMES).step_by(5) {

@@ -119,6 +119,50 @@ pub struct GiftLog {
     pub left: Option<u32>,
 }
 
+/// One of a trusted person's own actions of the last day, as `POST
+/// /v1/staff/trusted-actions` answers them (`PROTOCOL.md`, "Trusted"): what they may undo.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+pub struct TrustedAction {
+    /// Its number in the hub's staff log, which Undo names.
+    #[serde(default)]
+    pub id: i64,
+    /// `verify`, `unverify`, `tick`, `chat_mute`, `chat_delete`, `avatar_block` or
+    /// `map_edits`.
+    #[serde(default)]
+    pub action: String,
+    /// Who it was about: their id (empty for map edits).
+    #[serde(default)]
+    pub key_id: String,
+    /// Their display name now (empty for map edits).
+    #[serde(default)]
+    pub name: String,
+    /// What the staff log keeps of it (`muted=true`, `blocked=false`, the tick's group,
+    /// `map=..`).
+    #[serde(default)]
+    pub detail: String,
+    /// When, unix seconds.
+    #[serde(default)]
+    pub created: i64,
+    /// Undone since.
+    #[serde(default)]
+    pub undone: bool,
+}
+
+/// `POST /v1/staff/trusted-actions`'s answer.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+pub struct TrustedActionLog {
+    /// The actions, newest first.
+    #[serde(default)]
+    pub actions: Vec<TrustedAction>,
+    /// How many verifies a trusted person may make in a rolling day; `None` for staff (no
+    /// limit).
+    #[serde(default)]
+    pub per_day: Option<u32>,
+    /// How many more they may make now; `None` for staff.
+    #[serde(default)]
+    pub left: Option<u32>,
+}
+
 /// One staff request.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StaffRequest {
@@ -317,6 +361,25 @@ pub enum StaffRequest {
         /// Who got it, whose profile the answer is.
         key_id: String,
     },
+    /// Undo one of a trusted person's own actions of the last day (`PROTOCOL.md`,
+    /// "Trusted", since 01/12/2026): a verify, a mute, a deleted line, a picture block or
+    /// a map edit made by mistake.
+    TrustedUndo {
+        /// The action's number in the hub's staff log ([`TrustedAction::id`]).
+        id: i64,
+        /// Who it was about, whose profile the answer brings (empty for map edits).
+        key_id: String,
+    },
+    /// SJK's creator only: make a player trusted, with exactly `rights` (`None` keeps a
+    /// trusted person's), or take the role away with every right.
+    SetTrusted {
+        /// The player's key.
+        key_id: String,
+        /// Trusted (true) or no longer.
+        trusted: bool,
+        /// The rights, by their wire names ([`crate::Right::wire`]).
+        rights: Option<Vec<String>>,
+    },
 }
 
 impl StaffRequest {
@@ -365,7 +428,10 @@ impl StaffRequest {
             | Self::Unlink { key_id }
             | Self::Credits { key_id, .. }
             | Self::Shards { key_id, .. }
-            | Self::GiftUndo { key_id, .. } => Some(key_id),
+            | Self::GiftUndo { key_id, .. }
+            | Self::SetTrusted { key_id, .. } => Some(key_id),
+            Self::TrustedUndo { key_id, .. } if key_id.is_empty() => None,
+            Self::TrustedUndo { key_id, .. } => Some(key_id),
         }
     }
 }
@@ -400,6 +466,9 @@ pub enum StaffQuery {
     /// How long players have their look toys out (since 12/11/2026). A hub from before
     /// answers 404: [`StaffState::toys_missing`].
     Toys,
+    /// The signer's own actions of the last day they may undo, and for a trusted person
+    /// how many verifies are left (`PROTOCOL.md`, "Trusted", since 01/12/2026).
+    TrustedActions,
 }
 
 /// What the hub answered a [`StaffQuery`].
@@ -423,6 +492,8 @@ pub enum StaffAnswer {
     Translation(TranslationStats),
     /// How the look toys are used.
     Toys(ToyStats),
+    /// The signer's own actions of the last day.
+    TrustedActions(TrustedActionLog),
 }
 
 /// A chat ban in force, as the hub lists them to staff (`PROTOCOL.md`, "Chat bans",
@@ -625,6 +696,9 @@ pub struct StaffState {
     pub searches: u64,
     /// The staff member's own gifts of the last day, once read (`StaffQuery::Gifts`).
     pub gifts: Option<GiftLog>,
+    /// The signer's own actions of the last day, once read
+    /// (`StaffQuery::TrustedActions`).
+    pub trusted_actions: Option<TrustedActionLog>,
     /// What the last request came to: done, or why not.
     pub message: String,
     /// Whether the last request failed.
@@ -687,6 +761,19 @@ impl StaffState {
         row.undone = true;
         if let (Some(left), Some(per_day)) = (log.left.as_mut(), log.per_day) {
             *left = (*left + 1).min(per_day);
+        }
+    }
+
+    /// Own action `id` was undone: marked so. How many verifies are left comes with the
+    /// list, which the service reads again after (an undone verify with a group frees
+    /// two).
+    pub fn undid_action(&mut self, id: i64) {
+        if let Some(row) = self
+            .trusted_actions
+            .as_mut()
+            .and_then(|log| log.actions.iter_mut().find(|row| row.id == id))
+        {
+            row.undone = true;
         }
     }
 
@@ -785,6 +872,18 @@ impl StaffState {
                 };
                 self.toys = Some(stats);
                 self.toys_missing = false;
+                message
+            }
+            StaffAnswer::TrustedActions(log) => {
+                let message = match log.left {
+                    Some(1) => "1 verify left today".to_owned(),
+                    Some(left) => format!("{left} verifies left today"),
+                    None => match log.actions.len() {
+                        1 => "1 action in the last day".to_owned(),
+                        count => format!("{count} actions in the last day"),
+                    },
+                };
+                self.trusted_actions = Some(log);
                 message
             }
         };
@@ -914,6 +1013,9 @@ pub(crate) fn done(request: &StaffRequest, count: usize) -> String {
         }
         StaffRequest::Shards { delta, .. } => format!("Gave {delta} kyber shards"),
         StaffRequest::GiftUndo { .. } => "Undid the gift".to_owned(),
+        StaffRequest::TrustedUndo { .. } => "Undone".to_owned(),
+        StaffRequest::SetTrusted { trusted: true, .. } => "Made trusted".to_owned(),
+        StaffRequest::SetTrusted { trusted: false, .. } => "No longer trusted".to_owned(),
         StaffRequest::MapBlock { blocked: true, .. } => {
             "Blocked for everyone on this map".to_owned()
         }
@@ -930,6 +1032,20 @@ pub(crate) fn done(request: &StaffRequest, count: usize) -> String {
             format!("{map} is off the shared remap block list")
         }
     }
+}
+
+/// What the Staff page says when the hub refuses a trusted person (`PROTOCOL.md`,
+/// "Trusted"), short enough for its status line; `None` for any other refusal, whose
+/// hub text stands.
+pub(crate) fn trusted_refusal(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "out_of_reach" => "Out of reach: staff and trusted players are left to staff",
+        "no_right" => "You do not have that right",
+        "trusted_quota" => "20 verifies a day: undo one or wait",
+        "already_undone" => "That was undone already",
+        "undo_superseded" => "It changed since: nothing undone",
+        _ => return None,
+    })
 }
 
 /// "an" before a tier that starts with a vowel ("an uncommon"), else "a".
@@ -1012,6 +1128,46 @@ mod tests {
         );
         assert_eq!(state.chat_bans.len(), 2);
         assert_eq!(state.message, "2 chat bans in force");
+    }
+
+    #[test]
+    fn trusted_actions_parse_and_an_undo_marks_its_row() {
+        let log: TrustedActionLog = serde_json::from_value(serde_json::json!({
+            "actions": [
+                {"id": 31, "action": "verify", "key_id": "0123456789abcdef", "name": "Kush",
+                 "detail": "jof", "created": 1_800_000_000, "undone": false},
+                {"id": 30, "action": "map_edits", "key_id": "", "name": "",
+                 "detail": "map=mp/ffa5", "created": 1_799_999_000, "undone": true}
+            ],
+            "per_day": 20,
+            "left": 17
+        }))
+        .unwrap();
+        let mut state = StaffState::default();
+        state.answered(
+            &StaffQuery::TrustedActions,
+            StaffAnswer::TrustedActions(log),
+        );
+        assert_eq!(state.message, "17 verifies left today");
+        state.undid_action(31);
+        let log = state.trusted_actions.as_ref().unwrap();
+        assert!(log.actions[0].undone);
+        assert_eq!(log.per_day, Some(20));
+        // Staff get no daily number.
+        let staff: TrustedActionLog =
+            serde_json::from_value(serde_json::json!({"actions": []})).unwrap();
+        assert_eq!(staff.left, None);
+        // A map edit's undo is about nobody.
+        let undo = StaffRequest::TrustedUndo {
+            id: 30,
+            key_id: String::new(),
+        };
+        assert_eq!(undo.target(), None);
+        assert_eq!(
+            trusted_refusal("no_right"),
+            Some("You do not have that right")
+        );
+        assert_eq!(trusted_refusal("not_staff"), None);
     }
 
     #[test]
