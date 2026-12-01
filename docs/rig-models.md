@@ -257,6 +257,19 @@ frame (`Chains::sides`), so it turns with the part: it suits the trunk better th
 which turns far enough in a crouch (a raised thigh) to push out under itself. It costs a
 turn and a square root more for a point inside such a part, nothing for one outside.
 
+`drape` on a line (01/12/2026) keeps a push from turning the chain below the joint it
+moves. Each joint's bone aims at the next joint as it is drawn, so a joint pushed out turns
+the bone above it, and a chain with `shape` or a `limit` hangs each joint on from its
+parent's turned bone: the whole chain below turned with it like a board, its tip standing
+off the body several times as far as the push (a lock pushed 2 units out at its first
+joint, 8 units below its root, turns by about 14 degrees, so a tip 30 units further down
+stands some 7 units further out). A chain that drapes hangs each joint on from its
+parent as it would hang with nothing pushing it (`State::hung`, each joint's frame turned by
+its swing alone): the chain below a push is carried along by it, not turned, and lies close
+along the body; where a lower joint meets the body itself, it is pushed there. Its swing,
+the breeze and the air still turn the chain below as before. It costs one more frame per
+joint of a chain that drapes and a turn for each parent, and nothing for other chains.
+
 A `layer <outer> over <inner>` line keeps the chain under the first joint on its own side
 of the chain under the second, as hair lying over a cape. Several lines with one outer
 joint make a sheet of inner chains standing side by side. Each outer joint keeps to the
@@ -398,7 +411,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
-| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
+| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -406,7 +419,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `noground`, `within`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`) does not load at all,
 rather than dropping that line.
 
 ### Variants

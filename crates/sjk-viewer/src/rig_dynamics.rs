@@ -134,6 +134,12 @@ pub(crate) struct Settings {
     /// at rest, rather than the nearest way, a bit each ([`Capsule::part`]; 0, the default:
     /// none): a curtain of hair behind the back is pushed back off it, not round its side.
     pub(crate) keep_side: u32,
+    /// Whether a push from the body (or the ground, another strand, a layer) carries the
+    /// chain below the pushed joint along without turning it: below, each joint hangs on
+    /// from its parent as if nothing had pushed it, so the chain lies close along the body
+    /// rather than standing off it like a board turned on the first joint pushed. Its
+    /// swing still turns the chain below.
+    pub(crate) drape: bool,
 }
 
 impl Default for Settings {
@@ -155,6 +161,7 @@ impl Default for Settings {
             ground: true,
             skip: 0,
             keep_side: 0,
+            drape: false,
         }
     }
 }
@@ -1082,6 +1089,9 @@ pub(crate) struct State {
     /// The animated pose before the chain moved it (scratch).
     animated: Vec<Affine3A>,
     aimed: Vec<bool>,
+    /// Each joint's frame as its chain would hang with nothing pushing it, the turns of its
+    /// swing only, for chains that drape ([`Settings::drape`]; scratch).
+    hung: Vec<Mat3A>,
 }
 
 /// Move `chains` in `pose` by `step` seconds (`None`: start again at the animated
@@ -1141,6 +1151,11 @@ pub(super) fn simulate(
     state.animated.extend_from_slice(pose);
     state.aimed.clear();
     state.aimed.resize(pose.len(), false);
+    let draping = chains.settings.iter().any(|settings| settings.drape);
+    if draping {
+        state.hung.clear();
+        state.hung.extend(pose.iter().map(|joint| joint.matrix3));
+    }
     // A strand joint's bone while the chains move, `moved` joints in: its ends already
     // moved where they now stand, the rest where they were drawn last frame (on a restart,
     // animated). A first bone starts at its anchor, which the chains do not move.
@@ -1195,10 +1210,18 @@ pub(super) fn simulate(
         // Each point at its bone's length from where its parent stands, pushed out of
         // the body, then at its length again.
         let animated = (pose[parent] * local).translation - origin;
+        // Where it hangs from there: as its parent is drawn, or for a chain that drapes as
+        // its parent would hang unpushed, so a push turns nothing below it.
+        let draped = chains.settings[slot].drape;
+        let hang = if draped {
+            state.hung[parent] * local.translation
+        } else {
+            animated
+        };
         let at_length = |point: Vec3A| {
             let towards = (point - origin)
                 .try_normalize()
-                .or_else(|| animated.try_normalize())
+                .or_else(|| hang.try_normalize())
                 .unwrap_or(Vec3A::Z);
             origin + towards * length
         };
@@ -1206,7 +1229,7 @@ pub(super) fn simulate(
         // its parent as drawn, so its parent must be placed first.
         let shaped = chains.settings[slot].shape;
         let held = if shaped {
-            let held = origin + animated;
+            let held = origin + hang;
             if restart {
                 state.points[slot] =
                     held + shaped_wag(slot) + chains.weight(slot) / chains.settings[slot].stiffness;
@@ -1243,7 +1266,7 @@ pub(super) fn simulate(
             Vec3A::ZERO
         };
         let mut point = if limited {
-            origin + tilted(animated, lag, limit)
+            origin + tilted(hang, lag, limit)
         } else {
             at_length(state.points[slot])
         };
@@ -1330,7 +1353,7 @@ pub(super) fn simulate(
             let gap = chains.settings[slot].clearance.max(GROUND_GAP);
             if (point - ground).dot(up) < gap
                 && let Some(onto) =
-                    on_the_ground(origin, length, point, animated, ground + up * gap, up)
+                    on_the_ground(origin, length, point, hang, ground + up * gap, up)
             {
                 point = onto;
                 let velocity = &mut state.velocities[slot];
@@ -1388,9 +1411,24 @@ pub(super) fn simulate(
                 let turn = Mat3A::from_quat(Quat::from_rotation_arc(now.into(), wanted.into()));
                 pose[parent].matrix3 = turn * pose[parent].matrix3;
             }
+            // As it would hang: turned to where its joint swung, before any push.
+            if draped
+                && let (Some(now), Some(wanted)) =
+                    (hang.try_normalize(), (free - origin).try_normalize())
+            {
+                let turn = Mat3A::from_quat(Quat::from_rotation_arc(now.into(), wanted.into()));
+                state.hung[parent] = turn * state.hung[parent];
+            }
             state.aimed[parent] = true;
         }
         pose[index] = pose[parent] * local;
+        if draping {
+            state.hung[index] = if draped {
+                state.hung[parent] * local.matrix3
+            } else {
+                pose[index].matrix3
+            };
+        }
         // Its bone, and its children's, which start where it now stands, as they now
         // stand, their pieces' spheres grown to hold them.
         let own = chains.strand_of[slot].map(|_| slot);
@@ -1934,6 +1972,83 @@ mod tests {
         };
         let tip = tip_after_the_spine_moves(other, behind);
         assert!(tip.y < 8.0, "another part: {tip:?}");
+    }
+
+    /// The first joint and the tip of a 38-unit strand hanging straight down 10 units
+    /// behind the top of a spine (the part `SPINE`, from 36 to 44 units up), after the
+    /// spine leans 5 units back into the first joint, with `settings`.
+    fn strand_after_the_back_rises(settings: Settings) -> (Vec3A, Vec3A) {
+        let (low, high) = (Vec3A::new(0.0, 0.0, 36.0), Vec3A::new(0.0, 0.0, 44.0));
+        let anchor = Vec3A::new(0.0, 10.0, 48.0);
+        let at = |height: f32| Vec3A::new(0.0, 10.0, height);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, Vec3A::ZERO),
+            joint(Some(0), Vec3A::ZERO, low),
+            joint(Some(1), low, high),
+            joint(Some(2), high, anchor),
+            joint(Some(3), anchor, at(40.0)),
+            joint(Some(4), at(40.0), at(30.0)),
+            joint(Some(5), at(30.0), at(20.0)),
+            joint(Some(6), at(20.0), at(10.0)),
+        ];
+        let order: Vec<usize> = (0..joints.len()).collect();
+        let mut chains = Chains::under(&joints, &order, &[(3, settings)]);
+        chains.collide_with(
+            &joints,
+            vec![Capsule {
+                from: 1,
+                to: 2,
+                radius: 6.0,
+                arm: false,
+                head: None,
+                part: SPINE,
+            }],
+        );
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        let mut state = State::default();
+        let mut pose = rest.clone();
+        simulate(&joints, &chains, &mut pose, &mut state, None);
+        let mut moved = rest;
+        moved[1].translation = low + Vec3A::Y * 5.0;
+        moved[2].translation = high + Vec3A::Y * 5.0;
+        for _ in 0..180 {
+            pose.clone_from(&moved);
+            simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+        }
+        // Each bone keeps its length.
+        for (joint, length) in [(4, 8.0), (5, 10.0), (6, 10.0), (7, 10.0)] {
+            let bone = pose[joint].translation - pose[joint - 1].translation;
+            assert!((bone.length() - length).abs() < 1e-3, "{joint}: {bone:?}");
+        }
+        (pose[4].translation, pose[7].translation)
+    }
+
+    #[test]
+    fn a_draped_chain_hangs_on_below_a_push_rather_than_turning_out() {
+        for limit in [NO_LIMIT, 25.0] {
+            let still = Settings {
+                gravity: 0.0,
+                wag: 0.0,
+                shape: true,
+                limit,
+                ..Settings::default()
+            };
+            // Its first joint pushed out about 2 units, the strand below turns with it and
+            // its tip stands off the back by several times that.
+            let (first, tip) = strand_after_the_back_rises(still);
+            assert!(first.y > 11.0, "{limit}: {first:?}");
+            assert!(tip.y > 17.0, "{limit}: turned out: {tip:?}");
+            // Draped, the strand below hangs straight on from the pushed joint.
+            let (first, tip) = strand_after_the_back_rises(Settings {
+                drape: true,
+                ..still
+            });
+            assert!(first.y > 11.0, "{limit}: {first:?}");
+            assert!(
+                (tip.y - first.y).abs() < 1.0,
+                "{limit}: hangs on: {first:?} {tip:?}"
+            );
+        }
     }
 
     #[test]

@@ -860,7 +860,7 @@ fn a_manifest_names_its_dynamic_joints() {
          dynamic cape_l wag 0 stiffness 120 damping 9 nocollide\ndynamic cape_r 800 wag 0\n\
          dynamic strand limit 4 clearance 1.5 drag 0.8 arms head breeze 2.5 shape thickness 0.75\n\
          dynamic curtain skip thoracic lfemurYZ rtibia noground skip cranium keepside pelvis \
-         upper_lumbar\n\
+         upper_lumbar drape\n\
          layer strand over cape_l\nlayer curtain over strand within 1.5",
     );
     assert_eq!(
@@ -923,6 +923,7 @@ fn a_manifest_names_its_dynamic_joints() {
                         | part_bit("cranium").unwrap(),
                     ground: false,
                     keep_side: part_bit("pelvis").unwrap() | part_bit("upper_lumbar").unwrap(),
+                    drape: true,
                     ..default
                 }
             ),
