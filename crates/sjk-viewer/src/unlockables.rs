@@ -200,7 +200,7 @@ pub(crate) fn blade_skin_named(word: &str) -> Option<&'static Unlockable> {
 }
 
 /// Every unlockable, in the hub's catalogue order (the order profiles list them in).
-pub(crate) static ALL: [Unlockable; 301] = [
+pub(crate) static ALL: [Unlockable; 302] = [
     Unlockable {
         id: "saber_sun",
         number: 1,
@@ -4124,6 +4124,20 @@ pub(crate) static ALL: [Unlockable; 301] = [
         description: "DOOM: a blood-red blade with a black heart that beats, red fire in its cracks. Black smoke rolls up it in a red glow, red lightning crackles off it and thunder leaps far from it, red-eyed skulls rise round it into the smoke, and its swings shed burning black cinders.",
         how_to_get: PERSONAL_THANKS,
     },
+    // 01/12/2026: Sol's Rule of Two, the fourth Secret blade: red and Sith, Mythical-plus.
+    Unlockable {
+        id: "saber_rule_of_two",
+        number: 302,
+        name: "Rule of Two blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SOL,
+        description: "Always two there are, a master and an apprentice: a bled crimson blade, crackling, the Sith Code burning up it. Two rings of Sith glyphs turn round it, yellow eyes open in its black shroud and red lightning crawls off it. Now and then peace is shown a lie: the runes blaze and a ring of force bursts out.",
+        how_to_get: PERSONAL_THANKS,
+    },
 ];
 
 /// The unlockable `id` names (spaces round it and case ignored), if this client knows it.
@@ -5009,7 +5023,12 @@ mod tests {
         // Sol's thank-you gifts (25/10/2026).
         assert_eq!(
             of(Rarity::Secret),
-            ["saber_thousand_cranes", "saber_hearth", "saber_doom"]
+            [
+                "saber_thousand_cranes",
+                "saber_hearth",
+                "saber_doom",
+                "saber_rule_of_two"
+            ]
         );
         let order = blade_skins_by_tier();
         assert_eq!(order.len(), blade_skins().count());
@@ -5705,6 +5724,7 @@ mod tests {
                 ("saber_sernpidal_dust", "Sernpidal Dust blade"),
                 ("saber_malachor_rose", "Malachor Rose blade"),
                 ("saber_doom", "DOOM blade"),
+                ("saber_rule_of_two", "Rule of Two blade"),
             ]
         );
         assert!(ALL.iter().all(Unlockable::is_blade_skin));
