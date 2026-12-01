@@ -70,7 +70,7 @@ pub use service::{
 pub use staff::{
     ChatBanRow, Found, GiftLog, GiftRow, OpenedText, Playing, SearchScope, StaffAnswer, StaffQuery,
     StaffRequest, StaffState, ToyPlayer, ToyStats, ToyUse, ToyWindows, TranslationAsks,
-    TranslationLanguage, TranslationPeople, TranslationStats,
+    TranslationLanguage, TranslationPeople, TranslationStats, TrustedAction, TrustedActionLog,
 };
 pub use trades::{
     PlayerTrade, TradeAnswer, TradeEvent, TradeItem, TradePartner, TradeRules, TradeSide,
@@ -86,8 +86,8 @@ pub use wire::{
     KyberPity, KyberTables, KyberTier, Look, LookEvent, LootTier, MARKS_ABILITY, MEDAL_RANK_MAX,
     MEDAL_RANK_MIN, MapBlock, Mark, MarksAnswer, Medal, OPEN_MAX, Offer, OpenAnswer, Opened,
     OpenedCard, OpenedExtra, OpenedUnlock, People, Person, Ping, PityCount, PlacedTag, PlaySignals,
-    Presence, Profile, RelayBatch, RevealAnswer, Revealed, SealedWhisper, SeasonBonus, SeasonPity,
-    SeasonTables, SeasonTier, SharedVitals, ShatterAllAnswer, ShatterAnswer, Shattered,
+    Presence, Profile, RelayBatch, RevealAnswer, Revealed, Right, SealedWhisper, SeasonBonus,
+    SeasonPity, SeasonTables, SeasonTier, SharedVitals, ShatterAllAnswer, ShatterAnswer, Shattered,
     ShatteredCopies, ShopDay, TAG_COPIES_ABILITY, TagCopy, TagCraftAnswer, TagCrafted,
     TagShatterAnswer, TagShattered, TagTables, Tick, ToyEvent, Trust, Unlock, UnlockMarks, Vitals,
     WISHLIST_MAX, WishlistAnswer, WornName, custom_name, names_match, normal_form,

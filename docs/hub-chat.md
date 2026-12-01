@@ -320,7 +320,9 @@ feed: the hub took them, so the sound says the message went out.
   the card is left out while it shows, since text draws over every shape and the times
   and messages showed through it (Sol's report, 11/10/2026). A chosen message offers Mute on
   this PC ([Muting a player](#blocking-a-player)); for staff, Delete for everyone, Mute at the hub and Unmute
-  at the hub (the client does not know a key's mute flag); under them, what the request
+  at the hub (the client does not know a key's mute flag), and since 01/12/2026 the same
+  but Lift chat ban, under Moderation, for a trusted player with the chat right on a plain
+  player's line ([Trusted](identity.md#trusted)); under them, what the request
   came to (sending, done, or the hub's refusal). It opens from the dock's
   Open chat, `sjkchat`, `messagemode5` outside a game, the classic main menu's
   SJK > SJK CHAT (since 08/11/2026), the classic in-game SJK menu's SJK chat and the SJK UI in-game menu's SJK chat icon.

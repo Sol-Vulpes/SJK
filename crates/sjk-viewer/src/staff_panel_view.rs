@@ -28,6 +28,10 @@
 //!   chosen toy's 10 players who had it out longest;
 //! - My gifts: the staff member's own gifts of the last day, each with Undo, and how many
 //!   are left today.
+//!
+//! A trusted person (`super`'s reduced form) sees the page titled Trusted, with only the
+//! Overview (Verify, the ticks, and the moderation their rights open) and My actions: their
+//! own actions of the last day, each with Undo, and how many verifies are left.
 
 use super::*;
 use crate::achievements;
@@ -240,6 +244,34 @@ fn gift_words(gift: &sjk_identity::GiftRow) -> (String, Color) {
     }
 }
 
+/// What a trusted person's own action was, as My actions names it, from the hub's staff
+/// log (`PROTOCOL.md` of the hub, "Trusted", OwnAction).
+fn action_words(action: &sjk_identity::TrustedAction) -> String {
+    let detail = action.detail.as_str();
+    match action.action.as_str() {
+        "verify" => "Verified".to_owned(),
+        "unverify" => "Took verified away".to_owned(),
+        "tick" => {
+            let group: &str = sjk_identity::Tick::GROUPS
+                .into_iter()
+                .find(|tick| {
+                    tick.group_wire() == Some(detail)
+                        || (detail == "gold" && *tick == sjk_identity::Tick::Gold)
+                })
+                .map(sjk_identity::Tick::label)
+                .unwrap_or(detail);
+            format!("{group} tick")
+        }
+        "chat_mute" if detail.contains("muted=false") => "Unmuted in the chat".to_owned(),
+        "chat_mute" => "Muted in the chat".to_owned(),
+        "chat_delete" => "Deleted a chat line".to_owned(),
+        "avatar_block" if detail.contains("blocked=false") => "Allowed pictures".to_owned(),
+        "avatar_block" => "Blocked pictures".to_owned(),
+        "map_edits" => "Map edits".to_owned(),
+        other => other.replace('_', " "),
+    }
+}
+
 /// `name` without its colour codes.
 fn plain(name: &str) -> String {
     crate::medals::plain_note(name)
@@ -265,6 +297,17 @@ impl Panel {
     pub(super) fn build(&mut self, inputs: &Inputs<'_>, _body: &UiFont, viewport: [f32; 2]) {
         let frame = Frame::new(viewport);
         self.order.clear();
+        // A trusted person who is not staff gets the reduced page: the Overview and My
+        // actions only.
+        self.shown.trusted = inputs.me.is_some_and(Profile::trusted_only);
+        if self.shown.trusted && !matches!(self.view, View::Overview | View::Actions) {
+            self.view = View::Overview;
+        }
+        self.shown.verifies_left = inputs
+            .staff
+            .trusted_actions
+            .as_ref()
+            .and_then(|log| log.left);
         self.ui.begin_transparent(viewport);
         crate::settings::sjk_view::backdrop(&mut self.ui, viewport);
         let caret = (self.epoch.elapsed().as_millis() / 500).is_multiple_of(2);
@@ -288,7 +331,11 @@ impl Panel {
             &frame,
             "Back",
             BACK_TOKEN,
-            "Staff",
+            if self.shown.trusted {
+                "Trusted"
+            } else {
+                "Staff"
+            },
             Some(SearchPill {
                 query: &query,
                 active: self.focus == SEARCH_TOKEN,
@@ -326,6 +373,24 @@ impl Panel {
         });
         self.shown.staff = target.as_ref().is_some_and(|profile| profile.staff);
         self.shown.creator = inputs.me.is_some_and(|me| me.creator);
+        self.shown.target_trusted = target.as_ref().is_some_and(|profile| profile.trusted);
+        self.shown.target_rights = target
+            .as_ref()
+            .map(|profile| profile.rights.clone())
+            .unwrap_or_default();
+        // The hub keeps a trusted person to plain players, never themselves.
+        self.shown.trusted_view = TrustedView {
+            reach: target.as_ref().is_some_and(|profile| {
+                profile.in_reach_of_trusted()
+                    && self.shown.me.as_deref() != Some(profile.key_id.as_str())
+            }),
+            chat: inputs
+                .me
+                .is_some_and(|me| me.has_right(sjk_identity::Right::Chat)),
+            pictures: inputs
+                .me
+                .is_some_and(|me| me.has_right(sjk_identity::Right::Pictures)),
+        };
         // Staff give to anyone, themselves too (Sol, 25/11/2026), a number a day; the
         // creator always may.
         self.shown.gifts_left = inputs.staff.gifts.as_ref().and_then(|log| log.left);
@@ -337,6 +402,7 @@ impl Panel {
             _ => None,
         };
         self.shown.gift_rows.clear();
+        self.shown.action_rows.clear();
         self.shown.linked.clear();
         self.shown.log_rows.clear();
         self.shown.crash_groups.clear();
@@ -394,10 +460,15 @@ impl Panel {
                 View::ChatBans => self.chat_bans(&frame, inputs.staff),
                 View::Gifts => self.gifts(&frame, inputs.staff),
                 View::Toys => self.toys(&frame, inputs.staff),
+                View::Actions => self.actions(&frame, inputs.staff),
             }
         }
         if !self.shown.creator {
             self.order.retain(|token| !super::owner_only(*token));
+        }
+        if self.shown.trusted {
+            let view = self.shown.trusted_view;
+            self.order.retain(|token| super::trusted_may(*token, view));
         }
         if self.shown.gift_block.is_some() {
             self.order.retain(|token| !super::gift(*token));
@@ -619,7 +690,10 @@ impl Panel {
             FontWeight::Semibold,
             TextAlign::Start,
         );
-        self.note_field(frame);
+        // Gifts and log requests are staff's: no note for a trusted person.
+        if !self.shown.trusted {
+            self.note_field(frame);
+        }
         let mut facts = Vec::new();
         if profile.creator {
             facts.push("creator".to_owned());
@@ -629,6 +703,9 @@ impl Panel {
         }
         if profile.staff && !profile.creator {
             facts.push("staff".to_owned());
+        }
+        if profile.trusted_only() {
+            facts.push("trusted".to_owned());
         }
         let keys = profile.keys.len().max(1);
         facts.push(if keys == 1 {
@@ -1463,18 +1540,22 @@ impl Panel {
             .count();
         let seen = crate::medals::date_text(last_seen(profile));
         let crystals = crystal_counts(profile);
+        let mut flags = Vec::new();
+        if profile.creator {
+            flags.push("creator");
+        } else if profile.staff {
+            flags.push("staff");
+        } else if profile.trusted {
+            flags.push("trusted");
+        }
+        if profile.verified {
+            flags.push("verified");
+        }
+        if flags.is_empty() {
+            flags.push("none");
+        }
         let mut rows = vec![
-            (
-                "Flags",
-                match (profile.staff, profile.verified) {
-                    _ if profile.creator && profile.verified => "creator, verified".to_owned(),
-                    _ if profile.creator => "creator".to_owned(),
-                    (true, true) => "staff, verified".to_owned(),
-                    (true, false) => "staff".to_owned(),
-                    (false, true) => "verified".to_owned(),
-                    (false, false) => "none".to_owned(),
-                },
-            ),
+            ("Flags", flags.join(", ")),
             ("Trust", trust.to_owned()),
             (
                 "Member since",
@@ -1538,6 +1619,10 @@ impl Panel {
                 ),
             ),
         ];
+        // A trusted person reads who the player is, not what they hold.
+        if self.shown.trusted {
+            rows.truncate(4);
+        }
         if mine {
             rows.push(("You", "this is your own player".to_owned()));
         }
@@ -1565,6 +1650,8 @@ impl Panel {
             );
             y += 30.0;
         }
+        // A trusted person's buttons are dimmed on a player out of their reach.
+        let enabled = !self.shown.trusted || self.shown.trusted_view.reach;
         // Verify shows what pressing it does: Unverify while the player is verified.
         kit::button(
             &mut self.ui,
@@ -1576,7 +1663,7 @@ impl Panel {
                 "Verify"
             },
             !profile.verified,
-            true,
+            enabled,
             self.focus == VERIFY_TOKEN,
             VERIFY_TOKEN,
         );
@@ -1600,6 +1687,25 @@ impl Panel {
                 SET_STAFF_TOKEN,
             );
             self.order.push(SET_STAFF_TOKEN);
+            // And make a player trusted or take it back; staff have every right already.
+            if !profile.staff {
+                let confirming = self.confirming(SET_TRUSTED_TOKEN);
+                kit::button(
+                    &mut self.ui,
+                    frame,
+                    [MIDDLE_X + 364.0, y + 6.0, 156.0, 40.0],
+                    match (confirming, profile.trusted) {
+                        (true, _) => "Press again",
+                        (false, true) => "Remove trusted",
+                        (false, false) => "Make trusted",
+                    },
+                    false,
+                    true,
+                    self.focus == SET_TRUSTED_TOKEN,
+                    SET_TRUSTED_TOKEN,
+                );
+                self.order.push(SET_TRUSTED_TOKEN);
+            }
         }
         y += 56.0;
         // The tick buttons: the one drawn now lit, each with its tick.
@@ -1620,12 +1726,44 @@ impl Panel {
                 let _ = self.ui.draw_list_mut().push(DrawCommand::TexturedQuad {
                     rect: frame.rect(x + 8.0, y + 6.0, 20.0, 20.0),
                     texture,
-                    color: Color::new(1.0, 1.0, 1.0, 1.0),
+                    color: Color::new(1.0, 1.0, 1.0, if enabled { 1.0 } else { 0.4 }),
                 });
             }
             self.order.push(token);
         }
         y += 52.0;
+        if self.shown.trusted {
+            let line = match self.shown.verifies_left {
+                _ if !self.shown.trusted_view.reach => {
+                    "Out of reach: staff, trusted players and you are left to staff.".to_owned()
+                }
+                Some(1) => "1 verify left today (undo one on My actions).".to_owned(),
+                Some(left) => format!("{left} verifies left today (undo one on My actions)."),
+                None => "20 verifies a day; My actions lists yours.".to_owned(),
+            };
+            self.column_line(frame, MIDDLE_X, y - 8.0, &line);
+            y += 26.0;
+        }
+        // The creator's switches of a trusted player's rights, each lit while held.
+        if self.shown.creator && profile.trusted && !profile.staff {
+            let mut x = MIDDLE_X;
+            for (index, (right, label)) in super::RIGHTS.into_iter().enumerate() {
+                let token = RIGHT_BASE + index as u16;
+                kit::button(
+                    &mut self.ui,
+                    frame,
+                    [x, y - 8.0, 120.0, 32.0],
+                    label,
+                    profile.rights.iter().any(|held| held == right.wire()),
+                    true,
+                    self.focus == token,
+                    token,
+                );
+                self.order.push(token);
+                x += 128.0;
+            }
+            y += 36.0;
+        }
         kit::heading(&mut self.ui, frame, MIDDLE_X, y, MIDDLE_WIDTH, "Names worn");
         y += 20.0;
         if profile.names.is_empty() {
@@ -1658,8 +1796,18 @@ impl Panel {
         self.moderation(frame, profile);
     }
 
-    /// The Overview's right column: the player's picture and their SJK chat.
+    /// The Overview's right column: the player's picture and their SJK chat. A trusted
+    /// person sees each only with its right, without Take down and Lift chat bans
+    /// (staff's), dimmed on a player out of their reach.
     fn moderation(&mut self, frame: &Frame, profile: &Profile) {
+        let trusted = self.shown.trusted.then_some(self.shown.trusted_view);
+        let third = (RIGHT_WIDTH - 16.0) / 3.0;
+        if trusted.is_some_and(|view| !view.pictures) {
+            if trusted.is_some_and(|view| view.chat) {
+                self.chat_moderation(frame, SECTION_TOP - 20.0, third, trusted);
+            }
+            return;
+        }
         kit::heading(
             &mut self.ui,
             frame,
@@ -1679,17 +1827,18 @@ impl Panel {
                 "A picture is up."
             },
         );
-        let third = (RIGHT_WIDTH - 16.0) / 3.0;
+        let reach = trusted.is_none_or(|view| view.reach);
         for (column, (label, enabled, token)) in [
             (
                 "Take down",
                 self.shown.picture && self.shown.creator,
                 PICTURE_DOWN_TOKEN,
             ),
-            ("Block pictures", true, AVATAR_BLOCK_TOKEN),
-            ("Allow pictures", true, AVATAR_ALLOW_TOKEN),
+            ("Block pictures", reach, AVATAR_BLOCK_TOKEN),
+            ("Allow pictures", reach, AVATAR_ALLOW_TOKEN),
         ]
         .into_iter()
+        .filter(|(_, _, token)| trusted.is_none() || *token != PICTURE_DOWN_TOKEN)
         .enumerate()
         {
             kit::button(
@@ -1716,7 +1865,15 @@ impl Panel {
             "Block pictures takes theirs down and stops new ones until Allow pictures; \
              the hub does not say which holds now.",
         );
-        let y = y + 170.0;
+        if trusted.is_none_or(|view| view.chat) {
+            self.chat_moderation(frame, y + 170.0, third, trusted);
+        }
+    }
+
+    /// The Overview's SJK chat moderation at `y`, its buttons `third` wide: Mute at the
+    /// hub, Unmute and (staff only) Lift chat bans.
+    fn chat_moderation(&mut self, frame: &Frame, y: f32, third: f32, trusted: Option<TrustedView>) {
+        let reach = trusted.is_none_or(|view| view.reach);
         kit::heading(&mut self.ui, frame, RIGHT_X, y, RIGHT_WIDTH, "SJK chat");
         for (column, (label, token)) in [
             ("Mute at the hub", HUB_MUTE_TOKEN),
@@ -1724,6 +1881,7 @@ impl Panel {
             ("Lift chat bans", CHAT_UNBAN_TOKEN),
         ]
         .into_iter()
+        .filter(|(_, token)| trusted.is_none() || *token != CHAT_UNBAN_TOKEN)
         .enumerate()
         {
             kit::button(
@@ -1737,7 +1895,7 @@ impl Panel {
                 ],
                 label,
                 false,
-                true,
+                reach,
                 self.focus == token,
                 token,
             );
@@ -1747,8 +1905,12 @@ impl Panel {
             frame,
             RIGHT_X,
             y + 76.0,
-            "Muted at the hub, nobody reads their SJK chat until Unmute. Lift chat bans \
-             frees them of every 24-hour ban verified players gave (Chat bans lists them).",
+            if trusted.is_some() {
+                "Muted at the hub, nobody reads their SJK chat until Unmute."
+            } else {
+                "Muted at the hub, nobody reads their SJK chat until Unmute. Lift chat bans \
+                 frees them of every 24-hour ban verified players gave (Chat bans lists them)."
+            },
         );
     }
 
@@ -2374,6 +2536,26 @@ impl Panel {
     /// The tabs, the one shown filled gold: the chosen player's, then every player's.
     fn tabs(&mut self, frame: &Frame) {
         let mut x = MIDDLE_X;
+        if self.shown.trusted {
+            for (label, width, view, token) in [
+                ("Overview", 104.0, View::Overview, OVERVIEW_TAB_TOKEN),
+                ("My actions", 112.0, View::Actions, ACTIONS_TAB_TOKEN),
+            ] {
+                kit::button(
+                    &mut self.ui,
+                    frame,
+                    [x, TABS_Y, width, 38.0],
+                    label,
+                    self.view == view,
+                    true,
+                    self.focus == token,
+                    token,
+                );
+                self.order.push(token);
+                x += width + 8.0;
+            }
+            return;
+        }
         for (label, width, view, token) in [
             ("Overview", 104.0, View::Overview, OVERVIEW_TAB_TOKEN),
             ("Medals, kybers", 158.0, View::Rewards, REWARDS_TAB_TOKEN),
@@ -3158,6 +3340,123 @@ impl Panel {
         }
     }
 
+    /// A trusted person's own actions of the last day, newest first, each with Undo (on
+    /// a second press), and how many verifies are left.
+    fn actions(&mut self, frame: &Frame, staff: &StaffState) {
+        let s = frame.s;
+        let mut y = SECTION_TOP + 6.0;
+        kit::button(
+            &mut self.ui,
+            frame,
+            [MIDDLE_X + PANE_WIDTH - 140.0, y, 140.0, 38.0],
+            "Refresh",
+            false,
+            true,
+            self.focus == ACTIONS_REFRESH_TOKEN,
+            ACTIONS_REFRESH_TOKEN,
+        );
+        self.order.push(ACTIONS_REFRESH_TOKEN);
+        let log = staff.trusted_actions.as_ref();
+        let heading = match log.map(|log| (log.left, log.per_day)) {
+            Some((Some(left), Some(per_day))) => {
+                format!("Your actions of the last day: {left} of {per_day} verifies left")
+            }
+            _ => "Your actions of the last day".to_owned(),
+        };
+        text(
+            &mut self.ui,
+            TextFamily::Display,
+            format_args!("{heading}"),
+            frame.rect(MIDDLE_X, y + 4.0, PANE_WIDTH - 150.0, 30.0),
+            20.0 * s,
+            color::text(),
+            FontWeight::Semibold,
+            TextAlign::Start,
+        );
+        y += 54.0;
+        let Some(log) = log else {
+            self.right_line(frame, y, "Reading them from the hub...", color::muted());
+            return;
+        };
+        if log.actions.is_empty() {
+            self.right_line(
+                frame,
+                y,
+                "Nothing in the last day. Undo works on your own actions for a day.",
+                color::muted(),
+            );
+        }
+        for (row, action) in log.actions.iter().take(ACTION_ROWS_SHOWN).enumerate() {
+            let token = ACTION_UNDO_BASE + row as u16;
+            let row_y = y + row as f32 * LOG_ROW;
+            self.shown
+                .action_rows
+                .push((action.id, action.key_id.clone()));
+            text(
+                &mut self.ui,
+                TextFamily::Display,
+                format_args!("{}", action_words(action)),
+                frame.rect(MIDDLE_X, row_y + 2.0, 300.0, 26.0),
+                17.0 * s,
+                if action.undone {
+                    color::quiet()
+                } else {
+                    color::gold_bright()
+                },
+                FontWeight::Semibold,
+                TextAlign::Start,
+            );
+            let about = match (action.action.as_str(), action.name.is_empty()) {
+                ("map_edits", _) => action
+                    .detail
+                    .strip_prefix("map=")
+                    .map_or_else(String::new, |map| format!("on {}, ", cut(map, 24))),
+                (_, true) => "a player, ".to_owned(),
+                (_, false) => format!("{}, ", cut(&plain(&action.name), 18)),
+            };
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!(
+                    "{about}{}{}",
+                    sjk_identity::ban::local_day_time(action.created),
+                    if action.undone { ", undone" } else { "" }
+                ),
+                frame.rect(MIDDLE_X + 306.0, row_y + 4.0, PANE_WIDTH - 430.0, 24.0),
+                14.0 * s,
+                color::quiet(),
+                FontWeight::Regular,
+                TextAlign::Start,
+            );
+            let label = if self.confirming(token) {
+                "Press again"
+            } else {
+                "Undo"
+            };
+            kit::button(
+                &mut self.ui,
+                frame,
+                [MIDDLE_X + PANE_WIDTH - 116.0, row_y - 1.0, 116.0, 30.0],
+                label,
+                false,
+                !action.undone,
+                self.focus == token,
+                token,
+            );
+            if !action.undone {
+                self.order.push(token);
+            }
+        }
+        if log.actions.len() > ACTION_ROWS_SHOWN {
+            self.right_line(
+                frame,
+                y + ACTION_ROWS_SHOWN as f32 * LOG_ROW,
+                &format!("and {} more", log.actions.len() - ACTION_ROWS_SHOWN),
+                color::quiet(),
+            );
+        }
+    }
+
     /// What the last request came to, bottom left.
     fn status(&mut self, frame: &Frame, staff: &StaffState) {
         let s = frame.s;
@@ -3646,5 +3945,122 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A trusted person's page: only the search, the Overview and My actions, the
+    /// moderation their rights open, nothing dimmed reachable on a player out of reach,
+    /// and every state fits; the creator's switches of a trusted player's rights fit too.
+    #[test]
+    fn the_trusted_page_shows_only_what_trusted_people_may_do() {
+        let inter = crate::text::load_modern(1.0, None).expect("Inter");
+        let me = Profile {
+            staff: false,
+            creator: false,
+            trusted: true,
+            rights: vec!["chat".into()],
+            ..crowded()
+        };
+        let plain = profile("00000000000000a1", "^3Someone^7 with a long name here");
+        let staff_player = Profile {
+            staff: true,
+            ..profile("00000000000000a2", "Staff")
+        };
+        let long = "^3Someone^7 with a long name here".to_owned();
+        let state = StaffState {
+            players: vec![plain.clone(), staff_player.clone()],
+            message: "x".repeat(200),
+            trusted_actions: Some(sjk_identity::TrustedActionLog {
+                actions: (0..60)
+                    .map(|index| sjk_identity::TrustedAction {
+                        id: index,
+                        action: ["verify", "tick", "chat_mute", "chat_delete", "map_edits"]
+                            [index as usize % 5]
+                            .to_owned(),
+                        key_id: format!("{index:016x}"),
+                        name: long.clone(),
+                        detail: "map=mp/a_very_long_map_name_indeed".to_owned(),
+                        created: 1_791_720_000,
+                        undone: index % 3 == 0,
+                    })
+                    .collect(),
+                per_day: Some(20),
+                left: Some(17),
+            }),
+            ..StaffState::default()
+        };
+        let inputs = Inputs {
+            me: Some(&me),
+            staff: &state,
+            server: None,
+        };
+        let font = &inter.font;
+        for (chosen, view) in [
+            (&plain, View::Overview),
+            (&staff_player, View::Overview),
+            (&plain, View::Actions),
+            // A staff tab asked for falls back to the Overview.
+            (&plain, View::Gifts),
+        ] {
+            let mut panel = Panel::new();
+            panel.open(true);
+            panel.view = view;
+            panel.selected = Some(chosen.key_id.clone());
+            panel.build(&inputs, font, [1920.0, 1080.0]);
+            assert!(matches!(panel.view, View::Overview | View::Actions));
+            assert!(!panel.ui.overflowed());
+            let reach = chosen.key_id == plain.key_id;
+            for token in &panel.order {
+                assert!(
+                    super::super::trusted_may(*token, panel.shown.trusted_view),
+                    "{token} offered to a trusted person"
+                );
+            }
+            for token in [
+                NOTE_TOKEN,
+                REWARDS_TAB_TOKEN,
+                GIFTS_TAB_TOKEN,
+                SET_STAFF_TOKEN,
+            ] {
+                assert!(!panel.order.contains(&token), "{token}");
+            }
+            // The chat right opens Mute; without pictures, no picture moderation.
+            assert!(!panel.order.contains(&AVATAR_BLOCK_TOKEN));
+            if panel.view == View::Overview {
+                assert_eq!(panel.order.contains(&VERIFY_TOKEN), reach);
+                assert_eq!(panel.order.contains(&HUB_MUTE_TOKEN), reach);
+            }
+            assert_eq!(panel.activate(CLEAR_ALL_TOKEN), PanelAction::None);
+        }
+        // The creator on a trusted player: Make trusted's partner and the rights' switches.
+        let creator = crowded();
+        let trusted_player = Profile {
+            trusted: true,
+            rights: vec!["world_edit".into()],
+            ..plain.clone()
+        };
+        let state = StaffState {
+            players: vec![trusted_player.clone()],
+            ..StaffState::default()
+        };
+        let inputs = Inputs {
+            me: Some(&creator),
+            staff: &state,
+            server: None,
+        };
+        let mut panel = Panel::new();
+        panel.open(true);
+        panel.selected = Some(trusted_player.key_id.clone());
+        panel.build(&inputs, font, [1920.0, 1080.0]);
+        assert!(!panel.ui.overflowed());
+        assert!(panel.order.contains(&SET_TRUSTED_TOKEN));
+        assert!(panel.order.contains(&(RIGHT_BASE + 1)));
+        assert_eq!(
+            panel.activate(RIGHT_BASE + 1),
+            PanelAction::Request(StaffRequest::SetTrusted {
+                key_id: trusted_player.key_id.clone(),
+                trusted: true,
+                rights: Some(vec!["world_edit".into(), "chat".into()]),
+            })
+        );
     }
 }

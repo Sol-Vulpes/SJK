@@ -198,7 +198,7 @@ pub(crate) fn summarise(
             .filter(|_| online)
             .map(|me| sjk_identity::name_emoji::for_display(&me.emoji).to_owned())
             .unwrap_or_default(),
-        staff: online && me.is_some_and(|me| me.staff),
+        staff: online && me.is_some_and(sjk_identity::Profile::can_verify),
         medals: me
             .filter(|_| online)
             .map_or(0, |me| crate::medals::Medals::from_wire(&me.medals).len()),
@@ -535,6 +535,8 @@ mod tests {
             creator: false,
             jkr_creator: false,
             all_access: false,
+            trusted: false,
+            rights: Vec::new(),
             trust: None,
             emoji: String::new(),
             created: 0,

@@ -1622,6 +1622,24 @@ fn staff_call(request: &StaffRequest) -> (&'static str, Value) {
             },
         ),
         StaffRequest::GiftUndo { id, .. } => ("/v1/staff/gift-undo", json!({ "id": id })),
+        StaffRequest::TrustedUndo { id, .. } => ("/v1/staff/trusted-undo", json!({ "id": id })),
+        // Without rights a trusted person keeps theirs (`PROTOCOL.md`, "Trusted").
+        StaffRequest::SetTrusted {
+            key_id,
+            trusted,
+            rights: Some(rights),
+        } => (
+            "/v1/staff/trusted",
+            json!({ "key_id": key_id, "trusted": trusted, "rights": rights }),
+        ),
+        StaffRequest::SetTrusted {
+            key_id,
+            trusted,
+            rights: None,
+        } => (
+            "/v1/staff/trusted",
+            json!({ "key_id": key_id, "trusted": trusted }),
+        ),
         // Rank 1 sends no rank, as before ranks: a hub from before 28/10/2026 refuses one.
         StaffRequest::Award {
             key_id,
@@ -1762,6 +1780,7 @@ fn staff_query_call(query: &StaffQuery) -> (&'static str, Value) {
         StaffQuery::Gifts => ("/v1/staff/gifts", json!({})),
         StaffQuery::Translation => ("/v1/staff/translation", json!({})),
         StaffQuery::Toys => ("/v1/staff/toys", json!({})),
+        StaffQuery::TrustedActions => ("/v1/staff/trusted-actions", json!({})),
     }
 }
 
@@ -1901,6 +1920,11 @@ impl Hub for HttpHub {
             | StaffRequest::ChatUnban { .. }
             | StaffRequest::MapBlock { .. }
             | StaffRequest::RemapBlock { .. } => Ok(Vec::new()),
+            // `{"id","action","profile"?}`: no profile for a map edit's undo.
+            StaffRequest::TrustedUndo { .. } => match answer.get("profile") {
+                Some(profile) if !profile.is_null() => Ok(vec![parse(profile.clone())?]),
+                _ => Ok(Vec::new()),
+            },
             _ => Ok(vec![parse(answer)?]),
         }
     }
@@ -1950,6 +1974,9 @@ impl Hub for HttpHub {
                 StaffAnswer::Translation(parse::<crate::staff::TranslationStats>(answer)?)
             }
             StaffQuery::Toys => StaffAnswer::Toys(parse::<crate::staff::ToyStats>(answer)?),
+            StaffQuery::TrustedActions => {
+                StaffAnswer::TrustedActions(parse::<crate::staff::TrustedActionLog>(answer)?)
+            }
         })
     }
 
@@ -3186,6 +3213,62 @@ mod tests {
             (block.slot, block.serverid, block.name.as_str()),
             (5, 77, "^1Troll")
         );
+    }
+
+    #[test]
+    fn trusted_requests_send_the_protocols_fields_and_profiles_read_the_role() {
+        assert_eq!(
+            staff_query_call(&StaffQuery::TrustedActions),
+            ("/v1/staff/trusted-actions", json!({}))
+        );
+        assert_eq!(
+            staff_call(&StaffRequest::TrustedUndo {
+                id: 44,
+                key_id: String::new(),
+            }),
+            ("/v1/staff/trusted-undo", json!({"id": 44}))
+        );
+        assert_eq!(
+            staff_call(&StaffRequest::SetTrusted {
+                key_id: "0123456789abcdef".into(),
+                trusted: true,
+                rights: Some(vec!["chat".into()]),
+            }),
+            (
+                "/v1/staff/trusted",
+                json!({"key_id": "0123456789abcdef", "trusted": true, "rights": ["chat"]})
+            )
+        );
+        // Without rights, a trusted person keeps theirs: none sent.
+        assert_eq!(
+            staff_call(&StaffRequest::SetTrusted {
+                key_id: "0123456789abcdef".into(),
+                trusted: false,
+                rights: None,
+            })
+            .1,
+            json!({"key_id": "0123456789abcdef", "trusted": false})
+        );
+        let profile: Profile = parse(json!({
+            "key_id": "0123456789abcdef", "key": "", "name": "Fox", "bio": "",
+            "verified": true, "created": 1, "trusted": true, "tick": "trusted",
+            "rights": ["world_edit", "chat", "telepathy"]
+        }))
+        .unwrap();
+        assert!(profile.trusted && profile.trusted_only() && profile.can_verify());
+        assert_eq!(profile.tick, crate::Tick::Trusted);
+        assert!(profile.has_right(crate::Right::WorldEdit));
+        assert!(profile.has_right(crate::Right::Chat));
+        assert!(!profile.has_right(crate::Right::Pictures));
+        assert!(!profile.in_reach_of_trusted());
+        // An older hub's profile: no role, no rights; staff hold every right.
+        let staff: Profile = parse(json!({
+            "key_id": "fedcba9876543210", "key": "", "name": "Sol", "bio": "",
+            "verified": true, "created": 1, "staff": true
+        }))
+        .unwrap();
+        assert!(!staff.trusted && staff.rights.is_empty());
+        assert!(staff.has_right(crate::Right::Pictures) && !staff.trusted_only());
     }
 
     #[test]
