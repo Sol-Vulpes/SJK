@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Collection > Toys: with a larger menu text size (`ui_textScale` above 1) the rows grow with the text, so the line under each toy's name no longer falls on the row's bottom edge _(Kushina)_
+
 ## 2026.1201.1 (Beta) | 01/12/2026
 
 Failed joins that say why, and a livelier way to open many holocrons.
