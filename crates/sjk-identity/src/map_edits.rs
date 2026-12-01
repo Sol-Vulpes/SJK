@@ -77,6 +77,8 @@ pub fn refusal(error: &HubError) -> String {
     let words = match error {
         HubError::Rejected { code, message, .. } => match code.as_str() {
             "not_staff" => "Only SJK staff publish map edits.",
+            // A trusted person whose map edits right the creator took back (01/12/2026).
+            "no_right" => "SJK's creator has not given you map edits.",
             "not_registered" => "Your identity is not registered at the SJK hub yet.",
             "staff_quota" | "rate_limited" => "Too many requests: wait a moment.",
             "edits_too_large" | "too_large" => "Too many edits for the hub: 2048 at most, 256 KiB.",

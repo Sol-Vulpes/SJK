@@ -372,8 +372,8 @@ impl GpuState {
         name: &str,
         args: &[String],
     ) -> Result<Vec<String>, String> {
-        if !crate::player_identity::is_staff() {
-            return Err("The map editor is for SJK staff".into());
+        if !crate::player_identity::has_right(sjk_identity::Right::WorldEdit) {
+            return Err("The map editor is for SJK staff and trusted map editors".into());
         }
         if name == "mapedit" {
             return self.map_edit_toggle(args);
@@ -1392,8 +1392,8 @@ impl GpuState {
         many: &Members,
         shader: Option<&str>,
     ) -> Result<Vec<String>, String> {
-        if !crate::player_identity::is_staff() {
-            return Err("The map editor is for SJK staff".into());
+        if !crate::player_identity::has_right(sjk_identity::Right::WorldEdit) {
+            return Err("The map editor is for SJK staff and trusted map editors".into());
         }
         if !self.map_edits.editor.active {
             return Err("Turn the map editor on first: mapedit".into());
