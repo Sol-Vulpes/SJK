@@ -2,7 +2,9 @@
 //! skin that stay off until their wearer switches them on, and that only a holder of a
 //! given card in a given finish may switch on. The Sun's are its other swing trails, a
 //! Solar copy of SJK Alpha 000 (Sol's card) unlocking them; other blades may get theirs
-//! the same way.
+//! the same way. Since 01/12/2026 they belong to the skin's signature blade alone
+//! (`crate::unlockables::SIGNATURE_BLADES`: Sol's Sun blade, not the Sun blade), which
+//! the same Solar copy brings.
 //!
 //! A signature declares them in its header ([`crate::blade_signatures::Signature`]):
 //!
@@ -417,13 +419,21 @@ impl Extras {
     }
 }
 
-/// Every signature skin's extras, read once from their headers.
+/// Every signature skin's extras, read once from their headers, each on the skin's
+/// signature blade (`crate::unlockables::SIGNATURE_BLADES`) rather than the base skin the
+/// header is of; a header whose skin has no signature blade keeps them on that skin.
 fn table() -> &'static [Extras] {
     static TABLE: OnceLock<Vec<Extras>> = OnceLock::new();
     TABLE.get_or_init(|| {
         crate::blade_signatures::SIGNATURES
             .iter()
             .filter_map(crate::blade_signatures::Signature::extras)
+            .map(|mut extras| {
+                if let Some(blade) = crate::unlockables::signature_of_base(extras.skin) {
+                    extras.skin = blade;
+                }
+                extras
+            })
             .collect()
     })
 }
@@ -473,7 +483,11 @@ mod tests {
     use super::*;
 
     fn sun() -> &'static Extras {
-        of("saber_sun").expect("the Sun has extras")
+        assert!(
+            of("saber_sun").is_none(),
+            "the base Sun has none since 01/12/2026"
+        );
+        of("saber_sun_sol").expect("Sol's Sun blade has extras")
     }
 
     #[test]
@@ -557,7 +571,8 @@ mod tests {
     fn the_moon_draws_moonlight_and_a_solar_copy_of_creyons_card_unlocks_the_rest() {
         let signature = crate::blade_signatures::of("saber_moon").unwrap();
         assert_eq!(signature.trail(), Some(TrailKind::Moonlight));
-        let moon = of("saber_moon").expect("the Moon has extras");
+        assert!(of("saber_moon").is_none());
+        let moon = of("saber_moon_creyon").expect("Creyon's Moon blade has extras");
         assert_eq!(moon.gate.card, "sjk_alpha_002");
         assert_eq!(
             moon.gate.unlocks(),
@@ -585,9 +600,13 @@ mod tests {
 
     #[test]
     fn only_a_holder_of_the_card_in_its_finish_keeps_the_extras_words() {
-        let setting = "saber_sun.flare_trail saber_sun.haze saber_void.warp saber_sun.heat_wake";
+        let setting =
+            "saber_sun_sol.flare_trail saber_sun_sol.haze saber_void.warp saber_sun_sol.heat_wake";
         assert_eq!(gated(setting, |_| true), setting);
-        assert_eq!(gated(setting, |_| false), "saber_sun.haze saber_void.warp");
+        assert_eq!(
+            gated(setting, |_| false),
+            "saber_sun_sol.haze saber_void.warp"
+        );
         let stack = |card: &str, finish: &str| -> sjk_identity::CardStack {
             serde_json::from_value(serde_json::json!({
                 "card": card, "rarity": "mythical", "finish": finish, "count": 1
@@ -608,7 +627,7 @@ mod tests {
 
     #[test]
     fn a_layer_is_hidden_until_its_extra_is_on() {
-        let blossom = of("saber_varykino_blossom").expect("the blossom has extras");
+        let blossom = of("saber_varykino_blossom_kushina").expect("the blossom has extras");
         let silk = crate::blade_skin_file::extras::option_bit("silk_threads");
         let butterfly = crate::blade_skin_file::extras::option_bit("butterfly");
         let lilac = crate::blade_skin_file::extras::option_bit("lilac_light");
