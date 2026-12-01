@@ -30,6 +30,17 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## 2026.1201.1 (Beta) | 01/12/2026
+
+Failed joins that say why, and a livelier way to open many holocrons.
+
+> Joining: When a server refuses you or the connection drops, the loading screen says why and what to do.
+> Reconnect: Reconnect, Keep trying and Enter password buttons get you back in without the server list.
+> Holocrons: Open all is a show now: gems drawn in, popping stops, a tray of prizes and a Best find.
+
+- Loading screen: a failed join or a lost connection says why (server full, wrong password, banned, kicked, reconnecting too soon, another protocol, ping limit, no answer, timed out, closed, download, bad address) with advice and the server's own line; Reconnect, Keep trying (every 8 seconds) and Enter password buttons, the same words and keys on the classic screen. Servers' translated strings in refusals are shown as text _(Sol)_
+- Holocrons: Open all cracks the batch open in its finest holocron's tier, each round's strips come up one after another and pop when they stop, a grand prize crawls on with a double ring and the fanfare, the prizes fly into a tray that counts credits and shards, then out to their places with the finest marked Best find; Tab skips to the finds _(Sol)_
+
 ## 2026.1130.2 (Beta) | 30/11/2026
 
 Calmer weather, a chat you can size, less memory, and a steadier connection.
