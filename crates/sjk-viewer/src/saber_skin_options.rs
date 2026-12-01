@@ -147,27 +147,31 @@ mod tests {
 
     #[test]
     fn an_extras_word_names_it_on_and_goes_in_its_own_list() {
-        let on = with("saber_sun.haze", "saber_sun", "flare_trail", true);
-        assert_eq!(on, "saber_sun.flare_trail saber_sun.haze");
-        assert!(is_on(&on, "saber_sun", "flare_trail"));
+        let on = with("saber_sun_sol.haze", "saber_sun_sol", "flare_trail", true);
+        assert_eq!(on, "saber_sun_sol.flare_trail saber_sun_sol.haze");
+        assert!(is_on(&on, "saber_sun_sol", "flare_trail"));
         assert!(
-            !is_on("", "saber_sun", "flare_trail"),
+            !is_on("", "saber_sun_sol", "flare_trail"),
             "an extra is off by default"
         );
-        assert!(!is_on(&on, "saber_sun", "haze"));
+        assert!(!is_on(&on, "saber_sun_sol", "haze"));
         assert_eq!(
-            with(&on, "saber_sun", "flare_trail", false),
-            "saber_sun.haze"
+            with(&on, "saber_sun_sol", "flare_trail", false),
+            "saber_sun_sol.haze"
         );
-        assert_eq!(off_list(&on, "saber_sun"), ["haze"]);
-        assert_eq!(on_list(&on, "saber_sun"), ["flare_trail"]);
+        assert_eq!(off_list(&on, "saber_sun_sol"), ["haze"]);
+        assert_eq!(on_list(&on, "saber_sun_sol"), ["flare_trail"]);
         assert_eq!(
-            off_bits(&on, "saber_sun"),
+            off_bits(&on, "saber_sun_sol"),
             option_bit("haze") | option_bit("flare_trail")
         );
         // A look's lists, each read for its own kind only.
         assert_eq!(
-            look_bits("saber_sun", ["haze", "heat_wake"], ["flare_trail", "glint"]),
+            look_bits(
+                "saber_sun_sol",
+                ["haze", "heat_wake"],
+                ["flare_trail", "glint"]
+            ),
             option_bit("haze") | option_bit("flare_trail")
         );
     }

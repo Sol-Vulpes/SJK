@@ -167,19 +167,18 @@ pub(crate) fn shards_text(shards: u64) -> String {
 
 /// The finish of the best revealed copy of a blade card the player holds, by the shader
 /// it is the blade card of: each of `cards` (the player's) whose face in `faces` names a
-/// `blade` this client knows, the best finish kept for each shader.
+/// `blade` this client knows, or since 01/12/2026 a signature card, by its base blade
+/// (`crate::unlockables::SIGNATURE_BLADES`), the best finish kept for each shader.
 pub(crate) fn blade_cards(
     cards: &[sjk_identity::CardStack],
     faces: &crate::cards::faces::Faces,
 ) -> Vec<(&'static str, &'static crate::cards::Finish)> {
     let mut best: Vec<(&'static str, &'static crate::cards::Finish)> = Vec::new();
     for stack in crate::cards::stacks(cards) {
-        let Some(skin) = stack
-            .card
-            .as_deref()
-            .and_then(|id| faces.find(id))
-            .and_then(|(_, face)| crate::unlockables::find(face.blade.as_deref()?))
-        else {
+        let Some(skin) = stack.card.as_deref().and_then(|id| {
+            let blade = faces.find(id).and_then(|(_, face)| face.blade.as_deref());
+            crate::unlockables::find(blade.or_else(|| crate::unlockables::signature_card_base(id))?)
+        }) else {
             continue;
         };
         match best.iter_mut().find(|(id, _)| *id == skin.id) {

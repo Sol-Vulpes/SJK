@@ -341,7 +341,7 @@ fn sources(skin: &Unlockable) -> Vec<(char, String)> {
     }
     if let Some(card) = unlockables::card_bringing(skin.id) {
         let name = crate::cards::faces::name_of(card);
-        sources.push((symbols::FINISH[0], format!("{name} card")));
+        sources.push((symbols::FINISH[2], format!("Solar {name} card")));
     }
     if sources.is_empty() {
         sources.push((symbols::GIFT, "SJK team gift".to_owned()));
