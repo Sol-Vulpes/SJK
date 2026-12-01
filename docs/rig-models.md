@@ -239,11 +239,23 @@ them, and the check is a few vector operations per point and capsule.
 `skip <bone>...` on a line (01/12/2026) names body parts its chain is not kept out of, by the driver bone the capsule stands on:
 `pelvis`, `lower_lumbar`, `upper_lumbar`, `thoracic`, `lfemurYZ`, `rfemurYZ`, `ltibia`,
 `rtibia`, the arms' `lhumerus`, `rhumerus`, `lradius`, `rradius` and the head's `cranium`.
-Several may follow one `skip`, and the word may come again. A long curtain of hair that
-should keep off the hips and the legs but not the chest, which rises into it as the
-player leans forward and looks down, says `skip thoracic`. Each capsule carries its part's
-bit (`part_bit`, `Capsule::part`), and a chain ignores the skipped ones as it ignores the
-arms without `arms`. Any other word after `skip` makes the line, and the manifest, fail.
+Several may follow one `skip`, and the word may come again. Each capsule carries its
+part's bit (`part_bit`, `Capsule::part`), and a chain ignores the skipped ones as it ignores
+the arms without `arms`. Any other word after `skip` makes the line, and the manifest, fail.
+A skipped part lets the chain through it: a curtain of hair that skipped `thoracic`, so the
+chest would not push it as the player leans forward, went through her back in a crouch.
+
+`keepside <bone>...` on a line (01/12/2026), with the same names, pushes each point of the
+chain out of those parts the way it lies of them at rest, rather than the nearest way. A
+capsule pushes a point straight out from its axis, so a curtain of hair falling onto the
+back as the player leans forward and looks down, a little to one side of the spine, was
+pushed round that side and off it, the whole sheet with it (columns held together by
+`within` go as one). With `keepside thoracic upper_lumbar lower_lumbar pelvis` it is
+pushed straight back off the back, and a point that went through one of them comes out on
+its own side, not the other. The side is taken across the capsule at rest, in its bone's
+frame (`Chains::sides`), so it turns with the part: it suits the trunk better than a leg,
+which turns far enough in a crouch (a raised thigh) to push out under itself. It costs a
+turn and a square root more for a point inside such a part, nothing for one outside.
 
 A `layer <outer> over <inner>` line keeps the chain under the first joint on its own side
 of the chain under the second, as hair lying over a cape. Several lines with one outer
@@ -386,7 +398,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
-| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
+| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -394,7 +406,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `noground`, `within`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `noground`, `within`) does not load at all,
 rather than dropping that line.
 
 ### Variants

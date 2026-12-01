@@ -1,4 +1,4 @@
-## Rig model chains: `within`, `skip`, `noground` (01/12/2026)
+## Rig model chains: `within`, `skip`, `keepside`, `noground` (01/12/2026)
 
 `feat/rig-chain-collide-choice`, based on `main` `1b9db50de`. For a curtain of hair on
 columns, each layered over its neighbour (a rig's back hair), whose sheet stretched when
@@ -16,19 +16,29 @@ and spread on the floor in a crouch:
   inner bone (or its end). A layer is one plane and one bone per joint, so this is one segment distance
   per layered joint a frame.
 - `dynamic ... skip <bone>...`: the chain ignores the body capsules on those driver bones
-  (trunk, legs, arms, `cranium`); each capsule carries its part's bit (`part_bit`). A
-  curtain that should keep off the hips and legs but not the chest, which rises into it
-  as the player leans forward, says `skip thoracic`.
+  (trunk, legs, arms, `cranium`); each capsule carries its part's bit (`part_bit`). It
+  lets the chain through the part: a curtain that skipped `thoracic` went through the back
+  in a crouch.
+- `dynamic ... keepside <bone>...`: those parts push each point out the side it lies on of
+  them at rest (across the capsule, in its bone's frame, `Chains::sides`) rather than
+  straight out from the axis. Leaning forward and looking down in a stance, the back rose
+  into the curtain a little to one side of the spine and pushed it round that side, the
+  whole sheet with it; kept, it goes straight back off the back, and a point that went
+  through comes out on its own side. Meant for the trunk: a leg turns too far in a crouch.
 - `dynamic ... noground`: the body still pushes the chain, the ground does not lay it out.
 
 Tests: a layered chain stays within reach of its neighbour stepping away from the first
 frame, limited or not (and does not without the word, its bone keeping its length), and so
 does a tip hanging below its neighbour's end; a skipped part lets the chain through and
-another part's bit does not; a `noground` strand hangs through the floor; the manifest
-reads the words and rejects an unknown part, a bare `skip` and a bad `within`. Older
-clients reject a manifest using them. Tried in a game on a rig with a ten-column curtain
-(`within 0.5` on its nine `layer` lines, `skip thoracic`): the sheet no longer stretches
-on fast turns, runs or pushes.
+another part's bit does not; a part whose side a chain keeps pushes it out behind, from
+beside the axis and from beyond it, where the nearest way goes sideways and in front, and
+another part's side kept changes nothing; a `noground` strand hangs through the floor; the
+manifest reads the words and rejects an unknown part, a bare `skip` or `keepside` and a bad
+`within`. Older clients reject a manifest using them. Tried in a game on a rig with a
+ten-column curtain: with `within 0.5` on its nine `layer` lines the sheet no longer
+stretches on fast turns, runs or pushes; `skip thoracic` let it through the back in a
+crouch and was dropped; leaning forward and looking down in a stance the back still pushed
+it round its side, which `keepside` is for.
 
 ## "The newest SJK kills my CPU" (hub #354, 01/12/2026): not reproduced
 

@@ -130,6 +130,10 @@ pub(crate) struct Settings {
     /// The body parts the chain is not kept out of, a bit each ([`Capsule::part`]; 0, the
     /// default: none skipped).
     pub(crate) skip: u32,
+    /// The body parts that push each of the chain's points out the side it lies on of them
+    /// at rest, rather than the nearest way, a bit each ([`Capsule::part`]; 0, the default:
+    /// none): a curtain of hair behind the back is pushed back off it, not round its side.
+    pub(crate) keep_side: u32,
 }
 
 impl Default for Settings {
@@ -150,6 +154,7 @@ impl Default for Settings {
             thickness: 0.0,
             ground: true,
             skip: 0,
+            keep_side: 0,
         }
     }
 }
@@ -447,6 +452,11 @@ pub(super) struct Chains {
     reach: Vec<f32>,
     /// The same for the middle of its bone.
     reach_middle: Vec<f32>,
+    /// The side each joint, and the middle of its bone, lies on of each capsule at rest,
+    /// across the capsule, in its `from` joint's bind frame (a row of [`Self::capsules`]
+    /// per joint): pushed out that way when its chain keeps that part's side
+    /// ([`Settings::keep_side`]). Zero for the others, pushed out the nearest way.
+    sides: Vec<[Vec3A; 2]>,
     /// For a limited joint with no bone of its own to aim (stacked on its parent, with no
     /// children): from its pivot to the middle of the vertices it carries, in its own
     /// frame. It swings about the pivot along this. A rig's single-joint hair strand.
@@ -644,6 +654,7 @@ impl Chains {
             capsules: Vec::new(),
             reach: Vec::new(),
             reach_middle: Vec::new(),
+            sides: Vec::new(),
             levers: vec![None; found.len()],
             layers: vec![None; found.len()],
             strands: Vec::new(),
@@ -995,6 +1006,7 @@ impl Chains {
             .collect();
         self.reach.clear();
         self.reach_middle.clear();
+        self.sides.clear();
         for slot in 0..self.joints.len() {
             let joint = &joints[self.joints[slot]];
             let point = joint.bind.translation;
@@ -1023,6 +1035,22 @@ impl Chains {
                 self.reach.push(wanted.min(tip.max(capsule.radius)));
                 self.reach_middle
                     .push(wanted.min(halfway.max(capsule.radius)));
+                let kept = capsule.part & self.settings[slot].keep_side != 0;
+                let side = |point: Vec3A| {
+                    if !kept {
+                        return Vec3A::ZERO;
+                    }
+                    let along = b - a;
+                    let squared = along.length_squared();
+                    let off = point - closest(a, b, point);
+                    let across = if squared <= f32::EPSILON {
+                        off
+                    } else {
+                        off - along * (off.dot(along) / squared)
+                    };
+                    joints[capsule.from].inverse_bind.matrix3 * across.normalize_or_zero()
+                };
+                self.sides.push([side(point), side(middle)]);
             }
             self.ignored[slot] = ignored;
             self.ignored_middle[slot] = ignored_middle;
@@ -1480,7 +1508,8 @@ fn tilted(animated: Vec3A, lag: Vec3A, limit: f32) -> Vec3A {
 }
 
 /// Push `point`, and the middle of its bone from `origin`, out of the capsules `slot` does
-/// not ignore, in `pose`, and stop its `velocity` going further in. Whether it moved.
+/// not ignore, in `pose` (out the side it lies on at rest of those its chain keeps the side
+/// of), and stop its `velocity` going further in. Whether it moved.
 fn push_out(
     chains: &Chains,
     slot: usize,
@@ -1507,6 +1536,10 @@ fn push_out(
             capsule.ends(&pose[capsule.from], &pose[capsule.to]),
             if tip { reach[bit] } else { 0.0 },
             if middle { reach_middle[bit] } else { 0.0 },
+            (
+                &pose[capsule.from].matrix3,
+                chains.sides[slot * count + bit],
+            ),
         );
     }
     moved
@@ -1514,7 +1547,10 @@ fn push_out(
 
 /// Push `point`, and the middle of its bone from `origin`, `reach` and `reach_middle` out
 /// from the segment `bone` (0: that one is not pushed), and stop its `velocity` going
-/// further in. Whether it moved.
+/// further in. Each goes out the nearest way, or along its side (turned by `turn`, then
+/// across the segment as it now stands) when that is not zero: the way it lies at rest,
+/// so a point pushed round the side of a body part, or one gone through it, is not shoved
+/// off sideways or out of the wrong side. Whether it moved.
 fn push_off_bone(
     origin: Vec3A,
     point: &mut Vec3A,
@@ -1522,6 +1558,7 @@ fn push_off_bone(
     (from, to): (Vec3A, Vec3A),
     reach: f32,
     reach_middle: f32,
+    (turn, sides): (&Mat3A, [Vec3A; 2]),
 ) -> bool {
     let along = to - from;
     let squared = along.length_squared();
@@ -1532,17 +1569,38 @@ fn push_off_bone(
     };
     // As [`closest`], with the division shared. This runs for most pairs of joint and
     // bone, and most of them are far apart, so they take no square root.
-    let mut push = |share: f32, leverage: f32, radius: f32| {
+    let mut push = |share: f32, leverage: f32, radius: f32, side: Vec3A| {
         let sample = origin + (*point - origin) * share;
         let from_start = sample - from;
         let offset = from_start - along * (from_start.dot(along) * per_squared).clamp(0.0, 1.0);
         let apart = offset.length_squared();
-        if apart >= radius * radius || apart <= 1e-8 {
+        if apart >= radius * radius {
             return false;
         }
-        let distance = apart.sqrt();
-        let normal = offset / distance;
-        *point += normal * (radius - distance) * leverage;
+        // Its side, across the segment as it now stands: as far along it as leaves the
+        // radius (the farther root of |offset + side t| = radius, so from either side of
+        // the axis it comes out on its own).
+        let side = if side == Vec3A::ZERO {
+            None
+        } else {
+            let side = *turn * side;
+            (side - along * (side.dot(along) * per_squared)).try_normalize()
+        };
+        let (normal, depth) = match side {
+            Some(side) => {
+                let ahead = offset.dot(side);
+                (
+                    side,
+                    (ahead * ahead + radius * radius - apart).sqrt() - ahead,
+                )
+            }
+            None if apart > 1e-8 => {
+                let distance = apart.sqrt();
+                (offset / distance, radius - distance)
+            }
+            None => return false,
+        };
+        *point += normal * depth * leverage;
         let into = velocity.dot(normal);
         if into < 0.0 {
             *velocity -= normal * into;
@@ -1551,8 +1609,8 @@ fn push_off_bone(
     };
     // The tip, then the middle: moving the tip moves the middle half as far, so the
     // middle's way out asks for twice its depth. A reach of 0 never pushes.
-    let tip = push(1.0, 1.0, reach);
-    let middle = push(0.5, 2.0, reach_middle);
+    let tip = push(1.0, 1.0, reach, sides[0]);
+    let middle = push(0.5, 2.0, reach_middle, sides[1]);
     tip || middle
 }
 
@@ -1603,6 +1661,7 @@ fn keep_off_bone(
         (from, from + along),
         if tip { reach } else { 0.0 },
         if middle { reach_middle } else { 0.0 },
+        (&Mat3A::IDENTITY, [Vec3A::ZERO; 2]),
     )
 }
 
@@ -1798,6 +1857,83 @@ mod tests {
         });
         let distance = (tip - closest(hip, knee, tip)).length();
         assert!(distance < 4.5, "left inside: {distance} {tip:?}");
+    }
+
+    /// The spine's part bit in [`tip_after_the_spine_moves`].
+    const SPINE: u32 = 1 << 3;
+
+    /// A 20-unit strand's tip, hanging 10 units behind a spine 40 units tall (+Y: -Y is
+    /// the front) from an anchor at its top, after the spine moves under it to stand
+    /// straight up from `foot`, with `settings`.
+    fn tip_after_the_spine_moves(settings: Settings, foot: Vec3A) -> Vec3A {
+        let chest = Vec3A::new(0.0, 0.0, 40.0);
+        let anchor = Vec3A::new(0.0, 10.0, 40.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, Vec3A::ZERO),
+            joint(Some(0), Vec3A::ZERO, chest),
+            joint(Some(1), chest, anchor),
+            joint(Some(2), anchor, Vec3A::new(0.0, 10.0, 20.0)),
+        ];
+        let mut chains = Chains::under(&joints, &[0, 1, 2, 3], &[(2, settings)]);
+        chains.collide_with(
+            &joints,
+            vec![Capsule {
+                from: 0,
+                to: 1,
+                radius: 6.0,
+                arm: false,
+                head: None,
+                part: SPINE,
+            }],
+        );
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        let mut state = State::default();
+        let mut pose = rest.clone();
+        simulate(&joints, &chains, &mut pose, &mut state, None);
+        let mut moved = rest;
+        moved[0].translation = foot;
+        moved[1].translation = foot + chest;
+        for _ in 0..60 {
+            pose.clone_from(&moved);
+            simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+        }
+        let tip = pose[3].translation;
+        assert!(((tip - anchor).length() - 20.0).abs() < 1e-3, "{tip:?}");
+        tip
+    }
+
+    #[test]
+    fn a_part_whose_side_a_chain_keeps_pushes_it_out_that_way() {
+        let still = Settings {
+            gravity: 0.0,
+            wag: 0.0,
+            ..Settings::default()
+        };
+        let kept = Settings {
+            keep_side: SPINE,
+            ..still
+        };
+        // The spine 3 units beside the strand: the nearest way out is sideways, its own
+        // side straight behind.
+        let beside = Vec3A::new(-3.0, 10.0, 0.0);
+        let tip = tip_after_the_spine_moves(still, beside);
+        assert!(tip.x > 3.0, "sideways: {tip:?}");
+        let tip = tip_after_the_spine_moves(kept, beside);
+        assert!(tip.x.abs() < 0.5 && tip.y > 14.0, "behind: {tip:?}");
+        // The spine 3 units behind it, as if the strand went through: out in front the
+        // nearest way, back through to its own side when kept.
+        let behind = Vec3A::new(0.0, 13.0, 0.0);
+        let tip = tip_after_the_spine_moves(still, behind);
+        assert!(tip.y < 8.0, "in front: {tip:?}");
+        let tip = tip_after_the_spine_moves(kept, behind);
+        assert!(tip.y > 18.0, "behind: {tip:?}");
+        // Another part's side kept changes nothing here.
+        let other = Settings {
+            keep_side: SPINE << 1,
+            ..still
+        };
+        let tip = tip_after_the_spine_moves(other, behind);
+        assert!(tip.y < 8.0, "another part: {tip:?}");
     }
 
     #[test]
