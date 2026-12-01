@@ -1059,8 +1059,8 @@ mod tests {
 
     #[test]
     fn the_own_look_carries_the_worn_skins_extras_switched_on() {
-        let options = "saber_sun.flare_trail saber_sun.haze";
-        let own = Worn::own("saber_sun", options, |_| true, false);
+        let options = "saber_sun_sol.flare_trail saber_sun_sol.haze";
+        let own = Worn::own("saber_sun_sol", options, |_| true, false);
         let sent = own.to_look(options);
         assert_eq!(sent.saber_off, ["haze"]);
         assert_eq!(sent.saber_on, ["flare_trail"]);
