@@ -15,9 +15,13 @@
 //! It is the classic loading screen's state ([`ClassicLoading`]) drawn another
 //! way. Positions are pixels of the SJK UI's 16:9 frame ([`Frame`]).
 
+use super::kit;
 use super::{Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_width, text, wrap};
 use crate::menu::classic::loading::{
     CS_MESSAGE, CS_MOTD, ClassicLoading, MASTERY, Stage, WorldStage, config_text, server_info,
+};
+use crate::menu::join_failure::{
+    Failure, KEEP_TRYING_TOKEN, Kind, Offers, PASSWORD_TOKEN, RECONNECT_TOKEN,
 };
 use crate::menu::levelshot::{Preview, screen_fit};
 use crate::menu::{ClientMenu, ClientPhase};
@@ -44,10 +48,18 @@ const LINE_WIDTH: f32 = 440.0;
 /// The lowest line of the destination's facts ends here.
 const FACTS_BOTTOM: f32 = 950.0;
 /// The pointer token of the way out (the Esc key), as the classic screen's.
-const BACK_TOKEN: u16 = 0;
+const BACK_TOKEN: u16 = crate::menu::join_failure::BACK_TOKEN;
 /// Characters a line of the message of the day and of an error holds.
 const MOTD_LINE: usize = 120;
-const REASON_LINE: usize = 100;
+/// A failure's advice: characters a line, the lines' pitch, the title's room
+/// above them.
+const ADVICE_LINE: usize = 84;
+const ADVICE_PITCH: f32 = 30.0;
+const TITLE_HEIGHT: f32 = 52.0;
+/// The failure screen's buttons along the bottom row: their size and gap.
+const BUTTON_WIDTH: f32 = 196.0;
+const BUTTON_HEIGHT: f32 = 44.0;
+const BUTTON_GAP: f32 = 14.0;
 
 /// One step of a join, in the order they come.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -321,7 +333,35 @@ impl LoadingPage {
 /// would be.
 enum Status<'a> {
     Step(StepWords<'a>),
-    Failed(&'a str),
+    Failed(FailedView<'a>),
+}
+
+/// A failure as the screen shows it: worded, with its ways on.
+struct FailedView<'a> {
+    failure: Failure<'a>,
+    offers: Offers,
+    /// The "keep trying" mode: whole seconds to the next try and tries made.
+    retry: Option<(u64, u32)>,
+}
+
+impl FailedView<'_> {
+    /// The advice's lines, as many as it takes up to two.
+    fn advice_lines(&self) -> usize {
+        wrap(self.failure.advice, ADVICE_LINE)
+            .take(2)
+            .count()
+            .max(1)
+    }
+
+    /// How far above the bottom row the title stands, in frame pixels.
+    fn title_top(&self) -> f32 {
+        let top = ROW_Y - ADVICE_PITCH * (self.advice_lines() - 1) as f32;
+        if self.failure.title.is_empty() {
+            top
+        } else {
+            top - TITLE_HEIGHT
+        }
+    }
 }
 
 /// The destination's rules: the gamestate's, or the server list's before it.
@@ -360,6 +400,17 @@ struct View<'a> {
     ground: bool,
     /// The menu clock, for the activity mark.
     seconds: f64,
+}
+
+impl View<'_> {
+    /// How far a failure's title and advice push the block or the
+    /// destination's facts up, in frame pixels.
+    fn lift(&self) -> f32 {
+        match &self.status {
+            Status::Failed(failed) => (FACTS_BOTTOM + 14.0 - failed.title_top()).max(0.0),
+            Status::Step(_) => 0.0,
+        }
+    }
 }
 
 /// A map's name without the `mp/` every multiplayer map starts with.
@@ -424,14 +475,15 @@ impl ClientMenu {
             });
         let facts = loading.facts();
         let map = short_map(levelshot);
+        let wall = std::time::Instant::now();
         let status = if failed {
-            let reason = self.state.status();
-            Status::Failed(
-                reason
-                    .strip_prefix("Connection failed: ")
-                    .unwrap_or(reason)
-                    .trim(),
-            )
+            Status::Failed(FailedView {
+                failure: Failure::of(self.state.status()),
+                offers: self.failure_offers(),
+                retry: self
+                    .keep_trying()
+                    .map(|keep| (keep.seconds_left(wall).unwrap_or(0), keep.attempts)),
+            })
         } else {
             let download = match self.state.phase() {
                 ClientPhase::Connecting(text) if text.starts_with("Downloading") => {
@@ -446,7 +498,7 @@ impl ClientMenu {
             })
         };
         let view = View {
-            kicker: kicker(failed, local, loading),
+            kicker: kicker(failed, local, loading, self.keep_trying().is_some()),
             name: server_name(facts, entry, &self.recent, address, local),
             address: (!local && !address.is_empty()).then_some(address),
             map,
@@ -472,10 +524,11 @@ impl ClientMenu {
 }
 
 /// The small line over the server's or map's name.
-fn kicker(failed: bool, local: bool, loading: &ClassicLoading) -> &'static str {
+fn kicker(failed: bool, local: bool, loading: &ClassicLoading, retrying: bool) -> &'static str {
     match (failed, local) {
         (true, _) if loading.joined() => "Connection lost",
         (true, _) => "Could not join",
+        (false, false) if retrying => "Trying again",
         (false, true) => "Starting your game",
         (false, false) if loading.is_map_change() => "Next map",
         (false, false) => "Joining",
@@ -632,11 +685,12 @@ fn shade_picture(ui: &mut MenuCanvas, viewport: [f32; 2]) {
 fn draw_block(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
     let s = frame.s;
     let failed = matches!(view.status, Status::Failed(_));
+    let lift = view.lift();
     text(
         ui,
         TextFamily::Display,
         format_args!("{}", view.kicker),
-        frame.rect(LEFT, 812.0, 900.0, 30.0),
+        frame.rect(LEFT, 812.0 - lift, 900.0, 30.0),
         24.0 * s,
         if failed {
             color::text()
@@ -650,7 +704,7 @@ fn draw_block(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
         ui,
         TextFamily::Display,
         format_args!("{}", view.name),
-        frame.rect(LEFT, 842.0, 1400.0, 66.0),
+        frame.rect(LEFT, 842.0 - lift, 1400.0, 66.0),
         56.0 * s,
         color::text(),
         FontWeight::Semibold,
@@ -661,7 +715,7 @@ fn draw_block(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
             ui,
             TextFamily::Body,
             format_args!("{address}"),
-            frame.rect(LEFT + 2.0, 912.0, 700.0, 28.0),
+            frame.rect(LEFT + 2.0, 912.0 - lift, 700.0, 28.0),
             18.0 * s,
             color::holo(),
             FontWeight::Regular,
@@ -677,7 +731,7 @@ fn draw_block(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
 /// rules, setup and message of the day, stacked up from the bottom row.
 fn draw_destination(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
     let s = frame.s;
-    let mut y = FACTS_BOTTOM;
+    let mut y = FACTS_BOTTOM - view.lift();
     let body = |ui: &mut MenuCanvas, y: f32, value: fmt::Arguments<'_>, colour: Color| {
         text(
             ui,
@@ -835,22 +889,10 @@ fn draw_row(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
                 TextAlign::Start,
             );
         }
-        Status::Failed(reason) => {
-            // Up to two lines, the last on the row.
-            let lines = wrap(reason, REASON_LINE).take(2).count().max(1);
-            let top = ROW_Y - 32.0 * (lines - 1) as f32;
-            for (index, part) in wrap(reason, REASON_LINE).take(2).enumerate() {
-                text(
-                    ui,
-                    TextFamily::Body,
-                    format_args!("{}", Capital(part)),
-                    frame.rect(LEFT + 2.0, top + index as f32 * 32.0, 1300.0, 24.0),
-                    22.0 * s,
-                    color::text(),
-                    FontWeight::Regular,
-                    TextAlign::Start,
-                );
-            }
+        Status::Failed(failed) => {
+            draw_failure(ui, frame, failed, view.seconds);
+            draw_failure_buttons(ui, frame, failed);
+            return;
         }
     }
     let width = key_hint_width(&["Esc"], view.back, s);
@@ -858,6 +900,170 @@ fn draw_row(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
     let x = right - width;
     let end = key_hint(ui, &["Esc"], view.back, x, y, s);
     ui.hit_region(BACK_TOKEN, Rect::new(x, y, end - x, 24.0 * s));
+}
+
+/// A failure's words at the bottom left: its title in the ember of what went
+/// wrong, the advice under it ending on the bottom row, then what the server
+/// said or, while the screen keeps trying, when it tries next.
+fn draw_failure(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>, seconds: f64) {
+    let s = frame.s;
+    let failure = &failed.failure;
+    let mut y = failed.title_top();
+    let width = failure_text_width(failed.offers);
+    if !failure.title.is_empty() {
+        text(
+            ui,
+            TextFamily::Display,
+            format_args!("{}", failure.title),
+            frame.rect(LEFT, y, width, 44.0),
+            36.0 * s,
+            title_colour(failure.kind),
+            FontWeight::Semibold,
+            TextAlign::Start,
+        );
+        y += TITLE_HEIGHT;
+    }
+    for (index, part) in wrap(failure.advice, ADVICE_LINE).take(2).enumerate() {
+        // Only the advice's start takes a capital, not a wrapped line's.
+        let (first, rest) = if index == 0 { (part, "") } else { ("", part) };
+        text(
+            ui,
+            TextFamily::Body,
+            format_args!("{}{rest}", Capital(first)),
+            frame.rect(LEFT + 2.0, y, width, 26.0),
+            21.0 * s,
+            color::text(),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+        y += ADVICE_PITCH;
+    }
+    let below = ROW_Y + ADVICE_PITCH + 4.0;
+    if let Some((left, attempts)) = failed.retry {
+        activity(ui, frame, LEFT + 10.0, below + 11.0, seconds);
+        text(
+            ui,
+            TextFamily::Body,
+            format_args!("{}", RetryWords { left, attempts }),
+            frame.rect(LEFT + 32.0, below, width, 22.0),
+            18.0 * s,
+            color::gold_bright(),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+    } else if failure.shows_detail() {
+        text(
+            ui,
+            TextFamily::Body,
+            format_args!("The server said: {}", clean(failure.detail)),
+            frame.rect(LEFT + 2.0, below, width, 22.0),
+            17.0 * s,
+            color::muted(),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+    }
+}
+
+/// "Trying again in 6 s (3 tries so far)": the keep-trying line.
+struct RetryWords {
+    left: u64,
+    attempts: u32,
+}
+
+impl fmt::Display for RetryWords {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.left {
+            0 => formatter.write_str("Trying again now")?,
+            left => write!(formatter, "Trying again in {left} s")?,
+        }
+        match self.attempts {
+            0 => Ok(()),
+            1 => formatter.write_str(" (1 try so far)"),
+            tries => write!(formatter, " ({tries} tries so far)"),
+        }
+    }
+}
+
+/// The title's colour: the ember of what went wrong, gold for a wait that
+/// will pass (a full server, a restart).
+fn title_colour(kind: Kind) -> Color {
+    match kind {
+        Kind::Full | Kind::TooSoon | Kind::Closed => color::gold_bright(),
+        _ => color::ember(),
+    }
+}
+
+/// The failure screen's buttons, right to left from the frame's right edge:
+/// the way back, keep trying, reconnect, the password; the main one gold.
+fn failure_buttons(
+    offers: Offers,
+    retrying: bool,
+) -> impl DoubleEndedIterator<Item = (&'static str, u16, bool)> {
+    let main_is_password = offers.password;
+    [
+        offers
+            .password
+            .then_some(("Enter password", PASSWORD_TOKEN, true)),
+        offers.reconnect.then_some((
+            if retrying { "Try now" } else { "Reconnect" },
+            RECONNECT_TOKEN,
+            !main_is_password,
+        )),
+        offers.keep_trying.then_some((
+            if retrying {
+                "Stop trying"
+            } else {
+                "Keep trying"
+            },
+            KEEP_TRYING_TOKEN,
+            false,
+        )),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+/// Room the buttons leave the failure's words, in frame pixels.
+fn failure_text_width(offers: Offers) -> f32 {
+    let buttons = failure_buttons(offers, false).count() as f32 + 1.0;
+    RIGHT - LEFT - buttons * (BUTTON_WIDTH + BUTTON_GAP) - 40.0
+}
+
+/// The buttons along the bottom row, each with its key under it.
+fn draw_failure_buttons(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>) {
+    let s = frame.s;
+    let y = ROW_Y - 10.0;
+    let mut x = RIGHT - BUTTON_WIDTH;
+    let mut place = |ui: &mut MenuCanvas, label: &str, key: &str, token: u16, primary: bool| {
+        kit::button(
+            ui,
+            frame,
+            [x, y, BUTTON_WIDTH, BUTTON_HEIGHT],
+            label,
+            primary,
+            true,
+            false,
+            token,
+        );
+        let width = key_hint_width(&[key], "", s) - 16.0 * s;
+        let [centre, top] = frame.point(x + BUTTON_WIDTH * 0.5, y + BUTTON_HEIGHT + 8.0);
+        key_hint(ui, &[key], "", centre - width * 0.5, top, s);
+        x -= BUTTON_WIDTH + BUTTON_GAP;
+    };
+    let main = failed.offers.password || failed.offers.reconnect;
+    place(ui, "Back to servers", "Esc", BACK_TOKEN, !main);
+    let retrying = failed.retry.is_some();
+    for (label, token, primary) in failure_buttons(failed.offers, retrying).rev() {
+        let key = match token {
+            PASSWORD_TOKEN if primary => "Enter",
+            RECONNECT_TOKEN if primary => "Enter",
+            PASSWORD_TOKEN => "P",
+            RECONNECT_TOKEN => "R",
+            _ => "K",
+        };
+        place(ui, label, key, token, primary);
+    }
 }
 
 /// The activity mark centred on (`x`, `y`): a faint ring with a gold arc
@@ -1137,9 +1343,12 @@ mod tests {
                 capacity: 32
             }
         ));
-        assert_eq!(kicker(false, false, &menu.loading), "Joining");
-        assert_eq!(kicker(true, false, &menu.loading), "Could not join");
-        assert_eq!(kicker(false, true, &menu.loading), "Starting your game");
+        assert_eq!(kicker(false, false, &menu.loading, false), "Joining");
+        assert_eq!(kicker(true, false, &menu.loading, false), "Could not join");
+        assert_eq!(
+            kicker(false, true, &menu.loading, false),
+            "Starting your game"
+        );
     }
 
     /// A made-up join: its stage, whether the map and gamestate are in, the
@@ -1197,7 +1406,7 @@ mod tests {
         // The classic screen keeps the last map; this one waits for the new.
         assert_eq!(menu.loading.map(), "mp/ffa3");
         assert_eq!(menu.loading.named_map(), "");
-        assert_eq!(kicker(false, false, &menu.loading), "Next map");
+        assert_eq!(kicker(false, false, &menu.loading, false), "Next map");
         menu.build_sjk_loading([1920.0, 1080.0], 1.0);
         assert!(!menu.ui.overflowed());
         // The gamestate names it.

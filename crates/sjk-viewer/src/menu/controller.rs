@@ -38,6 +38,10 @@ impl ClientMenu {
                 let failed = matches!(self.state.phase(), ClientPhase::ConnectionError);
                 let error = failed.then(|| self.state.status().to_owned());
                 let preview = self.create_game.levelshot_preview(self.loading.map());
+                let offers = self.failure_offers();
+                let retry = self
+                    .keep_trying()
+                    .and_then(|keep| keep.seconds_left(std::time::Instant::now()));
                 classic::loading::build(
                     &mut self.ui,
                     viewport,
@@ -45,6 +49,8 @@ impl ClientMenu {
                     self.art,
                     preview,
                     error.as_deref(),
+                    offers,
+                    retry,
                 );
                 self.ui.append_text(vertices, font, viewport);
             }
