@@ -119,17 +119,21 @@ pub(crate) const TRUST_ICON_CELLS: u32 = 3;
 /// marks'.
 pub(crate) const EJK_ICON: u32 = TRUST_ICON_FIRST + TRUST_ICON_CELLS;
 /// First of the other ticks' cells (`ui_renderer::tick_texture`: JoF, Sith, Jawa, JKR
-/// creator, staff, then the creator's sun, one cell per frame), after JoF EternalJK's.
+/// creator, staff, trusted, then the creator's sun, one cell per frame), after JoF
+/// EternalJK's.
 pub(crate) const TICK_ICON_FIRST: u32 = EJK_ICON + 1;
-/// The creator's sun's first cell, after the five still ticks.
-pub(crate) const CREATOR_TICK_FIRST: u32 = TICK_ICON_FIRST + 5;
-/// Tick cells: the five still ones and the sun's frames.
-pub(crate) const TICK_ICON_CELLS: u32 = 5 + super::tick_badge::CREATOR_FRAMES;
+/// The still ticks' cells.
+const STILL_TICKS: u32 = 6;
+/// The creator's sun's first cell, after the still ticks.
+pub(crate) const CREATOR_TICK_FIRST: u32 = TICK_ICON_FIRST + STILL_TICKS;
+/// Tick cells: the still ones and the sun's frames.
+pub(crate) const TICK_ICON_CELLS: u32 = STILL_TICKS + super::tick_badge::CREATOR_FRAMES;
 /// First of the tags' picture cells (`tag_icons`, in `tags::CATALOGUE`'s order), after
 /// the ticks'.
 pub(crate) const TAG_ICON_FIRST: u32 = TICK_ICON_FIRST + TICK_ICON_CELLS;
-/// Tag cells: two rows, room for twice the first tags.
-pub(crate) const TAG_ICON_CELLS: u32 = 2 * ROW;
+/// Tag cells: two rows, room for twice the first tags, less the one the trusted tick
+/// took (01/12/2026), as the atlas was full.
+pub(crate) const TAG_ICON_CELLS: u32 = 2 * ROW - 1;
 /// The cell holding the SJK Launcher's icon (`ui_renderer::LAUNCHER_TEXTURE`), after the
 /// tags'.
 pub(crate) const LAUNCHER_ICON: u32 = TAG_ICON_FIRST + TAG_ICON_CELLS;

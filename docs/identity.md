@@ -130,9 +130,10 @@ applies:
 
 | Tick | Who | Look |
 | --- | --- | --- |
-| SJK creator | Sol | a sun whose twelve rays turn and over which a glint passes every four seconds |
-| SJK staff | the SJK team | a silver starburst of sixteen points (since 29/10/2026, the seal before), edged in the SJK TEAM pill's teal, its tick teal |
+| SJK creator | Sol | a sun in the Sun blade's colours (`sjk_ui::SUN_*`) with a red glow and a deep red tick, whose sixteen rays turn and over which a glint passes every four seconds |
+| SJK staff | the SJK team | an eclipse: a night-blue disc rimmed by a white-gold corona of sixteen rays, its tick gold (since 01/12/2026; a silver starburst from 29/10/2026, the seal before) |
 | JKR creator | Bishop | the seal rusted, in the JKR CREATOR pill's rust |
+| SJK trusted | players SJK's creator made trusted ([Trusted](#trusted), since 01/12/2026) | a pale dawn sun with long and short rays, its tick amber |
 | JoF | verified players of JoF (JoF Academy too) | the seal in cyan |
 | Sith | verified players of the Sith clan `{{S}}` | the seal in deep crimson, its rim dark so it never reads as the chat ban's red disc |
 | Jawa | verified players of the JAWA clan | the seal in leather brown |
@@ -148,7 +149,8 @@ verified player shows gold, as clients older than ticks show everyone. Since 03/
 the JoF and Sith groups also open the clan chats ([hub-chat.md](hub-chat.md#clan-chats)):
 verifying a player with one of those ticks lets them in, unverifying takes them out.
 
-The ticks are computed at start like the gold seal
+The three suns, one per rank (trusted, staff, creator), are Sol's picks from mockups
+(01/12/2026). The ticks are computed at start like the gold seal
 ([tick_badge.rs](../crates/sjk-viewer/src/ui_renderer/tick_badge.rs), icon cells after
 JoF EternalJK's). The sun is 40 cells, which the renderer steps through at 10 a second
 when it lays out a frame's icons (`ui_renderer::animated`), so it moves wherever a tick
@@ -1511,6 +1513,50 @@ the Arena, as the kill count goes to 0). The next kill, duel or map then unlocks
 again, which is how the unlock is tested. Clear all forgets every count on this PC.
 Clearing another player's client-counted achievements only lasts until their game
 sends its counts, which the page says.
+
+### Trusted
+
+Since 01/12/2026 (Sol's decision) a role sits between players and staff: SJK's creator
+makes a person **trusted** by hand (the admin panel, the hub operator's commands, or in
+the game the creator's **Make trusted** / **Remove trusted** on the Staff page's
+Overview, on a second press, `StaffRequest::SetTrusted`, hub `POST /v1/staff/trusted`),
+and switches their rights one by one there (**Map edits**, **Chat**, **Pictures**, each
+lit while held, shown under the ticks for a trusted player). It is not the chat's automatic
+trust mark (`Trust::Trusted`, the green one any player reaches by playing): the code
+calls the role `Profile::trusted` and `player_identity::is_trusted_role`, and the game
+says "SJK trusted" where the two could be confused. Profiles carry `trusted` and
+`rights` (`world_edit`, `chat`, `pictures`; a right the client does not know is kept and
+ignored), the tick `trusted` (above), and the player card an SJK TRUSTED pill in the
+trusted tick's colour where staff wear SJK TEAM.
+
+A trusted person (the hub's `PROTOCOL.md`, "Trusted") verifies and unverifies plain
+players with the gold tick or a group's, 20 a rolling day (`trusted_quota`); with their
+rights they publish map edits (`world_edit`: the `mapedit` commands open for them,
+`player_identity::has_right`), delete SJK chat lines and mute at the hub (`chat`: the SJK
+chat page's chosen message offers Delete for everyone, Mute and Unmute at the hub under
+Moderation, on a plain player's line only) and block or allow a player's pictures
+(`pictures`). Staff hold every right. The hub keeps them to plain players: staff, other
+trusted players, the creator and themselves are `out_of_reach`, and every other staff
+route stays `not_staff`. The browser map editor (`mapedit_web`) stays the creator's.
+
+For them the Staff page (Staff tools on the Profile page and the in-game menu, or the
+`staff` command) opens reduced, titled Trusted: the search and its scope chips, and the
+chosen player's **Overview** with the account's flags, trust, member since and last
+seen, Verify and the tick buttons, and under them how many verifies are left; the
+Picture moderation (Block and Allow pictures, no Take down) only with `pictures`, the SJK
+chat's (Mute and Unmute, no Lift chat bans) only with `chat`. On a player out of their
+reach those buttons are dimmed with "Out of reach". Every other tab, the note field and
+the creator's buttons are not drawn at all (`trusted_may` in `staff_panel.rs`). **My
+actions** lists their own actions of the last day, newest first (`StaffQuery::TrustedActions`,
+`POST /v1/staff/trusted-actions`): what (Verified, a tick, Muted in the chat, Deleted a
+chat line, Blocked pictures, Map edits), about whom (or on which map), when, and how
+many verifies are left, each with Undo on a second press (`StaffRequest::TrustedUndo`,
+`POST /v1/staff/trusted-undo`; a deleted chat line comes back). After each verify or undo
+the client reads the list again, since only the hub counts the day's verifies. The hub's
+refusals read as short lines on the status line (`staff::trusted_refusal`): "Out of
+reach", "You do not have that right", "20 verifies a day: undo one or wait", "That was
+undone already", "It changed since: nothing undone". A hub from before the role answers
+My actions with 404: the tab is empty and says it needs a newer hub.
 
 ### Players with several keys
 

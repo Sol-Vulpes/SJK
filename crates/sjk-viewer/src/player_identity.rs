@@ -1177,6 +1177,26 @@ pub(crate) fn is_creator() -> bool {
     })
 }
 
+/// Whether the player's own key was made trusted by SJK's creator (`PROTOCOL.md` of the
+/// hub, "Trusted"), the role, not the chat's automatic trust mark: the Staff page opens
+/// for them in a reduced form (`staff_panel.rs`).
+pub(crate) fn is_trusted_role() -> bool {
+    own_profile_says(|me| me.trusted)
+}
+
+/// Whether the player's own key holds `right`: staff hold every one, a trusted person
+/// those the creator gave them.
+pub(crate) fn has_right(right: sjk_identity::Right) -> bool {
+    own_profile_says(|me| me.has_right(right))
+}
+
+/// What `test` says of the player's own profile; false before the hub answered.
+fn own_profile_says(test: impl FnOnce(&sjk_identity::Profile) -> bool) -> bool {
+    lock().service.as_ref().is_some_and(|service| {
+        service.with_snapshot(|snapshot| snapshot.me.as_ref().is_some_and(test))
+    })
+}
+
 /// Whether the hub vouches for the player's own key (verified or staff): such a
 /// player may ban unverified players from the SJK chat ([`crate::chat_ban`]).
 pub(crate) fn can_ban() -> bool {

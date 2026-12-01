@@ -1792,11 +1792,27 @@ impl Panel {
             self.shown.chosen_source = Some(id);
             y = at - 30.0;
         }
-        if !inputs.staff {
+        // A trusted person with the chat right moderates plain players' lines only: the
+        // hub keeps staff, trusted players, the creator and themselves out of their reach
+        // (`out_of_reach`), and lifting chat bans stays staff's.
+        let trusted = !inputs.staff
+            && inputs.trusted_chat
+            && !own
+            && !message.staff
+            && !message.creator
+            && message.tick != sjk_identity::Tick::Trusted;
+        if !inputs.staff && !trusted {
             return;
         }
         y += 104.0;
-        kit::heading(&mut self.ui, frame, SIDE_X, y, SIDE_WIDTH, "Staff");
+        kit::heading(
+            &mut self.ui,
+            frame,
+            SIDE_X,
+            y,
+            SIDE_WIDTH,
+            if trusted { "Moderation" } else { "Staff" },
+        );
         y += 24.0;
         // Lift chat ban beside Delete and Unmute beside Mute: two rows, so a message with a
         // GIF and its two rows of tools still fits above the keys.
@@ -1806,6 +1822,9 @@ impl Panel {
             (1, 0, "Mute at the hub", HUB_MUTE_TOKEN),
             (1, 1, "Unmute at the hub", HUB_UNMUTE_TOKEN),
         ] {
+            if trusted && token == LIFT_TOKEN {
+                continue;
+            }
             let (x, width) = if column == 0 {
                 (SIDE_X, 240.0)
             } else {
@@ -1840,8 +1859,17 @@ impl Panel {
                         .then(|| ("Sending to the hub...".to_owned(), color::muted()))
                 }
             });
-        let (line, colour) =
-            answer.unwrap_or_else(|| ("The hub logs what staff do.".to_owned(), color::quiet()));
+        let (line, colour) = answer.unwrap_or_else(|| {
+            (
+                if trusted {
+                    "The hub logs what you do; My actions undoes it for a day."
+                } else {
+                    "The hub logs what staff do."
+                }
+                .to_owned(),
+                color::quiet(),
+            )
+        });
         text(
             &mut self.ui,
             TextFamily::Body,

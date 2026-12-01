@@ -239,7 +239,10 @@ impl ViewerConsole {
         let muted = crate::player_mutes::muted_keys();
         let blocked = crate::player_mutes::entries();
         let staff = crate::player_identity::is_staff();
-        let staff_state = staff.then(crate::player_identity::staff_state).flatten();
+        let trusted_chat = !staff && crate::player_identity::has_right(sjk_identity::Right::Chat);
+        let staff_state = (staff || trusted_chat)
+            .then(crate::player_identity::staff_state)
+            .flatten();
         let staff_shown = staff_state.as_ref().map(|state| StaffShown {
             serial: state.serial,
             message: &state.message,
@@ -272,6 +275,7 @@ impl ViewerConsole {
             staff,
             enabled,
             now,
+            trusted_chat,
             staff_state: staff_shown,
             giphy_key: &giphy_key,
             said_in_all: crate::chat::server_copy::said_in_all(),

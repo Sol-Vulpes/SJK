@@ -28,6 +28,8 @@ fn profile(key: &str, name: &str) -> sjk_identity::Profile {
         creator: false,
         jkr_creator: false,
         all_access: false,
+        trusted: false,
+        rights: Vec::new(),
         trust: None,
         emoji: String::new(),
         created: 1_791_250_000,
