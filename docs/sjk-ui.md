@@ -1635,9 +1635,31 @@ so a stray click does not end a join.
   which the session's own build replaces, so the world's steps count only for
   the session's world.
 - **A failure** keeps the layout of the state it happened in, with "Could not
-  join" (or "Connection lost" once the session was in hand) over the name, the
-  reason in words on the bottom row instead of the step, no line or bar, and
-  Esc "back to servers".
+  join" (or "Connection lost" once the session was in hand) over the name and no
+  line or bar. Since 29/11/2026 the reason is worded by the table in
+  [join_failure.rs](../crates/sjk-viewer/src/menu/join_failure.rs) (`REASONS`,
+  one entry per reason with the pieces of text that pick it): a title ("The
+  server is full", "Wrong or missing password", "You were kicked", "The server
+  did not answer"...) in ember, or gold for a wait that passes (full, too soon,
+  a restart), a sentence of advice under it ending on the bottom row, and what
+  the server said, small, when it says more than the title ("The server said:
+  was kicked: spamming"). A line no entry knows is shown as it came. Servers'
+  string references (`@@@SERVER_IS_FULL`, `@@@WAS_KICKED`) are translated from
+  the retail string tables before they reach the screen.
+- **Its buttons** stand along the bottom row at the right, each with its key
+  under it: **Reconnect** (gold, Enter, or R), **Keep trying** (K) for a full
+  server, one that did not answer, closed the connection or was joined again
+  too soon, **Enter password** (gold, Enter, or P) for a wrong or missing
+  password, which opens the server list's password prompt for that address,
+  and **Back to servers** (Esc; Space and Backspace too). A ban, another game
+  version, a bad address and a game this client hosted offer only the way back
+  (gold then). A click on a button presses it.
+- **Keep trying** joins the same address again every 8 seconds
+  (`RETRY_SECONDS`): the failure screen says "Trying again in 6 s (3 tries so
+  far)" by a turning arc, each try shows the loading screen with "Trying again"
+  over the name, and a try that fails for another reason, Back, Esc during a
+  try or getting in ends it; the button reads Stop trying meanwhile, and
+  Reconnect (Try now) tries at once.
 - **A server's change of map**: "Next map" over the server's name. Until the
   new gamestate names the map, the block shows (the classic screen keeps the
   last map's levelshot meanwhile; this one does not), and Esc says "leave the

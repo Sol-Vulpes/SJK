@@ -84,9 +84,11 @@ impl ClientMenu {
             ClientPhase::Connecting(_) if token == 0 && event.kind == UiEventKind::Activate => {
                 self.cancel_join()
             }
-            ClientPhase::ConnectionError if token == 0 && event.kind == UiEventKind::Activate => {
-                self.state.open_browser();
-                MenuAction::None
+            ClientPhase::ConnectionError if event.kind == UiEventKind::Activate => {
+                match super::join_failure::Choice::of_token(token) {
+                    Some(choice) => self.failure_choice(choice),
+                    None => MenuAction::None,
+                }
             }
             ClientPhase::Connecting(_) | ClientPhase::ConnectionError | ClientPhase::InGame => {
                 MenuAction::None
