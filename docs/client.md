@@ -6868,6 +6868,11 @@ sees it there.
   no finish. They never trade, break down or craft; spare blank tags do, as any tag's
   copies. A GIF GIPHY removes is a tag lost: its card says so, nothing is given back.
   Staff can take a GIF tag away (undoable).
+- **The most GIF tags one holds** (01/12/2026): the profile's `gif_tags_max`, 20 when the
+  hub leaves it out (`tags::GIF_TAGS_MAX`). Holding that many, the blank tag's card
+  offers no Paste link or Make and says so ("You have 20 GIF tags, the most you can
+  hold"), so no blank tag goes on a request the hub refuses (`gif_tags_full`). Until
+  then Make stayed open past the hub's limit and a blank tag could be lost on it.
 - **GIF tags are opt-in** (`cg_toyGifTags`, off by default; the switch on a GIF tag's or
   the blank's card, Settings > Gameplay "Show GIF tags"): off, no GIF tag is fetched,
   drawn or stuck on this PC, the own included, and their sprays are not heard. On, each

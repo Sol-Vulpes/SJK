@@ -196,6 +196,11 @@ pub struct Profile {
     /// GIF tags, which refuse a `gif:` tag in a look: a client offers none then.
     #[serde(default)]
     pub gif_tags: Option<Vec<GifTag>>,
+    /// The most GIF tags one person may hold (`PROTOCOL.md`, "GIF tags"): at that many a
+    /// client offers no Make, so no blank tag is spent on a GIF tag the hub refuses.
+    /// `None` from hubs before it, where a client takes its own default.
+    #[serde(default)]
+    pub gif_tags_max: Option<u32>,
     /// How many passkeys the person added on their SJK page (`PROTOCOL.md`, "Passkeys"),
     /// which get the account back on a new PC; only in the person's own profile. `None`
     /// from hubs before passkeys and in other players' profiles.

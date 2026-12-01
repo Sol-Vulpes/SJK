@@ -5622,6 +5622,7 @@ mod tests {
             tag_cards: Vec::new(),
             gif_tags: None,
             passkeys: None,
+            gif_tags_max: None,
             key_id: "0123456789abcdef".to_owned(),
             key: String::new(),
             name: name.to_owned(),

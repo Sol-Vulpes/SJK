@@ -68,6 +68,9 @@ pub(super) struct GifCard {
     hub: bool,
     /// The hub verified the player.
     verified: bool,
+    /// The most GIF tags the player may hold, when they hold that many already: Make is
+    /// not offered then, so no blank tag is spent on one the hub refuses.
+    full: Option<usize>,
     /// The GIPHY GIF pasted for the blank tag.
     link: Option<crate::chat_gifs::GifId>,
     /// Make was pressed once for `link`.
@@ -80,18 +83,23 @@ pub(super) struct GifCard {
 
 impl GifCard {
     /// Why the blank tag cannot be spent now, holding `blanks`; `None` when it can.
-    fn why_not(&self, blanks: u32) -> Option<&'static str> {
-        if !self.hub {
-            Some("This SJK hub does not make GIF tags yet.")
+    fn why_not(&self, blanks: u32) -> Option<String> {
+        let why = if !self.hub {
+            "This SJK hub does not make GIF tags yet."
         } else if !self.verified {
-            Some("GIF tags are for verified players.")
+            "GIF tags are for verified players."
         } else if !self.on {
-            Some("Turn GIF tags on first: the switch above.")
+            "Turn GIF tags on first: the switch above."
+        } else if let Some(max) = self.full {
+            return Some(format!(
+                "You have {max} GIF tags, the most you can hold: your blank tags are kept."
+            ));
         } else if blanks == 0 {
-            Some("You have no blank tag: holocrons drop them.")
+            "You have no blank tag: holocrons drop them."
         } else {
-            None
-        }
+            return None;
+        };
+        Some(why.to_owned())
     }
 }
 
@@ -663,6 +671,7 @@ impl Panel {
         gif.on = inputs.gif_tags;
         gif.hub = crate::tags::gif_tags(me).is_some();
         gif.verified = me.is_some_and(|me| me.verified);
+        gif.full = crate::tags::gif_tags_full(me);
         let outcome = inputs
             .snapshot
             .and_then(|snapshot| snapshot.tag_trade.as_ref())
@@ -708,7 +717,7 @@ impl Panel {
         let gif = self.tag_gif.clone();
         let why = gif.why_not(blanks);
         let (words, colour) = match (&why, &gif.said, &gif.link) {
-            (Some(why), _, _) => ((*why).to_owned(), color::quiet()),
+            (Some(why), _, _) => (why.clone(), color::quiet()),
             (None, _, Some(_)) if gif.confirm => (
                 "Press Make again: one blank tag becomes this GIF tag, for good.".to_owned(),
                 color::gold_bright(),
@@ -1572,12 +1581,21 @@ mod tests {
         let mut card = GifCard::default();
         assert!(card.why_not(1).unwrap().contains("does not make GIF tags"));
         card.hub = true;
-        assert_eq!(card.why_not(1), Some("GIF tags are for verified players."));
+        assert_eq!(
+            card.why_not(1).as_deref(),
+            Some("GIF tags are for verified players.")
+        );
         card.verified = true;
         assert!(card.why_not(1).unwrap().starts_with("Turn GIF tags on"));
         card.on = true;
         assert!(card.why_not(0).unwrap().contains("no blank tag"));
         assert_eq!(card.why_not(1), None);
+        card.full = Some(20);
+        let full = card.why_not(3).unwrap();
+        assert!(
+            full.contains("20 GIF tags") && full.contains("kept"),
+            "{full}"
+        );
     }
 
     /// The wall scrolls: from the last first line everything fits, and the arrows bring
