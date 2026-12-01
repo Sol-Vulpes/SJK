@@ -1984,6 +1984,7 @@ mod tests {
             blue_players: 3,
             vote_active: true,
             staff: false,
+            map_editor: false,
             _frame: std::marker::PhantomData,
         }
     }
@@ -2052,7 +2053,7 @@ mod tests {
     fn main_extras<'a>(controls: &'a Controls, focus: Focus, dock: &'a mut Dock) -> Extras<'a> {
         Extras {
             focus,
-            icons: Icon::shown(true),
+            icons: Icon::shown(true, true),
             controls,
             chat: Some(Chat {
                 dock,

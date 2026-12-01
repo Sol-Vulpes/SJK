@@ -802,7 +802,7 @@ impl Panel {
             .filter(|snapshot| snapshot.status == Status::Online)
             .and_then(|snapshot| snapshot.me.as_ref());
         self.writable = inputs.enabled && me.is_some();
-        self.staff = self.writable && me.is_some_and(|me| me.staff);
+        self.staff = self.writable && me.is_some_and(sjk_identity::Profile::can_verify);
         self.share_model = cfg!(feature = "mod-jof")
             && self.mode == Mode::Hub
             && self.writable
@@ -1330,6 +1330,8 @@ pub(crate) mod tests {
             creator: false,
             jkr_creator: false,
             all_access: false,
+            trusted: false,
+            rights: Vec::new(),
             trust: None,
             emoji: String::new(),
             created: 1_759_708_800,

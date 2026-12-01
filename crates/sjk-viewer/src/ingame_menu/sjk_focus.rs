@@ -47,12 +47,23 @@ impl Icon {
         Self::Staff,
     ];
 
-    /// The icons the row shows: Map editor and Staff only for a staff key.
-    pub(crate) fn shown(staff: bool) -> &'static [Self] {
-        if staff {
-            &Self::ALL
-        } else {
-            &Self::ALL[..Self::ALL.len() - 2]
+    /// The icons the row shows: Staff only for a staff or trusted key, Map editor only
+    /// for one that may also edit maps (`map_editor`: staff, or trusted with the
+    /// `world_edit` right).
+    pub(crate) fn shown(staff: bool, map_editor: bool) -> &'static [Self] {
+        /// Every icon but the Map editor, for a trusted key without the right.
+        const NO_MAP_EDITOR: [Icon; 6] = [
+            Icon::Camera,
+            Icon::WhatsNew,
+            Icon::Credits,
+            Icon::ReportBug,
+            Icon::Chat,
+            Icon::Staff,
+        ];
+        match (staff, map_editor) {
+            (false, _) => &Self::ALL[..Self::ALL.len() - 2],
+            (true, true) => &Self::ALL,
+            (true, false) => &NO_MAP_EDITOR,
         }
     }
 
@@ -567,15 +578,22 @@ mod tests {
 
     #[test]
     fn the_staff_icon_shows_only_for_staff() {
-        assert!(!Icon::shown(false).contains(&Icon::Staff));
-        assert!(!Icon::shown(false).contains(&Icon::MapEditor));
-        assert!(Icon::shown(false).iter().all(|icon| !icon.staff_only()));
-        assert_eq!(Icon::shown(false).len(), 5);
-        assert_eq!(Icon::shown(true).last(), Some(&Icon::Staff));
+        assert!(!Icon::shown(false, false).contains(&Icon::Staff));
+        assert!(!Icon::shown(false, false).contains(&Icon::MapEditor));
+        assert!(
+            Icon::shown(false, false)
+                .iter()
+                .all(|icon| !icon.staff_only())
+        );
+        assert_eq!(Icon::shown(false, false).len(), 5);
+        assert_eq!(Icon::shown(true, true).last(), Some(&Icon::Staff));
+        // A trusted key without the map edits right sees Staff but not the Map editor.
+        assert!(!Icon::shown(true, false).contains(&Icon::MapEditor));
+        assert_eq!(Icon::shown(true, false).last(), Some(&Icon::Staff));
         // A staff icon focused when the key is no longer staff falls back to the list.
         let none = Controls::none();
         assert_eq!(
-            Focus::Row(Icon::Staff).settle(Icon::shown(false), &none, false),
+            Focus::Row(Icon::Staff).settle(Icon::shown(false, false), &none, false),
             Focus::List
         );
         assert_eq!(Icon::Camera.key(), Some("F8"));
@@ -592,7 +610,7 @@ mod tests {
 
     #[test]
     fn tab_moves_list_row_card_and_back() {
-        let icons = Icon::shown(false);
+        let icons = Icon::shown(false, false);
         let card = Controls::for_match(game(true, 2, false));
         let mut focus = Focus::List;
         let mut seen = Vec::new();
@@ -645,7 +663,7 @@ mod tests {
 
     #[test]
     fn arrows_move_within_the_list_the_row_and_the_card() {
-        let icons = Icon::shown(true);
+        let icons = Icon::shown(true, true);
         let card = Controls::for_match(game(true, 1, true));
         // The list keeps its own steps; Right enters the card on its first control.
         assert_eq!(
@@ -740,7 +758,7 @@ mod tests {
 
     #[test]
     fn the_docked_chat_joins_the_tab_cycle_and_the_arrows() {
-        let icons = Icon::shown(false);
+        let icons = Icon::shown(false, false);
         let card = Controls::for_match(game(true, 2, false));
         let red = Focus::Card(Control::Team(LegacyTeamChoice::Red));
         let vote = Focus::Card(Control::CallVote);

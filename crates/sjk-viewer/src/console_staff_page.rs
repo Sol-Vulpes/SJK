@@ -1,6 +1,7 @@
 //! Console side of the Staff page (see `staff_panel.rs`): opening it for a staff
-//! key (`staff` alone, or `staff <name or key id>` to look a player up at once), sending
-//! what it asks to the hub, and routing keys and pointer events to it, as for the
+//! key, or reduced for a trusted one (`staff` alone, or `staff <name or key id>` to look
+//! a player up at once), sending what it asks to the hub, and routing keys and pointer
+//! events to it, as for the
 //! Profile page. Clearing the player's own achievements also resets this
 //! client's counts for them (`achievements::forget`), so they can be unlocked again.
 
@@ -35,7 +36,9 @@ impl ViewerConsole {
     /// Show the page searching for `query` (a name or a key id; empty for the players
     /// seen lately).
     fn open_staff_panel_searching(&mut self, query: &str) {
-        if !crate::player_identity::is_staff() {
+        let staff = crate::player_identity::is_staff();
+        // A trusted person gets the page's reduced form (`staff_panel.rs`).
+        if !staff && !crate::player_identity::is_trusted_role() {
             self.push_log("^3staff: only SJK staff keys can open the staff tools");
             return;
         }
@@ -60,6 +63,10 @@ impl ViewerConsole {
         // The page waits for the search's answer to choose a lone player found.
         let search = self.staff_panel.opening_search(query);
         crate::player_identity::staff(search);
+        // How many verifies are left, which the Overview says under the ticks.
+        if !staff {
+            crate::player_identity::staff_query(sjk_identity::StaffQuery::TrustedActions);
+        }
     }
 
     /// Closing the page closes the console too (it was opened from the Profile page,

@@ -24,6 +24,56 @@
 
 # ---- Console & chat ----
 
+[trusted-ticks]
+area: HUD
+title: Three suns for the ranks: trusted dawn sun, staff eclipse, creator's Sun-blade sun
+change: New SJK trusted tick: a pale dawn sun with long and short rays, its tick amber.
+change: Staff's tick is now an eclipse (night-blue disc, white-gold corona, gold tick).
+change: The creator's sun takes the Sun blade's colours: 16 turning rays, red glow, red tick.
+test: Nameplate, chat line, scoreboard row and player card of a trusted, a staff and Sol.
+test: At chat size, on a bright map: each sun still reads apart from the others and the gold.
+test: Inspect a trusted player (X): SJK TRUSTED pill in the dawn sun's colour; staff SJK TEAM.
+note: Needs the hub's trusted branch deployed for the trusted tick and pill.
+
+[trusted-staff-page]
+area: Menus & settings
+title: Trusted players get a reduced Staff page (titled Trusted)
+change: Staff tools (Profile page, in-game menu, staff command) open for a trusted key too.
+change: Only search, Overview (Verify, ticks, verifies left) and My actions; nothing else drawn.
+change: Block/Allow pictures need the pictures right; Mute/Unmute at the hub the chat right.
+test: With a trusted key: Staff tools opens "Trusted"; only Overview and My actions tabs.
+test: Verify a plain player with the JoF tick: done, "N verifies left today" goes down.
+test: Choose a staff, trusted player or yourself: Verify, ticks and moderation are dimmed.
+test: Without the pictures or chat right, that section is not shown at all.
+test: As Sol on a plain player: Make trusted (press twice), then Map edits/Chat/Pictures chips.
+note: Needs the hub's trusted branch deployed (Make trusted is also on the admin panel).
+
+[trusted-my-actions]
+area: Menus & settings
+title: My actions: a trusted player's own actions of the day, with Undo
+change: Lists verifies, ticks, mutes, deleted lines, picture blocks and map edits of 24 h.
+change: Undo on a second press; the verifies left are read again after each verify or undo.
+test: Verify then undo on My actions: the row shows undone, the verifies left go back up.
+test: Delete a chat line, undo it: the line comes back in SJK chat.
+test: Verify past 20 in a day: the status line says "20 verifies a day: undo one or wait".
+
+[trusted-chat-moderation]
+area: Console & chat
+title: Trusted players with the chat right delete and mute in SJK chat
+change: SJK chat page, a chosen plain player's line: Moderation with Delete, Mute and Unmute.
+change: Not offered on lines of staff, trusted players, Sol or yourself; no Lift chat ban.
+test: Trusted key with chat: choose a plain player's line, Delete for everyone: it goes.
+test: Choose a staff member's line: no Moderation section.
+
+[trusted-map-edits]
+area: Menus & settings
+title: The map editor opens for a trusted player with the map edits right
+change: mapedit and its panel work for staff and trusted keys holding world_edit.
+change: The browser editor (mapedit_web) stays Sol's.
+test: Trusted key with world_edit: mapedit opens; hide a prop, publish: others see it.
+test: Trusted key without it: mapedit says the editor is for staff and trusted map editors.
+test: Trusted key without it: Escape > SJK row shows Staff but no Map editor icon.
+
 [chat-backslash]
 area: Console & chat
 title: A backslash typed in chat is sent (hub #341)
@@ -5001,6 +5051,18 @@ test: Wear it: a thunderclap as it lights; the doom gathers; every beat throbs u
 test: Swing hard: more lightning and black cinders climbing away; clash: a burst of bolts.
 test: Collection > Shaders > its parts: each of the five switches off on its own.
 note: Needs the hub branch doom-blade deployed (pack, sounds, catalogue); sounds unheard.
+
+[sith-secret-blade]
+area: Rendering & effects
+title: Rule of Two, a Secret blade: bled crimson, Sith runes, glyph rings, watching eyes
+change: Blade 302: unstable crimson blade, crackling edges, a black fracture, runes burning up it.
+change: Two rings of Sith glyphs turn round it; black shroud; yellow Sith eyes open in the smoke.
+change: Crimson lightning, more on swings; every 22 s the runes blaze and a ring of force bursts.
+test: Staff grant saber_rule_of_two to yourself (or debug_collectibles 1); wear it.
+test: Watch 30 s: eyes open one pair at a time; at the surge both open, runes go white.
+test: Swing hard: embers and more lightning; clash: a storm of bolts. Trail black and crimson.
+test: Collection > Shaders > its parts: each of the six switches off on its own.
+note: Needs the hub side (catalogue, pack file, sounds) before others see it; no sounds yet.
 
 [lazy-blade-skins]
 area: Rendering & effects

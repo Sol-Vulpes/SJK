@@ -395,6 +395,9 @@ pub(crate) struct ProfileFacts {
     pub(crate) staff: bool,
     /// SJK's creator (`creator`): SJK CREATOR in place of SJK TEAM.
     pub(crate) creator: bool,
+    /// Trusted by SJK's creator and not staff (`trusted`): SJK TRUSTED, in the trusted
+    /// tick's colour, where staff wear SJK TEAM.
+    pub(crate) trusted: bool,
     /// JKR's creator (`jkr_creator`): a JKR CREATOR mark of its own, no staff rights.
     pub(crate) jkr_creator: bool,
     /// The bio's first line, empty for none.
@@ -450,6 +453,7 @@ impl ProfileFacts {
         Self {
             staff: profile.staff,
             creator: profile.creator,
+            trusted: profile.trusted_only(),
             jkr_creator: profile.jkr_creator,
             bio: profile
                 .bio
@@ -718,6 +722,8 @@ pub(crate) fn card_with(
                 card.texts[T_STAFF] = "SJK CREATOR".to_owned();
             } else if facts.staff {
                 card.texts[T_STAFF] = "SJK TEAM".to_owned();
+            } else if facts.trusted {
+                card.texts[T_STAFF] = "SJK TRUSTED".to_owned();
             }
             if facts.jkr_creator {
                 card.texts[T_JKR] = "JKR CREATOR".to_owned();
@@ -1601,14 +1607,24 @@ impl State {
             }
             y += row(26.0);
             // The SJK TEAM mark, a teal pill drawn as VERIFIED is written (SJK CREATOR,
-            // wider and orange, for the creator), JKR CREATOR's rust pill, and a gem of the rarest holocron tier
+            // wider and orange, for the creator; SJK TRUSTED in the trusted tick's colour for
+            // a trusted player), JKR CREATOR's rust pill, and a gem of the rarest holocron tier
             // they hold, with its name.
             if card.has_marks() {
                 let mut x = left;
                 let creator = card.facts().is_some_and(|facts| facts.creator);
+                let trusted = card
+                    .facts()
+                    .is_some_and(|facts| facts.trusted && !facts.staff);
                 let marks = [
                     if creator {
                         (T_STAFF, CREATOR_COLOUR, 106.0)
+                    } else if trusted {
+                        // The trusted tick's own colour, so the pill and the tick agree.
+                        let colour =
+                            crate::ui_renderer::tick_accent(sjk_identity::Tick::Trusted, 1.0)
+                                .map_or(STAFF_COLOUR, |colour| [colour.r, colour.g, colour.b]);
+                        (T_STAFF, colour, 106.0)
                     } else {
                         (T_STAFF, STAFF_COLOUR, 78.0)
                     },
@@ -2176,6 +2192,8 @@ mod tests {
             creator: false,
             jkr_creator: false,
             all_access: false,
+            trusted: false,
+            rights: Vec::new(),
             trust: None,
             emoji: String::new(),
             created: 1_791_000_000,
@@ -2244,6 +2262,28 @@ mod tests {
             None,
         );
         assert_eq!(card.texts[T_STAFF], "SJK CREATOR");
+    }
+
+    #[test]
+    fn a_trusted_player_wears_sjk_trusted_and_staff_keep_sjk_team() {
+        let mut profile = sjk_identity::Profile {
+            staff: false,
+            trusted: true,
+            ..full_profile()
+        };
+        let card = |profile: &sjk_identity::Profile| {
+            card_from(
+                &info("n|Kush|"),
+                Some(HubInfo {
+                    profile: Some(ProfileFacts::of(profile)),
+                    ..HubInfo::default()
+                }),
+                None,
+            )
+        };
+        assert_eq!(card(&profile).texts[T_STAFF], "SJK TRUSTED");
+        profile.staff = true;
+        assert_eq!(card(&profile).texts[T_STAFF], "SJK TEAM");
     }
 
     #[test]

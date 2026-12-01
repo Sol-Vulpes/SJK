@@ -1478,6 +1478,8 @@ mod tests {
             creator: false,
             jkr_creator: false,
             all_access: false,
+            trusted: false,
+            rights: Vec::new(),
             trust: None,
             emoji: String::new(),
             created: 1_759_708_800,

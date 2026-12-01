@@ -60,6 +60,7 @@ QUIET = {
     "personal/hearth",
     "personal/hearth-full",
     "personal/doom-blade",
+    "personal/sith-secret-blade",
     "personal/secret-tier",
 }
 

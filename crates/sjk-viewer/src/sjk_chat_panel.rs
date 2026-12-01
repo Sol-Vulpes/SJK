@@ -5,7 +5,8 @@
 //! player as a row with the clients they read the chat with; and, for a chosen message, Mute
 //! on this PC, Ban 24 h for a player the hub vouches for when the sender is one it does
 //! not ([`crate::chat_ban`]), and for SJK staff Delete, Lift chat ban and Mute at the
-//! hub. Resting the pointer on a
+//! hub (Delete and Mute alone, on plain players' lines, for a trusted player given the
+//! chat right). Resting the pointer on a
 //! name, in the chat or the window, shows that player's sender card with Mute or
 //! Unmute ([`crate::sender_card`], "Muting a player"). GIF beside Send opens the GIF
 //! picker over the messages ([`gif_picker`]): favourites, GIPHY's search and the GIFs
@@ -134,6 +135,9 @@ pub(crate) struct Inputs<'a> {
     pub(crate) blocked: &'a [crate::chat_mutes::Mute],
     /// Whether the player's key is SJK staff.
     pub(crate) staff: bool,
+    /// Whether the player's key is trusted with the `chat` right (`PROTOCOL.md` of the
+    /// hub, "Trusted"): Delete and Mute at the hub on plain players' lines.
+    pub(crate) trusted_chat: bool,
     /// Whether `cl_sjkChat` is on.
     pub(crate) enabled: bool,
     /// Now, unix seconds, for how long ago messages came.
@@ -1338,6 +1342,7 @@ mod tests {
             staff,
             enabled: true,
             now: 1_791_400_000,
+            trusted_chat: false,
             staff_state: None,
             giphy_key: "",
             said_in_all: None,

@@ -269,6 +269,7 @@ mod tests {
             blue_players: 0,
             vote_active: false,
             staff: false,
+            map_editor: false,
             _frame: std::marker::PhantomData,
         }
     }
