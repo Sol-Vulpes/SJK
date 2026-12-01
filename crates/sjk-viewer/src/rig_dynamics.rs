@@ -1456,8 +1456,11 @@ pub(super) fn simulate(
             }
         }
         // The joint's point is where it now stands: another branch of a fork follows
-        // its parent's turn, and its own chain goes on from there.
-        if !limited {
+        // its parent's turn, and its own chain goes on from there. A chain that drapes
+        // keeps its spring free of the pushes, as a limited one does: otherwise the next
+        // frame's swing would start where the push left it, and the chain below would
+        // hang on turned by it after all.
+        if !limited && !draped {
             state.points[slot] = pose[index].translation;
         }
         state.drawn[slot] = pose[index].translation;

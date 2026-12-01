@@ -267,7 +267,9 @@ stands some 7 units further out). A chain that drapes hangs each joint on from i
 parent as it would hang with nothing pushing it (`State::hung`, each joint's frame turned by
 its swing alone): the chain below a push is carried along by it, not turned, and lies close
 along the body; where a lower joint meets the body itself, it is pushed there. Its swing,
-the breeze and the air still turn the chain below as before. It costs one more frame per
+the breeze and the air still turn the chain below as before; its spring runs free of the
+pushes, as a limited chain's does, so the next frame's swing does not start where a push
+left it. It costs one more frame per
 joint of a chain that drapes and a turn for each parent, and nothing for other chains.
 
 A `layer <outer> over <inner>` line keeps the chain under the first joint on its own side

@@ -31,7 +31,9 @@ and spread on the floor in a crouch:
   board, its tip standing off the back several times as far as the push. A chain that
   drapes hangs on from its parent's frame as it would hang unpushed (`State::hung`, turned
   by the swing alone), so the chain below is carried along, not turned, and lies close
-  along the body; its swing still turns it.
+  along the body; its swing still turns it. Its spring runs free of the pushes, as a
+  limited chain's does, or an unlimited one would start each swing where the last push
+  left it and turn out below after all.
 - `dynamic ... noground`: the body still pushes the chain, the ground does not lay it out.
 
 Tests: a layered chain stays within reach of its neighbour stepping away from the first
