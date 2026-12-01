@@ -655,7 +655,8 @@ impl Panel {
             }
             let _ = self.ui.draw_list_mut().push(DrawCommand::PopOpacity);
             // The prize flies up into its slot of the tray.
-            if let Some(x) = winner.filter(|_| (0.0..1.0).contains(&fly)) {
+            // Only once it has left: at 0 the strip still draws it, lifted and swollen.
+            if let Some(x) = winner.filter(|_| fly > 0.0 && fly < 1.0) {
                 let (to, chip) = tray_slot(at, shown.len());
                 let from = [x + geometry.tile * 0.5, top + height * 0.5];
                 let width = lerp(geometry.tile, chip, fly);
@@ -968,6 +969,17 @@ impl Panel {
             grand_arrived |= item.grand() && arrived > self.played.arrived;
             let come = smooth(landed / FOUND_IN);
             if item.grand() {
+                // Its rays stay in its own column, above its band: never over a
+                // neighbour or the words under it.
+                let _ = self
+                    .ui
+                    .draw_list_mut()
+                    .push(DrawCommand::PushClip(frame.rect(
+                        x - FOUND_GAP * 0.5,
+                        y - 50.0,
+                        FOUND_WIDTH + FOUND_GAP,
+                        height + BAND_GAP + BAND + 50.0,
+                    )));
                 prize_light(
                     &mut self.ui,
                     frame,
@@ -977,6 +989,7 @@ impl Panel {
                     seconds,
                     0.5,
                 );
+                let _ = self.ui.draw_list_mut().push(DrawCommand::PopClip);
                 let lit = (1.0 - landed / 0.5).max(0.0);
                 if lit > 0.0 {
                     let _ = self.ui.draw_list_mut().push(DrawCommand::SolidRect {
