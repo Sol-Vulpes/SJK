@@ -9,6 +9,8 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 01/12/2026 | - | Credits: Kushina's #470 to #472; rustfmt world_shot_saber_skins.rs (CI Formatting)
+- d9d3f0c |  | Credits: Kushina's #470 to #472; rustfmt world_shot_saber_skins.rs (CI Formatting)
 + 01/12/2026 | - | Signature blades: a Solar character card brings a Secret blade with the extras
 - 9456512 |  | Signature blades: a Solar character card brings a Secret blade with the extras
 + 01/12/2026 | - | Trusted: a reduced Staff page, rights-gated moderation and three suns
@@ -3669,6 +3671,16 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 01/12/2026 | - | Scoreboard: a compact board shows every medal bar
+- 4db346e |  | Scoreboard: a compact board shows every medal bar
++ 01/12/2026 | - | Scoreboard bars: the name's spare pixel inside its cap; the test reads the score's right edge
+- a2cf7e4 |  | Scoreboard bars: the name's spare pixel inside its cap; the test reads the score's right edge
++ 01/12/2026 | - | Re-run CI: the macOS job was cancelled before it started
+- 1aff6fe |  | Re-run CI: the macOS job was cancelled before it started
++ 01/12/2026 | - | Collection > Toys: rows grow with the menu text size
+- 59cdc99 |  | Collection > Toys: rows grow with the menu text size
++ 01/12/2026 | - | Force Throw: its switch is toy_force (toy_monitor still runs it)
+- 60cef13 |  | Force Throw: its switch is toy_force (toy_monitor still runs it)
 + 28/11/2026 | SJK #462 | Collection: Kybers headline into the breadcrumb, so the pills clear the saber switch
 - c6ddaf8 |  | Collection: Kybers headline into the breadcrumb, so the pills clear the switch
 - fbb77bb |  | CHANGELOG: PR number

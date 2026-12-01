@@ -625,7 +625,7 @@ link: Blackwolf1337's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=
 
 [Kushina]
 github: kushinaSJK
-role: Contributor: 32 merged pull requests; ideas for SJK
+role: Contributor: 35 merged pull requests; ideas for SJK
 did: #373 Rig model hair and other forked chains no longer jump about
 did: #374 Rig chains: limit, clearance, layer lines and levers; a bone's middle collides
 did: #377 Rig hair and capes trail behind a running player and keep out of the arms
@@ -658,6 +658,9 @@ did: #465 A clicked face in the chat's online window pins its player's card
 did: #464 Kill feed names keep their last row of pixels with the classic HUD font
 did: #463 The trade window lists every own item, scrolled three rows at a time
 did: #462 Collection > Kybers: "owned" in the breadcrumb, the pills clear of the saber switch
+did: #470 Force Throw's switch is toy_force
+did: #471 Collection > Toys rows grow with the menu text size
+did: #472 The compact scoreboard shows every medal bar
 did: The Varykino Blossom blade: a blossom-pink blade, lavender mist, a flowering branch and blossoms shed as it swings
 did: Favourite and locked saber shaders: stars listed first, locks kept from break down and trades
 did: Plugin options as Settings switches, in place of typing a cp_pluginDisable number
