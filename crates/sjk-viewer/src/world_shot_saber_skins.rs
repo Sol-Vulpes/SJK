@@ -807,7 +807,10 @@ fn duel6_rule_of_two_blade() {
             let full = frame(&mut gpu, if index == 0 { 40 } else { 4 });
             shots.push(image::imageops::crop_imm(&full, 290, 0, 700, 720).to_image());
         }
-        println!("{}", sheet(&shots, 4, 700, "duel6-rule-of-two-blade").display());
+        println!(
+            "{}",
+            sheet(&shots, 4, 700, "duel6-rule-of-two-blade").display()
+        );
     });
 }
 
