@@ -255,6 +255,8 @@ did: The classic menus' own look: drawn sharp at any size, in the theme's colour
 did: EJK mode: one switch for JoF EJK's look, your own settings back when it is off
 did: First setup in steps with pictures: the two looks, the themes and the graphics presets shown
 did: The classic chat style: JoF EJK's message field and chat box (after JoF EJK)
+did: A failed join says why (server full, password, kicked...), with Reconnect and Keep trying
+did: Open all: popping stops, a grand prize's crawl, a tray of finds and the best find
 link: https://github.com/Sol-Vulpes/SJK
 link: https://sol-vulpes.github.io/SJK/
 
