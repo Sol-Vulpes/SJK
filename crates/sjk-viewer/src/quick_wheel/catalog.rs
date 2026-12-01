@@ -25,7 +25,7 @@ pub(crate) enum State {
     Boombox,
     /// The Boombox stands on the floor (`boombox_place` flips it).
     BoomboxDown,
-    /// The Monitor toy is on (`toy_monitor` flips it).
+    /// The Monitor toy is on (`toy_force` flips it).
     Monitor,
     /// Box hunt is on (`toy_boxhunt` flips it).
     BoxHunt,

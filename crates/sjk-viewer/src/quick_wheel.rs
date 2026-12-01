@@ -1085,7 +1085,7 @@ mod tests {
                 "toy_ragdoll",
                 "toy_drone",
                 "toy_boombox",
-                "toy_monitor",
+                "toy_force",
                 "monitor_throw",
             ]
         );

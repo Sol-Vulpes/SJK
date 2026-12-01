@@ -2276,7 +2276,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   1360 to 1824, its foot at y 990, as tall as its words): "Toy · everyone's", its name,
   its signature under it ("Made by Sol", or "Made by Slash, Sanji's idea" when the idea
   was someone else's: wonner67's
-  Quests), what it is in full, its keys (the Monitor two: its key, `toy_monitor`, and the throw key,
+  Quests), what it is in full, its keys (the Monitor two: its key, `toy_force`, and the throw key,
   `+monitor_throw`, held to charge), each a button: a click (or K for the first) waits for a key ("Press
   a key...", Escape lets go, Backspace clears), which binds it to the command in place
   of its first key as the key-binding editor does (`rebind_action`, never a locked key);
@@ -2284,7 +2284,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   "Limp", "Peek me", "Play", "Hit me", "Hunt",
   "Rod out" or "Take quests": on while
   the toy is on, Enter or a click runs it (the `toy_illuminate`,
-  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_monitor`,
+  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_force`,
   `toy_boxhunt` or `toy_quests` toggle, set to the state wanted;
   the viewer owns the state, the console mirrors it each frame). Under it, for a toy other
   players are seen with, a second, smaller switch, "See others' holocrons", "See others'

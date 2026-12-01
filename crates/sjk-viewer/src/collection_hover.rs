@@ -213,7 +213,7 @@ impl Panel {
                 lines: vec![
                     Line::how(
                         "Every SJK player has it. Turn it on here, from the quick wheel's Toys \
-                         page or with a key bound to toy_monitor, then throw (hold the throw key \
+                         page or with a key bound to toy_force, then throw (hold the throw key \
                          to charge) at players who have it on too.",
                     ),
                     Line::status(crate::editions::name(crate::editions::ALPHA)),

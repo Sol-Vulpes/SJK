@@ -34,6 +34,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 
 - Ticks: one sun per rank. SJK staff wear an eclipse, the creator's sun takes the Sun blade's colours with sixteen turning rays and a red glow, and a pale dawn sun marks the players SJK's creator made trusted, who also get an SJK TRUSTED pill on their player card _(Sol)_
 - Signature cards: Sol's, Creyon's and Kushina's cards no longer bring the Sun, the Moon and the Varykino Blossom. Any copy now crafts its blade for less in the Forge, like a blade card, and a Solar copy brings that character's signature blade: a Secret version with its extras, held for as long as you keep the copy. Players who held one of those cards keep its blade _(Sol)_
+- Force Throw's switch is `toy_force` now (was toy_monitor): Key bindings, Collection > Toys and `toy_help` name it, and a key you bound to toy_monitor is renamed and keeps working _(Kushina)_
 
 ## 2026.1201.1 (Beta) | 01/12/2026
 
