@@ -263,8 +263,9 @@ stopped. Columns of a curtain of hair, each layered over its neighbour, then kee
 sheet together: a fast turn, a run or a push from the body cannot pull one away from the
 next and stretch the hair between them. 0 keeps each as far as at rest; with several
 lines on one outer joint the least `within` holds. A joint that takes no plane (beyond
-the inner chains' ends) takes no limit either. A limited chain takes it up over a few
-frames like its other pushes.
+the inner chains' ends) takes no limit either. It holds at once, after the other pushes,
+even on a limited chain, which eases those in over a few frames (`PUSH_RATE`, 12 a
+second): a bound that lagged would let the sheet stretch on just the fast moves it is for.
 
 Chains whose lines give a `thickness <units>` keep off one another, as strands of hair
 that do not pass through each other: a ponytail swinging into the back hair, a ribbon

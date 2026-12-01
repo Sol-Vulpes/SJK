@@ -46,6 +46,12 @@ const PUSH_RATE: f32 = 12.0;
 /// animation moves the body far in a tenth of a second; at once, every bone down a chain
 /// would tilt with it and the tip would jump.
 const TILT_RATE: f32 = 14.0;
+/// At most this many steps hold a layered joint within its `within` of its bone: each puts
+/// it at the bound and back at its bone's length, which leaves it about a tenth as far out
+/// as before.
+const WITHIN_STEPS: usize = 4;
+/// How far past its `within` a joint may stay, game units, ending the steps early.
+const WITHIN_SLACK: f32 = 0.01;
 /// A [`Settings::limit`] that never holds a bone back.
 pub(super) const NO_LIMIT: f32 = 180.0;
 /// How far a limited joint's spring lags, game units, to tilt its bone half its limit.
@@ -1267,26 +1273,6 @@ pub(super) fn simulate(
                     *velocity -= outward * into;
                 }
             }
-            // Not too far from the bone either, any way: the sheet between two columns
-            // does not stretch.
-            if let Some(most) = layer.most {
-                let near = closest(
-                    pose[layer.from].translation,
-                    pose[layer.to].translation,
-                    point,
-                );
-                let off = point - near;
-                let far = off.length();
-                if far > most {
-                    let back = off / far;
-                    point = at_length(near + back * most);
-                    let velocity = &mut state.velocities[slot];
-                    let away = velocity.dot(back);
-                    if away > 0.0 {
-                        *velocity -= back * away;
-                    }
-                }
-            }
         }
         if chains.settings[slot].collide
             && chains.settings[slot].ground
@@ -1315,6 +1301,33 @@ pub(super) fn simulate(
             let push = &mut state.pushes[slot];
             *push += (point - free - *push) * share;
             point = at_length(free + *push);
+        }
+        // Not too far from the bone either, any way, so the sheet between two columns does
+        // not stretch: at once, even on a limited chain, whose other pushes are eased in, as
+        // a bound that lagged would let it stretch on just the fast moves it is there for.
+        // Back at its bone's length it lies a little further out again, so a few steps.
+        if let Some(layer) = chains.layers[slot]
+            && let Some(most) = layer.most
+        {
+            for _ in 0..WITHIN_STEPS {
+                let near = closest(
+                    pose[layer.from].translation,
+                    pose[layer.to].translation,
+                    point,
+                );
+                let off = point - near;
+                let far = off.length();
+                if far <= most + WITHIN_SLACK {
+                    break;
+                }
+                let back = off / far;
+                point = at_length(near + back * most);
+                let velocity = &mut state.velocities[slot];
+                let away = velocity.dot(back);
+                if away > 0.0 {
+                    *velocity -= back * away;
+                }
+            }
         }
         // The parent turned to point at its first real child. A bone with no length
         // gives no direction, only rounding noise, so it turns nothing and leaves the
@@ -1925,9 +1938,10 @@ mod tests {
     }
 
     /// Two 20-unit chains hanging 3 units apart, the second layered over the first with
-    /// `within`; then the first's anchor steps 8 units away from the second's. How far the
-    /// second's tip ends from the first's bone, and its bone's length.
-    fn layered_tip_after_the_inner_steps_away(within: Option<f32>) -> (f32, f32) {
+    /// `within` (and `limit`); then the first's anchor steps 8 units away from the second's.
+    /// How far the second's tip ends from the first's bone, at the first frame and after two
+    /// seconds, and its bone's length.
+    fn layered_tip_after_the_inner_steps_away(within: Option<f32>, limit: f32) -> (f32, f32, f32) {
         let inner = Vec3A::new(0.0, 0.0, 40.0);
         let outer = Vec3A::new(0.0, 3.0, 40.0);
         let joints = vec![
@@ -1941,6 +1955,7 @@ mod tests {
             gravity: 0.0,
             wag: 0.0,
             collide: false,
+            limit,
             ..Settings::default()
         };
         let mut chains = Chains::under(&joints, &[0, 1, 2, 3, 4], &[(3, still), (1, still)]);
@@ -1952,23 +1967,33 @@ mod tests {
         let mut moved = rest;
         moved[1].translation.y = -8.0;
         moved[2].translation.y = -8.0;
+        let away = |pose: &[Affine3A]| {
+            let tip = pose[4].translation;
+            (tip - closest(pose[1].translation, pose[2].translation, tip)).length()
+        };
+        pose.clone_from(&moved);
+        simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+        let first = away(&pose);
         for _ in 0..120 {
             pose.clone_from(&moved);
             simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
         }
-        let tip = pose[4].translation;
-        let away = (tip - closest(pose[1].translation, pose[2].translation, tip)).length();
-        (away, (tip - pose[3].translation).length())
+        let length = (pose[4].translation - pose[3].translation).length();
+        (first, away(&pose), length)
     }
 
     #[test]
     fn a_layered_chain_stays_within_reach_of_its_neighbour() {
-        // Held: 3 apart at rest, 1 more allowed, and its bone keeps its length.
-        let (away, length) = layered_tip_after_the_inner_steps_away(Some(1.0));
-        assert!(away < 4.25, "{away}");
-        assert!((length - 20.0).abs() < 1e-2, "{length}");
+        // Held: 3 apart at rest, 1 more allowed, from the first frame, and its bone keeps
+        // its length; a limited chain, whose other pushes are eased in, too.
+        for limit in [NO_LIMIT, 25.0] {
+            let (first, away, length) = layered_tip_after_the_inner_steps_away(Some(1.0), limit);
+            assert!(first < 4.05, "{limit}: {first}");
+            assert!(away < 4.05, "{limit}: {away}");
+            assert!((length - 20.0).abs() < 1e-2, "{limit}: {length}");
+        }
         // Without `within` it stays where its own anchor holds it.
-        let (away, _) = layered_tip_after_the_inner_steps_away(None);
+        let (_, away, _) = layered_tip_after_the_inner_steps_away(None, NO_LIMIT);
         assert!(away > 10.0, "{away}");
     }
 

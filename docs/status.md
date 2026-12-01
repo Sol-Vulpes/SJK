@@ -8,7 +8,8 @@ and spread on the floor in a crouch:
 - `layer <outer> over <inner> within <units>`: each outer joint also stays no further
   from its inner bone (the layer's fixed bone) than at rest plus `within`, any way; the
   speed away is stopped. The columns hold together, so the sheet between them cannot
-  stretch. A layer is one plane and one bone per joint, so this is one segment distance
+  stretch. It holds at once, after the other pushes, even on a limited chain (which eases
+  pushes in at `PUSH_RATE`, about a tenth of a second, just when the hair moves fast). A layer is one plane and one bone per joint, so this is one segment distance
   per layered joint a frame.
 - `dynamic ... skip <bone>...`: the chain ignores the body capsules on those driver bones
   (trunk, legs, arms, `cranium`); each capsule carries its part's bit (`part_bit`). A
@@ -16,8 +17,8 @@ and spread on the floor in a crouch:
   as the player leans forward, says `skip thoracic`.
 - `dynamic ... noground`: the body still pushes the chain, the ground does not lay it out.
 
-Tests: a layered chain stays within reach of its neighbour stepping away (and does not
-without the word, its bone keeping its length); a skipped part lets the chain through and
+Tests: a layered chain stays within reach of its neighbour stepping away from the first
+frame, limited or not (and does not without the word, its bone keeping its length); a skipped part lets the chain through and
 another part's bit does not; a `noground` strand hangs through the floor; the manifest
 reads the words and rejects an unknown part, a bare `skip` and a bad `within`. Older
 clients reject a manifest using them. Not yet tried in a game.
