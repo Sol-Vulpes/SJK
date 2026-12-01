@@ -9,6 +9,8 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 01/12/2026 | - | Signature blades: a Solar character card brings a Secret blade with the extras
+- 9456512 |  | Signature blades: a Solar character card brings a Secret blade with the extras
 + 01/12/2026 | - | Trusted: a reduced Staff page, rights-gated moderation and three suns
 - cdf8979 |  | Trusted: a reduced Staff page, rights-gated moderation and three suns
 + 01/12/2026 | - | Trusted: the Map editor icon only for a key that may edit maps

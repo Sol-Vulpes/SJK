@@ -367,8 +367,10 @@ fn slug(name: &str) -> String {
 /// The design number `saber.wgsl` draws a signature skin under (`LAB_SIGNATURE`).
 pub(crate) const NUMBER: u32 = 100;
 
-/// The signature of skin `id`, if it has one.
+/// The signature of skin `id`, if it has one: a signature blade
+/// ([`crate::unlockables::SIGNATURE_BLADES`], 01/12/2026) is drawn with its base blade's.
 pub(crate) fn of(id: &str) -> Option<&'static Signature> {
+    let id = crate::unlockables::signature_base(id);
     SIGNATURES.iter().find(|signature| signature.id == id)
 }
 

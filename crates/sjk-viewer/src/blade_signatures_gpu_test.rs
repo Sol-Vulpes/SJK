@@ -239,7 +239,10 @@ fn every_signature_draws_its_blade_and_nothing_at_the_edge() {
             &skin.core,
         );
         let color = if std::env::var_os("SJK_SIGNATURE_EXTRAS").is_some() {
-            let on = crate::blade_extras::of(signature.id).map_or(0, |extras| extras.bits());
+            let on = crate::unlockables::signature_of_base(signature.id)
+                .and_then(crate::blade_extras::of)
+                .or_else(|| crate::blade_extras::of(signature.id))
+                .map_or(0, |extras| extras.bits());
             // `SJK_SIGNATURE_OFF=<option id>,..`: those parts switched off too.
             let off = std::env::var("SJK_SIGNATURE_OFF")
                 .map_or(0, |ids| crate::saber_skin_options::bits(ids.split(',')));

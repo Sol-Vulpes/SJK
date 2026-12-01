@@ -1228,16 +1228,20 @@ impl LoadedSkins {
                 Err(why) => crate::log::progress(format_args!("blade skins: {path}: {why}")),
             }
         }
-        // The signature skins no pack carries yet, from the lab's files built in.
-        for signature in &crate::blade_signatures::SIGNATURES {
-            if skins
-                .iter()
-                .any(|skin: &LoadedSkin| skin.id == signature.id)
-                || skins.len() == MAX_SKINS
-            {
+        // The signature skins no pack carries yet, from the lab's files built in, and the
+        // signature blades drawn with them (`unlockables::SIGNATURE_BLADES`, 01/12/2026).
+        let ids = crate::blade_signatures::SIGNATURES
+            .iter()
+            .flat_map(|signature| {
+                std::iter::once(signature.id)
+                    .chain(crate::unlockables::signature_of_base(signature.id))
+                    .map(move |id| (id, signature))
+            });
+        for (id, signature) in ids {
+            if skins.iter().any(|skin: &LoadedSkin| skin.id == id) || skins.len() == MAX_SKINS {
                 continue;
             }
-            let Some(known) = crate::unlockables::blade_skin(signature.id) else {
+            let Some(known) = crate::unlockables::blade_skin(id) else {
                 continue;
             };
             let loaded = crate::blade_skin_file::parse(known.id, signature.default_file())
