@@ -1741,12 +1741,15 @@ and out as the classic board does, settling into place as it opens.
   with the thinner rows (names 16 to 20, numbers 17 to 22). The board is sized
   from what it shows, not the screen (`sjk::Board`): the name column is as wide
   as the longest name with its emblem, bars and "Ready", measured in the
-  families that draw it, at least 140 and at most 320 frame pixels (a longer
-  name ends in an ellipsis), the same for both teams; the first number's right
+  families that draw it, at least 140 frame pixels, the name counted to 320 at
+  most (a longer name ends in an ellipsis) and its emblem, bars and "Ready" on
+  top (since 01/12/2026; before, the bars shared the 320, and after a middling
+  name a fourth was left out), the same for both teams; the first number's right
   edge stands 48 after it, each number column is its widest label plus 14 (48
   at least), and the ping column keeps its 100. A player's medal bars are not
   held to a third of the name column as on the full board: the column widens
-  for all of them (three at most). The whole board is centred on the screen,
+  for all of them (six at most), and a row's bars also take what lies past a
+  320-pixel name. The whole board is centred on the screen,
   or, where that would put it over the chat column, stands 40 right of the
   column (as near the middle as the chat allows); it never ends past 1824 or
   grows wider than the full board, the name column giving way (to 100 at the
