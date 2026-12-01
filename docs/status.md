@@ -21,7 +21,9 @@ Tests: a layered chain stays within reach of its neighbour stepping away from th
 frame, limited or not (and does not without the word, its bone keeping its length); a skipped part lets the chain through and
 another part's bit does not; a `noground` strand hangs through the floor; the manifest
 reads the words and rejects an unknown part, a bare `skip` and a bad `within`. Older
-clients reject a manifest using them. Not yet tried in a game.
+clients reject a manifest using them. Tried in a game on a rig with a ten-column curtain
+(`within 0.5` on its nine `layer` lines, `skip thoracic`): the sheet no longer stretches
+on fast turns, runs or pushes.
 
 ## "The newest SJK kills my CPU" (hub #354, 01/12/2026): not reproduced
 
