@@ -84,8 +84,9 @@ pub(crate) fn switch_part(
     let part = part.to_ascii_lowercase();
     let Some((id, name)) = parts.iter().find(|(id, _)| *id == part) else {
         return Err(format!(
-            "The {} has no part \"{part}\": saberskin {} parts lists them",
-            skin.name, skin.id
+            "{} has no part \"{part}\": saberskin {} parts lists them",
+            capitalized(&the_skin(skin.name)),
+            skin.id
         ));
     };
     if on
@@ -93,16 +94,16 @@ pub(crate) fn switch_part(
         && let Some(extras) = crate::blade_extras::of(skin.id).filter(|extras| extras.has(id))
     {
         return Err(format!(
-            "The {name} of the {} is locked: {}.",
-            skin.name,
+            "The {name} of {} is locked: {}.",
+            the_skin(skin.name),
             extras.gate.unlocks()
         ));
     }
     let setting = crate::saber_skin_options::with(setting, skin.id, id, on);
     let answer = format!(
-        "{} of the {} {}.",
+        "{} of {} {}.",
         name,
-        skin.name,
+        the_skin(skin.name),
         if on { "on" } else { "off" }
     );
     Ok((setting, answer))
@@ -344,6 +345,24 @@ impl crate::GpuState {
     }
 }
 
+/// A skin's name in a sentence: "the Sun blade", but a signature blade's own name as it is
+/// ("Sol's Sun blade", 01/12/2026).
+fn the_skin(name: &str) -> String {
+    if name.contains("'s ") {
+        name.to_owned()
+    } else {
+        format!("the {name}")
+    }
+}
+
+/// `text` with its first letter in capitals.
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,7 +412,7 @@ mod tests {
         let lines = listing(" SABER_SUN ", Holdings::Known(&[]));
         assert!(
             lines[1].contains(
-                "locked^7, chosen: shows once unlocked (Found in holocrons, and comes with Sol's card (SJK Alpha 000) for as long as you hold it.)"
+                "locked^7, chosen: shows once unlocked (Found in holocrons, and crafted for less with Sol's card (SJK Alpha 000).)"
             ),
             "{}",
             lines[1]
@@ -543,7 +562,7 @@ mod tests {
     }
 
     fn sun_parts(id: &str) -> Vec<(String, String)> {
-        if id != "saber_sun" {
+        if id != "saber_sun_sol" {
             return Vec::new();
         }
         [
@@ -560,7 +579,20 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let mut console =
             ViewerConsole::new(directory.path().join("config.cfg")).expect("a console");
-        let lines = run(&mut console, &words("saber_sun parts"), None, sun_parts).unwrap();
+        // Sol's Sun blade is Secret (01/12/2026): only its holder sees it, and its extras stay
+        // locked without a Solar copy of Sol's card.
+        console.set_cvar("cl_identity", "1");
+        let held = crate::console::collection_panel::forge::sample_snapshot(vec![Unlock {
+            id: "saber_sun_sol".into(),
+            ..sun()
+        }]);
+        let lines = run(
+            &mut console,
+            &words("saber_sun_sol parts"),
+            Some(&held),
+            sun_parts,
+        )
+        .unwrap();
         assert_eq!(lines.len(), 5);
         assert!(
             lines[1].contains("haze  Heat haze") && lines[1].contains("on"),
@@ -575,40 +607,80 @@ mod tests {
         );
         let refused = run(
             &mut console,
-            &words("saber_sun flare_trail on"),
-            None,
+            &words("saber_sun_sol flare_trail on"),
+            Some(&held),
             sun_parts,
         );
         assert_eq!(
             refused,
             Err(
-                "The Flare trail of the Sun blade is locked: a Solar copy of SJK Alpha 000 (Sol) unlocks them."
+                "The Flare trail of Sol's Sun blade is locked: a Solar copy of SJK Alpha 000 (Sol) unlocks them."
                     .to_owned()
             )
         );
-        let lines = run(&mut console, &words("saber_sun HAZE off"), None, sun_parts).unwrap();
-        assert_eq!(lines, ["Heat haze of the Sun blade off."]);
+        let lines = run(
+            &mut console,
+            &words("saber_sun_sol HAZE off"),
+            Some(&held),
+            sun_parts,
+        )
+        .unwrap();
+        assert_eq!(lines, ["Heat haze of Sol's Sun blade off."]);
         let options = crate::saber_skin_options::CVAR;
-        assert_eq!(console.text_cvar(options).unwrap(), "saber_sun.haze");
-        let lines = run(&mut console, &words("saber_sun parts"), None, sun_parts).unwrap();
+        assert_eq!(console.text_cvar(options).unwrap(), "saber_sun_sol.haze");
+        let lines = run(
+            &mut console,
+            &words("saber_sun_sol parts"),
+            Some(&held),
+            sun_parts,
+        )
+        .unwrap();
         assert!(lines[1].contains("off"), "{}", lines[1]);
-        run(&mut console, &words("saber_sun haze on"), None, sun_parts).unwrap();
+        run(
+            &mut console,
+            &words("saber_sun_sol haze on"),
+            Some(&held),
+            sun_parts,
+        )
+        .unwrap();
         assert_eq!(console.text_cvar(options).unwrap(), "");
         // An unknown part, a bad state, the stock blade: refused, nothing set.
-        assert!(run(&mut console, &words("saber_sun wings off"), None, sun_parts).is_err());
         assert!(
             run(
                 &mut console,
-                &words("saber_sun haze maybe"),
-                None,
+                &words("saber_sun_sol wings off"),
+                Some(&held),
                 sun_parts
             )
             .is_err()
         );
-        assert!(run(&mut console, &words("none haze off"), None, sun_parts).is_err());
+        assert!(
+            run(
+                &mut console,
+                &words("saber_sun_sol haze maybe"),
+                Some(&held),
+                sun_parts
+            )
+            .is_err()
+        );
+        assert!(
+            run(
+                &mut console,
+                &words("none haze off"),
+                Some(&held),
+                sun_parts
+            )
+            .is_err()
+        );
         assert_eq!(console.text_cvar(options).unwrap(), "");
         // A skin without parts says so.
-        let lines = run(&mut console, &words("saber_void parts"), None, sun_parts).unwrap();
+        let lines = run(
+            &mut console,
+            &words("saber_void parts"),
+            Some(&held),
+            sun_parts,
+        )
+        .unwrap();
         assert!(lines[0].contains("no parts"), "{}", lines[0]);
     }
 }

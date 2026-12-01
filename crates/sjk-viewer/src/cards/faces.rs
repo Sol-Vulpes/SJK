@@ -135,8 +135,9 @@ pub(crate) struct Face {
     pub(crate) artist: String,
     /// The game path of its picture in the pack.
     pub(crate) art: String,
-    /// The unlockable a copy of it brings while held (`saber_sun`; 20/10/2026), as the
-    /// hub grants it ([`crate::unlockables::CARD_BLADES`]); `None` for most cards.
+    /// The unlockable a copy of it brings while held (20/10/2026), as the hub grants it;
+    /// `None` for most cards. Since 01/12/2026 a character's card brings its signature
+    /// blade in Solar instead ([`crate::unlockables::SIGNATURE_BLADES`]), whatever this says.
     pub(crate) grants: Option<String>,
     /// The saber shader a blade card is of (`saber_sun`; 20/10/2026): the hub drops it
     /// to whoever finds or reveals a Solar copy. `None` for other cards.
@@ -190,9 +191,22 @@ impl Face {
         }
     }
 
-    /// What it brings, as its hover card and the Cards tab say it ("Brings the Sun blade
-    /// while you hold it."), when it brings an unlockable this client knows.
+    /// What it brings, as its hover card and the Cards tab say it ("Brings the Storm blade
+    /// while you hold it."), when it brings an unlockable this client knows. A character's
+    /// card with a signature blade (01/12/2026, [`crate::unlockables::SIGNATURE_BLADES`])
+    /// says that instead, whatever its `grants`.
     pub(crate) fn brings(&self) -> Option<String> {
+        if let Some((blade, _, base)) = crate::unlockables::SIGNATURE_BLADES
+            .iter()
+            .find(|(_, card, _)| *card == self.id)
+        {
+            let blade = crate::unlockables::find(blade)?;
+            let base = crate::unlockables::find(base)?;
+            return Some(format!(
+                "A Solar copy brings {} while you hold it; any copy crafts the {} for less.",
+                blade.name, base.name
+            ));
+        }
         let unlockable = crate::unlockables::find(self.grants.as_deref()?)?;
         Some(format!("Brings the {} while you hold it.", unlockable.name))
     }
@@ -772,11 +786,19 @@ mod tests {
         // nothing it can name.
         assert_eq!(face.grants, None);
         let sun = FILE.replace("\"artist\"", "\"grants\": \"saber_sun\", \"artist\"");
-        let sun = parse("sjk_alpha_000", &sun).unwrap();
+        let sol = parse("sjk_alpha_000", &sun).unwrap();
+        let sun = parse("x", &sun).unwrap();
         assert_eq!(sun.grants.as_deref(), Some("saber_sun"));
         assert_eq!(
             sun.brings().as_deref(),
             Some("Brings the Sun blade while you hold it.")
+        );
+        // Sol's card brings Sol's Sun blade in Solar (01/12/2026), whatever its `grants`.
+        assert_eq!(
+            sol.brings().as_deref(),
+            Some(
+                "A Solar copy brings Sol's Sun blade while you hold it; any copy crafts the Sun blade for less."
+            )
         );
         let later = FILE.replace("\"artist\"", "\"grants\": \"saber_later\", \"artist\"");
         assert_eq!(parse("x", &later).unwrap().brings(), None);
