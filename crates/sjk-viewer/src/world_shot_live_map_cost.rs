@@ -97,6 +97,10 @@ fn live_map_cost() {
         }
         let mut sections: Vec<(&'static str, Vec<f32>)> = Vec::new();
         let mut hosts = Vec::with_capacity(frames);
+        let (cpu_start, wall_start) = (
+            sjk_gpu_memory::process_cpu_seconds().unwrap_or(0.0),
+            std::time::Instant::now(),
+        );
         for _ in 0..frames {
             for (name, ms) in section_medians(&mut gpu, 1) {
                 match sections.iter_mut().find(|(seen, _)| *seen == name) {
@@ -107,6 +111,15 @@ fn live_map_cost() {
             hosts.push(gpu.frame_pacer.last);
         }
         let tag = std::env::var("SJK_SHOT_TAG").unwrap_or_else(|_| "live".to_owned());
+        let (cpu, wall) = (
+            sjk_gpu_memory::process_cpu_seconds().unwrap_or(0.0) - cpu_start,
+            wall_start.elapsed().as_secs_f64(),
+        );
+        println!(
+            "{tag} process CPU: {cpu:.2} s over {wall:.2} s, {:.2} cores busy, {:.2} ms a frame",
+            cpu / wall,
+            cpu * 1000.0 / frames as f64
+        );
         if let Some(texture) = gpu.headless_frame.as_ref() {
             std::fs::create_dir_all(directory()).expect("the shot directory");
             let path = directory().join(format!("live-cost-{tag}.png"));

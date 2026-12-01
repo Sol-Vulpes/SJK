@@ -124,6 +124,38 @@ pub fn process() -> Option<ProcessMemory> {
     None
 }
 
+/// This process's CPU time so far (user and kernel, every thread), in seconds: over a
+/// stretch of wall time, how many cores the process kept busy. `None` off Windows or
+/// when the call fails.
+#[cfg(windows)]
+pub fn process_cpu_seconds() -> Option<f64> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+
+    let (mut creation, mut exit, mut kernel, mut user) = Default::default();
+    // SAFETY: GetCurrentProcess returns a pseudo handle that needs no closing; the four
+    // out pointers are valid FILETIMEs.
+    unsafe {
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &mut creation,
+            &mut exit,
+            &mut kernel,
+            &mut user,
+        )
+    }
+    .ok()?;
+    let ticks =
+        |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    Some((ticks(kernel) + ticks(user)) as f64 / 1e7)
+}
+
+/// This process's CPU time: not read off Windows.
+#[cfg(not(windows))]
+pub fn process_cpu_seconds() -> Option<f64> {
+    None
+}
+
 /// A global allocator that passes every call to the system's and counts the bytes in
 /// use, for memory measurements (`#[global_allocator]` in a test build).
 pub struct CountingAllocator;
