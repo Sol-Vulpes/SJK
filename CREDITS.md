@@ -585,7 +585,11 @@ includes:
   hovered and worn kybers show in their tier's light and the sun's gold;
 - SJK Alpha (19/10/2026), the first collection of cards: the Mythical rarity, the
   Credits and Meme kinds, and card 1, "Bishop", honouring the author of JKR (art by
-  Sol, AI-assisted: a rusted helmet portrait).
+  Sol, AI-assisted: a rusted helmet portrait);
+- failed joins that say why (29/11/2026): server full, password, banned, kicked and the
+  rest worded on the loading screen, with Reconnect, Keep trying and Enter password;
+- a livelier Open all (29/11/2026): gems drawn into the holocron, strips that pop as they
+  stop, a grand prize's crawl, a tray of every find and the best find named.
 
 ## Contributors to SJK
 

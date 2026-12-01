@@ -479,7 +479,9 @@ impl Ceremony {
         match self {
             Self::Waiting { tier, .. } => Some(*tier),
             Self::Showing { shown, index, .. } => shown.get(*index).map(Prize::tier),
-            Self::Batch { shown, .. } => shown.first().map(Prize::tier),
+            Self::Batch { shown, .. } => {
+                (!shown.is_empty()).then(|| super::batch::lead_tier(shown))
+            }
             Self::Failed { .. } => None,
         }
     }
@@ -497,6 +499,10 @@ pub(crate) struct Played {
     pub(super) entered: bool,
     /// The batch's round these are of.
     pub(super) round: usize,
+    /// The batch's round has sent its prizes flying to the tray.
+    pub(super) flown: bool,
+    /// The batch's finds come in so far (a blip each).
+    pub(super) arrived: usize,
 }
 
 /// The line under a Solar blade card telling the blade it brought (20/10/2026): "...and
@@ -672,7 +678,7 @@ impl Panel {
             }
             Some(Ceremony::Batch { shown, since }) => {
                 let elapsed = now.saturating_duration_since(*since).as_secs_f32();
-                match super::batch::skip(elapsed, shown.len()) {
+                match super::batch::skip_shown(elapsed, shown) {
                     Some(to) => {
                         back(since, to);
                         self.played.charged = true;
@@ -683,6 +689,24 @@ impl Panel {
             }
             Some(Ceremony::Failed { .. }) => self.end_ceremony(),
             _ => {}
+        }
+    }
+
+    /// Tab while many open at once: straight to everything found ([`super::batch`]).
+    pub(super) fn skip_to_finds(&mut self, now: Instant) {
+        let Some(Ceremony::Batch { shown, since }) = &mut self.ceremony else {
+            return;
+        };
+        let elapsed = now.saturating_duration_since(*since).as_secs_f32();
+        if let Some(to) = super::batch::skip_all_shown(elapsed, shown)
+            && !super::batch::summing_up(elapsed, super::batch::Plan::of(shown))
+        {
+            *since = now
+                .checked_sub(Duration::from_secs_f32(to))
+                .unwrap_or(*since);
+            self.played.charged = true;
+            self.played.cracked = true;
+            ui_cues::post(Cue::Click);
         }
     }
 
@@ -702,6 +726,7 @@ impl Panel {
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space | KeyCode::ArrowRight => {
                 self.advance(now);
             }
+            KeyCode::Tab => self.skip_to_finds(now),
             _ => {}
         }
         PanelAction::None
@@ -2066,18 +2091,23 @@ impl Panel {
                     "done"
                 })
             }
-            Ceremony::Batch { shown, .. } => {
-                Some(if super::batch::summing_up(elapsed, shown.len()) {
+            Ceremony::Batch { shown, .. } => Some(
+                if super::batch::summing_up(elapsed, super::batch::Plan::of(shown)) {
                     "done"
                 } else {
                     "skip"
-                })
-            }
+                },
+            ),
         };
-        let mut keys: [(&[&str], &str); 2] = [(&["Esc"], "close"); 2];
+        let mut keys: [(&[&str], &str); 3] = [(&["Esc"], "close"); 3];
         let mut count = 0;
         if let Some(action) = action {
             keys[count] = (&["Enter"], action);
+            count += 1;
+        }
+        // Many at once: Tab goes straight to everything found.
+        if action == Some("skip") && matches!(ceremony, Ceremony::Batch { .. }) {
+            keys[count] = (&["Tab"], "all finds");
             count += 1;
         }
         keys[count] = (&["Esc"], "close");

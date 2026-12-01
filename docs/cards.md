@@ -891,24 +891,49 @@ contact sheets of twelve).
     the blade's colour takes the place of what the finish is. A Solar finish or a
     Legendary or Mythical card plays the medals' fanfare, another card the unlocks' chime.
   - **Opening more than three**
-    ([holocrons_panel_batch.rs](../crates/sjk-viewer/src/holocrons_panel_batch.rs)):
-    the first holocron cracks open ("12 holocrons"), then their strips run five at a
-    time, stacked, each named by its holocron's tier at its left and marked in its
-    colour, each stopping 0.35 seconds after the one above (3.6 seconds for the top);
-    the next five follow on their own ("Holocrons 6 to 10 of 12"). The stacked tiles are
-    light: a plate washed from below in the prize's colour, a card's credits (two coins,
-    the amount and the card tucked in its corner, its plate alone, in the holocron's
-    colour, with three rainbow bands for Holo; 18/10/2026) or a kyber's blade. A grand
-    prize plays the fanfare as its strip stops. Then everything found is laid out, the
-    finest first, ten to a row, each coming in on its beat, with its name and its
-    credits or how many the player holds (a Solar blade card adds "+Sun blade" under its
-    credits, in the blade's colour), the credits they brought together, and Done.
+    ([holocrons_panel_batch.rs](../crates/sjk-viewer/src/holocrons_panel_batch.rs);
+    reworked 29/11/2026, Sol: "make the opening of holocrons animation better, especially
+    the multiple loots one"):
+    - **They crack open together** ("12 holocrons"): the 3D holocron is the finest
+      holocron's tier (`batch::lead_tier`), and every holocron's gem, in its tier's
+      colour, circles it and is drawn into it as it charges, streaking faster, gone just
+      before the flash.
+    - **Five strips at a time**, stacked, each named by its holocron's tier at its left
+      and marked in its colour ("Holocrons 6 to 10 of 12" over them). A round's strips
+      come up one after another (0.05 seconds apart), pull back a third of a tile, then
+      run: the top one 3.2 seconds, each below 0.3 seconds longer. A grand prize's strip
+      crawls on a second longer than it would; once every other strip of the round has
+      stopped they dim to under half and its marker pulses, until it lands. The stacked
+      tiles are light: a plate washed from below in the prize's colour, a card's credits
+      (two coins, the amount and the card tucked in its corner, its plate alone, in the
+      holocron's colour, with three rainbow bands for Holo; 18/10/2026) or a kyber's blade.
+    - **Each stop pops**: the prize swells a sixth and settles, a white flash fades off
+      it and a ring of its colour runs out (0.45 seconds); a grand one rings twice, wider,
+      lights the window in its colour and plays the fanfare with the holocron's crack.
+    - **The tray**: under the header, an empty slot for every holocron opened. At a round's
+      rest (1.35 seconds) the prizes are lit, then from 0.55 seconds fly up into their slots
+      (half a second, on an arc, shrinking) while the strips fade; each slot fills in its
+      prize's colour with a pop (a grand one glowing, edged in gold), and the credits and
+      kyber shards in so far count at the tray's right.
+    - **Everything found** then flies out of the tray (risen above the finds' title in
+      0.3 seconds) to its place, the finest first, ten
+      to a row, 0.08 seconds apart (a grand one waits 0.3 seconds more, so it lands on its
+      own, with rays and the window lit in its colour), a gem of its colour growing on the
+      way and the find popping in with a white flash; a blip a find, the fanfare for a
+      grand one, and the medals' chime once all are in. Each has its name and its credits
+      or how many the player holds (a Solar blade card adds "+Sun blade" under its credits,
+      in the blade's colour); the finest, when grand, is marked "Best find". The credits
+      and shards they brought count up as they come in. Then Done.
+    - Twelve take about 20 seconds to the finds, twenty about 27 (plus a second a grand
+      prize's round); the batch's busiest frame for twenty is 1,798 of the canvas's 2,400
+      draw commands (1,633 before the rework; `the_ceremony_fits_the_canvas` prints it).
   - **Grand finds** are told to everyone: a hub that sends the feed's `finds` (hub branch
     `feat/grand-finds`, not deployed yet) relays a Legendary, Mythical or Solar card, or a
     Legendary or Mythical kyber, to every SJK player as a chat line, "Sol opened a
     Mythical Holocron: Phoenix blade!" ([holocrons.md](holocrons.md#chat-lines)).
   - Enter, Space, Right or a click skip to the burst (to the strips' stops, then the
-    next five, then the finds, for many), finish the entrance, then go on; Escape ends
+    next five, then the finds, for many), finish the entrance, then go on; for many, Tab
+    ("all finds") goes straight to everything found flying out of the tray; Escape ends
     it (what was opened is the hub's already). A refusal says why ("That holocron was
     already opened."; a hub from before opening: "This SJK hub cannot open holocrons
     yet.") and the profile is read again soon.

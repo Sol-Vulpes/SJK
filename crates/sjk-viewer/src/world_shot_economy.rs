@@ -14,6 +14,7 @@
 
 use super::*;
 use crate::console::holocrons_panel::Data;
+use crate::console::holocrons_panel::batch;
 use crate::console::holocrons_panel::opening::{Pile, Prize, Shown};
 use crate::profile_hub::Tab;
 
@@ -149,9 +150,10 @@ fn duel6_sjk_economy_shots() {
             keep(&mut gpu, 40, name);
         }
         // Twelve at once: a round of strips at rest, then everything laid out.
+        let batch = &twelve();
         for (elapsed, name) in [
-            (1.7 + 5.5, "batch-rest"),
-            (1.7 + 5.9 * 3.0 + 3.0, "batch-found"),
+            (batch::round_at(batch, 0, 0.4), "batch-rest"),
+            (batch::found_at(batch, 0.5, true), "batch-found"),
         ] {
             if let Some(console) = gpu.console.as_mut() {
                 console.preview_opening(Some(twelve()), elapsed, 3.1);
