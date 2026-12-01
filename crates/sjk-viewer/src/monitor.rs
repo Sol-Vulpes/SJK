@@ -1,11 +1,12 @@
-//! The Monitor, SJK's meme toy (`toy_monitor`; Sol's idea, 26/10/2026, after the old
-//! sandbox-game joke of hurling a big CRT monitor at someone): a player with the toy on
+//! The Monitor, SJK's meme toy (`toy_force`, `toy_monitor` before 01/12/2026; Sol's
+//! idea, 26/10/2026, after the old sandbox-game joke of hurling a big CRT monitor at
+//! someone): a player with the toy on
 //! throws an old square monitor (`monitor_throw`; since 21/11/2026 Force Throw, which
 //! hurls Jedi Academy's own junk instead, [`JUNK`]); one that hits another
 //! player who has the toy on too knocks them down as a ragdoll and sends them flying,
 //! the way the monitor struck them.
 //!
-//! - **Opt-in:** the switch (`toy_monitor`, the Collection's Toys tab, the quick wheel)
+//! - **Opt-in:** the switch (`toy_force`, the Collection's Toys tab, the quick wheel)
 //!   is both the right to throw and the consent to be hit; it stays as last switched
 //!   ([`crate::toy_saved::MONITOR_CVAR`]). A monitor passes through a player without it.
 //!   Nobody throws or is hit while dead, spectating, in a duel, with the flag, limp,
@@ -69,8 +70,12 @@ use sjk_runtime::EntityId;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-/// The toy's console command: the switch (throw, and be hit).
-pub(crate) const COMMAND: &str = "toy_monitor";
+/// The toy's console command: the switch (throw, and be hit), named for Force Throw
+/// since 01/12/2026.
+pub(crate) const COMMAND: &str = "toy_force";
+/// The command's old name, from the Monitor: still runs [`COMMAND`] for a bind or a
+/// wheel choice saved under it, but is not listed (binds are renamed on load).
+pub(crate) const OLD_COMMAND: &str = "toy_monitor";
 /// Throw a monitor.
 pub(crate) const THROW_COMMAND: &str = "monitor_throw";
 /// The held bind: charge a throw while held, throw on the release.
@@ -510,7 +515,7 @@ impl Monitor {
         1
     }
 
-    /// `toy_monitor`: on or off.
+    /// `toy_force`: on or off.
     pub(crate) fn toggle(&mut self) {
         self.on = !self.on;
     }
@@ -767,7 +772,7 @@ fn bounce(push: [i32; 3], step: u16) -> Deflect {
 }
 
 impl GpuState {
-    /// `toy_monitor`: on or off, said on the centre of the screen.
+    /// `toy_force`: on or off, said on the centre of the screen.
     pub(crate) fn toggle_monitor(&mut self) {
         self.monitor.toggle();
         self.monitor_centre(&crate::toy_switch_words::switched(

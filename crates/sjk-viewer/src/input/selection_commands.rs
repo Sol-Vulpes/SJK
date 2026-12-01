@@ -87,6 +87,9 @@ mod tests {
         register(&mut shell).unwrap();
         assert!(shell.commands.contains("toy_illuminate"));
         assert!(!shell.commands.contains("force_illuminate"));
+        // Force Throw's switch likewise (`toy_force`, `toy_monitor` before 01/12/2026).
+        assert!(shell.commands.contains("toy_force"));
+        assert!(!shell.commands.contains("toy_monitor"));
         let help = shell
             .commands
             .iter()

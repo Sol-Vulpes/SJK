@@ -6621,15 +6621,18 @@ Force Throw (Sol's toy; the Monitor from 26/10/2026, after the old sandbox-game 
 hurling a big CRT monitor at someone, given a Star Wars theme on 21/11/2026) is a toy for
 every SJK player: hurl junk with the Force, and what hits a player who has the toy on too
 knocks them down as a [ragdoll](#ragdoll) and sends them flying, the way it struck them.
-Its commands, cvars, look id and code keep the Monitor's name (`toy_monitor`,
-`monitor_throw`, `+monitor_throw`, `cg_toyMonitorShow`, `s_toyMonitorSound`, the look's
-`monitor`, [monitor.rs](../crates/sjk-viewer/src/monitor.rs)), so binds and saved settings
+Its switch is `toy_force` since 01/12/2026 (Kushina's PR): `toy_monitor`, the
+Monitor's name, still runs it for a bind or a wheel choice saved under it but is not
+listed, and binds saved with it are renamed on load (`console_session::rename_binds`, as
+Illuminate's `force_illuminate` is), so Key bindings shows them. Its other commands,
+cvars, look id and code keep the Monitor's name (`monitor_throw`, `+monitor_throw`,
+`cg_toyMonitorShow`, `s_toyMonitorSound`, the look's `monitor`, [monitor.rs](../crates/sjk-viewer/src/monitor.rs)), so binds and saved settings
 carry over. Since 26/11/2026 (hub #337) nothing a player reads says Monitor any more:
 Settings calls its rows "Force Throw sounds" and "Show thrown junk", the quick wheel its
 entries "Force Throw" and "Force throw", the status bar's toy "Force Throw" (FT) and
 `toy_help` "Force Throw"; its picture is the hurled crate (`toy_monitor.png`).
 
-- **`toy_monitor`** (a bind, the quick wheel's Toys page, Collection > Toys, "Hit me")
+- **`toy_force`** (a bind, the quick wheel's Toys page, Collection > Toys, "Hit me")
   is the switch, both the right to throw and the consent to be hit (Sol's rule: always
   opt in). It stays as last switched, across maps, servers and restarts
   (`cl_toyMonitor`, archived). Thrown junk passes through a player without it.
@@ -7368,7 +7371,7 @@ per toy, so a toy deleted from the page is added again in Settings > Quick wheel
 is Illuminate, which runs `toy_illuminate` (the toggle the bind uses) with the
 Illuminate holocron's picture. Its gold dot marks a lit holocron (the client's own
 state; no cvar holds it). Since 23/10/2026 the default page also has the [Ragdoll](#ragdoll) (`toy_ragdoll`, marked
-while the player is limp), and since 26/10/2026 the Monitor, now [Force Throw](#force-throw) (`toy_monitor`,
+while the player is limp), and since 26/10/2026 the Monitor, now [Force Throw](#force-throw) (`toy_force`,
 marked while it is on, then Force throw, `monitor_throw`); a wheel saved before keeps
 its Toys page as it was, and gains them from Add a choice, Toys. The page holds ten, so
 later toys are in the catalogue's Toys group only, to add from there: Box hunt

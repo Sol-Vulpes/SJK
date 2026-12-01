@@ -22,7 +22,7 @@ general contributor rules.
   (`japlus.guntele`, `jof.commands`), and its switch is `mod_<id>`
   ([mods.md](mods.md)).
 - Every toy is a `toy_<name>` command (`toy_help` lists them all; `toy_illuminate`,
-  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_monitor`,
+  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_force`,
   `toy_boxhunt`, `toy_quests`); a
   toy has no Force wheel entry, and one with a setting names it `cg_toy<Name>...`.
   Illuminate has none: it is always available and

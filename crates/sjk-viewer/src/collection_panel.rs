@@ -432,7 +432,7 @@ pub(crate) enum PanelAction {
     /// Carry the Boombox (`true`) or put it away: the same as `toy_boombox`, set rather
     /// than toggled.
     Boombox(bool),
-    /// Turn the Monitor on (`true`) or off: the same as `toy_monitor`, set rather than
+    /// Turn the Monitor on (`true`) or off: the same as `toy_force`, set rather than
     /// toggled.
     Monitor(bool),
     /// Turn Box hunt on (`true`) or off: the same as `toy_boxhunt`, set rather than

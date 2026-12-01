@@ -5,7 +5,7 @@
 //! a row to each on the left (Sol's pick of 25/10/2026, the Collection revamp's canvas):
 //! its picture, its name and a line of what it does, the key bound to it and its own
 //! switch, which runs it in place (`toy_illuminate`,
-//! `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_monitor`, `toy_boxhunt`,
+//! `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_force`, `toy_boxhunt`,
 //! `toy_quests`). The chosen one is described on a dark card beside the
 //! model, where its key is bound without the console (a click or K, then the key). The
 //! holocron floats lit by the model while it is chosen.
@@ -128,7 +128,7 @@ pub(crate) const COMMANDS: [&str; 8] = [
     "toy_ragdoll",
     "toy_drone",
     "toy_boombox",
-    "toy_monitor",
+    crate::monitor::COMMAND,
     "+monitor_throw",
     "toy_boxhunt",
     crate::quests::COMMAND,
@@ -241,7 +241,10 @@ const TOYS: [Toy; TOY_COUNT] = [
         more: Some(
             "Its switch lets you throw and be hit; the throw key throws, harder the longer you hold it. Struck 5 times within 20 seconds, a Force Barrier keeps thrown junk off you for 30 seconds.",
         ),
-        commands: &[("toy_monitor", "Your key"), ("+monitor_throw", "Throw key")],
+        commands: &[
+            (crate::monitor::COMMAND, "Your key"),
+            ("+monitor_throw", "Throw key"),
+        ],
         switch: "Hit me",
         sight: Some((crate::monitor::SHOW_CVAR, "See thrown junk")),
         options: &[],
