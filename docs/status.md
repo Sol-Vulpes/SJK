@@ -1,3 +1,27 @@
+## Rig model chains: `within`, `skip`, `noground` (01/12/2026)
+
+`feat/rig-chain-collide-choice`, based on `main` `1b9db50de`. For a curtain of hair on
+columns, each layered over its neighbour (a rig's back hair), whose sheet stretched when
+the columns came apart on a fast turn, a run or a push from the body, and which lay flat
+and spread on the floor in a crouch:
+
+- `layer <outer> over <inner> within <units>`: each outer joint also stays no further
+  from its inner bone (the layer's fixed bone) than at rest plus `within`, any way; the
+  speed away is stopped. The columns hold together, so the sheet between them cannot
+  stretch. A layer is one plane and one bone per joint, so this is one segment distance
+  per layered joint a frame.
+- `dynamic ... skip <bone>...`: the chain ignores the body capsules on those driver bones
+  (trunk, legs, arms, `cranium`); each capsule carries its part's bit (`part_bit`). A
+  curtain that should keep off the hips and legs but not the chest, which rises into it
+  as the player leans forward, says `skip thoracic`.
+- `dynamic ... noground`: the body still pushes the chain, the ground does not lay it out.
+
+Tests: a layered chain stays within reach of its neighbour stepping away (and does not
+without the word, its bone keeping its length); a skipped part lets the chain through and
+another part's bit does not; a `noground` strand hangs through the floor; the manifest
+reads the words and rejects an unknown part, a bare `skip` and a bad `within`. Older
+clients reject a manifest using them. Not yet tried in a game.
+
 ## "The newest SJK kills my CPU" (hub #354, 01/12/2026): not reproduced
 
 Branch `personal/cpu-1130`. A player on T2_Rancor (JoF) went back to 2026.1128.1 because

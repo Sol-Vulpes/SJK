@@ -117,6 +117,13 @@ pub(crate) struct Settings {
     /// such chains keep their bones the sum of their thicknesses apart, as strands of
     /// hair that do not pass through each other. 0, the default, lets others through.
     pub(crate) thickness: f32,
+    /// Whether the chain is kept off the ground too, when the body pushes it (`noground`
+    /// clears it: hair that should meet the legs but drag over the floor rather than lie
+    /// spread on it).
+    pub(crate) ground: bool,
+    /// The body parts the chain is not kept out of, a bit each ([`Capsule::part`]; 0, the
+    /// default: none skipped).
+    pub(crate) skip: u32,
 }
 
 impl Default for Settings {
@@ -135,6 +142,8 @@ impl Default for Settings {
             breeze: 0.0,
             shape: false,
             thickness: 0.0,
+            ground: true,
+            skip: 0,
         }
     }
 }
@@ -253,6 +262,9 @@ pub(super) struct Capsule {
     /// the head's own vertices. Only a chain that asks ([`Settings::head`]) is kept out
     /// of it.
     pub(super) head: Option<[Vec3A; 2]>,
+    /// The body part it is, a bit of its own, so a chain can skip it ([`Settings::skip`]);
+    /// 0 for none named.
+    pub(super) part: u32,
 }
 
 /// At most this many capsules (one bit each in a chain joint's mask).
@@ -305,6 +317,7 @@ impl Capsule {
             radius,
             arm: false,
             head: None,
+            part: 0,
         })
     }
 
@@ -373,6 +386,7 @@ impl Capsule {
                 frame.transform_point3a(middle + axis * low),
                 frame.transform_point3a(middle + axis * high),
             ]),
+            part: 0,
         })
     }
 
@@ -552,6 +566,11 @@ struct Layer {
     outward: Vec3A,
     /// How far out it stays: its chain's clearance, or as far as it lies at rest if less.
     gap: f32,
+    /// The bone's own joint: the joint keeps within [`Self::most`] of the bone.
+    to: usize,
+    /// How far from the bone it may go, any way (`within` on its `layer` line: as far as it
+    /// lies at rest and that much more), so chains side by side cannot spread apart.
+    most: Option<f32>,
 }
 
 impl Chains {
@@ -727,11 +746,13 @@ impl Chains {
     }
 
     /// Keep the chains under each pair's first anchor outside those under its second, as
-    /// hair lying over a cape: `(outer, inner)`. Several pairs with one outer anchor make
-    /// one sheet of the inner chains, side by side. The inner chains move first, so the
-    /// outer ones meet them where they are drawn. Call this before the other steps.
-    pub(super) fn layer(&mut self, joints: &[Joint], pairs: &[(usize, usize)]) {
-        let is_inner = |anchor: usize| pairs.iter().any(|(_, inner)| *inner == anchor);
+    /// hair lying over a cape: `(outer, inner, within)`. Several pairs with one outer anchor
+    /// make one sheet of the inner chains, side by side. With a `within`, the outer chain
+    /// also stays no more than that beyond where it lies at rest (the least of its pairs'),
+    /// as the columns of a curtain of hair held together. The inner chains move first, so
+    /// the outer ones meet them where they are drawn. Call this before the other steps.
+    pub(super) fn layer(&mut self, joints: &[Joint], pairs: &[(usize, usize, Option<f32>)]) {
+        let is_inner = |anchor: usize| pairs.iter().any(|(_, inner, _)| *inner == anchor);
         let mut slots: Vec<usize> = (0..self.joints.len()).collect();
         // A stable sort: each chain stays parents first.
         slots.sort_by_key(|slot| !is_inner(self.anchor[*slot]));
@@ -741,18 +762,27 @@ impl Chains {
         self.settings = slots.iter().map(|slot| self.settings[*slot]).collect();
         self.anchor = slots.iter().map(|slot| self.anchor[*slot]).collect();
         for slot in 0..self.joints.len() {
-            let inners: Vec<usize> = pairs
-                .iter()
-                .filter(|(outer, _)| *outer == self.anchor[slot])
-                .map(|(_, inner)| *inner)
-                .collect();
-            self.layers[slot] = self.layer_of(joints, slot, &inners);
+            let lines = || {
+                pairs
+                    .iter()
+                    .filter(|(outer, ..)| *outer == self.anchor[slot])
+            };
+            let inners: Vec<usize> = lines().map(|(_, inner, _)| *inner).collect();
+            let within = lines().filter_map(|(.., within)| *within).reduce(f32::min);
+            self.layers[slot] = self.layer_of(joints, slot, &inners, within);
         }
     }
 
-    /// The layer of `slot` over the chains under `inners`, on the side it lies at rest;
-    /// `None` when it lies beyond their ends or right on them.
-    fn layer_of(&self, joints: &[Joint], slot: usize, inners: &[usize]) -> Option<Layer> {
+    /// The layer of `slot` over the chains under `inners`, on the side it lies at rest, no
+    /// further out than `within` more; `None` when it lies beyond their ends or right on
+    /// them.
+    fn layer_of(
+        &self,
+        joints: &[Joint],
+        slot: usize,
+        inners: &[usize],
+        within: Option<f32>,
+    ) -> Option<Layer> {
         let columns: Vec<Vec<usize>> = inners
             .iter()
             .map(|inner| {
@@ -781,7 +811,7 @@ impl Chains {
                 }
             }
         }
-        let (_, column, row) = nearest?;
+        let (rest, column, row) = nearest?;
         let joint = columns[column][row];
         let from = joints[joint].parent?;
         let start = joints[from].bind.translation;
@@ -810,6 +840,8 @@ impl Chains {
             from,
             outward: joints[from].inverse_bind.matrix3 * outward,
             gap: self.settings[slot].clearance.min(depth),
+            to: joint,
+            most: within.map(|within| rest + within),
         })
     }
 
@@ -880,10 +912,12 @@ impl Chains {
         self.joints.is_empty()
     }
 
-    /// Whether a chain is kept out of the body, and so off the ground, so the ground under
-    /// the actor is worth finding.
+    /// Whether a chain is kept out of the body, and so off the ground unless it says
+    /// `noground`, so the ground under the actor is worth finding.
     pub(super) fn wants_ground(&self) -> bool {
-        self.settings.iter().any(|settings| settings.collide)
+        self.settings
+            .iter()
+            .any(|settings| settings.collide && settings.ground)
     }
 
     /// Whether a chain feels the air or the breeze, so the actor's movement and facing
@@ -950,7 +984,8 @@ impl Chains {
                 let (tip, halfway) = (away(point), away(middle));
                 let anchored = capsule.from == self.anchor[slot];
                 let unasked = capsule.arm && !self.settings[slot].arms
-                    || capsule.head.is_some() && !self.settings[slot].head;
+                    || capsule.head.is_some() && !self.settings[slot].head
+                    || capsule.part & self.settings[slot].skip != 0;
                 if anchored || unasked || tip < capsule.radius {
                     ignored |= 1 << bit;
                 }
@@ -1232,8 +1267,29 @@ pub(super) fn simulate(
                     *velocity -= outward * into;
                 }
             }
+            // Not too far from the bone either, any way: the sheet between two columns
+            // does not stretch.
+            if let Some(most) = layer.most {
+                let near = closest(
+                    pose[layer.from].translation,
+                    pose[layer.to].translation,
+                    point,
+                );
+                let off = point - near;
+                let far = off.length();
+                if far > most {
+                    let back = off / far;
+                    point = at_length(near + back * most);
+                    let velocity = &mut state.velocities[slot];
+                    let away = velocity.dot(back);
+                    if away > 0.0 {
+                        *velocity -= back * away;
+                    }
+                }
+            }
         }
         if chains.settings[slot].collide
+            && chains.settings[slot].ground
             && let Some((ground, up)) = state.ground
         {
             let gap = chains.settings[slot].clearance.max(GROUND_GAP);
@@ -1568,6 +1624,9 @@ mod tests {
         assert!(Capsule::measure(&joints, 0, 1, &around[..3]).is_none());
     }
 
+    /// The leg's part bit in [`tip_after_the_leg_swings`].
+    const LEG: u32 = 1 << 4;
+
     /// The pendulum's tip after the knee swings out under it, with `settings`.
     fn tip_after_the_leg_swings(settings: Settings) -> (Vec3A, Vec3A, Vec3A) {
         let joints = leg_and_pendulum();
@@ -1581,6 +1640,7 @@ mod tests {
                 radius: 6.0,
                 arm: false,
                 head: None,
+                part: LEG,
             }],
         );
         let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
@@ -1707,6 +1767,24 @@ mod tests {
     }
 
     #[test]
+    fn a_chain_passes_through_a_part_it_skips_and_no_other() {
+        let still = Settings {
+            gravity: 0.0,
+            wag: 0.0,
+            ..Settings::default()
+        };
+        let (tip, hip, knee) = tip_after_the_leg_swings(Settings { skip: LEG, ..still });
+        let distance = (tip - closest(hip, knee, tip)).length();
+        assert!(distance < 4.5, "skipped: {distance} {tip:?}");
+        let (tip, hip, knee) = tip_after_the_leg_swings(Settings {
+            skip: LEG << 1,
+            ..still
+        });
+        let distance = (tip - closest(hip, knee, tip)).length();
+        assert!(distance > 5.5, "another part skipped: {distance} {tip:?}");
+    }
+
+    #[test]
     fn a_chains_clearance_holds_it_further_from_the_body() {
         let (tip, hip, knee) = tip_after_the_leg_swings(Settings {
             gravity: 0.0,
@@ -1741,6 +1819,7 @@ mod tests {
             radius: 10.0,
             arm: false,
             head: None,
+            part: 0,
         };
         chains.collide_with(&joints, vec![capsule]);
         let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
@@ -1787,6 +1866,7 @@ mod tests {
             radius: 3.0,
             arm: false,
             head: None,
+            part: 0,
         };
         chains.collide_with(&joints, vec![capsule]);
         let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
@@ -1824,7 +1904,7 @@ mod tests {
             ..Settings::default()
         };
         let mut chains = Chains::under(&joints, &[0, 1, 2, 3, 4], &[(3, still), (1, still)]);
-        chains.layer(&joints, &[(3, 1)]);
+        chains.layer(&joints, &[(3, 1, None)]);
         let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
         let mut state = State::default();
         let mut pose = rest.clone();
@@ -1842,6 +1922,54 @@ mod tests {
         // Its length held.
         let length = (pose[4].translation - pose[3].translation).length();
         assert!((length - 20.0).abs() < 1e-2, "{length}");
+    }
+
+    /// Two 20-unit chains hanging 3 units apart, the second layered over the first with
+    /// `within`; then the first's anchor steps 8 units away from the second's. How far the
+    /// second's tip ends from the first's bone, and its bone's length.
+    fn layered_tip_after_the_inner_steps_away(within: Option<f32>) -> (f32, f32) {
+        let inner = Vec3A::new(0.0, 0.0, 40.0);
+        let outer = Vec3A::new(0.0, 3.0, 40.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, Vec3A::ZERO),
+            joint(Some(0), Vec3A::ZERO, inner),
+            joint(Some(1), inner, Vec3A::new(0.0, 0.0, 20.0)),
+            joint(Some(0), Vec3A::ZERO, outer),
+            joint(Some(3), outer, Vec3A::new(0.0, 3.0, 20.0)),
+        ];
+        let still = Settings {
+            gravity: 0.0,
+            wag: 0.0,
+            collide: false,
+            ..Settings::default()
+        };
+        let mut chains = Chains::under(&joints, &[0, 1, 2, 3, 4], &[(3, still), (1, still)]);
+        chains.layer(&joints, &[(3, 1, within)]);
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        let mut state = State::default();
+        let mut pose = rest.clone();
+        simulate(&joints, &chains, &mut pose, &mut state, None);
+        let mut moved = rest;
+        moved[1].translation.y = -8.0;
+        moved[2].translation.y = -8.0;
+        for _ in 0..120 {
+            pose.clone_from(&moved);
+            simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+        }
+        let tip = pose[4].translation;
+        let away = (tip - closest(pose[1].translation, pose[2].translation, tip)).length();
+        (away, (tip - pose[3].translation).length())
+    }
+
+    #[test]
+    fn a_layered_chain_stays_within_reach_of_its_neighbour() {
+        // Held: 3 apart at rest, 1 more allowed, and its bone keeps its length.
+        let (away, length) = layered_tip_after_the_inner_steps_away(Some(1.0));
+        assert!(away < 4.25, "{away}");
+        assert!((length - 20.0).abs() < 1e-2, "{length}");
+        // Without `within` it stays where its own anchor holds it.
+        let (away, _) = layered_tip_after_the_inner_steps_away(None);
+        assert!(away > 10.0, "{away}");
     }
 
     /// Two 20-unit strands hanging 10 units apart, each with `thickness`; then the
@@ -2156,6 +2284,7 @@ mod tests {
             radius,
             arm: false,
             head: None,
+            part: 0,
         };
         chains.collide_with(
             &joints,
@@ -2202,7 +2331,7 @@ mod tests {
             joint(Some(1), middle, Vec3A::new(0.0, 0.0, 20.0)),
         ];
         let chains = Chains::under(&joints, &[0, 1, 2], &[(0, settings)]);
-        assert_eq!(chains.wants_ground(), settings.collide);
+        assert_eq!(chains.wants_ground(), settings.collide && settings.ground);
         let mut state = State {
             ground,
             ..State::default()
@@ -2234,13 +2363,21 @@ mod tests {
         let (_, tip) = strand_tip_over(settings, Some((Vec3A::new(0.0, 0.0, 25.0), slope)));
         let above = (tip - Vec3A::new(0.0, 0.0, 25.0)).dot(slope);
         assert!((above - GROUND_GAP).abs() < 1e-3, "{tip:?}");
-        // A strand that clears it, one that says nocollide, or no ground: hanging straight.
+        // A strand that clears it, one that says nocollide or noground, or no ground:
+        // hanging straight.
         let low = Some((Vec3A::new(0.0, 0.0, 10.0), Vec3A::Z));
         for (settings, ground) in [
             (settings, low),
             (
                 Settings {
                     collide: false,
+                    ..settings
+                },
+                floor,
+            ),
+            (
+                Settings {
+                    ground: false,
                     ..settings
                 },
                 floor,
@@ -2474,6 +2611,7 @@ mod tests {
             radius: 1.0,
             arm: true,
             head: None,
+            part: 0,
         };
         let mut chains = Chains::under(&joints, &order, &[(2, Settings::default())]);
         assert!(!chains.wants_arms());
@@ -2516,6 +2654,7 @@ mod tests {
             radius: 7.0,
             arm: false,
             head: None,
+            part: 0,
         };
         chains.collide_with(&joints, vec![capsule]);
         assert_eq!(chains.ignored, [0]);

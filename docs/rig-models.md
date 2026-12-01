@@ -236,6 +236,15 @@ hem rose and fell 13.6 units per stride, 2.5 without `arms`; leg capsules made n
 `arms` to the middle columns only, or to none. The capsules are only measured for a rig with dynamic chains, at most 64 of
 them, and the check is a few vector operations per point and capsule.
 
+`skip <bone>...` on a line (01/12/2026) names body parts its chain is not kept out of, by the driver bone the capsule stands on:
+`pelvis`, `lower_lumbar`, `upper_lumbar`, `thoracic`, `lfemurYZ`, `rfemurYZ`, `ltibia`,
+`rtibia`, the arms' `lhumerus`, `rhumerus`, `lradius`, `rradius` and the head's `cranium`.
+Several may follow one `skip`, and the word may come again. A long curtain of hair that
+should keep off the hips and the legs but not the chest, which rises into it as the
+player leans forward and looks down, says `skip thoracic`. Each capsule carries its part's
+bit (`part_bit`, `Capsule::part`), and a chain ignores the skipped ones as it ignores the
+arms without `arms`. Any other word after `skip` makes the line, and the manifest, fail.
+
 A `layer <outer> over <inner>` line keeps the chain under the first joint on its own side
 of the chain under the second, as hair lying over a cape. Several lines with one outer
 joint make a sheet of inner chains standing side by side. Each outer joint keeps to the
@@ -246,6 +255,16 @@ beyond their ends at rest, such as hair above a cape's top, takes no plane. The 
 one way: the cape pushes the hair and not the other way. The log names a `layer` line that
 does nothing or something odd when the model loads: a joint with no `dynamic` line, a chain
 over itself, or lines that go round in a circle.
+
+`within <units>` at the end of a `layer` line (01/12/2026) holds the outer chain near the
+inner one too: each of its joints stays no further from its inner bone (the same fixed
+bone) than it lies at rest and that many units more, any way, the speed taking it further
+stopped. Columns of a curtain of hair, each layered over its neighbour, then keep their
+sheet together: a fast turn, a run or a push from the body cannot pull one away from the
+next and stretch the hair between them. 0 keeps each as far as at rest; with several
+lines on one outer joint the least `within` holds. A joint that takes no plane (beyond
+the inner chains' ends) takes no limit either. A limited chain takes it up over a few
+frames like its other pushes.
 
 Chains whose lines give a `thickness <units>` keep off one another, as strands of hair
 that do not pass through each other: a ponytail swinging into the back hair, a ribbon
@@ -289,6 +308,10 @@ moving into the ground. A joint whose parent is further under the ground than it
 long is left alone: the body itself is under the floor there (some death poses sink the
 head below it), and no chain can fix that. A player with no ground in reach, in the air,
 has none. Nothing new goes in the manifest, so older clients still load the model.
+A line that says `noground` (01/12/2026) keeps the body's push and leaves the ground out:
+hair that should clear the legs but slide over the floor when the player crouches, rather
+than be laid out flat on it at its bones' lengths and spread. A rig whose colliding chains
+all say it traces no ground.
 
 ### Eyes
 
@@ -358,8 +381,8 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `scale <n>` or `scale auto` | game units per glTF metre | `auto` |
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
-| `layer <joint> over <joint>` | the first's chain stays on its side of the second's, one line per column of a sheet (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
-| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
+| `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
+| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -367,7 +390,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `noground`, `within`) does not load at all,
 rather than dropping that line.
 
 ### Variants
