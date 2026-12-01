@@ -3541,6 +3541,7 @@ fn in_game_menu(shots: &Snapshot, art: ArtSet) {
             blue_players: 2,
             vote_active: page == Popup::Vote,
             staff: false,
+            map_editor: false,
             _frame: std::marker::PhantomData,
         };
         let mut vertices = Vec::new();

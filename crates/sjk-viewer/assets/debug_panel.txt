@@ -72,6 +72,7 @@ change: mapedit and its panel work for staff and trusted keys holding world_edit
 change: The browser editor (mapedit_web) stays Sol's.
 test: Trusted key with world_edit: mapedit opens; hide a prop, publish: others see it.
 test: Trusted key without it: mapedit says the editor is for staff and trusted map editors.
+test: Trusted key without it: Escape > SJK row shows Staff but no Map editor icon.
 
 [chat-backslash]
 area: Console & chat
