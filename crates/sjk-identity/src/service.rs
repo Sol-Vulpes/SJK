@@ -18,7 +18,7 @@ use crate::logs::{LogRequest, LogUpload};
 use crate::news::{AnnounceRequest, Announcement, Rewards};
 use crate::relay::RelayHubs;
 use crate::report::{BugReport, PlayerReport, WorldNote};
-use crate::staff::{OpenedText, StaffQuery, StaffRequest, StaffState};
+use crate::staff::{OpenedText, StaffAnswer, StaffQuery, StaffRequest, StaffState};
 use crate::vitals::{Sharing, VitalsTable, VitalsWorker};
 use crate::wire::{
     Achievement, Emote, HolocronState, Look, Ping, Presence, Profile, ToyEvent, Unlock, names_match,
@@ -2841,20 +2841,22 @@ impl Worker {
     }
 
     /// Send a staff request: only once registered, and only for a key whose profile
-    /// says staff (the hub refuses the others too).
+    /// says staff or trusted (the hub refuses the others too, and a trusted person's
+    /// requests beyond their own few: `PROTOCOL.md`, "Trusted").
     fn staff(&mut self, request: &StaffRequest) {
         let me = lock(&self.snapshot).me.clone();
+        let allowed = me.as_ref().is_some_and(|me| me.staff || me.trusted);
         // A search's answer also says where the players found play.
         let mut found = None;
-        let outcome = match (self.hub.as_mut(), self.registered, &me) {
-            (Some(hub), true, Some(me)) if me.staff && request.is_search() => {
+        let outcome = match (self.hub.as_mut(), self.registered, allowed) {
+            (Some(hub), true, true) if request.is_search() => {
                 hub.staff_search(&self.identity, request).map(|answer| {
                     let players = answer.players.clone();
                     found = Some(answer);
                     players
                 })
             }
-            (Some(hub), true, Some(me)) if me.staff => hub.staff(&self.identity, request),
+            (Some(hub), true, true) => hub.staff(&self.identity, request),
             (Some(_), true, _) => Err(HubError::Rejected {
                 status: 403,
                 code: "not_staff".to_owned(),
@@ -2877,6 +2879,14 @@ impl Worker {
             // The list changed at the hub: see it now, not at the next poll.
             self.due_poll = Instant::now();
         }
+        // A trusted person's verify or undo changes how many verifies are left, which
+        // only the hub counts (a group's tick is a second row): read the list again.
+        let recount = outcome.is_ok()
+            && me.as_ref().is_some_and(crate::wire::Profile::trusted_only)
+            && matches!(
+                request,
+                StaffRequest::Verify { .. } | StaffRequest::TrustedUndo { .. }
+            );
         match outcome {
             Ok(profiles) => {
                 staff.failed = false;
@@ -2886,6 +2896,9 @@ impl Worker {
                 }
                 if let StaffRequest::GiftUndo { id, .. } = request {
                     staff.undid(*id);
+                }
+                if let StaffRequest::TrustedUndo { id, .. } = request {
+                    staff.undid_action(*id);
                 }
                 if let Some(found) = found {
                     staff.found(request, found);
@@ -2912,21 +2925,47 @@ impl Worker {
                     }
                 }
             }
-            Err(HubError::Rejected { message, .. }) => {
+            Err(HubError::Rejected { code, message, .. }) => {
                 staff.failed = true;
-                staff.message = message;
+                staff.message = crate::staff::trusted_refusal(&code).map_or(message, str::to_owned);
             }
             Err(error) => {
                 staff.failed = true;
                 staff.message = error.to_string();
             }
         }
+        if recount {
+            drop(staff);
+            self.recount_trusted_actions();
+        }
+    }
+
+    /// Read a trusted person's own actions again after a verify or an undo, keeping the
+    /// line the request left on the page; a failure leaves the list as it was.
+    fn recount_trusted_actions(&mut self) {
+        let Some(hub) = self.hub.as_mut() else {
+            return;
+        };
+        let Ok(StaffAnswer::TrustedActions(log)) =
+            hub.staff_query(&self.identity, &StaffQuery::TrustedActions)
+        else {
+            return;
+        };
+        let mut staff = self
+            .staff
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        staff.serial += 1;
+        staff.trusted_actions = Some(log);
     }
 
     /// Send a staff query: only once registered, and only for a key whose profile
-    /// says staff (the hub refuses the others too).
+    /// says staff, or trusted for their own actions (the hub refuses the others too).
     fn staff_query(&mut self, query: &StaffQuery) {
-        let staff_key = lock(&self.snapshot).me.as_ref().is_some_and(|me| me.staff);
+        let staff_key = lock(&self.snapshot)
+            .me
+            .as_ref()
+            .is_some_and(|me| me.staff || (me.trusted && *query == StaffQuery::TrustedActions));
         let outcome = match (self.hub.as_mut(), self.registered, staff_key) {
             (Some(hub), true, true) => hub.staff_query(&self.identity, query),
             (Some(_), true, false) => Err(HubError::Rejected {
@@ -2954,6 +2993,12 @@ impl Worker {
                 staff.toys = None;
                 staff.toys_missing = true;
                 staff.message = "Toy counts need a newer SJK hub".to_owned();
+            }
+            // A hub from before the trusted role (01/12/2026): an empty list.
+            Err(error) if *query == StaffQuery::TrustedActions && no_route(&error) => {
+                staff.failed = false;
+                staff.trusted_actions = Some(crate::staff::TrustedActionLog::default());
+                staff.message = "Your actions need a newer SJK hub".to_owned();
             }
             Err(HubError::Rejected {
                 status: 404, code, ..
@@ -5632,6 +5677,8 @@ mod tests {
             creator: false,
             jkr_creator: false,
             all_access: false,
+            trusted: false,
+            rights: Vec::new(),
             trust: None,
             emoji: String::new(),
             created: 0,
@@ -6479,7 +6526,10 @@ mod tests {
             Ok(match request {
                 StaffRequest::Search(_) => vec![profile("Found"), profile("Other")],
                 StaffRequest::SearchIn { .. } => vec![profile("Found")],
-                StaffRequest::GiftUndo { key_id, .. } => vec![Profile {
+                StaffRequest::TrustedUndo { key_id, .. } if key_id.is_empty() => Vec::new(),
+                StaffRequest::TrustedUndo { key_id, .. }
+                | StaffRequest::SetTrusted { key_id, .. }
+                | StaffRequest::GiftUndo { key_id, .. } => vec![Profile {
                     key_id: key_id.clone(),
                     ..profile("Target")
                 }],
@@ -9251,6 +9301,22 @@ mod tests {
         assert_eq!(fake.log().len(), before);
         assert!(state().failed);
         assert_eq!(state().message, "only SJK staff can do this");
+        // A trusted person's requests go to the hub, which decides; of the queries only
+        // their own actions, and a verify reads those again for what is left.
+        lock(&snapshot).me.as_mut().unwrap().trusted = true;
+        worker.handle(Command::StaffQuery(StaffQuery::Gifts), t0);
+        assert_eq!(fake.log().len(), before);
+        worker.handle(
+            Command::Staff(StaffRequest::Verify {
+                key_id: "fedcba9876543210".into(),
+                verified: true,
+                tick: None,
+            }),
+            t0,
+        );
+        let log = fake.log();
+        assert!(log[before].starts_with("staff Verify"), "{log:?}");
+        assert_eq!(log[before + 1], "staff TrustedActions");
     }
 
     /// A worker told to keep the asset packs in a fresh folder and switched on; the

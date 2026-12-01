@@ -89,6 +89,9 @@ pub(crate) struct View<'a> {
     pub(crate) vote_active: bool,
     /// The player's key is staff at the SJK hub: the SJK UI offers Staff tools.
     pub(crate) staff: bool,
+    /// The player's key may edit maps (staff, or trusted with `world_edit`): the SJK UI
+    /// offers the Map editor beside Staff tools.
+    pub(crate) map_editor: bool,
     /// Keeps the struct open for per-page data borrowed from the frame.
     pub(crate) _frame: std::marker::PhantomData<&'a ()>,
 }
@@ -129,6 +132,7 @@ pub(crate) struct InGameMenu {
     /// frame drew them, for the keys and the pointer.
     controls: sjk_focus::Controls,
     staff: bool,
+    map_editor: bool,
     /// The SJK UI's docked SJK chat on the main page: what it keeps between frames, its
     /// copy of the chat, whether `cl_sjkChat` is on and whether the last frame docked it.
     chat: chat_dock::Dock,
@@ -178,6 +182,7 @@ impl InGameMenu {
             focus: sjk_focus::Focus::List,
             controls: sjk_focus::Controls::none(),
             staff: false,
+            map_editor: false,
             chat: chat_dock::Dock::default(),
             chat_cache: chat_dock::DockCache::default(),
             chat_on: false,
@@ -222,7 +227,7 @@ impl InGameMenu {
 
     /// The icons of the SJK UI's bottom row, as the last frame showed them.
     pub(crate) fn sjk_icons(&self) -> &'static [sjk_focus::Icon] {
-        sjk_focus::Icon::shown(self.staff)
+        sjk_focus::Icon::shown(self.staff, self.map_editor)
     }
 
     /// The SJK UI's match card controls, as the last frame drew them.
@@ -399,6 +404,7 @@ impl InGameMenu {
         // The main page's row and card: what they offer this frame, and the keyboard
         // kept where it can still be.
         self.staff = view.staff;
+        self.map_editor = view.map_editor;
         let main = view.page == Page::Main;
         self.controls = if main {
             sjk_focus::Controls::for_match(sjk_focus::Match {
@@ -412,7 +418,7 @@ impl InGameMenu {
         } else {
             sjk_focus::Controls::none()
         };
-        let icons = sjk_focus::Icon::shown(self.staff);
+        let icons = sjk_focus::Icon::shown(self.staff, self.map_editor);
         // The SJK chat docks on the main page while it is on.
         let chat = main && self.chat_on;
         self.chat_shown = chat;
@@ -687,6 +693,7 @@ impl InGameMenu {
                 blue_players: shot.blue_players,
                 vote_active: shot.vote_active,
                 staff: shot.staff,
+                map_editor: shot.staff,
                 siege: shot.siege,
                 ..view
             },
@@ -884,6 +891,7 @@ mod sjk_tests {
             blue_players: 3,
             vote_active: false,
             staff: false,
+            map_editor: false,
             _frame: std::marker::PhantomData,
         }
     }
@@ -1120,6 +1128,7 @@ mod sjk_tests {
         let mut main = view(Page::Main, 0, false, 0);
         menu.focus = sjk_focus::Focus::Row(sjk_focus::Icon::Staff);
         main.staff = true;
+        main.map_editor = true;
         menu.build_sjk(main, [1_920.0, 1_080.0]);
         assert_eq!(menu.focus, sjk_focus::Focus::Row(sjk_focus::Icon::Staff));
         assert_eq!(menu.sjk_icons().len(), 7, "Map editor and Staff tools");

@@ -2673,6 +2673,7 @@ impl GpuState {
                 blue_players: team_sizes[1],
                 vote_active: self.vote_active(),
                 staff: profile_card::with(|summary| summary.staff),
+                map_editor: player_identity::has_right(sjk_identity::Right::WorldEdit),
                 _frame: std::marker::PhantomData,
             };
             if view.page == GameMenuPage::GhostEdit {
