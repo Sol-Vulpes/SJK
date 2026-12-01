@@ -1,3 +1,16 @@
+## "The newest SJK kills my CPU" (hub #354, 01/12/2026): not reproduced
+
+Branch `personal/cpu-1130`. A player on T2_Rancor (JoF) went back to 2026.1128.1 because
+2026.1130.x pinned his processor. `live_map_cost` now prints the process CPU time over
+its frames (cores busy, `sjk_gpu_memory::process_cpu_seconds`). T2_Rancor, Vanilla Plus,
+an empty local game, 600 frames: 1128.1 0.94 cores busy (2.84 ms of CPU a frame, host
+work 1.02 ms), `main` 0.70 (1.98 ms, 0.84 ms), so `main` is the lighter one there.
+T2_Rancor has no light styles. Texture compression, on by itself since 2026.1130.1 on
+cards under 6.5 GiB, costs about 0.4 s more texture preparation per map load on four
+workers (646 against 211 ms, 336 arrays encoded), nothing in play. Not covered: other
+players (each joining model's textures are encoded too), a weaker processor. No fix is
+made; the player was asked whether `r_textureCompression 0` calms it.
+
 ## Opening many holocrons: a livelier batch (29/11/2026)
 
 Branch `personal/holocron-batch-anim`, based on `main` `380cdd846` (Sol: "make the
