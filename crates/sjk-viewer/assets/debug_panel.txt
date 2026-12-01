@@ -5002,6 +5002,18 @@ test: Swing hard: more lightning and black cinders climbing away; clash: a burst
 test: Collection > Shaders > its parts: each of the five switches off on its own.
 note: Needs the hub branch doom-blade deployed (pack, sounds, catalogue); sounds unheard.
 
+[sith-secret-blade]
+area: Rendering & effects
+title: Rule of Two, a Secret blade: bled crimson, Sith runes, glyph rings, watching eyes
+change: Blade 302: unstable crimson blade, crackling edges, a black fracture, runes burning up it.
+change: Two rings of Sith glyphs turn round it; black shroud; yellow Sith eyes open in the smoke.
+change: Crimson lightning, more on swings; every 22 s the runes blaze and a ring of force bursts.
+test: Staff grant saber_rule_of_two to yourself (or debug_collectibles 1); wear it.
+test: Watch 30 s: eyes open one pair at a time; at the surge both open, runes go white.
+test: Swing hard: embers and more lightning; clash: a storm of bolts. Trail black and crimson.
+test: Collection > Shaders > its parts: each of the six switches off on its own.
+note: Needs the hub side (catalogue, pack file, sounds) before others see it; no sounds yet.
+
 [lazy-blade-skins]
 area: Rendering & effects
 title: Blade skins and signature shaders load only when a blade draws them
