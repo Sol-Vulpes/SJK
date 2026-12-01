@@ -378,6 +378,9 @@ Blades 170 to 299, Creyon's Star Wars round (PR #370, merged 06/11/2026), are th
 | 299 | `saber_sernpidal_dust` | Sernpidal Dust blade | Common | Creyon | Beta holocrons |
 | 300 | `saber_malachor_rose` | Malachor Rose blade | Mythical | Creyon | Beta holocrons |
 | 301 | `saber_doom` | DOOM blade | Secret | Sol | no |
+| 302 | `saber_sun_sol` | Sol's Sun blade | Secret | Sol | no |
+| 303 | `saber_moon_creyon` | Creyon's Moon blade | Secret | Creyon | no |
+| 304 | `saber_varykino_blossom_kushina` | Kushina's Varykino Blossom blade | Secret | Sol | no |
 
 A client ignores an id it does not know. Both catalogues' tests pin this exact list
 (ids, names, order), so a change to one fails until the other follows.
@@ -534,8 +537,9 @@ the hub's, described in its `scripts/blade_skin_sounds.py` and `saber_skin_sound
   climbing through the notes over a soft harp (Karplus-Strong plucks) as the pad swells in;
   off, the glimmer falling back down as the pad fades, ringing out to silence; swings, only a
   light breath of air and the calm glimmer after it, no low hum (they sounded heavy)) ship in the hub's
-  pack; without them the stock saber is heard. Creyon's card (SJK Alpha 002) brings it while
-  held, as Sol's brings the Sun (`unlockables::CARD_BLADES`).
+  pack; without them the stock saber is heard. Creyon's card (SJK Alpha 002) brought it while
+  held, as Sol's brought the Sun, until 01/12/2026: now any copy crafts it for less and a
+  Solar copy brings Creyon's Moon blade ([Signature blades](#signature-blades)).
 - **Storm**: a white-blue core in a violet-to-electric-blue corona that crackles; a few
   thin, jagged white-blue lightning arcs at a time, struck again and again at random
   places, leaving the blade, bulging out to one side and coming back further along,
@@ -1939,7 +1943,35 @@ Built 26/10/2026 (Sol: a special trail for the Sun blade, the plasma by default,
 card unlocks all the other customizations", and likely the same for other blades later).
 An extra is a part of a signature skin that is off until its wearer switches it on, and
 that only a holder of a given card in a given finish may switch on
-([blade_extras.rs](../crates/sjk-viewer/src/blade_extras.rs)).
+([blade_extras.rs](../crates/sjk-viewer/src/blade_extras.rs)). Since 01/12/2026 a skin's
+extras belong to its signature blade alone ([Signature blades](#signature-blades)): the
+table's skins are drawn without them, and Sol's Sun blade, Creyon's Moon blade and Kushina's
+Varykino Blossom blade, which the same Solar copies bring, have them.
+
+#### Signature blades
+
+Built 01/12/2026 (Sol: "my Solar version of the saber should be a secret version tier, Sol's
+sun blade and Creyon's moon blade, with the bonus effects"). A character's card may have a
+signature blade: the Secret version of that character's blade, its look and sounds the base
+blade's, with the extras below, which a key holds while it holds a revealed **Solar** copy of
+the card and loses with its last one. Being Secret, only its holders see it listed. No
+holocron, crystal, shop, trade or craft gives one. Any copy of the card, whatever its finish,
+crafts the base blade for less in the Forge, as a blade card does (`economy::blade_cards`);
+the card no longer brings the base blade, and whoever held one on 01/12/2026 kept that blade.
+
+| Signature blade (number) | Id | Card (Solar) | Base blade |
+| --- | --- | --- | --- |
+| Sol's Sun blade (302) | `saber_sun_sol` | SJK Alpha 000 (Sol) | Sun |
+| Creyon's Moon blade (303) | `saber_moon_creyon` | SJK Alpha 002 (Creyon) | Moon |
+| Kushina's Varykino Blossom blade (304) | `saber_varykino_blossom_kushina` | SJK Alpha 014 (Kushina) | Varykino Blossom |
+
+The client keeps the table in `unlockables::SIGNATURE_BLADES` and the hub in
+`cards::SIGNATURES`; a new one goes in both, with its skin file in the hub's pack (the base
+blade's, copied) and an entry in the catalogue. A signature blade is drawn with its base
+blade's shader (`blade_signatures::of` follows `unlockables::signature_base`), and its extras
+are read from that shader's `@extras` header but put on the signature blade
+(`blade_extras::table`); without a pack file the client draws it from the shader's built-in
+file, as it does its base.
 
 | Skin | Every wearer | Extras (id: what it does) | Unlocked by |
 | --- | --- | --- | --- |
@@ -2440,8 +2472,9 @@ no medal brings it), and the droppable kybers' "How to get it" reads "Found in h
 Every Blade Lab blade drops too since 20/10/2026 (Sol: no loot is handed out by the team
 instead of found). The same day Sol's card, SJK Alpha 000, began to bring the Sun blade
 for as long as the player holds a copy ([cards.md](cards.md#faces-and-the-first-set),
-`grants`, `unlockables::CARD_BLADES`): for a few hours it was the only way, then Sol made
-it a second way besides holocrons. So 293 of the 299 kybers drop (the Varykino Blossom, 166, since 21/10/2026; Creyon's anime round from 170, since 29/10/2026), all but Glitch, Hologram
+`grants`, then `unlockables::CARD_BLADES`): for a few hours it was the only way, then Sol made
+it a second way besides holocrons. On 01/12/2026 the card stopped bringing it (it crafts it
+for less, and its Solar copy brings Sol's Sun blade, [Signature blades](#signature-blades)). So 293 of the 299 kybers drop (the Varykino Blossom, 166, since 21/10/2026; Creyon's anime round from 170, since 29/10/2026), all but Glitch, Hologram
 and Runic (their medals), the Thousand Cranes, the Hearth and DOOM (Secret, given by hand,
 25/10/2026 and 13/11/2026) and the Mystery blade (169, only from mystery boxes); the test pins `droppable` exactly when no medal brings it and it is not Secret.
 

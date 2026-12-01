@@ -547,7 +547,11 @@ fn skins_load_from_the_packs_files_with_their_images_and_sounds() {
             .copied()
             .eq(crate::blade_signatures::SIGNATURES
                 .iter()
-                .map(|signature| signature.id))
+                .flat_map(|signature| {
+                    // Each followed by its signature blade (01/12/2026), drawn from the same file.
+                    std::iter::once(signature.id)
+                        .chain(crate::unlockables::signature_of_base(signature.id))
+                }))
     );
     let skin = skins.get("saber_tidal").unwrap();
     assert_eq!(skin.glow.dimensions(), (32, 32));
@@ -556,7 +560,11 @@ fn skins_load_from_the_packs_files_with_their_images_and_sounds() {
     assert_eq!(skins.color_of("saber_tidal").map(|c| c.index), Some(0));
     assert_eq!(skins.color_of("saber_starfall"), None);
     let sets = skins.sound_sets();
-    assert_eq!(sets.len(), 1 + crate::blade_signatures::SIGNATURES.len());
+    // One per loaded skin: the signature blades (01/12/2026) have their own too.
+    assert_eq!(
+        sets.len(),
+        1 + crate::blade_signatures::SIGNATURES.len() + crate::unlockables::SIGNATURE_BLADES.len()
+    );
     assert_eq!(sets[0].hum, "sound/test/blade/hum.wav");
     assert_eq!(sets[0].swings[1], "sound/test/blade/s2.wav");
     assert_eq!(skins.swing(0, 4), Some("sound/test/blade/s2.wav"));
@@ -1191,10 +1199,15 @@ fn the_sun_trails_plasma_and_its_extras_change_it_only_when_switched_on() {
     assert_eq!(plain.trail_kind, TrailKind::Plasma, "every wearer's");
     assert!(!plain.wake && plain.petals.is_none());
     assert_eq!(vertex_style(0, BladeColor::Skin(plain)), 5);
+    // The extras are Sol's Sun blade's since 01/12/2026: the base Sun draws none of them.
+    let base = skins
+        .color_with("saber_sun", option_bit("flare_trail"))
+        .unwrap();
+    assert_eq!(base.trail_kind, TrailKind::Plasma);
     let with = |ids: &[&str]| {
         skins
             .color_with(
-                "saber_sun",
+                "saber_sun_sol",
                 ids.iter().fold(0, |bits, id| bits | option_bit(id)),
             )
             .unwrap()

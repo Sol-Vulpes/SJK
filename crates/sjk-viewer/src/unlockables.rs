@@ -108,28 +108,56 @@ pub(crate) fn name_colour(id: &str) -> Option<sjk_ui::Color> {
 pub(crate) const FROM_MYSTERY_BOXES: &str =
     "Found only in mystery boxes: never in holocrons, the shop or a trade.";
 
-/// The blades a card brings, `(blade id, card id)`: a key holding a copy of the card holds
-/// the blade with it, and loses that copy of it with its last one, as a medal's blade goes with
-/// the medal ([`crate::medals::Medal::blade`]). Unlike a medal's, a card's blade may also
-/// drop: the card is a second way to get it. The hub decides it from the card file's
-/// `grants` (`docs/cards.md`, "Faces and the first set") and says so in the unlock's `card`;
-/// this mirrors those files so the catalogue names the card without the packs. A new card
-/// that brings a blade adds an entry here and to its file.
-pub(crate) const CARD_BLADES: [(&str, &str); 2] = [
-    // Sol's decision, 20/10/2026: the Sun is Sol's own blade, so Sol's card (SJK Alpha 000)
-    // brings it as well as holocrons.
-    ("saber_sun", "sjk_alpha_000"),
-    // Creyon's wish, 26/10/2026: the Moon is Creyon's own blade, the Sun's sister, so his
-    // card (SJK Alpha 002, "Creyon, the Saber Smith") brings it as Sol's brings the Sun.
-    ("saber_moon", "sjk_alpha_002"),
+/// The signature blades (Sol's decision, 01/12/2026; `docs/unlockables.md`, "Signature
+/// blades"), `(signature blade, card, base blade)`: the Secret version of a character's
+/// blade, with the base blade's look and its extras ([`crate::blade_extras`]), which a key
+/// holds while it holds a revealed Solar copy of the card, and loses with its last one. Any
+/// copy of the card crafts the base blade for less in the Forge, as a blade card does
+/// ([`crate::economy::blade_cards`]). Before, the card brought the base blade itself (Sol's
+/// the Sun from 20/10/2026, Creyon's the Moon from 26/10/2026) and a Solar copy unlocked the
+/// base blade's extras. The hub's table is `cards::SIGNATURES` and says so in the unlock's
+/// `card`; a new signature adds an entry here and there.
+pub(crate) const SIGNATURE_BLADES: [(&str, &str, &str); 3] = [
+    ("saber_sun_sol", "sjk_alpha_000", "saber_sun"),
+    ("saber_moon_creyon", "sjk_alpha_002", "saber_moon"),
+    (
+        "saber_varykino_blossom_kushina",
+        "sjk_alpha_014",
+        "saber_varykino_blossom",
+    ),
 ];
 
-/// The card that brings blade `id` ([`CARD_BLADES`]), if one does.
+/// The card whose Solar copy brings blade `id` ([`SIGNATURE_BLADES`]), if one does.
 pub(crate) fn card_bringing(id: &str) -> Option<&'static str> {
-    CARD_BLADES
+    SIGNATURE_BLADES
         .iter()
-        .find(|(blade, _)| *blade == id)
-        .map(|(_, card)| *card)
+        .find(|(blade, _, _)| *blade == id)
+        .map(|(_, card, _)| *card)
+}
+
+/// The base blade signature blade `id` is the Secret version of, `id` itself for any other
+/// skin: the shader it is drawn with ([`crate::blade_signatures::of`]).
+pub(crate) fn signature_base(id: &str) -> &str {
+    SIGNATURE_BLADES
+        .iter()
+        .find(|(blade, _, _)| *blade == id)
+        .map_or(id, |(_, _, base)| *base)
+}
+
+/// The signature blade of skin `base` (its Secret version), if it has one.
+pub(crate) fn signature_of_base(base: &str) -> Option<&'static str> {
+    SIGNATURE_BLADES
+        .iter()
+        .find(|(_, _, of)| *of == base)
+        .map(|(blade, _, _)| *blade)
+}
+
+/// The base blade card `card` crafts for less, if it is a signature card.
+pub(crate) fn signature_card_base(card: &str) -> Option<&'static str> {
+    SIGNATURE_BLADES
+        .iter()
+        .find(|(_, of, _)| *of == card)
+        .map(|(_, _, base)| *base)
 }
 
 /// One unlockable of the catalogue.
@@ -151,8 +179,8 @@ pub(crate) struct Unlockable {
     pub(crate) chroma: bool,
     /// Whether a holocron may drop it (the hub's `droppable`, `docs/unlockables.md`,
     /// "Holocron shader drops"): since 17/10/2026 every shader but those a medal brings
-    /// ([`crate::medals::Medal::blade`]) and the Secret ones, given by hand; a card's blade
-    /// drops too ([`CARD_BLADES`]).
+    /// ([`crate::medals::Medal::blade`]) and the Secret ones, given by hand or by a Solar
+    /// card ([`SIGNATURE_BLADES`]).
     pub(crate) droppable: bool,
     /// The edition it belongs to ([`crate::editions`]): the stamp of when it came.
     pub(crate) edition: &'static str,
@@ -200,7 +228,7 @@ pub(crate) fn blade_skin_named(word: &str) -> Option<&'static Unlockable> {
 }
 
 /// Every unlockable, in the hub's catalogue order (the order profiles list them in).
-pub(crate) static ALL: [Unlockable; 301] = [
+pub(crate) static ALL: [Unlockable; 304] = [
     Unlockable {
         id: "saber_sun",
         number: 1,
@@ -212,7 +240,7 @@ pub(crate) static ALL: [Unlockable; 301] = [
         edition: crate::editions::ALPHA,
         smith: SOL,
         description: "A star in the hand: a white-gold core breathing under an orange corona, sunspots drifting along it, prominences, coronal rain and a solar wind, and the strongest light of any blade. It lights as a sunrise, goes out as a sunset, and a clash is an eclipse's diamond ring.",
-        how_to_get: "Found in holocrons, and comes with Sol's card (SJK Alpha 000) for as long as you hold it.",
+        how_to_get: "Found in holocrons, and crafted for less with Sol's card (SJK Alpha 000).",
     },
     Unlockable {
         id: "saber_storm",
@@ -3704,7 +3732,7 @@ pub(crate) static ALL: [Unlockable; 301] = [
         edition: crate::editions::BETA,
         smith: CREYON,
         description: "The Sun's night sister and Creyon's own blade: a blade of pure moonlight, and the moon herself hanging beside it. A slow tide of silver rises along it and falling stars pass. Then night comes up the blade as a deep blue sky, her face wanes to a crescent, its light turns to a whole sky of stars, and in time the light returns.",
-        how_to_get: "Found in Beta holocrons, and comes with Creyon's card (SJK Alpha 002) for as long as you hold it.",
+        how_to_get: "Found in Beta holocrons, and crafted for less with Creyon's card (SJK Alpha 002).",
     },
     Unlockable {
         id: "saber_kathol_rift",
@@ -4123,6 +4151,48 @@ pub(crate) static ALL: [Unlockable; 301] = [
         smith: SOL,
         description: "DOOM: a blood-red blade with a black heart that beats, red fire in its cracks. Black smoke rolls up it in a red glow, red lightning crackles off it and thunder leaps far from it, red-eyed skulls rise round it into the smoke, and its swings shed burning black cinders.",
         how_to_get: PERSONAL_THANKS,
+    },
+    // 01/12/2026: the signature blades (Sol's decision, [`SIGNATURE_BLADES`]), Secret
+    // versions of the Sun, the Moon and the Varykino Blossom that a Solar copy of their
+    // character's card brings, with their extras.
+    Unlockable {
+        id: "saber_sun_sol",
+        number: 302,
+        name: "Sol's Sun blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SOL,
+        description: "Sol's own Sun: the Sun blade as Sol wields it, with its other swing trails to switch on, the flare trail, the swing embers and the heat wake.",
+        how_to_get: "Comes with a Solar copy of Sol's card (SJK Alpha 000), for as long as you hold it. Never found, sold or traded.",
+    },
+    Unlockable {
+        id: "saber_moon_creyon",
+        number: 303,
+        name: "Creyon's Moon blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: CREYON,
+        description: "Creyon's own Moon: the Moon blade as the Saber Smith wields it, with the extras only it may switch on.",
+        how_to_get: "Comes with a Solar copy of Creyon's card (SJK Alpha 002), for as long as you hold it. Never found, sold or traded.",
+    },
+    Unlockable {
+        id: "saber_varykino_blossom_kushina",
+        number: 304,
+        name: "Kushina's Varykino Blossom blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SOL,
+        description: "Kushina's own Varykino Blossom: the blade of her idea, with the extras only it may switch on.",
+        how_to_get: "Comes with a Solar copy of Kushina's card (SJK Alpha 014), for as long as you hold it. Never found, sold or traded.",
     },
 ];
 
@@ -4668,6 +4738,7 @@ mod tests {
                 "saber_ansion_plains",
                 "saber_sernpidal_dust",
                 "saber_malachor_rose",
+                "saber_moon_creyon",
             ]
         );
         assert!(blade_skins().all(|skin| [SOL, CREYON].contains(&skin.smith)));
@@ -5009,7 +5080,14 @@ mod tests {
         // Sol's thank-you gifts (25/10/2026).
         assert_eq!(
             of(Rarity::Secret),
-            ["saber_thousand_cranes", "saber_hearth", "saber_doom"]
+            [
+                "saber_thousand_cranes",
+                "saber_hearth",
+                "saber_doom",
+                "saber_sun_sol",
+                "saber_moon_creyon",
+                "saber_varykino_blossom_kushina",
+            ]
         );
         let order = blade_skins_by_tier();
         assert_eq!(order.len(), blade_skins().count());
@@ -5090,7 +5168,13 @@ mod tests {
             // The mystery boxes' own blade (29/10/2026) comes from boxes alone.
             let boxed = skin.id == sjk_identity::mystery_box::BLADE_ID;
             assert!(!(medal && card), "{}: brought twice", skin.id);
-            assert!(!(unique && (medal || card)), "{}: given by hand", skin.id);
+            assert!(!(unique && medal), "{}: given by hand", skin.id);
+            // A Solar card's signature blade (01/12/2026) is Secret too.
+            assert!(
+                !card || unique,
+                "{}: a card's blade is a signature",
+                skin.id
+            );
             assert_eq!(
                 skin.droppable,
                 !medal && !unique && !boxed,
@@ -5098,7 +5182,19 @@ mod tests {
                 skin.id
             );
             assert_eq!(skin.hidden_unless_held(), unique, "{}", skin.id);
-            if unique {
+            if unique && card {
+                assert!(
+                    skin.how_to_get.starts_with("Comes with a Solar copy of"),
+                    "{}",
+                    skin.id
+                );
+                assert!(
+                    skin.how_to_get.ends_with("Never found, sold or traded."),
+                    "{}",
+                    skin.id
+                );
+                assert!(!crate::economy::in_trade(skin), "{}: never traded", skin.id);
+            } else if unique {
                 assert_eq!(skin.how_to_get, PERSONAL_THANKS, "{}", skin.id);
                 assert!(!crate::economy::in_trade(skin), "{}: never traded", skin.id);
             }
@@ -5125,14 +5221,31 @@ mod tests {
     }
 
     #[test]
-    fn every_card_blade_is_a_blade_skin() {
-        for (blade, card) in CARD_BLADES {
-            assert!(blade_skin(blade).is_some(), "{blade}");
+    fn every_signature_blade_is_a_secret_version_of_a_blade_skin() {
+        for (blade, card, base) in SIGNATURE_BLADES {
+            assert_eq!(
+                blade_skin(blade).map(|skin| skin.tier),
+                Some(Rarity::Secret)
+            );
+            assert!(
+                blade_skin(base).is_some_and(|skin| skin.droppable),
+                "{base}"
+            );
+            assert!(crate::blade_signatures::of(base).is_some(), "{base}");
             assert!(!card.is_empty());
+            assert_eq!(signature_base(blade), base);
+            assert_eq!(signature_of_base(base), Some(blade));
+            assert_eq!(signature_card_base(card), Some(base));
         }
-        assert_eq!(card_bringing("saber_sun"), Some("sjk_alpha_000"));
-        assert_eq!(card_bringing("saber_moon"), Some("sjk_alpha_002"));
+        assert_eq!(card_bringing("saber_sun_sol"), Some("sjk_alpha_000"));
+        assert_eq!(card_bringing("saber_moon_creyon"), Some("sjk_alpha_002"));
+        assert_eq!(
+            card_bringing("saber_sun"),
+            None,
+            "the base comes with no card now"
+        );
         assert_eq!(card_bringing("saber_glitch"), None);
+        assert_eq!(signature_base("saber_glitch"), "saber_glitch");
     }
 
     #[test]
@@ -5705,6 +5818,12 @@ mod tests {
                 ("saber_sernpidal_dust", "Sernpidal Dust blade"),
                 ("saber_malachor_rose", "Malachor Rose blade"),
                 ("saber_doom", "DOOM blade"),
+                ("saber_sun_sol", "Sol's Sun blade"),
+                ("saber_moon_creyon", "Creyon's Moon blade"),
+                (
+                    "saber_varykino_blossom_kushina",
+                    "Kushina's Varykino Blossom blade",
+                ),
             ]
         );
         assert!(ALL.iter().all(Unlockable::is_blade_skin));

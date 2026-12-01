@@ -524,8 +524,14 @@ client reads `grants` into the face (`Face::grants`, [faces.rs](../crates/sjk-vi
 the card's hover card and its close-up on the Cards tab add "Brings the Sun blade while
 you hold it.", for an unlockable the client knows. The catalogue keeps the same pairs in
 `unlockables::CARD_BLADES` ([unlockables.rs](../crates/sjk-viewer/src/unlockables.rs)),
-so it names a blade's card without the packs; a new card that
-brings a blade adds an entry there and to its file. The Kybers tab's owned line then
+so it named a blade's card without the packs. **Since 01/12/2026** (Sol's decision) Sol's
+and Creyon's cards no longer bring the Sun and the Moon: any copy crafts its blade for less
+in the Forge, as a blade card does, and a Solar copy brings that character's signature blade
+(Sol's Sun blade, Creyon's Moon blade, Kushina's Varykino Blossom blade for SJK Alpha 014),
+a Secret blade with the extras ([unlockables.md](unlockables.md#signature-blades)). The
+table is `unlockables::SIGNATURE_BLADES` now; the hover card of such a card says "A Solar
+copy brings Sol's Sun blade while you hold it; any copy crafts the Sun blade for less.",
+whatever its `grants`. The Kybers tab's owned line then
 reads "Yours since dd/mm/yyyy, with your Sol card" (the face's name, or the card's id
 without one), and its source facts "Holocron drop" and "Sol card".
 
@@ -533,7 +539,8 @@ A copy in a given finish may also unlock a blade's extras (26/10/2026, Sol: "the
 unlocks all the other customizations"): a Solar copy of SJK Alpha 000 unlocks the Sun
 blade's Flare trail, Swing embers and Heat wake ([unlockables.md](unlockables.md#extras)).
 The client reads the pair from the blade's signature (`@extras`) and the hub from its own
-table (`cards::EXTRAS_GATES`); a new pair goes in both.
+table (`cards::EXTRAS_GATES`, `cards::SIGNATURES` since 01/12/2026, when the extras moved
+to the signature blades); a new pair goes in both.
 
 ### SJK Blades
 
