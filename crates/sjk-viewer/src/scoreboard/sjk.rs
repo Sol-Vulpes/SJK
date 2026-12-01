@@ -1139,9 +1139,15 @@ impl Painter<'_> {
         rows.iter()
             .filter(|row| member(row))
             .map(|row| {
-                let name = (self.width(TextFamily::Body, &shown_name(row), size, FontWeight::Regular)
-                    + jof_room(&row.name, size))
-                .min(COMPACT_NAME_MOST);
+                let name = (self.width(
+                    TextFamily::Body,
+                    &shown_name(row),
+                    size,
+                    FontWeight::Regular,
+                ) + jof_room(&row.name, size)
+                    // A pixel to spare, so rounding never costs a letter or a bar.
+                    + 1.0)
+                    .min(COMPACT_NAME_MOST);
                 let marks = row.identity.map_or(0.0, |tag| {
                     let bars = super::identity_mark::ribbon_count(tag.medals, side, f32::MAX);
                     super::identity_mark::marks_width(side, bars) + 10.0
@@ -1149,8 +1155,6 @@ impl Painter<'_> {
                 name + marks + if self.is_ready(row) { 60.0 } else { 0.0 }
             })
             .fold(0.0, f32::max)
-            // A pixel to spare, so rounding never costs a bar.
-            + 1.0
     }
 
     /// The least row height where a board of at most 32 players has `floor`: thinner
@@ -2146,7 +2150,9 @@ impl Painter<'_> {
         let ribbons = row.identity.map_or(0, |tag| {
             let left = room - ready_width - full_name - 10.0;
             let past = if self.header.compact {
-                room - ready_width - COMPACT_NAME_MOST - 10.0
+                // A pixel to spare against rounding; the name is cut at what
+                // the bars leave, so they never meet.
+                room - ready_width - COMPACT_NAME_MOST - 10.0 + 1.0
             } else {
                 0.0
             };
@@ -3311,8 +3317,12 @@ mod tests {
             let shown = text_rect(&ui, name).expect("the name");
             let (count, end) = bars_on(&ui, shown.y + shown.height * 0.5);
             assert_eq!(count, every.len(), "{name}");
-            // The bars end short of the first score's digits.
-            assert!(end <= score.x, "{name}: {end} {}", score.x);
+            // The bars end short of the first score's digits (right-aligned in
+            // their box, as the long name's test above measures them).
+            assert!(
+                end + 40.0 <= score.x + score.width,
+                "{name}: {end} {score:?}"
+            );
             let other = text_rect(&ui, &rows[2].name).expect("the other name");
             assert_eq!(bars_on(&ui, other.y + other.height * 0.5).0, 4, "{name}");
         }
