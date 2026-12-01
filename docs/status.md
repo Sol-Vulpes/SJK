@@ -9,7 +9,11 @@ and spread on the floor in a crouch:
   from its inner bone (the layer's fixed bone) than at rest plus `within`, any way; the
   speed away is stopped. The columns hold together, so the sheet between them cannot
   stretch. It holds at once, after the other pushes, even on a limited chain (which eases
-  pushes in at `PUSH_RATE`, about a tenth of a second, just when the hair moves fast). A layer is one plane and one bone per joint, so this is one segment distance
+  pushes in at `PUSH_RATE`, about a tenth of a second, just when the hair moves fast).
+  It needs no plane either: a joint beyond the inner bone's ends (a lock's tip below a
+  shorter one) or in the corner of a bend takes none, and on a measured ten-column curtain
+  13 of 78 joints were such, left free; they are held by their distance to the nearest
+  inner bone (or its end). A layer is one plane and one bone per joint, so this is one segment distance
   per layered joint a frame.
 - `dynamic ... skip <bone>...`: the chain ignores the body capsules on those driver bones
   (trunk, legs, arms, `cranium`); each capsule carries its part's bit (`part_bit`). A
@@ -18,7 +22,8 @@ and spread on the floor in a crouch:
 - `dynamic ... noground`: the body still pushes the chain, the ground does not lay it out.
 
 Tests: a layered chain stays within reach of its neighbour stepping away from the first
-frame, limited or not (and does not without the word, its bone keeping its length); a skipped part lets the chain through and
+frame, limited or not (and does not without the word, its bone keeping its length), and so
+does a tip hanging below its neighbour's end; a skipped part lets the chain through and
 another part's bit does not; a `noground` strand hangs through the floor; the manifest
 reads the words and rejects an unknown part, a bare `skip` and a bad `within`. Older
 clients reject a manifest using them. Tried in a game on a rig with a ten-column curtain

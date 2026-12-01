@@ -568,15 +568,24 @@ struct StrandBones {
 struct Layer {
     /// The bone's parent joint: the plane goes through it, and turns with it.
     from: usize,
-    /// The plane's normal, towards the joint's side, in `from`'s frame at rest.
+    /// The bone's own joint: the joint keeps within [`Self::most`] of the bone.
+    to: usize,
+    /// The plane it stays outside, when it lies beside the bone at rest (not beyond its
+    /// ends, as a lock's tip below a shorter one, or in the corner where two bones meet).
+    plane: Option<Plane>,
+    /// How far from the bone it may go, any way (`within` on its `layer` line: as far as it
+    /// lies at rest and that much more), so chains side by side cannot spread apart. It
+    /// needs no plane: beyond the bone's ends it is the distance to the nearer end.
+    most: Option<f32>,
+}
+
+/// The plane of a [`Layer`].
+#[derive(Clone, Copy, Debug)]
+struct Plane {
+    /// Its normal, towards the joint's side, in the bone's parent joint's frame at rest.
     outward: Vec3A,
     /// How far out it stays: its chain's clearance, or as far as it lies at rest if less.
     gap: f32,
-    /// The bone's own joint: the joint keeps within [`Self::most`] of the bone.
-    to: usize,
-    /// How far from the bone it may go, any way (`within` on its `layer` line: as far as it
-    /// lies at rest and that much more), so chains side by side cannot spread apart.
-    most: Option<f32>,
 }
 
 impl Chains {
@@ -823,31 +832,40 @@ impl Chains {
         let start = joints[from].bind.translation;
         let along = joints[joint].bind.translation - start;
         let share = (point - start).dot(along) / along.length_squared();
-        if !(0.0..=1.0).contains(&share) {
-            return None;
-        }
-        // Across the sheet where it has a width; otherwise straight at the joint.
-        let across = columns
-            .first()
-            .zip(columns.last())
-            .filter(|(first, last)| first.len() > row && last.len() > row && columns.len() > 1)
-            .and_then(|(first, last)| {
-                let side = joints[last[row]].bind.translation - joints[first[row]].bind.translation;
-                along.cross(side).try_normalize()
+        let plane = (0.0..=1.0)
+            .contains(&share)
+            .then(|| {
+                // Across the sheet where it has a width; otherwise straight at the joint.
+                let across = columns
+                    .first()
+                    .zip(columns.last())
+                    .filter(|(first, last)| {
+                        first.len() > row && last.len() > row && columns.len() > 1
+                    })
+                    .and_then(|(first, last)| {
+                        let side = joints[last[row]].bind.translation
+                            - joints[first[row]].bind.translation;
+                        along.cross(side).try_normalize()
+                    })
+                    .or_else(|| (point - (start + along * share)).try_normalize())?;
+                let depth = (point - start).dot(across);
+                let (outward, depth) = if depth >= 0.0 {
+                    (across, depth)
+                } else {
+                    (-across, -depth)
+                };
+                (depth >= MIN_BONE).then(|| Plane {
+                    outward: joints[from].inverse_bind.matrix3 * outward,
+                    gap: self.settings[slot].clearance.min(depth),
+                })
             })
-            .or_else(|| (point - (start + along * share)).try_normalize())?;
-        let depth = (point - start).dot(across);
-        let (outward, depth) = if depth >= 0.0 {
-            (across, depth)
-        } else {
-            (-across, -depth)
-        };
-        (depth >= MIN_BONE).then(|| Layer {
+            .flatten();
+        let most = within.map(|within| rest + within);
+        (plane.is_some() || most.is_some()).then_some(Layer {
             from,
-            outward: joints[from].inverse_bind.matrix3 * outward,
-            gap: self.settings[slot].clearance.min(depth),
             to: joint,
-            most: within.map(|within| rest + within),
+            plane,
+            most,
         })
     }
 
@@ -955,9 +973,10 @@ impl Chains {
             .zip(&self.layers)
             .filter_map(|(joint, layer)| {
                 let layer = (*layer)?;
-                let outward = (pose[layer.from].matrix3 * layer.outward).normalize_or_zero();
+                let plane = layer.plane?;
+                let outward = (pose[layer.from].matrix3 * plane.outward).normalize_or_zero();
                 let offset = pose[*joint].translation - pose[layer.from].translation;
-                Some(offset.dot(outward) - layer.gap)
+                Some(offset.dot(outward) - plane.gap)
             })
             .collect()
     }
@@ -1262,11 +1281,13 @@ pub(super) fn simulate(
                 point = at_length(point);
             }
         }
-        if let Some(layer) = chains.layers[slot] {
-            let outward = (pose[layer.from].matrix3 * layer.outward).normalize_or_zero();
+        if let Some(layer) = chains.layers[slot]
+            && let Some(plane) = layer.plane
+        {
+            let outward = (pose[layer.from].matrix3 * plane.outward).normalize_or_zero();
             let depth = (point - pose[layer.from].translation).dot(outward);
-            if depth < layer.gap {
-                point = at_length(point + outward * (layer.gap - depth));
+            if depth < plane.gap {
+                point = at_length(point + outward * (plane.gap - depth));
                 let velocity = &mut state.velocities[slot];
                 let into = velocity.dot(outward);
                 if into < 0.0 {
@@ -1980,6 +2001,50 @@ mod tests {
         }
         let length = (pose[4].translation - pose[3].translation).length();
         (first, away(&pose), length)
+    }
+
+    #[test]
+    fn a_tip_beyond_its_neighbours_end_is_still_held_within_reach() {
+        // The inner chain ends 10 units up; the outer one hangs 3 to its side down to 20,
+        // its tip below the inner one's end, where no plane is laid.
+        let inner = Vec3A::new(0.0, 0.0, 40.0);
+        let outer = Vec3A::new(0.0, 3.0, 40.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, Vec3A::ZERO),
+            joint(Some(0), Vec3A::ZERO, inner),
+            joint(Some(1), inner, Vec3A::new(0.0, 0.0, 30.0)),
+            joint(Some(0), Vec3A::ZERO, outer),
+            joint(Some(3), outer, Vec3A::new(0.0, 3.0, 20.0)),
+        ];
+        let still = Settings {
+            gravity: 0.0,
+            wag: 0.0,
+            collide: false,
+            ..Settings::default()
+        };
+        let reach = |within: Option<f32>| {
+            let mut chains = Chains::under(&joints, &[0, 1, 2, 3, 4], &[(3, still), (1, still)]);
+            chains.layer(&joints, &[(3, 1, within)]);
+            let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+            let mut state = State::default();
+            let mut pose = rest.clone();
+            simulate(&joints, &chains, &mut pose, &mut state, None);
+            let mut moved = rest;
+            moved[1].translation.y = -8.0;
+            moved[2].translation.y = -8.0;
+            for _ in 0..120 {
+                pose.clone_from(&moved);
+                simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+            }
+            let tip = pose[4].translation;
+            (tip - closest(pose[1].translation, pose[2].translation, tip)).length()
+        };
+        // At rest it lies sqrt(3^2 + 10^2) from the inner end: held 1 more than that.
+        let at_rest = (3.0f32 * 3.0 + 10.0 * 10.0).sqrt();
+        let held = reach(Some(1.0));
+        assert!(held < at_rest + 1.05, "{held}");
+        let free = reach(None);
+        assert!(free > at_rest + 3.0, "{free}");
     }
 
     #[test]

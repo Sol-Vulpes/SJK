@@ -262,8 +262,11 @@ bone) than it lies at rest and that many units more, any way, the speed taking i
 stopped. Columns of a curtain of hair, each layered over its neighbour, then keep their
 sheet together: a fast turn, a run or a push from the body cannot pull one away from the
 next and stretch the hair between them. 0 keeps each as far as at rest; with several
-lines on one outer joint the least `within` holds. A joint that takes no plane (beyond
-the inner chains' ends) takes no limit either. It holds at once, after the other pushes,
+lines on one outer joint the least `within` holds. It needs no plane: a joint that takes
+none, a lock's tip hanging below its shorter neighbour or a joint in the corner where two of
+its bones meet, is still held within its distance at rest from the nearest inner bone (beyond
+the bone's end, from that end). On a measured ten-column curtain 13 of its 78 joints took no
+plane and so had been pushed about freely. It holds at once, after the other pushes,
 even on a limited chain, which eases those in over a few frames (`PUSH_RATE`, 12 a
 second): a bound that lagged would let the sheet stretch on just the fast moves it is for.
 
