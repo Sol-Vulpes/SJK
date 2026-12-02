@@ -1,3 +1,26 @@
+## JoFTempleNight's FPS: lamp cache and sky portal culling (02/12/2026)
+
+Branch `personal/sky-portal-cull`, based on `main` `7304c3869`. Sol lost a lot of FPS on
+JoF's Temple Night at 4K. Measured live in his client (`r_logTimings`) and off screen with
+his settings (`live_map_cost`):
+
+- **The map is not badly built**: full vis (3,684 clusters, a tenth visible on average),
+  124k triangles. PVS and frustum culling already worked on it.
+- **SJK's lamps were the cost.** 33,990 area lamps from 339 glowing materials halve its
+  lamp cache to 512²; the whole main floor was then too coarse for it, and the steep-light
+  test poisoned flat walls in blocks: 53 % of light texels walked their lamp lists each
+  frame. The cache now takes surfaces up to 16 (was 4) times coarser and poisons a texel
+  past a second difference of 0.16 (was 0.04): 16 % direct, `light-pass` 4.32 → 1.43 ms,
+  GPU frame 7.57 → 4.89 ms at 4K, with no static pixel changed beyond run-to-run noise
+  there, on JoFTemple or on mp/ffa5 ([rendering.md](rendering.md#movers-in-lamp-shadows), end of the section).
+- **Sky and map portal views** now cull by their own frustum, and the sky portal draws
+  only the rectangle of the visible sky faces. Indoors the PVS still keeps sky faces behind
+  walls, so the lobby's sky view stayed 0.89 ms; it helps where the sky fills part of the
+  view.
+
+Verified: fmt, clippy (no new warnings), the viewer's lamp cache, sky and scissor tests,
+the timings and picture differences above. Not yet run in the client.
+
 ## The emblem in layers and the Esc menu on its dial (02/12/2026)
 
 Branch `personal/esc-dial`, based on `main` `36d3ebc7c` (Sol's approved design). The 3D
