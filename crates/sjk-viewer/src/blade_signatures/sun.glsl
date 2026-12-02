@@ -15,6 +15,7 @@
 // @star Glint
 // @haze Haze
 // @room 10
+// @solid 1
 // @moments own
 // @palette {"corona.rim_cool":[1.0,0.2,0.02],"corona.rim_hot":[1.0,0.42,0.05],"corona.inner":[1.0,0.72,0.24],"core.white":[1.0,0.97,0.86],"core.fringe_cool":[1.0,0.42,0.05],"core.fringe_hot":[1.0,0.72,0.24],"light.color":[1.5,0.85,0.3],"trail":[1.0,0.6,0.12]}
 // @trail plasma
@@ -22,6 +23,21 @@
 // @extra {"id":"flare_trail","name":"Flare trail","trail":"flare"}
 // @extra {"id":"swing_embers","name":"Swing embers","sheds":{"kind":"ember","per_unit":0.1,"life":0.9,"size":0.8,"fall":0.0,"rise":36.0,"drift":10.0,"fling":0.16}}
 // @extra {"id":"heat_wake","name":"Heat wake","wake":true}
+// @extra {"id":"solar_flare","name":"Solar flare","layer":1}
+// @extra {"id":"plasma_helix","name":"Plasma helix","layer":2}
+// @extra {"id":"worlds","name":"Orbiting worlds","layer":3}
+//
+// Sol's Sun blade's own layers (Sol, 02/12/2026: "more effect, look cooler"), each an extra drawn
+// only while its wearer has it on (`blade_extras.rs`), never on the Sun blade itself:
+// - Solar flare (layer 1): every 14 seconds the star erupts. A great prominence tears up off the
+//   blade and climbs far out of it, white hot along its spine, a blinding flash at its feet, a
+//   ring of light bursting out round the blade and a shower of sparks flung off the loop's top as
+//   it snaps; the whole blade flares white gold with it.
+// - Plasma helix (layer 2): two twisted ropes of plasma wound round the blade, light racing up
+//   them, white gold where they are hottest and cooling to orange at their edges.
+// - Orbiting worlds (layer 3): three small worlds wheeling round the star on tilted orbits, a red
+//   rock, a blue-green world and a banded gold giant, each lit on the side facing the blade and
+//   dark on the other.
 
 
 const vec3 SU_WHITE = vec3(1.0, 0.96, 0.84);
@@ -47,6 +63,16 @@ float su_spot(float y){
   float spot = max(smoothstep(0.7, 0.86, n), smoothstep(0.76, 0.9, n2)*0.8)*part(0.0);
   return spot*smoothstep(1.5, 4.0, y)*(1.0 - smoothstep(uLength - 3.0, uLength, y));
 }
+// the solar flare (layer 1): how far through the eruption it is (0 to 1), -1 between them
+float su_flareQ(){ return rxMoment(14.0, 0.0, 3.6); }
+// its eruption's number, which chooses where round the blade it tears out
+float su_flareK(){ return floor((uClock + uSeed*7.0)/14.0); }
+// how much the blade flares with it: at once as it erupts, dying away
+float su_flare_glow(){
+  float q = su_flareQ();
+  return q < 0.0 ? 0.0 : smoothstep(0.0, 0.04, q)*(1.0 - smoothstep(0.08, 0.6, q));
+}
+
 // where a clash lands on the blade
 float su_clash_y(){ return uLength*0.62; }
 
@@ -64,6 +90,8 @@ vec3 sig_glow(vec3 g, vec2 b, float r, float px){
   // the rising sun: a white-hot edge climbing the blade while it grows
   float rising = 1.0 - smoothstep(0.7, 1.0, uIgn);
   o += SU_WHITE*lvl(g)*1.6*exp(-pow((b.y - top)/2.2, 2.0))*rising;
+  // the solar flare: the whole star flares white gold as it erupts
+  o += SU_WHITE*lvl(g)*0.9*su_flare_glow()*part(1.0);
   return su_sky(o);
 }
 
@@ -161,6 +189,17 @@ vec3 sig_vol(vec3 ro, vec3 rd, float px){
     }
   }
 
+  // Sol's Sun blade's layers (off on the Sun blade itself)
+  if (uFx > 0.0 && part(1.0) > 0.5){
+    col += su_eruption(ro, rd, px)*uFx;
+  }
+  if (uFx > 0.0 && part(2.0) > 0.5){
+    float ph = uTime*0.06;
+    col += rxRibbon(ro, rd, 0.9, 1.3, 1.4, ph, y0, y1, 0.42, 3.0, mix(SU_WHITE, SU_GOLD, 0.3)*1.6, SU_ORANGE*1.2)*uFx;
+    col += rxRibbon(ro, rd, 0.9, 1.3, 1.4, ph + 0.5, y0, y1, 0.42, 7.0, mix(SU_WHITE, SU_GOLD, 0.3)*1.6, SU_ORANGE*1.2)*uFx;
+    // light racing up the ropes
+    col += gxHelix(ro, rd, px, 8.0, 1.1, 1.4, 0.22, 5.0, SU_WHITE*1.4, SU_GOLD)*uFx;
+  }
   // the clash: a total eclipse's diamond ring
   float moon = su_moon();
   if (moon > 0.001){
@@ -182,4 +221,105 @@ vec3 sig_vol(vec3 ro, vec3 rd, float px){
     col += fxFlare(ro, rd, at, px, 0.35, 11.0, 4.0, 0.3, SU_GOLD)*diamond*2.2;
   }
   return su_sky(col);
+}
+
+// the solar flare's eruption (layer 1): a great prominence tearing up off the blade, its flash,
+// its ring of light and the sparks flung off it as it snaps
+vec3 su_eruption(vec3 ro, vec3 rd, float px){
+  float q = su_flareQ();
+  if (q < 0.0) return vec3(0.0);
+  float k = su_flareK(), L = uLength;
+  float side = h11(k*3.7 + uSeed);
+  float y0 = L*(0.2 + 0.4*h11(k*5.3 + 1.0));
+  float span = 3.5 + 2.5*h11(k*2.9);
+  // it climbs fast and slows, held at its height, then snaps and fades from its top
+  float rise = 1.0 - pow(1.0 - smoothstep(0.0, 0.45, q), 3.0);
+  float H = 0.8 + 8.0*rise;
+  float life = smoothstep(0.0, 0.03, q)*(1.0 - smoothstep(0.6, 1.0, q));
+  float snap = smoothstep(0.5, 0.75, q);
+  float s;
+  vec3 col = vec3(0.0);
+  float mid = raySegRaw(ro, rd, around(0.35 + 0.5*H, side, y0), around(0.35 + 0.5*H, side, y0 + span), s);
+  if (mid < 0.5*H + 6.0){
+    float best = 1e3, bs = 0.0;
+    vec3 prev = around(0.35, side, y0);
+    for (int j = 1; j <= 14; j++){
+      float f = float(j)/14.0;
+      // its loop twists as it rises, a magnetic rope
+      float tw = 0.04*sin(f*9.0 + uTime*3.0)*rise;
+      vec3 p = around(0.35 + H*sin(3.1416*f), side + tw, y0 + span*f + 0.6*H*sin(6.2832*f)*0.15);
+      float d = raySeg(ro, rd, prev, p, s);
+      if (d < best){ best = d; bs = (float(j) - 1.0 + s)/14.0; }
+      prev = p;
+    }
+    float top = sin(3.1416*bs);
+    // as it snaps its top is torn away first
+    float torn = 1.0 - snap*smoothstep(0.2, 0.8, top);
+    float w = 0.25 + 0.6*top*rise;
+    float flow = 0.7 + 0.3*sin(bs*30.0 - uTime*12.0);
+    col += (SU_WHITE*halo(best, max(w*0.5, px))*3.0*flow + SU_GOLD*halo(best, w*1.6)*1.4 + SU_ORANGE*halo(best, w*4.0)*0.6)*torn;
+  }
+  // the flash at its feet as it tears out
+  float flash = smoothstep(0.0, 0.02, q)*(1.0 - smoothstep(0.03, 0.25, q));
+  col += fxFlare(ro, rd, around(0.4, side, y0 + 0.5*span), px, 0.5, 10.0, 6.0, 0.3, SU_GOLD)*flash*2.0;
+  // the ring of light bursting out round the blade
+  col += fxShock(ro, rd, px, y0 + 0.5*span, clamp(q*1.8, 0.0, 1.0), 8.0, SU_GOLD*1.6);
+  // the sparks flung off its top as it snaps
+  vec3 at = around(0.35 + 8.8, side, y0 + 0.5*span);
+  col += rxSparkShower(ro, rd, px, at, clamp((q - 0.5)*2.2, -1.0, 1.0), 18.0, 7.0, k, SU_WHITE*1.4, SU_ORANGE);
+  return col*life*roomAt(around(0.35 + 0.5*H, side, y0));
+}
+
+// world i of the Orbiting worlds (layer 3): its centre, on its own tilted orbit round the star
+vec3 su_world(float i){
+  float L = uLength;
+  float R = 5.0 + 2.0*i;
+  float a = uTime*(0.07 - 0.015*i) + i*0.37 + uSeed;
+  float tilt = 0.25 + 0.2*i;
+  float yc = L*(0.35 + 0.22*i);
+  vec3 p = around(R, a, 0.0);
+  return vec3(p.x, yc + tilt*p.z, p.z);
+}
+
+// the worlds' faint light where the star lights them
+vec3 sig_orbit(vec3 ro, vec3 rd, float px){
+  vec3 acc = vec3(0.0);
+  if (uFx <= 0.0 || part(3.0) < 0.5) return acc;
+  for (int i = 0; i < 3; i++){
+    vec3 c = su_world(float(i));
+    float t;
+    acc += SU_GOLD*halo(rayPt(ro, rd, c, t), 2.6)*0.2*roomAt(c);
+  }
+  return acc*uFx;
+}
+
+// the Orbiting worlds: three small worlds, lit on the side that faces the star
+vec4 sig_orbit_solid(vec3 ro, vec3 rd, float px){
+  vec4 res = vec4(0.0);
+  if (uFx <= 0.0 || part(3.0) < 0.5) return res;
+  for (int i = 0; i < 3; i++){
+    float fi = float(i);
+    vec3 c = su_world(fi);
+    float size = fi < 0.5 ? 1.0 : (fi < 1.5 ? 1.25 : 1.8);
+    vec3 n;
+    float cov = xBall(ro, rd, c, size, 1.0, px, n);
+    if (cov <= 0.0) continue;
+    // lit from the blade, the star at its middle height
+    vec3 toStar = normalize(vec3(0.0, uLength*0.5, 0.0) - c);
+    float lit = smoothstep(-0.15, 0.6, dot(n, toStar));
+    vec3 base;
+    if (fi < 0.5){
+      base = vec3(0.55, 0.2, 0.1)*(0.8 + 0.4*vn(n.xy*6.0 + vec2(n.z*3.0)));
+    } else if (fi < 1.5){
+      float land = smoothstep(0.5, 0.6, vn(vec2(atan(n.z, n.x)*2.0 + uTime*0.3, n.y*3.0)));
+      base = mix(vec3(0.1, 0.3, 0.7), vec3(0.2, 0.55, 0.25), land);
+    } else {
+      base = mix(vec3(0.85, 0.6, 0.3), vec3(0.55, 0.32, 0.15), 0.5 + 0.5*sin(n.y*18.0 + vn(vec2(n.y*6.0, uTime*0.2))*2.0));
+    }
+    // the night side faintly warm with the star's glow, the day side bright, a hot rim at the edge
+    vec3 col = base*(0.1 + 2.2*lit) + SU_ORANGE*pow(1.0 - abs(dot(n, -rd)), 3.0)*0.5*lit;
+    float a = cov*roomAt(c);
+    res = vec4(mix(res.rgb, col, a), max(res.a, a));
+  }
+  return vec4(su_sky(res.rgb), res.a*uFx);
 }

@@ -450,7 +450,17 @@ pub(crate) fn is_extra(skin: &str, option: &str) -> bool {
 
 /// What `skin`'s extras on in `choice` add to its blade.
 pub(crate) fn worn(skin: &str, choice: OptionsOff) -> Worn {
-    of(skin).map_or_else(Worn::default, |extras| extras.worn(choice))
+    if let Some(extras) = of(skin) {
+        return extras.worn(choice);
+    }
+    // A base skin whose extras are its signature blade's draws the same shader, so their
+    // layers are left out of it (02/12/2026: the Varykino Blossom drew Kushina's).
+    crate::unlockables::signature_of_base(skin)
+        .and_then(of)
+        .map_or_else(Worn::default, |extras| Worn {
+            hidden: extras.worn(0).hidden,
+            ..Worn::default()
+        })
 }
 
 /// `setting` (`cg_saberSkinOptions`) without its words for the extras of the skins whose
@@ -548,11 +558,18 @@ mod tests {
             "a Solar copy of SJK Alpha 000 (Sol) unlocks them"
         );
         let ids: Vec<&str> = sun.list.iter().map(|extra| extra.id.as_str()).collect();
-        assert_eq!(ids, ["flare_trail", "swing_embers", "heat_wake"]);
+        assert_eq!(
+            ids,
+            ["flare_trail", "swing_embers", "heat_wake", "solar_flare", "plasma_helix", "worlds"]
+        );
+        let slot = |k| crate::blade_signatures::part_section(k).unwrap().bit();
         assert_eq!(
             sun.worn(0),
-            Worn::default(),
-            "every extra off until switched on"
+            Worn {
+                hidden: slot(1) | slot(2) | slot(3),
+                ..Worn::default()
+            },
+            "every extra off until switched on, its layers left out"
         );
         let all = sun.worn(sun.bits());
         assert_eq!(all.trail, Some(TrailKind::Flare));
@@ -623,6 +640,21 @@ mod tests {
             ],
             gate
         ));
+    }
+
+    #[test]
+    fn a_base_skin_never_draws_its_signature_blades_layers() {
+        let all = crate::saber_skin_options::bits(["silk_threads", "butterfly", "lilac_light"]);
+        let slot = |k| crate::blade_signatures::part_section(k).unwrap().bit();
+        let base = worn("saber_varykino_blossom", all);
+        assert_eq!(base.hidden, slot(5) | slot(6) | slot(7));
+        assert_eq!(base.light, None);
+        assert_eq!(worn("saber_varykino_blossom_kushina", all).hidden, 0);
+        // The Sun blade's own layers are Sol's Sun blade's alone.
+        assert_eq!(
+            worn("saber_sun", 0).hidden,
+            slot(1) | slot(2) | slot(3)
+        );
     }
 
     #[test]
