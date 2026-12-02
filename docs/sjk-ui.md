@@ -331,11 +331,14 @@ which is mp/duel6 when the client starts in the SJK UI
 centred in the window: a wider window shows more map at its sides, a narrower
 one (4:3, 5:4) scales the frame down to its width.
 
-- **Ring:** SJK's emblem (380 across) in a ring of tick marks, 312 in radius,
-  centred at (620, 540). The ring is a light picture drawn by the emblem worker
-  (`EmblemLayer::Ring`), tinted holo; a gold arc (24 degrees) on it points at the
-  chosen entry, a dotted gold beam reaching towards it, and turns to the servers
-  while they have the keyboard.
+- **Ring:** SJK's emblem in a ring of tick marks, 312 in radius, centred at
+  (620, 540); since 02/12/2026 the emblem's square is 500 across, its blades
+  spanning about three quarters of the ring and its sword's tips inside the ticks.
+  The ring is a light picture drawn by the emblem worker (`EmblemLayer::Ring`),
+  tinted holo; a gold arc (24 degrees) on it points at the chosen entry, a dotted
+  gold beam reaching towards it, and turns to the servers while they have the
+  keyboard. The emblem's neon ring points where the arc does
+  (`emblem::draw_pointing`, the nearest of its four glints).
 - **Arc:** the page's entries on an arc of radius 440 round the ring's right
   side, 16 degrees apart (12.5 for six, so the ends keep clear of the ring); the
   chosen one gold and larger, with a line saying what it opens. The pages:
