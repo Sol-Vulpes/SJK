@@ -560,7 +560,14 @@ mod tests {
         let ids: Vec<&str> = sun.list.iter().map(|extra| extra.id.as_str()).collect();
         assert_eq!(
             ids,
-            ["flare_trail", "swing_embers", "heat_wake", "solar_flare", "plasma_helix", "worlds"]
+            [
+                "flare_trail",
+                "swing_embers",
+                "heat_wake",
+                "solar_flare",
+                "plasma_helix",
+                "worlds"
+            ]
         );
         let slot = |k| crate::blade_signatures::part_section(k).unwrap().bit();
         assert_eq!(
@@ -651,10 +658,7 @@ mod tests {
         assert_eq!(base.light, None);
         assert_eq!(worn("saber_varykino_blossom_kushina", all).hidden, 0);
         // The Sun blade's own layers are Sol's Sun blade's alone.
-        assert_eq!(
-            worn("saber_sun", 0).hidden,
-            slot(1) | slot(2) | slot(3)
-        );
+        assert_eq!(worn("saber_sun", 0).hidden, slot(1) | slot(2) | slot(3));
     }
 
     #[test]

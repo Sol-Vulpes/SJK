@@ -871,7 +871,10 @@ fn duel6_sun_sol_extras() {
             let full = frame(&mut gpu, if index == 0 { 40 } else { 8 });
             shots.push(image::imageops::crop_imm(&full, 240, 0, 800, 720).to_image());
         }
-        println!("{}", sheet(&shots, 4, 800, "duel6-sun-sol-extras").display());
+        println!(
+            "{}",
+            sheet(&shots, 4, 800, "duel6-sun-sol-extras").display()
+        );
     });
 }
 
