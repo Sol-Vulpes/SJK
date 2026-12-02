@@ -89,7 +89,8 @@ fn duel6_saber_skin_cost() {
                 vec![(sweep.clone(), color)],
             )
         };
-        let sun = |off| ShotColor::Parts("saber_sun", off);
+        // The extras are Sol's Sun blade's since 01/12/2026.
+        let sun = |off| ShotColor::Parts("saber_sun_sol", off);
         use crate::blade_skin_file::extras::option_bit;
         let extras =
             option_bit("flare_trail") | option_bit("heat_wake") | option_bit("swing_embers");

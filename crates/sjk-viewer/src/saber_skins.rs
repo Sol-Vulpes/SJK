@@ -153,6 +153,8 @@ pub(crate) struct SkinColor {
     /// Whether its trail bends what is behind it, as heat does (an extra's, the Sun's
     /// Heat wake; `saber_trail.wgsl` `fragment_wake`).
     pub(crate) wake: bool,
+    /// Whether that wake is a blaze (Sol's Sun blade's Heat wake; `saber_trail::BLAZE`).
+    pub(crate) blaze: bool,
     /// The emitter's crackling stars ([`crate::saber::Instance::flashes`]); none when
     /// absent.
     pub(crate) flash: Option<FlashSpec>,
@@ -1070,6 +1072,7 @@ impl LoadedSkin {
                     },
                 ),
             wake: extras.wake,
+            blaze: extras.blaze,
             chroma: self.chroma(),
             off,
             // A design's quad reaches its glow's reach and its particles' room

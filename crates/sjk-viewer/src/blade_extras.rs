@@ -260,6 +260,11 @@ pub(crate) struct Extra {
     /// `fragment_wake`).
     #[serde(default)]
     pub(crate) wake: bool,
+    /// Whether that wake is a blaze (Sol's Sun blade's Heat wake, 02/12/2026): bending far
+    /// more, rising and lasting the trail's whole life, with a shimmer of heat light that shows
+    /// it in front of a plain wall (`saber_trail::BLAZE`). It bends as a wake does.
+    #[serde(default)]
+    pub(crate) blaze: bool,
     /// A layer the signature itself draws (on its blade, in its own shader), shown only while
     /// the extra is on: a part slot past the signature's own parts (`// @part` lines), 0 to 7
     /// (`SIG_PART_BITS` in `saber.wgsl`), which its shader reads with `part(k)` as it reads a
@@ -292,6 +297,8 @@ pub(crate) struct Worn {
     pub(crate) trail: Option<TrailKind>,
     pub(crate) sheds: Option<PetalSpec>,
     pub(crate) wake: bool,
+    /// Whether the wake is a blaze ([`Extra::blaze`]).
+    pub(crate) blaze: bool,
     /// The colour of the light it casts, when an extra sets one ([`Extra::light`]).
     pub(crate) light: Option<[f32; 3]>,
     /// The colour of its trail's blur, when an extra sets one ([`Extra::trail_color`]).
@@ -329,7 +336,8 @@ impl Extras {
             }
             worn.trail = extra.trail.or(worn.trail);
             worn.sheds = extra.sheds.or(worn.sheds);
-            worn.wake |= extra.wake;
+            worn.wake |= extra.wake || extra.blaze;
+            worn.blaze |= extra.blaze;
             worn.light = extra.light.or(worn.light);
             worn.trail_color = extra.trail_color.or(worn.trail_color);
         }
@@ -383,6 +391,7 @@ impl Extras {
             if extra.trail.is_none()
                 && extra.sheds.is_none()
                 && !extra.wake
+                && !extra.blaze
                 && extra.layer.is_none()
                 && extra.light.is_none()
                 && extra.trail_color.is_none()
@@ -587,6 +596,8 @@ mod tests {
         assert!(all.wake);
         let wake = sun.worn(crate::blade_skin_file::extras::option_bit("heat_wake"));
         assert_eq!((wake.trail, wake.sheds, wake.wake), (None, None, true));
+        // Sol's Heat wake is a blaze (02/12/2026), which bends as a wake does.
+        assert!(wake.blaze);
     }
 
     /// The Moon, the Sun's night sister (Creyon's): moonlight for every wearer, and a Solar
@@ -611,6 +622,8 @@ mod tests {
             Some(TrailKind::Starfall)
         );
         assert!(moon.worn(bit("moonlit_wake")).wake);
+        // The Moon's wake stays the plain one.
+        assert!(!moon.worn(bit("moonlit_wake")).blaze);
         assert_eq!(
             [
                 TrailKind::Moonlight,
@@ -686,6 +699,7 @@ mod tests {
             trail: Some(TrailKind::Flare),
             sheds: None,
             wake: false,
+            blaze: false,
             layer: None,
             light: None,
             trail_color: None,

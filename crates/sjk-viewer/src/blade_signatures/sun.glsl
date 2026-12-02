@@ -22,7 +22,7 @@
 // @extras {"card":"sjk_alpha_000","card_name":"SJK Alpha 000 (Sol)","finish":"solar"}
 // @extra {"id":"flare_trail","name":"Flare trail","trail":"flare"}
 // @extra {"id":"swing_embers","name":"Swing embers","sheds":{"kind":"ember","per_unit":0.1,"life":0.9,"size":0.8,"fall":0.0,"rise":36.0,"drift":10.0,"fling":0.16}}
-// @extra {"id":"heat_wake","name":"Heat wake","wake":true}
+// @extra {"id":"heat_wake","name":"Heat wake","blaze":true}
 // @extra {"id":"solar_flare","name":"Solar flare","layer":1}
 // @extra {"id":"plasma_helix","name":"Plasma helix","layer":2}
 // @extra {"id":"worlds","name":"Orbiting worlds","layer":3}
