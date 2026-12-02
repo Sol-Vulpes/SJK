@@ -582,7 +582,7 @@ mod tests {
         assert_eq!(
             sun.worn(0),
             Worn {
-                hidden: slot(1) | slot(2) | slot(3),
+                hidden: slot(1) | slot(2) | slot(3) | slot(4),
                 ..Worn::default()
             },
             "every extra off until switched on, its layers left out"
@@ -671,7 +671,10 @@ mod tests {
         assert_eq!(base.light, None);
         assert_eq!(worn("saber_varykino_blossom_kushina", all).hidden, 0);
         // The Sun blade's own layers are Sol's Sun blade's alone.
-        assert_eq!(worn("saber_sun", 0).hidden, slot(1) | slot(2) | slot(3));
+        assert_eq!(
+            worn("saber_sun", 0).hidden,
+            slot(1) | slot(2) | slot(3) | slot(4)
+        );
     }
 
     #[test]
