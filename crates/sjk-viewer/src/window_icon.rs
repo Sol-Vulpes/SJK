@@ -8,9 +8,9 @@
 //! show. Wayland has no window icon in winit; a desktop entry's icon is used
 //! there.
 //!
-//! Both come from `scripts/sjk_emblem.py` (`assets/branding/README.md`): the
-//! 32-pixel one is the small icons' drawing (plain steel on a hot disc), which
-//! stays readable at 16 to 24 pixels, the 64-pixel one the emblem with its sun.
+//! Both are the 3D starburst shrunk from its render by
+//! `scripts/logo3d/branding.py` (`assets/branding/README.md`), the 32-pixel
+//! one sharpened a little so it still reads at 16 to 24 pixels.
 
 use winit::window::{Icon, WindowAttributes};
 

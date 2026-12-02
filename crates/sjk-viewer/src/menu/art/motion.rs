@@ -17,12 +17,8 @@
 //!   (`Item_TextColor`, `PULSE_DIVISOR` 75), see [`pulse`].
 //!
 //! SJK adds its own: the menu emblem ([`crate::menu::emblem`]) that stands
-//! where retail played its logo video, steel before a burning sun (16/11/2026).
-//! The sun's layers move: its disc turns slowly and breathes ([`SUN_DISC_TURN`],
-//! [`sun_breath`]), its two flame layers turn against each other and cross-fade
-//! on an uneven beat so the tongues seem to lick ([`SUN_FLAMES_TURN`],
-//! [`sun_flicker`]), its rays shimmer ([`sun_shimmer`]) and its embers drift out
-//! ([`ember_drift`]).
+//! where retail played its logo video, the modelled gold starburst (02/12/2026),
+//! whose bloom breathes ([`emblem_glow`]).
 
 use super::ArtPiece;
 use image::RgbaImage;
@@ -39,15 +35,6 @@ pub(crate) const LOGO_REFLECTION_SCROLL: [f32; 2] = [0.03, 0.05];
 pub(crate) const LOGO_REFLECTION_ALPHA: f32 = 0.25;
 /// `PULSE_DIVISOR` (`q_shared.h`): milliseconds per radian of the focus pulse.
 const PULSE_DIVISOR: f64 = 75.0;
-/// Seconds the sun's disc takes to turn once.
-pub(crate) const SUN_DISC_TURN: f64 = 240.0;
-/// Seconds each flame layer takes to turn once; opposite ways, at rates whose
-/// ratio is no simple fraction, so the pattern does not visibly repeat.
-pub(crate) const SUN_FLAMES_TURN: [f64; 2] = [170.0, -113.0];
-/// Periods, in seconds, of the three sines the flames' cross-fade sums.
-const SUN_FLICKER_PERIODS: [f64; 3] = [2.3, 0.97, 0.53];
-/// Seconds one ember layer takes to drift from its start to its end.
-pub(crate) const EMBER_DRIFT: f64 = 7.5;
 
 /// Seconds on the menu clock, which starts the first time it is read.
 pub(crate) fn seconds() -> f64 {
@@ -69,41 +56,12 @@ pub(crate) fn pulse(color: Color, seconds: f64) -> Color {
     )
 }
 
-/// The second flame layer's share of the flames at `seconds`, 0..=1 (the first
-/// has the rest, so the light stays even while the tongues change): three sines
-/// of no common period, eased so it lingers near either layer.
-pub(crate) fn sun_flicker(seconds: f64) -> f32 {
-    let wave: f64 = SUN_FLICKER_PERIODS
-        .iter()
-        .zip([0.55, 0.3, 0.15])
-        .enumerate()
-        .map(|(index, (period, weight))| {
-            weight * (std::f64::consts::TAU * seconds / period + index as f64 * 1.7).sin()
-        })
-        .sum();
-    (0.5 + 0.5 * wave).clamp(0.0, 1.0) as f32
-}
-
-/// The disc's strength at `seconds`: a slow, shallow breath, 0.9..=1.
-pub(crate) fn sun_breath(seconds: f64) -> f32 {
-    (0.95 + 0.05 * (std::f64::consts::TAU * seconds / 5.3).sin()) as f32
-}
-
-/// The rays' strength at `seconds`: a quick, shallow shimmer, 0.82..=1.
-pub(crate) fn sun_shimmer(seconds: f64) -> f32 {
+/// The menu emblem's bloom strength at `seconds`: a slow breath, 0.28..=0.42,
+/// with a faint quicker flutter so it feels alive rather than mechanical.
+pub(crate) fn emblem_glow(seconds: f64) -> f32 {
     let tau = std::f64::consts::TAU;
-    let wave = 0.6 * (tau * seconds / 1.3).sin() + 0.4 * (tau * seconds / 0.47 + 1.1).sin();
-    (0.91 + 0.09 * wave) as f32
-}
-
-/// Ember layer `index` of two at `seconds`: its scale (it grows, so its sparks
-/// fly out) and its strength (it fades in and out, so the restart never shows).
-/// The two run half a drift apart.
-pub(crate) fn ember_drift(seconds: f64, index: usize) -> (f32, f32) {
-    let phase = (seconds / EMBER_DRIFT + index as f64 * 0.5).rem_euclid(1.0);
-    let scale = 0.82 + 0.5 * phase;
-    let strength = (std::f64::consts::PI * phase).sin().powi(2);
-    (scale as f32, strength as f32)
+    let wave = 0.8 * (tau * seconds / 4.7).sin() + 0.2 * (tau * seconds / 1.9 + 0.6).sin();
+    (0.35 + 0.07 * wave) as f32
 }
 
 /// Corner texture coordinates (top-left, top-right, bottom-right,
@@ -251,33 +209,18 @@ mod tests {
     }
 
     #[test]
-    fn the_sun_moves_gently_within_its_ranges() {
+    fn the_emblem_glow_breathes_gently() {
         let (mut least, mut most) = (f32::MAX, f32::MIN);
         for step in 0..20_000 {
             let at = f64::from(step) * 0.003;
-            let share = sun_flicker(at);
-            least = least.min(share);
-            most = most.max(share);
-            assert!((0.9..=1.0).contains(&sun_breath(at)));
-            assert!((0.81..=1.0).contains(&sun_shimmer(at)));
+            let glow = emblem_glow(at);
+            least = least.min(glow);
+            most = most.max(glow);
+            assert!((0.28..=0.42).contains(&glow), "{glow}");
             // No jump between two 60 Hz frames.
-            assert!((sun_flicker(at + 1.0 / 60.0) - share).abs() < 0.08);
-            let (scale, strength) = ember_drift(at, step as usize % 2);
-            assert!((0.82..=1.32).contains(&scale) && (0.0..=1.0).contains(&strength));
+            assert!((emblem_glow(at + 1.0 / 60.0) - glow).abs() < 0.01);
         }
-        // The flames use most of their cross-fade.
-        assert!(least < 0.15 && most > 0.85, "{least}..{most}");
-    }
-
-    #[test]
-    fn embers_restart_unseen_and_half_a_drift_apart() {
-        let (_, at_start) = ember_drift(0.0, 0);
-        let (_, at_end) = ember_drift(EMBER_DRIFT - 1e-6, 0);
-        assert!(at_start < 1e-6 && at_end < 1e-6);
-        let (_, other) = ember_drift(0.0, 1);
-        assert!((other - 1.0).abs() < 1e-6);
-        // They grow as they go.
-        assert!(ember_drift(1.0, 0).0 < ember_drift(5.0, 0).0);
+        assert!(least < 0.3 && most > 0.4, "{least}..{most}");
     }
 
     #[test]

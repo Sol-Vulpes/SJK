@@ -417,6 +417,18 @@ test: debug_holocron rare: the banner is frosted glass; Tab: the scoreboard colu
 test: r_drawTimings 1: the ui-backdrop line stays small (about 0.1 ms or less).
 note: On DirectX 12 the glass is a plain warm tint (no blur): the swapchain cannot be read.
 
+[menu-emblem-3d]
+area: Menus & settings
+title: SJK's emblem is the gold starburst again, modelled in 3D with the hidden JK in its sword
+change: Main menus (classic ring, SJK UI ring, in-game SJK page, credits) draw the 3D starburst.
+change: Its glow (ring, stars, cyan readout) breathes slowly; the old moving sun is gone.
+change: Game icon, window icon, SJK chat mark and the site's pictures are the starburst too.
+test: Main menu (SJK UI): the starburst in its ring, sharp, its glow breathing gently.
+test: ui_menuStyle classic: the starburst sits inside the centre window, no square edge shows.
+test: Esc in a match, SJK page; and the credits: the same emblem there.
+test: At 4K and at 1080p: no jagged blades or shimmer while the ring turns.
+test: Title bar, taskbar, Alt+Tab, sjk.exe in Explorer and SJK chat lines show the starburst.
+
 [new-emblem]
 area: Menus & settings
 title: New emblem: the steel SJK monogram before a burning sun, in menus, icons and chat
@@ -5067,7 +5079,7 @@ note: Needs the hub side (catalogue, pack file, sounds) before others see it; no
 [sun-embers-ds]
 area: Rendering & effects
 title: Sol's Sun blade's Embers: a loose cloud of tumbling embers, as round a DS3 embered knight
-change: Embers layer redone: five loose layers out to ~7 units and 9 above the tip, abundant, not packed.
+change: Embers redone: five loose layers out to ~7 units and 9 above the tip, abundant, not packed.
 change: Each ember a small flake tumbling and swaying as it rises, yellow white cooling to deep red.
 change: Sol's Sun blade keeps a wider quad (@signatureroom 16); the Sun blade keeps @room 10.
 test: Sol's Sun blade, Embers on, standing still: a wide cloud of embers drifting up past the tip.
@@ -5080,13 +5092,13 @@ area: Rendering & effects
 title: Sol's Sun blade: the Heat wake blazes, a trail of heat you can see; a lot more embers
 change: Heat wake bends 3x as far (6 % of the screen), rolls and rises as it cools, whole trail life.
 change: Faint gold shimmer and thin bright ripple lines in its folds, so it shows on plain walls.
-change: Only Sol's Sun blade (blaze flag); Creyon's Moonlit wake unchanged.
-change: Swing embers is now Embers: 3x the swing embers, shed on the move too, ~110 embers always round the blade.
+change: Swing embers is now Embers: 3x as many, shed on the move too, ~110 always round the blade.
 test: Sol's Sun blade, Heat wake on: swing big in front of a plain wall; the heat trail shows.
 test: Swing in front of busy scenery: strong rolling bend, no stale strips at its edges.
 test: Moon blade's Moonlit wake looks as before.
 test: Embers on: embers fly round the blade standing still; swings throw a shower; running sheds some.
 note: Client only.
+note: Only Sol's Sun blade (blaze flag); Creyon's Moonlit wake unchanged.
 
 [sith-blades-rework]
 area: Rendering & effects

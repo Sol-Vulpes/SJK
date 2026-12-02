@@ -1,20 +1,17 @@
-//! SJK's emblem on the main menus: the steel monogram before a burning sun
-//! (Sol's emblem, 16/11/2026).
+//! SJK's emblem on the main menus: the gold starburst with the hidden JK in
+//! its sword, modelled in 3D (02/12/2026; the steel monogram before a burning
+//! sun from 16/11, the painted starburst before that).
 //!
 //! The classic main page shows it in the ring, where retail played its
 //! `video/ja01` logo, and the SJK UI's main page in its holo ring. It is bundled
-//! (`assets/branding`, made by `scripts/sjk_emblem.py` from the emblem's
-//! geometry), so it shows with or without the player's retail artwork.
+//! (`assets/branding`, rendered in Blender by `scripts/logo3d`), so it shows
+//! with or without the player's retail artwork.
 //!
-//! The emblem is pictures drawn over each other round the same centre
-//! ([`EmblemLayer`]), so the sun can move while the steel stands still: the
-//! rays, two drifting ember layers, two flame layers, the plasma disc, all
-//! added as light, then the steel over them. The disc turns and breathes, the
-//! flame layers turn against each other and cross-fade so the tongues lick, the
-//! rays shimmer and the embers fly out ([`motion::sun_flicker`] and its
-//! neighbours). Each picture spans its own share of the design
-//! ([`EmblemLayer::span`], the generator's `LAYERS`). The pictures are in
-//! display values, like all 2D art (the UI colour model in
+//! The emblem is two pictures of the same square ([`EmblemLayer`]): the model
+//! rendered straight on without bloom, alpha blended, and its bloom alone,
+//! added as light over it and breathing slowly ([`motion::emblem_glow`]), so
+//! the glowing ring, stars and readout seem alive while the metal stands still.
+//! The pictures are in display values, like all 2D art (the UI colour model in
 //! `docs/rendering.md`).
 //!
 //! They are decoded once per process on a worker thread ([`request`]), with
@@ -49,18 +46,10 @@ pub(crate) const CLASSIC_RING: [f32; 4] = [232.5, 185.0, 176.0, 176.0];
 /// One picture of the emblem.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum EmblemLayer {
-    /// The steel emblem, alpha blended over its sun.
+    /// The modelled emblem, alpha blended.
     Base,
-    /// The sun's plasma disc and its rim, added as light; it turns.
-    Disc,
-    /// The flame tongues and the corona, added as light: two versions that
-    /// turn against each other and cross-fade.
-    FlamesA,
-    FlamesB,
-    /// The sun's god rays and pointed spikes, added as light.
-    Rays,
-    /// Sparks round the sun, added as light; two copies drift out in turn.
-    Embers,
+    /// Its bloom alone, added as light over it; it breathes.
+    Glow,
     /// Sixteen soft rays, long and short in turn, round a glowing core
     /// ([`sunburst`]), added as light.
     Sunburst,
@@ -73,13 +62,9 @@ pub(crate) enum EmblemLayer {
 
 impl EmblemLayer {
     /// Every layer.
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 5] = [
         Self::Base,
-        Self::Disc,
-        Self::FlamesA,
-        Self::FlamesB,
-        Self::Rays,
-        Self::Embers,
+        Self::Glow,
         Self::Sunburst,
         Self::Godrays,
         Self::Ring,
@@ -111,36 +96,12 @@ impl EmblemLayer {
     fn png(self) -> Option<&'static [u8]> {
         match self {
             Self::Base => Some(include_bytes!(
-                "../../../../assets/branding/emblem-steel.png"
+                "../../../../assets/branding/emblem-logo.png"
             )),
-            Self::Disc => Some(include_bytes!(
-                "../../../../assets/branding/emblem-disc.png"
-            )),
-            Self::FlamesA => Some(include_bytes!(
-                "../../../../assets/branding/emblem-flames-a.png"
-            )),
-            Self::FlamesB => Some(include_bytes!(
-                "../../../../assets/branding/emblem-flames-b.png"
-            )),
-            Self::Rays => Some(include_bytes!(
-                "../../../../assets/branding/emblem-rays.png"
-            )),
-            Self::Embers => Some(include_bytes!(
-                "../../../../assets/branding/emblem-embers.png"
+            Self::Glow => Some(include_bytes!(
+                "../../../../assets/branding/emblem-glow.png"
             )),
             Self::Sunburst | Self::Godrays | Self::Ring => None,
-        }
-    }
-
-    /// How wide the layer's picture is beside the steel's, which fills the
-    /// emblem's square: the generator's `LAYERS` spans over its `ICON_SPAN`.
-    pub(crate) fn span(self) -> f32 {
-        const STEEL: f32 = 1_640.0;
-        match self {
-            Self::Disc => 960.0 / STEEL,
-            Self::Rays => 3_200.0 / STEEL,
-            Self::Embers => 2_400.0 / STEEL,
-            _ => 1.0,
         }
     }
 }
@@ -148,82 +109,35 @@ impl EmblemLayer {
 /// How far the emblem's light may reach past its square.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Reach {
-    /// The rays and embers fly out past the square, as on the SJK UI's page.
+    /// Light may reach past the square, as on the SJK UI's page.
     Wide,
     /// Everything stays in the square, as in the classic page's window.
     Contained,
 }
 
 /// Draw the emblem over window square `rect` as it looks at menu time
-/// `seconds`, its light reaching past the square. Nothing shows until the
-/// renderer has the pictures.
+/// `seconds`. Nothing shows until the renderer has the pictures.
 pub(crate) fn draw(canvas: &mut MenuCanvas, rect: Rect, seconds: f64) {
     draw_reaching(canvas, rect, seconds, Reach::Wide);
 }
 
-/// [`draw`] with the light kept to `reach`.
-pub(crate) fn draw_reaching(canvas: &mut MenuCanvas, rect: Rect, seconds: f64, reach: Reach) {
+/// [`draw`] with the light kept to `reach`. Both pictures fill the square
+/// (their bloom fades out before its edge), so `reach` changes nothing today;
+/// it stays for callers that frame the emblem in a window.
+pub(crate) fn draw_reaching(canvas: &mut MenuCanvas, rect: Rect, seconds: f64, _reach: Reach) {
     let centre = [rect.x + rect.width * 0.5, rect.y + rect.height * 0.5];
     let half = rect.width.min(rect.height) * 0.5;
-    let room = |layer: EmblemLayer| match reach {
-        Reach::Wide => layer.span(),
-        Reach::Contained => layer.span().min(1.0),
-    };
-    let light = |strength: f32| Color::new(1.0, 1.0, 1.0, strength.clamp(0.0, 1.0));
-    let turn = |period: f64| (std::f64::consts::TAU * seconds / period) as f32;
-    rays(
-        canvas,
-        EmblemLayer::Rays,
-        centre,
-        half * room(EmblemLayer::Rays),
-        0.0,
-        light(motion::sun_shimmer(seconds)),
-    );
-    for index in 0..2 {
-        let (scale, strength) = motion::ember_drift(seconds, index);
-        let scale = match reach {
-            Reach::Wide => scale,
-            Reach::Contained => scale.min(1.0) * 0.7,
-        };
-        rays(
-            canvas,
-            EmblemLayer::Embers,
-            centre,
-            half * room(EmblemLayer::Embers) * scale,
-            index as f32 * 2.1 + turn(900.0),
-            light(strength),
-        );
-    }
-    let share = motion::sun_flicker(seconds);
-    let [turn_a, turn_b] = motion::SUN_FLAMES_TURN;
-    rays(
-        canvas,
-        EmblemLayer::FlamesA,
-        centre,
-        half,
-        turn(turn_a),
-        light(1.0 - share),
-    );
-    rays(
-        canvas,
-        EmblemLayer::FlamesB,
-        centre,
-        half,
-        turn(turn_b),
-        light(share),
-    );
-    rays(
-        canvas,
-        EmblemLayer::Disc,
-        centre,
-        half * EmblemLayer::Disc.span(),
-        turn(motion::SUN_DISC_TURN),
-        light(motion::sun_breath(seconds)),
-    );
-    let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuad {
-        rect: Rect::new(centre[0] - half, centre[1] - half, half * 2.0, half * 2.0),
+    let square = Rect::new(centre[0] - half, centre[1] - half, half * 2.0, half * 2.0);
+    let draw_list = canvas.draw_list_mut();
+    let _ = draw_list.push(DrawCommand::TexturedQuad {
+        rect: square,
         texture: EmblemLayer::Base.texture(),
         color: Color::new(1.0, 1.0, 1.0, 1.0),
+    });
+    let _ = draw_list.push(DrawCommand::TexturedQuad {
+        rect: square,
+        texture: EmblemLayer::Glow.texture(),
+        color: Color::new(1.0, 1.0, 1.0, motion::emblem_glow(seconds)),
     });
 }
 
@@ -521,7 +435,7 @@ mod tests {
         for piece in ArtPiece::ALL {
             assert_eq!(EmblemLayer::from_texture(piece.texture()), None);
         }
-        for id in [0, 1, u32::MAX, u32::MAX - 1, TEXTURE_BASE + 9] {
+        for id in [0, 1, u32::MAX, u32::MAX - 1, TEXTURE_BASE + 5] {
             assert_eq!(EmblemLayer::from_texture(TextureId(id)), None);
         }
         assert!(!EmblemLayer::Base.additive());
@@ -533,9 +447,11 @@ mod tests {
     #[test]
     fn bundled_layers_decode_with_full_mip_chains() {
         let decoded = decode_all();
-        for (layer, size) in EmblemLayer::ALL.into_iter().zip([
-            1_024, 512, 768, 768, 1_024, 512, RAYS_SIZE, RAYS_SIZE, RING_SIZE,
-        ]) {
+        for (layer, size) in
+            EmblemLayer::ALL
+                .into_iter()
+                .zip([1_024, 1_024, RAYS_SIZE, RAYS_SIZE, RING_SIZE])
+        {
             let chain = decoded.layer(layer).expect("bundled layer decodes");
             assert_eq!(chain.size, size, "{layer:?}");
             assert_eq!(chain.levels.len() as u32, size.ilog2() + 1, "{layer:?}");
@@ -552,25 +468,16 @@ mod tests {
         let base = decoded.layer(EmblemLayer::Base).expect("emblem");
         let texel = |x: usize, y: usize| &base.levels[0][(y * 1_024 + x) * 4..][..4];
         assert_eq!(texel(0, 0)[3], 0);
-        // The right pillar, beside the slot at the centre.
-        assert_eq!(texel(543, 512)[3], 255);
-        assert_eq!(texel(512, 512)[3], 0);
-        // The sun's layers add light: black in their corners, bright somewhere.
-        for layer in [
-            EmblemLayer::Disc,
-            EmblemLayer::FlamesA,
-            EmblemLayer::FlamesB,
-            EmblemLayer::Rays,
-            EmblemLayer::Embers,
-        ] {
-            let pixels = &decoded.layer(layer).expect("glow").levels[0];
-            assert_eq!(&pixels[..3], &[0, 0, 0], "{layer:?}");
-            assert!(
-                pixels
-                    .chunks(4)
-                    .any(|rgba| rgba[..3].iter().any(|c| *c > 200))
-            );
-        }
+        // The sword fills the centre.
+        assert_eq!(texel(512, 512)[3], 255);
+        // The bloom adds light: black in its corners, bright somewhere.
+        let pixels = &decoded.layer(EmblemLayer::Glow).expect("glow").levels[0];
+        assert_eq!(&pixels[..3], &[0, 0, 0]);
+        assert!(
+            pixels
+                .chunks(4)
+                .any(|rgba| rgba[..3].iter().any(|c| *c > 100))
+        );
     }
 
     #[test]
@@ -662,16 +569,11 @@ mod tests {
     }
 
     #[test]
-    fn the_sun_moves_behind_the_steel() {
-        let quads = |seconds: f64, reach: Reach| {
+    fn the_glow_breathes_over_the_emblem() {
+        let quads = |seconds: f64| {
             let mut canvas = MenuCanvas::new();
             canvas.begin_transparent([1920.0, 1080.0]);
-            draw_reaching(
-                &mut canvas,
-                Rect::new(10.0, 20.0, 300.0, 300.0),
-                seconds,
-                reach,
-            );
+            draw(&mut canvas, Rect::new(10.0, 20.0, 300.0, 300.0), seconds);
             canvas
                 .draw_list()
                 .commands()
@@ -681,46 +583,22 @@ mod tests {
                         rect,
                         texture,
                         color,
-                    } => (*texture, *rect, color.a, None),
-                    DrawCommand::TexturedQuadUv {
-                        rect,
-                        texture,
-                        color,
-                        uv,
-                    } => (*texture, *rect, color.a, Some(*uv)),
+                    } => (*texture, *rect, color.a),
                     other => panic!("{other:?}"),
                 })
                 .collect::<Vec<_>>()
         };
-        let early = quads(1.0, Reach::Wide);
-        let order: Vec<TextureId> = early.iter().map(|quad| quad.0).collect();
+        let early = quads(1.0);
         assert_eq!(
-            order,
-            [
-                EmblemLayer::Rays,
-                EmblemLayer::Embers,
-                EmblemLayer::Embers,
-                EmblemLayer::FlamesA,
-                EmblemLayer::FlamesB,
-                EmblemLayer::Disc,
-                EmblemLayer::Base,
-            ]
-            .map(EmblemLayer::texture)
+            early.iter().map(|quad| quad.0).collect::<Vec<_>>(),
+            [EmblemLayer::Base, EmblemLayer::Glow].map(EmblemLayer::texture)
         );
-        // The steel fills the square, last and whole.
-        let steel = early.last().expect("steel");
-        assert_eq!(steel.1, Rect::new(10.0, 20.0, 300.0, 300.0));
-        assert_eq!(steel.2, 1.0);
-        // The rays reach past it; contained, nothing does.
-        assert!(early[0].1.width > 300.0);
-        for quad in quads(1.0, Reach::Contained) {
-            assert!(quad.1.width <= 300.0 + 1e-3, "{quad:?}");
+        for quad in &early {
+            assert_eq!(quad.1, Rect::new(10.0, 20.0, 300.0, 300.0));
         }
-        // The flames share the light; the disc turns with the clock.
-        assert!((early[3].2 + early[4].2 - 1.0).abs() < 1e-5);
-        let later = quads(30.0, Reach::Wide);
-        assert_ne!(early[5].3, later[5].3);
-        assert_eq!(early[5].1, later[5].1);
+        assert_eq!(early[0].2, 1.0);
+        let later = quads(2.5);
+        assert_ne!(early[1].2, later[1].2);
     }
 
     #[test]
