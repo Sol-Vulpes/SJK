@@ -20,6 +20,7 @@ his settings (`live_map_cost`):
 
 Verified: fmt, clippy (no new warnings), the viewer's lamp cache, sky and scissor tests,
 the timings and picture differences above. Not yet run in the client.
+
 ## Esc menu polish: the main page's dial, fitted scrims, polls whole (02/12/2026)
 
 Branch `personal/esc-polish`, based on `main` `7304c3869`. Sol found dots by the Esc
