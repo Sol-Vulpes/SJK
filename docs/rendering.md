@@ -3568,7 +3568,9 @@ at that point and returning the blade's own: `sig_glow(g, b, r, px)` the glow's 
   (largest difference 0.001), on Linux with lavapipe.
 - **Drawing.** [blade_signatures.rs](../crates/sjk-viewer/src/blade_signatures.rs) names
   the signature skins (`SIGNATURES`); a loaded skin with one carries `LAB_SIGNATURE`
-  (100) in its `design` lane, with its `@room` (units, in the lane's metres; its solid parts are cut at the tip the blade has
+  (100) in its `design` lane, with its `@room` (units, in the lane's metres; a signature blade,
+  the Secret version of its base blade, takes `@signatureroom` instead when the header has
+  one, up to 16, for extras only it draws: Sol's Sun blade's Embers, 02/12/2026; its solid parts are cut at the tip the blade has
   grown to, and once it is all out only past its rounded tip, 27/10/2026) and `@solid`
   (`@speed <factor>` sets how fast a signature's motion runs, `uTime` through `SIG_SPEED` in
   `sig_take`, 1 by default; its cycles and moments (`uClock`), lighting, swings and clashes keep

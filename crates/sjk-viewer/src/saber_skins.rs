@@ -1084,7 +1084,7 @@ impl LoadedSkin {
                 })
                 .max(
                     self.signature_shown()
-                        .map_or(0.0, |signature| signature.room()),
+                        .map_or(0.0, |signature| signature.room_of(self.id)),
                 ),
             star: self
                 .def
@@ -1400,7 +1400,7 @@ impl LoadedSkins {
                 uniform.design_color = [r, g, b, 1.0];
             }
             if let Some(signature) = skin.signature_shown() {
-                uniform.design = signature.lane();
+                uniform.design = signature.lane_of(skin.id);
                 // The light's colour, and a chroma's own hue (turns; -1 for none), which
                 // the shader turns to its wearer's.
                 let [r, g, b] = skin.def.light.color;
