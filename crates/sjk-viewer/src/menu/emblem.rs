@@ -447,10 +447,9 @@ mod tests {
     #[test]
     fn bundled_layers_decode_with_full_mip_chains() {
         let decoded = decode_all();
-        for (layer, size) in
-            EmblemLayer::ALL
-                .into_iter()
-                .zip([1_024, 1_024, RAYS_SIZE, RAYS_SIZE, RING_SIZE])
+        for (layer, size) in EmblemLayer::ALL
+            .into_iter()
+            .zip([1_024, 1_024, RAYS_SIZE, RAYS_SIZE, RING_SIZE])
         {
             let chain = decoded.layer(layer).expect("bundled layer decodes");
             assert_eq!(chain.size, size, "{layer:?}");

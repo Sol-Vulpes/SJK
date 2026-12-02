@@ -121,22 +121,58 @@ fn plasma(input: VertexOutput, tint: vec3<f32>) -> vec3<f32> {
     return plasma_colour(tint, fresh) * level * 0.7 + vec3(1.0, 0.92, 0.75) * seam * 0.6;
 }
 
-// The flare (style 6): the plasma, and past the tip (V below 0, `saber_trail::FLARE_REACH`)
-// flames and thin magnetic loops licking off it, as prominences off the Sun's limb.
+// A fire's colour at `heat` (0 nothing, 1 white hot and over): deep red, the trail's own
+// colour, gold, then white; drawn added, so where it is cold it is gone.
+fn fire_ramp(heat: f32, tint: vec3<f32>) -> vec3<f32> {
+    let deep = tint * vec3(0.8, 0.16, 0.06);
+    let gold = mix(tint, vec3(1.0, 0.84, 0.4), 0.65);
+    var c = deep * smoothstep(0.05, 0.4, heat);
+    c = mix(c, tint, smoothstep(0.18, 0.5, heat));
+    c = mix(c, gold, smoothstep(0.45, 0.8, heat));
+    c = mix(c, vec3(1.0, 0.97, 0.88), smoothstep(0.85, 1.25, heat));
+    return c * (0.15 + 0.85 * min(heat, 1.3));
+}
+
+// The fire trail (style 6, Sol's Sun blade's Flare trail; 02/12/2026, Sol: "a cool saber
+// trail", fire as in Sekiro): where the tip just passed a white-hot seam, behind it a sheet of
+// fire rolling in the world (its noise warped and climbing as heat does) that, as the slice
+// cools, breaks into tongues of flame licking upward and thins to red wisps; past the tip
+// (V below 0, `saber_trail::FLARE_REACH`) its tongues lick off the swing's edge; and embers
+// scattering up out of it as it burns down, each a speck in its own cell of the world that
+// climbs with the slice's age and twinkles out.
 fn flare(input: VertexOutput, tint: vec3<f32>, past: f32) -> vec3<f32> {
-    if input.uv.y >= 0.0 {
-        return plasma(input, tint);
-    }
-    // 0 at the tip to 1 at the slice's far edge.
-    let up = clamp(input.uv.y / min(past, -0.0001), 0.0, 1.0);
+    let age = input.color.a;
     let fresh = 1.0 - clamp(input.uv.x, 0.0, 1.0);
-    let tongues = trail_flames(input.world + vec3(13.0, 4.0, 9.0), input.color.a, 0.16);
-    let lick = smoothstep(up - 0.12, up + 0.04, tongues * 1.15 - 0.12);
-    // Thin loops where a second noise crosses its middle.
-    let loops_noise = trail_flames(input.world * 0.6 + vec3(2.0, 31.0, 5.0), input.color.a * 0.5, 0.2);
-    let loops = (1.0 - smoothstep(0.0, 0.045, abs(loops_noise - 0.5))) * (1.0 - up * 0.7);
-    let level = (lick * (1.0 - up) * 0.9 + loops * 0.6) * smoothstep(0.0, 0.5, fresh);
-    return plasma_colour(tint, fresh * (1.0 - 0.45 * up)) * level;
+    // 0 at the tip to 1 at the hilt, and past the tip 0 at the tip to 1 at the far edge.
+    let along = clamp(input.uv.y, 0.0, 1.0);
+    let up = select(0.0, clamp(input.uv.y / min(past, -0.0001), 0.0, 1.0), input.uv.y < 0.0);
+    // the rolling fire: warped, climbing, three octaves
+    let w = input.world * vec3(0.05, 0.05, 0.03) - vec3(0.0, 0.0, age * 3.0);
+    let warp = vec3(trail_noise(w), trail_noise(w + vec3(5.1, 9.2, 1.7)), trail_noise(w + vec3(2.3, 4.4, 8.8))) - 0.5;
+    // stretched up, so it burns in tongues rather than blots
+    let q = input.world * vec3(0.15, 0.15, 0.065) + warp * 2.0 - vec3(0.0, 0.0, age * 6.0);
+    let n = trail_noise(q) * 0.55 + trail_noise(q * 2.1 + vec3(3.0, 7.0, 1.0)) * 0.3
+        + trail_noise(q * 4.6 + vec3(9.0, 2.0, 5.0)) * 0.15;
+    // the fuel left: all of it where the tip just passed, burning down as the slice ages,
+    // thinning toward the hilt and out past the tip
+    let span = (1.0 - smoothstep(0.45, 0.92, along)) * (0.55 + 0.45 * (1.0 - along));
+    let fuel = fresh * span * (1.0 - up * 0.85);
+    let heat = clamp(n * 1.5 - (1.0 - fuel) * 1.25 + 0.02, 0.0, 1.6) * smoothstep(0.0, 0.12, fresh);
+    var col = fire_ramp(heat, tint);
+    // the white-hot seam where the tip just passed
+    let seam = exp(-along * along * 220.0) * smoothstep(0.75, 1.0, fresh) * (1.0 - up);
+    col += vec3(1.0, 0.94, 0.8) * seam * 0.9;
+    // embers rising out of it as it burns down: one speck in some cells, climbing
+    let rise = input.world * 0.45 - vec3(0.0, 0.0, age * 5.5);
+    let cell = floor(rise);
+    let h = trail_hash(cell + vec3(17.0, 3.0, 29.0));
+    let at = vec3(trail_hash(cell + vec3(1.0, 0.0, 0.0)), trail_hash(cell + vec3(0.0, 1.0, 0.0)), trail_hash(cell + vec3(0.0, 0.0, 1.0)));
+    let d = length(fract(rise) - (0.2 + 0.6 * at));
+    let twinkle = 0.6 + 0.4 * sin(age * 40.0 + h * 50.0);
+    let speck = exp(-d * d * 90.0) * step(0.72, h) * twinkle;
+    let burning = smoothstep(0.05, 0.4, fresh) * (1.0 - smoothstep(0.75, 1.0, fresh)) * span;
+    col += mix(vec3(1.0, 0.85, 0.5), tint * vec3(1.0, 0.45, 0.15), 1.0 - fresh) * speck * burning * 1.6;
+    return col;
 }
 
 // A colour of a trail taken to the blade's own hue (and an RGB's): its brightness and whiteness stay.

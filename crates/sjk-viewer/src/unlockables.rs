@@ -4179,7 +4179,7 @@ pub(crate) static ALL: [Unlockable; 305] = [
         droppable: false,
         edition: crate::editions::ALPHA,
         smith: SOL,
-        description: "Sol's own Sun: the Sun blade as Sol wields it, with its extras to switch on: the flare trail, the swing embers, the heat wake, a solar flare erupting off it, a plasma helix and three orbiting worlds.",
+        description: "Sol's own Sun: the Sun blade as Sol wields it, with its extras to switch on: a fire trail, embers flying off it, the heat wake, a solar flare erupting off it and a plasma helix.",
         how_to_get: "Comes with a Solar copy of Sol's card (SJK Alpha 000), for as long as you hold it. Never found, sold or traded.",
     },
     Unlockable {
