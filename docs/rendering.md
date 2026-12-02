@@ -3901,7 +3901,9 @@ the Sun blade (Sol: a sun or fire trail; 1 the default, the Solar card unlocking
   extra is also a blaze (`"blaze": true`): the Fire trail bends the air as the Heat wake does
   (Sol: add the heat if not too costly; it is the Heat wake's one pass). Past the tip it also
   keeps the Flare trail's own prominences (`flare_tip`; Sol: keep the tip's flames, bigger),
-  tongues licking off the tip's edge and thin magnetic loops, over the fire. Past the tip its tongues lick off the swing's edge: its slice reaches
+  tongues licking off the tip's edge and thin magnetic loops, over the fire. Nothing past the
+  tip burns in the newest slices (`beyond`, and no seam there): those lie straight on from the
+  blade and made it look longer in a swing (Sol, 02/12/2026). Past the tip its tongues lick off the swing's edge: its slice reaches
   `saber_trail::FLARE_REACH` (20 units since 02/12/2026, 10 before) past the tip, the texture's V going below 0 there,
   and each vertex carries that V at the far edge (`Vertex::past`, attribute 4).
 - **Heat wake** (`saber_trail::WAKE`, a bit beside the style, the Sun's Heat wake extra):

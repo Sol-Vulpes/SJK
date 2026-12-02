@@ -5126,6 +5126,12 @@ title: Sol's Sun blade's Fire trail keeps the Flare trail's tip flames, bigger
 change: Past the tip: the old flare tongues and magnetic loops over the fire, reaching 20 units (15).
 test: Fire trail on, swing: flames and thin loops licking off past the tip, bigger than the old Flare trail.
 
+[sun-fire-length]
+area: Rendering & effects
+title: Sol's Sun blade's Fire trail no longer makes the blade look longer in a swing
+change: Past the tip, the newest part of the trail (straight on from the blade) no longer burns; flames start behind the swing.
+test: Fire trail on, swing: the blade keeps its length; tip flames lick off behind the tip, never straight out of it.
+
 [sun-blaze-wake]
 area: Rendering & effects
 title: Sol's Sun blade: the Heat wake blazes, a trail of heat you can see; a lot more embers

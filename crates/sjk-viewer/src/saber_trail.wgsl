@@ -166,10 +166,14 @@ fn flare(input: VertexOutput, tint: vec3<f32>, past: f32) -> vec3<f32> {
     let n2 = trail_noise(q2) * 0.65 + trail_noise(q2 * 2.3 + vec3(4.0, 1.0, 6.0)) * 0.35;
     let lick = fresh * (1.0 - smoothstep(0.55, 0.95, along)) * (1.0 - up * 0.6);
     let tongues = smoothstep(0.5, 0.62, n2 + lick * 0.5 - 0.22) * lick;
-    let heat = max(sheet, tongues * (0.55 + 0.4 * fresh)) * smoothstep(0.0, 0.12, fresh);
+    // Past the tip nothing burns along the blade's own line: there the newest slices lie
+    // straight on from the blade and read as a longer blade (Sol, 02/12/2026), so the flames
+    // there start only a little way behind the swing.
+    let beyond = select(1.0, 1.0 - smoothstep(0.62, 0.9, fresh), input.uv.y < 0.0);
+    let heat = max(sheet, tongues * (0.55 + 0.4 * fresh)) * smoothstep(0.0, 0.12, fresh) * beyond;
     var col = fire_ramp(heat, tint);
     // the white-hot seam where the tip just passed
-    let seam = exp(-along * along * 220.0) * smoothstep(0.75, 1.0, fresh) * (1.0 - up);
+    let seam = exp(-along * along * 220.0) * smoothstep(0.75, 1.0, fresh) * select(1.0, 0.0, input.uv.y < 0.0);
     col += vec3(1.0, 0.94, 0.8) * seam * 0.9;
     // embers rising out of it as it burns down: one speck in some cells, climbing
     let rise = input.world * 0.45 - vec3(0.0, 0.0, age * 5.5);
@@ -184,7 +188,7 @@ fn flare(input: VertexOutput, tint: vec3<f32>, past: f32) -> vec3<f32> {
     // past the tip, the Flare trail's own prominences kept (Sol, 02/12/2026: keep the tip's
     // flames): tongues licking off the tip's edge and thin magnetic loops
     if input.uv.y < 0.0 {
-        col += flare_tip(input, tint, up, fresh);
+        col += flare_tip(input, tint, up, fresh) * beyond;
     }
     return col;
 }
