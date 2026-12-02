@@ -5102,18 +5102,18 @@ note: Client only.
 [sun-fire]
 area: Rendering & effects
 title: Sol's Sun blade: embers fly off as particles (Sekiro), Fire trail, no planets
-change: The shell embers (they read as a shield) are gone: embers are particles leaving the whole blade all the time.
-change: Each ember tumbles, rides the air on its own wandering path, cools yellow white to deep red, some live long.
-change: Flare trail is now the Fire trail: white-hot seam, rolling fire breaking into rising tongues, embers in it.
-change: Orbiting worlds removed; Sol's Sun blade no longer keeps the wider quad.
-test: Sol's Sun blade, Embers on, standing: embers keep leaving the blade and drift off, never a ring round it.
+change: Shell embers (they read as a shield) gone: embers are particles leaving the whole blade.
+change: Each ember tumbles on its own wandering path, cools yellow white to deep red; some live long.
+change: Flare trail is now the Fire trail: white-hot seam, rolling fire breaking into rising tongues.
+note: Orbiting worlds removed; Sol's Sun blade no longer keeps the wider quad. Embers in the trail.
+test: Sun blade, Embers on, standing: embers keep leaving the blade and drift off, never a ring.
 test: Swing hard: a burst of embers flung along the swing, then floating up and away.
 test: Fire trail on: swings leave fire that breaks into tongues and red wisps; FPS with many embers.
 
 [sun-fire-2]
 area: Rendering & effects
 title: Sol's Sun blade: fewer, redder embers with a shine; Fire trail with heat and finer flames
-change: Embers about 30 % as many (8.5 a second standing), orange and red with a white-hot shining heart.
+change: Embers about 30 % as many (8.5 a second standing), orange and red, a white-hot shining heart.
 change: Fire trail: finer, faster tongues over the fire, flames 15 units past the tip, more orange/red.
 change: Fire trail also bends the air (blaze heat), as the Heat wake does.
 test: Embers on, standing: a few embers drifting off, orange/red, each with a bright heart.
@@ -5124,13 +5124,14 @@ test: FPS with Fire trail + Embers on in a duel.
 area: Rendering & effects
 title: Sol's Sun blade's Fire trail keeps the Flare trail's tip flames, bigger
 change: Past the tip: the old flare tongues and magnetic loops over the fire, reaching 20 units (15).
-test: Fire trail on, swing: flames and thin loops licking off past the tip, bigger than the old Flare trail.
+test: Fire trail on, swing: flames and thin loops lick off past the tip, bigger than the old Flare.
 
 [sun-fire-length]
 area: Rendering & effects
 title: Sol's Sun blade's Fire trail no longer makes the blade look longer in a swing
-change: Past the tip, the newest part of the trail (straight on from the blade) no longer burns; flames start behind the swing.
-test: Fire trail on, swing: the blade keeps its length; tip flames lick off behind the tip, never straight out of it.
+change: Past the tip, the trail's newest part (straight on from the blade) no longer burns.
+note: Flames start behind the swing.
+test: Fire trail on, swing: blade keeps its length; tip flames lick off behind, never straight out.
 
 [sun-blaze-wake]
 area: Rendering & effects
