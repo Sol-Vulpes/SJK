@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Rig models: a `layer` line can end in `within <units>`, so columns of hair layered on each other stay close and the hair between them no longer stretches on fast moves or pushes; a `dynamic` line can `skip` body parts, say `keepside` so parts push it out the side it lies on (hair behind the back goes back off it, not round its side), say `drape` so a push carries the chain below along without turning it out (hair lies close along the back) and say `noground` to keep the body's push without lying flat on the floor _(Kushina)_
+
 ## 2026.1202.1 (Beta) | 02/12/2026
 
 New ticks for every rank, signature blades on the Solar character cards, and Kushina's fixes.
@@ -44,7 +48,6 @@ New ticks for every rank, signature blades on the Solar character cards, and Kus
 - Force Throw's switch is `toy_force` now (was toy_monitor): Key bindings, Collection > Toys and `toy_help` name it, and a key you bound to toy_monitor is renamed and keeps working _(Kushina)_
 - Collection > Toys: with a larger menu text size (`ui_textScale` above 1) the rows grow with the text, so the line under each toy's name no longer falls on the row's bottom edge _(Kushina)_
 - Scoreboard: on the compact board every medal bar shows again (a fourth was left out after a middling name); the name column grows by the bars' room, and names are cut where they were _(Kushina)_
-- Rig models: a `layer` line can end in `within <units>`, so columns of hair layered on each other stay close and the hair between them no longer stretches on fast moves or pushes; a `dynamic` line can `skip` body parts, say `keepside` so parts push it out the side it lies on (hair behind the back goes back off it, not round its side), say `drape` so a push carries the chain below along without turning it out (hair lies close along the back) and say `noground` to keep the body's push without lying flat on the floor _(Kushina)_
 
 ## 2026.1201.1 (Beta) | 01/12/2026
 
