@@ -501,6 +501,30 @@ impl ViewerConsole {
             }
             let _ = shell.cvars.set_text("cl_wheelBindVersion", "1");
         }
+        // cl_chatTranslateSkip defaulted to `en` and every profile saved it; since
+        // translations may go into another language (cl_chatTranslateTo, 02/12/2026)
+        // that `en` would keep English lines from a reader of Slovak. Move it once to
+        // the new empty default; an `en` chosen after this stays.
+        if matches!(
+            shell
+                .cvars
+                .get(crate::chat::translate::SKIP_VERSION_CVAR)
+                .map(|cvar| &cvar.value),
+            Some(CvarValue::Integer(0))
+        ) {
+            let skip = crate::chat::translate::SKIP_CVAR;
+            if shell.cvars.get(skip).is_some_and(|cvar| {
+                cvar.value
+                    .as_text()
+                    .trim()
+                    .eq_ignore_ascii_case(crate::chat::translate::OLD_SKIP_DEFAULT)
+            }) {
+                let _ = shell.cvars.reset(skip);
+            }
+            let _ = shell
+                .cvars
+                .set_text(crate::chat::translate::SKIP_VERSION_CVAR, "1");
+        }
         // The devmap bar's key came after every saved profile had its defaults
         // (`cl_bindDefaultsVersion`): give it its key once, when that key is free and
         // no key holds the bar yet.
@@ -1906,6 +1930,29 @@ bind w \"toy_monitors\"
         assert_eq!(console.shell.binds.get("y"), Some("say hi; toy_force"));
         assert_eq!(console.shell.binds.get("z"), Some("+monitor_throw"));
         assert_eq!(console.shell.binds.get("w"), Some("toy_monitors"));
+    }
+
+    /// A profile that saved cl_chatTranslateSkip's old default `en` starts with the
+    /// new empty list, once; another list, or an `en` chosen later, stays.
+    #[test]
+    fn the_old_translate_skip_default_goes_once() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.cfg");
+        std::fs::write(&path, "seta cl_chatTranslateSkip \"en\"\n").unwrap();
+        let console = ViewerConsole::new(path).unwrap();
+        assert_eq!(console.text_value("cl_chatTranslateSkip"), Some(""));
+        let chosen = directory.path().join("chosen.cfg");
+        std::fs::write(
+            &chosen,
+            "seta cl_chatTranslateSkipDefaultVersion \"1\"\nseta cl_chatTranslateSkip \"en\"\n",
+        )
+        .unwrap();
+        let console = ViewerConsole::new(chosen).unwrap();
+        assert_eq!(console.text_value("cl_chatTranslateSkip"), Some("en"));
+        let other = directory.path().join("other.cfg");
+        std::fs::write(&other, "seta cl_chatTranslateSkip \"en sk\"\n").unwrap();
+        let console = ViewerConsole::new(other).unwrap();
+        assert_eq!(console.text_value("cl_chatTranslateSkip"), Some("en sk"));
     }
 
     /// A profile saved with the retired modern styles starts on the defaults,

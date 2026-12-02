@@ -3894,7 +3894,9 @@ work as before, their translation at the end of the scrollback.
 - `cl_chatTranslateSkip` (archived, default empty since 02/12/2026, was `en`; Settings >
   Chat > Never translate): ISO 639-1 codes of the other languages you read, separated
   by spaces or commas (`en sk cs`), never offered; the `cl_chatTranslateTo` language
-  never is, whatever the list says.
+  never is, whatever the list says. Every profile had saved the old `en`, so it is
+  moved once to the empty list at start (`cl_chatTranslateSkipDefaultVersion`, as
+  `cg_scoreboardStyle`'s); an `en` chosen after that stays.
 
 **Privacy**: only the lines you choose to translate leave this PC. They go, signed by
 your SJK identity, to the SJK hub (`POST /v1/translate`, `PROTOCOL.md` in SJK-hub),

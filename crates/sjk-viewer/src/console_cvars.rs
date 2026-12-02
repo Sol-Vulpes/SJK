@@ -1875,6 +1875,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Internal migration marker for the scan-code console key default",
         ),
         CvarDefinition::new(
+            crate::chat::translate::SKIP_VERSION_CVAR,
+            0_i64,
+            archive,
+            "Internal migration marker for the empty chat translation skip list default",
+        ),
+        CvarDefinition::new(
             "cg_scoreboardStyleDefaultVersion",
             0_i64,
             archive,

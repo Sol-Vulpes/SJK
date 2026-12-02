@@ -30,6 +30,11 @@ pub(crate) const CVAR: &str = "cl_chatTranslate";
 pub(crate) const SKIP_CVAR: &str = "cl_chatTranslateSkip";
 /// `cl_chatTranslateSkip`'s default: none but the target language, which is never offered.
 pub(crate) const SKIP_DEFAULT: &str = "";
+/// `cl_chatTranslateSkip`'s default before 02/12/2026, which every profile saved; moved
+/// once to [`SKIP_DEFAULT`] at start (`console_session.rs`, [`SKIP_VERSION_CVAR`]).
+pub(crate) const OLD_SKIP_DEFAULT: &str = "en";
+/// The marker that [`OLD_SKIP_DEFAULT`] was moved.
+pub(crate) const SKIP_VERSION_CVAR: &str = "cl_chatTranslateSkipDefaultVersion";
 /// `cl_chatTranslateTo`: the language lines are translated into, a language tag the
 /// hub's translator knows (`en`, `sk`, `pt-PT`, `zh-Hans`).
 pub(crate) const TO_CVAR: &str = "cl_chatTranslateTo";
