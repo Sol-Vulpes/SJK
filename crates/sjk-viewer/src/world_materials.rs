@@ -207,6 +207,13 @@ pub(crate) fn world_sun_shader() -> &'static str {
 }
 
 impl Runtime {
+    /// The direct-lamp receiver list (`light_receivers::Direct`): its header holds the
+    /// last frame's count of receivers the lamp cache could not serve.
+    #[cfg(test)]
+    pub(crate) fn direct_lamp_list(&self) -> Option<&wgpu::Buffer> {
+        self.shadows.as_ref()?.light.as_ref()?.direct_list()
+    }
+
     /// The material maps of world material `source` (an index into the flattened
     /// scene's materials), for a floor mirror drawn over its surfaces.
     pub(crate) fn floor_maps(&self, source: usize) -> Option<&material_maps::FloorMaps> {

@@ -199,6 +199,7 @@ impl GpuState {
                 selection.view.clip_normal,
             );
             upload(&self.queue, target, selection.view, p, time, false);
+            views.clips[0] = p * selection.view.matrix;
             self.queue.write_buffer(
                 &target.instances,
                 0,
@@ -207,6 +208,7 @@ impl GpuState {
         }
         if let (Some(view), Some(target)) = (views.sky_view, views.sky_target.get()) {
             upload(&self.queue, target, view, projection, time, true);
+            views.clips[1] = projection * view.matrix;
         }
     }
 
@@ -237,6 +239,14 @@ impl GpuState {
             let unmasked_sky = index == 1;
 
             let main_areas = unmasked_sky.then(|| std::mem::take(&mut self.world_materials.areas));
+            // The view's own frustum: without a scoped camera every draw its PVS keeps
+            // was drawn, the whole sky box on a sky portal map, wherever the eye looked.
+            let clip = self.scene_views.clips[index];
+            let culling = self
+                .scene_views
+                .sky_visibility
+                .cull
+                .then(|| self.world_materials.view_culling.camera(clip));
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("SJK map secondary view"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -260,6 +270,14 @@ impl GpuState {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+            // Only the main view's sky faces show the sky target: draw, composite and
+            // flare just their rectangle. The clear above still covers the whole target.
+            let region = unmasked_sky
+                .then(|| scissor(self.scene_views.sky_rect, target.size))
+                .flatten();
+            if let Some([x, y, w, h]) = region {
+                pass.set_scissor_rect(x, y, w, h);
+            }
             let camera = &target.camera_bind;
             let geometry = &self.geometry;
             self.world_materials.draw_sky(
@@ -338,6 +356,7 @@ impl GpuState {
                 }
             }
             drop(pass);
+            drop(culling);
             // The map portal shows the frame's effects; the sky portal only those of
             // sky-portal entities (`AddScheduledEffects(true)` in `CG_DrawSkyBoxPortal`).
             let sky_effects = if index == 1 {
@@ -358,7 +377,7 @@ impl GpuState {
                     camera,
                     effects,
                     crate::particle_draw::EffectResolve::WriteBack,
-                    None,
+                    region,
                 );
             }
             if self.world_materials.has_flares() && self.geometry.environment.data.control[3] != 0.
@@ -368,6 +387,9 @@ impl GpuState {
                     &target.color,
                     &target.depth.view,
                 );
+                if let Some([x, y, w, h]) = region {
+                    pass.set_scissor_rect(x, y, w, h);
+                }
                 self.world_materials
                     .draw_flares(&mut pass, &fog, &target.depth.sample_bind_group);
             }
@@ -458,6 +480,20 @@ impl GpuState {
     }
 }
 
+/// A normalized-device rectangle as a scissor in a `size` target's pixels (y down), a
+/// pixel wider each side; `None` when it covers the whole target.
+fn scissor(rect: [f32; 4], [w, h]: [u32; 2]) -> Option<[u32; 4]> {
+    let px = |v: f32, size: u32| ((v * 0.5 + 0.5) * size as f32).clamp(0.0, size as f32);
+    let x0 = (px(rect[0], w).floor() as u32).saturating_sub(1);
+    let x1 = (px(rect[2], w).ceil() as u32 + 1).min(w);
+    let y0 = (px(-rect[3], h).floor() as u32).saturating_sub(1);
+    let y1 = (px(-rect[1], h).ceil() as u32 + 1).min(h);
+    if x1 <= x0 || y1 <= y0 {
+        return Some([0, 0, 1.min(w), 1.min(h)]);
+    }
+    ([x0, y0, x1, y1] != [0, 0, w, h]).then_some([x0, y0, x1 - x0, y1 - y0])
+}
+
 fn upload(
     queue: &crate::frame_queue::FrameQueue,
     target: &gpu::Target,
@@ -477,4 +513,23 @@ fn upload(
             _padding: if sky { 5.0 } else { 1.0 },
         }),
     );
+}
+
+#[cfg(test)]
+mod scissor_tests {
+    use super::scissor;
+
+    #[test]
+    fn the_whole_screen_needs_no_scissor() {
+        assert_eq!(scissor([-1.0, -1.0, 1.0, 1.0], [3840, 2160]), None);
+    }
+
+    #[test]
+    fn the_top_right_quarter_is_the_upper_right_pixels() {
+        // Normalized y up is pixel y down: the upper half starts at row 0.
+        assert_eq!(
+            scissor([0.0, 0.0, 1.0, 1.0], [100, 50]),
+            Some([49, 0, 51, 26])
+        );
+    }
 }

@@ -83,7 +83,8 @@ impl Direct {
             size: DIRECT_HEADER + 4 * u64::from(size[0]) * u64::from(size[1]),
             usage: wgpu::BufferUsages::STORAGE
                 | wgpu::BufferUsages::INDIRECT
-                | wgpu::BufferUsages::COPY_DST,
+                | wgpu::BufferUsages::COPY_DST
+                | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
         let reset = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

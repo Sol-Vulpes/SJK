@@ -4749,6 +4749,18 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[lamp-cache-temple-night]
+area: Rendering & effects
+title: Faster lamp light on lamp-heavy maps (JoF Temple Night), culled sky portal views
+change: The lamp cache takes coarser surfaces and ignores its bake noise: fewer pixels lit lamp by lamp.
+change: Temple Night lobby at 4K (Sol's settings): GPU 7.6 -> 4.9 ms, lamp pass 4.3 -> 1.4 ms.
+change: Sky and map portal views cull by their own view; the sky draws only where sky shows.
+test: Temple Night at 4K, r_drawTimings 1 in the lobby: light-pass about 1.5 ms, not 4.
+test: Look over the floors and walls there: lamp light as smooth as before, no blocks or seams.
+test: JoFTemple and ffa5: lighting looks the same as before.
+test: A map with a sky portal (duel6): the sky shows whole when you turn and look up.
+note: Back to before for comparison: SJK_SKY_PORTAL_CULL=0 (sky); lamps need the old build.
+
 [ram-growth]
 area: Rendering & effects
 title: Less RAM: map textures, skeletons, body copies (hub #348)

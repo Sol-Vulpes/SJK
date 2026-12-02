@@ -111,6 +111,29 @@ fn live_map_cost() {
             hosts.push(gpu.frame_pacer.last);
         }
         let tag = std::env::var("SJK_SHOT_TAG").unwrap_or_else(|_| "live".to_owned());
+        if let Some(list) = gpu.world_materials.direct_lamp_list() {
+            // The header: three dispatch sizes, then the count of uncached receivers.
+            let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("direct-lamp count readback"),
+                size: 16,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            encoder.copy_buffer_to_buffer(list, 0, &readback, 0, 16);
+            gpu.queue.submit([encoder.finish()]);
+            let slice = readback.slice(..);
+            slice.map_async(wgpu::MapMode::Read, |result| result.expect("map the count"));
+            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            let words: Vec<u32> =
+                bytemuck::cast_slice(&slice.get_mapped_range().expect("mapped")).to_vec();
+            let pixels = (size[0] / 2) * (size[1] / 2);
+            println!(
+                "{tag} direct-lamp receivers: {} of {pixels} light texels ({:.1} %)",
+                words[3],
+                100.0 * f64::from(words[3]) / f64::from(pixels)
+            );
+        }
         let (cpu, wall) = (
             sjk_gpu_memory::process_cpu_seconds().unwrap_or(0.0) - cpu_start,
             wall_start.elapsed().as_secs_f64(),

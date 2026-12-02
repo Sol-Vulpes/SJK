@@ -1840,6 +1840,20 @@ follows the card's video memory since 25/10/2026: on a card under 16 GB a large 
 cache can be a resolution coarser, with more surfaces lit directly
 ([Experimental's lamp memory](#experimentals-lamp-memory)).
 
+Since 02/12/2026 the limit is sixteen times coarser, and a cache texel is poisoned (lit
+directly) when the second difference of its shown lamp light passes 0.16 instead of 0.04
+(`lamp_cache_rim.wgsl` `steep`). JoF's `JoFTempleNight` splits 339 glowing materials
+into 33,990 area lamps (up to 2,322 in one grid cell), which halve its cache to 512².
+Its whole main floor is 14.5 times coarser, and the 0.04 bound poisoned the bake's own
+noise in blocks across flat walls: 53 % of the light texels were lit lamp by lamp. At 4K
+with Sol's settings in the lobby (`setviewpos -39 185 -107 16`), the direct texels fell to
+16 %, `light-pass` from 4.32 to 1.43 ms and the GPU frame from 7.57 to 4.89 ms
+(`world_shot::live_map_cost`, which now prints the direct-lamp receiver count). The pictures
+differ from before by no more than two runs of one build differ, outside animated shaders,
+blades and moving lights: there, on `JoFTemple` (direct texels 2.7 % → 2.4 %) and on
+`mp/ffa5` (13.2 % → 12.5 %). A cache of 1024² (1.84 GiB) instead only took
+`light-pass` from 4.3 to 3.7 ms, so the budget is unchanged.
+
 The ignored world shot `world_shot::movers::movers_shadow_lamps` renders the movers with
 the most door lamps closed, open and with every mover hidden, from beside a lamp, and
 with `SJK_MOVER_TIMING=1` holds views for GPU timing (see its rustdoc).
@@ -4021,6 +4035,16 @@ The main view's PVS source cluster is the leaf of the camera actually used for t
 the camera sits behind and above the eye, often in another cluster; taking the eye's cluster
 culled walls the camera could see. Reflection, portal and scene views already used their own
 eye.
+
+The map portal and sky portal views cull their draws by their own frustum (`view_culling`'s
+scoped camera, as the reflections do); until 02/12/2026 they drew everything their PVS
+kept, wherever they looked. The sky portal's pass, its effects and its flares are also
+scissored to the screen rectangle of the main view's visible sky faces
+(`scene_sky_visibility.rs` `screen_rect`: each face's box, its edges cut just ahead of
+the eye). PVS cannot see walls, so indoors that rectangle is often still the whole
+screen: on `JoFTempleNight` the sky view stayed 0.89 ms at 4K in the lobby. It pays where
+the sky really fills part of the view. `SJK_SKY_PORTAL_CULL=0` draws the views as before,
+for comparison.
 
 A `portal` face (sort `portal`) shows a remote camera or a mirror when a `misc_portal_surface`
 entity (`ET_PORTAL`, 8) lies within 64 units of its plane, as stock's
