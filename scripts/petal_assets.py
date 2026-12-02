@@ -177,7 +177,7 @@ print("written ash_grey, ash_ember")
 
 def ember():
     """The Sun's ember: a small flake of fire, longer than it is wide, white hot along its
-    middle, its soft glow round it (the particle tints it from white gold to deep red, turns it
+    heart, orange red through its body and soft glow (the particle tints it from white gold to deep red, turns it
     fast so it tumbles and flickers from a sliver to a chip, and it is drawn added; Sekiro's
     fire embers, 02/12/2026)."""
     img = Image.new("RGBA", (SIZE, SIZE))
@@ -195,8 +195,9 @@ def ember():
             glow = math.exp(-r * r * 6.0) * 0.35
             glow *= max(0.0, 1.0 - math.hypot(x, y)) ** 0.5
             a = min(1.0, core * 1.1 + glow)
-            hot = min(1.0, core * 1.4)
-            px[i, j] = (255, int(round(255 * (0.8 + 0.2 * hot))), int(round(255 * (0.6 + 0.4 * hot))),
+            # white hot only at its very heart (its shine), its body and glow orange red
+            hot = min(1.0, math.exp(-f * 22.0) * 1.3)
+            px[i, j] = (255, int(round(255 * (0.42 + 0.58 * hot))), int(round(255 * (0.12 + 0.8 * hot))),
                         int(round(a * 255)))
     return img
 

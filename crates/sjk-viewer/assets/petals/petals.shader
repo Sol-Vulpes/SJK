@@ -1,7 +1,7 @@
 // The falling blossoms' petals (SJK; saber_petals.rs, scripts/petal_assets.py): a blossom
 // petal, both sides drawn, faded by the particle. The Thousand Cranes' paper crane, flying
 // right and flying left, white paper the particle tints. The Hearth's ash, grey and glowing. The
-// Sun's swing ember, a white spark the particle tints, added to what is behind it. The Moon's
+// Sun's ember, a flake of fire the particle tints, added twice to what is behind it (its shine). The Moon's
 // moondust, a speck of white light the particle tints, added (its alpha fades it). DOOM's
 // cinder, a black flake burning red at its edge, blended.
 
@@ -93,6 +93,13 @@ gfx/sjk/petals/ember
 {
 	nopicmip
 	cull none
+	{
+		map gfx/sjk/petals/ember
+		blendFunc GL_SRC_ALPHA GL_ONE
+		rgbGen vertex
+		alphaGen vertex
+	}
+	// twice over: its shine, the white-hot heart burning past the orange
 	{
 		map gfx/sjk/petals/ember
 		blendFunc GL_SRC_ALPHA GL_ONE
