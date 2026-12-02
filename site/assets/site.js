@@ -32,7 +32,7 @@ const PLATFORMS = {
 };
 
 // Donations (docs/sjk.md, "Donations"). The card reads the live goal from the SJK hub
-// (`hub`, which Ko-fi's webhook keeps up to date); the other values are what it shows
+// (`hub`); the other values are what it shows
 // when the hub cannot be reached: `url` the donation page (an https address; anything
 // else says the link is coming), `goal` the monthly goal and `raised` what came in
 // this month, both whole euros.
@@ -41,7 +41,7 @@ const DONATION = {
   // asked. Set to false along with removing index.html's hidden attributes.
   shelved: true,
   hub: "https://sjk.dfox.app/v1/donations/goal",
-  url: "https://ko-fi.com/soljk",
+  url: "",
   goal: 200,
   raised: 0,
   monthly: true,
@@ -490,7 +490,7 @@ function showDonation(donation) {
   if (state.url) {
     link.href = state.url;
     link.rel = "noopener";
-    link.textContent = "Donate on Ko-fi";
+    link.textContent = "Donate";
     link.classList.remove("waiting");
     link.removeAttribute("aria-disabled");
   } else {
