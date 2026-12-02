@@ -1,5 +1,5 @@
 //! The in-game SJK pop-up: SJK's own screens, reached from the SJK button
-//! left of About on the classic bar. The SJK UI has them in its row of icons and
+//! left of About on the classic bar. The SJK UI has them in its row of tools and
 //! on its Profile screen instead (`sjk_focus.rs`, `profile_hub.rs`).
 //! Add an entry to [`ENTRIES`] and its action in `game_menu_actions.rs`
 //! (`activate_sjk_row`).

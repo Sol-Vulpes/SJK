@@ -647,7 +647,7 @@ Join, Profile, Add Bot, Settings (retail's Controls and Setup), Vote, Call Vote
 and Exit, after SJK's own narrower SJK button at its left end. Each opens a pop-up under it or the matching screen. SJK's pop-up holds
 SJK's own screens, for now the [changelog page](#changelog-page)
 ([ingame_menu/sjk.rs](../crates/sjk-viewer/src/ingame_menu/sjk.rs) lists them);
-the SJK UI's in-game menu has them in its row of icons instead
+the SJK UI's in-game menu has them in its row of tools instead
 ([sjk-ui.md](sjk-ui.md#in-game-menu)), its Join and Vote on the match card.
 About shows the server info. Join picks
 a team, or opens the class page in Siege (the team first, then that team's
@@ -1693,7 +1693,7 @@ only act under `cg_cameraStyle sjk`; the default `ejk` style keeps its own camer
 Camera control (named Shot controls until 08/10/2026) is a panel for framing
 screenshots and recordings in a match or a demo
 ([ingame_menu/shot.rs](../crates/sjk-viewer/src/ingame_menu/shot.rs)). The game
-menu's camera icon opens it (the SJK UI's row of icons; the classic bar has no
+menu's camera tool opens it (the SJK UI's row of tools; the classic bar has no
 entry), as do F8 while F8 has no binding, the `cameracontrol` command (bindable
 under Controls > Other) and the quick wheel's Camera control. It drives the
 console's presentation director, the same one as the `demo_camera` and

@@ -47,8 +47,8 @@ const BELOW_TIMER: f32 = 44.0;
 /// server counts its caller's YES (`Cmd_CallVote_f`).
 const CALL_WINDOW: Duration = Duration::from_secs(5);
 /// The keys that vote while the player has not voted yet, whatever they are bound to.
-pub(super) const YES_KEY: &str = "F1";
-pub(super) const NO_KEY: &str = "F2";
+pub(crate) const YES_KEY: &str = "F1";
+pub(crate) const NO_KEY: &str = "F2";
 
 /// One vote's texts and numbers for its card.
 #[derive(Debug, Default)]

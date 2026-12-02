@@ -1,6 +1,6 @@
 //! What the SJK UI's in-game menu ([`super::sjk_view`]) does where it differs
-//! from the shared pages: its main page's entries, the row of icons under the
-//! emblem, the match card's controls and the docked SJK chat
+//! from the shared pages: its main page's entries, the row of tools under the
+//! dial, the match card's controls and the docked SJK chat
 //! ([`super::sjk_focus`]) with the keys that move between them and the keys typed in
 //! the chat's field, its Leave page, Escape returning to what opened a page, and the
 //! match card read from the live session. Siege's classes, the call-vote lists
@@ -18,6 +18,23 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 /// `persistant[PERS_SCORE]` and `persistant[PERS_RANK]`.
 const PERS_SCORE: usize = 0;
 const PERS_RANK: usize = 2;
+
+/// The main page's entry a number key opens (1 the first), if it is one.
+pub(crate) fn entry_key(key: KeyCode) -> Option<usize> {
+    let number = match key {
+        KeyCode::Digit1 | KeyCode::Numpad1 => 1,
+        KeyCode::Digit2 | KeyCode::Numpad2 => 2,
+        KeyCode::Digit3 | KeyCode::Numpad3 => 3,
+        KeyCode::Digit4 | KeyCode::Numpad4 => 4,
+        KeyCode::Digit5 | KeyCode::Numpad5 => 5,
+        KeyCode::Digit6 | KeyCode::Numpad6 => 6,
+        KeyCode::Digit7 | KeyCode::Numpad7 => 7,
+        KeyCode::Digit8 | KeyCode::Numpad8 => 8,
+        KeyCode::Digit9 | KeyCode::Numpad9 => 9,
+        _ => return None,
+    };
+    Some(number - 1)
+}
 
 impl GpuState {
     /// Activate the focused row of an SJK UI page whose rows are its own.
@@ -83,7 +100,7 @@ impl GpuState {
         }
     }
 
-    /// Take an icon of the row under the emblem. SJK's pages are drawn by the console
+    /// Take a tool of the row under the dial. SJK's pages are drawn by the console
     /// over the game menu, which shows again when they close.
     pub(crate) fn activate_sjk_icon(&mut self, icon: Icon) {
         match icon {
@@ -126,12 +143,12 @@ impl GpuState {
         }
         match control {
             Control::VoteYes | Control::VoteNo => {
-                if let Some(command) = control
-                    .command()
-                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                {
-                    self.send_menu_reliable(command);
-                }
+                // The team's vote takes `teamvote`.
+                let command = self
+                    .in_game_menu
+                    .card
+                    .vote_command(control == Control::VoteYes);
+                self.send_menu_reliable(command);
                 self.close_game_menu();
             }
             Control::Team(team) => self.select_team(team),
@@ -143,11 +160,32 @@ impl GpuState {
     }
 
     /// A key on the SJK UI's main page: the list, the icons and the card share the
-    /// arrows, Tab, Enter and Escape ([`sjk_focus::step`]). Returns false for keys it
+    /// arrows, Tab, Enter and Escape ([`sjk_focus::step`]); 1 to 7 open the list's
+    /// entries while it has the keyboard, F1 and F2 vote while a vote is on (the docked
+    /// chat's field, while typed in, took every key before). Returns false for keys it
     /// leaves to the shared handling.
     pub(crate) fn sjk_main_key(&mut self, key: KeyCode) -> bool {
         if !self.in_game_menu.is_sjk() || self.game_menu_page != Page::Main {
             return false;
+        }
+        if let Some(row) = entry_key(key)
+            && self.in_game_menu.focus == Focus::List
+        {
+            if Entry::at(row).is_some() {
+                self.game_menu_row = row;
+                self.activate_sjk_entry(row);
+            }
+            return true;
+        }
+        if matches!(key, KeyCode::F1 | KeyCode::F2)
+            && self.in_game_menu.sjk_controls().takes(Control::VoteYes)
+        {
+            self.activate_sjk_control(if key == KeyCode::F1 {
+                Control::VoteYes
+            } else {
+                Control::VoteNo
+            });
+            return true;
         }
         let shift = self
             .console
@@ -188,7 +226,7 @@ impl GpuState {
         true
     }
 
-    /// A pointer event on the SJK UI's main page's row of icons, match card or docked
+    /// A pointer event on the SJK UI's main page's row of tools, match card or docked
     /// chat (`token`): hovering gives it the keyboard (a chat sender's name only shows
     /// their card), a click acts. Returns false for the other tokens.
     pub(crate) fn sjk_main_pointer(&mut self, kind: sjk_ui::UiEventKind, token: usize) -> bool {
@@ -342,5 +380,35 @@ impl GpuState {
             session.team_scores(),
             self.last_connect_address.as_deref(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn number_keys_name_the_main_pages_entries() {
+        assert_eq!(entry_key(KeyCode::Digit1), Some(0));
+        assert_eq!(entry_key(KeyCode::Numpad7), Some(6));
+        assert_eq!(entry_key(KeyCode::KeyA), None);
+        assert_eq!(entry_key(KeyCode::Digit0), None);
+        // Each of 1 to 7 opens an entry; 8 and 9 have none to open.
+        for (index, key) in [
+            KeyCode::Digit1,
+            KeyCode::Digit2,
+            KeyCode::Digit3,
+            KeyCode::Digit4,
+            KeyCode::Digit5,
+            KeyCode::Digit6,
+            KeyCode::Digit7,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(entry_key(key).and_then(Entry::at), Entry::at(index));
+            assert!(Entry::at(index).is_some());
+        }
+        assert_eq!(entry_key(KeyCode::Digit8).and_then(Entry::at), None);
     }
 }
