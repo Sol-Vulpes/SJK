@@ -176,9 +176,17 @@ impl ViewerConsole {
             }
             PanelAction::Ban(key_id) => crate::chat_ban::press(&key_id),
             PanelAction::Translate { message, text } => {
-                match crate::player_identity::translate(text) {
-                    Some(serial) => self.sjk_chat_panel.translation_sent(message, serial),
-                    None => self.push_log("^3Translate: the SJK identity is off (cl_identity 1)"),
+                let to = crate::chat::translate::target_of(
+                    self.text_cvar(crate::chat::translate::TO_CVAR).ok(),
+                );
+                match crate::chat::translate::checked_target(&to) {
+                    Err(why) => self.push_log(format!("^3Translate: {why}")),
+                    Ok(to) => match crate::player_identity::translate(text, to) {
+                        Some(serial) => self.sjk_chat_panel.translation_sent(message, serial),
+                        None => {
+                            self.push_log("^3Translate: the SJK identity is off (cl_identity 1)");
+                        }
+                    },
                 }
             }
             PanelAction::Trade(key_id) => {
@@ -263,10 +271,11 @@ impl ViewerConsole {
             .map(str::to_owned)
             .unwrap_or_default();
         let translate = (self.bool_cvar(crate::chat::translate::CVAR) != Some(false)).then(|| {
-            crate::chat::translate::Skip::parse(
-                self.text_cvar(crate::chat::translate::SKIP_CVAR)
-                    .unwrap_or(crate::chat::translate::SKIP_DEFAULT),
+            crate::chat::translate::settings(
+                self.text_cvar(crate::chat::translate::SKIP_CVAR).ok(),
+                self.text_cvar(crate::chat::translate::TO_CVAR).ok(),
             )
+            .0
         });
         let inputs = Inputs {
             chat: chat.as_ref(),

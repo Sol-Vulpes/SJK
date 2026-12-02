@@ -3820,7 +3820,8 @@ could not take through the game server. See [hub-chat.md](hub-chat.md#encrypted-
 
 ### Chat translation
 
-A foreign chat line is put into English on request only (Creo's idea, 10/11/2026;
+A foreign chat line is put into English, or since 02/12/2026 the language the player
+picks (`cl_chatTranslateTo`), on request only (Creo's idea, 10/11/2026;
 [chat/translate.rs](../crates/sjk-viewer/src/chat/translate.rs)). Nothing is
 translated on its own and nothing goes to the game server:
 
@@ -3830,14 +3831,14 @@ translated on its own and nothing goes to the game server:
   can be clicked. A click on the sender's name still opens their card. The player's own
   lines, SJK's notices and translations, a blocked player's lines and a line already
   translated are not offered. The click is the ask, so the language guess does not
-  hold it back, except that a line the guess is sure is English (or a skipped
-  language) is not sent: a notice says so.
+  hold it back, except that a line the guess is sure is in the target language (or a
+  skipped one) is not sent: a notice says so.
 - `/tr` typed in the chat field, on any channel, translates the newest line in the
   feed that looks foreign; `/tr <text>` translates the text given. The field closes
   and nothing is said.
 - The console's `tr` and `tr <text>` do the same.
 - The SJK chat page offers **Translate** at the right of the chosen message's sender,
-  for another player's message that is not surely in English or a skipped language
+  for another player's message that is not surely in the target language or a skipped one
   (a short line the guess cannot tell is offered all the same). The translation shows
   under the message in the list.
 
@@ -3849,7 +3850,7 @@ budget is spent, or the translator failed.
 
 Which line is foreign is guessed on this PC, offline (`whatlang`, MIT): colour codes and
 emoji are left out, and a line counts when the guess is sure enough and its language is
-neither English nor one of `cl_chatTranslateSkip`'s. A line of fewer than three words
+neither the target language (`cl_chatTranslateTo`) nor one of `cl_chatTranslateSkip`'s. A line of fewer than three words
 counts only when its script alone says so (Cyrillic, Greek, Han...): "gg" or "salut"
 are not taken by a bare `/tr`, though `/tr salut` and the page's button still
 translate them.
@@ -3879,8 +3880,20 @@ work as before, their translation at the end of the scrollback.
 
 - `cl_chatTranslate` (archived, default 1; Settings > Chat > Translate chat): 0 turns
   the click, `/tr`, `tr` and Translate off; a typed `/tr` then says so and is still not said.
-- `cl_chatTranslateSkip` (archived, default `en`; Settings > Chat > Never translate):
-  ISO 639-1 codes separated by spaces or commas (`en sk cs`), never offered; English
+- `cl_chatTranslateTo` (archived, default `en`; Settings > Chat > Translate into, since
+  02/12/2026): the language translations come in, a language tag Azure Translator
+  knows. Settings lists 41 (`chat::translate::LANGUAGES`, by name); any other tag may
+  be typed in the console (`pt-PT`, `zh-Hant`, `sr-Latn`). Lines guessed to be in it
+  (its primary subtag: `zh` for `zh-Hans`) are never offered, so with another language
+  English lines are. A value that is no language tag is refused before anything is
+  sent (`cl_chatTranslateTo "x" is not a language code`), one the translator does not
+  know by the hub ("The translator does not know that language"). English goes
+  without `to`, so it works with any hub; another language needs the hub of
+  02/12/2026 (an older one answers "Translation needs an updated SJK hub"). The
+  client's cache is per language.
+- `cl_chatTranslateSkip` (archived, default empty since 02/12/2026, was `en`; Settings >
+  Chat > Never translate): ISO 639-1 codes of the other languages you read, separated
+  by spaces or commas (`en sk cs`), never offered; the `cl_chatTranslateTo` language
   never is, whatever the list says.
 
 **Privacy**: only the lines you choose to translate leave this PC. They go, signed by

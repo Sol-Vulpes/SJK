@@ -492,7 +492,14 @@ const CHAT: &[Section] = &[
             "cl_giphyKey",
         ],
     ),
-    section("Translation", &["cl_chatTranslate", "cl_chatTranslateSkip"]),
+    section(
+        "Translation",
+        &[
+            "cl_chatTranslate",
+            "cl_chatTranslateTo",
+            "cl_chatTranslateSkip",
+        ],
+    ),
     section(
         "Privacy and blocks",
         &["cl_e2eWhispers", "cl_staffBlocks", "cl_ignoreMutesSounds"],

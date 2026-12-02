@@ -1526,13 +1526,19 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::chat::translate::CVAR,
             true,
             archive,
-            "Offer to translate foreign chat lines into English through the SJK hub, only the line you choose (/tr, tr, the SJK chat page's Translate)",
+            "Offer to translate foreign chat lines into your language (cl_chatTranslateTo) through the SJK hub, only the line you choose (/tr, tr, the SJK chat page's Translate)",
+        ),
+        CvarDefinition::new(
+            crate::chat::translate::TO_CVAR,
+            crate::chat::translate::TO_DEFAULT,
+            archive,
+            "The language chat lines are translated into, a language tag (en, sk, de, pt-PT, zh-Hans); lines in it are never offered",
         ),
         CvarDefinition::new(
             crate::chat::translate::SKIP_CVAR,
             crate::chat::translate::SKIP_DEFAULT,
             archive,
-            "Languages never offered for translation, ISO 639-1 codes separated by spaces or commas (en sk cs); English never is",
+            "Other languages never offered for translation, ISO 639-1 codes separated by spaces or commas (en sk cs); the cl_chatTranslateTo language never is",
         ),
         CvarDefinition::new(
             crate::e2e_whispers::CVAR,
