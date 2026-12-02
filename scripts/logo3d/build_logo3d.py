@@ -44,6 +44,13 @@ CYCLES = "cycles" in argv
 N = next((int(a) for a in argv[1:] if a.isdigit()), 1024)
 RES = next((int(a[4:]) for a in argv if a.startswith("res=")), 1024)
 ONLY = next((a[5:].split(",") for a in argv if a.startswith("shot=")), None)
+SAMPLES = next((int(a[8:]) for a in argv if a.startswith("samples=")), 256)
+# The lamps (watts), the world's strength and the exposure; `light=front:300,...`
+# overrides some, to try a change without editing.
+LIGHT = {"key": 180.0, "front": 200.0, "soft": 45.0, "rim": 120.0, "world": 0.35, "exposure": -0.6}
+for a in argv:
+    if a.startswith("light="):
+        LIGHT.update({k: float(v) for k, v in (kv.split(":") for kv in a[6:].split(","))})
 
 # ---------------------------------------------------------------------------
 # Core measurements (v2; 1.0 = half the 2048 image; y up)
@@ -368,23 +375,23 @@ def glass():
 
 MAT = {
     "Gold": metal("Gold", (0.96, 0.62, 0.22), 0.27),
-    "PaleGold": metal("PaleGold", (1.00, 0.76, 0.40), 0.36),
+    "PaleGold": metal("PaleGold", (0.88, 0.62, 0.30), 0.36),
     "OldGold": metal("OldGold", (0.86, 0.52, 0.18), 0.30),
-    "Copper": metal("Copper", (0.88, 0.38, 0.19), 0.29),
+    "Copper": metal("Copper", (0.72, 0.26, 0.11), 0.29),
     "DarkCopper": metal("DarkCopper", (0.58, 0.23, 0.10), 0.33),
-    "SlatCopper": metal("SlatCopper", (0.80, 0.35, 0.16), 0.28),
+    "SlatCopper": metal("SlatCopper", (0.66, 0.24, 0.10), 0.28),
 }
 MAT_SLOT = glass()
-MAT_STEEL = gunmetal("Gunmetal", (0.19, 0.21, 0.25))                                       # sword, K, ring
-MAT_INSET = gunmetal("GunmetalInset", (0.15, 0.16, 0.185), 0.30, 0.42)
+MAT_STEEL = gunmetal("Gunmetal", (0.040, 0.044, 0.052), 0.20, 0.32)                                       # sword, K, ring
+MAT_INSET = gunmetal("GunmetalInset", (0.030, 0.032, 0.038), 0.30, 0.42)
 MAT_WALL = gunmetal("GunmetalWall", (0.09, 0.095, 0.11), 0.55, 0.7)   # letters' side walls
 MAT_BRIGHT = gunmetal("PolishedSteel", (0.70, 0.70, 0.72), 0.12, 0.2)
-MAT_CU = spun("SpunCopper", (0.93, 0.45, 0.20), 0.24, glow=2.6)
-MAT_CU2 = spun("SpunCopperDark", (0.66, 0.28, 0.12), 0.30, glow=0.8)
-MAT_LIP = spun("SpunGoldLip", (1.0, 0.72, 0.42), 0.16, glow=1.0)
+MAT_CU = spun("SpunCopper", (0.20, 0.075, 0.03), 0.30, glow=1.3)
+MAT_CU2 = spun("SpunCopperDark", (0.12, 0.045, 0.02), 0.34, glow=0.35)
+MAT_LIP = spun("SpunGoldLip", (0.45, 0.26, 0.11), 0.22, glow=0.6)
 MAT_BAND = tech_band()
-MAT_GROOVE = emissive("GrooveGlow", (1.0, 0.28, 0.04), 5.0)
-MAT_GLOW = emissive("GlowRing", (1.0, 0.30, 0.035), 8.0)
+MAT_GROOVE = emissive("GrooveGlow", (1.0, 0.30, 0.02), 0.7)
+MAT_GLOW = emissive("GlowRing", (1.0, 0.36, 0.03), 2.4)
 MAT_STAR = emissive("GlowStar", (1.0, 0.62, 0.25), 16.0)
 MAT_DOT = emissive("GlowDot", (1.0, 0.50, 0.16), 9.0)
 MAT_CYAN = emissive("Cyan", (0.30, 0.92, 1.0), 14.0)
@@ -1095,6 +1102,7 @@ if RENDER:
     Lk.new(tc.outputs["Generated"], sep.inputs[0])
     Lk.new(sep.outputs["Z"], ramp.inputs[0])
     Lk.new(ramp.outputs[0], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = LIGHT["world"]
     bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 6, 0), rotation=(math.radians(90), 0, 0))
     bd = bpy.context.active_object
     bd.name = "Backdrop"
@@ -1119,15 +1127,20 @@ if RENDER:
         aim(o, loc)
         lights[name] = o
 
-    area("Key", (-3.0, -4.0, 3.0), 520, (1.0, 0.88, 0.72), 1.4)
-    area("Fill", (3.5, -3.0, -0.5), 60, (0.72, 0.84, 1.0), 3.0)
-    area("Rim", (2.0, 3.0, 2.5), 400, (1.0, 0.62, 0.35), 2.0)
-    area("Top", (0.4, -2.5, 4.5), 70, (1.0, 0.93, 0.82), 3.0)
-    area("Under", (0.3, -4.0, -3.2), 160, (1.0, 0.80, 0.58), 2.0)   # lifts the lower half
+    # Even, soft light from the front, as in the painting: one broad softbox
+    # behind the camera and four dim ones round it, so every blade keeps its
+    # own colour and no side burns white. The dish's ring is the hot light.
+    area("Front", (0.0, -7.0, 0.6), LIGHT["front"], (1.0, 0.90, 0.76), 7.0)
+    for name, loc in (("SoftL", (-4.5, -4.5, 1.5)), ("SoftR", (4.5, -4.5, 1.5)),
+                      ("SoftT", (0.0, -4.5, 4.8)), ("SoftB", (0.0, -4.5, -4.0))):
+        area(name, loc, LIGHT["soft"], (1.0, 0.86, 0.68), 4.0)
+    # a gentle key from the upper left gives each blade a lit and a shaded facet
+    area("Key", (-2.6, -5.0, 3.2), LIGHT["key"], (1.0, 0.90, 0.74), 2.5)
+    area("Rim", (2.0, 3.0, 2.5), LIGHT["rim"], (1.0, 0.62, 0.35), 2.0)
 
     if CYCLES:
         scene.render.engine = "CYCLES"
-        scene.cycles.samples = 256
+        scene.cycles.samples = SAMPLES
         scene.cycles.use_denoising = True
         try:
             prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -1147,6 +1160,7 @@ if RENDER:
             pass
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Punchy"
+    scene.view_settings.exposure = LIGHT["exposure"]
     try:
         tree = bpy.data.node_groups.new("Bloom", "CompositorNodeTree")
         scene.compositing_node_group = tree
