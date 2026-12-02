@@ -187,7 +187,7 @@ def spun(name, color, rough, glow=0.0):
     if glow:
         fall = Nd.new("ShaderNodeMapRange")
         fall.inputs["From Min"].default_value, fall.inputs["From Max"].default_value = 0.05, 0.235
-        fall.inputs["To Min"].default_value, fall.inputs["To Max"].default_value = 0.15, 1.0
+        fall.inputs["To Min"].default_value, fall.inputs["To Max"].default_value = 0.4, 1.0
         L.new(r, fall.inputs["Value"])
         b.inputs["Emission Color"].default_value = (1.0, 0.33, 0.06, 1)
         L.new(math_node(Nd, L, "MULTIPLY", math_node(Nd, L, "POWER", fall.outputs["Result"], 2.0), glow),
@@ -195,27 +195,48 @@ def spun(name, color, rough, glow=0.0):
     return m
 
 
+def band_mask(Nd, L, r, lo, hi):
+    return math_node(Nd, L, "MULTIPLY", math_node(Nd, L, "GREATER_THAN", r, lo),
+                     math_node(Nd, L, "LESS_THAN", r, hi))
+
+
+def tick_ring():
+    """The tick ring over the dark band: ticks every 2 degrees and a longer one
+    every 10, lit orange, on a disc of its own so the menu can turn it."""
+    m = bpy.data.materials.new("TickRing")
+    m.use_nodes = True
+    Nd, L = m.node_tree.nodes, m.node_tree.links
+    Nd.remove(Nd["Principled BSDF"])
+    r, a = polar(Nd, L)
+
+    def ticks(n, duty):
+        return math_node(Nd, L, "LESS_THAN", math_node(Nd, L, "FRACT", math_node(Nd, L, "MULTIPLY", a, n)), duty)
+
+    lit = math_node(Nd, L, "MAXIMUM",
+                    math_node(Nd, L, "MULTIPLY", band_mask(Nd, L, r, 0.268, 0.277), ticks(180.0, 0.22)),
+                    math_node(Nd, L, "MULTIPLY", band_mask(Nd, L, r, 0.268, 0.287), ticks(36.0, 0.05)))
+    em = Nd.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (1.0, 0.42, 0.12, 1)
+    em.inputs["Strength"].default_value = 1.1
+    tr = Nd.new("ShaderNodeBsdfTransparent")
+    mix = Nd.new("ShaderNodeMixShader")
+    L.new(lit, mix.inputs["Fac"])
+    L.new(tr.outputs[0], mix.inputs[1])
+    L.new(em.outputs[0], mix.inputs[2])
+    L.new(mix.outputs[0], Nd["Material Output"].inputs["Surface"])
+    return m
+
+
 def tech_band():
-    """Dark band under the ring: engraved ticks every 2 degrees, a longer one
-    every 10, and two fine grooves, all cut into dark gunmetal."""
+    """Dark band under the ring with two fine grooves cut into dark gunmetal
+    (its ticks are the tick ring's, laid over it)."""
     m, Nd, L, b = new_mat("TechBand")
     b.inputs["Metallic"].default_value = 1.0
     b.inputs["Base Color"].default_value = (0.13, 0.11, 0.10, 1)
     b.inputs["Roughness"].default_value = 0.36
     r, a = polar(Nd, L)
-
-    def band(lo, hi):
-        return math_node(Nd, L, "MULTIPLY", math_node(Nd, L, "GREATER_THAN", r, lo),
-                         math_node(Nd, L, "LESS_THAN", r, hi))
-
-    def ticks(n, duty):
-        return math_node(Nd, L, "LESS_THAN", math_node(Nd, L, "FRACT", math_node(Nd, L, "MULTIPLY", a, n)), duty)
-
-    cut = math_node(Nd, L, "MAXIMUM",
-                    math_node(Nd, L, "MULTIPLY", band(0.268, 0.277), ticks(180.0, 0.22)),
-                    math_node(Nd, L, "MULTIPLY", band(0.268, 0.287), ticks(36.0, 0.05)))
-    cut = math_node(Nd, L, "MAXIMUM", cut, band(0.2645, 0.2660))
-    cut = math_node(Nd, L, "MAXIMUM", cut, band(0.2905, 0.2920))
+    cut = math_node(Nd, L, "MAXIMUM", band_mask(Nd, L, r, 0.2645, 0.2660),
+                    band_mask(Nd, L, r, 0.2905, 0.2920))
     bp = Nd.new("ShaderNodeBump")
     bp.invert = True
     bp.inputs["Strength"].default_value = 0.8
@@ -523,12 +544,47 @@ bmesh.ops.create_circle(bm, cap_ends=False, segments=12, radius=0.0088)
 prof = [v.co.copy() for v in bm.verts]
 bm.free()
 GLOW_RING = [(R_GLOW + p.x, 0.0565 + p.y, 0) for p in prof] + [(R_GLOW + prof[0].x, 0.0565 + prof[0].y, 0)]
-mirror_z(lathe("GlowRing", GLOW_RING, [MAT_GLOW], closed=True))
+# The whole tube lights the dish but is never seen: what shows is the neon,
+# four arcs of the same tube with a glint in each gap, which the menu turns.
+glow_light = mirror_z(lathe("GlowRing", GLOW_RING, [MAT_GLOW], closed=True))
+for attr in ("visible_camera", "visible_glossy", "visible_transmission"):
+    setattr(glow_light, attr, False)
+NEON_GAP = 24.0       # degrees between two arcs, centred on 0, 90, 180 and 270
 
-# six tick stars across the ring (the ones at 90/270 would sit under the sword)
+
+def arc_tube(name, prof, a0, a1, mat, seg=96):
+    """The ring's tube profile (offsets round (R_GLOW, 0.0565)) swept from a0
+    to a1 degrees round Z, with flat ends."""
+    bm = bmesh.new()
+    rings = []
+    for i in range(seg + 1):
+        t = math.radians(a0 + (a1 - a0) * i / seg)
+        c, s = math.cos(t), math.sin(t)
+        rings.append([bm.verts.new(((R_GLOW + p.x) * c, (R_GLOW + p.x) * s, 0.0565 + p.y)) for p in prof])
+    n = len(prof)
+    for i in range(seg):
+        for k in range(n):
+            bm.faces.new((rings[i][k], rings[i][(k + 1) % n], rings[i + 1][(k + 1) % n], rings[i + 1][k]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return finish(name, me, mat)
+
+
+for k in range(4):
+    mirror_z(arc_tube(f"NeonArc_{k}", prof, 90 * k + NEON_GAP / 2, 90 * (k + 1) - NEON_GAP / 2, MAT_GLOW))
+
+# a glint in each of the neon's gaps
 STAR = [(0.032, 0), (0.0045, 0.0045), (0, 0.013), (-0.0045, 0.0045),
         (-0.032, 0), (-0.0045, -0.0045), (0, -0.013), (0.0045, -0.0045)]
-slabs("GlowStars", [rot(STAR, a, R_GLOW) for a in (0, 45, 135, 180, 225, 315)], 0.0705, MAT_STAR)
+slabs("GlowStars", [rot(STAR, a, R_GLOW) for a in (0, 90, 180, 270)], 0.0705, MAT_STAR)
+
+# the tick ring, a lit pattern on a thin disc just over the dark band
+TICKS = [(0.262, 0.0606, 0), (0.296, 0.0606, 0)]
+mirror_z(lathe("TickRing", TICKS, [tick_ring()]))
 
 # dot rows on the dark copper band, in the arcs between the stars
 dots = []
@@ -1198,38 +1254,106 @@ if RENDER:
         bpy.ops.render.render(write_still=True)
 
     if "layers" in argv:
-        # The game menu's layers, straight on (ortho 2.2): the emblem without
-        # bloom on a transparent film, and its bloom alone (bloomed minus
-        # plain) as opaque light on black, which the menu adds and breathes.
-        aim(cam, (0, -6, 0))
-        cam_data.type, cam_data.ortho_scale = "ORTHO", 2.2
-        scene.render.resolution_x = scene.render.resolution_y = RES
-        scene.render.film_transparent = True
-        bpy.data.objects["Backdrop"].hide_render = True
-        bloom_tree = scene.compositing_node_group
-        scene.compositing_node_group = None
-        scene.render.filepath = str(DIR / "layer_base.png")
-        bpy.ops.render.render(write_still=True)
-        tree = bloom_tree
-        rl = next(n for n in tree.nodes if n.bl_idname == "CompositorNodeRLayers")
-        gl = next(n for n in tree.nodes if n.bl_idname == "CompositorNodeGlare")
-        out = next(n for n in tree.nodes if n.bl_idname == "NodeGroupOutput")
-        mix = tree.nodes.new("ShaderNodeMix")
-        mix.data_type, mix.blend_type, mix.clamp_result = "RGBA", "SUBTRACT", True
-        mix.inputs["Factor"].default_value = 1.0
-        tree.links.new(gl.outputs["Image"], mix.inputs[6])
-        tree.links.new(rl.outputs["Image"], mix.inputs[7])
-        sa = tree.nodes.new("CompositorNodeSetAlpha")
-        try:
-            sa.mode = "REPLACE_ALPHA"
-        except Exception:
-            sa.inputs["Type"].default_value = "Replace Alpha"
-        sa.inputs["Alpha"].default_value = 1.0
-        tree.links.new(mix.outputs[2], sa.inputs["Image"])
-        tree.links.new(sa.outputs["Image"], out.inputs[0])
-        scene.compositing_node_group = tree
-        scene.render.filepath = str(DIR / "layer_glow.png")
-        bpy.ops.render.render(write_still=True)
+        # The game menu's layers, straight on, so it can move their parts:
+        #   layer_body    the star and the dish without what turns, transparent
+        #   layer_top     the sword (its lights dark), the band's brackets, transparent
+        #   layer_cyan    the sword's lights alone, with a little bloom, as light
+        #   layer_glow    the bloom of body and top (bloomed minus plain), as light
+        #   ring_ticks, ring_dots, ring_neon   the dish's turning rings as light,
+        #                 framed on the dish only (RING_SPAN), the neon with its bloom
+        # "As light" is opaque on black: premultiplied colour the menu adds.
+        RING_SPAN = 0.68
+        parts = {
+            "top": lambda n: n.startswith(("Letter_", "Spine_", "Readout", "Grille", "GoldLance",
+                                           "Brackets", "BracketBolts")) and n != "ReadoutLights",
+            "cyan": lambda n: n in ("ReadoutLights", "RailLights"),
+            "ticks": lambda n: n == "TickRing",
+            "dots": lambda n: n == "GlowDots",
+            "neon": lambda n: n.startswith("NeonArc_") or n == "GlowStars",
+        }
+        moving = ("cyan", "ticks", "dots", "neon")
+
+        def part(name):
+            return next((k for k, f in parts.items() if f(name)), "body")
+
+        meshes = [o for o in col.objects if o.type == "MESH" and o.name != "GlowRing"]
+
+        def show(visible, gone=()):
+            """Camera sees only the parts in `visible`; the parts in `gone`
+            are not rendered at all (no light, no shadow)."""
+            for o in meshes:
+                k = part(o.name)
+                o.visible_camera = k in visible
+                o.hide_render = k in gone
+
+        def compositor(kind, size=0.55, threshold=1.0, strength=0.5):
+            """None, "light" (bloomed, opaque) or "bloom" (bloomed minus plain, opaque)."""
+            if kind is None:
+                scene.compositing_node_group = None
+                return
+            tree = bpy.data.node_groups.new("Layer", "CompositorNodeTree")
+            rl = tree.nodes.new("CompositorNodeRLayers")
+            gl = tree.nodes.new("CompositorNodeGlare")
+            out = tree.nodes.new("NodeGroupOutput")
+            tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+            for k, v in (("Type", "Bloom"), ("Quality", "High"), ("Threshold", threshold),
+                         ("Strength", strength), ("Size", size)):
+                if k in gl.inputs:
+                    gl.inputs[k].default_value = v
+            tree.links.new(rl.outputs["Image"], gl.inputs["Image"])
+            src = gl.outputs["Image"]
+            if kind == "bloom":
+                mix = tree.nodes.new("ShaderNodeMix")
+                mix.data_type, mix.blend_type, mix.clamp_result = "RGBA", "SUBTRACT", True
+                mix.inputs["Factor"].default_value = 1.0
+                tree.links.new(src, mix.inputs[6])
+                tree.links.new(rl.outputs["Image"], mix.inputs[7])
+                src = mix.outputs[2]
+            sa = tree.nodes.new("CompositorNodeSetAlpha")
+            try:
+                sa.mode = "REPLACE_ALPHA"
+            except Exception:
+                sa.inputs["Type"].default_value = "Replace Alpha"
+            sa.inputs["Alpha"].default_value = 1.0
+            tree.links.new(src, sa.inputs["Image"])
+            tree.links.new(sa.outputs["Image"], out.inputs[0])
+            scene.compositing_node_group = tree
+
+        def layer(name, span, res):
+            aim(cam, (0, -6, 0))
+            cam_data.type, cam_data.ortho_scale = "ORTHO", span
+            scene.render.resolution_x = scene.render.resolution_y = res
+            scene.render.film_transparent = True
+            bpy.data.objects["Backdrop"].hide_render = True
+            scene.render.filepath = str(DIR / f"{name}.png")
+            bpy.ops.render.render(write_still=True)
+
+        # The body keeps the light of the whole ring and the sword's shadow.
+        show({"body"}, gone=("cyan", "ticks", "dots", "neon"))
+        compositor(None)
+        layer("layer_body", 2.2, RES)
+        show({"top"}, gone=("cyan", "ticks", "dots", "neon"))
+        layer("layer_top", 2.2, RES)
+        show({"body", "top"}, gone=moving)
+        compositor("bloom", size=0.6, threshold=1.4, strength=0.7)
+        layer("layer_glow", 2.2, RES // 2)
+        show({"cyan"})
+        compositor("light", size=0.12, threshold=0.6, strength=0.5)
+        layer("layer_cyan", 2.2, RES)
+        # The rings are pure light: the Standard view keeps their orange
+        # saturated where AgX would bleach it towards pink and white.
+        scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
+        scene.view_settings.exposure = 0.0
+        strength = lambda m, v: m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
+        for m, v in ((MAT_DOT, 1.4), (MAT_GLOW, 0.85), (MAT_STAR, 2.0)):
+            strength(m, v).default_value = v
+        for name in ("ticks", "dots"):
+            show({name})
+            compositor("light", size=0.3, threshold=4.0, strength=0.0)
+            layer(f"ring_{name}", RING_SPAN, RES // 2)
+        show({"neon"})
+        compositor("light", size=0.2, threshold=0.5, strength=0.55)
+        layer("ring_neon", RING_SPAN, RES // 2)
         print("SJKLOGO layers")
         ONLY = ["(layers only)"]
 

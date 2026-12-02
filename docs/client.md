@@ -697,8 +697,13 @@ the hidden JK in its sword, modelled in 3D (since 02/12/2026; the steel monogram
 before a burning sun from 16/11, the painted starburst before that), centred in
 the centre window's opening and drawn over the frames, 176 of the 640x480
 canvas's units across (about 400 pixels at 1080 lines, 790 at 2160), with or
-without the retail art. Its bloom is a second, additive picture over it that
-breathes slowly (`menu/art/motion.rs`). The emblem is bundled
+without the retail art. It is drawn in layers (since 02/12/2026): the body, then
+the dish's three rings as light turning at their own speeds (the ticks one way,
+the dots the other, the four neon arcs a full turn every 25 s), the sword over
+them, its cyan lights at a steady dim level with a pulse running from the tip to
+the top every 2.6 s, and the amber bloom breathing slowly over all
+(`menu/art/motion.rs`). A page can point the neon (`emblem::draw_pointing`): it
+eases to the nearest quarter turn of the angle given, else it turns freely. The emblem is bundled
 ([assets/branding](../assets/branding/README.md), drawn by
 [menu/emblem.rs](../crates/sjk-viewer/src/menu/emblem.rs)) and decoded with its
 mip chain on a worker thread when the first menu shows. The SJK UI's main page

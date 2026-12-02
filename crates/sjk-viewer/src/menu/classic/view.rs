@@ -276,12 +276,7 @@ pub(crate) fn page_backdrop(
         backdrop(canvas, viewport, place);
     }
     if page == Page::Main {
-        emblem::draw_reaching(
-            canvas,
-            place.rect(emblem::CLASSIC_RING),
-            motion::seconds(),
-            emblem::Reach::Contained,
-        );
+        emblem::draw(canvas, place.rect(emblem::CLASSIC_RING), motion::seconds());
     }
     logo(canvas, place, art_set);
 }

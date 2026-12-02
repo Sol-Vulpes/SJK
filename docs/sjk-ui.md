@@ -270,7 +270,9 @@ control's own.
 ### Motion
 
 The ring turns once every four minutes and the sunburst behind the emblem
-slowly the other way; the gold arc eases towards the chosen entry (about 0.3 s);
+slowly the other way; inside the emblem its dish's ticks, dots and neon arcs turn
+at their own speeds, the sword's cyan lights pulse from tip to top every 2.6 s and
+its bloom breathes ([client.md](client.md#menu-style)); the gold arc eases towards the chosen entry (about 0.3 s);
 the camera behind glides through its tour (The map behind); a Settings slider
 held over a match fades the screen round it away (0.15 s, after a 0.3 s hold); on the loading
 screen a gold arc turns once every three seconds and the destination's

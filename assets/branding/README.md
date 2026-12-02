@@ -11,10 +11,13 @@ both are in git history.)
 
 | File | Size | Used by |
 | --- | --- | --- |
-| `sjk-logo.png` | 1024, transparent | The emblem with a share of its bloom, for anything large |
+| `sjk-logo.png` | 1024, transparent | The emblem's layers at rest, with a share of its lights and bloom, for anything large |
 | `sjk-logo-512.png` | 512, transparent | README and release notes |
-| `emblem-logo.png` | 1024, transparent | The menu emblem ([emblem.rs](../../crates/sjk-viewer/src/menu/emblem.rs)): the 3D starburst straight on, without bloom |
-| `emblem-glow.png` | 1024, additive | The menu emblem's bloom alone, added over it and breathing |
+| `emblem-logo.png` | 1024, transparent | The menu emblem's body ([emblem.rs](../../crates/sjk-viewer/src/menu/emblem.rs)): the 3D starburst straight on, without what turns, the sword or bloom |
+| `emblem-ticks.png`, `emblem-dots.png`, `emblem-neon.png` | 512, additive | The dish's three turning rings as light, framed on the dish alone (0.68 of the emblem's 2.2 units): ticks, dots, and the four neon arcs with their glints |
+| `emblem-top.png` | 1024, transparent | The sword and the band's brackets, drawn over the rings |
+| `emblem-cyan.png` | 1024, additive | The sword's cyan lights, held dim and pulsed from tip to top |
+| `emblem-glow.png` | 512, additive | The bloom alone, made amber and kept near the core, added over everything and breathing |
 | `emblem-chat.png` | 128, transparent | SJK's emblem before SJK chat lines ([ui_renderer.rs](../../crates/sjk-viewer/src/ui_renderer.rs)): the emblem, sharpened a little |
 | `icon-32.png`, `icon-64.png` | 32, 64 | The client's window icons ([window_icon.rs](../../crates/sjk-viewer/src/window_icon.rs)) |
 | `sjk.ico` | 16 to 256 | Windows icon of `sjk.exe` and `sjk-server.exe` (the crates' `build.rs`) |
@@ -49,12 +52,22 @@ showcase shots instead (`shot=front,hero,...` picks some); it always saves the
 
 ## Choices
 
-- **One render for everything.** The model is rendered once, straight on at
-  2048, as two pictures: the emblem without bloom (transparent) and its bloom
-  alone (bloomed minus plain, on black). The menu draws them as they are and
-  breathes the bloom (0.28 to 0.42, `menu/art/motion.rs`); the still pictures
-  bake 0.35 of it in, faded out before the square's edge so no square shows on
-  a light background.
+- **One render, in layers.** The model is rendered straight on at 2048 in
+  passes (`layers`): the body without its turning rings (transparent), the
+  sword on top (transparent), the cyan lights and the bloom as light on black,
+  and each ring alone, framed on the dish. The rings are rendered with the
+  Standard view, since AgX turns their bright orange pink. The menu turns the
+  rings at their own speeds, holds the lights dim with a pulse running up the
+  sword, and breathes the bloom (`menu/art/motion.rs`); `menu_layers.still()`
+  lays everything together at rest for the still pictures, 0.8 of the lights and
+  0.35 of the bloom, faded out before the square's edge so no square shows on a
+  light background.
+- **Light.** Even, soft light from the front (a wide softbox and four smaller
+  ones round it, a weak key and rim) at -0.6 exposure, so the blades read dark
+  bronze and gold as in the painting, and the dish's neon is the brightest thing.
+- **Texture cost.** The menu keeps about 22 MB of video memory for the emblem
+  with its mips (three 1024 pictures and four 512 ones; the Sunburst, Godrays
+  and Ring light pictures come on top), about twice the earlier two pictures.
 - **Sizes.** Each is shrunk from 2048 with an area filter on premultiplied
   colour, so the blades' bright edges average instead of aliasing; 48 pixels
   and under are sharpened a little after. At 16 to 24 pixels the emblem reads
