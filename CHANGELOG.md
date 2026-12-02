@@ -30,7 +30,14 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1202.1 (Beta) | 02/12/2026
+
+New ticks for every rank, signature blades on the Solar character cards, and Kushina's fixes.
+
+> Ticks: One sun per rank: an eclipse for SJK staff, the Sun blade's colours for the creator, a pale dawn sun for trusted players.
+> Signature blades: A Solar copy of Sol's, Creyon's or Kushina's card brings that character's Secret blade with its extras.
+> Forge: Any copy of those three cards now crafts its blade for less, like a blade card.
+> Fixes: Every medal bar on the compact scoreboard, toy rows that grow with the menu text, and Force Throw's switch is toy_force.
 
 - Ticks: one sun per rank. SJK staff wear an eclipse, the creator's sun takes the Sun blade's colours with sixteen turning rays and a red glow, and a pale dawn sun marks the players SJK's creator made trusted, who also get an SJK TRUSTED pill on their player card _(Sol)_
 - Signature cards: Sol's, Creyon's and Kushina's cards no longer bring the Sun, the Moon and the Varykino Blossom. Any copy now crafts its blade for less in the Forge, like a blade card, and a Solar copy brings that character's signature blade: a Secret version with its extras, held for as long as you keep the copy. Players who held one of those cards keep its blade _(Sol)_
