@@ -3790,7 +3790,7 @@ when it is swung, which its own quad could not hold: they are particles in the w
   rides the air on a tangled path of its own while its fling dies away, and lives 0.45 to 1.55
   of the line's `life`; an ember is shed from anywhere along the blade, not only its outer
   two thirds. A line's `idle` (embers a second, 0 to 60, default 0) sheds that many all the
-  time the blade is lit, held still or swung: Sol's blade's is 28. An extra's `sheds` is read as a `@petals` line without its part; switched on, it is
+  time the blade is lit, held still or swung: Sol's blade's is 8.5 (28 at first; Sol, 02/12/2026: about 30 % as many). Since then too they are orange and red, never yellow (`EMBER_HOT`, `EMBER_COOL`, and the picture orange red but for a white-hot heart), and the `ember` shader adds the picture twice, so that heart shines past the orange. An extra's `sheds` is read as a `@petals` line without its part; switched on, it is
   shed instead of what the skin sheds of its own, if anything (`saber_skins.rs`, as an
   extra's trail is drawn instead of the skin's; since 20/11/2026, before which it was read
   only for a skin that shed nothing).
@@ -3895,8 +3895,12 @@ the Sun blade (Sol: a sun or fire trail; 1 the default, the Solar card unlocking
   how far the slice has burned down (`fire_ramp`: deep red, the trail colour, gold, white), so
   as the slice cools the sheet breaks into tongues licking upward and thins to red wisps; and
   embers scattering up out of it as it burns down, a speck in some cells of a world grid that
-  climbs with the age and twinkles. Past the tip its tongues lick off the swing's edge: its slice reaches
-  `saber_trail::FLARE_REACH` (10 units) past the tip, the texture's V going below 0 there,
+  climbs with the age and twinkles. Over the sheet, finer tongues from a second noise (finer,
+  stretched further up, climbing faster) lick sharp edged off the young fire and past the tip.
+  Its colours lean orange and red, gold and white only where hottest (Sol: less yellow). The
+  extra is also a blaze (`"blaze": true`): the Fire trail bends the air as the Heat wake does
+  (Sol: add the heat if not too costly; it is the Heat wake's one pass). Past the tip its tongues lick off the swing's edge: its slice reaches
+  `saber_trail::FLARE_REACH` (15 units since 02/12/2026, 10 before) past the tip, the texture's V going below 0 there,
   and each vertex carries that V at the far edge (`Vertex::past`, attribute 4).
 - **Heat wake** (`saber_trail::WAKE`, a bit beside the style, the Sun's Heat wake extra):
   what is behind the trail shimmers, drawn by `fragment_wake` in the blades' heat-haze run

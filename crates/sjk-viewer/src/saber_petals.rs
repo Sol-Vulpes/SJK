@@ -319,8 +319,10 @@ const MIST_A_FRAME: u32 = 5;
 const MIST_THICK: f32 = 9.0;
 const MIST_BILLOW: f32 = 16.0;
 /// An ember's colour as it leaves the blade and as it goes out.
-const EMBER_HOT: [f32; 3] = [1.0, 0.92, 0.62];
-const EMBER_COOL: [f32; 3] = [0.95, 0.22, 0.04];
+/// Orange and red, never yellow (Sol, 02/12/2026); its picture keeps a white-hot heart, its
+/// shine.
+const EMBER_HOT: [f32; 3] = [1.0, 0.78, 0.55];
+const EMBER_COOL: [f32; 3] = [0.9, 0.2, 0.06];
 /// How hard the fire's air pushes an ember about (units a second², each its own share of it),
 /// and how fast one starts tumbling (its turn's speed, `particle_motion`'s units).
 const EMBER_WANDER: f32 = 80.0;

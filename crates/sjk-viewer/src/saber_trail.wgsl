@@ -124,19 +124,21 @@ fn plasma(input: VertexOutput, tint: vec3<f32>) -> vec3<f32> {
 // A fire's colour at `heat` (0 nothing, 1 white hot and over): deep red, the trail's own
 // colour, gold, then white; drawn added, so where it is cold it is gone.
 fn fire_ramp(heat: f32, tint: vec3<f32>) -> vec3<f32> {
-    let deep = tint * vec3(0.8, 0.16, 0.06);
-    let gold = mix(tint, vec3(1.0, 0.84, 0.4), 0.65);
+    let deep = tint * vec3(0.8, 0.13, 0.04);
+    // orange and red above all, gold only where hottest (Sol: less yellow, 02/12/2026)
+    let gold = mix(tint, vec3(1.0, 0.7, 0.3), 0.5);
     var c = deep * smoothstep(0.05, 0.4, heat);
-    c = mix(c, tint, smoothstep(0.18, 0.5, heat));
-    c = mix(c, gold, smoothstep(0.45, 0.8, heat));
-    c = mix(c, vec3(1.0, 0.97, 0.88), smoothstep(0.85, 1.25, heat));
+    c = mix(c, tint, smoothstep(0.2, 0.55, heat));
+    c = mix(c, gold, smoothstep(0.6, 0.95, heat));
+    c = mix(c, vec3(1.0, 0.93, 0.8), smoothstep(1.05, 1.4, heat));
     return c * (0.15 + 0.85 * min(heat, 1.3));
 }
 
 // The fire trail (style 6, Sol's Sun blade's Flare trail; 02/12/2026, Sol: "a cool saber
 // trail", fire as in Sekiro): where the tip just passed a white-hot seam, behind it a sheet of
 // fire rolling in the world (its noise warped and climbing as heat does) that, as the slice
-// cools, breaks into tongues of flame licking upward and thins to red wisps; past the tip
+// cools, breaks into tongues of flame licking upward and thins to red wisps, finer tongues
+// licking up fast off its young edge (a second noise, sharp edged); past the tip
 // (V below 0, `saber_trail::FLARE_REACH`) its tongues lick off the swing's edge; and embers
 // scattering up out of it as it burns down, each a speck in its own cell of the world that
 // climbs with the slice's age and twinkles out.
@@ -157,7 +159,14 @@ fn flare(input: VertexOutput, tint: vec3<f32>, past: f32) -> vec3<f32> {
     // thinning toward the hilt and out past the tip
     let span = (1.0 - smoothstep(0.45, 0.92, along)) * (0.55 + 0.45 * (1.0 - along));
     let fuel = fresh * span * (1.0 - up * 0.85);
-    let heat = clamp(n * 1.5 - (1.0 - fuel) * 1.25 + 0.02, 0.0, 1.6) * smoothstep(0.0, 0.12, fresh);
+    let sheet = clamp(n * 1.5 - (1.0 - fuel) * 1.25 + 0.02, 0.0, 1.6);
+    // and over it finer tongues licking up fast off the young fire and past the tip, sharp
+    // edged, hot at their roots
+    let q2 = input.world * vec3(0.3, 0.3, 0.1) + warp * 1.3 - vec3(0.0, 0.0, age * 14.0);
+    let n2 = trail_noise(q2) * 0.65 + trail_noise(q2 * 2.3 + vec3(4.0, 1.0, 6.0)) * 0.35;
+    let lick = fresh * (1.0 - smoothstep(0.55, 0.95, along)) * (1.0 - up * 0.6);
+    let tongues = smoothstep(0.5, 0.62, n2 + lick * 0.5 - 0.22) * lick;
+    let heat = max(sheet, tongues * (0.55 + 0.4 * fresh)) * smoothstep(0.0, 0.12, fresh);
     var col = fire_ramp(heat, tint);
     // the white-hot seam where the tip just passed
     let seam = exp(-along * along * 220.0) * smoothstep(0.75, 1.0, fresh) * (1.0 - up);
@@ -171,7 +180,7 @@ fn flare(input: VertexOutput, tint: vec3<f32>, past: f32) -> vec3<f32> {
     let twinkle = 0.6 + 0.4 * sin(age * 40.0 + h * 50.0);
     let speck = exp(-d * d * 90.0) * step(0.72, h) * twinkle;
     let burning = smoothstep(0.05, 0.4, fresh) * (1.0 - smoothstep(0.75, 1.0, fresh)) * span;
-    col += mix(vec3(1.0, 0.85, 0.5), tint * vec3(1.0, 0.45, 0.15), 1.0 - fresh) * speck * burning * 1.6;
+    col += mix(vec3(1.0, 0.72, 0.4), tint * vec3(1.0, 0.4, 0.12), 1.0 - fresh) * speck * burning * 1.8;
     return col;
 }
 

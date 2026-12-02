@@ -65,6 +65,7 @@ QUIET = {
     "personal/sun-blaze-wake",
     "personal/sun-embers-ds",
     "personal/sun-fire",
+    "personal/sun-fire-2",
     "personal/secret-tier",
 }
 

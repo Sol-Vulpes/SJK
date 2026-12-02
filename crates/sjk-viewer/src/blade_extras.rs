@@ -597,6 +597,10 @@ mod tests {
         assert_eq!((wake.trail, wake.sheds, wake.wake), (None, None, true));
         // Sol's Heat wake is a blaze (02/12/2026), which bends as a wake does.
         assert!(wake.blaze);
+        // Its Fire trail bends the air with it (02/12/2026).
+        let fire = sun.worn(crate::blade_skin_file::extras::option_bit("flare_trail"));
+        assert_eq!(fire.trail, Some(TrailKind::Flare));
+        assert!(fire.wake && fire.blaze);
     }
 
     /// The Moon, the Sun's night sister (Creyon's): moonlight for every wearer, and a Solar

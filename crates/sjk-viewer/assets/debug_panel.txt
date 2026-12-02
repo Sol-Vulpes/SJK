@@ -5098,6 +5098,16 @@ test: Sol's Sun blade, Embers on, standing: embers keep leaving the blade and dr
 test: Swing hard: a burst of embers flung along the swing, then floating up and away.
 test: Fire trail on: swings leave fire that breaks into tongues and red wisps; FPS with many embers.
 
+[sun-fire-2]
+area: Rendering & effects
+title: Sol's Sun blade: fewer, redder embers with a shine; Fire trail with heat and finer flames
+change: Embers about 30 % as many (8.5 a second standing), orange and red with a white-hot shining heart.
+change: Fire trail: finer, faster tongues over the fire, flames 15 units past the tip, more orange/red.
+change: Fire trail also bends the air (blaze heat), as the Heat wake does.
+test: Embers on, standing: a few embers drifting off, orange/red, each with a bright heart.
+test: Fire trail on, swing hard: flames lick up and past the tip; the air behind wobbles with heat.
+test: FPS with Fire trail + Embers on in a duel.
+
 [sun-blaze-wake]
 area: Rendering & effects
 title: Sol's Sun blade: the Heat wake blazes, a trail of heat you can see; a lot more embers
