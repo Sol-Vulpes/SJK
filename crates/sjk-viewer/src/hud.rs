@@ -49,8 +49,9 @@ pub(crate) mod vehicle_feed;
 mod vitals_estimate;
 mod vote;
 pub(crate) use vote::{
-    POLL_PREVIEW_COMMAND, POLL_PREVIEW_HELP, PREVIEW_COMMAND as VOTE_PREVIEW_COMMAND,
-    PREVIEW_HELP as VOTE_PREVIEW_HELP, VoteKey,
+    NO_KEY as VOTE_NO_KEY, POLL_PREVIEW_COMMAND, POLL_PREVIEW_HELP,
+    PREVIEW_COMMAND as VOTE_PREVIEW_COMMAND, PREVIEW_HELP as VOTE_PREVIEW_HELP, VoteKey,
+    YES_KEY as VOTE_YES_KEY,
 };
 mod widgets;
 

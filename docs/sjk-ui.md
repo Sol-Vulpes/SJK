@@ -270,7 +270,9 @@ control's own.
 ### Motion
 
 The ring turns once every four minutes and the sunburst behind the emblem
-slowly the other way; the gold arc eases towards the chosen entry (about 0.3 s);
+slowly the other way; inside the emblem its dish's ticks, dots and neon arcs turn
+at their own speeds, the sword's cyan lights pulse from tip to top every 2.6 s and
+its bloom breathes ([client.md](client.md#menu-style)); the gold arc eases towards the chosen entry (about 0.3 s);
 the camera behind glides through its tour (The map behind); a Settings slider
 held over a match fades the screen round it away (0.15 s, after a 0.3 s hold); on the loading
 screen a gold arc turns once every three seconds and the destination's
@@ -329,11 +331,14 @@ which is mp/duel6 when the client starts in the SJK UI
 centred in the window: a wider window shows more map at its sides, a narrower
 one (4:3, 5:4) scales the frame down to its width.
 
-- **Ring:** SJK's emblem (380 across) in a ring of tick marks, 312 in radius,
-  centred at (620, 540). The ring is a light picture drawn by the emblem worker
-  (`EmblemLayer::Ring`), tinted holo; a gold arc (24 degrees) on it points at the
-  chosen entry, a dotted gold beam reaching towards it, and turns to the servers
-  while they have the keyboard.
+- **Ring:** SJK's emblem in a ring of tick marks, 312 in radius, centred at
+  (620, 540); since 02/12/2026 the emblem's square is 500 across, its blades
+  spanning about three quarters of the ring and its sword's tips inside the ticks.
+  The ring is a light picture drawn by the emblem worker (`EmblemLayer::Ring`),
+  tinted holo; a gold arc (24 degrees) on it points at the chosen entry, a dotted
+  gold beam reaching towards it, and turns to the servers while they have the
+  keyboard. The emblem's neon ring points where the arc does
+  (`emblem::draw_pointing`, the nearest of its four glints).
 - **Arc:** the page's entries on an arc of radius 440 round the ring's right
   side, 16 degrees apart (12.5 for six, so the ends keep clear of the ring); the
   chosen one gold and larger, with a line saying what it opens. The pages:
@@ -1809,7 +1814,7 @@ name, the header's right side).
 ## In-game menu
 
 [sjk_view.rs](../crates/sjk-viewer/src/ingame_menu/sjk_view.rs) draws it,
-[sjk_dock.rs](../crates/sjk-viewer/src/ingame_menu/sjk_dock.rs) its row of icons and
+[sjk_dock.rs](../crates/sjk-viewer/src/ingame_menu/sjk_dock.rs) its row of tools and
 the match card's controls, [sjk_focus.rs](../crates/sjk-viewer/src/ingame_menu/sjk_focus.rs)
 holds what the row and the card offer and how the keys move between them, and
 [sjk_actions.rs](../crates/sjk-viewer/src/ingame_menu/sjk_actions.rs) what they do.
@@ -1819,22 +1824,30 @@ fewer buttons on 09/10/2026: the list has six entries, Team and Vote moved onto 
 match card, and Camera control and SJK's pages into a row of small icons (the SJK page
 is gone); the same day Achievements became a tab of Profile, leaving six. On
 10/10/2026 the Collection (medals, achievements, kybers, toys, nameplates) got an
-entry of its own under Profile, making seven.
+entry of its own under Profile, making seven. On 02/12/2026 it took Sol's layout A,
+the dial: the 3D emblem large inside the UI's ring, the entries round it, the tools a
+named row under it, Call a vote a button and a vote on a card of its own.
 
-- **Arc:** a compact version of the main page's: the page's entries on an arc
-  whose centre lies off the frame's left edge (radius 580, the middle entry at x
-  440), 68 apart (50 for eleven or twelve, 36 for more, smaller type), the
-  chosen one gold and larger with a line under it saying what it opens (while the
-  list has the keyboard; white and without its line while the row or the card has
-  it); a page's name stands small over its first entry (not on Leave). Beside them a lit holo rail
-  with a gold mark that eases to the chosen entry, and inside the curve SJK's emblem
-  in its turning ring. Leaving entries are ember when chosen; Back and Stay are
-  quiet, as is the main page's Leave.
+- **Dial:** centred at (326, 509): the UI's ring (`EmblemLayer::Ring`, 595 across,
+  tinted holo) with SJK's emblem 422 across inside it. The page's entries start on a
+  circle of radius 349 round it: up to seven 13.8 degrees apart (so the main page's
+  span Resume at the top to Leave at the bottom), more a straight pitch apart (68 for
+  up to ten, 50 for eleven or twelve, 36 for more, smaller type), the chosen one gold
+  and larger with a line under it saying what it opens (while the list has the
+  keyboard; white and without its line while the row or the card has it); a page's
+  name stands small over its first entry (not on Leave). Choosing an entry turns
+  three things together: the gold mark on the dial's edge eases to it (about 0.3 s),
+  the dial's ticks turn by -0.7 of its angle (and drift slowly, 0.02 radians a
+  second), and the emblem's neon ring eases to point at it (`emblem::draw_pointing`).
+  A short page has a notch on the dial's edge for each entry. Leaving entries are
+  ember when chosen; Back and Stay are quiet, as is the main page's Leave. On the
+  Players page the table takes the dial's place and the emblem shows small (150
+  across) at (196, 540) in its own ring, its neon turning freely.
 - **Pages:**
   - Main: Resume, Profile (the [Profile screen](#profile-screen), on the tab shown
     last, Character the first time), Collection (the [Collection](#collection), on
     the tab shown last, Medals the first time), Players, Settings, Servers, Leave.
-  - Players: a small scoreboard in place of the arc ([identity.md](identity.md#player-reports)):
+  - Players: a small scoreboard in place of the dial ([identity.md](identity.md#player-reports)):
     the title and how many are on the server (or why the player cannot report, in
     ember), then a table from x 340 to 1330 under a darker fade: a team's colour
     mark, the name in its colours, score, ping ("bot" for a bot) and what the SJK
@@ -1844,7 +1857,7 @@ entry of its own under Profile, making seven.
     hub knows (key and hub name) and their medals (medallion and name, two a line;
     [identity.md](identity.md#medals)), score and ping, and "Enter: report this player"
     in gold, or why not after an ember mark. Enter opens Report.
-  - Report a player: the seven reasons on the arc with what each covers, and Back;
+  - Report a player: the seven reasons round the dial with what each covers, and Back;
     the player's card stays on the right. Without the right to report, the
     reasons are dimmed and passed over, and Back's line says why. A reason opens
     the report card ([Report a bug](#report-a-bug-and-its-dialogs)); Escape
@@ -1863,28 +1876,28 @@ entry of its own under Profile, making seven.
     the same two steps in its pop-up: the side step centred with the Team page's
     flags and player counts, the classes as a list. The shared rows, a row's detail
     after its label ([ingame_menu/siege.rs](../crates/sjk-viewer/src/ingame_menu/siege.rs)).
-  - Call a vote (the card's link): its lists (map, game type, kick, warmup, limits)
+  - Call a vote (the card's button): its lists (map, game type, kick, warmup, limits)
     are the shared call-vote lists. Calling a vote returns to the match, as
     retail's pop-ups do.
   - Leave: Leave the server, Quit to desktop (ember when chosen), Stay. It opens on
-    Stay, since its rows act at once. It has no title over the arc; its rows say
+    Stay, since its rows act at once. It has no title over the dial; its rows say
     what they do.
-- **Row of icons:** under the emblem, from (96, 852), icons 54 across and 66 apart:
-  Camera control (the settings `camera` icon; F8 opens it too), What's new (the
-  wheel's `whats_new`), Credits (`credits`), Report a bug (`other_controls`, the
-  tools), SJK chat (`text`, the quill) and, only for a staff key (the hub's `staff`
-  flag, `profile_card::Summary::staff`), Map editor (`maps_own`, the globe) and Staff
-  tools (`identity`), dimmer than the others. Each is drawn at 78 % (those two at 50 %)
-  and, hovered or focused, whole with
-  a gold ring (bright gold when focused); the one hovered or focused is named over
-  the row in gold (Rajdhani 24) with its key cap (F8 for Camera control) and what it
-  opens. Only on the main page. What's new, Credits, SJK chat and Staff tools open
+- **Row of tools:** under the dial, from (96, 842): each tool a pill 38 high with
+  its picture and its name (Rajdhani 19), 10 apart, a tool that would pass x 1300
+  starting a line under it: Camera control (the settings `camera` icon, with its F8
+  key cap; F8 opens it too), What's new (the wheel's `whats_new`), Credits
+  (`credits`), Report a bug (`other_controls`, the tools), SJK chat (`text`, the
+  quill) and, only for a staff key (the hub's `staff` flag,
+  `profile_card::Summary::staff`), Map editor (`maps_own`, the globe) and Staff tools
+  (`identity`), dimmer than the others. Hovered or focused, a tool's pill lights gold
+  (its edge bright gold when focused) and what it opens is said under the row, where
+  there is room above the profile card. Only on the main page. What's new, Credits, SJK chat and Staff tools open
   their console pages over the menu, which shows again when they close; Report a
   bug opens the report card; Camera control its panel; Map editor turns the editor on
   and opens its panel ([Map editor](#map-editor)).
 - **SJK chat:** the main page's docked chat ([Main page](#main-page),
   [hub-chat.md](hub-chat.md#in-the-menus)), on the main page only and while
-  `cl_sjkChat` is on: in the match card's column under its last control (x 1360, the
+  `cl_sjkChat` is on: in the match card's column under its buttons (x 1360, the
   card's 464 wide, from y 770, its Open chat line near the frame's foot, right of the
   keys; Sol's layout of 11/10/2026, which raised the card and left the middle of the
   screen to the match), over a soft dark pool of rounded layers so it reads over the
@@ -1896,7 +1909,7 @@ entry of its own under Profile, making seven.
   key and the game's bindings (`GpuState::sjk_chat_typing`, ahead of
   `route_console_key`); Escape stops typing, and leaving the menu drops the draft.
 - **Profile card:** the main page's [profile card](#profile-card), bottom left at
-  the same place, under the row of icons, on every page whose arc leaves it room
+  the same place, under the row of tools, on every page whose entries leave it room
   (every page of up to twelve entries; not Players and Report a player, whose table
   and player card take the screen). Hovering lights it, a click opens the Profile
   screen on its SJK Profile tab. The Players page's player card shows the chosen
@@ -1910,31 +1923,36 @@ entry of its own under Profile, making seven.
   a rule how many play, watch and fit. It reads the live session each frame and
   the server's info once a second; without a server (a map explored alone) it
   hides, with its controls. On the main page it carries the controls:
-  - **The vote on**, over the card from y 66: "A vote is on" in gold with the count
-    ("4 yes, 1 no") at the right, the question (Rajdhani 30, two lines at most), and
-    Yes and No as gold kit buttons (140 by 40). Voting returns to the match, as
-    retail's pop-up does.
+  - **The vote on**, in a card of its own over the match card (a dark rounded panel
+    with a gold edge, its bottom at y 208), from what the client has
+    (`sjk_client::VoteState`): "VOTE" (or "TEAM VOTE", the player's team's) and the
+    seconds it has left (rounded down, as the HUD counts them) in gold, the count
+    ("4 yes, 1 no") at the right, what is voted (Rajdhani 26, two lines at most), a
+    bar of the yes share of the votes cast, then Yes and No as gold kit buttons
+    (120 by 40) and the keys that vote from the menu, F1 yes and F2 no. Voting (a
+    button, or F1 and F2 on the main page while a vote is on) sends `vote` or, for
+    the team's vote, `teamvote`, and returns to the match, as retail's pop-up does.
   - **Your side**, from y 600 under the numbers: "Your side" and the side (Red team
-    or Blue team in its colour, Playing, or Watching), then the kit's buttons, three
-    to the card's width: Join red and Join blue (a mark of the side's colour on each)
-    and Spectate in a team game, Join and Spectate otherwise, Class and side (200
-    wide, Siege's class page) and Spectate in Siege. The side the player is on is
-    dimmed and passed over. A side sends `team red`, `team blue`, `team free` or
-    `team s` and returns to the match, as the Team page does.
-  - **Call a vote**, quiet at the card's foot while no vote is on (muted Rajdhani 21,
-    gold and underlined when hovered or focused, with "Map, mode, kick, limits"
-    after it), opening the call-vote page.
-- **Keys:** bottom centre, what has the keyboard: the list's (Up Down choose, Tab
-  icons and match, or icons, match, chat with the chat docked, Enter open, Esc
-  resume), the row's (Left Right choose, Tab match, Enter open, Esc list), the card's
+    or Blue team in its colour, Playing, or Watching), then the kit's buttons sharing
+    the card's width: Join red and Join blue (a mark of the side's colour on each)
+    and Spectate in a team game, Join and Spectate otherwise, Class and side
+    (Siege's class page) and Spectate in Siege, and Call a vote beside them while no
+    vote is on (it opens the call-vote page). The side the player is on is dimmed and
+    passed over. A side sends `team red`, `team blue`, `team free` or `team s` and
+    returns to the match, as the Team page does.
+- **Keys:** bottom centre, what has the keyboard: the list's (Up Down choose, 1-7
+  open, Tab icons and match, or icons, match, chat with the chat docked, Enter open,
+  Esc resume), the row's (Left Right choose, Tab match, Enter open, Esc list), the card's
   (Arrows choose, Tab list or chat, Enter vote, join, spectate or open, Esc list), the
   chat's (Enter type, Tab list, Esc list; while typing Enter send, Esc stop typing,
   Backspace erase), and a page's (Up Down choose, Enter open, report on Players, write
   on Report a player, Esc back).
 
 Keyboard first: on the main page Up and Down move along the list (passing over
-nothing: every entry can be taken); Right from the list enters the card on its first
-control; Tab moves the keyboard from the list to the row of icons (its first), from
+nothing: every entry can be taken), and 1 to 7 open its entries while the list has
+the keyboard (the docked chat's field, while typed in, takes every key first); F1
+and F2 vote while a vote is on; Right from the list enters the card on its first
+control; Tab moves the keyboard from the list to the row of tools (its first), from
 there to the card (its first control that can be taken), then to the docked chat's
 field and back to the list, Shift+Tab the other way, a part with nothing to offer
 skipped. In the row Left and Right move between the icons (Right from the last
@@ -1955,7 +1973,7 @@ back on their entry, Settings opened on the category last shown, both with "Game
 menu" as their way back; Profile hands over to the Profile screen, which comes back
 on Profile. Server info and Controls have no entries: the card shows the server and
 Settings holds the key bindings. The Report a bug button the other looks put at the
-bottom is left out; the row of icons has it.
+bottom is left out; the row of tools has it.
 
 The classic menus keep their own in-game bar (`classic.rs`): its Join, Vote, Call
 Vote and Profile are unchanged. Its SJK pop-up (`ingame_menu/sjk.rs`) holds

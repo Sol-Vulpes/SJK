@@ -18,7 +18,8 @@
 //!
 //! SJK adds its own: the menu emblem ([`crate::menu::emblem`]) that stands
 //! where retail played its logo video, the modelled gold starburst (02/12/2026),
-//! whose bloom breathes ([`emblem_glow`]).
+//! whose bloom breathes ([`emblem_glow`]) and whose sword's lights pulse
+//! upwards ([`emblem_pulse`]).
 
 use super::ArtPiece;
 use image::RgbaImage;
@@ -62,6 +63,26 @@ pub(crate) fn emblem_glow(seconds: f64) -> f32 {
     let tau = std::f64::consts::TAU;
     let wave = 0.8 * (tau * seconds / 4.7).sin() + 0.2 * (tau * seconds / 1.9 + 0.6).sin();
     (0.35 + 0.07 * wave) as f32
+}
+
+/// The emblem's cyan lights' steady level, under their pulse.
+pub(crate) const EMBLEM_CYAN_STEADY: f32 = 0.6;
+/// The pulse's strength at its middle, added over the steady level.
+pub(crate) const EMBLEM_PULSE_GAIN: f32 = 1.1;
+/// Seconds between two pulses up the emblem's sword.
+pub(crate) const EMBLEM_PULSE_PERIOD: f64 = 2.6;
+/// Half the pulse's soft band, in picture rows.
+const EMBLEM_PULSE_HALF: f32 = 0.07;
+
+/// The pulse up the emblem's sword at `seconds`: its middle row and half its
+/// band's height, in picture rows (0 top, 1 bottom). It starts below the
+/// sword's point (`rows[1]`) and runs to past its tip (`rows[0]`) once every
+/// [`EMBLEM_PULSE_PERIOD`], so it enters and leaves softly.
+pub(crate) fn emblem_pulse(seconds: f64, rows: [f32; 2]) -> (f32, f32) {
+    let phase = (seconds / EMBLEM_PULSE_PERIOD).rem_euclid(1.0) as f32;
+    let start = rows[1] + EMBLEM_PULSE_HALF;
+    let end = rows[0] - EMBLEM_PULSE_HALF;
+    (start + (end - start) * phase, EMBLEM_PULSE_HALF)
 }
 
 /// Corner texture coordinates (top-left, top-right, bottom-right,
@@ -221,6 +242,19 @@ mod tests {
             assert!((emblem_glow(at + 1.0 / 60.0) - glow).abs() < 0.01);
         }
         assert!(least < 0.3 && most > 0.4, "{least}..{most}");
+    }
+
+    #[test]
+    fn the_sword_pulse_runs_up_once_per_period() {
+        let rows = [0.03, 0.98];
+        let (start, half) = emblem_pulse(0.0, rows);
+        assert!(start - half >= rows[1], "starts below the point");
+        let (later, _) = emblem_pulse(1.0, rows);
+        assert!(later < start, "runs upwards");
+        let (end, _) = emblem_pulse(EMBLEM_PULSE_PERIOD - 1e-6, rows);
+        assert!(end + half <= rows[0] + 1e-3, "ends past the tip");
+        let (again, _) = emblem_pulse(EMBLEM_PULSE_PERIOD * 3.0 + 1.0, rows);
+        assert!((again - later).abs() < 1e-4);
     }
 
     #[test]

@@ -7,12 +7,14 @@
 //! (`assets/branding`, rendered in Blender by `scripts/logo3d`), so it shows
 //! with or without the player's retail artwork.
 //!
-//! The emblem is two pictures of the same square ([`EmblemLayer`]): the model
-//! rendered straight on without bloom, alpha blended, and its bloom alone,
-//! added as light over it and breathing slowly ([`motion::emblem_glow`]), so
-//! the glowing ring, stars and readout seem alive while the metal stands still.
-//! The pictures are in display values, like all 2D art (the UI colour model in
-//! `docs/rendering.md`).
+//! The emblem is a stack of pictures rendered straight on ([`EmblemLayer`]),
+//! so its parts move while the metal stands still: the star and dish, alpha
+//! blended; the dish's three rings as light (ticks, dots and the neon arcs
+//! with their glints), each turning at its own pace and the neon pointable
+//! ([`draw_pointing`]); the sword over them, alpha blended; its cyan lights,
+//! steady with a pulse running up ([`motion::emblem_pulse`]); and the bloom,
+//! breathing ([`motion::emblem_glow`]). The pictures are in display values,
+//! like all 2D art (the UI colour model in `docs/rendering.md`).
 //!
 //! They are decoded once per process on a worker thread ([`request`]), with
 //! their mip chains, so the emblem stays smooth at 1080p and sharp at 4K.
@@ -46,7 +48,7 @@ pub(crate) const CLASSIC_RING: [f32; 4] = [232.5, 185.0, 176.0, 176.0];
 /// One picture of the emblem.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum EmblemLayer {
-    /// The modelled emblem, alpha blended.
+    /// The modelled star and dish without what turns, alpha blended.
     Base,
     /// Its bloom alone, added as light over it; it breathes.
     Glow,
@@ -58,16 +60,32 @@ pub(crate) enum EmblemLayer {
     /// The SJK UI's holo ring round the emblem: tick marks and thin circles
     /// ([`ring`]), added as light.
     Ring,
+    /// The sword and the dark band's brackets, over the rings, alpha blended.
+    Top,
+    /// The sword's cyan lights, added as light.
+    Cyan,
+    /// The dish's tick ring, added as light (framed on the dish, [`DISH_SPAN`]).
+    Ticks,
+    /// The dish's dot ring, added as light (framed on the dish).
+    Dots,
+    /// The dish's neon arcs and their four glints, with their bloom, added as
+    /// light (framed on the dish).
+    Neon,
 }
 
 impl EmblemLayer {
     /// Every layer.
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Base,
         Self::Glow,
         Self::Sunburst,
         Self::Godrays,
         Self::Ring,
+        Self::Top,
+        Self::Cyan,
+        Self::Ticks,
+        Self::Dots,
+        Self::Neon,
     ];
 
     /// The `TexturedQuad` texture that draws this layer.
@@ -89,7 +107,7 @@ impl EmblemLayer {
     /// Whether the layer adds light (its black adds nothing) instead of
     /// covering what is under it.
     pub(crate) fn additive(self) -> bool {
-        self != Self::Base
+        !matches!(self, Self::Base | Self::Top)
     }
 
     /// The bundled PNG; none for the drawn layers.
@@ -101,44 +119,175 @@ impl EmblemLayer {
             Self::Glow => Some(include_bytes!(
                 "../../../../assets/branding/emblem-glow.png"
             )),
+            Self::Top => Some(include_bytes!("../../../../assets/branding/emblem-top.png")),
+            Self::Cyan => Some(include_bytes!(
+                "../../../../assets/branding/emblem-cyan.png"
+            )),
+            Self::Ticks => Some(include_bytes!(
+                "../../../../assets/branding/emblem-ticks.png"
+            )),
+            Self::Dots => Some(include_bytes!(
+                "../../../../assets/branding/emblem-dots.png"
+            )),
+            Self::Neon => Some(include_bytes!(
+                "../../../../assets/branding/emblem-neon.png"
+            )),
             Self::Sunburst | Self::Godrays | Self::Ring => None,
         }
     }
 }
 
-/// How far the emblem's light may reach past its square.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Reach {
-    /// Light may reach past the square, as on the SJK UI's page.
-    Wide,
-    /// Everything stays in the square, as in the classic page's window.
-    Contained,
-}
+/// Share of the emblem's square the ring pictures span: the dish alone
+/// (0.68 of the render's 2.2 units), so 512 texels keep them sharp.
+pub(crate) const DISH_SPAN: f32 = 0.68 / 2.2;
+
+/// How fast the rings turn when nothing points them, in radians per second
+/// (clockwise positive): the ticks in a minute, the dots the other way in 37
+/// seconds, the neon in 25.
+const TICKS_TURN: f32 = 0.105;
+const DOTS_TURN: f32 = -0.17;
+const NEON_TURN: f32 = 0.25;
+/// How quickly the neon eases to where it points (per second).
+const NEON_EASE: f32 = 7.0;
 
 /// Draw the emblem over window square `rect` as it looks at menu time
-/// `seconds`. Nothing shows until the renderer has the pictures.
+/// `seconds`, its neon turning freely. Nothing shows until the renderer has
+/// the pictures.
 pub(crate) fn draw(canvas: &mut MenuCanvas, rect: Rect, seconds: f64) {
-    draw_reaching(canvas, rect, seconds, Reach::Wide);
+    draw_pointing(canvas, rect, seconds, None);
 }
 
-/// [`draw`] with the light kept to `reach`. Both pictures fill the square
-/// (their bloom fades out before its edge), so `reach` changes nothing today;
-/// it stays for callers that frame the emblem in a window.
-pub(crate) fn draw_reaching(canvas: &mut MenuCanvas, rect: Rect, seconds: f64, _reach: Reach) {
+/// [`draw`] with the neon ring easing to point one of its glints at `point`
+/// (radians, clockwise from the right, as the menus place their entries), or
+/// turning freely when `None`. The neon's four glints make it the same every
+/// quarter turn, so it takes the nearest quarter and never swings far.
+pub(crate) fn draw_pointing(canvas: &mut MenuCanvas, rect: Rect, seconds: f64, point: Option<f32>) {
+    let neon = neon::follow(seconds, point);
+    draw_at(canvas, rect, seconds, neon);
+}
+
+/// The emblem at `seconds` with its neon at `neon` radians: the body, the
+/// rings turning, the sword over them, its lights and the bloom.
+pub(crate) fn draw_at(canvas: &mut MenuCanvas, rect: Rect, seconds: f64, neon: f32) {
     let centre = [rect.x + rect.width * 0.5, rect.y + rect.height * 0.5];
     let half = rect.width.min(rect.height) * 0.5;
     let square = Rect::new(centre[0] - half, centre[1] - half, half * 2.0, half * 2.0);
-    let draw_list = canvas.draw_list_mut();
-    let _ = draw_list.push(DrawCommand::TexturedQuad {
-        rect: square,
-        texture: EmblemLayer::Base.texture(),
-        color: Color::new(1.0, 1.0, 1.0, 1.0),
-    });
-    let _ = draw_list.push(DrawCommand::TexturedQuad {
-        rect: square,
-        texture: EmblemLayer::Glow.texture(),
-        color: Color::new(1.0, 1.0, 1.0, motion::emblem_glow(seconds)),
-    });
+    let white = |a: f32| Color::new(1.0, 1.0, 1.0, a);
+    let quad = |canvas: &mut MenuCanvas, layer: EmblemLayer, a: f32| {
+        let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuad {
+            rect: square,
+            texture: layer.texture(),
+            color: white(a),
+        });
+    };
+    quad(canvas, EmblemLayer::Base, 1.0);
+    let turn = |rate: f32| (f64::from(rate) * seconds).rem_euclid(std::f64::consts::TAU) as f32;
+    let dish = half * DISH_SPAN;
+    rays(
+        canvas,
+        EmblemLayer::Ticks,
+        centre,
+        dish,
+        turn(TICKS_TURN),
+        white(1.0),
+    );
+    rays(
+        canvas,
+        EmblemLayer::Dots,
+        centre,
+        dish,
+        turn(DOTS_TURN),
+        white(1.0),
+    );
+    rays(canvas, EmblemLayer::Neon, centre, dish, neon, white(1.0));
+    quad(canvas, EmblemLayer::Top, 1.0);
+    quad(canvas, EmblemLayer::Cyan, motion::EMBLEM_CYAN_STEADY);
+    pulse(canvas, square, seconds);
+    quad(canvas, EmblemLayer::Glow, motion::emblem_glow(seconds));
+}
+
+/// Picture rows (0 top, 1 bottom) the sword's lights span: from its point at
+/// the bottom to its tip at the top, a little past each.
+const SWORD_ROWS: [f32; 2] = [0.03, 0.98];
+/// Picture columns the sword's lights stay within.
+const SWORD_COLUMNS: [f32; 2] = [0.45, 0.55];
+/// Strips the pulse's soft band is drawn in.
+const PULSE_STRIPS: usize = 8;
+
+/// The pulse running up the sword's lights: the cyan picture again, in a few
+/// thin strips round the pulse's row, each as bright as the soft band is there.
+fn pulse(canvas: &mut MenuCanvas, square: Rect, seconds: f64) {
+    let (row, half) = motion::emblem_pulse(seconds, SWORD_ROWS);
+    let step = half * 2.0 / PULSE_STRIPS as f32;
+    for strip in 0..PULSE_STRIPS {
+        let top = row - half + step * strip as f32;
+        let middle = top + step * 0.5;
+        let strength = (-((middle - row) / (half * 0.5)).powi(2)).exp() * motion::EMBLEM_PULSE_GAIN;
+        let [left, right] = SWORD_COLUMNS;
+        let rect = Rect::new(
+            square.x + square.width * left,
+            square.y + square.height * top,
+            square.width * (right - left),
+            square.height * step,
+        );
+        let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuadUv {
+            rect,
+            texture: EmblemLayer::Cyan.texture(),
+            color: Color::new(1.0, 1.0, 1.0, strength),
+            uv: [
+                [left, top],
+                [right, top],
+                [right, top + step],
+                [left, top + step],
+            ],
+        });
+    }
+}
+
+/// Where the neon ring stands, kept from frame to frame so it eases instead
+/// of jumping. One emblem shows at a time, so one state is enough.
+mod neon {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// The angle (f32 bits) and the menu time it was last drawn (f64 bits);
+    /// NaN time: never drawn.
+    static ANGLE: AtomicU64 = AtomicU64::new(0);
+    static LAST: AtomicU64 = AtomicU64::new(0x7ff8_0000_0000_0000);
+
+    /// The neon's angle at `seconds`, following `point`.
+    pub(super) fn follow(seconds: f64, point: Option<f32>) -> f32 {
+        let last = f64::from_bits(LAST.swap(seconds.to_bits(), Ordering::Relaxed));
+        let angle = f64::from_bits(ANGLE.load(Ordering::Relaxed)) as f32;
+        // A gap (the menu closed, the clock reset) does not swing the ring.
+        let dt = if last.is_nan() {
+            0.0
+        } else {
+            (seconds - last).clamp(0.0, 0.1) as f32
+        };
+        let next = super::neon_step(angle, point, dt);
+        ANGLE.store(f64::from(next).to_bits(), Ordering::Relaxed);
+        next
+    }
+}
+
+/// The neon's angle `dt` seconds after `angle`: turning freely, or easing to
+/// the quarter turn of `point` nearest to it.
+pub(crate) fn neon_step(angle: f32, point: Option<f32>, dt: f32) -> f32 {
+    let tau = std::f32::consts::TAU;
+    let next = match point {
+        None => angle + dt * NEON_TURN,
+        Some(point) => {
+            let quarter = tau / 4.0;
+            let target = point + ((angle - point) / quarter).round() * quarter;
+            angle + (target - angle) * (dt * NEON_EASE).min(1.0)
+        }
+    };
+    // Keep it small, so precision holds; a full turn looks the same.
+    if next.abs() > tau * 64.0 {
+        next.rem_euclid(tau)
+    } else {
+        next
+    }
 }
 
 /// Add the light of `layer` (a sunburst or god rays) as a disc of `radius`
@@ -435,22 +584,21 @@ mod tests {
         for piece in ArtPiece::ALL {
             assert_eq!(EmblemLayer::from_texture(piece.texture()), None);
         }
-        for id in [0, 1, u32::MAX, u32::MAX - 1, TEXTURE_BASE + 5] {
+        for id in [0, 1, u32::MAX, u32::MAX - 1, TEXTURE_BASE + 10] {
             assert_eq!(EmblemLayer::from_texture(TextureId(id)), None);
         }
-        assert!(!EmblemLayer::Base.additive());
-        for layer in &EmblemLayer::ALL[1..] {
-            assert!(layer.additive(), "{layer:?}");
+        for layer in EmblemLayer::ALL {
+            let covers = matches!(layer, EmblemLayer::Base | EmblemLayer::Top);
+            assert_eq!(layer.additive(), !covers, "{layer:?}");
         }
     }
 
     #[test]
     fn bundled_layers_decode_with_full_mip_chains() {
         let decoded = decode_all();
-        for (layer, size) in EmblemLayer::ALL
-            .into_iter()
-            .zip([1_024, 1_024, RAYS_SIZE, RAYS_SIZE, RING_SIZE])
-        {
+        for (layer, size) in EmblemLayer::ALL.into_iter().zip([
+            1_024, 512, RAYS_SIZE, RAYS_SIZE, RING_SIZE, 1_024, 1_024, 512, 512, 512,
+        ]) {
             let chain = decoded.layer(layer).expect("bundled layer decodes");
             assert_eq!(chain.size, size, "{layer:?}");
             assert_eq!(chain.levels.len() as u32, size.ilog2() + 1, "{layer:?}");
@@ -567,37 +715,104 @@ mod tests {
         assert_eq!(chain.levels.len(), 3);
     }
 
-    #[test]
-    fn the_glow_breathes_over_the_emblem() {
-        let quads = |seconds: f64| {
-            let mut canvas = MenuCanvas::new();
-            canvas.begin_transparent([1920.0, 1080.0]);
-            draw(&mut canvas, Rect::new(10.0, 20.0, 300.0, 300.0), seconds);
-            canvas
-                .draw_list()
-                .commands()
-                .iter()
-                .map(|command| match command {
-                    DrawCommand::TexturedQuad {
-                        rect,
-                        texture,
-                        color,
-                    } => (*texture, *rect, color.a),
-                    other => panic!("{other:?}"),
-                })
-                .collect::<Vec<_>>()
-        };
-        let early = quads(1.0);
-        assert_eq!(
-            early.iter().map(|quad| quad.0).collect::<Vec<_>>(),
-            [EmblemLayer::Base, EmblemLayer::Glow].map(EmblemLayer::texture)
+    type Quad = (TextureId, Rect, f32, Option<[[f32; 2]; 4]>);
+
+    /// The (texture, rect, alpha, uv) of every quad `draw_at` pushes.
+    fn quads(seconds: f64, neon: f32) -> Vec<Quad> {
+        let mut canvas = MenuCanvas::new();
+        canvas.begin_transparent([1920.0, 1080.0]);
+        draw_at(
+            &mut canvas,
+            Rect::new(10.0, 20.0, 300.0, 300.0),
+            seconds,
+            neon,
         );
-        for quad in &early {
-            assert_eq!(quad.1, Rect::new(10.0, 20.0, 300.0, 300.0));
+        canvas
+            .draw_list()
+            .commands()
+            .iter()
+            .map(|command| match command {
+                DrawCommand::TexturedQuad {
+                    rect,
+                    texture,
+                    color,
+                } => (*texture, *rect, color.a, None),
+                DrawCommand::TexturedQuadUv {
+                    rect,
+                    texture,
+                    color,
+                    uv,
+                } => (*texture, *rect, color.a, Some(*uv)),
+                other => panic!("{other:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_layers_stack_rings_under_the_sword_and_the_glow_on_top() {
+        use EmblemLayer::*;
+        let early = quads(1.0, 0.0);
+        let order: Vec<_> = early
+            .iter()
+            .map(|quad| EmblemLayer::from_texture(quad.0).expect("an emblem layer"))
+            .collect();
+        assert_eq!(&order[..6], &[Base, Ticks, Dots, Neon, Top, Cyan]);
+        assert_eq!(order.last(), Some(&Glow));
+        // The pulse strips are the cyan picture again, between the steady
+        // lights and the glow.
+        assert!(order[6..order.len() - 1].iter().all(|layer| *layer == Cyan));
+        let square = Rect::new(10.0, 20.0, 300.0, 300.0);
+        for quad in early.iter().filter(|quad| quad.3.is_none()) {
+            assert_eq!(quad.1, square);
         }
+        // The rings are framed on the dish, about the emblem's centre.
+        let ring = early[1].1;
+        assert!((ring.width - 300.0 * DISH_SPAN).abs() < 1e-3);
+        assert!((ring.x + ring.width * 0.5 - 160.0).abs() < 1e-3);
+        assert!((ring.y + ring.height * 0.5 - 170.0).abs() < 1e-3);
         assert_eq!(early[0].2, 1.0);
-        let later = quads(2.5);
-        assert_ne!(early[1].2, later[1].2);
+        let later = quads(2.5, 0.0);
+        let glow = |quads: &[Quad]| quads.last().expect("glow").2;
+        assert_ne!(glow(&early), glow(&later));
+        // The ticks and dots turn with time, the neon only with its angle.
+        assert_ne!(early[1].3, later[1].3);
+        assert_ne!(early[2].3, later[2].3);
+        assert_eq!(early[3].3, later[3].3);
+        assert_ne!(quads(1.0, 0.5)[3].3, early[3].3);
+        // The pulse stays on the sword's column.
+        for quad in &early[6..early.len() - 1] {
+            assert!(quad.1.x >= square.x + square.width * 0.44);
+            assert!(quad.1.right() <= square.x + square.width * 0.56);
+        }
+    }
+
+    #[test]
+    fn the_neon_turns_freely_or_eases_to_the_nearest_quarter() {
+        let quarter = std::f32::consts::FRAC_PI_2;
+        // Free: a full turn in about 25 seconds.
+        let mut angle = 0.0;
+        for _ in 0..2_500 {
+            angle = neon_step(angle, None, 0.01);
+        }
+        assert!((angle - 6.25).abs() < 0.01, "{angle}");
+        // Pointed: it settles on the point, or a quarter turn from it,
+        // whichever is nearer, and never swings past half a quarter.
+        for (start, point) in [(0.0, 0.2), (1.4, 0.1), (-2.0, 0.3), (10.0, -0.2)] {
+            let mut angle: f32 = start;
+            for _ in 0..200 {
+                let next = neon_step(angle, Some(point), 1.0 / 60.0);
+                assert!((next - angle).abs() < quarter * 0.5, "{start} {point}");
+                angle = next;
+            }
+            let off = (angle - point) / quarter;
+            assert!((off - off.round()).abs() < 1e-3, "{start} {point}: {angle}");
+            assert!(
+                (angle - start).abs() <= quarter * 0.5 + 1e-3,
+                "{start} {point}: {angle}"
+            );
+        }
+        // No time, no move.
+        assert_eq!(neon_step(0.7, Some(0.0), 0.0), 0.7);
     }
 
     #[test]

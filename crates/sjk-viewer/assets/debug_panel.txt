@@ -417,6 +417,18 @@ test: debug_holocron rare: the banner is frosted glass; Tab: the scoreboard colu
 test: r_drawTimings 1: the ui-backdrop line stays small (about 0.1 ms or less).
 note: On DirectX 12 the glass is a plain warm tint (no blur): the swapchain cannot be read.
 
+[esc-dial]
+area: Menus & settings
+title: Esc menu on the dial: the big 3D emblem in the ring, entries round it, a vote card
+change: The emblem is in layers: its dish's rings turn, the sword's lights pulse up the blade.
+change: Esc menu (SJK UI): emblem in the ring, entries round it, named tools, vote button.
+change: A vote on gets its own card (time left, count, F1/F2); 1 to 7 open the menu's entries.
+test: Esc in a match: choosing an entry turns the gold mark, the ring's ticks and the neon.
+test: Local server, call a vote, Esc: its card counts the seconds and votes; F1 and F2 vote.
+test: Esc, then 1 to 7: each opens its entry; typing in the docked chat, numbers stay there.
+test: A 4:3 window and the Change map list (16 maps): everything fits, nothing overlaps.
+test: Main menu: the emblem larger in its ring; its neon follows the chosen entry; classic too.
+
 [menu-emblem-3d]
 area: Menus & settings
 title: SJK's emblem is the gold starburst again, modelled in 3D with the hidden JK in its sword

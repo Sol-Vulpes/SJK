@@ -1,29 +1,35 @@
 //! The SJK UI's in-game main page beyond its list (`docs/sjk-ui.md`, In-game menu):
-//! the row of small icon buttons under the emblem, and the match card's controls
-//! (the vote on at its top, the player's side under its numbers, Call a vote at its
-//! foot). The model, the order and the keys are [`super::super::sjk_focus`]'s.
+//! the named row of tools under the dial, and the match card's controls (the vote on
+//! in a card of its own over the match card, the player's side and Call a vote under
+//! its numbers). The model, the order and the keys are [`super::super::sjk_focus`]'s.
 //!
 //! Positions are pixels of the SJK UI's 16:9 frame ([`Frame`]).
 
 use super::*;
-use crate::menu::sjk::{kit, wrap};
+use crate::hud::{VOTE_NO_KEY as NO_KEY, VOTE_YES_KEY as YES_KEY};
+use crate::menu::sjk::{key_hint_width, wrap};
 use sjk_client::LegacyTeamChoice;
 
-/// The bottom row's icons: their top, size and pitch, from the frame's left
-/// margin, and the line over them that names the one hovered or focused.
+/// The row of tools under the dial: its left edge, top, a tool's height, the gap
+/// between tools and between lines, and how far right a line may reach (short of the
+/// keys' line and the match card's column). Each tool is its picture and its name.
 const ROW_X: f32 = 96.0;
-const ROW_TOP: f32 = 852.0;
-const ICON: f32 = 54.0;
-const ICON_PITCH: f32 = 66.0;
-const LABEL_Y: f32 = ROW_TOP - 40.0;
+const ROW_TOP: f32 = 842.0;
+const ROW_RIGHT: f32 = 1300.0;
+const TOOL: f32 = 38.0;
+const TOOL_GAP: f32 = 10.0;
+const TOOL_PICTURE: f32 = 26.0;
+/// The tools' name size; Rajdhani at 19 is about 7.6 pixels a character.
+const TOOL_TEXT: f32 = 19.0;
 /// Pointer token of icon `i` of [`Icon::ALL`].
 pub(crate) const ICON_TOKEN: u16 = 800;
 /// Pointer token of the card's control `i` this frame.
 pub(crate) const CONTROL_TOKEN: u16 = 820;
 
-/// The vote's block over the card: its top, and the side's line under the card's
-/// numbers.
-const VOTE_TOP: f32 = 66.0;
+/// The vote's card over the match card: its bottom, inner margin and corner.
+const VOTE_BOTTOM: f32 = CARD_TOP - 10.0;
+const VOTE_PAD: f32 = 16.0;
+/// The side's line under the card's numbers.
 const SIDE_TOP: f32 = 600.0;
 /// The card's buttons: their height and gap.
 const BUTTON: f32 = 40.0;
@@ -59,74 +65,117 @@ pub(crate) fn icon_of(token: u16) -> Option<Icon> {
         .copied()
 }
 
-/// The row of small icon buttons under the emblem: each icon's picture, ringed gold
-/// and lit while hovered or focused, the staff keys' quieter; the one hovered or focused named
-/// over the row with its key and what it opens.
+/// A tool's width in the row: its picture, its name, F8 for Camera control.
+fn tool_width(icon: Icon, s: f32) -> f32 {
+    let k = crate::text::style::current().scale.max(0.5);
+    let name = 7.6 * k * icon.label().chars().count() as f32;
+    let key = icon
+        .key()
+        .map_or(0.0, |key| key_hint_width(&[key], "", s) / s);
+    14.0 + TOOL_PICTURE + 10.0 + name + key + 18.0
+}
+
+/// Where each shown tool sits (frame pixels): along the row from its left edge, a
+/// tool that would pass [`ROW_RIGHT`] starting a new line under it.
+pub(super) fn tool_places(icons: &[Icon], s: f32) -> impl Iterator<Item = (Icon, [f32; 4])> + '_ {
+    let mut x = ROW_X;
+    let mut y = ROW_TOP;
+    icons.iter().map(move |icon| {
+        let width = tool_width(*icon, s);
+        if x > ROW_X && x + width > ROW_RIGHT {
+            x = ROW_X;
+            y += TOOL + 8.0;
+        }
+        let place = [x, y, width, TOOL];
+        x += width + TOOL_GAP;
+        (*icon, place)
+    })
+}
+
+/// The named row of tools under the dial: each a pill with its picture and name
+/// (Camera control's key after it), lit gold while hovered or focused, the staff
+/// keys' quieter; what the one hovered or focused opens is said under the row.
 pub(super) fn icon_row(canvas: &mut MenuCanvas, frame: &Frame, extras: &Extras<'_>) {
     let s = frame.s;
     let mut named = None;
-    for (index, icon) in extras.icons.iter().enumerate() {
-        let token = icon_token(*icon);
-        let x = ROW_X + index as f32 * ICON_PITCH;
-        let focused = extras.focus == Focus::Row(*icon);
+    let mut bottom = ROW_TOP;
+    for (icon, [x, y, width, height]) in tool_places(extras.icons, s) {
+        let token = icon_token(icon);
+        let focused = extras.focus == Focus::Row(icon);
         let lit = focused || canvas.token_hovered(token);
         if lit && (named.is_none() || focused) {
-            named = Some(*icon);
+            named = Some(icon);
         }
-        let rect = frame.rect(x, ROW_TOP, ICON, ICON);
+        bottom = y + height;
+        let rect = frame.rect(x, y, width, height);
         let alpha = match (lit, icon.staff_only()) {
             (true, _) => 1.0,
-            (false, true) => 0.5,
-            (false, false) => 0.78,
+            (false, true) => 0.55,
+            (false, false) => 0.85,
         };
+        let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect,
+            radius: rect.height * 0.5,
+            color: if lit {
+                color::alpha(color::gold(), 0.16)
+            } else {
+                color::alpha(color::space(), 0.5)
+            },
+        });
+        let _ = canvas.draw_list_mut().push(DrawCommand::Border {
+            rect,
+            radius: rect.height * 0.5,
+            width: if focused { 2.0 * s } else { 1.0 * s },
+            color: match (focused, lit) {
+                (true, _) => color::gold_bright(),
+                (false, true) => color::alpha(color::gold(), 0.7),
+                (false, false) => color::alpha(color::gold(), 0.3),
+            },
+        });
+        let inset = (height - TOOL_PICTURE) * 0.5;
         if let Some(texture) = crate::settings_icons::texture(icon.picture()) {
             let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuad {
-                rect,
+                rect: frame.rect(x + 14.0, y + inset, TOOL_PICTURE, TOOL_PICTURE),
                 texture,
                 color: Color::new(1.0, 1.0, 1.0, alpha),
             });
         }
-        if lit {
-            let ring = frame.rect(x - 3.0, ROW_TOP - 3.0, ICON + 6.0, ICON + 6.0);
-            let _ = canvas.draw_list_mut().push(DrawCommand::Border {
-                rect: ring,
-                radius: ring.height * 0.5,
-                width: 2.0 * s,
-                color: if focused {
-                    color::gold_bright()
-                } else {
-                    color::alpha(color::gold(), 0.7)
-                },
-            });
+        let name_x = x + 14.0 + TOOL_PICTURE + 10.0;
+        text(
+            canvas,
+            TextFamily::Display,
+            format_args!("{}", icon.label()),
+            frame.rect(name_x, y, width - (name_x - x), height),
+            TOOL_TEXT * s,
+            if lit {
+                color::gold_bright()
+            } else {
+                color::alpha(color::text(), alpha)
+            },
+            FontWeight::Semibold,
+            TextAlign::Start,
+        );
+        if let Some(key) = icon.key() {
+            let caps = key_hint_width(&[key], "", s) / s;
+            let [left, top] =
+                frame.point(x + width - 18.0 - caps + 12.0, y + (height - 24.0) * 0.5);
+            key_hint(canvas, &[key], "", left, top, s);
         }
         canvas.hit_region(token, rect);
     }
+    // What it opens, under the row while there is room above the profile card.
     let Some(icon) = named else {
         return;
     };
-    let label = icon.label();
-    // Rajdhani at 24 is about 9.6 pixels a character.
-    let label_width = 9.6 * label.chars().count() as f32 + 8.0;
-    text(
-        canvas,
-        TextFamily::Display,
-        format_args!("{label}"),
-        frame.rect(ROW_X, LABEL_Y, label_width + 20.0, 30.0),
-        24.0 * s,
-        color::gold_bright(),
-        FontWeight::Regular,
-        TextAlign::Start,
-    );
-    let mut x = ROW_X + label_width + 10.0;
-    if let Some(key) = icon.key() {
-        let [left, top] = frame.point(x, LABEL_Y + 3.0);
-        x = (key_hint(canvas, &[key], "", left, top, s) - frame.origin[0]) / s;
+    let hint_top = bottom + 8.0;
+    if hint_top + 22.0 > crate::profile_card::AREA[1] - 4.0 {
+        return;
     }
     text(
         canvas,
         TextFamily::Body,
         format_args!("{}", crate::terms::say(icon.hint())),
-        frame.rect(x, LABEL_Y + 3.0, 560.0, 24.0),
+        frame.rect(ROW_X + 4.0, hint_top, ROW_RIGHT - ROW_X, 22.0),
         16.0 * s,
         color::muted(),
         FontWeight::Regular,
@@ -134,9 +183,9 @@ pub(super) fn icon_row(canvas: &mut MenuCanvas, frame: &Frame, extras: &Extras<'
     );
 }
 
-/// The card's controls: while a vote is on, a block over the card with the question,
-/// the count and Yes and No (gold); under the card's numbers the player's side and
-/// its buttons; without a vote, a quiet Call a vote at the foot.
+/// The card's controls: while a vote is on, its own card over the match card (what is
+/// voted, the time it has left, the count with a bar, Yes and No with F1 and F2);
+/// under the card's numbers the player's side, its buttons and Call a vote.
 pub(super) fn card_controls(
     canvas: &mut MenuCanvas,
     frame: &Frame,
@@ -153,62 +202,10 @@ pub(super) fn card_controls(
             .position(|each| each.control == control)
             .map_or(CONTROL_TOKEN, |index| CONTROL_TOKEN + index as u16)
     };
-    // The vote on.
     if extras.controls.takes(Control::VoteYes) {
-        text(
-            canvas,
-            TextFamily::Display,
-            format_args!("A vote is on"),
-            frame.rect(CARD_X, VOTE_TOP, CARD_WIDTH, 28.0),
-            22.0 * s,
-            color::gold_bright(),
-            FontWeight::Semibold,
-            TextAlign::Start,
-        );
-        text(
-            canvas,
-            TextFamily::Body,
-            format_args!("{} yes, {} no", card.vote_yes, card.vote_no),
-            frame.rect(CARD_X, VOTE_TOP, CARD_WIDTH, 28.0),
-            17.0 * s,
-            color::muted(),
-            FontWeight::Regular,
-            TextAlign::End,
-        );
-        let question = if card.vote.is_empty() {
-            "Cast your vote"
-        } else {
-            card.vote.as_str()
-        };
-        let mut y = VOTE_TOP + 34.0;
-        for line in wrap(question, 30).take(2) {
-            text(
-                canvas,
-                TextFamily::Display,
-                format_args!("{line}"),
-                frame.rect(CARD_X, y, CARD_WIDTH, 36.0),
-                30.0 * s,
-                color::text(),
-                FontWeight::Regular,
-                TextAlign::Start,
-            );
-            y += 36.0;
-        }
-        y += 10.0;
-        let mut x = CARD_X;
-        for control in [Control::VoteYes, Control::VoteNo] {
-            kit::button(
-                canvas,
-                frame,
-                [x, y, 140.0, BUTTON],
-                control.label(),
-                true,
-                true,
-                focused(control),
-                token(control),
-            );
-            x += 140.0 + BUTTON_GAP;
-        }
+        vote_card(canvas, frame, card, &|control| {
+            (focused(control), token(control))
+        });
     }
     // The player's side.
     let (side, colour) = match (view.team_game, card.team, card.you) {
@@ -237,16 +234,16 @@ pub(super) fn card_controls(
         FontWeight::Regular,
         TextAlign::Start,
     );
-    let mut x = CARD_X;
-    let top = SIDE_TOP + 40.0;
-    for each in placed
+    // The side's buttons and Call a vote share the line.
+    let line: Vec<_> = placed
         .iter()
         .filter(|each| each.line == super::super::sjk_focus::SIDE_LINE)
-    {
-        let width = match each.control {
-            Control::SiegeClass => 200.0,
-            _ => (CARD_WIDTH - BUTTON_GAP * 2.0) / 3.0,
-        };
+        .collect();
+    let count = line.len().max(1) as f32;
+    let width = (CARD_WIDTH - BUTTON_GAP * (count - 1.0)) / count;
+    let mut x = CARD_X;
+    let top = SIDE_TOP + 40.0;
+    for each in line {
         kit::button(
             canvas,
             frame,
@@ -261,7 +258,7 @@ pub(super) fn card_controls(
         {
             // The side's colour as a mark at the button's left, over its pill.
             let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(x + 14.0, top + 13.0, 4.0, 14.0),
+                rect: frame.rect(x + 12.0, top + 13.0, 4.0, 14.0),
                 radius: 2.0 * s,
                 color: color::alpha(
                     team_colour(if team == LegacyTeamChoice::Red { 1 } else { 2 }),
@@ -271,50 +268,115 @@ pub(super) fn card_controls(
         }
         x += width + BUTTON_GAP;
     }
-    // Call a vote, quiet, at the foot.
-    if extras.controls.takes(Control::CallVote) {
-        let y = top + BUTTON + 26.0;
-        let id = token(Control::CallVote);
-        let lit = focused(Control::CallVote) || canvas.token_hovered(id);
-        let label = Control::CallVote.label();
-        // Rajdhani at 21 is about 7.6 pixels a character.
-        let width = 7.6 * label.chars().count() as f32 + 6.0;
+}
+
+/// The vote on, in a card of its own over the match card, its bottom at
+/// [`VOTE_BOTTOM`]: "Vote" (or "Team vote") with the seconds it has left and the
+/// count, what is voted (two lines at most), a bar of the yes share, then Yes and No
+/// with the keys that vote while the menu shows. `control` gives a control's focus
+/// and pointer token.
+fn vote_card(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    card: &Card,
+    control: &dyn Fn(Control) -> (bool, u16),
+) {
+    let s = frame.s;
+    let question = if card.vote.is_empty() {
+        "Cast your vote"
+    } else {
+        card.vote.as_str()
+    };
+    let lines: Vec<&str> = wrap(question, 34).take(2).collect();
+    let height =
+        VOTE_PAD * 2.0 + 22.0 + 8.0 + 30.0 * lines.len() as f32 + 10.0 + 6.0 + 14.0 + BUTTON;
+    let [x, width] = [CARD_X - VOTE_PAD, CARD_WIDTH + VOTE_PAD * 2.0];
+    let top = VOTE_BOTTOM - height;
+    let panel = frame.rect(x, top, width, height);
+    let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+        rect: panel,
+        radius: 14.0 * s,
+        color: color::alpha(color::space(), 0.62),
+    });
+    let _ = canvas.draw_list_mut().push(DrawCommand::Border {
+        rect: panel,
+        radius: 14.0 * s,
+        width: 1.5 * s,
+        color: color::alpha(color::gold(), 0.4),
+    });
+    let mut y = top + VOTE_PAD;
+    // Rounded down, as the HUD's vote card counts.
+    let seconds = card.vote_ms.max(0) / 1_000;
+    text(
+        canvas,
+        TextFamily::Display,
+        format_args!(
+            "{}  \u{b7}  {seconds} s left",
+            if card.vote_team { "TEAM VOTE" } else { "VOTE" }
+        ),
+        frame.rect(CARD_X, y, CARD_WIDTH, 22.0),
+        17.0 * s,
+        color::gold_bright(),
+        FontWeight::Semibold,
+        TextAlign::Start,
+    );
+    text(
+        canvas,
+        TextFamily::Body,
+        format_args!("{} yes, {} no", card.vote_yes, card.vote_no),
+        frame.rect(CARD_X, y, CARD_WIDTH, 22.0),
+        16.0 * s,
+        color::muted(),
+        FontWeight::Regular,
+        TextAlign::End,
+    );
+    y += 30.0;
+    for line in &lines {
         text(
             canvas,
             TextFamily::Display,
-            format_args!("{label}"),
-            frame.rect(CARD_X, y, width + 20.0, 28.0),
-            21.0 * s,
-            if lit {
-                color::gold_bright()
-            } else {
-                color::muted()
-            },
+            format_args!("{line}"),
+            frame.rect(CARD_X, y, CARD_WIDTH, 30.0),
+            26.0 * s,
+            color::text(),
             FontWeight::Regular,
             TextAlign::Start,
         );
-        if lit {
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(CARD_X, y + 27.0, width, 2.0),
-                radius: 1.0 * s,
-                color: color::gold_bright(),
-            });
-        }
-        text(
-            canvas,
-            TextFamily::Body,
-            format_args!("Map, mode, kick, limits"),
-            frame.rect(
-                CARD_X + width + 14.0,
-                y + 2.0,
-                CARD_WIDTH - width - 14.0,
-                26.0,
-            ),
-            15.0 * s,
-            color::quiet(),
-            FontWeight::Regular,
-            TextAlign::Start,
-        );
-        canvas.hit_region(id, frame.rect(CARD_X - 6.0, y - 4.0, width + 12.0, 36.0));
+        y += 30.0;
     }
+    y += 10.0;
+    // The yes share of the votes cast.
+    let cast = (card.vote_yes + card.vote_no).max(0);
+    let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+        rect: frame.rect(CARD_X, y, CARD_WIDTH, 6.0),
+        radius: 3.0 * s,
+        color: color::alpha(color::text(), 0.14),
+    });
+    if cast > 0 && card.vote_yes > 0 {
+        let share = card.vote_yes.max(0) as f32 / cast as f32;
+        let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: frame.rect(CARD_X, y, CARD_WIDTH * share.min(1.0), 6.0),
+            radius: 3.0 * s,
+            color: color::gold(),
+        });
+    }
+    y += 6.0 + 14.0;
+    let mut bx = CARD_X;
+    for each in [Control::VoteYes, Control::VoteNo] {
+        let (focused, token) = control(each);
+        kit::button(
+            canvas,
+            frame,
+            [bx, y, 120.0, BUTTON],
+            each.label(),
+            true,
+            true,
+            focused,
+            token,
+        );
+        bx += 120.0 + BUTTON_GAP;
+    }
+    let [left, top] = frame.point(bx + 8.0, y + (BUTTON - 24.0) * 0.5);
+    let after = key_hint(canvas, &[YES_KEY], "yes", left, top, s);
+    key_hint(canvas, &[NO_KEY], "no", after + 14.0 * s, top, s);
 }

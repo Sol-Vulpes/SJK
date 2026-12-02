@@ -1,11 +1,11 @@
 """SJK's icons, chat mark and site pictures from the 3D starburst's renders.
 
-Reads build_logo3d.py's `layers` renders (layer_base.png: the emblem straight
-on, transparent, no bloom; layer_glow.png: its bloom alone on black, both 2048
-square) and writes every picture assets/branding/README.md lists except the
-menu's two (menu_layers.py):
+Reads build_logo3d.py's `layers` renders, laid together at rest by
+menu_layers.still (the rings, the sword's lights at a steady level and a share
+of the bloom over the body), and writes every picture assets/branding/README.md
+lists except the menu's layers (menu_layers.py):
 
-- the emblem with a share of its bloom, cropped to the blades' tips, as the
+- the emblem, cropped to the blades' tips, as the
   large transparent logos, the window icons, the .ico frames and the chat mark;
 - the site's favicon, home-screen icon and social card.
 
@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-GLOW = 0.35            # the bloom's share in the still pictures (the menu breathes 0.28..0.42)
+from menu_layers import still
+
 CROP = 1.03 / 1.1      # the renders span 2.2 units, the blades' tips 2.0: keep a little margin
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 SPACE = (6, 10, 20)    # the site's deep-space gradient, bottom
@@ -29,23 +30,25 @@ SPACE_2 = (11, 20, 48)  # and top
 
 
 def emblem(src):
-    """The 2048 emblem with its bloom, premultiplied (rgb, alpha), cropped."""
-    base = np.asarray(Image.open(src / "layer_base.png").convert("RGBA")).astype(np.float32) / 255
-    glow = np.asarray(Image.open(src / "layer_glow.png").convert("RGB")).astype(np.float32) / 255
-    alpha = base[..., 3]
-    # The bloom fades out before the crop's edge, so no square shows on a
-    # light background.
+    """The 2048 emblem at rest with its bloom (menu_layers.still), premultiplied
+    (rgb, alpha), cropped to the blades' tips. The bloom fades out before the
+    crop's edge, so no square shows on a light background."""
+    rgb, alpha = still(src)
     edge = alpha.shape[0]
     yy, xx = np.mgrid[0:edge, 0:edge]
     r = np.hypot(xx + 0.5 - edge / 2, yy + 0.5 - edge / 2) / (edge / 2 * CROP)
-    t = np.clip((1.0 - r) / 0.15, 0.0, 1.0)
-    light = glow * GLOW * (t * t * (3.0 - 2.0 * t))[..., None]
-    rgb = base[..., :3] * alpha[..., None] + light
-    alpha = np.clip(alpha + light.max(-1) * (1.0 - alpha), 0.0, 1.0)
-    rgb = np.minimum(rgb, alpha[..., None])
+    fade = smoothstep_out(r)
+    body = alpha > 0.999
+    keep_rgb = np.where(body[..., None], rgb, rgb * fade[..., None])
+    keep_alpha = np.where(body, alpha, alpha * fade)
     keep = int(round(edge * CROP)) // 2 * 2
     lo = (edge - keep) // 2
-    return rgb[lo:lo + keep, lo:lo + keep], alpha[lo:lo + keep, lo:lo + keep]
+    return keep_rgb[lo:lo + keep, lo:lo + keep], keep_alpha[lo:lo + keep, lo:lo + keep]
+
+
+def smoothstep_out(r):
+    t = np.clip((1.0 - r) / 0.15, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
 
 
 def shrink(rgb, alpha, size):

@@ -1,3 +1,25 @@
+## The emblem in layers and the Esc menu on its dial (02/12/2026)
+
+Branch `personal/esc-dial`, based on `main` `36d3ebc7c` (Sol's approved design). The 3D
+emblem is relit closer to the painting (soft frontal light, -0.6 exposure, dark bronze
+and gold blades, a dark dish lit by its thin orange neon, gunmetal sword with clear cyan
+lights) and rendered in layers ([branding](../assets/branding/README.md)): the menu
+turns the dish's tick, dot and neon rings at their own speeds, holds the sword's lights
+dim with a pulse up the blade every 2.6 s and keeps the bloom's breath; a page can point
+the neon (`emblem::draw_pointing`). The SJK UI's Esc menu takes layout A
+([sjk-ui.md](sjk-ui.md#in-game-menu)): the emblem 422 across inside the UI's ring,
+entries round it 13.8 degrees apart, the gold mark, the ring's ticks and the neon turning
+with the choice, a named row of tools, Call a vote as a button, a vote card from the
+vote's configstrings (seconds left, count, F1 and F2, `teamvote` for a team's vote) and
+1 to 7 opening the main page's entries. The main page's emblem grows to 500 in its ring
+and points its neon at the choice. The emblem now keeps about 22 MB of video memory
+(about 11 before). The light crossing the blades every 16 s is not done: it needs a
+blade mask the UI renderer cannot multiply by.
+
+Verified: rustfmt; the emblem, motion, in-game menu, home, ui_renderer, window icon,
+credits and changelog tests; the in-game world shots and the menu snapshots, looked at.
+Not seen in a running client.
+
 ## "The newest SJK kills my CPU" (hub #354, 01/12/2026): not reproduced
 
 Branch `personal/cpu-1130`. A player on T2_Rancor (JoF) went back to 2026.1128.1 because

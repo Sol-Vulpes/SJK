@@ -28,7 +28,9 @@ includes:
   monogram before a burning sun, rebuilt from its geometry with a procedural sun
   that moves in the menus (`scripts/sjk_emblem.py`); since 02/12/2026 the first
   gold starburst again, modelled in 3D with its hidden JK, in the menus, icons,
-  chat and site (`scripts/logo3d`, Blender);
+  chat and site (`scripts/logo3d`, Blender), drawn in layers so its rings turn,
+  its sword's lights pulse and its neon points at the chosen entry; and the SJK
+  UI's in-game menu on its dial (layout A, 02/12/2026);
 - SJK's slider entry habits (type to open, Space steps, clicking away applies);
 - the classic menu style as the default, and classic+ (the classic style
   modernised: the guide, the option panels' detail box and default marks, the

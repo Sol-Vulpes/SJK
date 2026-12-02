@@ -528,6 +528,9 @@ impl Home {
 const RING: [f32; 2] = [620.0, 540.0];
 const RING_RADIUS: f32 = 312.0;
 const ARC_RADIUS: f32 = 440.0;
+/// The emblem's square: its blades (0.91 of it) reach about three quarters of the
+/// ring's width, its sword's tips (0.96) stay inside the ring's ticks.
+const EMBLEM_SIZE: f32 = 500.0;
 /// Degrees between entries along the arc; closer for six, so the ends keep clear of
 /// the ring ([`arc_step`]).
 const ARC_STEP: f32 = 16.0;
@@ -603,18 +606,6 @@ pub(crate) fn build(
         turn,
         color::alpha(color::holo(), 0.9),
     );
-    // The emblem fills its square, its blades' tips just inside it.
-    emblem::draw(
-        canvas,
-        Rect::new(
-            centre[0] - 215.0 * s,
-            centre[1] - 215.0 * s,
-            430.0 * s,
-            430.0 * s,
-        ),
-        seconds,
-    );
-
     // The gold arc points at the chosen entry, or at the servers.
     home.dock = view.chat.is_some();
     if !home.dock {
@@ -637,6 +628,15 @@ pub(crate) fn build(
         }
     };
     let arc = home.arc_towards(target, seconds);
+    // The emblem inside the ring, its blades across about three quarters of it, its
+    // neon pointing where the gold arc does.
+    let half = EMBLEM_SIZE * 0.5 * s;
+    emblem::draw_pointing(
+        canvas,
+        Rect::new(centre[0] - half, centre[1] - half, half * 2.0, half * 2.0),
+        seconds,
+        Some(target),
+    );
     let sweep = 0.42;
     let _ = canvas.draw_list_mut().push(DrawCommand::Arc {
         center: centre,
@@ -1197,6 +1197,11 @@ mod tests {
     // Four servers end above the corners' text, and the dock between them.
     const _: () = assert!(COLUMN_TOP + 64.0 + 4.0 * SERVER_HEIGHT < DOCK.top);
     const _: () = assert!(DOCK.bottom() < 962.0);
+    // The emblem's blades span about three quarters of the ring (02/12/2026), its tips
+    // inside the ring's ticks (0.875 of its radius), clear of the arc's labels.
+    const _: () = assert!(EMBLEM_SIZE * 0.906 > RING_RADIUS * 2.0 * 0.7);
+    const _: () = assert!(EMBLEM_SIZE * 0.906 < RING_RADIUS * 2.0 * 0.8);
+    const _: () = assert!(EMBLEM_SIZE * 0.5 * 0.96 < RING_RADIUS * 0.875 - 10.0);
 
     #[test]
     fn pages_open_and_close_on_the_ring() {
