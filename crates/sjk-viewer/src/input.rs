@@ -103,7 +103,8 @@ pub(crate) enum InputAction {
     Boombox,
     /// `boombox_place`: stand the boombox on the floor, or pick it up ([`crate::boombox`]).
     PlaceBoombox,
-    /// `toy_monitor`: throw monitors and be hit by them, or not ([`crate::monitor`]).
+    /// `toy_force` (or its old name `toy_monitor`): throw junk and be hit by it, or not
+    /// ([`crate::monitor`]).
     Monitor,
     /// `monitor_throw`: throw a monitor ([`crate::monitor`]).
     ThrowMonitor,
@@ -351,6 +352,7 @@ impl GameplayInput {
                     | crate::boombox::COMMAND
                     | crate::boombox::PLACE_COMMAND
                     | crate::monitor::COMMAND
+                    | crate::monitor::OLD_COMMAND
                     | crate::monitor::THROW_COMMAND
                     | crate::monitor::CHARGE_COMMAND
                     | crate::monitor::CHARGE_RELEASE
@@ -526,7 +528,8 @@ impl GameplayInput {
             crate::drone::COMMAND => Some(InputAction::Drone),
             crate::boombox::COMMAND => Some(InputAction::Boombox),
             crate::boombox::PLACE_COMMAND => Some(InputAction::PlaceBoombox),
-            crate::monitor::COMMAND => Some(InputAction::Monitor),
+            // The old name still runs the toy, but is not listed (`selection_commands`).
+            crate::monitor::COMMAND | crate::monitor::OLD_COMMAND => Some(InputAction::Monitor),
             crate::monitor::THROW_COMMAND => Some(InputAction::ThrowMonitor),
             crate::monitor::CHARGE_COMMAND => Some(InputAction::ChargeMonitor(true)),
             crate::monitor::CHARGE_RELEASE => Some(InputAction::ChargeMonitor(false)),
@@ -978,6 +981,23 @@ mod tests {
             assert!(GameplayInput::recognizes(command), "{command}");
             assert_eq!(input.apply(command), Some(action), "{command}");
         }
+    }
+
+    /// Force Throw's switch is `toy_force` since 01/12/2026; `toy_monitor`, its name from
+    /// the Monitor, still switches it for a bind saved under it.
+    #[test]
+    fn toy_force_switches_force_throw_and_the_old_name_still_does() {
+        let mut input = GameplayInput::default();
+        for command in ["toy_force", "TOY_FORCE", "toy_monitor"] {
+            assert!(GameplayInput::recognizes(command), "{command}");
+            assert_eq!(
+                input.apply(command),
+                Some(InputAction::Monitor),
+                "{command}"
+            );
+        }
+        assert!(!GameplayInput::recognizes("toy_forces"));
+        assert_eq!(input.apply("toy_forces"), None);
     }
 
     #[test]

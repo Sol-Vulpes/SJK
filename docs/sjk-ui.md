@@ -1741,12 +1741,15 @@ and out as the classic board does, settling into place as it opens.
   with the thinner rows (names 16 to 20, numbers 17 to 22). The board is sized
   from what it shows, not the screen (`sjk::Board`): the name column is as wide
   as the longest name with its emblem, bars and "Ready", measured in the
-  families that draw it, at least 140 and at most 320 frame pixels (a longer
-  name ends in an ellipsis), the same for both teams; the first number's right
+  families that draw it, at least 140 frame pixels, the name counted to 320 at
+  most (a longer name ends in an ellipsis) and its emblem, bars and "Ready" on
+  top (since 01/12/2026; before, the bars shared the 320, and after a middling
+  name a fourth was left out), the same for both teams; the first number's right
   edge stands 48 after it, each number column is its widest label plus 14 (48
   at least), and the ping column keeps its 100. A player's medal bars are not
   held to a third of the name column as on the full board: the column widens
-  for all of them (three at most). The whole board is centred on the screen,
+  for all of them (six at most), and a row's bars also take what lies past a
+  320-pixel name. The whole board is centred on the screen,
   or, where that would put it over the chat column, stands 40 right of the
   column (as near the middle as the chat allows); it never ends past 1824 or
   grows wider than the full board, the name column giving way (to 100 at the
@@ -2276,7 +2279,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   1360 to 1824, its foot at y 990, as tall as its words): "Toy · everyone's", its name,
   its signature under it ("Made by Sol", or "Made by Slash, Sanji's idea" when the idea
   was someone else's: wonner67's
-  Quests), what it is in full, its keys (the Monitor two: its key, `toy_monitor`, and the throw key,
+  Quests), what it is in full, its keys (the Monitor two: its key, `toy_force`, and the throw key,
   `+monitor_throw`, held to charge), each a button: a click (or K for the first) waits for a key ("Press
   a key...", Escape lets go, Backspace clears), which binds it to the command in place
   of its first key as the key-binding editor does (`rebind_action`, never a locked key);
@@ -2284,7 +2287,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   "Limp", "Peek me", "Play", "Hit me", "Hunt",
   "Rod out" or "Take quests": on while
   the toy is on, Enter or a click runs it (the `toy_illuminate`,
-  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_monitor`,
+  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_force`,
   `toy_boxhunt` or `toy_quests` toggle, set to the state wanted;
   the viewer owns the state, the console mirrors it each frame). Under it, for a toy other
   players are seen with, a second, smaller switch, "See others' holocrons", "See others'

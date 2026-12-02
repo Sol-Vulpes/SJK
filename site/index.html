@@ -317,7 +317,7 @@
 
 <!-- Donations (docs/sjk.md, "Donations"): the script fills the card from the SJK hub's
      live goal, or from DONATION at the top of assets/site.js when the hub cannot be
-     reached. Without the script the card keeps the Ko-fi link below.
+     reached. Without the script the card has no donation link.
      Shelved since 14/10/2026 (DONATION.shelved in site.js): the section and its two nav
      links are hidden; remove the three hidden attributes to bring it back. -->
 <section id="support" class="page" aria-labelledby="support-title" hidden>
@@ -342,12 +342,12 @@
       <div class="support-bar" id="donation-bar" role="progressbar" aria-labelledby="donation-amount" hidden><span></span></div>
       <p class="support-note" id="donation-note" hidden>A Claude plan is billed every
       month, so the bar starts again each month.</p>
-      <a class="download support-button" id="donation-link" href="https://ko-fi.com/soljk" rel="noopener">Donate on Ko-fi</a>
+      <a class="download support-button waiting" id="donation-link" aria-disabled="true">Donation link coming soon</a>
       <div class="medal-note">
         <img src="assets/medal-supporter.png" alt="" width="64" height="64">
         <p><strong>Supporter medal</strong> Donate more than 1&nbsp;€ with your SJK key id
-        in the Ko-fi message and the Supporter medal is yours as soon as Ko-fi tells the SJK
-        hub, shown on your SJK profile, your player card and the scoreboard. Your key id is
+        in the donation message and the Supporter medal is yours as soon as the SJK hub hears
+        of it, shown on your SJK profile, your player card and the scoreboard. Your key id is
         in Settings › Network › SJK identity key (Copy key id). Without one, Sol matches the
         donation by hand.</p>
       </div>

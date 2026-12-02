@@ -3,10 +3,9 @@
 // @part Black heart
 // @part Death aura
 // @part Red lightning
-// @part Doomed souls
 // @part Cinders
 // @arcs Red lightning
-// @petals {"part":4,"kind":"doom","per_unit":0.06,"life":2.4,"size":1.1,"fall":0.0,"drift":10.0,"rise":16.0}
+// @petals {"part":3,"kind":"doom","per_unit":0.06,"life":2.4,"size":1.1,"fall":0.0,"drift":10.0,"rise":16.0}
 // @room 10
 // @solid 1
 // @palette {"corona.rim_cool":[0.55,0.0,0.01],"corona.rim_hot":[1.0,0.08,0.04],"corona.inner":[1.0,0.36,0.3],"core.white":[1.0,0.82,0.78],"core.fringe_cool":[0.85,0.02,0.02],"core.fringe_hot":[1.0,0.3,0.22],"light.color":[1.0,0.08,0.05],"trail":[0.9,0.04,0.03]}
@@ -17,9 +16,9 @@
 // every beat throbs up it from the hilt. A death aura hangs round it: black smoke rolls up it in
 // a red glow, red sparks rising through it. Red lightning crackles off it all the time, and now
 // and then thunder: a great bolt leaps far out from it with a flash, more of them as it swings
-// and a burst of them on a clash. The doomed circle it, red-eyed skulls rising slowly round it
-// and fading into the smoke, and its swings shed black cinders still burning red at their edges
-// (`@petals`, `saber_petals.rs`).
+// and a burst of them on a clash. Its swings shed black cinders still burning red at their edges
+// (`@petals`, `saber_petals.rs`). (Its red-eyed skulls, the Doomed souls, were taken off on
+// 02/12/2026, Sol's call.)
 const DO_RED: vec3<f32> = vec3<f32>(1.0, 0.05, 0.03);
 
 const DO_HOT: vec3<f32> = vec3<f32>(1.0, 0.42, 0.32);
@@ -118,74 +117,6 @@ fn do_thunder(ro: vec3<f32>, rd: vec3<f32>, px: f32, slot_rate: f32, seed: f32, 
     return acc;
 }
 
-// where a doomed soul is: three skulls rising slowly round the blade, each in turn
-fn do_soul(i: f32) -> vec4<f32> {
-    let L = uLength;
-    let rise = fract(uTime * 0.045 * (0.85 + 0.3 * h11(i * 3.9)) + i / 3.0);
-    let a = h11(i * 4.7 + floor(uSeed * 5.0)) + uTime * 0.03 * (select(-1.0, 1.0, i < 1.5));
-    let R = 4.2 + 1.2 * h11(i * 2.2) + 0.3 * sin(uTime * 0.5 + i * 2.0);
-    let p = around(R, a, mix(L * 0.1, L * 1.05, rise) + 0.3 * sin(uTime * 0.8 + i * 1.7));
-    let fade = smoothstep(0.0, 0.18, rise) * (1.0 - smoothstep(0.65, 1.0, rise));
-    return vec4(p, fade);
-}
-
-// a skull seen from the front in its own plane (x across, y up, about 2 tall): the cranium, the
-// cheekbones and jaw, two deep eye sockets, the nose, a row of teeth; rgb and how much it covers
-fn do_skull(q: vec2<f32>, px: f32, glow_: f32) -> vec4<f32> {
-    if abs(q.x) > 1.1 || abs(q.y) > 1.2 {
-        return vec4<f32>(0.0);
-    }
-    let head = sdEll(q - vec2<f32>(0.0, 0.2), vec2<f32>(0.72, 0.7));
-    let jaw = sdBox(q - vec2<f32>(0.0, -0.45), vec2<f32>(0.36, 0.26)) - 0.08;
-    let cheek = sdEll(q - vec2<f32>(0.0, -0.12), vec2<f32>(0.62, 0.32));
-    let skull = min(min(head, jaw), cheek);
-    let e = vec2(abs(q.x) - 0.27, q.y - 0.02);
-    let eye = sdEll(e, vec2<f32>(0.2, 0.17));
-    let nose = sdEll(q - vec2<f32>(0.0, -0.22), vec2<f32>(0.07, 0.12));
-    var teeth = abs(fract((q.x + 0.3) * 7.0) - 0.5) / 7.0 - 0.012;
-    teeth = max(teeth, abs(q.y + 0.47) - 0.1);
-    teeth = max(teeth, abs(q.x) - 0.3);
-    let cov = fillD(skull, px);
-    let hole = max(fillD(eye, px), fillD(nose, px));
-    let gap = fillD(teeth, px);
-    // bone dark with old blood, lit faintly red from the blade, shadowed toward its rim
-    let bone = mix(vec3<f32>(0.16, 0.05, 0.05), vec3<f32>(0.36, 0.14, 0.12), smoothstep(0.0, -0.45, skull));
-    var col = mix(bone, DO_BLACK, max(hole, gap * 0.8));
-    // the eyes burn red in their sockets
-    let burn = exp(-pow(length(e) / 0.11, 2.0)) * glow_;
-    col += DO_RED * burn * 1.6 + DO_HOT * exp(-pow(length(e) / 0.045, 2.0)) * glow_;
-    return vec4(col, cov);
-}
-
-// the souls, drawn facing the camera, fading as they rise into the smoke
-fn do_souls(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
-    var res: vec4<f32> = vec4<f32>(0.0);
-    if fxNear(ro, rd, 0.0, uLength + 4.0) > 9.5 {
-        return res;
-    }
-    for (var i = 0; i < 3; i++) {
-        let fi = f32(i);
-        let s = do_soul(fi);
-        let size = 2.8 * s.w;
-        if size < 0.05 {
-            continue;
-        }
-        var t: f32;
-        let d = rayPt(ro, rd, s.xyz, &t);
-        if d > size * 1.6 {
-            continue;
-        }
-        let fu = normalize(cross(rd, select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(rd.y) < 0.9)));
-        let fw = cross(fu, rd);
-        let q3 = ro + rd * t - s.xyz;
-        let q = rot(0.15 * sin(uTime * 0.6 + fi * 2.0)) * vec2(dot(q3, fu), dot(q3, fw)) / size;
-        let c = do_skull(q, px / size, 0.7 + 0.5 * do_beat());
-        let a = c.a * min(s.w * 1.4, 1.0) * 0.95 * roomAt(s.xyz);
-        res = vec4(mix(res.rgb, c.rgb, a), max(res.a, a));
-    }
-    return res;
-}
-
 // the death aura's light, the red sparks rising through it, the crackling lightning and the
 // thunder, more of it on a swing and a burst of it on a clash
 fn sig_vol(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
@@ -219,26 +150,4 @@ fn sig_vol_solid(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
     var s = rxSmoke(ro, rd, 0.4, uLength + 1.0, 5.0, 1.3, 9.0, DO_BLACK * 2.0, 1.4);
     s.a *= 0.92 * uFx * do_wake() * tipFade(ro, rd) * hiltFade(ro, rd);
     return s;
-}
-
-// the souls' red eyes glowing round them
-fn sig_orbit(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
-    var acc: vec3<f32> = vec3<f32>(0.0);
-    if uFx <= 0.0 || part(3.0) < 0.5 {
-        return acc;
-    }
-    for (var i = 0; i < 3; i++) {
-        let s = do_soul(f32(i));
-        var t: f32;
-        acc += DO_RED * halo(rayPtRaw(ro, rd, s.xyz, &t), 3.0) * 0.3 * s.w;
-    }
-    return acc * do_wake() * uFx;
-}
-
-// the doomed souls rising round the blade, in three dimensions
-fn sig_orbit_solid(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
-    if uFx <= 0.0 || part(3.0) < 0.5 {
-        return vec4<f32>(0.0);
-    }
-    return do_souls(ro, rd, px) * do_wake() * uFx;
 }

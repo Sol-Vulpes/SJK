@@ -791,7 +791,7 @@ mod tests {
                 ("toy_ragdoll", State::Ragdoll),
                 ("toy_drone", State::Drone),
                 ("toy_boombox", State::Boombox),
-                ("toy_monitor", State::Monitor),
+                ("toy_force", State::Monitor),
                 (crate::monitor::THROW_COMMAND, State::None),
             ]
         );

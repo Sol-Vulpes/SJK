@@ -1103,7 +1103,7 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::toy_saved::MONITOR_CVAR,
             false,
             archive,
-            "The Force Throw toy is on: you may hurl junk (monitor_throw, or +monitor_throw held to charge) and be hit by it (toy_monitor switches it)",
+            "The Force Throw toy is on: you may hurl junk (monitor_throw, or +monitor_throw held to charge) and be hit by it (toy_force switches it)",
         ),
         CvarDefinition::new(
             crate::toy_saved::BOX_HUNT_CVAR,

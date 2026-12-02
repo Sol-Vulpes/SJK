@@ -5064,6 +5064,19 @@ test: Swing hard: embers and more lightning; clash: a storm of bolts. Trail blac
 test: Collection > Shaders > its parts: each of the six switches off on its own.
 note: Needs the hub side (catalogue, pack file, sounds) before others see it; no sounds yet.
 
+[sith-blades-rework]
+area: Rendering & effects
+title: Rule of Two angry and unstable, DOOM without skulls, Sol's Sun blade gets three extras
+change: Rule of Two: torn, stuttering edges and a shaking black heart, no runes; DOOM: no skulls.
+change: Sol's Sun blade: Solar flare, Plasma helix and Orbiting worlds extras (Solar Sol card).
+change: A base blade never draws its signature blade's extra layers (Varykino Blossom drew Kushina's).
+test: Wear Rule of Two: edges lick and spit, swing makes it wilder; black cracked core shakes.
+test: Every 22 s: blade flares, cracks blaze, eyes open, force rings; swing sheds black cinders.
+test: Wear DOOM: no skulls round it; Collection parts list has no Doomed souls.
+test: Sol's Sun blade: switch on the three new extras; flare every 14 s, helix, three worlds.
+test: Plain Sun blade and plain Varykino Blossom: none of those layers show.
+note: Client only; the hub needs nothing.
+
 [lazy-blade-skins]
 area: Rendering & effects
 title: Blade skins and signature shaders load only when a blade draws them
