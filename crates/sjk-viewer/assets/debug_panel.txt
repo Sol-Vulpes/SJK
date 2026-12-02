@@ -5067,9 +5067,7 @@ note: Needs the hub side (catalogue, pack file, sounds) before others see it; no
 [sith-blades-rework]
 area: Rendering & effects
 title: Rule of Two angry and unstable, DOOM without skulls, Sol's Sun blade gets three extras
-change: Rule of Two: runes and glyph rings gone; torn, spitting, stuttering edges, wilder in anger.
-change: Rule of Two: DOOM's black heart up its middle, shaking; red sparks rising; black cinders.
-change: DOOM: the red-eyed skulls (Doomed souls) are gone; its Cinders switch stays.
+change: Rule of Two: torn, stuttering edges and a shaking black heart, no runes; DOOM: no skulls.
 change: Sol's Sun blade: Solar flare, Plasma helix and Orbiting worlds extras (Solar Sol card).
 change: A base blade never draws its signature blade's extra layers (Varykino Blossom drew Kushina's).
 test: Wear Rule of Two: edges lick and spit, swing makes it wilder; black cracked core shakes.
