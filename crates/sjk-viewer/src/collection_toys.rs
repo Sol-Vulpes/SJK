@@ -5,7 +5,7 @@
 //! a row to each on the left (Sol's pick of 25/10/2026, the Collection revamp's canvas):
 //! its picture, its name and a line of what it does, the key bound to it and its own
 //! switch, which runs it in place (`toy_illuminate`,
-//! `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_monitor`, `toy_boxhunt`,
+//! `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_force`, `toy_boxhunt`,
 //! `toy_quests`). The chosen one is described on a dark card beside the
 //! model, where its key is bound without the console (a click or K, then the key). The
 //! holocron floats lit by the model while it is chosen.
@@ -51,8 +51,15 @@ pub(super) const ORDER: [usize; TOY_COUNT] = [
     QUESTS_TOY,
 ];
 
-/// Where each toy's row stands, in the order of [`TOYS`].
-fn row_tops() -> [f32; TOY_COUNT] {
+/// A row's height at menu text size `k` (`ui_textScale`): [`ROW_HEIGHT`] at the neutral
+/// size and below, taller with larger text, as its name and line are (01/12/2026: at 1.2
+/// the line under the name fell on the row's bottom edge).
+fn row_height(k: f32) -> f32 {
+    ROW_HEIGHT * k.max(1.0)
+}
+
+/// Where each toy's row stands at menu text size `k`, in the order of [`TOYS`].
+fn row_tops(k: f32) -> [f32; TOY_COUNT] {
     let mut tops = [0.0; TOY_COUNT];
     let mut y = HEADS_Y;
     let mut next = 0;
@@ -60,7 +67,7 @@ fn row_tops() -> [f32; TOY_COUNT] {
         y += HEAD_STEP;
         for &toy in &ORDER[next..next + count] {
             tops[toy] = y;
-            y += ROW_HEIGHT + ROW_GAP;
+            y += row_height(k) + ROW_GAP;
         }
         next += count;
         y += SECTION_GAP;
@@ -68,9 +75,9 @@ fn row_tops() -> [f32; TOY_COUNT] {
     tops
 }
 
-/// The heads' tops, in the order of [`SECTIONS`].
-fn head_tops() -> [f32; SECTIONS.len()] {
-    let tops = row_tops();
+/// The heads' tops at menu text size `k`, in the order of [`SECTIONS`].
+fn head_tops(k: f32) -> [f32; SECTIONS.len()] {
+    let tops = row_tops(k);
     let mut heads = [0.0; SECTIONS.len()];
     let mut next = 0;
     for (index, (_, count)) in SECTIONS.iter().enumerate() {
@@ -128,7 +135,7 @@ pub(crate) const COMMANDS: [&str; 8] = [
     "toy_ragdoll",
     "toy_drone",
     "toy_boombox",
-    "toy_monitor",
+    crate::monitor::COMMAND,
     "+monitor_throw",
     "toy_boxhunt",
     crate::quests::COMMAND,
@@ -241,7 +248,10 @@ const TOYS: [Toy; TOY_COUNT] = [
         more: Some(
             "Its switch lets you throw and be hit; the throw key throws, harder the longer you hold it. Struck 5 times within 20 seconds, a Force Barrier keeps thrown junk off you for 30 seconds.",
         ),
-        commands: &[("toy_monitor", "Your key"), ("+monitor_throw", "Throw key")],
+        commands: &[
+            (crate::monitor::COMMAND, "Your key"),
+            ("+monitor_throw", "Throw key"),
+        ],
         switch: "Hit me",
         sight: Some((crate::monitor::SHOW_CVAR, "See thrown junk")),
         options: &[],
@@ -395,7 +405,7 @@ impl Panel {
         self.lead(frame, &headline(), &line);
         self.toy_heads(frame);
         let chosen = self.toy.min(TOY_COUNT - 1);
-        let tops = row_tops();
+        let tops = row_tops(text_scale());
         for (index, toy) in TOYS.iter().enumerate() {
             let y = tops[index];
             let key = keys_of(inputs, toy.commands[0].0);
@@ -460,7 +470,7 @@ impl Panel {
         let right = ROWS_X + ROWS_WIDTH;
         let key_x = right - SWITCH_ROOM - KEY_WIDTH;
         let author_x = key_x - AUTHOR_WIDTH;
-        for ((words, _), y) in SECTIONS.iter().zip(head_tops()) {
+        for ((words, _), y) in SECTIONS.iter().zip(head_tops(text_scale())) {
             text(
                 &mut self.ui,
                 TextFamily::Display,
@@ -517,7 +527,8 @@ impl Panel {
         let k = text_scale();
         let x = ROWS_X;
         let right = x + ROWS_WIDTH;
-        let area = frame.rect(x, y, ROWS_WIDTH, ROW_HEIGHT);
+        let height = row_height(k);
+        let area = frame.rect(x, y, ROWS_WIDTH, height);
         let hovered = self.ui.token_hovered(toy.token);
         let _ = self.ui.draw_list_mut().push(DrawCommand::Backdrop {
             rect: area,
@@ -547,7 +558,7 @@ impl Panel {
         });
         let art = ROW_ART;
         let _ = self.ui.draw_list_mut().push(DrawCommand::TexturedQuad {
-            rect: frame.rect(x + 14.0, y + (ROW_HEIGHT - art) * 0.5, art, art),
+            rect: frame.rect(x + 14.0, y + (height - art) * 0.5, art, art),
             texture: icon(toy.icon),
             color: Color::new(1.0, 1.0, 1.0, if chosen || on { 1.0 } else { 0.78 }),
         });
@@ -555,11 +566,13 @@ impl Panel {
         let author_x = key_x - AUTHOR_WIDTH;
         let words_x = x + 14.0 + art + 16.0;
         let words_width = author_x - 12.0 - words_x;
+        // The name and its line keep their place in the row as the row grows.
+        let words_y = y + 2.0 * k.max(1.0);
         text(
             &mut self.ui,
             TextFamily::Display,
             format_args!("{}", toy.name),
-            frame.rect(words_x, y + 2.0, words_width, 24.0 * k),
+            frame.rect(words_x, words_y, words_width, 24.0 * k),
             21.0 * s,
             if chosen {
                 color::gold_bright()
@@ -573,13 +586,13 @@ impl Panel {
             &mut self.ui,
             TextFamily::Body,
             format_args!("{}", toy.tag),
-            frame.rect(words_x, y + 2.0 + 22.0 * k, words_width, 18.0 * k),
+            frame.rect(words_x, words_y + 22.0 * k, words_width, 18.0 * k),
             14.0 * s,
             color::muted(),
             FontWeight::Regular,
             TextAlign::Start,
         );
-        let middle = y + ROW_HEIGHT * 0.5;
+        let middle = y + height * 0.5;
         text(
             &mut self.ui,
             TextFamily::Body,
@@ -634,7 +647,7 @@ impl Panel {
             frame.rect(left - 6.0, middle - 20.0, switch_right - left + 12.0, 40.0),
         );
         self.ui
-            .hit_region(toy.token, frame.rect(x, y, left - 12.0 - x, ROW_HEIGHT));
+            .hit_region(toy.token, frame.rect(x, y, left - 12.0 - x, height));
     }
 
     /// How tall the chosen toy's card stands: its words wrapped in full, its keys, the
@@ -971,6 +984,7 @@ pub(super) fn words(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::style::SCALE_RANGE;
 
     /// Hub report #265 ({{S}}NX|LH{SW}): the page's headline names as many toys as the
     /// tab's count and the rows.
@@ -1067,11 +1081,17 @@ mod tests {
             SECTIONS.iter().map(|(_, count)| count).sum::<usize>(),
             TOY_COUNT
         );
-        let tops = row_tops();
-        for pair in ORDER.windows(2) {
-            assert!(tops[pair[1]] >= tops[pair[0]] + ROW_HEIGHT, "{pair:?}");
+        // At every menu text size the rows stand apart and the last ends over the keys.
+        for k in [SCALE_RANGE.0, 1.0, 1.2, SCALE_RANGE.1] {
+            let tops = row_tops(k);
+            for pair in ORDER.windows(2) {
+                assert!(
+                    tops[pair[1]] >= tops[pair[0]] + row_height(k),
+                    "{k} {pair:?}"
+                );
+            }
+            assert!(tops[ORDER[TOY_COUNT - 1]] + row_height(k) <= super::super::view::KEYS_Y);
         }
-        assert!(tops[ORDER[TOY_COUNT - 1]] + ROW_HEIGHT <= super::super::view::KEYS_Y);
         assert_eq!(step(BOOMBOX_TOY, 1, false), MONITOR_TOY);
         assert_eq!(step(MONITOR_TOY, -1, false), BOOMBOX_TOY);
         assert_eq!(step(ORDER[TOY_COUNT - 1], 1, true), ORDER[0]);

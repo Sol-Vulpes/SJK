@@ -4149,7 +4149,7 @@ pub(crate) static ALL: [Unlockable; 305] = [
         droppable: false,
         edition: crate::editions::ALPHA,
         smith: SOL,
-        description: "DOOM: a blood-red blade with a black heart that beats, red fire in its cracks. Black smoke rolls up it in a red glow, red lightning crackles off it and thunder leaps far from it, red-eyed skulls rise round it into the smoke, and its swings shed burning black cinders.",
+        description: "DOOM: a blood-red blade with a black heart that beats, red fire in its cracks. Black smoke rolls up it in a red glow, red lightning crackles off it and thunder leaps far from it, and its swings shed burning black cinders.",
         how_to_get: PERSONAL_THANKS,
     },
     // 01/12/2026: Sol's Rule of Two, the fourth Secret blade: red and Sith, Mythical-plus.
@@ -4163,7 +4163,7 @@ pub(crate) static ALL: [Unlockable; 305] = [
         droppable: false,
         edition: crate::editions::ALPHA,
         smith: SOL,
-        description: "Always two there are, a master and an apprentice: a bled crimson blade, crackling, the Sith Code burning up it. Two rings of Sith glyphs turn round it, yellow eyes open in its black shroud and red lightning crawls off it. Now and then peace is shown a lie: the runes blaze and a ring of force bursts out.",
+        description: "Always two there are, a master and an apprentice: a bled crimson blade, raw and barely held, its edges torn and spitting, a cracked black heart shaking up its middle. Yellow eyes open in its black shroud and red lightning crawls off it. Now and then peace is shown a lie: its anger boils over and a ring of force bursts out.",
         how_to_get: PERSONAL_THANKS,
     },
     // 01/12/2026: the signature blades (Sol's decision, [`SIGNATURE_BLADES`]), Secret
@@ -4179,7 +4179,7 @@ pub(crate) static ALL: [Unlockable; 305] = [
         droppable: false,
         edition: crate::editions::ALPHA,
         smith: SOL,
-        description: "Sol's own Sun: the Sun blade as Sol wields it, with its other swing trails to switch on, the flare trail, the swing embers and the heat wake.",
+        description: "Sol's own Sun: the Sun blade as Sol wields it, with its extras to switch on: the flare trail, the swing embers, the heat wake, a solar flare erupting off it, a plasma helix and three orbiting worlds.",
         how_to_get: "Comes with a Solar copy of Sol's card (SJK Alpha 000), for as long as you hold it. Never found, sold or traded.",
     },
     Unlockable {

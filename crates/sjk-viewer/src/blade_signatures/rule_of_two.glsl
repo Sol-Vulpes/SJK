@@ -1,22 +1,24 @@
 // The Rule of Two: a Secret blade (Sol, 01/12/2026), red and Sith to its bones. "Always two
-// there are, no more, no less: a master and an apprentice." A bled crystal's blade, crimson and
-// unstable, its edges crackling and spitting as if it could barely be held, the Sith Code
-// burning up its face in runes. Two rings of Sith glyphs turn round it the opposite ways, the
-// master's low, wide and slow, the apprentice's high, tight and quick. A shroud of the dark side
-// hangs round it, black smoke in a deep red glow, and in it the two watch: a pair of yellow Sith
-// eyes opens in the smoke, stares and is gone, and then the other. Crimson Force lightning
-// crackles off it, more on a swing and a storm of it on a clash. Every 22 seconds, "peace is a
-// lie": the runes blaze white, both pairs of eyes open wide together, the rings flare and a ring
-// of red force bursts out from it. Its swings shed embers, its trail is Ragnos's black and
+// there are, no more, no less: a master and an apprentice." A bled crystal's blade, raw and
+// barely held (Sol, 02/12/2026: anger, not runes): its light seethes and stutters, its edges are
+// torn into spitting, crackling tongues that never sit still, sparks spit off it, and it shakes
+// harder the angrier it gets, as a swing makes it. Up its middle runs a black heart as DOOM's
+// does, ragged, shaking and cracked with red fire. A shroud of the dark side hangs round it,
+// black smoke in a deep red glow with red sparks rising through it, and in it the two watch: a
+// pair of yellow Sith eyes opens in the smoke, stares and is gone, and then the other. Crimson
+// Force lightning crackles off it, more on a swing and a storm of it on a clash. Every 22
+// seconds, "peace is a lie": its anger boils over, the blade flares and spits, the cracks in its
+// heart blaze, both pairs of eyes open wide together and a ring of red force bursts out from it.
+// Its swings shed black cinders burning red at their edges, its trail is Ragnos's black and
 // crimson.
-// @part Bled crystal
-// @part Sith runes
+// @part Unstable blade
+// @part Black heart
 // @part Dark shroud
 // @part The watchers
 // @part Sith lightning
-// @part Embers
+// @part Cinders
 // @arcs Sith lightning
-// @petals {"part":5,"kind":"ember","per_unit":0.08,"life":1.6,"size":0.8,"fall":0.0,"drift":8.0,"rise":10.0,"fling":0.05}
+// @petals {"part":5,"kind":"doom","per_unit":0.07,"life":2.2,"size":1.0,"fall":0.0,"drift":10.0,"rise":14.0,"fling":0.05}
 // @trail ragnos
 // @room 10
 // @solid 1
@@ -45,103 +47,103 @@ float rt_wake(){
   return smoothstep(0.1, 0.9, uAge);
 }
 
-// a Sith glyph in its cell (u, v from 0 to 1): four angular strokes between the points of a
-// three by four lattice, chosen by the glyph's number; the distance to its nearest stroke
-float rt_glyph(vec2 uv, float id){
-  float d = 1e3;
-  for (int i = 0; i < 4; i++){
-    float fi = float(i);
-    float a = floor(h11(id*7.31 + fi*3.7)*12.0);
-    float c = floor(h11(id*2.17 + fi*9.1 + 4.0)*12.0);
-    vec2 pa = vec2(mod(a, 3.0)*0.5, floor(a/3.0)/3.0);
-    vec2 pc = vec2(mod(c, 3.0)*0.5, floor(c/3.0)/3.0);
-    // a stroke from a point to itself is a dot, kept small; the rest are lines
-    d = min(d, sdSeg(uv, pa*0.8 + 0.1, pc*0.8 + 0.1));
-  }
-  // every glyph has its spine, the long stroke Sith letters hang off
-  d = min(d, sdSeg(uv, vec2(0.5, 0.1), vec2(0.5 - 0.3*(h11(id*5.5) - 0.5), 0.9)));
-  return d;
+// its anger, 0 to 1: always simmering, flaring in fits of a second or two, up with a swing,
+// boiling over in the surge
+float rt_rage(){
+  float fit = smoothstep(0.55, 0.85, vn(vec2(uTime*0.7 + uSeed*13.0, 7.0)));
+  return clamp(0.25 + 0.45*fit + 0.5*clamp(uSwing, 0.0, 1.0) + rt_lie(), 0.0, 1.0);
 }
 
-// the blade: Sol's glow from the file in crimson, its light seething up it, its outline
-// crackling and spitting as an unstable crystal's does, the Sith Code burning up its face
+// the blade's stutter: the whole light catching and dropping many times a second, harder in anger
+float rt_stutter(float rage){
+  float a = step(0.35, vn(vec2(uTime*23.0, 1.0)));
+  float b = step(0.2, vn(vec2(uTime*41.0, 5.0)));
+  return mix(1.0, 0.72 + 0.28*a*b, 0.35 + 0.65*rage);
+}
+
+// the raw plasma spitting out of an unstable crystal's blade, as Kylo Ren's does (in the blade's
+// picture): along each edge, short jagged spikes of light jab out, each a narrow triangle leaning
+// up, lasting a blink before another jabs out somewhere else; more, longer and faster in anger
+vec3 rt_spikes(vec2 b, float rage){
+  float L = uLength;
+  float along = smoothstep(0.8, 2.0, b.y)*(1.0 - smoothstep(L - 2.5, L - 0.6, b.y));
+  if (along <= 0.0) return vec3(0.0);
+  float side = b.x > 0.0 ? 0.0 : 13.0;
+  float d = max(abs(b.x) - 0.1, 0.0);
+  if (d > 5.2) return vec3(0.0);
+  vec3 acc = vec3(0.0);
+  // two staggered rows of cells so spikes overlap
+  for (int k = 0; k < 2; k++){
+    float fk = float(k);
+    float cell = 1.0;
+    // each spike leans up: the further out, the higher it reaches
+    float cy = (b.y - d*0.45)/cell + fk*0.5;
+    float id = floor(cy), f = fract(cy);
+    float tk = floor(uTime*(14.0 + 10.0*rage) + h11(id*3.1 + side + fk*7.0)*9.0);
+    float seed = id*7.3 + tk*1.91 + side + fk*31.0;
+    if (h11(seed) > 0.3 + 0.45*rage) continue;
+    float reach = (0.7 + 3.4*h11(seed + 5.1))*(0.6 + 0.7*rage);
+    float x = d/reach;
+    if (x >= 1.0) continue;
+    // a jagged triangle: wide at the blade, a point at its end, its sides kinked
+    float half = 0.5*(1.0 - x)*(0.75 + 0.25*sin(x*17.0 + seed));
+    float w = abs(f - 0.5 - 0.12*sin(x*9.0 + seed*2.0));
+    float body = 1.0 - smoothstep(half*0.6, half, w);
+    vec3 c = mix(vec3(1.0, 0.85, 0.8), RT_RED, smoothstep(0.0, 0.55, x));
+    acc += c*body*(1.0 - x)*(1.6 + 0.8*rage);
+  }
+  return acc*along;
+}
+
+// the blade: Sol's glow from the file in crimson, its light seething up it and stuttering, its
+// edges torn into tongues that spit and crackle, wider and wilder the angrier it is
 vec3 sig_glow(vec3 g, vec2 b, float r, float px){
   float l = lvl(g);
+  float rage = rt_rage();
   float lie = rt_lie();
   vec3 col = recol(g, RT_RED)*1.3;
   // the seething: dark and bright grain flowing up through the light
-  float n = fbm3(vec2(b.x*2.6/max(r, 0.2) + 3.0, b.y*0.3 - uTime*1.1));
-  col *= 0.75 + 0.5*n;
-  // the crackle: the outer glow torn by fast flickers, more toward its edge
-  float edge = smoothstep(0.25, 1.0, abs(b.x)/max(r, 0.2));
-  float crack = vn(vec2(b.y*2.3 + (b.x > 0.0 ? 0.0 : 17.0), uTime*14.0));
-  crack = smoothstep(0.45, 0.95, crack);
-  col *= mix(1.0, 0.65 + 1.1*crack, edge*part(0.0));
-  col += RT_HOT*l*crack*edge*0.35*part(0.0);
-  // the Sith Code: runes climbing the blade's face, burning hot, white in the surge
-  if (part(1.0) > 0.5 && b.y > 1.2 && b.y < uLength - 0.8 && abs(b.x) < r*0.9){
-    float cell = 1.5;
-    float y = b.y/cell - uTime*0.12;
-    float id = floor(y);
-    vec2 uv = vec2(b.x/(max(r, 0.2)*1.1) + 0.5, fract(y));
-    float d = rt_glyph(uv, id)*cell;
-    float w = 0.07 + 0.04*lie;
-    float rune = 1.0 - smoothstep(w, w + max(px, 0.02), d);
-    rune *= 0.6 + 0.4*vn(vec2(id*3.0, uTime*2.0));
-    col += mix(RT_HOT, vec3(1.0, 0.95, 0.9), lie)*rune*l*(0.7 + 1.3*lie);
+  float n = fbm3(vec2(b.x*2.6/max(r, 0.2) + 3.0, b.y*0.3 - uTime*1.6));
+  col *= 0.7 + 0.6*n;
+  if (part(0.0) > 0.5){
+    // the torn edge: each side its own tongues, short and thick along the blade, flickering
+    // fast; where one licks out the glow reaches further, between them it is bitten back
+    float side = b.x > 0.0 ? 0.0 : 31.0;
+    float edge = smoothstep(0.1, 0.8, abs(b.x)/max(r, 0.2));
+    float t1 = vn(vec2(b.y*0.9 + side, uTime*(14.0 + 12.0*rage)));
+    float t2 = vn(vec2(b.y*2.4 + side + 9.0, uTime*29.0));
+    float tongue = smoothstep(0.45, 0.9, 0.65*t1 + 0.35*t2);
+    col *= mix(1.0, 0.2 + (2.6 + 2.0*rage)*tongue, edge);
+    // the crackle: tiny white-hot spits along the edge
+    float spit = smoothstep(0.8, 0.96, vn(vec2(b.y*3.0 + side, uTime*45.0)));
+    col += mix(RT_HOT, vec3(1.0, 0.9, 0.85), 0.4)*l*(0.7*tongue + 1.8*spit)*edge*(0.7 + 0.9*rage);
+    col += rt_spikes(b, rage);
+    col *= rt_stutter(rage);
   }
-  col *= 1.0 + 0.6*lie;
+  col *= 1.0 + 0.25*rage + 0.5*lie;
   return col;
 }
-vec3 sig_core(vec3 c, vec2 b, float px){ return c*vec3(1.0, 0.55, 0.5)*(0.9 + 0.5*rt_lie()); }
+vec3 sig_core(vec3 c, vec2 b, float px){ return c*vec3(1.0, 0.55, 0.5)*(0.85 + 0.25*rt_rage() + 0.4*rt_lie()); }
 
-// the bled crystal's fracture: a thin black seam down the blade's middle, broken and
-// flickering, lit red from inside, closing in the surge as the light floods it
+// the black heart: as DOOM's, a black core up the blade's middle cracked with red fire, but
+// never still: its edges ragged and crackling, the whole of it shaking with the blade's anger,
+// its cracks flaring in each fit and blazing in the surge
 vec4 sig_solid(vec4 o, vec2 b, float px){
   float L = uLength;
-  if (part(0.0) < 0.5 || b.y < 0.8 || b.y > L*0.95) return o;
-  float wob = 0.05*sin(b.y*1.7 + uTime*0.9) + 0.04*(vn(vec2(b.y*3.0, uTime*3.0)) - 0.5);
-  float half = (0.022 + 0.015*vn(vec2(b.y*0.8, 5.0)))*(1.0 - rt_lie());
-  float cov = 1.0 - smoothstep(half, half + max(px, 0.015), abs(b.x - wob));
-  // broken into lengths, as a crack runs
-  cov *= smoothstep(0.45, 0.6, vn(vec2(b.y*0.45 - uTime*0.05, 9.0)));
-  cov *= smoothstep(0.8, 1.6, b.y)*(1.0 - smoothstep(L*0.85, L*0.95, b.y))*rt_wake();
+  if (part(1.0) < 0.5 || b.y < 0.5 || b.y > L*0.97) return o;
+  float rage = rt_rage(), lie = rt_lie();
+  float shake = (0.03 + 0.05*rage)*(vn(vec2(b.y*1.9, uTime*19.0)) - 0.5);
+  float ragged = 0.05*(vn(vec2(b.y*5.0, uTime*12.0)) - 0.5) + 0.03*(vn(vec2(b.y*11.0, uTime*27.0)) - 0.5);
+  float half = 0.15 + 0.05*vn(vec2(b.y*1.3 - uTime*0.6, 2.0)) + ragged;
+  float cov = 1.0 - smoothstep(half - px, half + 0.035 + px, abs(b.x - shake));
+  cov *= smoothstep(0.5, 1.4, b.y)*(1.0 - smoothstep(L*0.86, L*0.97, b.y))*rt_wake();
   if (cov <= 0.0) return o;
-  vec3 col = mix(RT_BLACK, RT_DEEP, 0.4*vn(vec2(b.y*2.0, uTime*4.0)));
-  return vec4(mix(o.rgb, col, cov*0.6), max(o.a, cov*0.6));
-}
-
-// one ring of glyphs on a shell R round the blade at height yc, h tall, n glyphs round it,
-// turning at spin turns a second; its light where the ray crosses the shell
-vec3 rt_ring(vec3 ro, vec3 rd, float px, float R, float yc, float h, float n, float spin, float seed, float bright){
-  vec3 acc = vec3(0.0);
-  vec2 ts = shT(ro, rd, R);
-  if (ts.y <= 0.0) return acc;
-  float lie = rt_lie();
-  for (int k = 0; k < 2; k++){
-    float t = k == 0 ? ts.x : ts.y;
-    vec2 q;
-    float w = shAt(ro, rd, R, t, yc - h, yc + h, 0.25, q);
-    if (w <= 0.0) continue;
-    float u = fract(q.x + uClock*spin)*n;
-    float id = floor(u) + seed;
-    vec2 uv = vec2(fract(u), (q.y - (yc - h))/(2.0*h));
-    // the glyph's cell is 2 pi R / n units wide
-    float cw = 6.2832*R/n;
-    float d = rt_glyph(vec2(uv.x, uv.y), id)*cw;
-    float line = 1.0 - smoothstep(0.08, 0.08 + max(px*1.5, 0.03), d);
-    float glow = halo(d, 0.35);
-    // the far side is seen through the smoke, dimmer
-    float far = k == 0 ? 1.0 : 0.45;
-    // the glyphs kindle one after another round the ring and fade again
-    float live = 0.55 + 0.45*sin(id*2.4 + uClock*1.7);
-    vec3 hot = mix(RT_HOT, vec3(1.0, 0.92, 0.85), lie);
-    acc += (hot*line*1.1 + RT_RED*glow*0.55)*w*far*live*(bright + 1.6*lie);
-    // two thin bands of light hem the ring
-    float hem = min(abs(q.y - (yc - h*0.98)), abs(q.y - (yc + h*0.98)));
-    acc += RT_RED*halo(hem, 0.07)*0.6*w*far*(1.0 + lie);
-  }
-  return acc*roomFade(R);
+  float f1 = rxFlow(vec2(b.x*6.0 + 0.3, b.y*0.35 - uTime*0.5));
+  float f2 = rxFlow(vec2(b.x*9.0 + 4.0, b.y*0.6 + uTime*0.4));
+  float crack = max(1.0 - smoothstep(0.0, 0.05, abs(f1 - 0.5)), 0.7*(1.0 - smoothstep(0.0, 0.04, abs(f2 - 0.5))));
+  float flick = 0.7 + 0.3*step(0.4, vn(vec2(b.y*0.7, uTime*17.0)));
+  vec3 col = RT_BLACK + mix(RT_RED, RT_HOT, lie)*crack*(0.8 + 1.2*rage + 1.4*lie)*flick;
+  return vec4(mix(o.rgb, col, cov*0.92), max(o.a, cov*0.92));
 }
 
 // where a pair of watching eyes is, and how open (w): each pair opens at its own place round the
@@ -206,22 +208,22 @@ vec4 rt_watchers(vec3 ro, vec3 rd, float px){
   return res;
 }
 
-// the shroud's red glow, the glyph rings, the lightning and the surge's ring of force
+// the shroud's red glow and the sparks rising through it, the sparks the blade spits, the
+// lightning and the surge's ring of force
 vec3 sig_vol(vec3 ro, vec3 rd, float px){
   float L = uLength;
   vec3 fx = vec3(0.0);
   if (uFx <= 0.0 || fxNear(ro, rd, 0.0, L) > 16.0) return fx;
   float wake = rt_wake();
   float sw = clamp(uSwing, 0.0, 1.0), cl = clamp(uClash, 0.0, 1.0);
-  float lie = rt_lie();
+  float lie = rt_lie(), rage = rt_rage();
   if (part(2.0) > 0.5){
-    fx += fxAura(ro, rd, 0.0, L, 4.5, RT_DEEP*1.5)*(0.8 + 0.8*lie);
-    fx += fxMotes(ro, rd, px, 0.5, L, 0.8, 4.5, 24.0, 0.3, 29.0, RT_RED*1.2);
+    fx += fxAura(ro, rd, 0.0, L, 4.5, RT_DEEP*1.6)*(0.8 + 0.4*rage + 0.8*lie);
+    fx += fxMotes(ro, rd, px, 0.5, L, 0.6, 4.2, 32.0, 0.3, 13.0, RT_RED*1.4);
   }
-  if (part(1.0) > 0.5){
-    // the master's ring: low, wide, slow; the apprentice's: high, tight, quick, turning back
-    fx += rt_ring(ro, rd, px, 4.2, L*0.3, 0.75, 12.0, 0.035, 0.0, 1.6);
-    fx += rt_ring(ro, rd, px, 2.8, L*0.68, 0.55, 9.0, -0.07, 50.0, 1.4);
+  if (part(0.0) > 0.5){
+    // the spitting: short sparks flung off the blade's edge, more of them in anger
+    fx += fxSparks(ro, rd, px, L*0.1, L*0.95, 6.0 + 10.0*rage + 8.0*cl, 2.2 + 1.5*rage, 2.2 + 2.0*rage, 17.0, RT_EMBER*1.3);
   }
   if (part(4.0) > 0.5){
     vec3 bolt = mix(RT_RED*2.2, vec3(1.0, 0.7, 0.75)*1.6, 0.25);

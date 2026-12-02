@@ -646,7 +646,7 @@ struct GpuState {
     drone: drone::Drone,
     /// The Boombox toy (`toy_boombox`): the own stereo and track, and what plays here.
     boombox: boombox::Boombox,
-    /// The Monitor toy (`toy_monitor`): its switch and the monitors thrown.
+    /// The Monitor toy (`toy_force`): its switch and the monitors thrown.
     monitor: monitor::Monitor,
     /// The Box hunt toy (`toy_boxhunt`): its switch, the consent to hunt and be the mark.
     box_hunt: box_hunt::BoxHunt,

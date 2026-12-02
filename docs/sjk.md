@@ -22,7 +22,7 @@ general contributor rules.
   (`japlus.guntele`, `jof.commands`), and its switch is `mod_<id>`
   ([mods.md](mods.md)).
 - Every toy is a `toy_<name>` command (`toy_help` lists them all; `toy_illuminate`,
-  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_monitor`,
+  `toy_ragdoll`, `toy_drone`, `toy_boombox`, `toy_force`,
   `toy_boxhunt`, `toy_quests`); a
   toy has no Force wheel entry, and one with a setting names it `cg_toy<Name>...`.
   Illuminate has none: it is always available and
@@ -320,7 +320,8 @@ mistake is fixed by a new commit, and a bad release by the next release
 
 SJK takes donations on two pages: Sol's GitHub Sponsors page,
 https://github.com/sponsors/Sol-Vulpes (since 25/10/2026), and Ko-fi,
-https://ko-fi.com/soljk (Sol's page, 13/10/2026). They are offered in one place: the
+https://ko-fi.com/soljk (Sol's page, 13/10/2026; its links were removed from the README
+and the site on 02/12/2026, Sol's request). They are offered in one place: the
 GitHub repository's Sponsor button, GitHub Sponsors only (Sol's choice), through
 [.github/FUNDING.yml](../.github/FUNDING.yml), with "Sponsorships" ticked in the
 repository's settings (General, Features). The client offers none: Support SJK, a small
@@ -340,8 +341,8 @@ Supporter medal for more than 1 euro. Sol shelved both on 14/10/2026. What is le
 
 - Site: the Support SJK section and its two menu links carry `hidden`, and `site.js`
   skips the hub (`DONATION.shelved`). To bring it back: `DONATION.shelved = false` and
-  the three `hidden` attributes in `index.html`. Its Ko-fi address is in
-  `DONATION.url` and in the section's link. The section shows the medallion from
+  the three `hidden` attributes in `index.html`, and put a donation address in
+  `DONATION.url` (removed 02/12/2026 with the Ko-fi link, Sol's request). The section shows the medallion from
   `site/assets/medal-supporter.png`, a copy of the client's `supporter_small.png`:
   replace both when the art changes.
 - Client: the goal card and its reader of the hub were removed on 26/10/2026, when

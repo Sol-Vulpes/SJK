@@ -624,6 +624,11 @@ impl ViewerConsole {
                 .set_text("cg_shieldBrightnessDefaultVersion", "2");
         }
         retire_force_illuminate(&mut shell);
+        rename_binds(
+            &mut shell,
+            crate::monitor::OLD_COMMAND,
+            crate::monitor::COMMAND,
+        );
         hold_monitor_throw(&mut shell);
         emote_volume_on_its_own(&mut shell.cvars, emote_volume_saved);
         shell.push_log("^5SJK console ready. ^7Type cmdlist for commands.");
@@ -1231,20 +1236,30 @@ fn retire_modern_ui(cvars: &mut CvarRegistry) {
 /// would run it anyway). Done on every load; it changes nothing once it has run.
 fn retire_force_illuminate(shell: &mut sjk_shell::Shell) {
     let _ = shell.cvars.unset(crate::illuminate::OLD_CVAR);
+    rename_binds(
+        shell,
+        crate::illuminate::OLD_COMMAND,
+        crate::illuminate::COMMAND,
+    );
+}
+
+/// Binds saved with command `old` are rewritten to its new name `new`, so the
+/// key-binding editor shows them (the old name would run it anyway): Illuminate's
+/// `force_illuminate`, and Force Throw's `toy_monitor` (`toy_force` since 01/12/2026).
+/// Done on every load; it changes nothing once it has run.
+fn rename_binds(shell: &mut sjk_shell::Shell, old: &str, new: &str) {
     let renamed: Vec<(String, String)> = shell
         .binds
         .iter()
-        .filter_map(|(key, command)| Some((key.to_owned(), renamed_illuminate_command(command)?)))
+        .filter_map(|(key, command)| Some((key.to_owned(), renamed_command(command, old, new)?)))
         .collect();
     for (key, command) in renamed {
         let _ = shell.binds.bind(&key, command);
     }
 }
 
-/// `command` with its `force_illuminate` parts named `toy_illuminate`, or `None`
-/// when it has none.
-fn renamed_illuminate_command(command: &str) -> Option<String> {
-    let old = crate::illuminate::OLD_COMMAND;
+/// `command` with its `old` parts named `new`, or `None` when it has none.
+fn renamed_command(command: &str, old: &str, new: &str) -> Option<String> {
     let mut changed = false;
     let parts: Vec<String> = command
         .split(';')
@@ -1254,11 +1269,7 @@ fn renamed_illuminate_command(command: &str) -> Option<String> {
             if name.eq_ignore_ascii_case(old) {
                 changed = true;
                 let indent = &part[..part.len() - trimmed.len()];
-                format!(
-                    "{indent}{}{}",
-                    crate::illuminate::COMMAND,
-                    &trimmed[name.len()..]
-                )
+                format!("{indent}{new}{}", &trimmed[name.len()..])
             } else {
                 part.to_owned()
             }
@@ -1864,15 +1875,37 @@ bind z \"weapnext\"
         let fresh = ViewerConsole::new(directory.path().join("fresh.cfg")).unwrap();
         assert!(fresh.shell.cvars.get("cg_illuminate").is_none());
         assert_eq!(
-            super::renamed_illuminate_command("toy_illuminate"),
+            super::renamed_command("toy_illuminate", "force_illuminate", "toy_illuminate"),
             None,
             "nothing to rename"
         );
         assert_eq!(
-            super::renamed_illuminate_command("force_illuminate_x"),
+            super::renamed_command("force_illuminate_x", "force_illuminate", "toy_illuminate"),
             None,
             "only the whole command"
         );
+    }
+
+    /// Force Throw's switch is `toy_force` since 01/12/2026: binds saved with
+    /// `toy_monitor` are renamed on load, so Key bindings lists them; others stay.
+    #[test]
+    fn saved_toy_monitor_binds_become_toy_force() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("monitor_switch.cfg");
+        std::fs::write(
+            &path,
+            "bind x \"toy_monitor\"
+bind y \"say hi; TOY_MONITOR\"
+bind z \"+monitor_throw\"
+bind w \"toy_monitors\"
+",
+        )
+        .unwrap();
+        let console = ViewerConsole::new(path).unwrap();
+        assert_eq!(console.shell.binds.get("x"), Some("toy_force"));
+        assert_eq!(console.shell.binds.get("y"), Some("say hi; toy_force"));
+        assert_eq!(console.shell.binds.get("z"), Some("+monitor_throw"));
+        assert_eq!(console.shell.binds.get("w"), Some("toy_monitors"));
     }
 
     /// A profile saved with the retired modern styles starts on the defaults,

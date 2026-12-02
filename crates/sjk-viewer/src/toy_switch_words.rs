@@ -45,7 +45,7 @@ pub(crate) const TOYS: [(&str, &str, &str); 8] = [
     ),
     (
         "Force Throw",
-        "toy_monitor",
+        "toy_force",
         "hurl junk with your throw key, hold it to charge; thrown junk knocks you flying",
     ),
     (
