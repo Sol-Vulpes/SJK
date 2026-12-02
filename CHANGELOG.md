@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- GIF tags: you can hold up to 20, and at the most you can hold the blank tag's Make waits and says so, so no blank tag is spent on a GIF tag the hub turns away _(Kushina)_
+
 ## 2026.1202.1 (Beta) | 02/12/2026
 
 New ticks for every rank, signature blades on the Solar character cards, and Kushina's fixes.
@@ -44,7 +48,6 @@ New ticks for every rank, signature blades on the Solar character cards, and Kus
 - Force Throw's switch is `toy_force` now (was toy_monitor): Key bindings, Collection > Toys and `toy_help` name it, and a key you bound to toy_monitor is renamed and keeps working _(Kushina)_
 - Collection > Toys: with a larger menu text size (`ui_textScale` above 1) the rows grow with the text, so the line under each toy's name no longer falls on the row's bottom edge _(Kushina)_
 - Scoreboard: on the compact board every medal bar shows again (a fourth was left out after a middling name); the name column grows by the bars' room, and names are cut where they were _(Kushina)_
-- GIF tags: you can hold up to 20, and at the most you can hold the blank tag's Make waits and says so, so no blank tag is spent on a GIF tag the hub turns away _(Kushina)_
 
 ## 2026.1201.1 (Beta) | 01/12/2026
 
