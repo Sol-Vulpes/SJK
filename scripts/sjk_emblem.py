@@ -668,16 +668,6 @@ def svg(path, g=FULL):
 # ---------------------------------------------------------------------------
 # Every shipped file
 # ---------------------------------------------------------------------------
-# The menu's layers: (file, edge in pixels, design units it spans, sun part).
-# The client draws each at its span relative to the steel's
-# (`crates/sjk-viewer/src/menu/emblem.rs`, which keeps the same numbers).
-LAYERS = (
-    ("emblem-disc.png", 512, 960.0, "disc"),
-    ("emblem-flames-a.png", 768, ICON_SPAN, "flames"),
-    ("emblem-flames-b.png", 768, ICON_SPAN, "flames"),
-    ("emblem-rays.png", 1024, 3200.0, "rays"),
-    ("emblem-embers.png", 512, 2400.0, "embers"),
-)
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 SPACE = (6, 10, 20)  # the site's deep-space gradient, bottom
 SPACE_2 = (11, 20, 48)  # and top
@@ -689,43 +679,6 @@ def to_rgba(rgb, alpha):
     straight = np.clip(rgb / safe, 0.0, 1.0)
     rgba = np.dstack([straight, alpha])
     return Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), "RGBA")
-
-
-def light_layer(size, span, part, seed):
-    """One additive menu layer: the part's light, bloomed and tone-mapped, on
-    black (black adds nothing), opaque."""
-    x, y, px = grid(size, span)
-    light = sun_parts(x, y, px, seed, (part,))[part]
-    light = light + bloom(light, px)
-    # Black at the edge of the disc it is drawn in, as the client turns it and
-    # the corners of its turned square repeat the edge.
-    light *= smoothstep(span * 0.5, span * 0.44, np.hypot(x, y))[..., None]
-    rgb = aces(light)
-    return Image.fromarray((rgb * 255 + 0.5).astype(np.uint8), "RGB").convert("RGBA")
-
-
-def steel_layer(size):
-    """The menu's steel: the emblem alone, warmed by the sun it stands before."""
-    x, y, px = grid(size, ICON_SPAN)
-    light = sun(x, y, px)
-    light += bloom(light, px)
-    env = blur(light, 40.0, px)
-    rgb = np.zeros((size, size, 3))
-    alpha = np.zeros((size, size))
-    d_body = body(FULL, x, y)
-    d_rings = rings(FULL, x, y)
-    shadow = np.exp(-np.clip(d_body, 0.0, None) / 14.0) * 0.55
-    outline = np.array([0.015, 0.013, 0.013])
-    for d, shaded in ((d_rings, True), (d_body, False)):
-        line = coverage(d - FULL.outline, px)
-        rgb = rgb * (1 - line[..., None]) + outline * line[..., None]
-        alpha = alpha * (1 - line) + line
-        face = coverage(d, px)
-        steel_rgb = metal(FULL, d, x, y, px, env)
-        if shaded:
-            steel_rgb = steel_rgb * (1.0 - shadow[..., None])
-        rgb = rgb * (1 - face[..., None]) + steel_rgb * face[..., None]
-    return to_rgba(rgb, alpha)
 
 
 def backdrop(width, height):
@@ -798,10 +751,6 @@ def build(root):
     save_png(icons[64], branding / "icon-64.png")
     save_png(to_rgba(*render(128, True, SMALL32, SMALL_SPAN)), branding / "emblem-chat.png")
     save_ico([icons[size] for size in ICO_SIZES], branding / "sjk.ico")
-    save_png(steel_layer(1024), branding / "emblem-steel.png")
-    for index, (name, size, span, part) in enumerate(LAYERS):
-        seed = 7 if name.endswith("-b.png") else 0
-        save_png(light_layer(size, span, part, seed), branding / name)
     save_png(icons[512], site / "sjk-logo-512.png")
     save_png(icons[32], site / "favicon-32.png")
     save_ico([icons[size] for size in (16, 32, 48)], site / "favicon.ico")

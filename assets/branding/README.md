@@ -1,6 +1,13 @@
 # SJK branding
 
-SJK's emblem is Sol's monogram (16/11/2026): two steel rings, a pair of pillars
+The main menus show the gold starburst (SJK's first logo) as a 3D model since
+02/12/2026: eight-fold gold and copper blades round a spun-copper dish with a
+glowing ring, and a gunmetal sword through it whose rails and arms hide a J
+and a K. [scripts/logo3d](../../scripts/logo3d) builds it in Blender and
+renders the menu's two pictures (below). Everything else here (icons, chat
+mark, site) is still the monogram.
+
+The monogram is Sol's (16/11/2026) (16/11/2026): two steel rings, a pair of pillars
 with chamfered ends standing through them, and three 45-degree arms, the K on
 the right pillar and the peace sign's arm on the left, before a burning sun.
 Sol supplied it as two AI renders, the steel alone and the steel before a sun;
@@ -14,11 +21,8 @@ them is edited by hand.
 | `sjk-emblem.svg` | vector | The flat master: the steel pieces on their dark outline |
 | `sjk-logo.png` | 1024, transparent | The emblem with its sun, round, for anything large |
 | `sjk-logo-512.png` | 512, transparent | README and release notes |
-| `emblem-steel.png` | 1024, transparent | The menu emblem's steel ([emblem.rs](../../crates/sjk-viewer/src/menu/emblem.rs)), warmed by the sun behind it |
-| `emblem-disc.png` | 512, additive | The menu sun's plasma disc, which turns |
-| `emblem-flames-a.png`, `emblem-flames-b.png` | 768, additive | The menu sun's flames and corona: two versions that turn against each other and cross-fade |
-| `emblem-rays.png` | 1024, additive | The menu sun's god rays and spikes |
-| `emblem-embers.png` | 512, additive | The menu sun's sparks; two copies drift out in turn |
+| `emblem-logo.png` | 1024, transparent | The menu emblem ([emblem.rs](../../crates/sjk-viewer/src/menu/emblem.rs)): the 3D starburst straight on, without bloom |
+| `emblem-glow.png` | 1024, additive | The menu emblem's bloom alone, added over it and breathing |
 | `emblem-chat.png` | 128, transparent | SJK's emblem before SJK chat lines ([ui_renderer.rs](../../crates/sjk-viewer/src/ui_renderer.rs)): the small icons' drawing |
 | `icon-32.png`, `icon-64.png` | 32, 64 | The client's window icons ([window_icon.rs](../../crates/sjk-viewer/src/window_icon.rs)) |
 | `sjk.ico` | 16 to 256 | Windows icon of `sjk.exe` and `sjk-server.exe` (the crates' `build.rs`) |
@@ -46,6 +50,19 @@ python scripts/sjk_emblem.py build
 steel alone, the emblem with its sun, and every icon size magnified on a dark
 and a light background.
 
+The menu's two pictures come from the 3D model instead, with Python 3 (Pillow,
+numpy) and Blender 5.3 (Cycles; about two minutes on an RTX 5080):
+
+```sh
+python scripts/logo3d/make_engraving.py <work dir>
+blender -b --factory-startup --python scripts/logo3d/build_logo3d.py -- <work dir> render cycles res=2048 layers
+python scripts/logo3d/menu_layers.py <work dir> assets/branding
+```
+
+Without `layers`, the build renders its showcase shots instead
+(`shot=front,hero,...` picks some); it always saves the `.blend` in the work
+dir.
+
 ## Choices
 
 - **Geometry.** Every piece is a signed distance field, so each size is drawn
@@ -61,10 +78,10 @@ and a light background.
   corona, soft god rays, pointed spikes (the vertical one the longest, as in
   Sol's render) and embers, bloomed in four widths and tone-mapped with the
   ACES curve.
-- **Moving in the menu.** The sun is cut into layers the client moves: the
-  disc turns once in four minutes and breathes, the two flame layers turn
-  against each other and cross-fade on an uneven beat, the rays shimmer and the
-  embers grow outwards and fade (`menu/art/motion.rs`).
+- **Moving in the menu.** The 3D emblem's bloom is its own picture, the
+  bloomed render minus the plain one, so the client breathes it (strength 0.28
+  to 0.42, `menu/art/motion.rs`) over the still metal. The monogram's moving
+  sun layers went with it.
 - **Small icons.** 48 and 64 pixels use slightly heavier strokes and lighter
   steel. At 32 pixels and under the full drawing turns to mush, so the icons
   draw a simpler emblem: plain light steel, no thin band, a hot disc in place of

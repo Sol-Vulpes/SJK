@@ -603,7 +603,7 @@ pub(crate) fn build(
         turn,
         color::alpha(color::holo(), 0.9),
     );
-    // The steel fills three quarters of the emblem's square, its sun the rest.
+    // The emblem fills its square, its blades' tips just inside it.
     emblem::draw(
         canvas,
         Rect::new(
