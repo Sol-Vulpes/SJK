@@ -537,7 +537,7 @@ without one), and its source facts "Holocron drop" and "Sol card".
 
 A copy in a given finish may also unlock a blade's extras (26/10/2026, Sol: "the Solar card
 unlocks all the other customizations"): a Solar copy of SJK Alpha 000 unlocks the Sun
-blade's Flare trail, Swing embers and Heat wake ([unlockables.md](unlockables.md#extras)).
+blade's Fire trail, Embers and Heat wake ([unlockables.md](unlockables.md#extras)).
 The client reads the pair from the blade's signature (`@extras`) and the hub from its own
 table (`cards::EXTRAS_GATES`, `cards::SIGNATURES` since 01/12/2026, when the extras moved
 to the signature blades); a new pair goes in both.

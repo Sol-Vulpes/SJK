@@ -1253,10 +1253,11 @@ mod tests {
                 signature.id
             );
         }
-        // Sol's Sun blade keeps more room for its Embers; the Sun blade keeps its own.
+        // Without `@signatureroom` the Secret version keeps the blade's own room (Sol's Sun
+        // blade's Embers, which needed more, are particles since 02/12/2026).
         let sun = of("saber_sun").unwrap();
         assert_eq!(sun.room_of("saber_sun"), 10.0);
-        assert_eq!(sun.room_of("saber_sun_sol"), 16.0);
+        assert_eq!(sun.room_of("saber_sun_sol"), 10.0);
         assert_eq!(sun.lane()[2], sun.room() * crate::blade_lab_designs::METRE);
         let star_dragon = of("saber_star_dragon").unwrap();
         assert_eq!(star_dragon.room(), 10.0);

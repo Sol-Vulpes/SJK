@@ -11,7 +11,7 @@
 //! ```text
 //! // @trail plasma
 //! // @extras {"card":"sjk_alpha_000","card_name":"SJK Alpha 000 (Sol)","finish":"solar"}
-//! // @extra {"id":"flare_trail","name":"Flare trail","trail":"flare"}
+//! // @extra {"id":"flare_trail","name":"Fire trail","trail":"flare"}
 //! ```
 //!
 //! `@trail` is the trail every wearer gets ([`TrailKind`]); `@extras` names the card and
@@ -574,15 +574,14 @@ mod tests {
                 "swing_embers",
                 "heat_wake",
                 "solar_flare",
-                "plasma_helix",
-                "worlds"
+                "plasma_helix"
             ]
         );
         let slot = |k| crate::blade_signatures::part_section(k).unwrap().bit();
         assert_eq!(
             sun.worn(0),
             Worn {
-                hidden: slot(1) | slot(2) | slot(3) | slot(4),
+                hidden: slot(1) | slot(2) | slot(4),
                 ..Worn::default()
             },
             "every extra off until switched on, its layers left out"
@@ -671,10 +670,7 @@ mod tests {
         assert_eq!(base.light, None);
         assert_eq!(worn("saber_varykino_blossom_kushina", all).hidden, 0);
         // The Sun blade's own layers are Sol's Sun blade's alone.
-        assert_eq!(
-            worn("saber_sun", 0).hidden,
-            slot(1) | slot(2) | slot(3) | slot(4)
-        );
+        assert_eq!(worn("saber_sun", 0).hidden, slot(1) | slot(2) | slot(4));
     }
 
     #[test]

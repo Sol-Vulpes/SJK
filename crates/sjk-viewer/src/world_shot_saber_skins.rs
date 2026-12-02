@@ -816,7 +816,7 @@ fn duel6_rule_of_two_blade() {
     });
 }
 
-/// Sol's Sun blade's own layers (02/12/2026, extras `solar_flare`, `plasma_helix` and `worlds`):
+/// Sol's Sun blade's own layers (02/12/2026, extras `solar_flare` and `plasma_helix`):
 /// an upright blade up close with all three on, at eight times over its 14-second flare cycle
 /// (so several fall in the eruption), then the Sun blade itself at the eruption's height, which
 /// must show none of them (`duel6-sun-sol-extras`).
@@ -841,10 +841,8 @@ fn duel6_sun_sol_extras() {
         };
         let (look_yaw, look_pitch) = look(eye.to_array(), ahead(40.0, 3.0, -4.0).to_array());
         aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
-        let layers = option_bit("solar_flare")
-            | option_bit("plasma_helix")
-            | option_bit("worlds")
-            | option_bit("swing_embers");
+        let layers =
+            option_bit("solar_flare") | option_bit("plasma_helix") | option_bit("swing_embers");
         let sol = ShotColor::Parts("saber_sun_sol", layers);
         let plain = ShotColor::Parts("saber_sun", layers);
         gpu.saber_skins.shot_blades = vec![(blade, sol, 2)];
@@ -881,10 +879,11 @@ fn duel6_sun_sol_extras() {
     });
 }
 
-/// Sol's Sun blade's Embers alone (02/12/2026, extra `swing_embers`, its layer 4: embers drifting
-/// up round the blade in loose layers, as round an embered knight in Dark Souls 3), an upright
-/// blade at eight times a few seconds apart, the last against the Sun blade itself, which has
-/// none (`duel6-sun-sol-embers`).
+/// Sol's Sun blade's Embers alone (02/12/2026, extra `swing_embers`; Sol: fire embers flying away
+/// as in Sekiro): embers really shed by the blade, in real time, as a player's would be. An
+/// upright blade held still for two seconds, then swung down across the view and held again;
+/// shots while it stands, through the swing and as the embers it flung drift off
+/// (`duel6-sun-sol-embers`).
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
 fn duel6_sun_sol_embers() {
@@ -898,47 +897,64 @@ fn duel6_sun_sol_embers() {
         let turn = glam::Quat::from_rotation_z(yaw);
         let eye = Vec3::from_array(spawn);
         let ahead = |x: f32, y: f32, z: f32| eye + turn * Vec3::new(x, y, z);
-        let blade = Blade {
-            base: ahead(48.0, 0.0, -26.0).to_array(),
-            direction: (turn * Vec3::new(0.0, 0.1, 1.0)).normalize().to_array(),
-            length: 40.0,
-            radius: 3.0,
-        };
-        let (look_yaw, look_pitch) = look(eye.to_array(), ahead(48.0, 3.0, 0.0).to_array());
+        let base = ahead(55.0, 0.0, -22.0);
+        let (look_yaw, look_pitch) = look(eye.to_array(), ahead(55.0, 0.0, 8.0).to_array());
         aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
-        let sol = ShotColor::Parts("saber_sun_sol", option_bit("swing_embers"));
-        let plain = ShotColor::Parts("saber_sun", option_bit("swing_embers"));
-        gpu.saber_skins.shot_blades = vec![(blade, sol, 2)];
-        // Drawn from its file until its own pipelines are built off the render thread: draw
-        // until they are (the blade asks for them), a while at most.
+        let choice = option_bit("swing_embers");
+        let sol = ShotColor::Parts("saber_sun_sol", choice);
+        let spec = crate::blade_extras::worn("saber_sun_sol", choice)
+            .sheds
+            .expect("Sol's Sun blade sheds embers");
+        // raised to the right, and after the swing raised to the left
+        let pose = |seconds: f32| {
+            let swing = ((seconds - 2.0) / 0.35).clamp(0.0, 1.0);
+            let angle = (60.0 + 80.0 * swing * swing * (3.0 - 2.0 * swing)).to_radians();
+            Blade {
+                base: base.to_array(),
+                direction: (turn * Vec3::new(0.0, angle.cos(), angle.sin())).to_array(),
+                length: 40.0,
+                radius: 3.0,
+            }
+        };
+        gpu.saber_skins.shot_blades = vec![(pose(0.0), sol, 2)];
         gpu.saber_skins.shot_seconds = Some(3.0);
         let started = std::time::Instant::now();
-        // until its signature is built (and a few frames after), a while at most.
+        // until its signature is built, a while at most
         while started.elapsed().as_secs() < 90 && gpu.saber_gpu.signatures_built().0 == 0 {
             let _ = frame(&mut gpu, 10);
         }
+        let mut emitter = crate::saber_petals::PetalEmitter::default();
+        let start = std::time::Instant::now();
         let mut shots = Vec::new();
-        for (index, (color, seconds)) in [
-            (sol, 3.0),
-            (sol, 4.1),
-            (sol, 5.3),
-            (sol, 6.6),
-            (sol, 8.0),
-            (sol, 9.7),
-            (sol, 11.5),
-            (plain, 11.5),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            gpu.saber_skins.shot_blades = vec![(blade, color, 2)];
-            gpu.saber_skins.shot_seconds = Some(seconds);
-            let full = frame(&mut gpu, if index == 0 { 40 } else { 8 });
-            shots.push(image::imageops::crop_imm(&full, 340, 0, 600, 720).to_image());
+        let mut at = [1.2_f32, 2.0, 2.2, 2.45, 2.8, 3.3, 4.0, 5.0]
+            .into_iter()
+            .peekable();
+        while let Some(&next) = at.peek() {
+            let seconds = start.elapsed().as_secs_f32();
+            let blade = pose(seconds);
+            let tip = Vec3::from_array(blade.base) + Vec3::from_array(blade.direction) * 40.0;
+            emitter.shed(
+                Vec3::from_array(blade.base),
+                Vec3::from_array(blade.direction),
+                40.0,
+                tip - base,
+                10_000 + (seconds * 1000.0) as i64,
+                7,
+                spec,
+                gpu.saber_states.petals(),
+            );
+            gpu.saber_skins.shot_blades = vec![(blade, sol, 2)];
+            gpu.saber_skins.shot_seconds = Some(3.0 + f64::from(seconds));
+            let full = frame(&mut gpu, 1);
+            if seconds >= next {
+                at.next();
+                println!("shot at {seconds:.2} s, {} particles", gpu.particles.len());
+                shots.push(image::imageops::crop_imm(&full, 240, 0, 800, 720).to_image());
+            }
         }
         println!(
             "{}",
-            sheet(&shots, 4, 600, "duel6-sun-sol-embers").display()
+            sheet(&shots, 4, 800, "duel6-sun-sol-embers").display()
         );
     });
 }
