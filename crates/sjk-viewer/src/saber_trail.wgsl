@@ -181,7 +181,24 @@ fn flare(input: VertexOutput, tint: vec3<f32>, past: f32) -> vec3<f32> {
     let speck = exp(-d * d * 90.0) * step(0.72, h) * twinkle;
     let burning = smoothstep(0.05, 0.4, fresh) * (1.0 - smoothstep(0.75, 1.0, fresh)) * span;
     col += mix(vec3(1.0, 0.72, 0.4), tint * vec3(1.0, 0.4, 0.12), 1.0 - fresh) * speck * burning * 1.8;
+    // past the tip, the Flare trail's own prominences kept (Sol, 02/12/2026: keep the tip's
+    // flames): tongues licking off the tip's edge and thin magnetic loops
+    if input.uv.y < 0.0 {
+        col += flare_tip(input, tint, up, fresh);
+    }
     return col;
+}
+
+// The Flare trail's flames past the tip, as it drew them before it became the fire trail:
+// tongues licking off the swing's edge (`up` 0 at the tip to 1 at the slice's far edge) and
+// thin magnetic loops where a second noise crosses its middle, as prominences off the Sun's limb.
+fn flare_tip(input: VertexOutput, tint: vec3<f32>, up: f32, fresh: f32) -> vec3<f32> {
+    let tongues = trail_flames(input.world + vec3(13.0, 4.0, 9.0), input.color.a, 0.16);
+    let lick = smoothstep(up - 0.12, up + 0.04, tongues * 1.15 - 0.12);
+    let loops_noise = trail_flames(input.world * 0.6 + vec3(2.0, 31.0, 5.0), input.color.a * 0.5, 0.2);
+    let loops = (1.0 - smoothstep(0.0, 0.045, abs(loops_noise - 0.5))) * (1.0 - up * 0.7);
+    let level = (lick * (1.0 - up) * 0.9 + loops * 0.6) * smoothstep(0.0, 0.5, fresh);
+    return plasma_colour(tint, fresh * (1.0 - 0.45 * up)) * level;
 }
 
 // A colour of a trail taken to the blade's own hue (and an RGB's): its brightness and whiteness stay.

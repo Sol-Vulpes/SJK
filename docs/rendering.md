@@ -3899,8 +3899,10 @@ the Sun blade (Sol: a sun or fire trail; 1 the default, the Solar card unlocking
   stretched further up, climbing faster) lick sharp edged off the young fire and past the tip.
   Its colours lean orange and red, gold and white only where hottest (Sol: less yellow). The
   extra is also a blaze (`"blaze": true`): the Fire trail bends the air as the Heat wake does
-  (Sol: add the heat if not too costly; it is the Heat wake's one pass). Past the tip its tongues lick off the swing's edge: its slice reaches
-  `saber_trail::FLARE_REACH` (15 units since 02/12/2026, 10 before) past the tip, the texture's V going below 0 there,
+  (Sol: add the heat if not too costly; it is the Heat wake's one pass). Past the tip it also
+  keeps the Flare trail's own prominences (`flare_tip`; Sol: keep the tip's flames, bigger),
+  tongues licking off the tip's edge and thin magnetic loops, over the fire. Past the tip its tongues lick off the swing's edge: its slice reaches
+  `saber_trail::FLARE_REACH` (20 units since 02/12/2026, 10 before) past the tip, the texture's V going below 0 there,
   and each vertex carries that V at the far edge (`Vertex::past`, attribute 4).
 - **Heat wake** (`saber_trail::WAKE`, a bit beside the style, the Sun's Heat wake extra):
   what is behind the trail shimmers, drawn by `fragment_wake` in the blades' heat-haze run

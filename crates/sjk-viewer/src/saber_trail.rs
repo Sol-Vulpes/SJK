@@ -57,7 +57,7 @@ const INK_STILL: InkEdges = InkEdges {
     new: (100.0, 1.0),
 };
 /// How far (units) the flare trail's flames reach past the tip.
-pub(crate) const FLARE_REACH: f32 = 15.0;
+pub(crate) const FLARE_REACH: f32 = 20.0;
 
 #[path = "thrown_saber_tilt.rs"]
 pub(crate) mod tilt;
