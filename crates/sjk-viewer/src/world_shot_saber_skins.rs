@@ -881,6 +881,68 @@ fn duel6_sun_sol_extras() {
     });
 }
 
+/// Sol's Sun blade's Embers alone (02/12/2026, extra `swing_embers`, its layer 4: embers drifting
+/// up round the blade in loose layers, as round an embered knight in Dark Souls 3), an upright
+/// blade at eight times a few seconds apart, the last against the Sun blade itself, which has
+/// none (`duel6-sun-sol-embers`).
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_sun_sol_embers() {
+    use crate::blade_skin_file::extras::option_bit;
+    on_big_stack(|| {
+        mount_test_packs();
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1280, 720], None, &[]) else {
+            return;
+        };
+        let (spawn, yaw) = assets::initial_camera(&gpu.bsp).expect("a spawn point");
+        let turn = glam::Quat::from_rotation_z(yaw);
+        let eye = Vec3::from_array(spawn);
+        let ahead = |x: f32, y: f32, z: f32| eye + turn * Vec3::new(x, y, z);
+        let blade = Blade {
+            base: ahead(48.0, 0.0, -26.0).to_array(),
+            direction: (turn * Vec3::new(0.0, 0.1, 1.0)).normalize().to_array(),
+            length: 40.0,
+            radius: 3.0,
+        };
+        let (look_yaw, look_pitch) = look(eye.to_array(), ahead(48.0, 3.0, 0.0).to_array());
+        aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
+        let sol = ShotColor::Parts("saber_sun_sol", option_bit("swing_embers"));
+        let plain = ShotColor::Parts("saber_sun", option_bit("swing_embers"));
+        gpu.saber_skins.shot_blades = vec![(blade, sol, 2)];
+        // Drawn from its file until its own pipelines are built off the render thread: draw
+        // until they are (the blade asks for them), a while at most.
+        gpu.saber_skins.shot_seconds = Some(3.0);
+        let started = std::time::Instant::now();
+        // until its signature is built (and a few frames after), a while at most.
+        while started.elapsed().as_secs() < 90 && gpu.saber_gpu.signatures_built().0 == 0 {
+            let _ = frame(&mut gpu, 10);
+        }
+        let mut shots = Vec::new();
+        for (index, (color, seconds)) in [
+            (sol, 3.0),
+            (sol, 4.1),
+            (sol, 5.3),
+            (sol, 6.6),
+            (sol, 8.0),
+            (sol, 9.7),
+            (sol, 11.5),
+            (plain, 11.5),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            gpu.saber_skins.shot_blades = vec![(blade, color, 2)];
+            gpu.saber_skins.shot_seconds = Some(seconds);
+            let full = frame(&mut gpu, if index == 0 { 40 } else { 8 });
+            shots.push(image::imageops::crop_imm(&full, 340, 0, 600, 720).to_image());
+        }
+        println!(
+            "{}",
+            sheet(&shots, 4, 600, "duel6-sun-sol-embers").display()
+        );
+    });
+}
+
 /// The chromas ([`crate::unlockables::Unlockable::chroma`]) take their saber's colour:
 /// each in a row of the six retail colours and a custom white (which leaves the skin's
 /// own), standing on duel6 as the lineup does.

@@ -6,6 +6,7 @@
 // @star Glint
 // @haze Haze
 // @room 10
+// @signatureroom 16
 // @solid 1
 // @moments own
 // @palette {"corona.rim_cool":[1.0,0.2,0.02],"corona.rim_hot":[1.0,0.42,0.05],"corona.inner":[1.0,0.72,0.24],"core.white":[1.0,0.97,0.86],"core.fringe_cool":[1.0,0.42,0.05],"core.fringe_hot":[1.0,0.72,0.24],"light.color":[1.5,0.85,0.3],"trail":[1.0,0.6,0.12]}
@@ -38,10 +39,12 @@
 // it snaps; the whole blade flares white gold with it.
 // - Plasma helix (layer 2): two twisted ropes of plasma wound round the blade, light racing up
 // them, white gold where they are hottest and cooling to orange at their edges.
-// - Embers (the Swing embers extra, layer 4, 02/12/2026, Sol: "a lot of embers flying around"):
-// its swings shed three times the embers they did, longer lived and flung further, it sheds
-// them as its wearer moves too, and embers fly round the blade all the time: born at its edge
-// and thrown out rising and cooling, and a cloud of small sparks drifting up round it.
+// - Embers (the Swing embers extra, layer 4, 02/12/2026, Sol: "a lot of embers flying around",
+// then "more abundant, not as packed", as round an embered knight in Dark Souls 3): its swings
+// shed three times the embers they did, longer lived and flung further, it sheds them as its
+// wearer moves too, and embers drift up round the blade all the time in five loose layers out
+// to six units from it and nine above its tip, each a flake tumbling and swaying as it rises,
+// cooling from yellow white to deep red; now and then one leaves the blade's edge itself.
 // - Orbiting worlds (layer 3): three small worlds wheeling round the star on tilted orbits, a red
 // rock, a blue-green world and a banded gold giant, each lit on the side facing the blade and
 // dark on the other.
@@ -232,13 +235,20 @@ fn sig_vol(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
         col += su_eruption(ro, rd, px) * uFx;
     }
     if uFx > 0.0 && part(4.0) > 0.5 {
-        // embers born at the blade's edge, thrown out and rising, white gold cooling to orange,
-        // more on a swing; and small sparks drifting up round it
-        let em = (0.9 + 0.5 * sw) * uFx;
-        col += rxBorn(ro, rd, px, 24.0, y0, y1, 0.55 + 0.4 * sw, 4.5, 9.0, 0.17, 3.0, SU_WHITE * 2.0, SU_ORANGE * 1.8) * em;
-        col += rxBorn(ro, rd, px, 24.0, y0, y1, 0.4 + 0.3 * sw, 7.0, 13.0, 0.14, 9.0, SU_GOLD * 2.0, SU_RED * 1.6) * em;
-        col += rxBorn(ro, rd, px, 24.0, y0, y1, 0.7 + 0.5 * sw, 3.0, 6.0, 0.12, 17.0, SU_WHITE * 1.8, SU_GOLD * 1.5) * em;
-        col += fxMotes(ro, rd, px, y0, y1 + 2.0, 1.0, 6.5, 40.0, 0.1 + 0.08 * sw, 23.0, mix(SU_GOLD, SU_ORANGE, 0.5) * 1.6) * em;
+        // embers drifting up round the blade in loose layers, as embers rise round an embered
+        // knight: abundant, spread wide, each a flake tumbling as it rises; more on a swing
+        let em = (1.0 + 0.4 * sw) * uFx;
+        let top = L + 9.0;
+        // the layers spread over the room the blade's quad keeps round it (`uReach`), short of
+        // where it fades out
+        let RR = 0.7 * uReach;
+        col += su_ember_shell(ro, rd, px, 0.22 * RR + 0.8, -1.0, top, 2.0, 0.7, 1.0) * em;
+        col += su_ember_shell(ro, rd, px, 0.42 * RR + 0.6, -1.0, top, 2.3, 0.62, 2.0) * em;
+        col += su_ember_shell(ro, rd, px, 0.6 * RR + 0.4, -1.0, top, 2.6, 0.55, 3.0) * em;
+        col += su_ember_shell(ro, rd, px, 0.78 * RR + 0.2, -1.0, top, 2.9, 0.5, 4.0) * em;
+        col += su_ember_shell(ro, rd, px, 0.95 * RR, -1.0, top, 3.2, 0.45, 5.0) * em;
+        // and now and then one leaves the blade's edge itself, white hot
+        col += rxBorn(ro, rd, px, 10.0 + 8.0 * sw, y0, y1, 0.45 + 0.4 * sw, 3.5, 7.0, 0.1, 3.0, SU_WHITE * 1.6, SU_ORANGE * 1.3) * em;
     }
     if uFx > 0.0 && part(2.0) > 0.5 {
         let ph = uTime * 0.06;
@@ -382,4 +392,67 @@ fn sig_orbit_solid(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
         res = vec4(mix(res.rgb, col, a), max(res.a, a));
     }
     return vec4(su_sky(res.rgb), res.a * uFx);
+}
+
+// the Embers (layer 4, 02/12/2026, Sol: "more abundant, not as packed", like the embers round an
+// embered knight in Dark Souls 3, or Sekiro's): one loose layer of them on a shell R round the
+// blade, from y0 to y1, ch units between them up it; each cell of the shell may hold one (fill of
+// them do), drifting up at its own pace, swaying from side to side as it rises, a small flake
+// tumbling as it goes, so it flickers from a thin sliver to a broad chip and back; it is born
+// yellow white, cools through orange to a deep red and goes out
+fn su_ember_shell(ro: vec3<f32>, rd: vec3<f32>, px: f32, R: f32, y0: f32, y1: f32, ch: f32, fill: f32, seed: f32) -> vec3<f32> {
+    var acc: vec3<f32> = vec3<f32>(0.0);
+    let ts = shT(ro, rd, R);
+    if ts.y <= 0.0 {
+        return acc;
+    }
+    let circ = 6.2832 * R;
+    let n = max(floor(circ / ch), 3.0);
+    let cw = circ / n;
+    for (var k = 0; k < 2; k++) {
+        var q: vec2<f32>;
+        let w = shAt(ro, rd, R, select(ts.y, ts.x, k == 0), y0, y1, 1.5, &q);
+        if w <= 0.001 {
+            continue;
+        }
+        // each column of cells rises at its own pace, and the shell turns slowly
+        let a = fract(q.x + 0.012 * uTime + 0.07 * seed) * n;
+        let col_ = floor(a);
+        let rise = 2.2 + 2.6 * h11(col_ * 3.7 + seed * 11.0);
+        let y = (q.y - rise * uTime) / ch;
+        let cell = vec2(col_, floor(y));
+        let h = h22(cell + vec2(seed * 13.1, seed * 7.7));
+        if h.x > fill {
+            continue;
+        }
+        let h3 = h11(cell.x * 5.3 + cell.y * 1.7 + seed);
+        // its sway, in the cell's own units, kept inside it
+        let sway = 0.22 * sin(uTime * (0.9 + 1.3 * h.y) + h3 * 40.0) + 0.08 * sin(uTime * (2.7 + h3) + h.x * 20.0);
+        let c = vec2(0.5 + sway, 0.3 + 0.4 * h3);
+        let f = (fract(vec2(a, y)) - c) * vec2(cw, ch);
+        // the flake: about 0.3 units long, tumbling: its width swings with its turn
+        let spin = uTime * (2.5 + 4.0 * h.y) + h3 * 30.0;
+        let face = abs(cos(spin));
+        let lean = h.x * 12.0 + 0.6 * sin(spin * 0.5);
+        let g = rot(lean) * f;
+        let len = 0.22 + 0.16 * h3;
+        let wid = len * (0.18 + 0.6 * face);
+        let d = length(g / vec2(wid, len));
+        // its life: born, burning, going out, each on its own clock
+        let life = fract(uTime * (0.18 + 0.2 * h.y) + h3 * 7.0);
+        let on = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.7, 1.0, life));
+        let heat = 1.0 - life;
+        var c1 = mix(SU_RED * 0.9, SU_ORANGE, smoothstep(0.2, 0.55, heat));
+        c1 = mix(c1, mix(SU_WHITE, SU_GOLD, 0.4), smoothstep(0.7, 1.0, heat));
+        let bright = (0.55 + 0.75 * face) * (0.6 + 0.6 * heat);
+        // its core sharp and small, never under a pixel, and a soft glow round it
+        var core = exp(-d * d * 1.6);
+        let pxd = length(f) / max(px, 1.0e-3);
+        core = max(core, exp(-pxd * pxd) * 0.5 * (0.4 + 0.6 * face));
+        let glow_ = halo(length(f), len * 3.5) * 0.3;
+        // they thin out high above the tip
+        let fade = 1.0 - smoothstep(uLength + 2.0, y1, q.y);
+        acc += (c1 * core * 3.2 + c1 * glow_) * bright * on * fade * w;
+    }
+    return acc;
 }

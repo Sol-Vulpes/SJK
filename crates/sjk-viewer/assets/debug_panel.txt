@@ -5064,6 +5064,17 @@ test: Swing hard: embers and more lightning; clash: a storm of bolts. Trail blac
 test: Collection > Shaders > its parts: each of the six switches off on its own.
 note: Needs the hub side (catalogue, pack file, sounds) before others see it; no sounds yet.
 
+[sun-embers-ds]
+area: Rendering & effects
+title: Sol's Sun blade's Embers: a loose cloud of tumbling embers, as round a DS3 embered knight
+change: Embers layer redone: five loose layers out to ~7 units and 9 above the tip, abundant, not packed.
+change: Each ember a small flake tumbling and swaying as it rises, yellow white cooling to deep red.
+change: Sol's Sun blade keeps a wider quad (@signatureroom 16); the Sun blade keeps @room 10.
+test: Sol's Sun blade, Embers on, standing still: a wide cloud of embers drifting up past the tip.
+test: Look from above and along the blade: no hard edge where the embers stop.
+test: Sun blade (plain): no embers, same size as before; FPS with Sol's blade out.
+note: Client only.
+
 [sun-blaze-wake]
 area: Rendering & effects
 title: Sol's Sun blade: the Heat wake blazes, a trail of heat you can see; a lot more embers
