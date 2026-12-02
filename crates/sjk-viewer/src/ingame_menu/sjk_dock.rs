@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::hud::{VOTE_NO_KEY as NO_KEY, VOTE_YES_KEY as YES_KEY};
-use crate::menu::sjk::{key_hint_width, wrap};
+use crate::menu::sjk::{key_hint_width, wrap_coloured};
 use sjk_client::LegacyTeamChoice;
 
 /// The row of tools under the dial: its left edge, top, a tool's height, the gap
@@ -26,9 +26,15 @@ pub(crate) const ICON_TOKEN: u16 = 800;
 /// Pointer token of the card's control `i` this frame.
 pub(crate) const CONTROL_TOKEN: u16 = 820;
 
-/// The vote's card over the match card: its bottom, inner margin and corner.
+/// The vote's card over the match card: its bottom (before the card slides down for
+/// it), inner margin, the highest its top goes, and its question's sizes, largest
+/// first (a long question takes a smaller size before the match card slides down for
+/// it); the line naming who asked a poll.
 const VOTE_BOTTOM: f32 = CARD_TOP - 10.0;
 const VOTE_PAD: f32 = 16.0;
+const VOTE_TOP: f32 = 20.0;
+const QUESTION_SIZES: [f32; 3] = [26.0, 22.0, 19.0];
+const ASKER_LINE: f32 = 24.0;
 /// The side's line under the card's numbers.
 const SIDE_TOP: f32 = 600.0;
 /// The card's buttons: their height and gap.
@@ -192,8 +198,8 @@ pub(super) fn card_controls(
     card: &Card,
     view: &View<'_>,
     extras: &Extras<'_>,
+    vote: Option<&VotePlace>,
 ) {
-    let s = frame.s;
     let placed = extras.controls.as_slice();
     let focused = |control| extras.focus == Focus::Card(control);
     let token = |control| {
@@ -202,11 +208,14 @@ pub(super) fn card_controls(
             .position(|each| each.control == control)
             .map_or(CONTROL_TOKEN, |index| CONTROL_TOKEN + index as u16)
     };
-    if extras.controls.takes(Control::VoteYes) {
-        vote_card(canvas, frame, card, &|control| {
+    if let Some(vote) = vote {
+        vote_card(canvas, frame, card, vote, &|control| {
             (focused(control), token(control))
         });
     }
+    // The card's own controls slide down with it under a long question.
+    let frame = &frame.shifted(0.0, vote.map_or(0.0, |vote| vote.shift));
+    let s = frame.s;
     // The player's side.
     let (side, colour) = match (view.team_game, card.team, card.you) {
         (_, 3, _) | (_, _, You::Watching) => ("Watching", color::muted()),
@@ -270,39 +279,87 @@ pub(super) fn card_controls(
     }
 }
 
-/// The vote on, in a card of its own over the match card, its bottom at
-/// [`VOTE_BOTTOM`]: "Vote" (or "Team vote") with the seconds it has left and the
-/// count, what is voted (two lines at most), a bar of the yes share, then Yes and No
-/// with the keys that vote while the menu shows. `control` gives a control's focus
-/// and pointer token.
-fn vote_card(
-    canvas: &mut MenuCanvas,
-    frame: &Frame,
-    card: &Card,
-    control: &dyn Fn(Control) -> (bool, u16),
-) {
-    let s = frame.s;
+/// Where the vote's card goes this frame and how it reads ([`vote_place`]).
+pub(super) struct VotePlace {
+    /// Its top and height, in frame pixels.
+    pub(super) top: f32,
+    pub(super) height: f32,
+    /// How far the match card and its controls slide down under it.
+    pub(super) shift: f32,
+    /// The question (or what is voted), wrapped with its colours, and its size.
+    lines: Vec<String>,
+    size: f32,
+}
+
+/// The height of a vote card with `lines` lines of question at `size`, and the line
+/// naming who asked (`asker`).
+fn vote_height(lines: usize, size: f32, asker: bool) -> f32 {
+    let asker = if asker { ASKER_LINE } else { 0.0 };
+    VOTE_PAD * 2.0 + 22.0 + 8.0 + asker + (size + 4.0) * lines as f32 + 10.0 + 6.0 + 14.0 + BUTTON
+}
+
+/// Where the vote's card goes: over the match card, the whole question shown, as
+/// large as fits. Over the card there is room for two lines; a longer question first
+/// takes a smaller size, then the match card and its controls slide down for it, as
+/// far as the docked chat (`chat`) or the keys leave room.
+pub(super) fn vote_place(card: &Card, chat: bool) -> VotePlace {
+    let k = crate::text::style::current().scale.max(0.5);
     let question = if card.vote.is_empty() {
         "Cast your vote"
     } else {
         card.vote.as_str()
     };
-    let lines: Vec<&str> = wrap(question, 34).take(2).collect();
-    let height =
-        VOTE_PAD * 2.0 + 22.0 + 8.0 + 30.0 * lines.len() as f32 + 10.0 + 6.0 + 14.0 + BUTTON;
-    let [x, width] = [CARD_X - VOTE_PAD, CARD_WIDTH + VOTE_PAD * 2.0];
-    let top = VOTE_BOTTOM - height;
-    let panel = frame.rect(x, top, width, height);
-    let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-        rect: panel,
-        radius: 14.0 * s,
-        color: color::alpha(color::space(), 0.62),
-    });
+    let asker = !card.vote_asker.is_empty();
+    let above = VOTE_BOTTOM - VOTE_TOP;
+    let floor = if chat { CHAT_TOP - 14.0 } else { KEYS_Y - 40.0 };
+    let slide = (floor - (SIDE_TOP + 40.0 + BUTTON)).max(0.0);
+    let mut fitted = (Vec::new(), QUESTION_SIZES[0], 0.0);
+    for size in QUESTION_SIZES {
+        let chars = (CARD_WIDTH / (kit::DISPLAY_LETTER * size * k)).floor() as usize;
+        let lines = wrap_coloured(question, chars);
+        let height = vote_height(lines.len(), size, asker);
+        fitted = (lines, size, height);
+        if height <= above + slide {
+            break;
+        }
+    }
+    let (lines, size, height) = fitted;
+    let shift = (height - above).clamp(0.0, slide);
+    VotePlace {
+        top: VOTE_BOTTOM + shift - height,
+        height,
+        shift,
+        lines,
+        size,
+    }
+}
+
+/// The vote on, in a card of its own over the match card ([`vote_place`]): "Vote",
+/// "Team vote" or "Poll" with the seconds it has left and the count, who asked a poll
+/// when the server says, the question or what is voted in full with its colours, a bar
+/// of the yes share, then Yes and No with the keys that vote while the menu shows.
+/// `control` gives a control's focus and pointer token.
+fn vote_card(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    card: &Card,
+    place: &VotePlace,
+    control: &dyn Fn(Control) -> (bool, u16),
+) {
+    let s = frame.s;
+    let top = place.top;
+    // The column's scrim is behind it; the gold edge says it asks for an answer.
+    let panel = frame.rect(
+        CARD_X - VOTE_PAD,
+        top,
+        CARD_WIDTH + VOTE_PAD * 2.0,
+        place.height,
+    );
     let _ = canvas.draw_list_mut().push(DrawCommand::Border {
         rect: panel,
         radius: 14.0 * s,
         width: 1.5 * s,
-        color: color::alpha(color::gold(), 0.4),
+        color: color::alpha(color::gold(), 0.45),
     });
     let mut y = top + VOTE_PAD;
     // Rounded down, as the HUD's vote card counts.
@@ -312,7 +369,11 @@ fn vote_card(
         TextFamily::Display,
         format_args!(
             "{}  \u{b7}  {seconds} s left",
-            if card.vote_team { "TEAM VOTE" } else { "VOTE" }
+            match (card.vote_poll, card.vote_team) {
+                (true, _) => "POLL",
+                (false, true) => "TEAM VOTE",
+                (false, false) => "VOTE",
+            }
         ),
         frame.rect(CARD_X, y, CARD_WIDTH, 22.0),
         17.0 * s,
@@ -331,18 +392,32 @@ fn vote_card(
         TextAlign::End,
     );
     y += 30.0;
-    for line in &lines {
+    if !card.vote_asker.is_empty() {
+        text(
+            canvas,
+            TextFamily::Body,
+            format_args!("Asked by {}", card.vote_asker),
+            frame.rect(CARD_X, y, CARD_WIDTH, 22.0),
+            16.0 * s,
+            color::muted(),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+        y += ASKER_LINE;
+    }
+    let pitch = place.size + 4.0;
+    for line in &place.lines {
         text(
             canvas,
             TextFamily::Display,
             format_args!("{line}"),
-            frame.rect(CARD_X, y, CARD_WIDTH, 30.0),
-            26.0 * s,
+            frame.rect(CARD_X, y, CARD_WIDTH + VOTE_PAD * 0.5, pitch),
+            place.size * s,
             color::text(),
             FontWeight::Regular,
             TextAlign::Start,
         );
-        y += 30.0;
+        y += pitch;
     }
     y += 10.0;
     // The yes share of the votes cast.

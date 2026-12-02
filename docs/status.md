@@ -1,3 +1,28 @@
+## Esc menu polish: the main page's dial, fitted scrims, polls whole (02/12/2026)
+
+Branch `personal/esc-polish`, based on `main` `7304c3869`. Sol found dots by the Esc
+menu's words, its backdrops unlike the main page's, an odd pool under its docked chat,
+and polls badly shown. The Esc dial is now the main page's own drawing (`emblem::dial`:
+ring, emblem, gold arc and dotted beam, scaled to a 264 ring), without the notches. Both
+pages darken the match only behind what they show (`kit::Scrims`,
+[sjk-ui.md](sjk-ui.md#scrims)): one soft shade per block, cut from one smooth picture,
+easing when a block comes, goes or grows; the chat's pool and lighter field are gone
+(its field is a fine line) and the Esc keys end by x 1270, clear of the chat. Polls:
+JA+'s `ampoll` puts only `poll <asker>` in the vote's configstring and sends the question
+in a centre print every second; the client now keeps that question
+(`ClientSession::poll_print`), the Esc vote card and the HUD card say POLL and show the
+question whole in its colours on as many lines as it takes (the Esc card shrinking its
+type, then sliding the match card down under it), and the centre print stays off the
+screen while the cards are drawn. Faults fixed on the way: a JA+ poll's card read
+`poll <asker>`, other votes their raw strings (`g_gametype Duel`); `testvote`'s own
+question read as a poll. The debug panel's four Sun blade fire entries are cut to the
+96-character limit (their surplus lines notes), so its tests pass again.
+
+Verified: rustfmt; the sjk-client vote tests; the emblem, in-game menu, home, kit, HUD
+vote, menu widget, ui_renderer, debug panel and credits tests; the in-game world shots,
+a poll one, one over the sky, the HUD poll over a demo and the menu snapshots, looked
+at. Not seen in a running client or against a real JA+ server.
+
 ## The emblem in layers and the Esc menu on its dial (02/12/2026)
 
 Branch `personal/esc-dial`, based on `main` `36d3ebc7c` (Sol's approved design). The 3D

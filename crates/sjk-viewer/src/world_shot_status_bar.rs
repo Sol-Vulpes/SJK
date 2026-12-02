@@ -365,3 +365,40 @@ fn status_bar_acrylic_cost() {
         }
     });
 }
+
+/// The HUD's vote card with a long coloured poll (`testpoll`), as a JA+ `ampoll` shows
+/// it: whole on the card, then folded to the voted row after F1. Skipped when
+/// `SJK_TEST_DEMO` is not set.
+#[test]
+#[ignore = "renders with the GPU, the installed game data and the demo SJK_TEST_DEMO names"]
+fn vote_poll_on_a_demo() {
+    on_big_stack(|| {
+        let Some(demo) = std::env::var_os("SJK_TEST_DEMO").map(PathBuf::from) else {
+            println!("SJK_TEST_DEMO is not set: skipped");
+            return;
+        };
+        let Some(mut gpu) = super::card_outline_shots::open_demo(
+            &demo,
+            demo_playback::Camera::FirstPerson,
+            [1920, 1080],
+        ) else {
+            return;
+        };
+        if let Some(console) = gpu.console.as_mut() {
+            console.set_cvar("cl_freezeDemo", "1");
+        }
+        let words: Vec<String> = crate::ingame_menu::sjk_view::POLL_SHOT
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        gpu.hud.preview_poll_command(&words).unwrap();
+        let _ = frame(&mut gpu, 40);
+        println!("{}", shoot(&mut gpu, 2, "hud-poll").display());
+        assert_eq!(
+            gpu.hud.take_vote_key(true),
+            Some(crate::hud::VoteKey::Preview)
+        );
+        let _ = frame(&mut gpu, 10);
+        println!("{}", shoot(&mut gpu, 2, "hud-poll-voted").display());
+    });
+}

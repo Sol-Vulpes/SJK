@@ -792,6 +792,82 @@ pub(crate) fn wrap(text: &str, chars: usize) -> impl Iterator<Item = &str> {
     })
 }
 
+/// [`wrap`] for text with colour codes (`^1`): lines of at most `chars` letters (the
+/// codes not counted), a word longer than a line cut, each line after the first starting
+/// in the colour the one before ended in, so a question keeps its colours across lines.
+pub(crate) fn wrap_coloured(text: &str, chars: usize) -> Vec<String> {
+    let chars = chars.max(1);
+    let is_code = |bytes: &[u8], at: usize| {
+        bytes[at] == b'^' && bytes.get(at + 1).is_some_and(u8::is_ascii_digit)
+    };
+    let visible = |word: &str| {
+        let bytes = word.as_bytes();
+        let mut count = 0;
+        let mut at = 0;
+        while at < bytes.len() {
+            if is_code(bytes, at) {
+                at += 2;
+                continue;
+            }
+            count += 1;
+            at += word[at..].chars().next().map_or(1, char::len_utf8);
+        }
+        count
+    };
+    let mut lines: Vec<String> = Vec::new();
+    let mut line = String::new();
+    let mut used = 0;
+    let mut colour = String::new();
+    let finish = |line: &mut String, colour: &mut String, lines: &mut Vec<String>| {
+        if line.is_empty() {
+            return;
+        }
+        let next = std::mem::take(line);
+        // The colour the line ends in starts the next one.
+        let bytes = next.as_bytes();
+        if let Some(at) = (0..bytes.len()).rev().find(|&at| is_code(bytes, at)) {
+            *colour = next[at..at + 2].to_owned();
+        }
+        lines.push(next);
+        line.push_str(colour);
+    };
+    for word in text.split_whitespace() {
+        let mut word = word;
+        let mut length = visible(word);
+        if used > 0 && used + 1 + length > chars {
+            finish(&mut line, &mut colour, &mut lines);
+            used = 0;
+        }
+        // A word longer than a line (it starts one) is cut where the line is full.
+        while length > chars {
+            let bytes = word.as_bytes();
+            let (mut at, mut taken) = (0, 0);
+            while at < bytes.len() && (taken < chars || is_code(bytes, at)) {
+                if is_code(bytes, at) {
+                    at += 2;
+                } else {
+                    taken += 1;
+                    at += word[at..].chars().next().map_or(1, char::len_utf8);
+                }
+            }
+            line.push_str(&word[..at]);
+            finish(&mut line, &mut colour, &mut lines);
+            word = &word[at..];
+            length = visible(word);
+        }
+        if used > 0 {
+            line.push(' ');
+            used += 1;
+        }
+        line.push_str(word);
+        used += length;
+    }
+    if used > 0 {
+        finish(&mut line, &mut colour, &mut lines);
+    }
+    lines
+}
+
 /// What the player's first blade (`color1`) is called, for the player's line
 /// ("blue saber").
 pub(crate) fn blade_name(console: &crate::console::ViewerConsole) -> &'static str {
@@ -815,6 +891,34 @@ pub(crate) fn blade_name(console: &crate::console::ViewerConsole) -> &'static st
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coloured_text_wraps_by_its_letters_and_keeps_its_colour() {
+        let lines = wrap_coloured(
+            "^7Do we play ^3capture the flag next^7 or duels on ^2ffa3^7 tonight?",
+            20,
+        );
+        let plain: Vec<String> = lines
+            .iter()
+            .map(|line| crate::emotes::plain_name_shown(line))
+            .collect();
+        assert_eq!(
+            plain,
+            [
+                "Do we play capture",
+                "the flag next or",
+                "duels on ffa3",
+                "tonight?"
+            ]
+        );
+        // The second line goes on in yellow, where the first ended.
+        assert!(lines[1].starts_with("^3the flag"), "{lines:?}");
+        assert!(plain.iter().all(|line| line.chars().count() <= 20));
+        // A word longer than a line is cut, never left to run past it.
+        let long = wrap_coloured("^1aaaaaaaaaaaaaaaaaaaaaaaaa b", 10);
+        assert_eq!(long, ["^1aaaaaaaaaa", "^1aaaaaaaaaa", "^1aaaaa b"]);
+        assert!(wrap_coloured("   ", 10).is_empty());
+    }
 
     #[test]
     fn map_changes_update_one_recent_server_instead_of_recording_the_map() {

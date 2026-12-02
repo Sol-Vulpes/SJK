@@ -417,6 +417,18 @@ test: debug_holocron rare: the banner is frosted glass; Tab: the scoreboard colu
 test: r_drawTimings 1: the ui-backdrop line stays small (about 0.1 ms or less).
 note: On DirectX 12 the glass is a plain warm tint (no blur): the swapchain cannot be read.
 
+[esc-polish]
+area: Menus & settings
+title: Esc menu: the main page's dial, soft scrims fitted to what shows, polls shown whole
+change: The Esc dial is drawn as the main page's: gold arc and dotted beam, no notches.
+change: Soft shades fitted to the dial, card, vote, chat and keys, easing; the rest stays clear.
+change: Polls (JA+ ampoll too): titled Poll, whole coloured question, wrapped, HUD and Esc.
+note: The docked chat's field is a fine line; the keys end before the chat. Votes read in words.
+test: Esc in a match, then main menu: both dials read the same; the beam reaches the entry.
+test: Esc over a bright sky: menu text readable, no hard edges or bands round the shades.
+test: JA+ server: ampoll a long question with colours: Esc card and HUD show it all, F1/F2.
+test: Call a map vote: the cards say "Map: mp/ffa3", not the raw vote string; F1 votes.
+
 [esc-dial]
 area: Menus & settings
 title: Esc menu on the dial: the big 3D emblem in the ring, entries round it, a vote card
@@ -5102,18 +5114,18 @@ note: Client only.
 [sun-fire]
 area: Rendering & effects
 title: Sol's Sun blade: embers fly off as particles (Sekiro), Fire trail, no planets
-change: The shell embers (they read as a shield) are gone: embers are particles leaving the whole blade all the time.
-change: Each ember tumbles, rides the air on its own wandering path, cools yellow white to deep red, some live long.
-change: Flare trail is now the Fire trail: white-hot seam, rolling fire breaking into rising tongues, embers in it.
-change: Orbiting worlds removed; Sol's Sun blade no longer keeps the wider quad.
-test: Sol's Sun blade, Embers on, standing: embers keep leaving the blade and drift off, never a ring round it.
+change: Shell embers (they read as a shield) gone: embers are particles leaving the whole blade.
+change: Each ember tumbles on its own wandering path, cools yellow white to deep red; some live long.
+change: Flare trail is now the Fire trail: white-hot seam, rolling fire breaking into rising tongues.
+note: Orbiting worlds removed; Sol's Sun blade no longer keeps the wider quad. Embers in the trail.
+test: Sun blade, Embers on, standing: embers keep leaving the blade and drift off, never a ring.
 test: Swing hard: a burst of embers flung along the swing, then floating up and away.
 test: Fire trail on: swings leave fire that breaks into tongues and red wisps; FPS with many embers.
 
 [sun-fire-2]
 area: Rendering & effects
 title: Sol's Sun blade: fewer, redder embers with a shine; Fire trail with heat and finer flames
-change: Embers about 30 % as many (8.5 a second standing), orange and red with a white-hot shining heart.
+change: Embers about 30 % as many (8.5 a second standing), orange and red, a white-hot shining heart.
 change: Fire trail: finer, faster tongues over the fire, flames 15 units past the tip, more orange/red.
 change: Fire trail also bends the air (blaze heat), as the Heat wake does.
 test: Embers on, standing: a few embers drifting off, orange/red, each with a bright heart.
@@ -5124,13 +5136,14 @@ test: FPS with Fire trail + Embers on in a duel.
 area: Rendering & effects
 title: Sol's Sun blade's Fire trail keeps the Flare trail's tip flames, bigger
 change: Past the tip: the old flare tongues and magnetic loops over the fire, reaching 20 units (15).
-test: Fire trail on, swing: flames and thin loops licking off past the tip, bigger than the old Flare trail.
+test: Fire trail on, swing: flames and thin loops lick off past the tip, bigger than the old Flare.
 
 [sun-fire-length]
 area: Rendering & effects
 title: Sol's Sun blade's Fire trail no longer makes the blade look longer in a swing
-change: Past the tip, the newest part of the trail (straight on from the blade) no longer burns; flames start behind the swing.
-test: Fire trail on, swing: the blade keeps its length; tip flames lick off behind the tip, never straight out of it.
+change: Past the tip, the trail's newest part (straight on from the blade) no longer burns.
+note: Flames start behind the swing.
+test: Fire trail on, swing: blade keeps its length; tip flames lick off behind, never straight out.
 
 [sun-blaze-wake]
 area: Rendering & effects

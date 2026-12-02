@@ -24,7 +24,7 @@
 
 use super::chat_dock::{self, Dock, DockAction};
 use super::recent::Ago;
-use super::{Frame, color, fade, fade_across, key_hint, key_hint_width, text};
+use super::{Frame, color, fade, key_hint, key_hint_width, text};
 use crate::menu::MainDestination;
 use crate::menu::emblem::{self, EmblemLayer};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
@@ -284,6 +284,8 @@ pub(crate) struct Home {
     dock: bool,
     /// The docked chat's field and sender card.
     chat: Dock,
+    /// The page's scrims, easing with what they darken ([`super::kit::Scrims`]).
+    scrims: super::kit::Scrims,
 }
 
 impl Default for Home {
@@ -296,6 +298,7 @@ impl Default for Home {
             last: 0.0,
             dock: false,
             chat: Dock::default(),
+            scrims: super::kit::Scrims::default(),
         }
     }
 }
@@ -585,7 +588,8 @@ pub(crate) fn build(
     let seconds = view.seconds;
     canvas.begin_transparent(viewport);
     canvas.push_opacity(reveal);
-    scrims(canvas, viewport, &frame);
+    // The scrims go under what they darken, fitted to it once it is laid out.
+    let scrims_at = canvas.draw_list_mut().len();
 
     // The emblem in its ring, the sunburst's warmth behind it.
     let centre = frame.point(RING[0], RING[1]);
@@ -597,14 +601,6 @@ pub(crate) fn build(
         420.0 * s,
         -turn * 0.6,
         color::alpha(color::gold(), 0.18),
-    );
-    emblem::rays(
-        canvas,
-        EmblemLayer::Ring,
-        centre,
-        RING_RADIUS * s,
-        turn,
-        color::alpha(color::holo(), 0.9),
     );
     // The gold arc points at the chosen entry, or at the servers.
     home.dock = view.chat.is_some();
@@ -628,45 +624,20 @@ pub(crate) fn build(
         }
     };
     let arc = home.arc_towards(target, seconds);
-    // The emblem inside the ring, its blades across about three quarters of it, its
-    // neon pointing where the gold arc does.
-    let half = EMBLEM_SIZE * 0.5 * s;
-    emblem::draw_pointing(
+    // The dial (`emblem::dial`, the Esc menu's too): the emblem in the ring, its
+    // neon pointing where the gold arc goes, the beam out to the chosen entry.
+    emblem::dial(
         canvas,
-        Rect::new(centre[0] - half, centre[1] - half, half * 2.0, half * 2.0),
+        &emblem::Dial {
+            centre,
+            radius: RING_RADIUS * s,
+            spin: turn,
+            arc,
+            point: target,
+            beam: (home.focus == Focus::Arc).then_some((ARC_RADIUS - 18.0) * s),
+        },
         seconds,
-        Some(target),
     );
-    let sweep = 0.42;
-    let _ = canvas.draw_list_mut().push(DrawCommand::Arc {
-        center: centre,
-        radius: (RING_RADIUS + 6.0) * s,
-        width: 6.0 * s,
-        start: arc - sweep * 0.5,
-        sweep,
-        color: color::gold_bright(),
-        knockout: None,
-    });
-    // A short beam from the arc towards its entry.
-    if home.focus == Focus::Arc {
-        let inner = RING_RADIUS + 12.0;
-        let outer = ARC_RADIUS - 18.0;
-        let steps = 12;
-        for step in 0..steps {
-            let t = step as f32 / steps as f32;
-            let r = inner + (outer - inner) * t;
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: Rect::new(
-                    centre[0] + r * arc.cos() * s - 1.2 * s,
-                    centre[1] + r * arc.sin() * s - 1.2 * s,
-                    2.4 * s,
-                    2.4 * s,
-                ),
-                radius: 1.2 * s,
-                color: color::alpha(color::gold_bright(), 0.85 * (1.0 - t)),
-            });
-        }
-    }
 
     for (index, entry) in entries.iter().enumerate() {
         let chosen = index == home.entry;
@@ -742,8 +713,21 @@ pub(crate) fn build(
         },
         CARD_TOKEN,
     );
-    hints(canvas, &frame, home, !view.servers.is_empty());
-    version(canvas, &frame, view);
+    let [keys_left, keys_right] = hints(canvas, &frame, home, !view.servers.is_empty());
+    let version_left = version(canvas, &frame, view);
+    let blocks = [
+        Some(ring_block(home)),
+        Some(column_block(view, version_left)),
+        Some(crate::profile_card::AREA),
+        Some([keys_left, KEYS_Y, keys_right - keys_left, 24.0]),
+        view.launcher.then_some({
+            let [left, top, height] = NOTICE;
+            [left, top, 720.0, height + 32.0]
+        }),
+    ];
+    let content_end = canvas.draw_list_mut().len();
+    home.scrims.draw(canvas, &frame, &blocks, seconds);
+    canvas.draw_list_mut().sink(content_end, scrims_at);
     // The card goes over everything, its targets last.
     match &view.chat {
         Some(dock) => {
@@ -761,44 +745,48 @@ pub(crate) fn build(
     canvas.finish(selected);
 }
 
-/// Fades keeping text readable over any map: dark on the left behind the ring
-/// and the arc, lighter in the middle, dark again behind the servers, and at
-/// the top and bottom.
-fn scrims(canvas: &mut MenuCanvas, viewport: [f32; 2], frame: &Frame) {
-    let [width, height] = viewport;
-    let space = |alpha| color::alpha(color::space(), alpha);
-    // The frame's stops, stretched to the window's edges.
-    let x = |frame_x: f32| frame.point(frame_x, 0.0)[0];
-    let stops = [
-        (0.0, 0.92),
-        (x(730.0), 0.78),
-        (x(1190.0), 0.35),
-        (x(1400.0), 0.62),
-        (width, 0.78),
-    ];
-    for pair in stops.windows(2) {
-        let ((left, from), (right, to)) = (pair[0], pair[1]);
-        if right > left {
-            fade_across(
-                canvas,
-                Rect::new(left, 0.0, right - left, height),
-                space(from),
-                space(to),
-            );
+/// The ring and its entries as a block for the scrims: the ring, each entry's label as
+/// wide as its letters and the chosen one's line under it, short of the servers.
+fn ring_block(home: &Home) -> [f32; 4] {
+    let k = crate::text::style::current().scale.max(0.5);
+    let entries = home.entries();
+    let mut top = RING[1] - RING_RADIUS;
+    let mut bottom = RING[1] + RING_RADIUS;
+    let mut right = RING[0] + RING_RADIUS;
+    for (index, entry) in entries.iter().enumerate() {
+        let chosen = index == home.entry;
+        let size = if chosen { 68.0 } else { 44.0 };
+        let [x, y] = entry_point(index, entries.len());
+        let letters = entry.label.chars().count() as f32;
+        right = right.max(x + super::kit::DISPLAY_LETTER * size * k * letters);
+        top = top.min(y - size * 0.62);
+        bottom = bottom.max(y + size * 0.6);
+        if chosen && !entry.hint.is_empty() {
+            let hint = crate::terms::say(entry.hint);
+            let letters = hint.chars().count() as f32;
+            right = right.max(x + super::kit::BODY_LETTER * 18.0 * k * letters);
+            bottom = bottom.max(y + 56.0);
         }
     }
-    fade(
-        canvas,
-        Rect::new(0.0, 0.0, width, height * 0.22),
-        space(0.55),
-        space(0.0),
-    );
-    fade(
-        canvas,
-        Rect::new(0.0, height * 0.72, width, height * 0.28),
-        space(0.0),
-        space(0.85),
-    );
+    let left = RING[0] - RING_RADIUS;
+    let right = right.min(COLUMN_RULE - 120.0);
+    [left, top, right - left, bottom - top]
+}
+
+/// The servers' column as a block for the scrims, with the docked chat under it and
+/// the version under that (`version_left`, where its line starts).
+fn column_block(view: &HomeView<'_>, version_left: f32) -> [f32; 4] {
+    let left = COLUMN_RULE;
+    let right = COLUMN_X + COLUMN_WIDTH;
+    let top = COLUMN_TOP - 10.0;
+    let mut bottom = COLUMN_TOP + 64.0 + view.servers.len().max(1) as f32 * SERVER_HEIGHT;
+    if view.chat.is_some() {
+        bottom = DOCK.bottom();
+    }
+    // The version's line, bottom right, joins it.
+    let left = left.min(version_left);
+    bottom = bottom.max(UPDATE_TOP + UPDATE_BUTTON[1]);
+    [left, top, right - left, bottom - top]
 }
 
 /// The servers' column: the ones joined last, or the suggested JoF server.
@@ -996,8 +984,9 @@ fn launcher(canvas: &mut MenuCanvas, frame: &Frame) {
     );
 }
 
-/// The keys of the page, bottom centre.
-fn hints(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, servers: bool) {
+/// The keys of the page, bottom centre; returns where their line starts and ends (frame
+/// pixels).
+fn hints(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, servers: bool) -> [f32; 2] {
     let s = frame.s;
     let arc_back = if home.page == Page::Main {
         "quit"
@@ -1047,6 +1036,8 @@ fn hints(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, servers: bool) {
     for (keys, action) in rows {
         x = key_hint(canvas, keys, action, x, y, s) + gap;
     }
+    let left = (centre - total * 0.5 - frame.origin[0]) / s;
+    [left, left + total / s]
 }
 
 /// The update line's button, in 1080-line pixels: its size and its top.
@@ -1055,8 +1046,9 @@ const UPDATE_TOP: f32 = 992.0;
 
 /// The version, bottom right, and under it the newer release the update check found
 /// with a button that installs it: a click starts the download, the line then shows
-/// its progress and, once installed, offers the restart.
-fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) {
+/// its progress and, once installed, offers the restart. Returns where its widest line
+/// starts (frame pixels, estimated from its letters).
+fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) -> f32 {
     use crate::update::Notice;
     let s = frame.s;
     text(
@@ -1069,8 +1061,11 @@ fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) {
         FontWeight::Regular,
         TextAlign::End,
     );
+    let k = crate::text::style::current().scale.max(0.5);
+    let letters = 4 + view.version.chars().count();
+    let left = 1824.0 - super::kit::DISPLAY_LETTER * 22.0 * k * letters as f32;
     let Some(notice) = view.update else {
-        return;
+        return left;
     };
     let right = 1824.0;
     let [button_width, button_height] = UPDATE_BUTTON;
@@ -1146,6 +1141,8 @@ fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) {
             });
         }
     }
+    // The update's line, its button and progress, about this wide.
+    left.min(1824.0 - 440.0)
 }
 
 #[cfg(test)]

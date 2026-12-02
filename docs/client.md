@@ -258,7 +258,8 @@ the form; What's new, Update and Identity in the same look; and its Servers, the
 server browser with where the servers come from and which show on the left, the
 sortable list in the middle and the chosen server's map, numbers and players on
 the right; and its in-game menu, a compact arc of six entries (Resume, Profile,
-Players, Settings, Servers, Leave) over a dark fade on the match's left,
+Players, Settings, Servers, Leave) on a dial, the match darkened only behind what
+the menu shows (soft scrims fitted to it, [sjk-ui.md](sjk-ui.md#scrims)),
 a row of small icons under the emblem (Camera control, What's new, Credits, Report a
 bug, SJK chat, and Staff tools for a staff key), and a card of the match (server, map,
 mode and limits, score and place, clock, players) on the right with the vote on (Yes,
@@ -703,7 +704,10 @@ the dots the other, the four neon arcs a full turn every 25 s), the sword over
 them, its cyan lights at a steady dim level with a pulse running from the tip to
 the top every 2.6 s, and the amber bloom breathing slowly over all
 (`menu/art/motion.rs`). A page can point the neon (`emblem::draw_pointing`): it
-eases to the nearest quarter turn of the angle given, else it turns freely. The emblem is bundled
+eases to the nearest quarter turn of the angle given, else it turns freely; the SJK
+UI's main page and Esc menu draw it in their ring with the gold arc and its dotted beam
+as one thing (`emblem::dial`). The emblem's pictures also carry a soft round shade
+(`EmblemLayer::Shade`, drawn by the worker), which the SJK UI's scrims are cut from. The emblem is bundled
 ([assets/branding](../assets/branding/README.md), drawn by
 [menu/emblem.rs](../crates/sjk-viewer/src/menu/emblem.rs)) and decoded with its
 mip chain on a worker thread when the first menu shows. The SJK UI's main page
@@ -4909,7 +4913,11 @@ While a vote runs (`cg_drawVote`, on by default) the HUD shows it at the top cen
 style ([vote.rs](../crates/sjk-viewer/src/hud/vote.rs), geometry in
 [menu_widgets/vote.rs](../crates/sjk-viewer/src/menu_widgets/vote.rs)): a 560 by 186-pixel
 (1080-line) card, centred on the panel's anchor, with a thin bar of the 30 seconds left
-along its top, VOTE (or TEAM VOTE) and the seconds left, the proposal in large centred text,
+along its top, VOTE (TEAM VOTE, or POLL for a poll) and the seconds left, the proposal in
+large centred text (in words, `sjk_client::VoteAsk`: "Map: mp/ffa3", "Restart the map",
+"Kick: Rain", a poll's question; a long one wraps by its letters onto as many smaller lines
+as it takes, up to eight, the card growing and each line keeping the colour the one before
+ended in),
 a bar of the YES / NO share of the votes cast, the YES count in green at the left and the NO
 count in red at the right, and under each its key: F1 for YES and F2 for NO, then any other keys
 bound to `vote yes` / `vote no`. Until the player has voted, F1 and F2 vote in the card
@@ -4918,16 +4926,30 @@ which stock sets to push and pull ([key_events.rs](../crates/sjk-viewer/src/inpu
 Once they have voted, with F1 / F2, another key, the console or a menu (the client's sent
 commands, [`SentCommands`](../crates/sjk-client/src/sent_commands.rs)), or called the vote
 (the server counts its caller's YES), the card folds to one 64-pixel row (`VoteRow`): the
-time bar along its top, the YES count, the proposal (a JA+ `ampoll` question) over the
-YES / NO bar and the NO count, so it only shows what is asked and how the vote goes, and F1 / F2 are push and pull again. A team vote's card stands under the global one. It is drawn as SJK's
+time bar along its top, the YES count, the proposal (a poll's question, on as many lines
+as it takes) over the YES / NO bar and the NO count, so it only shows what is asked and how the vote goes, and F1 / F2 are push and pull again. A team vote's card stands under the global one. It is drawn as SJK's
 menu cards are (dark plate, holo edge, gold mark and time bar), in the HUD's font even under
 `ui_gameFont`, and stands under the match timer. The HUD edit mode drags it during a vote.
 
 `testvote` shows a made-up vote on the panel for 30 seconds, its counts growing, for
 seeing and moving the panel where no vote can run (alone on a devmap a vote passes at
 once, as bots do not vote); `testvote team` adds a team vote's card, `testvote off` ends it.
-`testpoll <question>` shows the same card asking `Poll: <question>`, as a JA+ `ampoll` does.
+`testpoll <question>` shows the same card asking `<question>` as a POLL, as a JA+ `ampoll` does.
 Only the HUD draws it: nothing is sent to the server, and a real vote keeps its card.
+
+How a poll arrives (02/12/2026): OpenJK mods' `callvote poll` and SJK's own server put
+`poll: <question>` (`Poll: <question>`) in the vote's configstring. JA+'s `ampoll` puts
+only `poll <asker>` there; the question (at most 149 letters, its colour codes kept)
+comes in a centre print the server sends every second of the poll, `^7<asker> made a
+^5POLL:
+ <question>
+TimeLeft : ^2<n> s`, besides a framed print in the console once.
+The session keeps that print's question for the vote it came in
+(`ClientSession::poll_print`, `sjk_client::PollPrint`), and while the vote cards are
+drawn (`cg_drawVote`) the print does not also show in the middle of the screen
+(`server_commands.rs`); before it has come, the card says "A poll by <asker>". Before,
+a JA+ poll's card read `poll <asker>`, and other votes their raw strings
+(`g_gametype Duel`, `map_restart`).
 
 ## Kill feed
 

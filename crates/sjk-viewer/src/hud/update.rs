@@ -22,6 +22,7 @@ impl HudOverlay {
             time_ms as i32,
             console,
             Some(session.sent_commands()),
+            session.poll_print(),
         );
         let values = legacy_predicted_hud_data(player, predicted);
         self.update_values(player, values, time_ms)
@@ -40,7 +41,14 @@ impl HudOverlay {
         console: Option<&ViewerConsole>,
     ) {
         self.guides.update(player, None, console);
-        self.update_votes(game_state, player.team(), time_ms as i32, console, None);
+        self.update_votes(
+            game_state,
+            player.team(),
+            time_ms as i32,
+            console,
+            None,
+            None,
+        );
         self.speed
             .update(player.velocity(), player.armor(), console);
         self.clock.update(console);

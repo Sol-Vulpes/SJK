@@ -159,6 +159,7 @@ impl ClientSession {
             events: VecDeque::new(),
             transitions: VecDeque::new(),
             restart_received_at: None,
+            poll_print: None,
             pure_command_builder: build_pure_command,
             request_full_snapshot: false,
             disconnected: false,

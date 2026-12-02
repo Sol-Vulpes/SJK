@@ -2732,7 +2732,8 @@ like this one.",
 
     /// The SJK UI's in-game menu over duel6 as a match would show it, on a
     /// made-up match (there is no server): the main page over an FFA without a vote
-    /// and with one, the keyboard in the row of icons, the card's side buttons in a
+    /// and with one, with a long coloured poll (and again over the sky, for the scrims
+    /// over a bright backdrop), the keyboard in the row of icons, the card's side buttons in a
     /// CTF, Staff tools shown, a spectator in an FFA, a Siege, Team (the J key's) in a
     /// CTF, the call-vote maps (the installed ones), Leave with Quit chosen, a 4:3
     /// window, and Settings opened from the menu.
@@ -2823,6 +2824,14 @@ like this one.",
                             Focus::List,
                         ),
                         (
+                            "duel6-ingame-poll",
+                            Page::Main,
+                            0,
+                            Card::for_poll_shot(),
+                            ffa_vote,
+                            Focus::List,
+                        ),
+                        (
                             "duel6-ingame-row",
                             Page::Main,
                             0,
@@ -2909,6 +2918,15 @@ like this one.",
                 if size[0] != 1920 {
                     continue;
                 }
+                // The scrims over a bright backdrop: the view up at the sky, the poll on.
+                aim(&mut gpu, shot.from, yaw, pitch + 35.0);
+                gpu.in_game_menu
+                    .sjk_for_shot(Card::for_poll_shot(), ffa_vote);
+                gpu.game_menu_page = Page::Main;
+                gpu.game_menu_row = 0;
+                gpu.in_game_menu.focus = Focus::List;
+                println!("{}", shoot(&mut gpu, 16, "duel6-ingame-bright").display());
+                aim(&mut gpu, shot.from, yaw, pitch);
                 // Settings, opened from the menu: its way back is the game menu.
                 gpu.game_menu = false;
                 if let (Some(menu), Some(console)) =
