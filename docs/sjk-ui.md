@@ -323,6 +323,23 @@ tower, between its stone benches, where the player's model stands
 the tower behind; and the saber shot (`YAVIN_TRAINING_SABER`), a step closer,
 the thrown saber floating between the camera and the model.
 
+### Scrims
+
+The main page and the Esc menu darken a live backdrop only behind what they show
+(`kit::Scrims`, since 02/12/2026; before, wide fades from the edges and a pool of
+rounded layers under the docked chat): one soft shade per block of content (the dial
+or ring with its entries and the row of tools, the right column with the match card,
+the vote's card and the docked chat, the servers' column with the chat and the
+version, the profile card, the keys' line), the space colour at 0.8 over the block
+and 30 pixels round it, falling off over 150 more along a smoothstep, so it has no
+edge and no bands. The shade is one picture, `EmblemLayer::Shade`, cut in nine (its
+quarters at the corners, its middle lines along the sides). A block that comes or goes
+fades and one that changes size eases (about 0.2 s); the rest of the match stays
+clear. Blocks that stand one above the other go as one block, so their shades never
+overlap. The page lays its content out first, then moves the shades under it
+(`DrawList::sink`). Text widths are estimated from their letters (`kit::DISPLAY_LETTER`,
+`kit::BODY_LETTER`).
+
 ## Main page
 
 [home.rs](../crates/sjk-viewer/src/menu/sjk/home.rs), drawn over the live map,
@@ -338,7 +355,9 @@ one (4:3, 5:4) scales the frame down to its width.
   tinted holo; a gold arc (24 degrees) on it points at the chosen entry, a dotted
   gold beam reaching towards it, and turns to the servers while they have the
   keyboard. The emblem's neon ring points where the arc does
-  (`emblem::draw_pointing`, the nearest of its four glints).
+  (`emblem::draw_pointing`, the nearest of its four glints). Ring, emblem, arc and
+  beam are one drawing, `emblem::dial`, which the Esc menu's dial shares (scaled to
+  its ring), so the two read as the same object.
 - **Arc:** the page's entries on an arc of radius 440 round the ring's right
   side, 16 degrees apart (12.5 for six, so the ends keep clear of the ring); the
   chosen one gold and larger, with a line saying what it opens. The pages:
@@ -1818,28 +1837,33 @@ name, the header's right side).
 the match card's controls, [sjk_focus.rs](../crates/sjk-viewer/src/ingame_menu/sjk_focus.rs)
 holds what the row and the card offer and how the keys move between them, and
 [sjk_actions.rs](../crates/sjk-viewer/src/ingame_menu/sjk_actions.rs) what they do.
-Escape in a match opens it; the match keeps drawing, under a dark fade from the left
-edge (deep there, clear by the middle), on the main page's 16:9 frame. Sol asked for
+Escape in a match opens it; the match keeps drawing on the main page's 16:9 frame,
+darkened only behind what the menu shows (the [scrims](#scrims)). Sol asked for
 fewer buttons on 09/10/2026: the list has six entries, Team and Vote moved onto the
 match card, and Camera control and SJK's pages into a row of small icons (the SJK page
 is gone); the same day Achievements became a tab of Profile, leaving six. On
 10/10/2026 the Collection (medals, achievements, kybers, toys, nameplates) got an
 entry of its own under Profile, making seven. On 02/12/2026 it took Sol's layout A,
 the dial: the 3D emblem large inside the UI's ring, the entries round it, the tools a
-named row under it, Call a vote a button and a vote on a card of its own.
+named row under it, Call a vote a button and a vote on a card of its own. The same
+evening (Sol: the dots by the words and the backdrops looked unlike the main page's)
+its dial became the main page's own drawing, its fades the shared scrims, and polls
+showed whole.
 
-- **Dial:** centred at (326, 509): the UI's ring (`EmblemLayer::Ring`, 595 across,
-  tinted holo) with SJK's emblem 422 across inside it. The page's entries start on a
+- **Dial:** centred at (326, 509), drawn by `emblem::dial` as the main page's ring
+  is, scaled to it: the UI's ring (`EmblemLayer::Ring`, 528 across, tinted holo) with
+  SJK's emblem 423 across inside it, the gold arc on the ring and, while the list has
+  the keyboard, the fine dotted beam from it out towards the chosen entry. The page's entries start on a
   circle of radius 349 round it: up to seven 13.8 degrees apart (so the main page's
   span Resume at the top to Leave at the bottom), more a straight pitch apart (68 for
   up to ten, 50 for eleven or twelve, 36 for more, smaller type), the chosen one gold
   and larger with a line under it saying what it opens (while the list has the
   keyboard; white and without its line while the row or the card has it); a page's
   name stands small over its first entry (not on Leave). Choosing an entry turns
-  three things together: the gold mark on the dial's edge eases to it (about 0.3 s),
+  three things together: the gold arc on the ring eases to it (about 0.3 s),
   the dial's ticks turn by -0.7 of its angle (and drift slowly, 0.02 radians a
   second), and the emblem's neon ring eases to point at it (`emblem::draw_pointing`).
-  A short page has a notch on the dial's edge for each entry. Leaving entries are
+  Leaving entries are
   ember when chosen; Back and Stay are quiet, as is the main page's Leave. On the
   Players page the table takes the dial's place and the emblem shows small (150
   across) at (196, 540) in its own ring, its neon turning freely.
@@ -1849,7 +1873,7 @@ named row under it, Call a vote a button and a vote on a card of its own.
     the tab shown last, Medals the first time), Players, Settings, Servers, Leave.
   - Players: a small scoreboard in place of the dial ([identity.md](identity.md#player-reports)):
     the title and how many are on the server (or why the player cannot report, in
-    ember), then a table from x 340 to 1330 under a darker fade: a team's colour
+    ember), then a table from x 340 to 1330 (one scrim with the player's card): a team's colour
     mark, the name in its colours, score, ping ("bot" for a bot) and what the SJK
     hub knows ("Verified" in gold, "SJK" in holo, "You"), 37 apart, sixteen a page
     with More players... and Back; the chosen row has a gold band and edge. The
@@ -1900,8 +1924,8 @@ named row under it, Call a vote a button and a vote on a card of its own.
   `cl_sjkChat` is on: in the match card's column under its buttons (x 1360, the
   card's 464 wide, from y 770, its Open chat line near the frame's foot, right of the
   keys; Sol's layout of 11/10/2026, which raised the card and left the middle of the
-  screen to the match), over a soft dark pool of rounded layers so it reads over the
-  match. Its messages, field, Open chat and sender cards behave as on the main page; a
+  screen to the match), in the column's scrim with the card (its field a fine line,
+  gold while lit, as on the main page). Its messages, field, Open chat and sender cards behave as on the main page; a
   sender's card shows left of the dock, level with the name and above the keys, where
   the match is clear (shapes never cover text, so beside the name it would lie over the
   dock's lines). Without the identity it says "Turn the SJK identity on to chat", as
@@ -1914,7 +1938,7 @@ named row under it, Call a vote a button and a vote on a card of its own.
   and player card take the screen). Hovering lights it, a click opens the Profile
   screen on its SJK Profile tab. The Players page's player card shows the chosen
   player's picture (or their initial) before their name when the hub knows them.
-- **Match card:** on the right (x 1360, 464 wide, from y 218) over its own fade: the
+- **Match card:** on the right (x 1360, 464 wide, from y 218) in the column's scrim: the
   server's name with its colours and its address, a rule, the map without
   `mp/`, its mode and limits in words ("FFA, 30 frags, 20 minutes"), then the
   numbers: the player's score and place ("3rd", "of 14"; "Tied" when tied) or,
@@ -1923,12 +1947,18 @@ named row under it, Call a vote a button and a vote on a card of its own.
   a rule how many play, watch and fit. It reads the live session each frame and
   the server's info once a second; without a server (a map explored alone) it
   hides, with its controls. On the main page it carries the controls:
-  - **The vote on**, in a card of its own over the match card (a dark rounded panel
-    with a gold edge, its bottom at y 208), from what the client has
-    (`sjk_client::VoteState`): "VOTE" (or "TEAM VOTE", the player's team's) and the
-    seconds it has left (rounded down, as the HUD counts them) in gold, the count
-    ("4 yes, 1 no") at the right, what is voted (Rajdhani 26, two lines at most), a
-    bar of the yes share of the votes cast, then Yes and No as gold kit buttons
+  - **The vote on**, in a card of its own over the match card (a gold edge over the
+    column's scrim, its bottom at y 208), from what the client has
+    (`sjk_client::VoteState`, read by `sjk_client::VoteAsk`): "VOTE", "TEAM VOTE" (the
+    player's team's) or "POLL" and the seconds it has left (rounded down, as the HUD
+    counts them) in gold, the count ("4 yes, 1 no") at the right, "Asked by" and the
+    asker in their colours for a JA+ poll, then the question or what is voted in
+    words ("Map: mp/ffa3", "Restart the map", "Kick: Rain") whole, in its colours,
+    wrapped by its letters (the colour carried to the next line), at Rajdhani 26, or
+    22 or 19 when that leaves it too tall (`sjk_dock::vote_place`). Two lines fit
+    over the card from y 20; a longer question slides the match card and its controls
+    down under it, as far as the docked chat (or the keys) leaves room (78 with the
+    chat). Then a bar of the yes share of the votes cast, Yes and No as gold kit buttons
     (120 by 40) and the keys that vote from the menu, F1 yes and F2 no. Voting (a
     button, or F1 and F2 on the main page while a vote is on) sends `vote` or, for
     the team's vote, `teamvote`, and returns to the match, as retail's pop-up does.
@@ -1940,8 +1970,10 @@ named row under it, Call a vote a button and a vote on a card of its own.
     vote is on (it opens the call-vote page). The side the player is on is dimmed and
     passed over. A side sends `team red`, `team blue`, `team free` or `team s` and
     returns to the match, as the Team page does.
-- **Keys:** bottom centre, what has the keyboard: the list's (Up Down choose, 1-7
-  open, Tab icons and match, or icons, match, chat with the chat docked, Enter open,
+- **Keys:** bottom centre, ending by x 1270 at the latest so they keep clear of the
+  docked chat (they reached x 1340, the chat's field 1346): what has the keyboard: the
+  list's (Up Down choose, 1-7 open, Tab icons and match, or next area with the chat
+  docked, Enter open,
   Esc resume), the row's (Left Right choose, Tab match, Enter open, Esc list), the card's
   (Arrows choose, Tab list or chat, Enter vote, join, spectate or open, Esc list), the
   chat's (Enter type, Tab list, Esc list; while typing Enter send, Esc stop typing,

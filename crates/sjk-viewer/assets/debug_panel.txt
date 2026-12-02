@@ -417,6 +417,18 @@ test: debug_holocron rare: the banner is frosted glass; Tab: the scoreboard colu
 test: r_drawTimings 1: the ui-backdrop line stays small (about 0.1 ms or less).
 note: On DirectX 12 the glass is a plain warm tint (no blur): the swapchain cannot be read.
 
+[esc-polish]
+area: Menus & settings
+title: Esc menu: the main page's dial, soft scrims fitted to what shows, polls shown whole
+change: The Esc dial is drawn as the main page's: gold arc and dotted beam, no notches.
+change: Soft shades fitted to the dial, card, vote, chat and keys, easing; the rest stays clear.
+change: Polls (JA+ ampoll too): titled Poll, whole coloured question, wrapped, HUD and Esc.
+note: The docked chat's field is a fine line; the keys end before the chat. Votes read in words.
+test: Esc in a match, then main menu: both dials read the same; the beam reaches the entry.
+test: Esc over a bright sky: menu text readable, no hard edges or bands round the shades.
+test: JA+ server: ampoll a long question with colours: Esc card and HUD show it all, F1/F2.
+test: Call a map vote: the cards say "Map: mp/ffa3", not the raw vote string; F1 votes.
+
 [esc-dial]
 area: Menus & settings
 title: Esc menu on the dial: the big 3D emblem in the ring, entries round it, a vote card
