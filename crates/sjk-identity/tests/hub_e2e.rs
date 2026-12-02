@@ -1245,7 +1245,10 @@ fn a_line_is_translated_into_the_language_asked() {
         let translation = hub.translate(&me, line, to).unwrap();
         println!("{to}: {} (from {})", translation.text, translation.from);
         assert_eq!(translation.from, "fr", "{to}");
-        assert!(!translation.text.is_empty() && translation.text != line, "{to}");
+        assert!(
+            !translation.text.is_empty() && translation.text != line,
+            "{to}"
+        );
         texts.push(translation.text);
     }
     texts.dedup();
