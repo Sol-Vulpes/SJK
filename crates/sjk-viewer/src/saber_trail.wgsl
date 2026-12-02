@@ -28,6 +28,8 @@ var wake_sampler: sampler;
 // A vertex style's bit for a trail that bends what is behind it (`saber_trail::WAKE`), and
 // the style itself in the low byte (`saber_trail::STYLE`).
 const WAKE: u32 = 0x100u;
+// With WAKE, a wake that is a blaze (`saber_trail::BLAZE`, Sol's Sun blade's Heat wake).
+const BLAZE: u32 = 0x200u;
 const STYLE: u32 = 0xffu;
 
 struct VertexOutput {
@@ -1001,6 +1003,9 @@ fn fragment_wake(input: VertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(wake_scene));
     let fresh = 1.0 - clamp(input.uv.x, 0.0, 1.0);
     let along = clamp(input.uv.y, 0.0, 1.0);
+    if (input.style & BLAZE) != 0u {
+        return blaze_wake(input, size, fresh, along);
+    }
     // Gone at both edges along the blade and toward the slice's end.
     let fade = sin(along * 3.14159) * smoothstep(0.0, 0.45, fresh);
     let age = input.color.a;
@@ -1017,4 +1022,47 @@ fn fragment_wake(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     let uv = (input.clip_position.xy + pixels) / size;
     return vec4(textureSampleLevel(wake_scene, wake_sampler, uv, 0.0).rgb, 1.0);
+}
+
+// A blazing wake (Sol's Sun blade's Heat wake, 02/12/2026; Sol: "a heat effect much bigger, like
+// we could literally see the trail of it"): the air the swing heated bends three times as far as
+// a wake (up to `effect_bounds::BLAZE_REACH` of the screen) in rolling waves that rise as it
+// cools, over the slice's whole life; its densest folds catch the heat's light, a faint gold
+// shimmer and thin bright ripple lines, so it shows in front of a plain wall too.
+fn blaze_wake(input: VertexOutput, size: vec2<f32>, fresh: f32, along: f32) -> vec4<f32> {
+    let age = input.color.a;
+    let fade = pow(sin(along * 3.14159), 0.6) * smoothstep(0.0, 0.35, fresh);
+    // rolling: two octaves laid in the world alone, so slices of different ages crossing on
+    // the screen bend alike and only their strength differs (an age in the noise tore them)
+    let p = input.world * 0.055;
+    let n1 = vec2(trail_noise(p), trail_noise(p + vec3(19.1, 7.3, 3.7))) - 0.5;
+    let p2 = p * 2.4 + vec3(4.2, 9.1, 1.7);
+    let n2 = vec2(trail_noise(p2), trail_noise(p2 + vec3(3.3, 11.9, 6.1))) - 0.5;
+    let n = n1 + 0.45 * n2;
+    let n3 = trail_noise(p + vec3(7.7, 2.9, 13.3)) - 0.5 + 0.45 * (trail_noise(p2 + vec3(9.4, 5.6, 2.2)) - 0.5);
+    // up to 8 units of bend in the world, lifted a little more as heat rises, projected to the
+    // screen: smooth across the slices' triangles, where their screen derivatives jump
+    // heat lifts the bend as the slice ages
+    let bend_world = (vec3(n, n3) * 2.0 * 7.0 + vec3(0.0, 0.0, 1.0 + 3.0 * age)) * fade;
+    let c0 = camera.view_projection * vec4(input.world, 1.0);
+    let c1 = camera.view_projection * vec4(input.world + bend_world, 1.0);
+    var pixels = vec2(0.0);
+    if c0.w > 0.01 && c1.w > 0.01 {
+        pixels = (c1.xy / c1.w - c0.xy / c0.w) * 0.5 * size * vec2(1.0, -1.0);
+    }
+    let most = 0.06 * max(size.x, size.y);
+    let len = length(pixels);
+    if len > most {
+        pixels *= most / len;
+    }
+    let uv = (input.clip_position.xy + pixels) / size;
+    var col = textureSampleLevel(wake_scene, wake_sampler, uv, 0.0).rgb;
+    // the heat's light: a faint gold shimmer, brighter where the air bends hardest, and thin
+    // bright ripple lines along the noise's folds, fading as it cools
+    let r = trail_noise(p * 1.6 + vec3(7.0, 2.0, 5.0));
+    let ripple = 1.0 - smoothstep(0.0, 0.035, abs(fract(r * 5.0) - 0.5) - 0.0);
+    let heat = fade * smoothstep(0.0, 0.8, fresh);
+    let bend = clamp(length(n) * 2.0, 0.0, 1.0);
+    col = col * (1.0 + 0.12 * heat) + vec3(1.0, 0.6, 0.2) * heat * (0.05 + 0.1 * bend + 0.22 * ripple * bend);
+    return vec4(col, 1.0);
 }

@@ -23,6 +23,10 @@ pub(crate) const HAZE_REACH: f32 = 0.02;
 /// The same for a black hole's lens (`saber.wgsl` `fragment_lens`).
 pub(crate) const LENS_REACH: f32 = 0.06;
 
+/// The same for a blazing heat wake (`saber_trail.wgsl` `fragment_wake`, Sol's Sun blade's
+/// Heat wake, 02/12/2026), which bends the picture three times as far as the haze.
+pub(crate) const BLAZE_REACH: f32 = 0.06;
+
 /// Accumulates the screen extent of world-space effect primitives.
 pub(crate) struct Bounds {
     view_projection: Mat4,
@@ -198,6 +202,6 @@ mod tests {
         let shader = include_str!("saber.wgsl");
         assert!(shader.contains("to_pixels(shift, dx, dy, 0.02 * max(size.x, size.y))"));
         assert!(shader.contains("to_pixels(shift, dx, dy, 0.06 * max(size.x, size.y))"));
-        const { assert!(HAZE_REACH >= 0.02 && LENS_REACH >= 0.06) };
+        const { assert!(HAZE_REACH >= 0.02 && LENS_REACH >= 0.06 && BLAZE_REACH >= 0.06) };
     }
 }

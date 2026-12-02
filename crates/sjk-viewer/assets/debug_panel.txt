@@ -5064,6 +5064,19 @@ test: Swing hard: embers and more lightning; clash: a storm of bolts. Trail blac
 test: Collection > Shaders > its parts: each of the six switches off on its own.
 note: Needs the hub side (catalogue, pack file, sounds) before others see it; no sounds yet.
 
+[sun-blaze-wake]
+area: Rendering & effects
+title: Sol's Sun blade: the Heat wake blazes, a trail of heat you can see; a lot more embers
+change: Heat wake bends 3x as far (6 % of the screen), rolls and rises as it cools, whole trail life.
+change: Faint gold shimmer and thin bright ripple lines in its folds, so it shows on plain walls.
+change: Only Sol's Sun blade (blaze flag); Creyon's Moonlit wake unchanged.
+change: Swing embers is now Embers: 3x the swing embers, shed on the move too, ~110 embers always round the blade.
+test: Sol's Sun blade, Heat wake on: swing big in front of a plain wall; the heat trail shows.
+test: Swing in front of busy scenery: strong rolling bend, no stale strips at its edges.
+test: Moon blade's Moonlit wake looks as before.
+test: Embers on: embers fly round the blade standing still; swings throw a shower; running sheds some.
+note: Client only.
+
 [sith-blades-rework]
 area: Rendering & effects
 title: Rule of Two angry and unstable, DOOM without skulls, Sol's Sun blade gets three extras

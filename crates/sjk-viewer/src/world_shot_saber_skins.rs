@@ -841,7 +841,10 @@ fn duel6_sun_sol_extras() {
         };
         let (look_yaw, look_pitch) = look(eye.to_array(), ahead(40.0, 3.0, -4.0).to_array());
         aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
-        let layers = option_bit("solar_flare") | option_bit("plasma_helix") | option_bit("worlds");
+        let layers = option_bit("solar_flare")
+            | option_bit("plasma_helix")
+            | option_bit("worlds")
+            | option_bit("swing_embers");
         let sol = ShotColor::Parts("saber_sun_sol", layers);
         let plain = ShotColor::Parts("saber_sun", layers);
         gpu.saber_skins.shot_blades = vec![(blade, sol, 2)];

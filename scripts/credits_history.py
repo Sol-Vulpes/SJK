@@ -62,6 +62,7 @@ QUIET = {
     "personal/doom-blade",
     "personal/sith-secret-blade",
     "personal/sith-blades-rework",
+    "personal/sun-blaze-wake",
     "personal/secret-tier",
 }
 

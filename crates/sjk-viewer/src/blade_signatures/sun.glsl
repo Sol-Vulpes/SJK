@@ -21,8 +21,8 @@
 // @trail plasma
 // @extras {"card":"sjk_alpha_000","card_name":"SJK Alpha 000 (Sol)","finish":"solar"}
 // @extra {"id":"flare_trail","name":"Flare trail","trail":"flare"}
-// @extra {"id":"swing_embers","name":"Swing embers","sheds":{"kind":"ember","per_unit":0.1,"life":0.9,"size":0.8,"fall":0.0,"rise":36.0,"drift":10.0,"fling":0.16}}
-// @extra {"id":"heat_wake","name":"Heat wake","wake":true}
+// @extra {"id":"swing_embers","name":"Embers","layer":4,"sheds":{"kind":"ember","per_unit":0.3,"life":1.6,"size":0.9,"fall":0.0,"rise":40.0,"drift":16.0,"fling":0.25,"moving":0.06}}
+// @extra {"id":"heat_wake","name":"Heat wake","blaze":true}
 // @extra {"id":"solar_flare","name":"Solar flare","layer":1}
 // @extra {"id":"plasma_helix","name":"Plasma helix","layer":2}
 // @extra {"id":"worlds","name":"Orbiting worlds","layer":3}
@@ -35,6 +35,10 @@
 //   it snaps; the whole blade flares white gold with it.
 // - Plasma helix (layer 2): two twisted ropes of plasma wound round the blade, light racing up
 //   them, white gold where they are hottest and cooling to orange at their edges.
+// - Embers (the Swing embers extra, layer 4, 02/12/2026, Sol: "a lot of embers flying around"):
+//   its swings shed three times the embers they did, longer lived and flung further, it sheds
+//   them as its wearer moves too, and embers fly round the blade all the time: born at its edge
+//   and thrown out rising and cooling, and a cloud of small sparks drifting up round it.
 // - Orbiting worlds (layer 3): three small worlds wheeling round the star on tilted orbits, a red
 //   rock, a blue-green world and a banded gold giant, each lit on the side facing the blade and
 //   dark on the other.
@@ -192,6 +196,15 @@ vec3 sig_vol(vec3 ro, vec3 rd, float px){
   // Sol's Sun blade's layers (off on the Sun blade itself)
   if (uFx > 0.0 && part(1.0) > 0.5){
     col += su_eruption(ro, rd, px)*uFx;
+  }
+  if (uFx > 0.0 && part(4.0) > 0.5){
+    // embers born at the blade's edge, thrown out and rising, white gold cooling to orange,
+    // more on a swing; and small sparks drifting up round it
+    float em = (0.9 + 0.5*sw)*uFx;
+    col += rxBorn(ro, rd, px, 24.0, y0, y1, 0.55 + 0.4*sw, 4.5, 9.0, 0.17, 3.0, SU_WHITE*2.0, SU_ORANGE*1.8)*em;
+    col += rxBorn(ro, rd, px, 24.0, y0, y1, 0.4 + 0.3*sw, 7.0, 13.0, 0.14, 9.0, SU_GOLD*2.0, SU_RED*1.6)*em;
+    col += rxBorn(ro, rd, px, 24.0, y0, y1, 0.7 + 0.5*sw, 3.0, 6.0, 0.12, 17.0, SU_WHITE*1.8, SU_GOLD*1.5)*em;
+    col += fxMotes(ro, rd, px, y0, y1 + 2.0, 1.0, 6.5, 40.0, 0.1 + 0.08*sw, 23.0, mix(SU_GOLD, SU_ORANGE, 0.5)*1.6)*em;
   }
   if (uFx > 0.0 && part(2.0) > 0.5){
     float ph = uTime*0.06;

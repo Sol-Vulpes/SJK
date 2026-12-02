@@ -1258,13 +1258,15 @@ impl Runtime {
     /// has black holes, the haze's when one has heat haze, else none. At most one look per
     /// loaded skin, nothing allocated.
     pub(crate) fn bent_reach(&self) -> f32 {
-        use crate::frame_target::aa::effects::bounds::{HAZE_REACH, LENS_REACH};
+        use crate::frame_target::aa::effects::bounds::{BLAZE_REACH, HAZE_REACH, LENS_REACH};
         if !self.has_haze() {
             return 0.0;
         }
         let first = crate::saber_rgb::SKIN_MATERIAL as usize;
-        // A heat wake bends as far as the haze does.
-        let mut reach = if self.trails.has_wake() {
+        // A heat wake bends as far as the haze does, a blazing one further.
+        let mut reach = if self.trails.has_blaze() {
+            BLAZE_REACH
+        } else if self.trails.has_wake() {
             HAZE_REACH
         } else {
             0.0_f32
@@ -1278,7 +1280,7 @@ impl Runtime {
                 return LENS_REACH;
             }
             if shown.haze.is_some() {
-                reach = HAZE_REACH;
+                reach = reach.max(HAZE_REACH);
             }
         }
         reach
