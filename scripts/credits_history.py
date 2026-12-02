@@ -67,6 +67,7 @@ QUIET = {
     "personal/sun-fire",
     "personal/sun-fire-2",
     "personal/sun-fire-tip",
+    "personal/sun-fire-length",
     "personal/secret-tier",
 }
 
