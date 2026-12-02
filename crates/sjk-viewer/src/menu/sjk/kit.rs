@@ -1170,3 +1170,142 @@ pub(crate) fn rail(
         );
     }
 }
+
+/// The SJK UI's letters on average as a share of their size, to fit a scrim to text
+/// before it is drawn: Rajdhani's (the display family) and Exo 2's (the body).
+pub(crate) const DISPLAY_LETTER: f32 = 0.47;
+pub(crate) const BODY_LETTER: f32 = 0.52;
+
+/// How far a scrim's shade falls off past what it darkens, and the room it keeps
+/// round it at full strength, in frame pixels.
+const SCRIM_FEATHER: f32 = 150.0;
+const SCRIM_MARGIN: f32 = 30.0;
+/// The scrims' strength (the deep space colour's alpha) behind content.
+const SCRIM_ALPHA: f32 = 0.8;
+/// How quickly a scrim follows its content, per second (about a fifth of a second).
+const SCRIM_EASE: f32 = 12.0;
+
+/// One block's shade: its frame rectangle and how strong it is (0 to 1).
+#[derive(Clone, Copy, Debug, Default)]
+struct Shade {
+    rect: [f32; 4],
+    alpha: f32,
+}
+
+/// The darkness an SJK page keeps behind its content over a live backdrop (the main
+/// page's, the Esc menu's): one soft-edged shade fitted to each block of content and
+/// growing and shrinking with it, the rest of the screen left clear. A block that
+/// comes or goes fades, one that changes size eases. Kept from frame to frame.
+#[derive(Debug, Default)]
+pub(crate) struct Scrims {
+    shades: Vec<Shade>,
+    last: Option<f64>,
+}
+
+impl Scrims {
+    /// Darken behind `blocks` at menu time `seconds`: frame rectangles `[x, y, width,
+    /// height]` of the page's content, one slot each, `None` for a block not on show.
+    /// A slot keeps its meaning from frame to frame (the list, the card, the chat...).
+    /// Blocks that stand one above the other (a card and the chat under it) go as one,
+    /// so their shades do not overlap; where two do, the darkness only deepens softly.
+    pub(crate) fn draw(
+        &mut self,
+        canvas: &mut MenuCanvas,
+        frame: &Frame,
+        blocks: &[Option<[f32; 4]>],
+        seconds: f64,
+    ) {
+        let elapsed = self.last.map_or(f64::INFINITY, |last| seconds - last);
+        self.last = Some(seconds);
+        // A first frame, or one after the page was away, shows the scrims as they are.
+        let t = if (0.0..0.5).contains(&elapsed) {
+            1.0 - (-(elapsed as f32) * SCRIM_EASE).exp()
+        } else {
+            1.0
+        };
+        self.shades.resize(blocks.len(), Shade::default());
+        for (shade, block) in self.shades.iter_mut().zip(blocks) {
+            match block {
+                Some(rect) => {
+                    if shade.alpha <= 0.001 {
+                        shade.rect = *rect;
+                    } else {
+                        for (now, to) in shade.rect.iter_mut().zip(rect) {
+                            *now += (to - *now) * t;
+                        }
+                    }
+                    shade.alpha += (1.0 - shade.alpha) * t;
+                }
+                None => shade.alpha -= shade.alpha * t,
+            }
+        }
+        for shade in self.shades.iter().filter(|shade| shade.alpha > 0.003) {
+            let [x, y, width, height] = shade.rect;
+            let m = SCRIM_MARGIN;
+            soft_rect(
+                canvas,
+                frame.rect(x - m, y - m, width + m * 2.0, height + m * 2.0),
+                SCRIM_FEATHER * frame.s,
+                color::alpha(color::space(), SCRIM_ALPHA * shade.alpha),
+            );
+        }
+    }
+}
+
+/// `colour` over window rectangle `core`, falling off smoothly to nothing `feather`
+/// pixels past it: the round shade picture cut in nine, its quarters at the corners,
+/// its middle lines stretched along the sides, its centre over the core.
+pub(crate) fn soft_rect(canvas: &mut MenuCanvas, core: Rect, feather: f32, colour: Color) {
+    let texture = crate::menu::emblem::EmblemLayer::Shade.texture();
+    let f = feather;
+    let (x0, x1, x2, x3) = (core.x - f, core.x, core.right(), core.right() + f);
+    let (y0, y1, y2, y3) = (core.y - f, core.y, core.bottom(), core.bottom() + f);
+    let xs = [(x0, x1, 0.0, 0.5), (x1, x2, 0.5, 0.5), (x2, x3, 0.5, 1.0)];
+    let ys = [(y0, y1, 0.0, 0.5), (y1, y2, 0.5, 0.5), (y2, y3, 0.5, 1.0)];
+    for (top, bottom, v0, v1) in ys {
+        for (left, right, u0, u1) in xs {
+            if right <= left || bottom <= top {
+                continue;
+            }
+            push(
+                canvas,
+                DrawCommand::TexturedQuadUv {
+                    rect: Rect::new(left, top, right - left, bottom - top),
+                    texture,
+                    color: colour,
+                    uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
+                },
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod scrim_tests {
+    use super::*;
+
+    #[test]
+    fn scrims_ease_towards_their_blocks() {
+        let mut canvas = MenuCanvas::new();
+        canvas.begin_transparent([1920.0, 1080.0]);
+        let frame = Frame::new([1920.0, 1080.0]);
+        let mut scrims = Scrims::default();
+        let block = [100.0, 100.0, 200.0, 200.0];
+        scrims.draw(&mut canvas, &frame, &[Some(block), None], 1.0);
+        // The first frame shows them as they are.
+        assert_eq!(scrims.shades[0].alpha, 1.0);
+        assert_eq!(scrims.shades[1].alpha, 0.0);
+        scrims.draw(&mut canvas, &frame, &[None, Some(block)], 1.05);
+        let (going, coming) = (scrims.shades[0].alpha, scrims.shades[1].alpha);
+        assert!(going > 0.3 && going < 0.9, "{going}");
+        assert!(coming > 0.1 && coming < 0.7, "{coming}");
+        scrims.draw(
+            &mut canvas,
+            &frame,
+            &[Some([100.0, 100.0, 400.0, 200.0]), None],
+            1.1,
+        );
+        let width = scrims.shades[0].rect[2];
+        assert!(width > 200.0 && width < 400.0, "{width}");
+    }
+}

@@ -741,10 +741,16 @@ pub(crate) fn draw(
     let field_top = place.field_top();
     let field = frame.rect(x - FIELD_OVERHANG, field_top, width + 24.0, 34.0);
     let lit = focused || dock.is_typing() || canvas.token_hovered(tokens.field);
+    // No box of its own over the page's scrim: a fine line under the words, gold
+    // while lit.
     let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-        rect: field,
-        radius: 8.0 * s,
-        color: color::alpha(color::holo(), if lit { 0.14 } else { 0.07 }),
+        rect: frame.rect(x - FIELD_OVERHANG, field_top + 32.0, width + 24.0, 1.5),
+        radius: 0.75 * s,
+        color: if lit {
+            color::alpha(color::gold_bright(), 0.8)
+        } else {
+            color::alpha(color::holo(), 0.35)
+        },
     });
     if lit {
         let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {

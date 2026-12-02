@@ -379,6 +379,7 @@ impl GpuState {
             snapshot.server_time,
             session.team_scores(),
             self.last_connect_address.as_deref(),
+            session.poll_print(),
         );
     }
 }

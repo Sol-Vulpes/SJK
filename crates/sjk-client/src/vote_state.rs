@@ -106,6 +106,133 @@ fn config_i32(game: &GameState, index: usize) -> i32 {
     config_text(game, index).parse().unwrap_or(0)
 }
 
+/// The question of a JA+ `ampoll`. JA+ puts only `poll <asker>` in the vote's
+/// configstring; the question comes in a centre print the server sends every second
+/// while the poll runs: `^7<asker> made a ^5POLL:\n <question>\nTimeLeft : ^2<n> s`
+/// (the question is at most 149 characters, its colour codes kept, no `;`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PollPrint {
+    /// Who asked, as the server names them (colour codes kept).
+    pub asker: String,
+    /// The question, its colour codes kept.
+    pub question: String,
+    /// The vote's start (`CS_VOTE_TIME`) when the print came: the print belongs to it.
+    vote_time: i32,
+}
+
+impl PollPrint {
+    /// The poll centre print `text` while `game`'s vote runs, or `None` for another one.
+    pub fn read(text: &str, game: &GameState) -> Option<Self> {
+        let (asker, question) = poll_print_parts(text)?;
+        Some(Self {
+            asker: asker.to_owned(),
+            question: question.to_owned(),
+            vote_time: config_i32(game, CS_VOTE_TIME),
+        })
+    }
+
+    /// Whether the print is the one of `game`'s vote on now.
+    pub fn current(&self, game: &GameState) -> bool {
+        self.vote_time != 0 && self.vote_time == config_i32(game, CS_VOTE_TIME)
+    }
+}
+
+/// The asker and the question of a JA+ poll centre print ([`PollPrint`]).
+pub fn poll_print_parts(text: &str) -> Option<(&str, &str)> {
+    const MADE: &str = " made a ^5POLL:\n";
+    let at = text.find(MADE)?;
+    let asker = text[..at].strip_prefix("^7").unwrap_or(&text[..at]).trim();
+    let rest = &text[at + MADE.len()..];
+    let question = rest.rfind("\nTimeLeft").map_or(rest, |end| &rest[..end]);
+    let question = question.trim();
+    (!question.is_empty()).then_some((asker, question))
+}
+
+/// What a vote asks, read from its display string (`CS_VOTE_STRING`) for showing it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoteAsk<'a> {
+    /// A poll: a question everyone answers, running nothing when it passes. `question`
+    /// keeps its colour codes and is empty while JA+'s print has not come; `asker` is
+    /// empty when the server does not say who asked.
+    Poll { question: &'a str, asker: &'a str },
+    /// A vote to change something: what, in words, and on what (empty for nothing more).
+    Change { what: &'static str, detail: &'a str },
+    /// A vote the client does not know, as the server words it.
+    Other(&'a str),
+}
+
+impl<'a> VoteAsk<'a> {
+    /// Read `display`. A poll's display is `poll: <question>` (OpenJK mods' `callvote
+    /// poll`), `Poll: <question>` (SJK's server) or JA+'s `poll <asker>`, whose
+    /// question is `print`'s when it is that asker's.
+    pub fn read(display: &'a str, print: Option<&'a PollPrint>) -> Self {
+        let display = display.trim();
+        let (word, rest) = display
+            .split_once(|c: char| c == ' ' || c == ':')
+            .map_or((display, ""), |(word, rest)| (word, rest));
+        let rest = rest.trim_start_matches([':', ' ']).trim();
+        if word.eq_ignore_ascii_case("poll") {
+            if display.as_bytes().get(4) == Some(&b':') {
+                return Self::Poll {
+                    question: rest,
+                    asker: "",
+                };
+            }
+            let question = print
+                .filter(|print| print.asker == rest)
+                .map_or("", |print| print.question.as_str());
+            return Self::Poll {
+                question,
+                asker: rest,
+            };
+        }
+        let what = match word {
+            "map_restart" => "Restart the map",
+            "nextmap" => "Next map",
+            "vstr" if rest == "nextmap" => {
+                return Self::Change {
+                    what: "Next map",
+                    detail: "",
+                };
+            }
+            "map" => "Map",
+            "g_gametype" => "Game type",
+            "g_doWarmup" => "Warmup",
+            "kick" | "clientkick" => "Kick",
+            "timelimit" => "Time limit",
+            "fraglimit" => "Frag limit",
+            "capturelimit" => "Capture limit",
+            "leader" => "Team leader",
+            _ => return Self::Other(display),
+        };
+        let detail = match (word, rest) {
+            ("g_doWarmup", "1") => "on",
+            ("g_doWarmup", "0") => "off",
+            _ => rest,
+        };
+        Self::Change { what, detail }
+    }
+
+    /// Whether it is a poll.
+    pub const fn is_poll(self) -> bool {
+        matches!(self, Self::Poll { .. })
+    }
+}
+
+impl fmt::Display for VoteAsk<'_> {
+    /// The words a vote card shows: the question, the change ("Map: mp/ffa3") or
+    /// the server's words.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Poll { question, .. } if !question.is_empty() => formatter.write_str(question),
+            Self::Poll { asker, .. } => write!(formatter, "A poll by {asker}^7"),
+            Self::Change { what, detail: "" } => formatter.write_str(what),
+            Self::Change { what, detail } => write!(formatter, "{what}: {detail}"),
+            Self::Other(words) => formatter.write_str(words),
+        }
+    }
+}
+
 /// A validated BaseJKA `callvote` choice.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LegacyCallVote<'a> {
@@ -183,4 +310,89 @@ fn write_argument(output: &mut String, name: &str, value: &str) -> Result<(), Le
     }
     let _ = write!(output, "callvote {name} {value}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PRINT: &str = "^7^1Sol^7Fox made a ^5POLL:\n Do we play ^3CTF^7 next, or ^2duels^7 on ffa3?\nTimeLeft : ^228 s";
+
+    fn voting(time: &str, display: &str) -> GameState {
+        let mut game = GameState::empty_local(0);
+        game.replace_config_string(CS_VOTE_TIME, time.as_bytes().to_vec())
+            .expect("vote time");
+        game.replace_config_string(CS_VOTE_STRING, display.as_bytes().to_vec())
+            .expect("vote string");
+        game
+    }
+
+    #[test]
+    fn a_ja_plus_poll_takes_its_question_from_the_centre_print() {
+        assert_eq!(
+            poll_print_parts(PRINT),
+            Some((
+                "^1Sol^7Fox",
+                "Do we play ^3CTF^7 next, or ^2duels^7 on ffa3?"
+            ))
+        );
+        let game = voting("41000", "poll ^1Sol^7Fox");
+        let print = PollPrint::read(PRINT, &game).expect("poll print");
+        assert!(print.current(&game));
+        let vote = legacy_global_vote(&game, 45_000);
+        assert_eq!(
+            VoteAsk::read(vote.text, Some(&print)),
+            VoteAsk::Poll {
+                question: "Do we play ^3CTF^7 next, or ^2duels^7 on ffa3?",
+                asker: "^1Sol^7Fox",
+            }
+        );
+        // A later vote does not show the old question.
+        let later = voting("90000", "poll ^1Sol^7Fox");
+        assert!(!print.current(&later));
+        // Another asker's poll does not take it either.
+        let other = VoteAsk::read("poll Rain", Some(&print));
+        assert_eq!(
+            other,
+            VoteAsk::Poll {
+                question: "",
+                asker: "Rain"
+            }
+        );
+        assert_eq!(other.to_string(), "A poll by Rain^7");
+    }
+
+    #[test]
+    fn other_centre_prints_are_not_polls() {
+        assert_eq!(poll_print_parts("^7Fight!"), None);
+        assert_eq!(
+            poll_print_parts("Sol made a ^5POLL:\n \nTimeLeft : ^228 s"),
+            None
+        );
+        assert_eq!(PollPrint::read("Welcome", &GameState::empty_local(0)), None);
+    }
+
+    #[test]
+    fn polls_with_the_question_in_the_display_keep_it_whole() {
+        let long = "^5Poll^7 for everyone: should the ^1red^7 team keep the base or swap sides with ^4blue^7 at half time?";
+        for display in [format!("poll: {long}"), format!("Poll: {long}")] {
+            let ask = VoteAsk::read(&display, None);
+            assert!(ask.is_poll());
+            assert_eq!(ask.to_string(), long);
+        }
+    }
+
+    #[test]
+    fn ordinary_votes_read_in_words() {
+        let words = |display| VoteAsk::read(display, None).to_string();
+        assert_eq!(words("map_restart"), "Restart the map");
+        assert_eq!(words("vstr nextmap"), "Next map");
+        assert_eq!(words("map mp/ffa3"), "Map: mp/ffa3");
+        assert_eq!(words("g_gametype Duel"), "Game type: Duel");
+        assert_eq!(words("g_doWarmup 1"), "Warmup: on");
+        assert_eq!(words("kick ^1Rain"), "Kick: ^1Rain");
+        assert_eq!(words("timelimit 20"), "Time limit: 20");
+        assert_eq!(words("amvstr ffa"), "amvstr ffa");
+        assert!(!VoteAsk::read("map mp/ffa3", None).is_poll());
+    }
 }

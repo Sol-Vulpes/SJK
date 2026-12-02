@@ -27,7 +27,7 @@ use crate::game_font::GameFonts;
 use crate::menu::emblem::{self, EmblemLayer};
 use crate::menu::sjk::chat_dock::{self, ChatDock, Dock};
 use crate::menu::sjk::{
-    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_width, kit, text,
+    Frame, TextTarget, color, fade_across, key_hint, key_hint_width, kit, text,
 };
 use crate::menu_widgets::{MenuCanvas, TextFamily};
 use crate::text::{TextVertex, UiFont};
@@ -340,11 +340,11 @@ fn tone(page: Page, row: usize, label: &str) -> Tone {
 }
 
 /// The dial (Sol's layout A, 02/12/2026): its centre, the UI ring's radius (its
-/// picture, `EmblemLayer::Ring`), SJK's emblem inside it, and the radius the
-/// entries start on round it.
+/// picture, `EmblemLayer::Ring`; the emblem inside it at the main page's proportions,
+/// `emblem::dial`), and the radius the entries start on round it, far enough out for
+/// the dotted beam to read, as on the main page.
 const DIAL: [f32; 2] = [326.0, 509.0];
-const DIAL_RADIUS: f32 = 297.5;
-const DIAL_EMBLEM: f32 = 422.0;
+const DIAL_RADIUS: f32 = 264.0;
 const TEXT_RADIUS: f32 = 349.0;
 /// Degrees between the entries of a short page (up to [`DIAL_ROWS`]), placed by angle
 /// round the dial; longer pages keep a straight pitch ([`metrics`]).
@@ -367,8 +367,10 @@ const CARD_WIDTH: f32 = 464.0;
 const CARD_TOP: f32 = 218.0;
 /// A line of medals on the Players page's card.
 const MEDAL_PITCH: f32 = 44.0;
-/// The keys' line.
+/// The keys' line, and where it ends at the latest: clear of the docked chat's field
+/// (x 1346), with room between their scrims.
 const KEYS_Y: f32 = 1004.0;
+const KEYS_RIGHT: f32 = 1270.0;
 /// Pointer token of the player's profile card, bottom left (`profile_card`).
 pub(crate) const CARD_TOKEN: u16 = 900;
 /// Pointer token of Trade on the Players page's player card (`crate::player_trades`).
@@ -475,6 +477,8 @@ fn entry_point(index: usize, count: usize) -> [f32; 2] {
 pub(crate) struct Motion {
     /// Where the mark is (radians), `None` before the first frame.
     angle: Option<f32>,
+    /// The page's scrims, easing with what they darken ([`kit::Scrims`]).
+    scrims: kit::Scrims,
     /// Menu time of the last frame.
     last: f64,
 }
@@ -558,23 +562,40 @@ pub(super) fn build(
         _ => None,
     };
     canvas.begin_transparent(viewport);
-    scrims(
-        canvas,
-        viewport,
-        &frame,
-        card.known || player.is_some(),
-        table,
-        extras.chat.is_some(),
-    );
+    // The scrims go under what they darken, fitted to it once it is laid out.
+    let scrims_at = canvas.draw_list_mut().len();
+    let mut blocks = Blocks::default();
     let seconds = crate::menu::art::motion::seconds();
     if table {
         // The emblem stays; the table takes the dial's place.
-        anchor(canvas, &frame, view, 0, motion, seconds);
+        anchor(canvas, &frame, view, 0, motion, seconds, false);
         players_table(canvas, &frame, view, rows, roster);
+        // With the player's card, one block across.
+        let bottom = (TABLE_TOP + rows.labels.len() as f32 * TABLE_PITCH)
+            .max(SMALL_EMBLEM[1] + SMALL_EMBLEM_RING);
+        let right = if player.is_some() {
+            CARD_X + CARD_WIDTH
+        } else {
+            TABLE_X + TABLE_WIDTH
+        };
+        let left = SMALL_EMBLEM[0] - SMALL_EMBLEM_RING;
+        blocks.list = Some([left, TABLE_TITLE_Y, right - left, bottom - TABLE_TITLE_Y]);
     } else {
-        anchor(canvas, &frame, view, rows.labels.len(), motion, seconds);
+        anchor(
+            canvas,
+            &frame,
+            view,
+            rows.labels.len(),
+            motion,
+            seconds,
+            extras.focus == Focus::List,
+        );
         entries(canvas, &frame, view, rows, extras.focus == Focus::List);
+        blocks.list = Some(list_block(view, rows, extras));
     }
+    let main = view.page == Page::Main;
+    let vote = (main && card.known && player.is_none() && extras.controls.takes(Control::VoteYes))
+        .then(|| dock::vote_place(card, extras.chat.is_some()));
     match player {
         Some(player) => {
             let blocked = roster.blocked_for(player);
@@ -594,6 +615,9 @@ pub(super) fn build(
                 status,
                 blocked.is_none(),
             );
+            if !table {
+                blocks.column = Some([CARD_X, CARD_TOP, CARD_WIDTH, under + 48.0 - CARD_TOP]);
+            }
             // Trade, for another SJK player: gold when it can go, else why not.
             if !player.you && !player.bot && player.hub.is_some() {
                 trade_button(
@@ -606,15 +630,19 @@ pub(super) fn build(
             }
         }
         None if card.known => {
-            let main = view.page == Page::Main;
-            draw_card(canvas, &frame, card, main);
+            let shift = vote.as_ref().map_or(0.0, |vote| vote.shift);
+            draw_card(canvas, &frame.shifted(0.0, shift), card, main);
             if main {
-                dock::card_controls(canvas, &frame, card, view, extras);
+                dock::card_controls(canvas, &frame, card, view, extras, vote.as_ref());
             }
+            let top = vote.as_ref().map_or(CARD_TOP, |vote| vote.top);
+            // The side's buttons on the main page, else the players' line.
+            let bottom = shift + if main { 680.0 } else { 610.0 };
+            blocks.column = Some([CARD_X - 16.0, top, CARD_WIDTH + 32.0, bottom - top]);
         }
         None => {}
     }
-    if view.page == Page::Main {
+    if main {
         dock::icon_row(canvas, &frame, extras);
         if let Some(chat) = extras.chat.as_mut() {
             chat_dock::draw(
@@ -628,7 +656,24 @@ pub(super) fn build(
             );
         }
     }
+    if let Some(chat) = extras.chat.as_ref().filter(|_| main) {
+        // The chat goes under the card in the same block, else on its own; its lines
+        // when it has some, else its name and field.
+        let place = CHAT_PLACE;
+        let top = if chat.view.lines.is_empty() {
+            place.field_top() - 44.0
+        } else {
+            place.top
+        };
+        let left = place.x - 16.0;
+        let width = place.width + 32.0;
+        blocks.column = Some(match blocks.column {
+            Some([x, y, w, _]) => [x.min(left), y, w.max(width), place.bottom() - y],
+            None => [left, top, width, place.bottom() - top],
+        });
+    }
     if profile_card_room(view.page, if table { 0 } else { rows.labels.len() }) {
+        blocks.profile = Some(crate::profile_card::AREA);
         let lit = canvas.token_hovered(CARD_TOKEN);
         crate::profile_card::with(|summary| {
             crate::profile_card::draw(
@@ -645,7 +690,16 @@ pub(super) fn build(
         });
     }
     let chat = extras.chat.as_ref().map(|chat| chat.dock.is_typing());
-    keys(canvas, &frame, view.page, extras.focus, chat);
+    let [left, right] = keys(canvas, &frame, view.page, extras.focus, chat);
+    blocks.keys = Some([left, KEYS_Y, right - left, 24.0]);
+    let content_end = canvas.draw_list_mut().len();
+    motion.scrims.draw(
+        canvas,
+        &frame,
+        &[blocks.list, blocks.column, blocks.profile, blocks.keys],
+        seconds,
+    );
+    canvas.draw_list_mut().sink(content_end, scrims_at);
     // The chat's sender card goes over everything, its targets last.
     if let Some(chat) = extras.chat.as_mut() {
         chat_dock::sender_card(
@@ -676,68 +730,61 @@ fn profile_card_room(page: Page, count: usize) -> bool {
     last + m.pitch * 0.5 + under <= crate::profile_card::AREA[1] - 8.0
 }
 
-/// The fades that keep the menu readable over any part of the match: deep at
-/// the left edge and clear by the middle, behind the card on the right, a soft pool
-/// under the docked chat (`chat`), and along the bottom behind the keys.
-fn scrims(
-    canvas: &mut MenuCanvas,
-    viewport: [f32; 2],
-    frame: &Frame,
-    card: bool,
-    table: bool,
-    chat: bool,
-) {
-    let [width, height] = viewport;
-    let space = |alpha| color::alpha(color::space(), alpha);
-    let x = |frame_x: f32| frame.point(frame_x, 0.0)[0];
-    let mut stops = |points: &[(f32, f32)]| {
-        for pair in points.windows(2) {
-            let ((left, from), (right, to)) = (pair[0], pair[1]);
-            if right > left {
-                fade_across(
-                    canvas,
-                    Rect::new(left, 0.0, right - left, height),
-                    space(from),
-                    space(to),
-                );
-            }
-        }
-    };
-    if table {
-        // The Players table reaches the card: dark all the way across.
-        stops(&[(0.0, 0.9), (x(1300.0), 0.74), (width, 0.8)]);
-    } else {
-        stops(&[(0.0, 0.9), (x(560.0), 0.78), (x(980.0), 0.0)]);
-    }
-    if card && !table {
-        // Dark enough from the card's left edge (x 1360) for its small lines.
-        stops(&[(x(1060.0), 0.0), (x(1340.0), 0.62), (width, 0.8)]);
-    }
-    if chat {
-        // Rounded layers, each a little inside the last, so the pool has no edge.
-        let place = CHAT_PLACE;
-        let [x, y] = [place.x - 80.0, place.top - 56.0];
-        let [w, h] = [place.width + 160.0, place.bottom() - place.top + 100.0];
-        for layer in 0..5 {
-            let inset = layer as f32 * 16.0;
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(x + inset, y + inset, w - inset * 2.0, h - inset * 2.0),
-                radius: (90.0 - inset) * frame.s,
-                color: space(0.14),
-            });
-        }
-    }
-    fade(
-        canvas,
-        Rect::new(0.0, height * 0.8, width, height * 0.2),
-        space(0.0),
-        space(0.72),
-    );
+/// The blocks of a page the scrims darken behind ([`kit::Scrims`]), in frame pixels:
+/// the dial with its list (or the Players table), the right column (the match card or
+/// a player's, the vote's card over it and the docked chat under it), the profile card
+/// and the keys' line.
+#[derive(Default)]
+struct Blocks {
+    list: Option<[f32; 4]>,
+    column: Option<[f32; 4]>,
+    profile: Option<[f32; 4]>,
+    keys: Option<[f32; 4]>,
 }
 
-/// The dial and SJK's emblem inside it: the UI ring, its ticks turning against the
-/// chosen entry and drifting, a notch for each entry and the gold mark easing to the
-/// chosen one, which the emblem's neon points at too. With no entries (the Players
+/// The dial and its entries as a block: the ring, the page's name, each entry's label
+/// as wide as its letters, the chosen one's line under it, and on the main page the row
+/// of tools. Kept short of the right column, so its shade and the column's stay apart.
+fn list_block(view: &View<'_>, rows: &Rows<'_>, extras: &Extras<'_>) -> [f32; 4] {
+    let count = rows.labels.len();
+    let k = crate::text::style::current().scale.max(0.5);
+    let mut left = DIAL[0] - DIAL_RADIUS;
+    let mut top = DIAL[1] - DIAL_RADIUS;
+    let mut right = DIAL[0] + DIAL_RADIUS;
+    let mut bottom = DIAL[1] + DIAL_RADIUS;
+    if count > 0 {
+        let m = metrics(count);
+        let [_, first] = on_circle(entry_offset(0, count) - m.pitch.max(56.0));
+        top = top.min(first - 15.0);
+        for (row, label) in rows.labels.iter().enumerate() {
+            let chosen = row == view.selected_row;
+            let size = if chosen { m.chosen } else { m.size };
+            let hint = rows.hints.get(row).map_or("", String::as_str);
+            let letters =
+                label.chars().count() + if m.hints { 0 } else { hint.chars().count() + 2 };
+            let [x, y] = entry_point(row, count);
+            right = right.max(x + kit::DISPLAY_LETTER * size * k * letters as f32);
+            let mut under = y + size * 0.6;
+            if chosen && m.hints && !hint.is_empty() {
+                right = right.max(x + kit::BODY_LETTER * 17.0 * k * hint.chars().count() as f32);
+                under = y + 44.0;
+            }
+            bottom = bottom.max(under);
+        }
+    }
+    for (_, [x, y, width, height]) in dock::tool_places(extras.icons, 1.0) {
+        left = left.min(x);
+        right = right.max(x + width);
+        // The hint under the row.
+        bottom = bottom.max(y + height + 30.0);
+    }
+    let right = right.min(CARD_X - 120.0);
+    [left, top, right - left, bottom - top]
+}
+
+/// The dial and SJK's emblem inside it, drawn as the main page's: the UI ring, its
+/// ticks turning against the chosen entry and drifting, the gold arc easing to the
+/// chosen one, which the emblem's neon and the dotted beam (`lit`) point at too. With no entries (the Players
 /// table) the emblem shows small in its own ring at the left, its neon free.
 fn anchor(
     canvas: &mut MenuCanvas,
@@ -746,6 +793,7 @@ fn anchor(
     count: usize,
     motion: &mut Motion,
     seconds: f64,
+    lit: bool,
 ) {
     let s = frame.s;
     if count == 0 {
@@ -772,51 +820,19 @@ fn anchor(
     let target = angle(entry_offset(chosen, count), TEXT_RADIUS);
     let mark = motion.towards(target, seconds);
     let spin = DIAL_SPIN * mark + (seconds * DIAL_DRIFT).rem_euclid(std::f64::consts::TAU) as f32;
-    emblem::rays(
+    // The main page's dial (`emblem::dial`), the beam out to the chosen entry while
+    // the list has the keyboard.
+    emblem::dial(
         canvas,
-        EmblemLayer::Ring,
-        centre,
-        DIAL_RADIUS * s,
-        spin,
-        color::alpha(color::holo(), 0.6),
-    );
-    let arc = |canvas: &mut MenuCanvas, radius: f32, width: f32, at: f32, sweep: f32, colour| {
-        let _ = canvas.draw_list_mut().push(DrawCommand::Arc {
-            center: centre,
-            radius: radius * s,
-            width: width * s,
-            start: at - sweep * 0.5,
-            sweep,
-            color: colour,
-            knockout: None,
-        });
-    };
-    // A notch on the dial's edge for each entry of a short page.
-    for row in (0..count).filter(|_| count <= DIAL_ROWS) {
-        let at = angle(entry_offset(row, count), TEXT_RADIUS);
-        arc(
-            canvas,
-            DIAL_RADIUS + 10.0,
-            10.0,
-            at,
-            2.0 / DIAL_RADIUS,
-            color::alpha(color::gold(), 0.55),
-        );
-    }
-    arc(
-        canvas,
-        DIAL_RADIUS + 10.0,
-        6.0,
-        mark,
-        0.22,
-        color::gold_bright(),
-    );
-    let half = DIAL_EMBLEM * 0.5 * s;
-    emblem::draw_pointing(
-        canvas,
-        Rect::new(centre[0] - half, centre[1] - half, half * 2.0, half * 2.0),
+        &emblem::Dial {
+            centre,
+            radius: DIAL_RADIUS * s,
+            spin,
+            arc: mark,
+            point: target,
+            beam: lit.then_some((TEXT_RADIUS - 14.0) * s),
+        },
         seconds,
-        Some(target),
     );
 }
 
@@ -922,10 +938,16 @@ fn entries(canvas: &mut MenuCanvas, frame: &Frame, view: &View<'_>, rows: &Rows<
 /// The keys of the page, bottom centre: on the main page those of what has the
 /// keyboard (the list, the row, the card or the chat). `chat` says whether the chat is
 /// docked and typed in.
-fn keys(canvas: &mut MenuCanvas, frame: &Frame, page: Page, focus: Focus, chat: Option<bool>) {
+fn keys(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    page: Page,
+    focus: Focus,
+    chat: Option<bool>,
+) -> [f32; 2] {
     let typing = chat == Some(true);
     let (list_tab, card_tab) = if chat.is_some() {
-        ("icons, match, chat", "chat")
+        ("next area", "chat")
     } else {
         ("icons and match", "list")
     };
@@ -995,11 +1017,18 @@ fn keys(canvas: &mut MenuCanvas, frame: &Frame, page: Page, focus: Focus, chat: 
         .map(|(caps, action)| key_hint_width(caps, action, s) + gap)
         .sum::<f32>()
         - gap;
+    // Centred, but short of the docked chat's column.
     let [centre, y] = frame.point(960.0, KEYS_Y);
-    let mut x = centre - total * 0.5;
+    let [limit, _] = frame.point(KEYS_RIGHT, 0.0);
+    let start = (centre - total * 0.5).min(limit - total);
+    let mut x = start;
     for (caps, action) in rows {
         x = key_hint(canvas, caps, action, x, y, s) + gap;
     }
+    [
+        (start - frame.origin[0]) / s,
+        (start + total - frame.origin[0]) / s,
+    ]
 }
 
 /// The Players table's columns, in frame pixels: its left edge and width, the
@@ -1542,13 +1571,16 @@ pub(crate) struct Card {
     playing: usize,
     watching: usize,
     slots: i32,
-    /// The vote on, with its counts, the time it has left and whether it is the
-    /// player's team's; empty when none is.
+    /// The vote on in words (a poll's question, with its colours), with its counts,
+    /// the time it has left, whether it is the player's team's and whether it is a poll
+    /// (and who asked, when the server says); empty when none is.
     vote: String,
     vote_yes: i32,
     vote_no: i32,
     vote_ms: i32,
     vote_team: bool,
+    vote_poll: bool,
+    vote_asker: String,
     /// Server time of the last read of the server's info.
     read_at: Option<i32>,
     /// A made-up card the tests set stays as it is.
@@ -1558,7 +1590,8 @@ pub(crate) struct Card {
 
 impl Card {
     /// Refresh from `game` at server time `time`: the `local` player, the
-    /// teams' scores and the `address` the client joined.
+    /// teams' scores, the `address` the client joined and the question of a JA+ poll
+    /// on (`poll`, [`sjk_client::PollPrint`]).
     pub(crate) fn refresh(
         &mut self,
         game: &GameState,
@@ -1566,6 +1599,7 @@ impl Card {
         time: i32,
         team_scores: [i32; 2],
         address: Option<&str>,
+        poll: Option<&sjk_client::PollPrint>,
     ) {
         #[cfg(test)]
         if self.held {
@@ -1605,12 +1639,20 @@ impl Card {
             .filter(|vote| vote.active)
             .unwrap_or_else(|| sjk_client::legacy_global_vote(game, time));
         self.vote.clear();
+        self.vote_asker.clear();
+        self.vote_poll = false;
         if vote.active {
-            self.vote.push_str(vote.text);
+            let global = vote.scope == sjk_client::LegacyVoteScope::Global;
+            let ask = sjk_client::VoteAsk::read(vote.text, poll.filter(|_| global));
+            let _ = write!(self.vote, "{ask}");
+            if let sjk_client::VoteAsk::Poll { asker, .. } = ask {
+                self.vote_poll = true;
+                self.vote_asker.push_str(asker);
+            }
             self.vote_yes = vote.yes;
             self.vote_no = vote.no;
             self.vote_ms = vote.remaining_ms;
-            self.vote_team = vote.scope != sjk_client::LegacyVoteScope::Global;
+            self.vote_team = !global;
         }
     }
 
@@ -1702,6 +1744,10 @@ impl Card {
         }
     }
 }
+
+/// The long coloured question of [`Card::for_poll_shot`] and the HUD's poll shot, as
+/// long as JA+ lets one be (149 characters).
+pub(crate) const POLL_SHOT: &str = "Should the ^3Friday duel night^7 move to ^2Saturdays^7 at 21:00, with     ^1no saber throw^7 and a short break between rounds? Say why in the ^5SJK chat^7 please!";
 
 /// "1st", "2nd", "3rd", "11th".
 fn ordinal(place: u32) -> &'static str {
@@ -1990,6 +2036,8 @@ impl Card {
             vote_no: 0,
             vote_ms: 0,
             vote_team: false,
+            vote_poll: false,
+            vote_asker: String::new(),
             read_at: None,
             held: true,
         };
@@ -1997,6 +2045,19 @@ impl Card {
         card.vote_yes = 4;
         card.vote_no = 1;
         card.vote_ms = 18_400;
+        card
+    }
+
+    /// A made-up card with a JA+ poll on (a long question in colours), for the world
+    /// shots and the tests.
+    pub(crate) fn for_poll_shot() -> Self {
+        let mut card = Self::for_shot(false, false);
+        card.vote.clear();
+        card.vote.push_str(POLL_SHOT);
+        card.vote_poll = true;
+        card.vote_asker.push_str("^5JoF^7 Rain");
+        card.vote_yes = 9;
+        card.vote_no = 3;
         card
     }
 
@@ -2595,8 +2656,9 @@ mod tests {
         canvas
     }
 
-    /// Layout A (02/12/2026): choosing an entry turns the gold mark to it and the
-    /// dial's ticks by -0.7 of its angle; the main page's entries are 13.8 degrees
+    /// Layout A (02/12/2026), drawn as the main page's dial: choosing an entry turns the
+    /// gold arc to it, its dotted beam out to the entry, and the dial's ticks by -0.7 of
+    /// its angle; the main page's entries are 13.8 degrees
     /// apart round the dial.
     #[test]
     fn the_dial_turns_with_the_chosen_entry() {
@@ -2608,12 +2670,31 @@ mod tests {
             let mark = commands
                 .iter()
                 .find_map(|command| match command {
-                    DrawCommand::Arc { start, sweep, .. } if (*sweep - 0.22).abs() < 1e-4 => {
+                    DrawCommand::Arc { start, sweep, .. } if (*sweep - 0.42).abs() < 1e-4 => {
                         Some(start + sweep * 0.5)
                     }
                     _ => None,
                 })
                 .expect("the gold mark");
+            // The main page's dial: the gold arc alone on the ring, no notches.
+            let centre = Frame::new([1_920.0, 1_080.0]).point(DIAL[0], DIAL[1]);
+            let arcs = commands
+                .iter()
+                .filter(|command| {
+                    matches!(command, DrawCommand::Arc { center, .. } if *center == centre)
+                })
+                .count();
+            assert_eq!(arcs, 1, "row {row}");
+            // The dotted beam from it towards the chosen entry.
+            let gold = color::gold_bright();
+            let dots = commands
+                .iter()
+                .filter(|command| {
+                    matches!(command, DrawCommand::RoundedRect { rect, color, .. }
+                        if rect.width < 3.0 && color.r == gold.r && color.g == gold.g)
+                })
+                .count();
+            assert!(dots >= 5, "row {row}: {dots} dots");
             let ring = commands
                 .iter()
                 .find_map(|command| match command {
@@ -2657,6 +2738,54 @@ mod tests {
     /// The vote on gets its own card from what the client has: what is voted, the
     /// seconds left, the count, and the keys that vote; Yes and No send the team's
     /// command for a team vote. Call a vote is a button beside the side's.
+    /// A JA+ poll's long coloured question shows whole in the vote's card, titled as a
+    /// poll with who asked: every word on some line, in order, the colours kept; the card
+    /// stays in the frame and the match card's controls stay above the docked chat.
+    #[test]
+    fn a_long_poll_shows_whole_in_its_card() {
+        let card = Card::for_poll_shot();
+        let voting = Controls::for_match(voting_match(false));
+        let canvas = main_page(&card, &voting, 0, Focus::List);
+        let texts: Vec<String> = canvas
+            .draw_list()
+            .commands()
+            .iter()
+            .filter_map(|command| match command {
+                DrawCommand::Text { text, .. } => Some(canvas.stored_text(*text).to_owned()),
+                _ => None,
+            })
+            .collect();
+        let has = |wanted: &str| texts.iter().any(|text| text == wanted);
+        assert!(has("POLL  \u{b7}  18 s left"), "{texts:?}");
+        assert!(has("Asked by ^5JoF^7 Rain"), "{texts:?}");
+        assert!(has("9 yes, 3 no"));
+        let place = dock::vote_place(&card, false);
+        assert!(place.top >= 0.0, "{}", place.top);
+        let plain = crate::emotes::plain_name_shown(POLL_SHOT);
+        let words: Vec<&str> = plain.split_whitespace().collect();
+        // The question's lines follow "Asked by" and come before Yes.
+        let asked = texts
+            .iter()
+            .position(|text| text.starts_with("Asked by"))
+            .expect("asked by");
+        let lines: Vec<String> = texts[asked + 1..]
+            .iter()
+            .take_while(|text| *text != "Yes")
+            .map(|text| crate::emotes::plain_name_shown(text))
+            .collect();
+        assert!(lines.len() >= 3, "{lines:?}");
+        let joined = lines.join(" ");
+        assert_eq!(joined.split_whitespace().collect::<Vec<_>>(), words);
+        assert!(texts.iter().any(|text| text.contains("^3Friday")));
+        // Nothing overlaps: the controls end above the chat's top.
+        let frame = Frame::new([1_920.0, 1_080.0]);
+        let lowest = (0..voting.as_slice().len())
+            .filter_map(|index| canvas.rect_for(CONTROL_TOKEN + index as u16))
+            .map(Rect::bottom)
+            .fold(0.0, f32::max);
+        assert!(lowest < frame.point(0.0, CHAT_TOP)[1], "{lowest}");
+    }
+
     #[test]
     fn a_vote_on_has_its_own_card() {
         let mut card = Card::for_shot(false, false);
@@ -2887,7 +3016,7 @@ mod tests {
             rank: 2 | RANK_TIED,
         };
         let time = 1_000 + 7 * 60_000 + 56_000;
-        card.refresh(&game, local, time, [0, 0], Some("192.0.2.11:29070"));
+        card.refresh(&game, local, time, [0, 0], Some("192.0.2.11:29070"), None);
         assert!(card.known);
         assert_eq!(card.hostname, "^4JoF ^7duels");
         assert_eq!(card.map, "duel6");
@@ -2905,7 +3034,7 @@ mod tests {
         );
         assert!(card.vote.is_empty());
         // Past the limit (overtime), the clock counts up.
-        card.refresh(&game, local, 1_000 + 21 * 60_000, [0, 0], None);
+        card.refresh(&game, local, 1_000 + 21 * 60_000, [0, 0], None, None);
         assert!(!card.counting_down);
         // A spectator, then no match at all.
         card.refresh(
@@ -2916,6 +3045,7 @@ mod tests {
             },
             time,
             [0, 0],
+            None,
             None,
         );
         assert_eq!(card.you, You::Watching);

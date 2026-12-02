@@ -71,11 +71,15 @@ pub(crate) enum EmblemLayer {
     /// The dish's neon arcs and their four glints, with their bloom, added as
     /// light (framed on the dish).
     Neon,
+    /// Not the emblem's: a soft round shade, white with its alpha falling off
+    /// smoothly to nothing at its edge ([`shade`]), alpha blended. The SJK menus'
+    /// scrims are cut from it (`kit::scrims`).
+    Shade,
 }
 
 impl EmblemLayer {
     /// Every layer.
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Base,
         Self::Glow,
         Self::Sunburst,
@@ -86,6 +90,7 @@ impl EmblemLayer {
         Self::Ticks,
         Self::Dots,
         Self::Neon,
+        Self::Shade,
     ];
 
     /// The `TexturedQuad` texture that draws this layer.
@@ -107,7 +112,7 @@ impl EmblemLayer {
     /// Whether the layer adds light (its black adds nothing) instead of
     /// covering what is under it.
     pub(crate) fn additive(self) -> bool {
-        !matches!(self, Self::Base | Self::Top)
+        !matches!(self, Self::Base | Self::Top | Self::Shade)
     }
 
     /// The bundled PNG; none for the drawn layers.
@@ -132,7 +137,7 @@ impl EmblemLayer {
             Self::Neon => Some(include_bytes!(
                 "../../../../assets/branding/emblem-neon.png"
             )),
-            Self::Sunburst | Self::Godrays | Self::Ring => None,
+            Self::Sunburst | Self::Godrays | Self::Ring | Self::Shade => None,
         }
     }
 }
@@ -204,6 +209,86 @@ pub(crate) fn draw_at(canvas: &mut MenuCanvas, rect: Rect, seconds: f64, neon: f
     quad(canvas, EmblemLayer::Cyan, motion::EMBLEM_CYAN_STEADY);
     pulse(canvas, square, seconds);
     quad(canvas, EmblemLayer::Glow, motion::emblem_glow(seconds));
+}
+
+/// The ring radius [`dial`]'s proportions are drawn for (the main page's, in frame
+/// pixels): the emblem 500 across inside it, the gold arc 6 out, the beam from 12 out.
+const DIAL_DESIGN: f32 = 312.0;
+const DIAL_EMBLEM: f32 = 500.0;
+/// The gold arc's length (radians) and the beam's dot spacing at [`DIAL_DESIGN`].
+const DIAL_SWEEP: f32 = 0.42;
+const BEAM_STEP: f32 = 98.0 / 12.0;
+
+/// SJK's dial, as both SJK menus draw it (the main page, the Esc menu): the UI ring
+/// turned by `spin`, the emblem inside it with its neon pointing at `point`, the gold
+/// arc on the ring at `arc` (eased towards `point` by the caller), and while `beam`
+/// is given a fine dotted beam from the arc out to that radius.
+pub(crate) struct Dial {
+    /// Window point of the centre, and the ring's radius in window pixels.
+    pub(crate) centre: [f32; 2],
+    pub(crate) radius: f32,
+    pub(crate) spin: f32,
+    pub(crate) arc: f32,
+    pub(crate) point: f32,
+    pub(crate) beam: Option<f32>,
+}
+
+/// Draw `dial` at menu time `seconds`.
+pub(crate) fn dial(canvas: &mut MenuCanvas, dial: &Dial, seconds: f64) {
+    let Dial {
+        centre,
+        radius,
+        spin,
+        arc,
+        point,
+        beam,
+    } = *dial;
+    let k = radius / DIAL_DESIGN;
+    rays(
+        canvas,
+        EmblemLayer::Ring,
+        centre,
+        radius,
+        spin,
+        super::sjk::color::alpha(super::sjk::color::holo(), 0.9),
+    );
+    let half = DIAL_EMBLEM * 0.5 * k;
+    draw_pointing(
+        canvas,
+        Rect::new(centre[0] - half, centre[1] - half, half * 2.0, half * 2.0),
+        seconds,
+        Some(point),
+    );
+    let gold = super::sjk::color::gold_bright();
+    let _ = canvas.draw_list_mut().push(DrawCommand::Arc {
+        center: centre,
+        radius: radius + 6.0 * k,
+        width: 6.0 * k,
+        start: arc - DIAL_SWEEP * 0.5,
+        sweep: DIAL_SWEEP,
+        color: gold,
+        knockout: None,
+    });
+    let Some(outer) = beam else {
+        return;
+    };
+    let inner = radius + 12.0 * k;
+    let steps = ((outer - inner) / (BEAM_STEP * k)).round().max(1.0) as usize;
+    let dot = 2.4 * k;
+    for step in 0..steps {
+        let t = step as f32 / steps as f32;
+        let r = inner + (outer - inner) * t;
+        let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: Rect::new(
+                centre[0] + r * arc.cos() - dot * 0.5,
+                centre[1] + r * arc.sin() - dot * 0.5,
+                dot,
+                dot,
+            ),
+            radius: dot * 0.5,
+            color: Color::new(gold.r, gold.g, gold.b, gold.a * 0.85 * (1.0 - t)),
+        });
+    }
 }
 
 /// Picture rows (0 top, 1 bottom) the sword's lights span: from its point at
@@ -437,6 +522,22 @@ pub(crate) fn ring() -> RgbaImage {
     })
 }
 
+/// Edge of the shade picture: its falloff is smooth, so it stretches far.
+const SHADE_SIZE: u32 = 256;
+
+/// The soft shade the menus' scrims are cut from: white, opaque at the centre and
+/// falling off to clear at the disc's edge along a smoothstep, so neither end of
+/// the falloff shows a line.
+pub(crate) fn shade() -> RgbaImage {
+    let half = SHADE_SIZE as f32 * 0.5;
+    RgbaImage::from_fn(SHADE_SIZE, SHADE_SIZE, |x, y| {
+        let dx = (x as f32 + 0.5 - half) / half;
+        let dy = (y as f32 + 0.5 - half) / half;
+        let alpha = 1.0 - smoothstep(0.0, 1.0, dx.hypot(dy));
+        image::Rgba([255, 255, 255, (alpha * 255.0).round() as u8])
+    })
+}
+
 /// A well-mixed 32-bit hash, so the god rays spread without a random generator.
 pub(crate) fn hash(mut value: u32) -> u32 {
     value = value.wrapping_mul(0x9e37_79b9) ^ 0x85eb_ca6b;
@@ -559,6 +660,7 @@ fn decode(layer: EmblemLayer) -> Result<MipChain, String> {
             .into_rgba8(),
         None if layer == EmblemLayer::Sunburst => sunburst(),
         None if layer == EmblemLayer::Ring => ring(),
+        None if layer == EmblemLayer::Shade => shade(),
         None => godrays(),
     };
     let (width, height) = image.dimensions();
@@ -584,11 +686,14 @@ mod tests {
         for piece in ArtPiece::ALL {
             assert_eq!(EmblemLayer::from_texture(piece.texture()), None);
         }
-        for id in [0, 1, u32::MAX, u32::MAX - 1, TEXTURE_BASE + 10] {
+        for id in [0, 1, u32::MAX, u32::MAX - 1, TEXTURE_BASE + 11] {
             assert_eq!(EmblemLayer::from_texture(TextureId(id)), None);
         }
         for layer in EmblemLayer::ALL {
-            let covers = matches!(layer, EmblemLayer::Base | EmblemLayer::Top);
+            let covers = matches!(
+                layer,
+                EmblemLayer::Base | EmblemLayer::Top | EmblemLayer::Shade
+            );
             assert_eq!(layer.additive(), !covers, "{layer:?}");
         }
     }
@@ -597,7 +702,7 @@ mod tests {
     fn bundled_layers_decode_with_full_mip_chains() {
         let decoded = decode_all();
         for (layer, size) in EmblemLayer::ALL.into_iter().zip([
-            1_024, 512, RAYS_SIZE, RAYS_SIZE, RING_SIZE, 1_024, 1_024, 512, 512, 512,
+            1_024, 512, RAYS_SIZE, RAYS_SIZE, RING_SIZE, 1_024, 1_024, 512, 512, 512, SHADE_SIZE,
         ]) {
             let chain = decoded.layer(layer).expect("bundled layer decodes");
             assert_eq!(chain.size, size, "{layer:?}");
