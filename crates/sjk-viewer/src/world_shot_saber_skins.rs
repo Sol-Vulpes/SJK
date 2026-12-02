@@ -397,7 +397,9 @@ fn duel6_sun_trails() {
         let camera = ahead(22.0, 0.0, -6.0);
         let (look_yaw, look_pitch) = look(camera.to_array(), ahead(80.0, 0.0, -10.0).to_array());
         aim(&mut gpu, camera.to_array(), look_yaw, look_pitch);
-        let sun = |off: crate::saber_skin_options::OptionsOff| ShotColor::Parts("saber_sun", off);
+        // The extras are Sol's Sun blade's (`unlockables::SIGNATURE_BLADES`) since 01/12/2026.
+        let sun =
+            |off: crate::saber_skin_options::OptionsOff| ShotColor::Parts("saber_sun_sol", off);
         let variants = [
             ShotColor::Stock(BladeColor::Retail(crate::saber::Color::Blue)),
             sun(0),
@@ -454,7 +456,7 @@ fn duel6_varykino_trails() {
         let (look_yaw, look_pitch) = look(camera.to_array(), ahead(80.0, 0.0, -10.0).to_array());
         aim(&mut gpu, camera.to_array(), look_yaw, look_pitch);
         let blossom = |off: crate::saber_skin_options::OptionsOff| {
-            ShotColor::Parts("saber_varykino_blossom", off)
+            ShotColor::Parts("saber_varykino_blossom_kushina", off)
         };
         let mut shots = Vec::new();
         for color in [blossom(0), blossom(option_bit("ink_stroke"))] {
@@ -490,7 +492,7 @@ fn duel6_varykino_silk() {
         let eye = Vec3::from_array(spawn);
         let ahead = |x: f32, y: f32, z: f32| eye + turn * Vec3::new(x, y, z);
         let blossom = |off: crate::saber_skin_options::OptionsOff| {
-            ShotColor::Parts("saber_varykino_blossom", off)
+            ShotColor::Parts("saber_varykino_blossom_kushina", off)
         };
         gpu.saber_skins.shot_persona = crate::saber_persona::Persona::of(b"^1Sol^7Vulpes", 0);
         let mut shots = Vec::new();
@@ -722,7 +724,7 @@ fn duel6_orbits() {
 }
 
 /// Sol's DOOM (13/11/2026, a Secret blade): an upright blade up close, its black heart,
-/// smoke, lightning and skulls at eight times over a few heartbeats and thunder strikes
+/// smoke and lightning at eight times over a few heartbeats and thunder strikes
 /// (`duel6-doom-blade`).
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
@@ -811,6 +813,65 @@ fn duel6_rule_of_two_blade() {
             "{}",
             sheet(&shots, 4, 700, "duel6-rule-of-two-blade").display()
         );
+    });
+}
+
+/// Sol's Sun blade's own layers (02/12/2026, extras `solar_flare`, `plasma_helix` and `worlds`):
+/// an upright blade up close with all three on, at eight times over its 14-second flare cycle
+/// (so several fall in the eruption), then the Sun blade itself at the eruption's height, which
+/// must show none of them (`duel6-sun-sol-extras`).
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_sun_sol_extras() {
+    use crate::blade_skin_file::extras::option_bit;
+    on_big_stack(|| {
+        mount_test_packs();
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1280, 720], None, &[]) else {
+            return;
+        };
+        let (spawn, yaw) = assets::initial_camera(&gpu.bsp).expect("a spawn point");
+        let turn = glam::Quat::from_rotation_z(yaw);
+        let eye = Vec3::from_array(spawn);
+        let ahead = |x: f32, y: f32, z: f32| eye + turn * Vec3::new(x, y, z);
+        let blade = Blade {
+            base: ahead(40.0, 0.0, -26.0).to_array(),
+            direction: (turn * Vec3::new(0.0, 0.1, 1.0)).normalize().to_array(),
+            length: 40.0,
+            radius: 3.0,
+        };
+        let (look_yaw, look_pitch) = look(eye.to_array(), ahead(40.0, 3.0, -4.0).to_array());
+        aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
+        let layers = option_bit("solar_flare") | option_bit("plasma_helix") | option_bit("worlds");
+        let sol = ShotColor::Parts("saber_sun_sol", layers);
+        let plain = ShotColor::Parts("saber_sun", layers);
+        gpu.saber_skins.shot_blades = vec![(blade, sol, 2)];
+        // Drawn from its file until its own pipelines are built off the render thread: draw
+        // until they are (the blade asks for them), a while at most.
+        gpu.saber_skins.shot_seconds = Some(3.0);
+        let started = std::time::Instant::now();
+        while started.elapsed().as_secs() < 90 {
+            let _ = frame(&mut gpu, 10);
+        }
+        let mut shots = Vec::new();
+        for (index, (color, seconds)) in [
+            (sol, 3.0),
+            (sol, 14.1),
+            (sol, 14.5),
+            (sol, 15.0),
+            (sol, 15.8),
+            (sol, 16.4),
+            (sol, 20.0),
+            (plain, 14.5),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            gpu.saber_skins.shot_blades = vec![(blade, color, 2)];
+            gpu.saber_skins.shot_seconds = Some(seconds);
+            let full = frame(&mut gpu, if index == 0 { 40 } else { 8 });
+            shots.push(image::imageops::crop_imm(&full, 240, 0, 800, 720).to_image());
+        }
+        println!("{}", sheet(&shots, 4, 800, "duel6-sun-sol-extras").display());
     });
 }
 

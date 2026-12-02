@@ -6,6 +6,7 @@
 // @star Glint
 // @haze Haze
 // @room 10
+// @solid 1
 // @moments own
 // @palette {"corona.rim_cool":[1.0,0.2,0.02],"corona.rim_hot":[1.0,0.42,0.05],"corona.inner":[1.0,0.72,0.24],"core.white":[1.0,0.97,0.86],"core.fringe_cool":[1.0,0.42,0.05],"core.fringe_hot":[1.0,0.72,0.24],"light.color":[1.5,0.85,0.3],"trail":[1.0,0.6,0.12]}
 // @trail plasma
@@ -13,6 +14,9 @@
 // @extra {"id":"flare_trail","name":"Flare trail","trail":"flare"}
 // @extra {"id":"swing_embers","name":"Swing embers","sheds":{"kind":"ember","per_unit":0.1,"life":0.9,"size":0.8,"fall":0.0,"rise":36.0,"drift":10.0,"fling":0.16}}
 // @extra {"id":"heat_wake","name":"Heat wake","wake":true}
+// @extra {"id":"solar_flare","name":"Solar flare","layer":1}
+// @extra {"id":"plasma_helix","name":"Plasma helix","layer":2}
+// @extra {"id":"worlds","name":"Orbiting worlds","layer":3}
 
 // Sun: Sol's own blade, blade 001, a star held in the hand. A white-gold core under an orange
 // corona that breathes slowly, calm and huge where the Starforge is busy: dark sunspots drift
@@ -25,6 +29,18 @@
 // and the wind blow harder; a clash is a total eclipse's diamond ring: a dark moon covers the
 // blade where it lands, the corona shows as a ring round it and, as the moon slides off, one
 // blinding point flares on the ring's edge.
+//
+// Sol's Sun blade's own layers (Sol, 02/12/2026: "more effect, look cooler"), each an extra drawn
+// only while its wearer has it on (`blade_extras.rs`), never on the Sun blade itself:
+// - Solar flare (layer 1): every 14 seconds the star erupts. A great prominence tears up off the
+// blade and climbs far out of it, white hot along its spine, a blinding flash at its feet, a
+// ring of light bursting out round the blade and a shower of sparks flung off the loop's top as
+// it snaps; the whole blade flares white gold with it.
+// - Plasma helix (layer 2): two twisted ropes of plasma wound round the blade, light racing up
+// them, white gold where they are hottest and cooling to orange at their edges.
+// - Orbiting worlds (layer 3): three small worlds wheeling round the star on tilted orbits, a red
+// rock, a blue-green world and a banded gold giant, each lit on the side facing the blade and
+// dark on the other.
 const SU_WHITE: vec3<f32> = vec3<f32>(1.0, 0.96, 0.84);
 
 const SU_GOLD: vec3<f32> = vec3<f32>(1.0, 0.7, 0.26);
@@ -62,6 +78,22 @@ fn su_spot(y: f32) -> f32 {
     return spot * smoothstep(1.5, 4.0, y) * (1.0 - smoothstep(uLength - 3.0, uLength, y));
 }
 
+// the solar flare (layer 1): how far through the eruption it is (0 to 1), -1 between them
+fn su_flareQ() -> f32 {
+    return rxMoment(14.0, 0.0, 3.6);
+}
+
+// its eruption's number, which chooses where round the blade it tears out
+fn su_flareK() -> f32 {
+    return floor((uClock + uSeed * 7.0) / 14.0);
+}
+
+// how much the blade flares with it: at once as it erupts, dying away
+fn su_flare_glow() -> f32 {
+    let q = su_flareQ();
+    return select(smoothstep(0.0, 0.04, q) * (1.0 - smoothstep(0.08, 0.6, q)), 0.0, q < 0.0);
+}
+
 // where a clash lands on the blade
 fn su_clash_y() -> f32 {
     return uLength * 0.62;
@@ -81,6 +113,8 @@ fn sig_glow(g: vec3<f32>, b: vec2<f32>, r: f32, px: f32) -> vec3<f32> {
     // the rising sun: a white-hot edge climbing the blade while it grows
     let rising = 1.0 - smoothstep(0.7, 1.0, uIgn);
     o += SU_WHITE * lvl(g) * 1.6 * exp(-pow((b.y - top) / 2.2, 2.0)) * rising;
+    // the solar flare: the whole star flares white gold as it erupts
+    o += SU_WHITE * lvl(g) * 0.9 * su_flare_glow() * part(1.0);
     return su_sky(o);
 }
 
@@ -189,6 +223,17 @@ fn sig_vol(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
             col += su_rain(ro, rd, px, f32(k)) * corona;
         }
     }
+    // Sol's Sun blade's layers (off on the Sun blade itself)
+    if uFx > 0.0 && part(1.0) > 0.5 {
+        col += su_eruption(ro, rd, px) * uFx;
+    }
+    if uFx > 0.0 && part(2.0) > 0.5 {
+        let ph = uTime * 0.06;
+        col += rxRibbon(ro, rd, 0.9, 1.3, 1.4, ph, y0, y1, 0.42, 3.0, mix(SU_WHITE, SU_GOLD, 0.3) * 1.6, SU_ORANGE * 1.2) * uFx;
+        col += rxRibbon(ro, rd, 0.9, 1.3, 1.4, ph + 0.5, y0, y1, 0.42, 7.0, mix(SU_WHITE, SU_GOLD, 0.3) * 1.6, SU_ORANGE * 1.2) * uFx;
+        // light racing up the ropes
+        col += gxHelix(ro, rd, px, 8.0, 1.1, 1.4, 0.22, 5.0, SU_WHITE * 1.4, SU_GOLD) * uFx;
+    }
     // the clash: a total eclipse's diamond ring
     let moon = su_moon();
     if moon > 0.001 {
@@ -210,4 +255,118 @@ fn sig_vol(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
         col += fxFlare(ro, rd, at, px, 0.35, 11.0, 4.0, 0.3, SU_GOLD) * diamond * 2.2;
     }
     return su_sky(col);
+}
+
+// the solar flare's eruption (layer 1): a great prominence tearing up off the blade, its flash,
+// its ring of light and the sparks flung off it as it snaps
+fn su_eruption(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
+    let q = su_flareQ();
+    if q < 0.0 {
+        return vec3<f32>(0.0);
+    }
+    let k = su_flareK();
+    let L = uLength;
+    let side = h11(k * 3.7 + uSeed);
+    let y0 = L * (0.2 + 0.4 * h11(k * 5.3 + 1.0));
+    let span = 3.5 + 2.5 * h11(k * 2.9);
+    // it climbs fast and slows, held at its height, then snaps and fades from its top
+    let rise = 1.0 - pow(1.0 - smoothstep(0.0, 0.45, q), 3.0);
+    let H = 0.8 + 8.0 * rise;
+    let life = smoothstep(0.0, 0.03, q) * (1.0 - smoothstep(0.6, 1.0, q));
+    let snap = smoothstep(0.5, 0.75, q);
+    var s: f32;
+    var col: vec3<f32> = vec3<f32>(0.0);
+    let mid = raySegRaw(ro, rd, around(0.35 + 0.5 * H, side, y0), around(0.35 + 0.5 * H, side, y0 + span), &s);
+    if mid < 0.5 * H + 6.0 {
+        var best: f32 = 1.0e3;
+        var bs: f32 = 0.0;
+        var prev = around(0.35, side, y0);
+        for (var j = 1; j <= 14; j++) {
+            let f = f32(j) / 14.0;
+            // its loop twists as it rises, a magnetic rope
+            let tw = 0.04 * sin(f * 9.0 + uTime * 3.0) * rise;
+            let p = around(0.35 + H * sin(3.1416 * f), side + tw, y0 + span * f + 0.6 * H * sin(6.2832 * f) * 0.15);
+            let d = raySeg(ro, rd, prev, p, &s);
+            if d < best {
+                best = d;
+                bs = (f32(j) - 1.0 + s) / 14.0;
+            }
+            prev = p;
+        }
+        let top = sin(3.1416 * bs);
+        // as it snaps its top is torn away first
+        let torn = 1.0 - snap * smoothstep(0.2, 0.8, top);
+        let w = 0.25 + 0.6 * top * rise;
+        let flow = 0.7 + 0.3 * sin(bs * 30.0 - uTime * 12.0);
+        col += (SU_WHITE * halo(best, max(w * 0.5, px)) * 3.0 * flow + SU_GOLD * halo(best, w * 1.6) * 1.4 + SU_ORANGE * halo(best, w * 4.0) * 0.6) * torn;
+    }
+    // the flash at its feet as it tears out
+    let flash = smoothstep(0.0, 0.02, q) * (1.0 - smoothstep(0.03, 0.25, q));
+    col += fxFlare(ro, rd, around(0.4, side, y0 + 0.5 * span), px, 0.5, 10.0, 6.0, 0.3, SU_GOLD) * flash * 2.0;
+    // the ring of light bursting out round the blade
+    col += fxShock(ro, rd, px, y0 + 0.5 * span, clamp(q * 1.8, 0.0, 1.0), 8.0, SU_GOLD * 1.6);
+    // the sparks flung off its top as it snaps
+    let at = around(0.35 + 8.8, side, y0 + 0.5 * span);
+    col += rxSparkShower(ro, rd, px, at, clamp((q - 0.5) * 2.2, -1.0, 1.0), 18.0, 7.0, k, SU_WHITE * 1.4, SU_ORANGE);
+    return col * life * roomAt(around(0.35 + 0.5 * H, side, y0));
+}
+
+// world i of the Orbiting worlds (layer 3): its centre, on its own tilted orbit round the star
+fn su_world(i: f32) -> vec3<f32> {
+    let L = uLength;
+    let R = 5.0 + 2.0 * i;
+    let a = uTime * (0.07 - 0.015 * i) + i * 0.37 + uSeed;
+    let tilt = 0.25 + 0.2 * i;
+    let yc = L * (0.35 + 0.22 * i);
+    let p = around(R, a, 0.0);
+    return vec3(p.x, yc + tilt * p.z, p.z);
+}
+
+// the worlds' faint light where the star lights them
+fn sig_orbit(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
+    var acc: vec3<f32> = vec3<f32>(0.0);
+    if uFx <= 0.0 || part(3.0) < 0.5 {
+        return acc;
+    }
+    for (var i = 0; i < 3; i++) {
+        let c = su_world(f32(i));
+        var t: f32;
+        acc += SU_GOLD * halo(rayPt(ro, rd, c, &t), 2.6) * 0.2 * roomAt(c);
+    }
+    return acc * uFx;
+}
+
+// the Orbiting worlds: three small worlds, lit on the side that faces the star
+fn sig_orbit_solid(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
+    var res: vec4<f32> = vec4<f32>(0.0);
+    if uFx <= 0.0 || part(3.0) < 0.5 {
+        return res;
+    }
+    for (var i = 0; i < 3; i++) {
+        let fi = f32(i);
+        let c = su_world(fi);
+        let size = select((select(1.8, 1.25, fi < 1.5)), 1.0, fi < 0.5);
+        var n: vec3<f32>;
+        let cov = xBall(ro, rd, c, size, 1.0, px, &n);
+        if cov <= 0.0 {
+            continue;
+        }
+        // lit from the blade, the star at its middle height
+        let toStar = normalize(vec3(0.0, uLength * 0.5, 0.0) - c);
+        let lit = smoothstep(-0.15, 0.6, dot(n, toStar));
+        var base: vec3<f32>;
+        if fi < 0.5 {
+            base = vec3<f32>(0.55, 0.2, 0.1) * (0.8 + 0.4 * vn(n.xy * 6.0 + vec2(n.z * 3.0)));
+        } else if fi < 1.5 {
+            let land = smoothstep(0.5, 0.6, vn(vec2(atan2(n.z, n.x) * 2.0 + uTime * 0.3, n.y * 3.0)));
+            base = mix(vec3<f32>(0.1, 0.3, 0.7), vec3<f32>(0.2, 0.55, 0.25), land);
+        } else {
+            base = mix(vec3<f32>(0.85, 0.6, 0.3), vec3<f32>(0.55, 0.32, 0.15), 0.5 + 0.5 * sin(n.y * 18.0 + vn(vec2(n.y * 6.0, uTime * 0.2)) * 2.0));
+        }
+        // the night side faintly warm with the star's glow, the day side bright, a hot rim at the edge
+        let col = base * (0.1 + 2.2 * lit) + SU_ORANGE * pow(1.0 - abs(dot(n, -rd)), 3.0) * 0.5 * lit;
+        let a = cov * roomAt(c);
+        res = vec4(mix(res.rgb, col, a), max(res.a, a));
+    }
+    return vec4(su_sky(res.rgb), res.a * uFx);
 }
