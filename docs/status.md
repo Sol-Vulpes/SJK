@@ -797,7 +797,7 @@ the name says Sun JK: the SJK UI's home and welcome card, the classic menus' tit
 credits roll's heading and `credits.txt`, the Discord presence's text, the server's and
 client's startup line (`notice.rs`, `sjk-dedicated`), the release workflow's titles, the
 README, NOTICE, CREDITS.md, the site (`site/`, its social card redrawn by
-`scripts/sjk_emblem.py build`) and the docs that name it. The exe, crates, cvars, paths,
+`scripts/sjk_emblem.py build`, since 02/12/2026 by `scripts/logo3d/branding.py`) and the docs that name it. The exe, crates, cvars, paths,
 the repo, the hub and the short name SJK are unchanged; past changelog entries and this
 page's history keep the old name; the Ko-fi address (`ko-fi.com/soljk`) is an account's.
 Outside the repo, for Sol: the Discord application's name in its developer portal (the
