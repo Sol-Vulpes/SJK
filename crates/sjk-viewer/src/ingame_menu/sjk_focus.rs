@@ -1,26 +1,26 @@
 //! What the SJK UI's in-game main page offers beside its list (`docs/sjk-ui.md`,
-//! In-game menu): the named row of tools under the dial ([`Icon`]) and the
+//! In-game menu): the bar of tools along the top ([`Icon`]) and the
 //! match card's controls ([`Control`]), and how the keyboard moves between the three
 //! ([`Focus`], [`step`]). The drawing is `sjk_view.rs`'s, what each one does
 //! `sjk_actions.rs`'s; this module holds only the model, so the tests can walk it.
 //!
 //! - Up and Down move along the list (as before); Right from the list enters the card.
-//! - Tab moves list, then the bottom row, then the card's controls, then the docked
+//! - Tab moves list, then the bar of tools, then the card's controls, then the docked
 //!   SJK chat's field, then the list again; Shift+Tab goes the other way.
-//! - In the bottom row Left and Right move between the icons (Right from the last
-//!   reaches the chat), Up returns to the list.
+//! - In the bar Left and Right move between the tools (Right from the last reaches the
+//!   card on the right), Down returns to the list.
 //! - On the card Left and Right move along a line of controls (Left from a line's
-//!   first returns to the list), Up and Down between its lines (Down from the last
-//!   reaches the chat).
-//! - On the chat's field Up returns to the list, Left reaches the row's last icon and
-//!   Right the card's last control.
+//!   first returns to the list), Up and Down between its lines (Up from the first
+//!   reaches the bar's last tool, Down from the last the chat).
+//! - On the chat's field Up and Left return to the list, Right reaches the card's last
+//!   control.
 //! - Enter acts on what has the keyboard (on the chat it starts typing); Escape returns
 //!   to the list from the row, the card or the chat, and from the list resumes the
 //!   match (the caller's).
 
 use sjk_client::LegacyTeamChoice;
 
-/// A tool of the row under the dial, left to right: its picture and its name.
+/// A tool of the bar along the top, left to right: its picture and its name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Icon {
     /// Camera control ([`super::Page::Shot`]); F8 opens it too.
@@ -107,12 +107,24 @@ impl Icon {
     pub(crate) fn picture(self) -> &'static str {
         match self {
             Self::Camera => "camera",
-            Self::WhatsNew => "whats_new",
+            Self::WhatsNew => "news",
             Self::Credits => "credits",
-            Self::ReportBug => "other_controls",
-            Self::Chat => "text",
-            Self::MapEditor => "maps_own",
-            Self::Staff => "identity",
+            Self::ReportBug => "bug",
+            Self::Chat => "sjk_chat",
+            Self::MapEditor => "map_editor",
+            Self::Staff => "staff_tools",
+        }
+    }
+
+    /// Its group in the bar, which a thin line parts from the next: the camera; what
+    /// SJK says (What's new, Credits); talking to people (Report a bug, SJK chat); the
+    /// staff's.
+    pub(crate) fn group(self) -> u8 {
+        match self {
+            Self::Camera => 0,
+            Self::WhatsNew | Self::Credits => 1,
+            Self::ReportBug | Self::Chat => 2,
+            Self::MapEditor | Self::Staff => 3,
         }
     }
 }
@@ -143,6 +155,18 @@ impl Control {
             Self::Team(LegacyTeamChoice::Spectator) => "Spectate",
             Self::SiegeClass => "Class and side",
             Self::CallVote => "Call a vote",
+        }
+    }
+
+    /// Its picture before its label (`settings_icons::picture`).
+    pub(crate) fn picture(self) -> &'static str {
+        match self {
+            Self::VoteYes => "ballot_yes",
+            Self::VoteNo => "ballot_no",
+            Self::Team(LegacyTeamChoice::Spectator) => "watch",
+            Self::Team(_) => "join",
+            Self::SiegeClass => "siege_class",
+            Self::CallVote => "call_vote",
         }
     }
 }
@@ -398,7 +422,7 @@ pub(crate) enum Step {
     Stay,
 }
 
-/// Where `movement` takes the keyboard from `focus`, with `icons` in the bottom row,
+/// Where `movement` takes the keyboard from `focus`, with `icons` in the bar,
 /// `controls` on the card and the SJK chat docked or not (`chat`).
 pub(crate) fn step(
     focus: Focus,
@@ -423,7 +447,7 @@ pub(crate) fn step(
         (Focus::Row(icon), Move::Left | Move::Right) => {
             let at = icons.iter().position(|shown| *shown == icon).unwrap_or(0);
             let next = if movement == Move::Right {
-                icons.get(at + 1).copied().map(Focus::Row).or(field)
+                icons.get(at + 1).copied().map(Focus::Row).or(card_first)
             } else {
                 at.checked_sub(1)
                     .and_then(|before| icons.get(before))
@@ -432,8 +456,8 @@ pub(crate) fn step(
             };
             to(next)
         }
-        (Focus::Row(_), Move::Up) => Step::To(Focus::List),
-        (Focus::Row(_), Move::Down) => Step::Stay,
+        (Focus::Row(_), Move::Down) => Step::To(Focus::List),
+        (Focus::Row(_), Move::Up) => Step::Stay,
         (Focus::Row(_), Move::Tab) => Step::To(card_first.or(field).unwrap_or(Focus::List)),
         (Focus::Row(_), Move::BackTab) => Step::To(Focus::List),
         (Focus::Card(control), Move::Left) => Step::To(
@@ -442,14 +466,17 @@ pub(crate) fn step(
                 .map_or(Focus::List, Focus::Card),
         ),
         (Focus::Card(control), Move::Right) => to(controls.along(control, true).map(Focus::Card)),
-        (Focus::Card(control), Move::Up) => to(controls.across(control, false).map(Focus::Card)),
+        (Focus::Card(control), Move::Up) => to(controls
+            .across(control, false)
+            .map(Focus::Card)
+            .or(last_icon)),
         (Focus::Card(control), Move::Down) => {
             to(controls.across(control, true).map(Focus::Card).or(field))
         }
         (Focus::Card(_), Move::Tab) => Step::To(field.unwrap_or(Focus::List)),
         (Focus::Card(_), Move::BackTab) => Step::To(first_icon.unwrap_or(Focus::List)),
         (Focus::Chat, Move::Up) => Step::To(Focus::List),
-        (Focus::Chat, Move::Left) => to(last_icon),
+        (Focus::Chat, Move::Left) => Step::To(Focus::List),
         (Focus::Chat, Move::Right) => to(card_last),
         (Focus::Chat, Move::Down) => Step::Stay,
         (Focus::Chat, Move::Tab) => Step::To(Focus::List),
@@ -560,10 +587,7 @@ mod tests {
         assert_eq!(Icon::Camera.key(), Some("F8"));
         for icon in Icon::ALL {
             assert!(
-                crate::settings_icons::ICONS
-                    .iter()
-                    .any(|(name, _)| *name == icon.picture())
-                    || crate::quick_wheel::catalog::icon_index(icon.picture()).is_some(),
+                crate::settings_icons::picture(icon.picture()).is_some(),
                 "{icon:?}"
             );
         }
@@ -639,7 +663,8 @@ mod tests {
             step(Focus::List, Move::Right, icons, &card, false),
             Step::To(Focus::Card(Control::VoteYes))
         );
-        // The row: Left and Right along it, its ends stay, Up back to the list.
+        // The bar: Left and Right along it, Right from its end to the card, Down back
+        // to the list.
         assert_eq!(
             step(Focus::Row(Icon::Camera), Move::Right, icons, &card, false),
             Step::To(Focus::Row(Icon::WhatsNew))
@@ -650,11 +675,20 @@ mod tests {
         );
         assert_eq!(
             step(Focus::Row(Icon::Staff), Move::Right, icons, &card, false),
-            Step::Stay
+            Step::To(Focus::Card(Control::VoteYes))
+        );
+        assert_eq!(
+            step(Focus::Row(Icon::Credits), Move::Down, icons, &card, false),
+            Step::To(Focus::List)
         );
         assert_eq!(
             step(Focus::Row(Icon::Credits), Move::Up, icons, &card, false),
-            Step::To(Focus::List)
+            Step::Stay
+        );
+        // Up from the card's first line reaches the bar's last tool.
+        assert_eq!(
+            step(Focus::Card(Control::VoteNo), Move::Up, icons, &card, false),
+            Step::To(Focus::Row(Icon::Staff))
         );
         // The card: along a line, Left from its first back to the list.
         assert_eq!(
@@ -744,11 +778,7 @@ mod tests {
             step(Focus::Chat, Move::BackTab, icons, &card, true),
             Step::To(vote)
         );
-        // The row's last icon and the card's last control reach it; from it Up is the list.
-        assert_eq!(
-            step(Focus::Row(Icon::Chat), Move::Right, icons, &card, true),
-            Step::To(Focus::Chat)
-        );
+        // The card's last control reaches it; from it Up and Left are the list.
         assert_eq!(
             step(vote, Move::Down, icons, &card, true),
             Step::To(Focus::Chat)
@@ -759,7 +789,7 @@ mod tests {
         );
         assert_eq!(
             step(Focus::Chat, Move::Left, icons, &card, true),
-            Step::To(Focus::Row(Icon::Chat))
+            Step::To(Focus::List)
         );
         assert_eq!(
             step(Focus::Chat, Move::Right, icons, &card, true),

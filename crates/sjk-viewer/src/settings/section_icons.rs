@@ -7,7 +7,9 @@
 //! reading every heading. One entry per heading; a test checks that no heading a
 //! category shows is missing here.
 
-/// Each heading (any case) and its icon's name.
+/// Each heading (any case) and its icon's name. Since 03/12/2026 a heading shares
+/// another's picture only where it is the same thing in other words (Layout and HUD,
+/// Chat box and Chat, SJK and SJK online).
 const ICONS: &[(&str, &str)] = &[
     // Display.
     ("Screen", "video"),
@@ -15,17 +17,17 @@ const ICONS: &[(&str, &str)] = &[
     ("View", "view"),
     // Graphics.
     ("Quality", "quality"),
-    ("Preset", "quality"),
+    ("Preset", "preset"),
     ("Image", "image"),
     ("Textures", "textures"),
     ("Effects", "effects"),
-    ("Materials", "textures"),
+    ("Materials", "materials"),
     ("Solar Renderer lighting", "sunlight"),
-    ("Light shafts", "sunlight"),
+    ("Light shafts", "light_shafts"),
     ("Time of day", "time"),
     ("Shadows", "shadows"),
     ("Weather", "weather"),
-    ("Rain looks", "weather"),
+    ("Rain looks", "rain_looks"),
     ("Low FPS Night", "low_fps_night"),
     // Sound.
     ("Volume", "sound"),
@@ -34,7 +36,7 @@ const ICONS: &[(&str, &str)] = &[
     ("Emotes", "emotes"),
     ("Toys", "toys"),
     ("Notifications", "notifications"),
-    ("Chat sounds", "text"),
+    ("Chat sounds", "chat_sounds"),
     // Gameplay.
     ("Players and models", "players"),
     ("Sabers", "gameplay"),
@@ -60,26 +62,26 @@ const ICONS: &[(&str, &str)] = &[
     ("Movement", "movement"),
     ("Status bar", "status_bar"),
     ("Scoreboard", "scoreboard"),
-    ("Over the game", "hud"),
+    ("Over the game", "over_game"),
     // Chat.
     ("Chat box", "text"),
     ("Chat", "text"),
     ("Chat look", "chat_look"),
     ("Chat tabs", "chat_tabs"),
     ("Do not disturb", "dnd"),
-    ("Duel lines", "duels"),
+    ("Duel lines", "duel_lines"),
     ("SJK chat", "sjk_chat"),
-    ("Translation", "sjk_chat"),
-    ("Privacy and blocks", "identity"),
+    ("Translation", "translation"),
+    ("Privacy and blocks", "privacy"),
     // Mods.
     ("Packs", "packs"),
     ("Server mods", "server_mods"),
-    ("JA+ plugin options", "server_mods"),
-    ("jaPRO plugin options", "server_mods"),
+    ("JA+ plugin options", "plugin_options"),
+    ("jaPRO plugin options", "plugin_options"),
     ("JoF content", "jof"),
-    ("Sith cloud", "jof"),
-    ("Map tools", "other_controls"),
-    ("Experimental", "options"),
+    ("Sith cloud", "sith_cloud"),
+    ("Map tools", "map_tools"),
+    ("Experimental", "experimental"),
     // Network.
     ("SJK online", "online"),
     ("SJK", "online"),
@@ -87,11 +89,11 @@ const ICONS: &[(&str, &str)] = &[
     // First setup.
     ("From another client", "import"),
     ("Look", "theme"),
-    ("Camera and aim", "camera"),
-    ("Force shells", "force_powers"),
+    ("Camera and aim", "camera_aim"),
+    ("Force shells", "force_shells"),
     // A search's groups, where the category's own picture does not answer.
-    (super::search::BEST, "credits"),
-    (super::sections::MORE, "options"),
+    (super::search::BEST, "best_match"),
+    (super::sections::MORE, "more"),
     ("Display", "video"),
     ("Graphics", "graphics"),
     ("Sound", "sound"),

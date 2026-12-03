@@ -1,5 +1,5 @@
 //! The SJK UI's in-game main page beyond its list (`docs/sjk-ui.md`, In-game menu):
-//! the named row of tools under the dial, and the match card's controls (the vote on
+//! the bar of tools along the top, and the match card's controls (the vote on
 //! in a card of its own over the match card, the player's side and Call a vote under
 //! its numbers). The model, the order and the keys are [`super::super::sjk_focus`]'s.
 //!
@@ -10,15 +10,20 @@ use crate::hud::{VOTE_NO_KEY as NO_KEY, VOTE_YES_KEY as YES_KEY};
 use crate::menu::sjk::{key_hint_width, wrap_coloured};
 use sjk_client::LegacyTeamChoice;
 
-/// The row of tools under the dial: its left edge, top, a tool's height, the gap
-/// between tools and between lines, and how far right a line may reach (short of the
-/// keys' line and the match card's column). Each tool is its picture and its name.
-const ROW_X: f32 = 96.0;
-const ROW_TOP: f32 = 842.0;
-const ROW_RIGHT: f32 = 1300.0;
-const TOOL: f32 = 38.0;
-const TOOL_GAP: f32 = 10.0;
-const TOOL_PICTURE: f32 = 26.0;
+/// The bar of tools along the top (Sol, 03/12/2026: "put them all on top"): its left
+/// edge and top, its height and inner margin, a tool's height, the gap between tools
+/// and the room a group's dividing line takes, and how far right the bar may reach
+/// (short of the vote's card and the match card's column). Each tool is its picture
+/// and its name.
+const BAR_X: f32 = 40.0;
+const BAR_TOP: f32 = 24.0;
+const BAR_HEIGHT: f32 = 60.0;
+const BAR_PAD: f32 = 10.0;
+const BAR_RIGHT: f32 = CARD_X - 60.0;
+const TOOL: f32 = BAR_HEIGHT - BAR_PAD * 2.0;
+const TOOL_GAP: f32 = 6.0;
+const GROUP_GAP: f32 = 22.0;
+const TOOL_PICTURE: f32 = 30.0;
 /// The tools' name size; Rajdhani at 19 is about 7.6 pixels a character.
 const TOOL_TEXT: f32 = 19.0;
 /// Pointer token of icon `i` of [`Icon::ALL`].
@@ -30,15 +35,21 @@ pub(crate) const CONTROL_TOKEN: u16 = 820;
 /// it), inner margin, the highest its top goes, and its question's sizes, largest
 /// first (a long question takes a smaller size before the match card slides down for
 /// it); the line naming who asked a poll.
-const VOTE_BOTTOM: f32 = CARD_TOP - 10.0;
-const VOTE_PAD: f32 = 16.0;
-const VOTE_TOP: f32 = 20.0;
+const VOTE_BOTTOM: f32 = CARD_TOP - CARD_PAD - PANEL_GAP;
+const VOTE_PAD: f32 = CARD_PAD;
+/// Its margin above and below, a little tighter than at its sides.
+const VOTE_EDGE: f32 = 16.0;
+const VOTE_TOP: f32 = 10.0;
 const QUESTION_SIZES: [f32; 3] = [26.0, 22.0, 19.0];
-const ASKER_LINE: f32 = 24.0;
+const ASKER_LINE: f32 = 22.0;
+/// The vote's Yes and No: wide enough for their picture and word.
+const VOTE_BUTTON: f32 = 128.0;
 /// The side's line under the card's numbers.
 const SIDE_TOP: f32 = 600.0;
 /// The card's buttons: their height and gap.
 const BUTTON: f32 = 40.0;
+/// The bottom of the side's buttons, where the match card's panel ends.
+pub(super) const SIDE_BOTTOM: f32 = SIDE_TOP + 40.0 + BUTTON;
 const BUTTON_GAP: f32 = 12.0;
 
 /// The token the canvas focuses: the list's chosen row, an icon, a card control or the
@@ -71,122 +82,170 @@ pub(crate) fn icon_of(token: u16) -> Option<Icon> {
         .copied()
 }
 
-/// A tool's width in the row: its picture, its name, F8 for Camera control.
-fn tool_width(icon: Icon, s: f32) -> f32 {
+/// A tool's width in the bar: its picture and, unless `compact`, its name and F8 for
+/// Camera control.
+fn tool_width(icon: Icon, compact: bool, s: f32) -> f32 {
+    if compact {
+        return TOOL;
+    }
     let k = crate::text::style::current().scale.max(0.5);
     let name = 7.6 * k * icon.label().chars().count() as f32;
     let key = icon
         .key()
-        .map_or(0.0, |key| key_hint_width(&[key], "", s) / s);
-    14.0 + TOOL_PICTURE + 10.0 + name + key + 18.0
+        .map_or(0.0, |key| key_hint_width(&[key], "", s) / s + 10.0);
+    10.0 + TOOL_PICTURE + 10.0 + name + key + 14.0
 }
 
-/// Where each shown tool sits (frame pixels): along the row from its left edge, a
-/// tool that would pass [`ROW_RIGHT`] starting a new line under it.
-pub(super) fn tool_places(icons: &[Icon], s: f32) -> impl Iterator<Item = (Icon, [f32; 4])> + '_ {
-    let mut x = ROW_X;
-    let mut y = ROW_TOP;
-    icons.iter().map(move |icon| {
-        let width = tool_width(*icon, s);
-        if x > ROW_X && x + width > ROW_RIGHT {
-            x = ROW_X;
-            y += TOOL + 8.0;
+/// The bar as laid out: each shown tool's place (frame pixels), the dividing lines'
+/// x between its groups, the bar's own rectangle, and whether the names were left out
+/// to fit (a large text scale, many tools): then only the pictures show, and the one
+/// lit says its name under the bar.
+pub(super) struct Bar {
+    pub(super) tools: Vec<(Icon, [f32; 4])>,
+    dividers: Vec<f32>,
+    pub(super) rect: [f32; 4],
+    compact: bool,
+}
+
+/// Lay the bar out for `icons`, named when they fit before [`BAR_RIGHT`].
+pub(super) fn bar(icons: &[Icon], s: f32) -> Bar {
+    let lay = |compact: bool| {
+        let mut x = BAR_X + BAR_PAD;
+        let mut tools = Vec::new();
+        let mut dividers = Vec::new();
+        let mut group = None;
+        for icon in icons {
+            if group.is_some_and(|group| group != icon.group()) {
+                dividers.push(x - TOOL_GAP + GROUP_GAP * 0.5);
+                x += GROUP_GAP - TOOL_GAP;
+            }
+            group = Some(icon.group());
+            let width = tool_width(*icon, compact, s);
+            tools.push((*icon, [x, BAR_TOP + BAR_PAD, width, TOOL]));
+            x += width + TOOL_GAP;
         }
-        let place = [x, y, width, TOOL];
-        x += width + TOOL_GAP;
-        (*icon, place)
-    })
+        let right = x - TOOL_GAP + BAR_PAD;
+        Bar {
+            tools,
+            dividers,
+            rect: [BAR_X, BAR_TOP, right - BAR_X, BAR_HEIGHT],
+            compact,
+        }
+    };
+    let named = lay(false);
+    if named.rect[0] + named.rect[2] <= BAR_RIGHT {
+        named
+    } else {
+        lay(true)
+    }
 }
 
-/// The named row of tools under the dial: each a pill with its picture and name
-/// (Camera control's key after it), lit gold while hovered or focused, the staff
-/// keys' quieter; what the one hovered or focused opens is said under the row.
-pub(super) fn icon_row(canvas: &mut MenuCanvas, frame: &Frame, extras: &Extras<'_>) {
+/// The bar of tools along the top: each tool its picture and name, lit gold while
+/// hovered or focused (its edge bright gold when focused), the staff keys' quieter, a
+/// thin line between groups. What the one lit opens is said under the bar, on a slim
+/// panel of its own; its rectangle is returned for the page's panels.
+pub(super) fn tool_bar(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    extras: &Extras<'_>,
+    bar: &Bar,
+) -> Option<[f32; 4]> {
     let s = frame.s;
     let mut named = None;
-    let mut bottom = ROW_TOP;
-    for (icon, [x, y, width, height]) in tool_places(extras.icons, s) {
+    for &(icon, [x, y, width, height]) in &bar.tools {
         let token = icon_token(icon);
         let focused = extras.focus == Focus::Row(icon);
         let lit = focused || canvas.token_hovered(token);
         if lit && (named.is_none() || focused) {
-            named = Some(icon);
+            named = Some((icon, x));
         }
-        bottom = y + height;
         let rect = frame.rect(x, y, width, height);
         let alpha = match (lit, icon.staff_only()) {
             (true, _) => 1.0,
-            (false, true) => 0.55,
-            (false, false) => 0.85,
+            (false, true) => 0.6,
+            (false, false) => 0.9,
         };
-        let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-            rect,
-            radius: rect.height * 0.5,
-            color: if lit {
-                color::alpha(color::gold(), 0.16)
-            } else {
-                color::alpha(color::space(), 0.5)
-            },
-        });
-        let _ = canvas.draw_list_mut().push(DrawCommand::Border {
-            rect,
-            radius: rect.height * 0.5,
-            width: if focused { 2.0 * s } else { 1.0 * s },
-            color: match (focused, lit) {
-                (true, _) => color::gold_bright(),
-                (false, true) => color::alpha(color::gold(), 0.7),
-                (false, false) => color::alpha(color::gold(), 0.3),
-            },
-        });
-        let inset = (height - TOOL_PICTURE) * 0.5;
-        if let Some(texture) = crate::settings_icons::texture(icon.picture()) {
-            let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuad {
-                rect: frame.rect(x + 14.0, y + inset, TOOL_PICTURE, TOOL_PICTURE),
-                texture,
-                color: Color::new(1.0, 1.0, 1.0, alpha),
+        if lit {
+            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+                rect,
+                radius: rect.height * 0.5,
+                color: color::alpha(color::gold(), 0.16),
+            });
+            let _ = canvas.draw_list_mut().push(DrawCommand::Border {
+                rect,
+                radius: rect.height * 0.5,
+                width: if focused { 2.0 * s } else { 1.0 * s },
+                color: if focused {
+                    color::gold_bright()
+                } else {
+                    color::alpha(color::gold(), 0.7)
+                },
             });
         }
-        let name_x = x + 14.0 + TOOL_PICTURE + 10.0;
-        text(
-            canvas,
-            TextFamily::Display,
-            format_args!("{}", icon.label()),
-            frame.rect(name_x, y, width - (name_x - x), height),
-            TOOL_TEXT * s,
-            if lit {
-                color::gold_bright()
-            } else {
-                color::alpha(color::text(), alpha)
-            },
-            FontWeight::Semibold,
-            TextAlign::Start,
-        );
-        if let Some(key) = icon.key() {
-            let caps = key_hint_width(&[key], "", s) / s;
-            let [left, top] =
-                frame.point(x + width - 18.0 - caps + 12.0, y + (height - 24.0) * 0.5);
-            key_hint(canvas, &[key], "", left, top, s);
+        let inset = (height - TOOL_PICTURE) * 0.5;
+        let picture_x = if bar.compact { x + inset } else { x + 10.0 };
+        if let Some(picture) = crate::settings_icons::picture(icon.picture()) {
+            let mut quad =
+                picture.quad(frame.rect(picture_x, y + inset, TOOL_PICTURE, TOOL_PICTURE));
+            if let DrawCommand::TexturedQuadUv { color, .. } = &mut quad {
+                color.a = alpha;
+            }
+            let _ = canvas.draw_list_mut().push(quad);
+        }
+        if !bar.compact {
+            let name_x = x + 10.0 + TOOL_PICTURE + 10.0;
+            text(
+                canvas,
+                TextFamily::Display,
+                format_args!("{}", icon.label()),
+                frame.rect(name_x, y, width - (name_x - x), height),
+                TOOL_TEXT * s,
+                if lit {
+                    color::gold_bright()
+                } else {
+                    color::alpha(color::text(), alpha)
+                },
+                FontWeight::Semibold,
+                TextAlign::Start,
+            );
+            if let Some(key) = icon.key() {
+                let caps = key_hint_width(&[key], "", s) / s;
+                let [left, top] = frame.point(x + width - 14.0 - caps, y + (height - 24.0) * 0.5);
+                key_hint(canvas, &[key], "", left, top, s);
+            }
         }
         canvas.hit_region(token, rect);
     }
-    // What it opens, under the row while there is room above the profile card.
-    let Some(icon) = named else {
-        return;
-    };
-    let hint_top = bottom + 8.0;
-    if hint_top + 22.0 > crate::profile_card::AREA[1] - 4.0 {
-        return;
+    for divider in &bar.dividers {
+        let _ = canvas.draw_list_mut().push(DrawCommand::SolidRect {
+            rect: frame.rect(*divider, BAR_TOP + 16.0, 1.0, BAR_HEIGHT - 32.0),
+            color: color::alpha(color::holo(), 0.35),
+        });
     }
+    // What the lit tool opens, under the bar from the tool's place (its name first
+    // when the bar shows pictures only).
+    let (icon, x) = named?;
+    let words = crate::terms::say(icon.hint());
+    let line = if bar.compact {
+        format!("{}: {words}", icon.label())
+    } else {
+        words.to_string()
+    };
+    let k = crate::text::style::current().scale.max(0.5);
+    let width = kit::BODY_LETTER * 17.0 * k * line.chars().count() as f32;
+    let top = BAR_TOP + BAR_HEIGHT + 10.0;
+    let x = x.min(BAR_RIGHT - width - 32.0).max(BAR_X);
     text(
         canvas,
         TextFamily::Body,
-        format_args!("{}", crate::terms::say(icon.hint())),
-        frame.rect(ROW_X + 4.0, hint_top, ROW_RIGHT - ROW_X, 22.0),
-        16.0 * s,
+        format_args!("{line}"),
+        frame.rect(x + 16.0, top + 6.0, width + 40.0, 24.0),
+        17.0 * s,
         color::muted(),
         FontWeight::Regular,
         TextAlign::Start,
     );
+    Some([x, top, width + 32.0, 36.0])
 }
 
 /// The card's controls: while a vote is on, its own card over the match card (what is
@@ -253,11 +312,12 @@ pub(super) fn card_controls(
     let mut x = CARD_X;
     let top = SIDE_TOP + 40.0;
     for each in line {
-        kit::button(
+        kit::icon_button(
             canvas,
             frame,
             [x, top, width, BUTTON],
             each.control.label(),
+            Some(each.control.picture()),
             false,
             each.enabled,
             focused(each.control),
@@ -291,11 +351,23 @@ pub(super) struct VotePlace {
     size: f32,
 }
 
+impl VotePlace {
+    /// Its panel's rectangle, in frame pixels.
+    pub(super) fn panel(&self) -> [f32; 4] {
+        [
+            CARD_X - VOTE_PAD,
+            self.top,
+            CARD_WIDTH + VOTE_PAD * 2.0,
+            self.height,
+        ]
+    }
+}
+
 /// The height of a vote card with `lines` lines of question at `size`, and the line
 /// naming who asked (`asker`).
 fn vote_height(lines: usize, size: f32, asker: bool) -> f32 {
     let asker = if asker { ASKER_LINE } else { 0.0 };
-    VOTE_PAD * 2.0 + 22.0 + 8.0 + asker + (size + 4.0) * lines as f32 + 10.0 + 6.0 + 14.0 + BUTTON
+    VOTE_EDGE * 2.0 + 22.0 + 6.0 + asker + (size + 3.0) * lines as f32 + 8.0 + 6.0 + 12.0 + BUTTON
 }
 
 /// Where the vote's card goes: over the match card, the whole question shown, as
@@ -311,7 +383,12 @@ pub(super) fn vote_place(card: &Card, chat: bool) -> VotePlace {
     };
     let asker = !card.vote_asker.is_empty();
     let above = VOTE_BOTTOM - VOTE_TOP;
-    let floor = if chat { CHAT_TOP - 14.0 } else { KEYS_Y - 40.0 };
+    // The card's panel keeps clear of the chat's.
+    let floor = if chat {
+        CHAT_TOP - CHAT_PAD - PANEL_GAP - CARD_PAD
+    } else {
+        KEYS_Y - 40.0
+    };
     let slide = (floor - (SIDE_TOP + 40.0 + BUTTON)).max(0.0);
     let mut fitted = (Vec::new(), QUESTION_SIZES[0], 0.0);
     for size in QUESTION_SIZES {
@@ -326,7 +403,9 @@ pub(super) fn vote_place(card: &Card, chat: bool) -> VotePlace {
     let (lines, size, height) = fitted;
     let shift = (height - above).clamp(0.0, slide);
     VotePlace {
-        top: VOTE_BOTTOM + shift - height,
+        // The longest question JA+ lets through fits at the smallest size; a larger
+        // text scale may still reach the top.
+        top: (VOTE_BOTTOM + shift - height).max(4.0),
         height,
         shift,
         lines,
@@ -348,20 +427,8 @@ fn vote_card(
 ) {
     let s = frame.s;
     let top = place.top;
-    // The column's scrim is behind it; the gold edge says it asks for an answer.
-    let panel = frame.rect(
-        CARD_X - VOTE_PAD,
-        top,
-        CARD_WIDTH + VOTE_PAD * 2.0,
-        place.height,
-    );
-    let _ = canvas.draw_list_mut().push(DrawCommand::Border {
-        rect: panel,
-        radius: 14.0 * s,
-        width: 1.5 * s,
-        color: color::alpha(color::gold(), 0.45),
-    });
-    let mut y = top + VOTE_PAD;
+    // Its panel, gold-edged as it asks for an answer, is the page's ([`VotePlace::panel`]).
+    let mut y = top + VOTE_EDGE;
     // Rounded down, as the HUD's vote card counts.
     let seconds = card.vote_ms.max(0) / 1_000;
     text(
@@ -391,7 +458,7 @@ fn vote_card(
         FontWeight::Regular,
         TextAlign::End,
     );
-    y += 30.0;
+    y += 28.0;
     if !card.vote_asker.is_empty() {
         text(
             canvas,
@@ -405,7 +472,7 @@ fn vote_card(
         );
         y += ASKER_LINE;
     }
-    let pitch = place.size + 4.0;
+    let pitch = place.size + 3.0;
     for line in &place.lines {
         text(
             canvas,
@@ -419,7 +486,7 @@ fn vote_card(
         );
         y += pitch;
     }
-    y += 10.0;
+    y += 8.0;
     // The yes share of the votes cast.
     let cast = (card.vote_yes + card.vote_no).max(0);
     let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
@@ -435,21 +502,22 @@ fn vote_card(
             color: color::gold(),
         });
     }
-    y += 6.0 + 14.0;
+    y += 6.0 + 12.0;
     let mut bx = CARD_X;
     for each in [Control::VoteYes, Control::VoteNo] {
         let (focused, token) = control(each);
-        kit::button(
+        kit::icon_button(
             canvas,
             frame,
-            [bx, y, 120.0, BUTTON],
+            [bx, y, VOTE_BUTTON, BUTTON],
             each.label(),
+            Some(each.picture()),
             true,
             true,
             focused,
             token,
         );
-        bx += 120.0 + BUTTON_GAP;
+        bx += VOTE_BUTTON + BUTTON_GAP;
     }
     let [left, top] = frame.point(bx + 8.0, y + (BUTTON - 24.0) * 0.5);
     let after = key_hint(canvas, &[YES_KEY], "yes", left, top, s);

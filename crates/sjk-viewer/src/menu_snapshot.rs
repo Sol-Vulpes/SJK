@@ -767,6 +767,9 @@ fn menu_snapshot() {
         let texture = crate::ui_renderer::settings_icon(index);
         shots.icons.insert(texture.0, icon.into_rgba8());
     }
+    for (texture, picture) in crate::settings_icons::sheet_pictures() {
+        shots.icons.insert(texture.0, picture);
+    }
     // The credits' cards wear medals.
     medal_icons(&mut shots.icons);
     let font = &shots.font;
@@ -2272,6 +2275,9 @@ fn sjk_settings_snapshot() {
     for (texture, cell) in crate::settings_icons::small_cells() {
         icons.insert(texture.0, cell);
     }
+    for (texture, picture) in crate::settings_icons::sheet_pictures() {
+        icons.insert(texture.0, picture);
+    }
     let directory = tempfile::tempdir().unwrap();
     let mut console =
         crate::console::ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
@@ -2721,6 +2727,9 @@ fn sjk_first_setup_snapshot() {
     }
     for (texture, cell) in crate::settings_icons::small_cells() {
         icons.insert(texture.0, cell);
+    }
+    for (texture, picture) in crate::settings_icons::sheet_pictures() {
+        icons.insert(texture.0, picture);
     }
     for picture in crate::setup_pictures::Picture::ALL {
         icons.insert(picture.texture().0, picture.decoded());

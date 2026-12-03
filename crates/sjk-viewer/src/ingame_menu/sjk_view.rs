@@ -38,6 +38,7 @@ use std::fmt::Write as _;
 
 #[path = "sjk_dock.rs"]
 mod dock;
+use dock::SIDE_BOTTOM;
 pub(crate) use dock::{CONTROL_TOKEN, icon_of};
 
 /// An entry of the main page, in the dial's order. Team and Vote live on the match
@@ -88,6 +89,19 @@ impl Entry {
             Self::Settings => "Settings",
             Self::Servers => "Servers",
             Self::Leave => "Leave",
+        }
+    }
+
+    /// Its picture before its label (`settings_icons::picture`).
+    fn picture(self) -> &'static str {
+        match self {
+            Self::Resume => "resume",
+            Self::Profile => "profile",
+            Self::Collection => "collection",
+            Self::Players => "everyone",
+            Self::Settings => "settings",
+            Self::Servers => "servers",
+            Self::Leave => "leave",
         }
     }
 
@@ -359,18 +373,39 @@ const DIAL_DRIFT: f64 = 0.02;
 const SMALL_EMBLEM: [f32; 2] = [196.0, 540.0];
 const SMALL_EMBLEM_SIZE: f32 = 150.0;
 const SMALL_EMBLEM_RING: f32 = 112.0;
+/// The main page's entries wear their picture before their label: its side, and how far
+/// the label stands after the entry's place on the circle.
+const ENTRY_PICTURE: f32 = 30.0;
+const ENTRY_PICTURE_ROOM: f32 = 42.0;
+
+/// How far `page`'s labels stand after their place on the circle: past the picture on
+/// the main page, none elsewhere.
+fn entry_indent(page: Page) -> f32 {
+    if page == Page::Main {
+        ENTRY_PICTURE_ROOM
+    } else {
+        0.0
+    }
+}
+
 /// An entry's pointer area: from a little before its start, this wide.
 const ENTRY_REACH: f32 = 680.0;
 /// The match card's column.
 const CARD_X: f32 = 1360.0;
 const CARD_WIDTH: f32 = 464.0;
 const CARD_TOP: f32 = 218.0;
+/// The room inside the right column's panels (the vote's, the match card's, the
+/// chat's) round their content, and the gap between two panels.
+const CARD_PAD: f32 = 20.0;
+const CHAT_PAD: f32 = 20.0;
+const PANEL_GAP: f32 = 12.0;
 /// A line of medals on the Players page's card.
 const MEDAL_PITCH: f32 = 44.0;
-/// The keys' line, and where it ends at the latest: clear of the docked chat's field
-/// (x 1346), with room between their scrims.
+/// The keys' line, and where it may run: between the profile card's panel and the docked
+/// chat's, its own panel clear of both.
 const KEYS_Y: f32 = 1004.0;
-const KEYS_RIGHT: f32 = 1270.0;
+const KEYS_LEFT: f32 = crate::profile_card::AREA[0] + crate::profile_card::AREA[2] + 40.0;
+const KEYS_RIGHT: f32 = CARD_X - CHAT_PAD - PANEL_GAP - 28.0;
 /// Pointer token of the player's profile card, bottom left (`profile_card`).
 pub(crate) const CARD_TOKEN: u16 = 900;
 /// Pointer token of Trade on the Players page's player card (`crate::player_trades`).
@@ -477,8 +512,6 @@ fn entry_point(index: usize, count: usize) -> [f32; 2] {
 pub(crate) struct Motion {
     /// Where the mark is (radians), `None` before the first frame.
     angle: Option<f32>,
-    /// The page's scrims, easing with what they darken ([`kit::Scrims`]).
-    scrims: kit::Scrims,
     /// Menu time of the last frame.
     last: f64,
 }
@@ -562,24 +595,24 @@ pub(super) fn build(
         _ => None,
     };
     canvas.begin_transparent(viewport);
-    // The scrims go under what they darken, fitted to it once it is laid out.
-    let scrims_at = canvas.draw_list_mut().len();
-    let mut blocks = Blocks::default();
+    // Each block of the page stands on an acrylic panel, laid under it at the end.
+    let mut panels = kit::Panels::open(canvas);
+    let quiet = kit::PanelEdge::Quiet;
     let seconds = crate::menu::art::motion::seconds();
     if table {
-        // The emblem stays; the table takes the dial's place.
+        // The emblem stays, small and unboxed; the table takes the dial's place.
         anchor(canvas, &frame, view, 0, motion, seconds, false);
         players_table(canvas, &frame, view, rows, roster);
-        // With the player's card, one block across.
-        let bottom = (TABLE_TOP + rows.labels.len() as f32 * TABLE_PITCH)
-            .max(SMALL_EMBLEM[1] + SMALL_EMBLEM_RING);
-        let right = if player.is_some() {
-            CARD_X + CARD_WIDTH
-        } else {
-            TABLE_X + TABLE_WIDTH
-        };
-        let left = SMALL_EMBLEM[0] - SMALL_EMBLEM_RING;
-        blocks.list = Some([left, TABLE_TITLE_Y, right - left, bottom - TABLE_TITLE_Y]);
+        let bottom = TABLE_TOP + rows.labels.len() as f32 * TABLE_PITCH;
+        panels.add(
+            [
+                TABLE_X - 20.0,
+                TABLE_TITLE_Y - 22.0,
+                TABLE_WIDTH + 40.0,
+                bottom - TABLE_TITLE_Y + 34.0,
+            ],
+            quiet,
+        );
     } else {
         anchor(
             canvas,
@@ -591,7 +624,7 @@ pub(super) fn build(
             extras.focus == Focus::List,
         );
         entries(canvas, &frame, view, rows, extras.focus == Focus::List);
-        blocks.list = Some(list_block(view, rows, extras));
+        panels.add(list_panel(view, rows), quiet);
     }
     let main = view.page == Page::Main;
     let vote = (main && card.known && player.is_none() && extras.controls.takes(Control::VoteYes))
@@ -615,11 +648,9 @@ pub(super) fn build(
                 status,
                 blocked.is_none(),
             );
-            if !table {
-                blocks.column = Some([CARD_X, CARD_TOP, CARD_WIDTH, under + 48.0 - CARD_TOP]);
-            }
             // Trade, for another SJK player: gold when it can go, else why not.
-            if !player.you && !player.bot && player.hub.is_some() {
+            let trade = !player.you && !player.bot && player.hub.is_some();
+            if trade {
                 trade_button(
                     canvas,
                     &frame,
@@ -628,6 +659,16 @@ pub(super) fn build(
                     &crate::terms::say(roster.trade_hint()),
                 );
             }
+            let bottom = if trade { under + 50.0 } else { under - 16.0 };
+            panels.add(
+                [
+                    CARD_X - CARD_PAD,
+                    CARD_TOP - CARD_PAD,
+                    CARD_WIDTH + CARD_PAD * 2.0,
+                    bottom - CARD_TOP + CARD_PAD * 2.0,
+                ],
+                quiet,
+            );
         }
         None if card.known => {
             let shift = vote.as_ref().map_or(0.0, |vote| vote.shift);
@@ -635,15 +676,31 @@ pub(super) fn build(
             if main {
                 dock::card_controls(canvas, &frame, card, view, extras, vote.as_ref());
             }
-            let top = vote.as_ref().map_or(CARD_TOP, |vote| vote.top);
+            if let Some(vote) = &vote {
+                panels.add(vote.panel(), kit::PanelEdge::Gold);
+            }
             // The side's buttons on the main page, else the players' line.
-            let bottom = shift + if main { 680.0 } else { 610.0 };
-            blocks.column = Some([CARD_X - 16.0, top, CARD_WIDTH + 32.0, bottom - top]);
+            let bottom = shift + if main { SIDE_BOTTOM } else { 610.0 };
+            panels.add(
+                [
+                    CARD_X - CARD_PAD,
+                    CARD_TOP + shift - CARD_PAD,
+                    CARD_WIDTH + CARD_PAD * 2.0,
+                    bottom - CARD_TOP + CARD_PAD * 2.0,
+                ],
+                quiet,
+            );
         }
         None => {}
     }
     if main {
-        dock::icon_row(canvas, &frame, extras);
+        let bar = dock::bar(extras.icons, frame.s);
+        if !bar.tools.is_empty() {
+            panels.add(bar.rect, quiet);
+        }
+        if let Some(hint) = dock::tool_bar(canvas, &frame, extras, &bar) {
+            panels.add(hint, quiet);
+        }
         if let Some(chat) = extras.chat.as_mut() {
             chat_dock::draw(
                 canvas,
@@ -654,26 +711,21 @@ pub(super) fn build(
                 extras.focus == Focus::Chat,
                 CHAT_TOKENS,
             );
+            let place = CHAT_PLACE;
+            panels.add(
+                [
+                    place.x - CHAT_PAD,
+                    place.top - CHAT_PAD,
+                    place.width + CHAT_PAD * 2.0,
+                    place.bottom() - place.top + CHAT_PAD * 1.5,
+                ],
+                quiet,
+            );
         }
     }
-    if let Some(chat) = extras.chat.as_ref().filter(|_| main) {
-        // The chat goes under the card in the same block, else on its own; its lines
-        // when it has some, else its name and field.
-        let place = CHAT_PLACE;
-        let top = if chat.view.lines.is_empty() {
-            place.field_top() - 44.0
-        } else {
-            place.top
-        };
-        let left = place.x - 16.0;
-        let width = place.width + 32.0;
-        blocks.column = Some(match blocks.column {
-            Some([x, y, w, _]) => [x.min(left), y, w.max(width), place.bottom() - y],
-            None => [left, top, width, place.bottom() - top],
-        });
-    }
     if profile_card_room(view.page, if table { 0 } else { rows.labels.len() }) {
-        blocks.profile = Some(crate::profile_card::AREA);
+        let [x, y, width, height] = crate::profile_card::AREA;
+        panels.add([x - 8.0, y - 8.0, width + 16.0, height + 16.0], quiet);
         let lit = canvas.token_hovered(CARD_TOKEN);
         crate::profile_card::with(|summary| {
             crate::profile_card::draw(
@@ -691,15 +743,8 @@ pub(super) fn build(
     }
     let chat = extras.chat.as_ref().map(|chat| chat.dock.is_typing());
     let [left, right] = keys(canvas, &frame, view.page, extras.focus, chat);
-    blocks.keys = Some([left, KEYS_Y, right - left, 24.0]);
-    let content_end = canvas.draw_list_mut().len();
-    motion.scrims.draw(
-        canvas,
-        &frame,
-        &[blocks.list, blocks.column, blocks.profile, blocks.keys],
-        seconds,
-    );
-    canvas.draw_list_mut().sink(content_end, scrims_at);
+    panels.add(kit::keys_panel(left, right, KEYS_Y), quiet);
+    panels.close(canvas, &frame);
     // The chat's sender card goes over everything, its targets last.
     if let Some(chat) = extras.chat.as_mut() {
         chat_dock::sender_card(
@@ -730,56 +775,54 @@ fn profile_card_room(page: Page, count: usize) -> bool {
     last + m.pitch * 0.5 + under <= crate::profile_card::AREA[1] - 8.0
 }
 
-/// The blocks of a page the scrims darken behind ([`kit::Scrims`]), in frame pixels:
-/// the dial with its list (or the Players table), the right column (the match card or
-/// a player's, the vote's card over it and the docked chat under it), the profile card
-/// and the keys' line.
-#[derive(Default)]
-struct Blocks {
-    list: Option<[f32; 4]>,
-    column: Option<[f32; 4]>,
-    profile: Option<[f32; 4]>,
-    keys: Option<[f32; 4]>,
-}
-
-/// The dial and its entries as a block: the ring, the page's name, each entry's label
-/// as wide as its letters, the chosen one's line under it, and on the main page the row
-/// of tools. Kept short of the right column, so its shade and the column's stay apart.
-fn list_block(view: &View<'_>, rows: &Rows<'_>, extras: &Extras<'_>) -> [f32; 4] {
+/// The panel under the dial and its entries: round the ring and each entry's label as
+/// wide as its letters, the chosen one's line under it and the page's name over the
+/// first; short of the right column. The emblem in its ring stands on the glass too.
+fn list_panel(view: &View<'_>, rows: &Rows<'_>) -> [f32; 4] {
     let count = rows.labels.len();
     let k = crate::text::style::current().scale.max(0.5);
+    let pad = 30.0;
     let mut left = DIAL[0] - DIAL_RADIUS;
     let mut top = DIAL[1] - DIAL_RADIUS;
     let mut right = DIAL[0] + DIAL_RADIUS;
     let mut bottom = DIAL[1] + DIAL_RADIUS;
     if count > 0 {
         let m = metrics(count);
-        let [_, first] = on_circle(entry_offset(0, count) - m.pitch.max(56.0));
-        top = top.min(first - 15.0);
+        if rows
+            .title
+            .or_else(|| page_title(view.page, view.siege))
+            .is_some()
+        {
+            let [_, first] = on_circle(entry_offset(0, count) - m.pitch.max(56.0));
+            top = top.min(first - 15.0);
+        }
+        // Every row measured as if chosen, so the panel keeps its size as the
+        // choice moves.
         for (row, label) in rows.labels.iter().enumerate() {
-            let chosen = row == view.selected_row;
-            let size = if chosen { m.chosen } else { m.size };
+            let size = m.chosen;
             let hint = rows.hints.get(row).map_or("", String::as_str);
             let letters =
                 label.chars().count() + if m.hints { 0 } else { hint.chars().count() + 2 };
             let [x, y] = entry_point(row, count);
+            let x = x + entry_indent(view.page);
             right = right.max(x + kit::DISPLAY_LETTER * size * k * letters as f32);
+            top = top.min(y - size * 0.6);
             let mut under = y + size * 0.6;
-            if chosen && m.hints && !hint.is_empty() {
+            if m.hints && !hint.is_empty() {
                 right = right.max(x + kit::BODY_LETTER * 17.0 * k * hint.chars().count() as f32);
                 under = y + 44.0;
             }
             bottom = bottom.max(under);
         }
+        left = left.min(DIAL[0] - DIAL_RADIUS);
     }
-    for (_, [x, y, width, height]) in dock::tool_places(extras.icons, 1.0) {
-        left = left.min(x);
-        right = right.max(x + width);
-        // The hint under the row.
-        bottom = bottom.max(y + height + 30.0);
-    }
-    let right = right.min(CARD_X - 120.0);
-    [left, top, right - left, bottom - top]
+    let right = (right + pad).min(CARD_X - CARD_PAD - PANEL_GAP * 3.0);
+    [
+        left - pad,
+        top - pad,
+        right - (left - pad),
+        bottom - top + pad * 2.0,
+    ]
 }
 
 /// The dial and SJK's emblem inside it, drawn as the main page's: the UI ring, its
@@ -881,7 +924,24 @@ fn entries(canvas: &mut MenuCanvas, frame: &Frame, view: &View<'_>, rows: &Rows<
             (false, true, _) => color::muted(),
         };
         let size = if chosen { m.chosen } else { m.size };
-        let [x, y] = entry_point(row, count);
+        let [start, y] = entry_point(row, count);
+        let x = start + entry_indent(view.page);
+        let picture = (view.page == Page::Main)
+            .then(|| Entry::at(row))
+            .flatten()
+            .and_then(|entry| crate::settings_icons::picture(entry.picture()));
+        if let Some(picture) = picture {
+            let side = if chosen {
+                ENTRY_PICTURE + 4.0
+            } else {
+                ENTRY_PICTURE
+            };
+            let mut quad = picture.quad(frame.rect(start, y - side * 0.5, side, side));
+            if let DrawCommand::TexturedQuadUv { color, .. } = &mut quad {
+                color.a = if chosen { 1.0 } else { 0.7 };
+            }
+            let _ = canvas.draw_list_mut().push(quad);
+        }
         let rect = frame.rect(x, y - size * 0.6, 640.0, size * 1.2);
         if m.hints || hint.is_empty() {
             text(
@@ -930,7 +990,7 @@ fn entries(canvas: &mut MenuCanvas, frame: &Frame, view: &View<'_>, rows: &Rows<
         }
         canvas.hit_region(
             row as u16,
-            frame.rect(x - 24.0, y - m.pitch * 0.5, ENTRY_REACH, m.pitch),
+            frame.rect(start - 24.0, y - m.pitch * 0.5, ENTRY_REACH, m.pitch),
         );
     }
 }
@@ -949,7 +1009,7 @@ fn keys(
     let (list_tab, card_tab) = if chat.is_some() {
         ("next area", "chat")
     } else {
-        ("icons and match", "list")
+        ("tools and match", "list")
     };
     let s = frame.s;
     let back = if page == Page::Main { "resume" } else { "back" };
@@ -984,7 +1044,7 @@ fn keys(
             (&["Left", "Right"], "choose"),
             (&["Tab"], "match"),
             (&["Enter"], "open"),
-            (&["Esc"], "list"),
+            (&["Down", "Esc"], "list"),
             (&[], ""),
         ],
         (Page::Main, Focus::Card(control)) => [
@@ -1011,16 +1071,17 @@ fn keys(
         ],
     };
     let rows = rows.iter().filter(|(caps, _)| !caps.is_empty());
-    let gap = 28.0 * s;
+    let gap = 24.0 * s;
     let total: f32 = rows
         .clone()
         .map(|(caps, action)| key_hint_width(caps, action, s) + gap)
         .sum::<f32>()
         - gap;
-    // Centred, but short of the docked chat's column.
+    // Centred, but between the profile card and the docked chat's column.
     let [centre, y] = frame.point(960.0, KEYS_Y);
     let [limit, _] = frame.point(KEYS_RIGHT, 0.0);
-    let start = (centre - total * 0.5).min(limit - total);
+    let [floor, _] = frame.point(KEYS_LEFT, 0.0);
+    let start = (centre - total * 0.5).min(limit - total).max(floor);
     let mut x = start;
     for (caps, action) in rows {
         x = key_hint(canvas, caps, action, x, y, s) + gap;
@@ -1034,7 +1095,7 @@ fn keys(
 /// The Players table's columns, in frame pixels: its left edge and width, the
 /// name's start, the score's and ping's right ends, the hub column's start.
 const TABLE_X: f32 = 340.0;
-const TABLE_WIDTH: f32 = 990.0;
+const TABLE_WIDTH: f32 = 960.0;
 const TABLE_NAME: f32 = 30.0;
 const TABLE_SCORE: f32 = 700.0;
 const TABLE_PING: f32 = 800.0;
@@ -1747,6 +1808,7 @@ impl Card {
 
 /// The long coloured question of [`Card::for_poll_shot`] and the HUD's poll shot, as
 /// long as JA+ lets one be (149 characters).
+#[cfg(test)]
 pub(crate) const POLL_SHOT: &str = "Should the ^3Friday duel night^7 move to ^2Saturdays^7 at 21:00, with     ^1no saber throw^7 and a short break between rounds? Say why in the ^5SJK chat^7 please!";
 
 /// "1st", "2nd", "3rd", "11th".
@@ -2838,7 +2900,7 @@ mod tests {
     /// The row of tools names every tool shown, on one line at 1080 lines, under the
     /// dial and left of the match card.
     #[test]
-    fn the_tools_are_a_named_row_under_the_dial() {
+    fn the_tools_are_a_named_bar_over_the_dial() {
         let card = Card::for_shot(true, false);
         let controls = full_card();
         let canvas = main_page(&card, &controls, 0, Focus::List);
@@ -2855,7 +2917,7 @@ mod tests {
         for icon in Icon::shown(true, true) {
             assert!(texts.contains(&icon.label()), "{icon:?}");
             let rect = canvas.rect_for(icon_token(*icon)).expect("a tool");
-            assert!(rect.y > DIAL[1] + DIAL_RADIUS + 14.0, "{icon:?}");
+            assert!(rect.bottom() < DIAL[1] - DIAL_RADIUS, "{icon:?}");
             assert!(rect.right() < CARD_X, "{icon:?}");
             assert!(
                 top.is_none_or(|y: f32| (y - rect.y).abs() < 0.5),

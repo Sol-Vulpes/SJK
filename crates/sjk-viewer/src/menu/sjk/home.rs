@@ -28,7 +28,9 @@ use super::{Frame, color, fade, key_hint, key_hint_width, text};
 use crate::menu::MainDestination;
 use crate::menu::emblem::{self, EmblemLayer};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
-use sjk_ui::{DrawCommand, FontWeight, Rect, TextAlign};
+#[cfg(test)]
+use sjk_ui::Rect;
+use sjk_ui::{DrawCommand, FontWeight, TextAlign};
 use winit::keyboard::KeyCode;
 
 /// The JoF community's server, suggested while the player has joined none.
@@ -284,8 +286,6 @@ pub(crate) struct Home {
     dock: bool,
     /// The docked chat's field and sender card.
     chat: Dock,
-    /// The page's scrims, easing with what they darken ([`super::kit::Scrims`]).
-    scrims: super::kit::Scrims,
 }
 
 impl Default for Home {
@@ -298,7 +298,6 @@ impl Default for Home {
             last: 0.0,
             dock: false,
             chat: Dock::default(),
-            scrims: super::kit::Scrims::default(),
         }
     }
 }
@@ -531,9 +530,6 @@ impl Home {
 const RING: [f32; 2] = [620.0, 540.0];
 const RING_RADIUS: f32 = 312.0;
 const ARC_RADIUS: f32 = 440.0;
-/// The emblem's square: its blades (0.91 of it) reach about three quarters of the
-/// ring's width, its sword's tips (0.96) stay inside the ring's ticks.
-const EMBLEM_SIZE: f32 = 500.0;
 /// Degrees between entries along the arc; closer for six, so the ends keep clear of
 /// the ring ([`arc_step`]).
 const ARC_STEP: f32 = 16.0;
@@ -588,8 +584,8 @@ pub(crate) fn build(
     let seconds = view.seconds;
     canvas.begin_transparent(viewport);
     canvas.push_opacity(reveal);
-    // The scrims go under what they darken, fitted to it once it is laid out.
-    let scrims_at = canvas.draw_list_mut().len();
+    // The acrylic panels go under their blocks, fitted to them once laid out.
+    let mut panels = super::kit::Panels::open(canvas);
 
     // The emblem in its ring, the sunburst's warmth behind it.
     let centre = frame.point(RING[0], RING[1]);
@@ -715,19 +711,24 @@ pub(crate) fn build(
     );
     let [keys_left, keys_right] = hints(canvas, &frame, home, !view.servers.is_empty());
     let version_left = version(canvas, &frame, view);
-    let blocks = [
-        Some(ring_block(home)),
-        Some(column_block(view, version_left)),
-        Some(crate::profile_card::AREA),
-        Some([keys_left, KEYS_Y, keys_right - keys_left, 24.0]),
-        view.launcher.then_some({
-            let [left, top, height] = NOTICE;
-            [left, top, 720.0, height + 32.0]
-        }),
-    ];
-    let content_end = canvas.draw_list_mut().len();
-    home.scrims.draw(canvas, &frame, &blocks, seconds);
-    canvas.draw_list_mut().sink(content_end, scrims_at);
+    use super::kit::PanelEdge::Quiet;
+    let pad = PANEL_PAD;
+    let [x, y, width, height] = ring_block(home);
+    panels.add(
+        [x - pad, y - pad, width + pad * 2.0, height + pad * 2.0],
+        Quiet,
+    );
+    for block in column_blocks(view, version_left) {
+        panels.add(block, Quiet);
+    }
+    let [x, y, width, height] = crate::profile_card::AREA;
+    panels.add([x - 8.0, y - 8.0, width + 16.0, height + 16.0], Quiet);
+    panels.add(super::kit::keys_panel(keys_left, keys_right, KEYS_Y), Quiet);
+    if view.launcher {
+        let [left, top, height] = NOTICE;
+        panels.add([left - 16.0, top - 8.0, 736.0, height + 40.0], Quiet);
+    }
+    panels.close(canvas, &frame);
     // The card goes over everything, its targets last.
     match &view.chat {
         Some(dock) => {
@@ -745,7 +746,10 @@ pub(crate) fn build(
     canvas.finish(selected);
 }
 
-/// The ring and its entries as a block for the scrims: the ring, each entry's label as
+/// Room inside a panel round its content, in frame pixels.
+const PANEL_PAD: f32 = 28.0;
+
+/// The ring and its entries as a block for its panel: the ring, each entry's label as
 /// wide as its letters and the chosen one's line under it, short of the servers.
 fn ring_block(home: &Home) -> [f32; 4] {
     let k = crate::text::style::current().scale.max(0.5);
@@ -773,20 +777,44 @@ fn ring_block(home: &Home) -> [f32; 4] {
     [left, top, right - left, bottom - top]
 }
 
-/// The servers' column as a block for the scrims, with the docked chat under it and
-/// the version under that (`version_left`, where its line starts).
-fn column_block(view: &HomeView<'_>, version_left: f32) -> [f32; 4] {
-    let left = COLUMN_RULE;
-    let right = COLUMN_X + COLUMN_WIDTH;
-    let top = COLUMN_TOP - 10.0;
-    let mut bottom = COLUMN_TOP + 64.0 + view.servers.len().max(1) as f32 * SERVER_HEIGHT;
+/// The right column's panels: the servers (or the suggested one), then the docked chat
+/// with the version at its foot (`version_left`, where the version's block starts), or
+/// the version alone without the chat.
+fn column_blocks(view: &HomeView<'_>, version_left: f32) -> Vec<[f32; 4]> {
+    let pad = 22.0;
+    let left = COLUMN_RULE - pad;
+    let right = COLUMN_X + COLUMN_WIDTH + pad;
+    let servers = COLUMN_TOP + 64.0 + view.servers.len().max(1) as f32 * SERVER_HEIGHT;
+    let mut blocks = Vec::new();
+    let servers_bottom = if view.chat.is_some() {
+        servers.min(DOCK.top - 40.0)
+    } else {
+        servers
+    };
+    blocks.push([
+        left,
+        COLUMN_TOP - pad,
+        right - left,
+        servers_bottom - COLUMN_TOP + pad,
+    ]);
+    let version_top = 950.0;
+    let version_bottom = match view.update {
+        Some(_) => UPDATE_TOP + UPDATE_BUTTON[1] + 14.0,
+        None => 1004.0,
+    };
     if view.chat.is_some() {
-        bottom = DOCK.bottom();
+        let top = DOCK.top - 18.0;
+        blocks.push([left, top, right - left, version_bottom - top]);
+    } else {
+        let left = version_left - pad;
+        blocks.push([
+            left,
+            version_top,
+            right - left,
+            version_bottom - version_top,
+        ]);
     }
-    // The version's line, bottom right, joins it.
-    let left = left.min(version_left);
-    bottom = bottom.max(UPDATE_TOP + UPDATE_BUTTON[1]);
-    [left, top, right - left, bottom - top]
+    blocks
 }
 
 /// The servers' column: the ones joined last, or the suggested JoF server.
@@ -1141,8 +1169,8 @@ fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) -> f32 {
             });
         }
     }
-    // The update's line, its button and progress, about this wide.
-    left.min(1824.0 - 440.0)
+    // The update's line, its button and progress, about the servers' column's width.
+    left.min(COLUMN_RULE)
 }
 
 #[cfg(test)]
@@ -1194,11 +1222,6 @@ mod tests {
     // Four servers end above the corners' text, and the dock between them.
     const _: () = assert!(COLUMN_TOP + 64.0 + 4.0 * SERVER_HEIGHT < DOCK.top);
     const _: () = assert!(DOCK.bottom() < 962.0);
-    // The emblem's blades span about three quarters of the ring (02/12/2026), its tips
-    // inside the ring's ticks (0.875 of its radius), clear of the arc's labels.
-    const _: () = assert!(EMBLEM_SIZE * 0.906 > RING_RADIUS * 2.0 * 0.7);
-    const _: () = assert!(EMBLEM_SIZE * 0.906 < RING_RADIUS * 2.0 * 0.8);
-    const _: () = assert!(EMBLEM_SIZE * 0.5 * 0.96 < RING_RADIUS * 0.875 - 10.0);
 
     #[test]
     fn pages_open_and_close_on_the_ring() {
