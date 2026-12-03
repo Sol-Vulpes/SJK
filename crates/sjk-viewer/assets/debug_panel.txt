@@ -24,6 +24,16 @@
 
 # ---- Console & chat ----
 
+[chat-translate-to]
+area: Console & chat
+title: Chat translation into any language: Translate into (Slash, PR #475)
+change: Settings > Chat > Translate into (cl_chatTranslateTo, en by default) picks the target.
+change: cl_chatTranslateSkip now lists only the other languages you read (empty by default).
+test: Default (English): click a foreign chat line, tr, SJK chat Translate: all as before.
+test: Pick Deutsch: an English line is offered and comes back in German; German lines are not.
+test: cl_chatTranslateTo xq in the console: "The translator does not know that language".
+note: Needs the hub with shared #30 deployed; an older hub says it needs an update.
+
 [trusted-ticks]
 area: HUD
 title: Three suns for the ranks: trusted dawn sun, staff eclipse, creator's Sun-blade sun
@@ -4712,6 +4722,31 @@ test: Menu and Force icons look as before, edges not cut.
 
 
 # ---- Rendering & effects ----
+
+[rig-grip-left-hand]
+area: Rendering & effects
+title: Rig models put the left hand on a two-handed hilt (Sanjisan, PR #467)
+change: While the driver's left hand is on the hilt, SJK solves the rig's own arm to reach it.
+test: A rig model (Solfox, Creyon) in a two-handed stance: the left hand grips the hilt.
+test: One-handed and dual-saber stances, rig emotes and the Ragdoll toy: arms as before.
+test: Stock models: nothing changes.
+
+[rig-chain-within-keepside-drape]
+area: Rendering & effects
+title: Rig chain words within, keepside, drape, skip, noground (Kushina, PR #473)
+change: layer ... within <units>; dynamic ... keepside, drape, skip <parts>, noground.
+test: Rig models without the words (Solfox, Creyon) move exactly as before.
+test: A curtain of hair using them: no stretch on fast turns; lies along the back leaning down.
+note: Older clients refuse manifests using these words.
+
+[snow-settles-upgrade]
+area: Rendering & effects
+title: Snow settles: thicker drifts on level ground, cheaper (Kushina, PR #476)
+change: Thicker layer with drifts, lumps, glints, wall plaster; none on slopes, water or lava.
+change: Drawn at half size; the rain's wet pass runs only while it rains.
+test: r_weatherSnowCover 1, r_weatherForce 4 on t2_rogue: snow on floors, none on roofs/ramps.
+test: Rain maps with snow cover off: rain and puddles look as before. Watch FPS with snow on.
+test: Resize the window with snow on: no stretched or offset snow.
 
 [ram-growth]
 area: Rendering & effects
