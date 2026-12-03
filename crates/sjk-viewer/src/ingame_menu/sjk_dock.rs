@@ -89,7 +89,7 @@ fn tool_width(icon: Icon, compact: bool, s: f32) -> f32 {
     let key = icon
         .key()
         .map_or(0.0, |key| key_hint_width(&[key], "", s) / s + 10.0);
-    10.0 + TOOL_PICTURE + 10.0 + name + key + 14.0
+    (TOOL - TOOL_PICTURE) * 0.5 + TOOL_PICTURE + 10.0 + name + key + 14.0
 }
 
 /// The tools as laid out: each shown tool's place (frame pixels), the dividing lines'
@@ -172,8 +172,9 @@ pub(super) fn tool_bar(canvas: &mut MenuCanvas, frame: &Frame, extras: &Extras<'
                 },
             });
         }
+        // The picture's disc sits concentric with the pill's round end.
         let inset = (height - TOOL_PICTURE) * 0.5;
-        let picture_x = if bar.compact { x + inset } else { x + 10.0 };
+        let picture_x = x + inset;
         if let Some(picture) = crate::settings_icons::picture(icon.picture()) {
             let mut quad =
                 picture.quad(frame.rect(picture_x, y + inset, TOOL_PICTURE, TOOL_PICTURE));
@@ -183,7 +184,7 @@ pub(super) fn tool_bar(canvas: &mut MenuCanvas, frame: &Frame, extras: &Extras<'
             let _ = canvas.draw_list_mut().push(quad);
         }
         if !bar.compact {
-            let name_x = x + 10.0 + TOOL_PICTURE + 10.0;
+            let name_x = picture_x + TOOL_PICTURE + 10.0;
             text(
                 canvas,
                 TextFamily::Display,

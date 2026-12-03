@@ -431,6 +431,7 @@ test: Esc: Tab list > bar > column > chat; Up from the chat goes to Call a vote 
 test: Team game: Choose team opens the Team page; Esc there returns to Choose team.
 test: Players page: the table stays left of the screen's middle; the card on the right.
 test: 4:3 window: every part keeps its place, nothing overlaps.
+test: Settings and Esc icons: each symbol centred on its disc (eye, camera, play, thumbs).
 
 [esc-polish]
 area: Menus & settings

@@ -787,7 +787,9 @@ pub(crate) fn look_button(
     };
     let side = height * BUTTON_PICTURE;
     let k = crate::text::style::current().scale.max(0.5);
-    let words = DISPLAY_LETTER * 20.0 * k * label.chars().count() as f32;
+    // The word's real width, so the picture and the word stand centred together (the
+    // letter estimate ran about a quarter wide and pushed them left).
+    let words = crate::text::display_width(label, 20.0) * k;
     // A narrow button keeps its word whole and leaves the picture out.
     let fits = side + BUTTON_PICTURE_GAP + words <= width - 16.0;
     let picture = picture

@@ -225,15 +225,49 @@ def disc():
     return Image.fromarray((np.dstack([rgb, alpha]) * 255).astype(np.uint8), "RGBA")
 
 
+# Every glyph is centred on its ink box. The lopsided ones (a play triangle, thumbs,
+# arrows out of a door, a megaphone, speakers, speech bubbles) look off that way, so
+# they also move this share of the way towards their centre of mass, at most this far
+# (cell pixels). Not the others: a trophy, a flask or a half-filled circle centred by
+# their mass would sit too low or off their own outline.
+OPTICAL_GLYPHS = {
+    "play", "sign-in", "sign-out", "thumbs-up", "thumbs-down", "megaphone",
+    "speaker-high", "speaker-simple-high", "chat-circle-dots", "chats",
+    "chat-centered-text",
+}
+OPTICAL = 0.5
+OPTICAL_MOST = 5.0
+
+
+def centred(mask, optical=False):
+    """`mask` moved so its visible shape sits on the disc's centre: its ink box centred,
+    nudged towards its centre of mass when `optical`."""
+    ink = np.asarray(mask, np.float32) / 255
+    ys, xs = np.nonzero(ink > 0.5)
+    if len(xs) == 0:
+        return mask
+    yy, xx = np.mgrid[0:N, 0:N]
+    weight = ink.sum()
+    box = np.array([(xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2])
+    mass = np.array([(ink * xx).sum() / weight, (ink * yy).sum() / weight])
+    most = OPTICAL_MOST * SS
+    seen = box + (np.clip(OPTICAL * (mass - box), -most, most) if optical else 0)
+    dx, dy = np.round((N - 1) / 2 - seen).astype(int)
+    out = Image.new("L", (N, N), 0)
+    out.paste(mask, (int(dx), int(dy)))
+    return out
+
+
 def symbol(font_path, found, spec):
-    """The symbol's shape, white on black, centred on the disc."""
+    """The symbol's shape, white on black, centred on the disc by its visible shape."""
     mask = Image.new("L", (N, N), 0)
     if callable(spec):
         spec(mask)
-        return mask
+        return centred(mask)
     name, size = spec if isinstance(spec, tuple) else (spec, 0.70)
     font = ImageFont.truetype(str(font_path), int(N * size))
     draw = ImageDraw.Draw(mask)
+    # Drawn roughly in the middle first: the font's box is not the glyph's ink.
     box = draw.textbbox((0, 0), found[name], font=font)
     draw.text(
         ((N - (box[2] - box[0])) / 2 - box[0], (N - (box[3] - box[1])) / 2 - box[1]),
@@ -241,7 +275,7 @@ def symbol(font_path, found, spec):
         font=font,
         fill=255,
     )
-    return mask
+    return centred(mask, name in OPTICAL_GLYPHS)
 
 
 def emboss(base, mask):

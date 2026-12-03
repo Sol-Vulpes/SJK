@@ -2114,14 +2114,6 @@ mod tests {
         }
     }
 
-    fn rows<const N: usize>(labels: [&str; N]) -> (Vec<String>, Vec<String>, Vec<bool>) {
-        (
-            labels.iter().map(|label| (*label).to_owned()).collect(),
-            vec![String::new(); N],
-            vec![true; N],
-        )
-    }
-
     #[test]
     fn every_page_fits_between_the_title_and_the_keys() {
         for count in 1..=18 {

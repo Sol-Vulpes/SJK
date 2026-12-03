@@ -1947,7 +1947,8 @@ keeps its proportions.
     Stay, since its rows act at once. It has no title over the dial; its rows say
     what they do.
 - **Bar of tools:** in the top strip, from x 24, centred in its 84 (only on the main
-  page): each tool a 40-high pill with its picture (30 across) and its name (Rajdhani
+  page): each tool a 40-high pill with its picture (30 across, concentric with the
+  pill's round end) and its name (Rajdhani
   19), in four groups parted by a thin line: Camera control (`camera`, with its F8 key
   cap; F8 opens it too); What's new (`news`) and Credits (`credits`), what SJK says;
   Report a bug (`bug`) and SJK chat (`sjk_chat`), talking to people; and, only for a
