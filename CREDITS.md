@@ -913,7 +913,7 @@ merged into SJK
 - #306 long game-chat messages sent whole, as up to four messages split at a word; at the
   merge a draft refused past four pieces stays in the composer.
 
-Slash ([JoFSlash](https://github.com/JoFSlash)), contributor, has 168 pull requests merged
+Slash ([JoFSlash](https://github.com/JoFSlash)), contributor, has 169 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AJoFSlash)):
 
 - #114 Tab completes the cfg file argument of `exec`, `execq`, `writeconfig` and `write`
@@ -1214,6 +1214,8 @@ medal pictures carry their own labels in `vram` and crash reports.
 - #445 the server info is read even when the server's name carries bytes that are not
   UTF-8: the KR main server no longer leaves you stuck on the loading screen (hub reports
   #319, #325).
+- #475 chat translation into any language (Settings > Chat > Translate into,
+  `cl_chatTranslateTo`, English by default), with the hub's side in its shared copy's #30.
 
 Milamber ([Milamber0](https://github.com/Milamber0)), contributor, has 5 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AMilamber0)):
@@ -1267,7 +1269,7 @@ Blackwolf's VisionJK rebuild of the JA+ 2.4 B7 server module from its Linux bina
 `g_mod japlus`): JA+'s settings and their defaults and the `jp_cinfo` bits come from it,
 and its behaviour is ported into SJK's own code, not its source.
 
-Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 35 pull
+Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 37 pull
 requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK)); her
 ideas are under [Ideas](#ideas):
@@ -1349,6 +1351,10 @@ ideas are under [Ideas](#ideas):
 - #471 Collection > Toys: with a larger menu text size the rows grow with the text, so the
   line under a toy's name no longer falls on the row's edge.
 - #472 the compact scoreboard shows every medal bar again; the name column widens for them.
+- #473 rig chain words: `within` on a `layer` line holds layered hair columns together,
+  `keepside`, `drape`, `skip` and `noground` on a `dynamic` line.
+- #476 Snow settles: a thicker layer on level ground with drifts, lumps and glints, at
+  about a quarter of the old cost.
 
 Hormorn ([Hormorn](https://github.com/Hormorn)), contributor, has 2 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AHormorn)):
@@ -1359,6 +1365,14 @@ into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author
 - #421 status balloon modes (`cg_statusBalloons`, Settings > Chat, default 1 as before):
   0 stock, 1 SJK's reason animations, 2 static clan pictures, 3 animated clan pictures;
   Hormorn drew the JoF and {{S}} clan artwork, every other player wears the standard one.
+
+Sanjisan ([crazyidiot400-cyber](https://github.com/crazyidiot400-cyber)), contributor and
+player, has 1 pull request merged into SJK
+([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber));
+Sanjisan's ideas are under [Ideas](#ideas):
+
+- #467 rig models hold a two-handed hilt with the left hand on it: SJK solves the rig's own
+  shoulder, elbow and wrist while the driver's left hand is on the hilt.
 
 ## Art
 

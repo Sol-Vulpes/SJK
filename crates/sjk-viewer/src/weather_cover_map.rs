@@ -12,7 +12,7 @@
 //! (`weather_cover_far.rs`) into a texture of its own. Nothing is surveyed on a map
 //! without weather.
 
-use super::cover::{Column, Marks, Surveyor};
+use super::cover::{Column, FLAG_BITS, Marks, SKY_NEAR_COLUMNS, Surveyor, sky_floor_code};
 use super::cover_far;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -257,7 +257,7 @@ impl CoverMap {
         Some(super::cover::Column {
             bottom,
             top,
-            flags: flags as u32,
+            flags: flags as u32 & ((1 << FLAG_BITS) - 1),
         })
     }
 
@@ -372,17 +372,56 @@ fn survey_far(
     }
 }
 
-/// Every column of one tile, row by row, sampled at the column's centre.
+/// Every column of one tile, row by row, sampled at the column's centre, with the way
+/// snow blows in from it (`w`, see [`Surveyor::drift`]) and how low open sky reaches
+/// near it (above the flags in `z`, see [`sky_floor_code`]; the columns round the tile
+/// are surveyed too to tell).
 fn survey_tile(surveyor: &mut Surveyor, tile: Tile) -> Texels {
+    const MARGIN: usize = SKY_NEAR_COLUMNS;
+    const SPAN: usize = TILE + 2 * MARGIN;
+    // The floor of each column's open sky over the tile and its margin: infinite under a
+    // roof to the sky, minus infinite where the column holds none of the map's air.
+    let mut sky = vec![f32::INFINITY; SPAN * SPAN];
     let mut texels = Vec::with_capacity(TILE * TILE);
-    for row in 0..TILE {
-        for column in 0..TILE {
+    for row in 0..SPAN {
+        for column in 0..SPAN {
             let cell = [
-                tile[0] * TILE as i32 + column as i32,
-                tile[1] * TILE as i32 + row as i32,
+                tile[0] * TILE as i32 + column as i32 - MARGIN as i32,
+                tile[1] * TILE as i32 + row as i32 - MARGIN as i32,
             ];
             let [x, y] = cell.map(|cell| (cell as f32 + 0.5) * CELL);
-            texels.push(surveyor.column(x, y).texel());
+            let survey = surveyor.column(x, y);
+            if survey.flags & Column::VOID != 0 {
+                sky[row * SPAN + column] = f32::NEG_INFINITY;
+            } else if survey.is_open() {
+                sky[row * SPAN + column] = survey.bottom;
+            }
+            let inside =
+                (MARGIN..MARGIN + TILE).contains(&row) && (MARGIN..MARGIN + TILE).contains(&column);
+            if inside {
+                let mut texel = survey.texel();
+                texel[3] = surveyor.drift(x, y, survey) as f32;
+                texels.push(texel);
+            }
+        }
+    }
+    // The lowest within the margin's reach of each column: along the rows, then down.
+    let mut along_rows = vec![f32::INFINITY; SPAN * SPAN];
+    for row in 0..SPAN {
+        for column in MARGIN..MARGIN + TILE {
+            along_rows[row * SPAN + column] = (column - MARGIN..=column + MARGIN)
+                .map(|near| sky[row * SPAN + near])
+                .fold(f32::INFINITY, f32::min);
+        }
+    }
+    for row in 0..TILE {
+        for column in 0..TILE {
+            let [r, c] = [row + MARGIN, column + MARGIN];
+            let lowest = (r - MARGIN..=r + MARGIN)
+                .map(|near| along_rows[near * SPAN + c])
+                .fold(f32::INFINITY, f32::min);
+            let texel = &mut texels[row * TILE + column];
+            texel[2] = (texel[2] as u32 | sky_floor_code(lowest) << FLAG_BITS) as f32;
         }
     }
     texels.into_boxed_slice()
@@ -438,5 +477,70 @@ mod tests {
         assert!((texels[15][0] - 0.0).abs() < 0.5, "{:?}", texels[15]);
         assert!((texels[16][0] - 64.0).abs() < 0.5, "{:?}", texels[16]);
         assert!((texels[TILE * 3 + 16][1] - 512.0).abs() < 0.5);
+        // Open sky over every column: each knows it near, at its floor or the lower one
+        // beside it.
+        let sky_floor = |texel: [f32; 4]| {
+            let code = texel[2] as u32 >> FLAG_BITS;
+            (code - 1) as f32 * super::super::cover::SKY_FLOOR_STEP
+                + super::super::cover::SKY_FLOOR_BASE
+        };
+        assert!(
+            (sky_floor(texels[TILE * 3 + 5]) - 0.0).abs() <= 8.0,
+            "{}",
+            sky_floor(texels[TILE * 3 + 5])
+        );
+        assert!(
+            (sky_floor(texels[TILE * 3 + 18]) - 0.0).abs() <= 8.0,
+            "{}",
+            sky_floor(texels[TILE * 3 + 18])
+        );
+        assert!(
+            (sky_floor(texels[TILE * 3 + 25]) - 64.0).abs() <= 8.0,
+            "{}",
+            sky_floor(texels[TILE * 3 + 25])
+        );
+    }
+
+    #[test]
+    fn columns_under_a_roof_know_how_low_the_sky_near_them_reaches() {
+        use sjk_bsp::{Bsp, CollisionShader, box_brush, write_collision_map};
+        let shaders = [
+            CollisionShader {
+                name: "textures/stone".into(),
+                surface_flags: 0,
+                content_flags: 1,
+            },
+            CollisionShader {
+                name: "textures/skies/day".into(),
+                surface_flags: super::super::cover::SURF_SKY,
+                content_flags: 1,
+            },
+        ];
+        // A floor at 0 under a roof (256 to 272) that ends at x = 480, under one sky.
+        let brushes = [
+            box_brush([-1024.0, -1024.0, -64.0], [1024.0, 1024.0, 0.0], 0),
+            box_brush([-1024.0, -1024.0, 256.0], [480.0, 1024.0, 272.0], 0),
+            box_brush([-1024.0, -1024.0, 1024.0], [1024.0, 1024.0, 1040.0], 1),
+        ];
+        let data = write_collision_map("", &shaders, &brushes);
+        let bsp = Arc::new(Bsp::parse(&data).unwrap());
+        let mut surveyor = Surveyor::new(bsp.clone(), Marks::read(&bsp, &[]));
+        let texels = survey_tile(&mut surveyor, [0, 0]);
+        let code = |column: usize| texels[TILE * 10 + column][2] as u32 >> FLAG_BITS;
+        let floor = |column: usize| {
+            (code(column) - 1) as f32 * super::super::cover::SKY_FLOOR_STEP
+                + super::super::cover::SKY_FLOOR_BASE
+        };
+        // Columns 30 and 31 (x 480 to 512) are open down to the floor; four columns
+        // off they still reach it, five off only the roof's top.
+        assert!((floor(31) - 0.0).abs() <= 8.0, "{}", floor(31));
+        assert!((floor(26) - 0.0).abs() <= 8.0, "{}", floor(26));
+        assert!((floor(25) - 272.0).abs() <= 8.0, "{}", floor(25));
+        assert!((floor(3) - 272.0).abs() <= 8.0, "{}", floor(3));
+        // The flags below the code are the column's own.
+        assert_eq!(
+            texels[TILE * 10 + 31][2] as u32 & ((1 << FLAG_BITS) - 1),
+            Column::SPLASH
+        );
     }
 }

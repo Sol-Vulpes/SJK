@@ -50,11 +50,18 @@ pub(crate) struct GpuWeather {
     pub(crate) tune: [f32; 4],
     /// rgb the light settled snow gives back, in the scene's light units.
     pub(crate) snow: [f32; 4],
+    /// xy the way the wind blows the snow (unit, level), z how hard (0 calm, 1 a gale),
+    /// w the day (the sky's strength: 1 day, 0 night).
+    pub(crate) drift: [f32; 4],
     pub(crate) clouds: [GpuCloud; super::effects::MAX_CLOUDS],
 }
 
 /// The fog's half-size march: its alpha and how far each ray went.
 pub(crate) const FOG_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+/// The settled snow at half size: the light it gives back and how much it hides; and
+/// beside it how far off the pixel each texel was worked out at lies.
+pub(crate) const SNOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+pub(crate) const SNOW_GUIDE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 
 /// Which pipeline a batch uses.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -89,6 +96,14 @@ pub(crate) struct Gpu {
     fog: Option<(wgpu::TextureView, wgpu::BindGroup, [u32; 2])>,
     /// Rain-wet surfaces, drawn into the scene itself before the players.
     wet: wgpu::RenderPipeline,
+    /// Settled snow: worked out at half size ([`SNOW_FORMAT`]), then blended into the
+    /// scene like the wet.
+    snow_half: wgpu::RenderPipeline,
+    snow: wgpu::RenderPipeline,
+    /// The settled snow's half-size image and guide, and the blend's bind group of them
+    /// (in `snow_layout`), for a scene size.
+    snow_image: Option<SnowImage>,
+    snow_layout: wgpu::BindGroupLayout,
     /// The puddles' mirror of the scene (ultra).
     pub(crate) mirror: super::mirror::Mirror,
     uniform: wgpu::Buffer,
@@ -321,67 +336,99 @@ impl Gpu {
                 depth_compare,
             )
         };
-        // The fog's march at half size: no depth target, its own two-channel image.
-        let volume_half = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("fragment_volume_half"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vertex_volume"),
-                compilation_options: Default::default(),
-                buffers: &[],
+        // The settled snow's blend reads its half-size image and guide as group 3.
+        let unfilterable = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fragment_volume_half"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: FOG_FORMAT,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
+            count: None,
+        };
+        let snow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("SJK settled snow layout"),
+            entries: &[unfilterable(0), unfilterable(2)],
         });
+        let snow_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("SJK settled snow pipeline layout"),
+            bind_group_layouts: &[
+                Some(camera),
+                Some(&layout),
+                Some(&depth),
+                Some(&snow_layout),
+            ],
+            immediate_size: 0,
+        });
+        // A full-screen triangle into images with no depth target: `fragment` into
+        // `formats`, blended by `blend`.
+        let full_screen =
+            |layout: &wgpu::PipelineLayout, fragment, formats: &[wgpu::TextureFormat], blend| {
+                let targets: Vec<_> = formats
+                    .iter()
+                    .map(|&format| {
+                        Some(wgpu::ColorTargetState {
+                            format,
+                            blend,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })
+                    })
+                    .collect();
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(fragment),
+                    layout: Some(layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vertex_volume"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some(fragment),
+                        compilation_options: Default::default(),
+                        targets: &targets,
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: Default::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+        // The fog's march at half size: its own two-channel image.
+        let volume_half = full_screen(
+            &pipeline_layout,
+            "fragment_volume_half",
+            &[FOG_FORMAT],
+            None,
+        );
         // The scene times the alpha the shader writes, plus its colour: wet surfaces darken
         // and take a sheen in one blend, reading the scene only through the puddles'
-        // mirror's copy (group 3).
-        let wet = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("fragment_wet"),
-            layout: Some(&image_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vertex_volume"),
-                compilation_options: Default::default(),
-                buffers: &[],
+        // mirror's copy (group 3); settled snow hides what it lies on and gives back its
+        // light in the same blend, reading its half-size image (group 3).
+        let into_scene = Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::SrcAlpha,
+                operation: wgpu::BlendOperation::Add,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fragment_wet"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: scene_format,
-                    blend: Some(wgpu::BlendState {
-                        color: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::SrcAlpha,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                        alpha: added.alpha,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
+            alpha: added.alpha,
         });
+        let wet = full_screen(&image_layout, "fragment_wet", &[scene_format], into_scene);
+        let snow_half = full_screen(
+            &pipeline_layout,
+            "fragment_snow_half",
+            &[SNOW_FORMAT, SNOW_GUIDE_FORMAT],
+            None,
+        );
+        let snow = full_screen(
+            &snow_pipeline_layout,
+            "fragment_snow",
+            &[scene_format],
+            into_scene,
+        );
         // Rain and its splashes are blended over the scene, a faint tinted streak, rather
         // than added to it: the reference's added grey turns a dense storm into white.
         Self {
@@ -425,13 +472,20 @@ impl Gpu {
             ),
             fog: None,
             wet,
+            snow_half,
+            snow,
+            snow_image: None,
+            snow_layout,
             mirror,
             uniform,
             bind_group,
         }
     }
 
-    /// Wet the opaque world in `target`, reading the depth it left (`depth`, sampled).
+    /// Wet the opaque world in `target` where it `rain`s and lay the settled snow on it
+    /// (with its half-size image fitted, [`Gpu::fit_snow`]), reading the depth it left
+    /// (`depth`, sampled).
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_wet(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -439,39 +493,104 @@ impl Gpu {
         camera: &wgpu::BindGroup,
         depth: &wgpu::BindGroup,
         mirror: bool,
+        rain: bool,
     ) {
-        let copied = mirror && self.mirror.encode_copy(encoder);
-        if copied {
-            self.mirror.encode_blur(encoder);
+        if rain {
+            let copied = mirror && self.mirror.encode_copy(encoder);
+            if copied {
+                self.mirror.encode_blur(encoder);
+            }
+            let mut pass = begin_pass(encoder, "SJK rain-wet surfaces", target, wgpu::LoadOp::Load);
+            pass.set_pipeline(&self.wet);
+            pass.set_bind_group(0, camera, &[]);
+            pass.set_bind_group(1, &self.bind_group, &[]);
+            pass.set_bind_group(2, depth, &[]);
+            pass.set_bind_group(3, self.mirror.bind_group(copied), &[]);
+            pass.draw(0..3, 0..1);
         }
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("SJK rain-wet surfaces"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
+        if let Some(image) = &self.snow_image {
+            // Every texel is written; nothing of the last frame needs clearing.
+            let load = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
+            let ops = wgpu::Operations {
+                load,
+                store: wgpu::StoreOp::Store,
+            };
+            let attachment = |view| {
+                Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops,
+                })
+            };
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("SJK settled snow at half size"),
+                color_attachments: &[attachment(&image.snow), attachment(&image.guide)],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.snow_half);
+            pass.set_bind_group(0, camera, &[]);
+            pass.set_bind_group(1, &self.bind_group, &[]);
+            pass.set_bind_group(2, depth, &[]);
+            pass.draw(0..3, 0..1);
+            drop(pass);
+            let mut pass = begin_pass(encoder, "SJK settled snow", target, wgpu::LoadOp::Load);
+            pass.set_pipeline(&self.snow);
+            pass.set_bind_group(0, camera, &[]);
+            pass.set_bind_group(1, &self.bind_group, &[]);
+            pass.set_bind_group(2, depth, &[]);
+            pass.set_bind_group(3, &image.bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+    }
+
+    /// Keep the settled snow's half-size image for a scene of `size`, made again only
+    /// when it changes.
+    pub(crate) fn fit_snow(&mut self, device: &wgpu::Device, size: [u32; 2]) {
+        let half = half_size(size);
+        if self
+            .snow_image
+            .as_ref()
+            .is_some_and(|image| image.size == half)
+        {
+            return;
+        }
+        let snow = half_image(device, "SJK settled snow at half size", SNOW_FORMAT, half);
+        let guide = half_image(device, "SJK settled snow's guide", SNOW_GUIDE_FORMAT, half);
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("SJK settled snow bind group"),
+            layout: &self.snow_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&snow),
                 },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&guide),
+                },
+            ],
         });
-        pass.set_pipeline(&self.wet);
-        pass.set_bind_group(0, camera, &[]);
-        pass.set_bind_group(1, &self.bind_group, &[]);
-        pass.set_bind_group(2, depth, &[]);
-        pass.set_bind_group(3, self.mirror.bind_group(copied), &[]);
-        pass.draw(0..3, 0..1);
+        self.snow_image = Some(SnowImage {
+            snow,
+            guide,
+            bind_group,
+            size: half,
+        });
+    }
+
+    /// Drop the settled snow's image (no snow lies).
+    pub(crate) fn release_snow(&mut self) {
+        self.snow_image = None;
     }
 
     /// Keep the fog's half-size image for a scene of `size`, made again only when it
     /// changes.
     pub(crate) fn fit_fog(&mut self, device: &wgpu::Device, size: [u32; 2]) {
-        let half = [size[0].div_ceil(2).max(1), size[1].div_ceil(2).max(1)];
+        let half = half_size(size);
         if self
             .fog
             .as_ref()
@@ -479,23 +598,7 @@ impl Gpu {
         {
             return;
         }
-        let view = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("SJK fog at half size"),
-                size: wgpu::Extent3d {
-                    width: half[0],
-                    height: half[1],
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FOG_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&Default::default());
+        let view = half_image(device, "SJK fog at half size", FOG_FORMAT, half);
         let bind_group = self.mirror.bind_group_of(device, &view);
         self.fog = Some((view, bind_group, half));
     }
@@ -580,6 +683,69 @@ impl Gpu {
             pass.draw(0..vertices, batch.instances.clone());
         }
     }
+}
+
+/// The settled snow's half-size images for one scene size.
+struct SnowImage {
+    snow: wgpu::TextureView,
+    guide: wgpu::TextureView,
+    bind_group: wgpu::BindGroup,
+    size: [u32; 2],
+}
+
+/// Half a scene's `size`, rounded up: one texel for each 2x2 block.
+fn half_size(size: [u32; 2]) -> [u32; 2] {
+    size.map(|edge| edge.div_ceil(2).max(1))
+}
+
+/// An image drawn into and then read, of `size` in `format`.
+fn half_image(
+    device: &wgpu::Device,
+    label: &str,
+    format: wgpu::TextureFormat,
+    size: [u32; 2],
+) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default())
+}
+
+/// A pass drawing into `target` alone, loading or clearing it by `load`.
+fn begin_pass<'encoder>(
+    encoder: &'encoder mut wgpu::CommandEncoder,
+    label: &str,
+    target: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+) -> wgpu::RenderPass<'encoder> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: target,
+            resolve_target: None,
+            depth_slice: None,
+            ops: wgpu::Operations {
+                load,
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
 }
 
 /// The weather images as one array, each resized to [`IMAGE_SIZE`] with mips. Their
@@ -676,12 +842,33 @@ mod tests {
         assert_eq!(std::mem::size_of::<GpuCloud>(), (5 + 2 * BUCKETS) * 16);
         assert_eq!(
             std::mem::size_of::<GpuWeather>(),
-            19 * 16 + super::super::effects::MAX_CLOUDS * std::mem::size_of::<GpuCloud>()
+            20 * 16 + super::super::effects::MAX_CLOUDS * std::mem::size_of::<GpuCloud>()
         );
         let shader = include_str!("weather.wgsl");
         assert!(shader.contains("array<vec4<f32>, 8>"));
         assert!(shader.contains("clouds: array<Cloud, 5>"));
         assert!(shader.contains(&format!("const SPLASH_PARTS: u32 = {SPLASH_PARTS}u;")));
+        // The cover's column flags.
+        use super::super::cover::Column;
+        for (name, flag) in [
+            ("SPLASH", Column::SPLASH),
+            ("LIQUID", Column::LIQUID),
+            ("VOID", Column::VOID),
+            ("FLAG_BITS", super::super::cover::FLAG_BITS),
+        ] {
+            assert!(
+                shader.contains(&format!("const {name}: u32 = {flag}u;")),
+                "{name}"
+            );
+        }
+        assert!(shader.contains(&format!(
+            "const SKY_FLOOR_STEP: f32 = {:?};",
+            super::super::cover::SKY_FLOOR_STEP
+        )));
+        assert!(shader.contains(&format!(
+            "const SKY_FLOOR_BASE: f32 = {:?};",
+            super::super::cover::SKY_FLOOR_BASE
+        )));
     }
 
     /// Validate the shader, then specialise every entry point both ways and translate it

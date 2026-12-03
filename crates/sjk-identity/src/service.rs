@@ -902,8 +902,9 @@ enum Command {
         emoji: String,
         active: bool,
     },
-    /// Translate this text into English for the request of this serial.
-    Translate(u64, String),
+    /// Translate this text into the language of this tag (`translate::target`) for the
+    /// request of this serial.
+    Translate(u64, String, String),
     /// Ban the player of this key from the SJK chat for 24 hours.
     ChatBan(String),
     /// An emote, for the slot the player claims, in step with another slot's or not.
@@ -1738,25 +1739,30 @@ impl Worker {
         chat.reaction = Some(outcome_of(serial, outcome));
     }
 
-    /// Translate `text` into English from the cache or the hub, and put what became of
-    /// it in [`ChatState::translations`] under `serial`.
-    fn send_translation(&mut self, serial: u64, text: &str) {
-        use crate::translate::{TranslateError, check};
-        let result = match check(text) {
-            None => Err(TranslateError::BadText),
-            Some(text) => match self.translations.get(text) {
-                Some(kept) => Ok(kept),
-                None => match (self.hub.as_mut(), self.registered) {
-                    (Some(hub), true) => {
-                        let result = hub.translate(&self.identity, text);
-                        if let Ok(translation) = &result {
-                            self.translations.put(text, translation.clone());
+    /// Translate `text` into the language `to` from the cache or the hub, and put what
+    /// became of it in [`ChatState::translations`] under `serial`.
+    fn send_translation(&mut self, serial: u64, text: &str, to: &str) {
+        use crate::translate::{TranslateError, check, target};
+        let result = match (check(text), target(to)) {
+            (None, _) => Err(TranslateError::BadText),
+            (_, None) => Err(TranslateError::BadLang),
+            (Some(text), Some(to)) => {
+                // The cache is per target: the tag (lower-case), a line feed, the line.
+                let kept_as = format!("{}\n{text}", to.to_ascii_lowercase());
+                match self.translations.get(&kept_as) {
+                    Some(kept) => Ok(kept),
+                    None => match (self.hub.as_mut(), self.registered) {
+                        (Some(hub), true) => {
+                            let result = hub.translate(&self.identity, text, to);
+                            if let Ok(translation) = &result {
+                                self.translations.put(&kept_as, translation.clone());
+                            }
+                            result
                         }
-                        result
-                    }
-                    _ => Err(TranslateError::Hub(self.not_connected())),
-                },
-            },
+                        _ => Err(TranslateError::Hub(self.not_connected())),
+                    },
+                }
+            }
         };
         let mut chat = lock_chat(&self.chat);
         if chat.translations.len() >= crate::translate::OUTCOMES_KEPT {
@@ -2039,7 +2045,7 @@ impl Worker {
                 emoji,
                 active,
             } => self.send_reaction(message, &emoji, active),
-            Command::Translate(serial, text) => self.send_translation(serial, &text),
+            Command::Translate(serial, text, to) => self.send_translation(serial, &text, &to),
             Command::ChatBan(key_id) => self.send_chat_ban(key_id),
             Command::Emote(emote, sync, quiet) => self.send_emote(&emote, sync, quiet),
             Command::Ping(pos, scope) => self.send_ping(pos, &scope),
@@ -5320,15 +5326,16 @@ impl Service {
         });
     }
 
-    /// Ask for `text` in English; what became of it arrives in
-    /// [`ChatState::translations`] under the serial answered. A line asked for before
-    /// comes from the worker's cache without asking the hub again.
-    pub fn translate(&self, text: String) -> u64 {
+    /// Ask for `text` in the language `to` (a tag such as `en`, `sk`, `zh-Hans`); what
+    /// became of it arrives in [`ChatState::translations`] under the serial answered. A
+    /// line asked for before into the same language comes from the worker's cache
+    /// without asking the hub again.
+    pub fn translate(&self, text: String, to: String) -> u64 {
         let serial = self
             .translate_serials
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             + 1;
-        let _ = self.commands.send(Command::Translate(serial, text));
+        let _ = self.commands.send(Command::Translate(serial, text, to));
         serial
     }
 
@@ -6360,10 +6367,16 @@ mod tests {
             &mut self,
             _: &Identity,
             text: &str,
+            to: &str,
         ) -> Result<crate::Translation, crate::TranslateError> {
-            Fake::record(self, format!("translate {text}"))
+            let asked = if crate::translate::is_english(to) {
+                format!("translate {text}")
+            } else {
+                format!("translate:{to} {text}")
+            };
+            Fake::record(self, asked)
                 .map(|()| crate::Translation {
-                    text: format!("en: {text}"),
+                    text: format!("{to}: {text}"),
                     from: "fr".into(),
                     cached: false,
                     left: Some(49),
@@ -7888,7 +7901,7 @@ mod tests {
         let fake = Fake::default();
         let t0 = Instant::now();
         let (mut worker, _) = worker(&fake, t0);
-        worker.handle(Command::Translate(1, "salut".into()), t0);
+        worker.handle(Command::Translate(1, "salut".into(), "en".into()), t0);
         let first = lock_chat(&worker.chat)
             .translations
             .back()
@@ -7902,26 +7915,41 @@ mod tests {
         worker.handle(Command::Configure(on("https://hub")), t0);
         worker.tick(t0);
         let before = fake.log().len();
-        worker.handle(Command::Translate(2, "  tu viens ?  ".into()), t0);
-        worker.handle(Command::Translate(3, "tu viens ?".into()), t0);
+        worker.handle(
+            Command::Translate(2, "  tu viens ?  ".into(), "en".into()),
+            t0,
+        );
+        worker.handle(Command::Translate(3, "tu viens ?".into(), "EN".into()), t0);
+        // Another target asks again, once.
+        worker.handle(Command::Translate(4, "tu viens ?".into(), "sk".into()), t0);
+        worker.handle(Command::Translate(5, "tu viens ?".into(), "SK".into()), t0);
         let asked: Vec<_> = fake.log()[before..]
             .iter()
             .filter(|line| line.starts_with("translate"))
             .cloned()
             .collect();
-        assert_eq!(asked, ["translate tu viens ?"]);
+        assert_eq!(asked, ["translate tu viens ?", "translate:sk tu viens ?"]);
         let chat = lock_chat(&worker.chat);
         let outcomes: Vec<_> = chat.translations.iter().map(|o| o.serial).collect();
-        assert_eq!(outcomes, [1, 2, 3]);
+        assert_eq!(outcomes, [1, 2, 3, 4, 5]);
         assert_eq!(
             chat.translations[2].result.as_ref().unwrap().text,
             "en: tu viens ?"
         );
+        assert_eq!(
+            chat.translations[4].result.as_ref().unwrap().text,
+            "sk: tu viens ?"
+        );
         drop(chat);
-        worker.handle(Command::Translate(4, "   ".into()), t0);
+        worker.handle(Command::Translate(6, "   ".into(), "en".into()), t0);
         assert_eq!(
             lock_chat(&worker.chat).translations.back().unwrap().result,
             Err(crate::TranslateError::BadText)
+        );
+        worker.handle(Command::Translate(7, "salut".into(), "slovak".into()), t0);
+        assert_eq!(
+            lock_chat(&worker.chat).translations.back().unwrap().result,
+            Err(crate::TranslateError::BadLang)
         );
     }
 

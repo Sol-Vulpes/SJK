@@ -1,9 +1,10 @@
 //! Chat translation on request: a line the player chooses goes to the hub's
 //! `POST /v1/translate` (`PROTOCOL.md`, "Translate"), which asks its translator and
-//! answers in English. The client never holds a translator key.
+//! answers in English, or since 02/12/2026 in the language the player chose ([`target`]).
+//! The client never holds a translator key.
 //!
-//! The answers of the last [`CACHE_KEPT`] lines are kept in memory, so the same line
-//! clicked twice asks the hub once.
+//! The answers of the last [`CACHE_KEPT`] lines are kept in memory, per target, so the
+//! same line clicked twice asks the hub once.
 
 use crate::hub::HubError;
 use serde_json::Value;
@@ -15,11 +16,47 @@ pub const TEXT_MAX: usize = 300;
 pub const CACHE_KEPT: usize = 32;
 /// Outcomes kept for the viewer to pick up by serial.
 pub const OUTCOMES_KEPT: usize = 16;
+/// The target language when the player picked none, and the only one hubs from before
+/// 02/12/2026 know (the request then carries no `to`).
+pub const ENGLISH: &str = "en";
 
-/// A line the hub put into English.
+/// `to` as sent, when it looks like a language tag the hub takes: two or three letters,
+/// then up to two subtags of 2 to 8 letters or digits (`sk`, `pt-PT`, `zh-Hans`,
+/// `sr-Latn`); at most 16 characters. Whether the translator knows it is the hub's answer
+/// ([`TranslateError::BadLang`]).
+pub fn target(to: &str) -> Option<&str> {
+    let to = to.trim();
+    if to.len() > 16 {
+        return None;
+    }
+    let mut parts = to.split('-');
+    let primary = parts.next()?;
+    if !(2..=3).contains(&primary.len()) || !primary.bytes().all(|byte| byte.is_ascii_alphabetic())
+    {
+        return None;
+    }
+    let mut subtags = 0;
+    for part in parts {
+        subtags += 1;
+        if subtags > 2
+            || !(2..=8).contains(&part.len())
+            || !part.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        {
+            return None;
+        }
+    }
+    Some(to)
+}
+
+/// Whether `to` is English, which goes without `to` so older hubs still answer.
+pub fn is_english(to: &str) -> bool {
+    to.trim().eq_ignore_ascii_case(ENGLISH)
+}
+
+/// A line the hub put into the target language.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Translation {
-    /// The English text.
+    /// The translated text.
     pub text: String,
     /// The language the translator found, an ISO 639-1 code such as `fr`.
     pub from: String,
@@ -45,6 +82,9 @@ pub enum TranslateError {
     Failed,
     /// The text is empty or too long (400 `bad_text`, or refused before sending).
     BadText,
+    /// The target language is not a language tag or the translator does not know it
+    /// (400 `bad_lang`, or refused before sending).
+    BadLang,
     /// Any other failure: the hub not reached, not connected, an odd answer.
     Hub(HubError),
 }
@@ -60,6 +100,7 @@ impl TranslateError {
                 (_, "translate_quota") => Self::Monthly,
                 (_, "translate_failed") => Self::Failed,
                 (_, "bad_text") => Self::BadText,
+                (_, "bad_lang") => Self::BadLang,
                 // A hub before the route answers its generic 404.
                 (404, _) => Self::NeedsUpdate,
                 _ => Self::Hub(error),
@@ -84,6 +125,7 @@ impl std::fmt::Display for TranslateError {
             Self::Monthly => f.write_str("The hub's monthly translation limit is reached"),
             Self::Failed => f.write_str("Translation failed; try again later"),
             Self::BadText => f.write_str("Nothing to translate (1 to 300 characters)"),
+            Self::BadLang => f.write_str("The translator does not know that language"),
             Self::Hub(error) => write!(f, "Translation failed: {error}"),
         }
     }
@@ -219,6 +261,7 @@ mod tests {
             TranslateError::Failed
         );
         assert_eq!(of(rejected(400, "bad_text")), TranslateError::BadText);
+        assert_eq!(of(rejected(400, "bad_lang")), TranslateError::BadLang);
         assert!(matches!(
             of(rejected(401, "unauthorized")),
             TranslateError::Hub(_)
@@ -244,6 +287,26 @@ mod tests {
         assert_eq!(check("   "), None);
         assert!(check(&"é".repeat(TEXT_MAX)).is_some());
         assert!(check(&"é".repeat(TEXT_MAX + 1)).is_none());
+    }
+
+    #[test]
+    fn a_target_is_a_language_tag() {
+        for good in ["en", "sk", " DE ", "zh-Hans", "pt-PT", "sr-Latn-RS", "fil"] {
+            assert_eq!(target(good), Some(good.trim()), "{good}");
+        }
+        for bad in [
+            "",
+            "e",
+            "engl",
+            "en-",
+            "en_GB",
+            "en-a",
+            "zh-Hans-CN-x",
+            "en&to=fr",
+        ] {
+            assert_eq!(target(bad), None, "{bad}");
+        }
+        assert!(is_english(" EN ") && !is_english("en-GB") && !is_english("sk"));
     }
 
     #[test]

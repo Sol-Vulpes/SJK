@@ -1,6 +1,7 @@
 //! Chat translation on request (Creo's idea, 10/11/2026; `docs/client.md`, "Chat
 //! translation"): a line the player chooses goes to the SJK hub, which asks its
-//! translator for it in English. Nothing is translated on its own and nothing goes to
+//! translator for it in the player's language, `cl_chatTranslateTo` (English unless they
+//! pick another, since 02/12/2026). Nothing is translated on its own and nothing goes to
 //! the game server.
 //!
 //! - While the chat field is open, a click on a line's text (game chat of every kind,
@@ -9,8 +10,8 @@
 //!   notices and translations, nor a line already asked for.
 //! - `/tr` typed in the chat field (or the console's `tr`) translates the newest line in
 //!   the feed that looks foreign: its language, guessed here offline (`whatlang`), is
-//!   neither English nor one of `cl_chatTranslateSkip`'s. `/tr <text>` translates the
-//!   text given.
+//!   neither the target language nor one of `cl_chatTranslateSkip`'s. `/tr <text>`
+//!   translates the text given.
 //! - The SJK chat page offers Translate on the chosen message (`sjk_chat_panel.rs`).
 //! - In the console, a click on another player's chat line translates it
 //!   (`console_translate.rs`).
@@ -27,8 +28,100 @@ use std::time::Instant;
 pub(crate) const CVAR: &str = "cl_chatTranslate";
 /// `cl_chatTranslateSkip`: the languages never offered, ISO 639-1 codes.
 pub(crate) const SKIP_CVAR: &str = "cl_chatTranslateSkip";
-/// `cl_chatTranslateSkip`'s default: English only.
-pub(crate) const SKIP_DEFAULT: &str = "en";
+/// `cl_chatTranslateSkip`'s default: none but the target language, which is never offered.
+pub(crate) const SKIP_DEFAULT: &str = "";
+/// `cl_chatTranslateSkip`'s default before 02/12/2026, which every profile saved; moved
+/// once to [`SKIP_DEFAULT`] at start (`console_session.rs`, [`SKIP_VERSION_CVAR`]).
+pub(crate) const OLD_SKIP_DEFAULT: &str = "en";
+/// The marker that [`OLD_SKIP_DEFAULT`] was moved.
+pub(crate) const SKIP_VERSION_CVAR: &str = "cl_chatTranslateSkipDefaultVersion";
+/// `cl_chatTranslateTo`: the language lines are translated into, a language tag the
+/// hub's translator knows (`en`, `sk`, `pt-PT`, `zh-Hans`).
+pub(crate) const TO_CVAR: &str = "cl_chatTranslateTo";
+/// `cl_chatTranslateTo`'s default.
+pub(crate) const TO_DEFAULT: &str = sjk_identity::translate::ENGLISH;
+/// The languages Settings lists for `cl_chatTranslateTo` (Azure Translator's tags; any
+/// other it knows may be typed in the console). Each has its name in [`language_name`].
+pub(crate) const LANGUAGES: &[&str] = &[
+    "en", "ar", "bg", "zh-Hans", "zh-Hant", "hr", "cs", "da", "nl", "et", "fil", "fi", "fr", "de",
+    "el", "he", "hi", "hu", "id", "it", "ja", "ko", "lv", "lt", "ms", "nb", "fa", "pl", "pt",
+    "pt-PT", "ro", "ru", "sr-Latn", "sk", "sl", "es", "sv", "th", "tr", "uk", "vi",
+];
+
+/// The English name of a language tag of [`LANGUAGES`] (any case), or of a language the
+/// guess finds (ISO 639-1).
+pub(crate) fn language_name(tag: &str) -> Option<&'static str> {
+    Some(match tag.trim().to_ascii_lowercase().as_str() {
+        "en" => "English",
+        "ar" => "Arabic",
+        "bg" => "Bulgarian",
+        "zh" => "Chinese",
+        "zh-hans" => "Chinese (Simplified)",
+        "zh-hant" => "Chinese (Traditional)",
+        "hr" => "Croatian",
+        "cs" => "Czech",
+        "da" => "Danish",
+        "nl" => "Dutch",
+        "et" => "Estonian",
+        "fil" | "tl" => "Filipino",
+        "fi" => "Finnish",
+        "fr" => "French",
+        "de" => "German",
+        "el" => "Greek",
+        "he" => "Hebrew",
+        "hi" => "Hindi",
+        "hu" => "Hungarian",
+        "id" => "Indonesian",
+        "it" => "Italian",
+        "ja" => "Japanese",
+        "ko" => "Korean",
+        "lv" => "Latvian",
+        "lt" => "Lithuanian",
+        "ms" => "Malay",
+        "nb" | "no" => "Norwegian",
+        "fa" => "Persian",
+        "pl" => "Polish",
+        "pt" => "Portuguese (Brazil)",
+        "pt-pt" => "Portuguese (Portugal)",
+        "ro" => "Romanian",
+        "ru" => "Russian",
+        "sr" | "sr-latn" => "Serbian",
+        "sk" => "Slovak",
+        "sl" => "Slovenian",
+        "es" => "Spanish",
+        "sv" => "Swedish",
+        "th" => "Thai",
+        "tr" => "Turkish",
+        "uk" => "Ukrainian",
+        "vi" => "Vietnamese",
+        _ => return None,
+    })
+}
+
+/// How Settings names `cl_chatTranslateTo`'s choice `value`.
+pub(crate) fn choice_name(cvar: &str, value: &str) -> Option<&'static str> {
+    cvar.eq_ignore_ascii_case(TO_CVAR)
+        .then(|| language_name(value))
+        .flatten()
+}
+
+/// The target language in `to` (`cl_chatTranslateTo`'s value), English when empty.
+pub(crate) fn target_of(to: Option<&str>) -> String {
+    match to.map(str::trim) {
+        Some(to) if !to.is_empty() => to.to_owned(),
+        _ => TO_DEFAULT.to_owned(),
+    }
+}
+
+/// The skip list and the target language from the two cvars' values (`None` when
+/// unset), for [`Skip`] and the hub.
+pub(crate) fn settings(skip: Option<&str>, to: Option<&str>) -> (Skip, String) {
+    let to = target_of(to);
+    (
+        Skip::parse(skip.unwrap_or(SKIP_DEFAULT)).into_target(&to),
+        to,
+    )
+}
 /// The console command, and the chat field's `/tr`.
 pub(crate) const COMMAND: &str = "tr";
 /// Why an end-to-end encrypted whisper is not translated: its words never leave this
@@ -42,13 +135,19 @@ const FEW_WORDS: usize = 3;
 const SURE_ENOUGH: f64 = 0.3;
 
 /// The languages never offered for translation (`cl_chatTranslateSkip`), lower-case
-/// ISO 639-1 codes. English is never offered whatever the list says.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(crate) struct Skip(Vec<String>);
+/// ISO 639-1 codes, and the target language (`cl_chatTranslateTo`), which is never
+/// offered whatever the list says.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Skip {
+    codes: Vec<String>,
+    /// The target's primary language, lower-case (`zh` for `zh-Hans`).
+    target: String,
+}
 
 impl Skip {
     /// The codes of `text`, separated by spaces or commas (`"en sk, cs"`); anything that
-    /// is not two or three letters is left out.
+    /// is not two or three letters is left out. The target is English until
+    /// [`Skip::into_target`].
     pub(crate) fn parse(text: &str) -> Self {
         let mut codes: Vec<String> = text
             .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
@@ -57,18 +156,37 @@ impl Skip {
             .map(str::to_ascii_lowercase)
             .collect();
         codes.dedup();
-        Self(codes)
+        Self {
+            codes,
+            target: TO_DEFAULT.to_owned(),
+        }
+    }
+
+    /// The same list with `to` (a language tag) as the target.
+    pub(crate) fn into_target(mut self, to: &str) -> Self {
+        let primary = to.trim().split('-').next().unwrap_or_default();
+        self.target = primary.to_ascii_lowercase();
+        self
+    }
+
+    /// Whether `code` (ISO 639-1, as the guess names it) is the target language.
+    pub(crate) fn is_target(&self, code: &str) -> bool {
+        same_language(&self.target, code)
     }
 
     /// Whether lines in the language of `code` (ISO 639-1) are never offered.
     pub(crate) fn skips(&self, code: &str) -> bool {
-        code == "en"
-            || self.0.iter().any(|kept| {
-                kept == code
-                    // Norwegian: whatlang knows Bokmål, players write `no`.
-                    || (kept == "no" && code == "nb")
-            })
+        self.is_target(code) || self.codes.iter().any(|kept| same_language(kept, code))
     }
+}
+
+/// Whether the code a player wrote (`kept`) names the language the guess calls `code`.
+fn same_language(kept: &str, code: &str) -> bool {
+    kept == code
+        // Norwegian: whatlang knows Bokmål, players and Azure write `no` or `nb`.
+        || (kept == "no" && code == "nb")
+        // Filipino: Azure's `fil`, whatlang's Tagalog.
+        || (kept == "fil" && code == "tl")
 }
 
 /// What the language guess said of a line.
@@ -118,7 +236,7 @@ pub(crate) fn guess(plain: &str) -> Option<Guess> {
 }
 
 /// The language of `plain` text when it counts as foreign: guessed surely, and neither
-/// English nor skipped.
+/// the target language nor skipped.
 pub(crate) fn foreign(plain: &str, skip: &Skip) -> Option<&'static str> {
     guess(plain)
         .filter(|guess| guess.sure && !skip.skips(guess.code))
@@ -126,7 +244,7 @@ pub(crate) fn foreign(plain: &str, skip: &Skip) -> Option<&'static str> {
 }
 
 /// Whether the SJK chat page offers Translate for `plain` text: unless it is surely in
-/// English or a skipped language (a short line the guess cannot tell is offered).
+/// the target language or a skipped one (a short line the guess cannot tell is offered).
 pub(crate) fn offered(plain: &str, skip: &Skip) -> bool {
     !plain.is_empty() && !guess(plain).is_some_and(|guess| guess.sure && skip.skips(guess.code))
 }
@@ -445,11 +563,7 @@ impl crate::GpuState {
         if console.is_some_and(|console| console.bool_cvar(CVAR) == Some(false)) {
             return Err(format!("translation is off ({CVAR} 1 turns it on)"));
         }
-        let skip = Skip::parse(
-            console
-                .and_then(|console| console.text_cvar(SKIP_CVAR).ok())
-                .unwrap_or(SKIP_DEFAULT),
-        );
+        let (skip, _) = self.translate_settings();
         let (key, text) = match text {
             Some(text) => (None, plain(text)),
             None => {
@@ -460,21 +574,29 @@ impl crate::GpuState {
         self.ask_translation(key, text).map(drop)
     }
 
-    /// Why a clicked line is not translated: the guess is sure it is English or a
-    /// skipped language.
+    /// The skip list and the target language (`cl_chatTranslateSkip`,
+    /// `cl_chatTranslateTo`).
+    pub(crate) fn translate_settings(&self) -> (Skip, String) {
+        let console = self.console.as_ref();
+        settings(
+            console.and_then(|console| console.text_cvar(SKIP_CVAR).ok()),
+            console.and_then(|console| console.text_cvar(TO_CVAR).ok()),
+        )
+    }
+
+    /// Why a clicked line is not translated: the guess is sure it is in the target
+    /// language or a skipped one.
     fn passed_over(&self, text: &str) -> Result<(), String> {
-        let skip = Skip::parse(
-            self.console
-                .as_ref()
-                .and_then(|console| console.text_cvar(SKIP_CVAR).ok())
-                .unwrap_or(SKIP_DEFAULT),
-        );
+        let (skip, _) = self.translate_settings();
         if let Some(guess) = guess(text)
             && guess.sure
             && skip.skips(guess.code)
         {
-            return Err(if guess.code == "en" {
-                "this line is in English already".to_owned()
+            return Err(if skip.is_target(guess.code) {
+                format!(
+                    "this line is in {} already",
+                    language_name(guess.code).unwrap_or(guess.code)
+                )
             } else {
                 format!(
                     "this line is in {}, which {SKIP_CVAR} passes over",
@@ -507,7 +629,8 @@ impl crate::GpuState {
         })
     }
 
-    /// Ask the hub for `text` in English, its translation to go under the line of `key`.
+    /// Ask the hub for `text` in the target language, its translation to go under the
+    /// line of `key`.
     fn ask_translation(&mut self, key: Option<LineKey>, text: String) -> Result<u64, String> {
         if sjk_identity::translate::check(&text).is_none() {
             return Err(format!(
@@ -515,7 +638,9 @@ impl crate::GpuState {
                 sjk_identity::translate::TEXT_MAX
             ));
         }
-        let serial = crate::player_identity::translate(text)
+        let (_, to) = self.translate_settings();
+        let to = checked_target(&to)?;
+        let serial = crate::player_identity::translate(text, to)
             .ok_or("translation needs the SJK identity (cl_identity 1)")?;
         self.chat.translation_asked(serial, key);
         Ok(serial)
@@ -570,6 +695,13 @@ impl crate::GpuState {
             }
         }
     }
+}
+
+/// `to` when it may be sent as the target language, else why not.
+pub(crate) fn checked_target(to: &str) -> Result<String, String> {
+    sjk_identity::translate::target(to)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{TO_CVAR} \"{to}\" is not a language code (en, sk, de, zh-Hans)"))
 }
 
 /// The ISO 639-1 code of a language whatlang knows.
@@ -657,11 +789,42 @@ mod tests {
     #[test]
     fn the_skip_list_takes_spaces_and_commas() {
         let skip = Skip::parse(" SK, cs;de  x toolong 12 ");
-        assert_eq!(skip, Skip(vec!["sk".into(), "cs".into(), "de".into()]));
+        assert_eq!(skip.codes, ["sk", "cs", "de"]);
         assert!(skip.skips("sk") && skip.skips("de") && skip.skips("en"));
         assert!(!skip.skips("fr"));
-        assert!(Skip::parse("").skips("en"), "English is never offered");
+        assert!(Skip::parse("").skips("en"), "the target is never offered");
         assert!(Skip::parse("no").skips("nb"));
+        assert!(Skip::parse("fil").skips("tl"));
+    }
+
+    #[test]
+    fn the_target_language_is_never_offered_and_english_then_is() {
+        let (skip, to) = settings(Some(""), Some(" zh-Hans "));
+        assert_eq!(to, "zh-Hans");
+        assert!(skip.skips("zh") && skip.is_target("zh"));
+        assert!(!skip.skips("en"), "English is foreign to a Chinese reader");
+        assert_eq!(
+            foreign("Hey, are you coming to the duel tonight with us?", &skip),
+            Some("en")
+        );
+        let (skip, to) = settings(None, None);
+        assert_eq!(to, "en");
+        assert!(skip.skips("en") && !skip.skips("sk"));
+        let (skip, _) = settings(Some("en"), Some("sk"));
+        assert!(skip.skips("en") && skip.skips("sk") && !skip.is_target("en"));
+        assert_eq!(settings(None, Some("  ")).1, "en");
+    }
+
+    #[test]
+    fn every_listed_language_has_a_name_and_a_good_tag() {
+        for tag in LANGUAGES {
+            assert!(language_name(tag).is_some(), "{tag}");
+            assert_eq!(checked_target(tag).as_deref(), Ok(*tag));
+        }
+        assert_eq!(choice_name(TO_CVAR, "sk"), Some("Slovak"));
+        assert_eq!(choice_name("cl_other", "sk"), None);
+        assert!(checked_target("slovak").unwrap_err().contains(TO_CVAR));
+        assert_eq!(LANGUAGES[0], TO_DEFAULT, "the default leads the list");
     }
 
     #[test]

@@ -48,6 +48,7 @@ PEOPLE = {
     "kushinaSJK": "Kushina",
     "Kushina": "Kushina",
     "Hormorn": "Hormorn",
+    "crazyidiot400-cyber": "Sanjisan",
     "Claude": None,
 }
 # The person a piece made only of Claude's commits belongs to.

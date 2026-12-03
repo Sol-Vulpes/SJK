@@ -236,6 +236,42 @@ hem rose and fell 13.6 units per stride, 2.5 without `arms`; leg capsules made n
 `arms` to the middle columns only, or to none. The capsules are only measured for a rig with dynamic chains, at most 64 of
 them, and the check is a few vector operations per point and capsule.
 
+`skip <bone>...` on a line (01/12/2026) names body parts its chain is not kept out of, by the driver bone the capsule stands on:
+`pelvis`, `lower_lumbar`, `upper_lumbar`, `thoracic`, `lfemurYZ`, `rfemurYZ`, `ltibia`,
+`rtibia`, the arms' `lhumerus`, `rhumerus`, `lradius`, `rradius` and the head's `cranium`.
+Several may follow one `skip`, and the word may come again. Each capsule carries its
+part's bit (`part_bit`, `Capsule::part`), and a chain ignores the skipped ones as it ignores
+the arms without `arms`. Any other word after `skip` makes the line, and the manifest, fail.
+A skipped part lets the chain through it: a curtain of hair that skipped `thoracic`, so the
+chest would not push it as the player leans forward, went through her back in a crouch.
+
+`keepside <bone>...` on a line (01/12/2026), with the same names, pushes each point of the
+chain out of those parts the way it lies of them at rest, rather than the nearest way. A
+capsule pushes a point straight out from its axis, so a curtain of hair falling onto the
+back as the player leans forward and looks down, a little to one side of the spine, was
+pushed round that side and off it, the whole sheet with it (columns held together by
+`within` go as one). With `keepside thoracic upper_lumbar lower_lumbar pelvis` it is
+pushed straight back off the back, and a point that went through one of them comes out on
+its own side, not the other. The side is taken across the capsule at rest, in its bone's
+frame (`Chains::sides`), so it turns with the part: it suits the trunk better than a leg,
+which turns far enough in a crouch (a raised thigh) to push out under itself. It costs a
+turn and a square root more for a point inside such a part, nothing for one outside.
+
+`drape` on a line (01/12/2026) keeps a push from turning the chain below the joint it
+moves. Each joint's bone aims at the next joint as it is drawn, so a joint pushed out turns
+the bone above it, and a chain with `shape` or a `limit` hangs each joint on from its
+parent's turned bone: the whole chain below turned with it like a board, its tip standing
+off the body several times as far as the push (a lock pushed 2 units out at its first
+joint, 8 units below its root, turns by about 14 degrees, so a tip 30 units further down
+stands some 7 units further out). A chain that drapes hangs each joint on from its
+parent as it would hang with nothing pushing it (`State::hung`, each joint's frame turned by
+its swing alone): the chain below a push is carried along by it, not turned, and lies close
+along the body; where a lower joint meets the body itself, it is pushed there. Its swing,
+the breeze and the air still turn the chain below as before; its spring runs free of the
+pushes, as a limited chain's does, so the next frame's swing does not start where a push
+left it. It costs one more frame per
+joint of a chain that drapes and a turn for each parent, and nothing for other chains.
+
 A `layer <outer> over <inner>` line keeps the chain under the first joint on its own side
 of the chain under the second, as hair lying over a cape. Several lines with one outer
 joint make a sheet of inner chains standing side by side. Each outer joint keeps to the
@@ -246,6 +282,20 @@ beyond their ends at rest, such as hair above a cape's top, takes no plane. The 
 one way: the cape pushes the hair and not the other way. The log names a `layer` line that
 does nothing or something odd when the model loads: a joint with no `dynamic` line, a chain
 over itself, or lines that go round in a circle.
+
+`within <units>` at the end of a `layer` line (01/12/2026) holds the outer chain near the
+inner one too: each of its joints stays no further from its inner bone (the same fixed
+bone) than it lies at rest and that many units more, any way, the speed taking it further
+stopped. Columns of a curtain of hair, each layered over its neighbour, then keep their
+sheet together: a fast turn, a run or a push from the body cannot pull one away from the
+next and stretch the hair between them. 0 keeps each as far as at rest; with several
+lines on one outer joint the least `within` holds. It needs no plane: a joint that takes
+none, a lock's tip hanging below its shorter neighbour or a joint in the corner where two of
+its bones meet, is still held within its distance at rest from the nearest inner bone (beyond
+the bone's end, from that end). On a measured ten-column curtain 13 of its 78 joints took no
+plane and so had been pushed about freely. It holds at once, after the other pushes,
+even on a limited chain, which eases those in over a few frames (`PUSH_RATE`, 12 a
+second): a bound that lagged would let the sheet stretch on just the fast moves it is for.
 
 Chains whose lines give a `thickness <units>` keep off one another, as strands of hair
 that do not pass through each other: a ponytail swinging into the back hair, a ribbon
@@ -289,6 +339,10 @@ moving into the ground. A joint whose parent is further under the ground than it
 long is left alone: the body itself is under the floor there (some death poses sink the
 head below it), and no chain can fix that. A player with no ground in reach, in the air,
 has none. Nothing new goes in the manifest, so older clients still load the model.
+A line that says `noground` (01/12/2026) keeps the body's push and leaves the ground out:
+hair that should clear the legs but slide over the floor when the player crouches, rather
+than be laid out flat on it at its bones' lengths and spread. A rig whose colliding chains
+all say it traces no ground.
 
 ### Eyes
 
@@ -321,6 +375,30 @@ and its offset from its bone, stretched by the limb's length ratio along the map
 mapped ancestor). A saber then sits in the rig's hand, a hat on its head. Saber
 traces and hit boxes stay the driver's.
 
+### The left hand on a two-handed hilt
+
+Only the right hand holds the saber bolt. The left hand is placed like any other
+joint: the driver's turns on the rig's own bone lengths, so a rig whose arms are
+built otherwise than Kyle's grips beside the hilt, not on it. Moving the hand's joints
+or mesh in the model does not fix it: the `Toward` aims turn the forearm back at the
+wrist joint (only its length gets through) and the hand at `middle_01`, and a mesh
+moved off its joints has its fingers bent about the wrong points (tried on the
+oldschoolsjk models, 3 December 2026). `RigModel::grip_hilt`
+([rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs)) fits the rig's own arm after
+the pose, whenever the driver's left wrist is on the hilt (within 3.5 units of its
+line, fading out by 5, 1 to 10 units along it from the right hand's bolt): the rig's
+wrist goes where the driver's sits from the hilt, carried onto the rig's right hand
+as the saber is (`retarget_point`, scaled by the hand's length ratio); the shoulder,
+elbow and wrist are solved to reach it (two bones, both lengths kept, the elbow on its
+side) and the hand and fingers move with the wrist without turning. It stays out of a
+rig clip (emotes) and the Ragdoll toy; bolts, sabers, traces and hits keep the
+driver's pose. The ignored lineup test writes the fitted pose as
+`<pose>_rig_grip.obj` and prints the wrist and knuckles in the hilt's frame against
+Kyle's. On oldschoolsjkv3 in BOTH_STAND2 the rig's wrist sat 0.4 units nearer the
+hilt line and 0.45 further along than Kyle's; fitted, it is within 0.1, the middle
+knuckle within 0.15. Tried in game on several models (3 December 2026), they then
+held the hilt where Kyle does.
+
 ### Code map
 
 | Step | Where |
@@ -334,6 +412,7 @@ traces and hit boxes stay the driver's.
 | Eyes on the look target | `Eyes` and `turn` in [rig_eyes.rs](../crates/sjk-viewer/src/rig_eyes.rs), `look_point` and `Scratch::look_at` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs) |
 | Dynamic joints (tails, capes), their settings and body capsules | `Settings`, `Capsule`, `Chains`, `simulate` and `on_the_ground` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs), `ground_under` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `ground_plane` and `Scratch::stand_on` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `dynamic_settings` and `body_capsules` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `RigModel::pose_after` |
 | Feet planted on the driver's ground | `Feet`, `Soles`, `sole`, `RigModel::with_feet`, `with_soles` and `planted` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), the ignored tests `feet_against_the_driver` and `walk_against_the_driver` |
+| Left hand put on a two-handed hilt | `LeftGrip` in [rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs), `RigModel::grip_hilt`, called after the pose in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `lineup_beside_a_stock_model` |
 | Bolts and Force points moved onto the rig | `PlayerPreview::bolt`, `RigModel::retarget_bolt` and `retarget_point`, [force_bones.rs](../crates/sjk-viewer/src/force_bones.rs) |
 | Dismemberment skipped, JoF first-person body off | [dismember.rs](../crates/sjk-viewer/src/dismember.rs), [actor_world_submission.rs](../crates/sjk-viewer/src/actor_world_submission.rs) |
 | Clips (emotes): read, converted, sampled, blended | [rig_clips.rs](../crates/sjk-viewer/src/rig_clips.rs), `RigModel::pose` and `play`, `emotes::playing` in [emotes.rs](../crates/sjk-viewer/src/emotes.rs) |
@@ -358,8 +437,8 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `scale <n>` or `scale auto` | game units per glTF metre | `auto` |
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
-| `layer <joint> over <joint>` | the first's chain stays on its side of the second's, one line per column of a sheet (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
-| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
+| `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
+| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -367,7 +446,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`) does not load at all,
 rather than dropping that line.
 
 ### Variants

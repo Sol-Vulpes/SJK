@@ -192,8 +192,9 @@ pub(crate) struct Manifest {
     /// Joints whose chains below move on their own (`dynamic` lines), each with its
     /// chain's settings.
     pub(crate) dynamic: Vec<(String, dynamics::Settings)>,
-    /// `layer` lines: the chain under the first joint stays outside that under the second.
-    pub(crate) layers: Vec<(String, String)>,
+    /// `layer` lines: the chain under the first joint stays outside that under the second,
+    /// and with `within`, no more than that further out than at rest.
+    pub(crate) layers: Vec<(String, String, Option<f32>)>,
     /// The `eyes` line's joints, which turn towards the player's look target ([`eyes`]).
     pub(crate) eyes: Vec<String>,
 }
@@ -222,10 +223,21 @@ const ARM_BONES: &[&str] = &["lhumerus", "rhumerus", "lradius", "rradius"];
 /// so it is no trunk capsule, and its joint aims at nothing (`dynamics::Capsule::head`).
 const HEAD_BONE: &str = "cranium";
 
+/// The bit of the body part on driver bone `bone` (a [`COLLISION_BONES`], [`ARM_BONES`] or
+/// [`HEAD_BONE`] one) in a chain's `skip` mask, `None` for another bone.
+fn part_bit(bone: &str) -> Option<u32> {
+    COLLISION_BONES
+        .iter()
+        .chain(ARM_BONES)
+        .chain([&HEAD_BONE])
+        .position(|part| *part == bone)
+        .map(|at| 1 << at)
+}
+
 /// A `dynamic` line's words after the joint: `[gravity] [gravity <n>] [wag <n>]
 /// [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms]
-/// [head] [breeze <units>] [shape] [thickness <units>] [nocollide]`, any order after the
-/// bare gravity.
+/// [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...]
+/// [keepside <bone>...] [drape] [noground] [nocollide]`, any order after the bare gravity.
 fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
     let mut settings = dynamics::Settings::default();
     let number = |word: &str| word.parse::<f32>().ok().filter(|n| n.is_finite());
@@ -252,10 +264,25 @@ fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
             "breeze" => settings.breeze = number(words.next()?).filter(|n| *n >= 0.0)?,
             "shape" => settings.shape = true,
             "thickness" => settings.thickness = number(words.next()?).filter(|n| *n >= 0.0)?,
+            "noground" => settings.ground = false,
+            "skip" => settings.skip |= parts(&mut words)?,
+            "keepside" => settings.keep_side |= parts(&mut words)?,
+            "drape" => settings.drape = true,
             _ => return None,
         }
     }
     Some(settings)
+}
+
+/// One or more body parts' names from `words` ([`part_bit`]) as a mask, as far as they go:
+/// `None` when the first is none.
+fn parts<'a>(words: &mut std::iter::Peekable<impl Iterator<Item = &'a str>>) -> Option<u32> {
+    let mut mask = part_bit(words.next()?)?;
+    while let Some(bit) = words.peek().and_then(|word| part_bit(word)) {
+        mask |= bit;
+        words.next();
+    }
+    Some(mask)
 }
 
 /// What is wrong with `layer` lines (outer and inner joint), `anchors` being the joints
@@ -341,9 +368,21 @@ impl Manifest {
                 ["dynamic", joint, rest @ ..] => manifest
                     .dynamic
                     .push(((*joint).to_owned(), dynamic_settings(rest).ok_or_else(bad)?)),
-                ["layer", outer, "over", inner] => manifest
-                    .layers
-                    .push(((*outer).to_owned(), (*inner).to_owned())),
+                ["layer", outer, "over", inner] => {
+                    manifest
+                        .layers
+                        .push(((*outer).to_owned(), (*inner).to_owned(), None))
+                }
+                ["layer", outer, "over", inner, "within", units] => {
+                    let within = units
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|n| n.is_finite() && *n >= 0.0)
+                        .ok_or_else(bad)?;
+                    manifest
+                        .layers
+                        .push(((*outer).to_owned(), (*inner).to_owned(), Some(within)));
+                }
                 ["eyes", joints @ ..] if !joints.is_empty() => manifest
                     .eyes
                     .extend(joints.iter().map(|joint| (*joint).to_owned())),
@@ -639,6 +678,8 @@ pub(crate) struct RigModel {
     /// Its body measured on the driver's bones, for a rig loaded to lend its clips
     /// to stock models ([`body`]).
     body: Option<body::Body>,
+    /// The left arm, for the hand on a two-handed hilt ([`grip`]).
+    left_grip: Option<grip::LeftGrip>,
 }
 
 /// The capsules dynamic chains are kept out of: one per bone map entry on a
@@ -685,7 +726,7 @@ fn body_capsules(
                 .find(|&joint| !under_another(joint))
         })
         .flatten();
-    let spans: Vec<(usize, usize, bool)> = map
+    let spans: Vec<(usize, usize, bool, u32)> = map
         .iter()
         .filter_map(|entry| {
             let bone = entry.bone.as_str();
@@ -696,7 +737,13 @@ fn body_capsules(
             let Align::Toward { joint_end, .. } = &entry.align else {
                 return None;
             };
-            Some((joint_index(&entry.joint)?, joint_index(joint_end)?, arm))
+            let part = part_bit(bone).unwrap_or(0);
+            Some((
+                joint_index(&entry.joint)?,
+                joint_index(joint_end)?,
+                arm,
+                part,
+            ))
         })
         .collect();
     // Each vertex on the nearest mapped joint at or above its strongest one.
@@ -730,11 +777,21 @@ fn body_capsules(
     spans
         .iter()
         .zip(&carried)
-        .filter_map(|(&(from, to, arm), points)| {
+        .filter_map(|(&(from, to, arm, part), points)| {
             let capsule = dynamics::Capsule::measure(joints, from, to, points)?;
-            Some(dynamics::Capsule { arm, ..capsule })
+            Some(dynamics::Capsule {
+                arm,
+                part,
+                ..capsule
+            })
         })
-        .chain(head.and_then(|head| dynamics::Capsule::head(joints, head, &on_head)))
+        .chain(
+            head.and_then(|head| dynamics::Capsule::head(joints, head, &on_head))
+                .map(|capsule| dynamics::Capsule {
+                    part: part_bit(HEAD_BONE).unwrap_or(0),
+                    ..capsule
+                }),
+        )
         .collect()
 }
 
@@ -1210,11 +1267,13 @@ impl RigModel {
             })
             .collect();
         let mut chains = dynamics::Chains::under(&joints, &order, &dynamic_anchors);
-        let layers: Vec<(usize, usize)> = manifest
+        let layers: Vec<(usize, usize, Option<f32>)> = manifest
             .layers
             .iter()
-            .filter_map(|(outer, inner)| {
-                let found = joint_index(outer).zip(joint_index(inner));
+            .filter_map(|(outer, inner, within)| {
+                let found = joint_index(outer)
+                    .zip(joint_index(inner))
+                    .map(|(outer, inner)| (outer, inner, *within));
                 if found.is_none() {
                     crate::log::progress(format_args!(
                         "rig model {base}: {MANIFEST}: no joints for layer {outer:?} over {inner:?}"
@@ -1224,7 +1283,11 @@ impl RigModel {
             })
             .collect();
         let on_lines: Vec<usize> = dynamic_anchors.iter().map(|(joint, _)| *joint).collect();
-        for problem in layer_problems(&layers, &on_lines, |joint| joints[joint].name.as_str()) {
+        let pairs: Vec<(usize, usize)> = layers
+            .iter()
+            .map(|(outer, inner, _)| (*outer, *inner))
+            .collect();
+        for problem in layer_problems(&pairs, &on_lines, |joint| joints[joint].name.as_str()) {
             crate::log::progress(format_args!("rig model {base}: {MANIFEST}: {problem}"));
         }
         chains.layer(&joints, &layers);
@@ -1403,7 +1466,7 @@ impl RigModel {
             .iter()
             .flatten()
             .find_map(|driven| driven.translate.map(|base| (driven.bone, base)));
-        Ok(Self {
+        let mut rig = Self {
             joints,
             order,
             driven,
@@ -1416,7 +1479,10 @@ impl RigModel {
             clips,
             surfaces,
             body: None,
-        })
+            left_grip: None,
+        };
+        rig.left_grip = grip::LeftGrip::new(&rig, driver);
+        Ok(rig)
     }
 
     /// This rig's body ([`body::Body`]) from its surfaces in the bind pose: each vertex
@@ -1596,12 +1662,30 @@ impl RigModel {
                 joint.translation.z += self.lift;
             }
         }
+        self.fill_palette(pose, palette);
+    }
+
+    /// The skinning matrices for the model-space joints `pose`, into `palette`.
+    fn fill_palette(&self, pose: &[Affine3A], palette: &mut Vec<[[f32; 4]; 3]>) {
         palette.clear();
         palette.extend(
             pose.iter()
                 .zip(&self.joints)
                 .map(|(pose, joint)| rows(&(*pose * joint.inverse_bind))),
         );
+    }
+
+    /// Put the left hand on a two-handed hilt in `scratch`'s pose, posed from `bones`
+    /// (the driver's, whose mesh `mesh` holds the saber bolt): see [`grip`]. `false`,
+    /// the pose untouched, when the hand is off the hilt.
+    pub(crate) fn grip_hilt(
+        &self,
+        mesh: &Glm,
+        bones: &[[[f32; 4]; 3]],
+        scratch: &mut Scratch,
+    ) -> bool {
+        self.left_grip
+            .is_some_and(|grip| grip.apply(self, mesh, bones, scratch))
     }
 
     /// Where the driver's soles are now (its lowest sole point) and how far the rig in
@@ -1956,6 +2040,8 @@ mod clips;
 mod dynamics;
 #[path = "rig_eyes.rs"]
 mod eyes;
+#[path = "rig_grip.rs"]
+mod grip;
 #[path = "rig_stock.rs"]
 mod stock;
 
