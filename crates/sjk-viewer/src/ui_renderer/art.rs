@@ -310,6 +310,8 @@ pub(super) enum Source {
     MapEditPreview,
     /// The feats' medal pictures (`feat_pictures.rs`).
     FeatCells,
+    /// The settings icons past the atlas (`icon_sheet.rs`).
+    IconSheet,
     /// The frame blurred under acrylic backdrops (`backdrop.rs`).
     Backdrop,
 }

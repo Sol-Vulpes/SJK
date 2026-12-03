@@ -6,7 +6,9 @@ a darker face engraved with faint spokes, lit from the top left) is computed, an
 symbol is a glyph of the Phosphor Icons "fill" font (MIT, https://phosphoricons.com),
 laid on it as a raised white plate with a soft shadow. A few symbols Phosphor has no
 glyph for (the crossed lightsabers) are drawn here. ICONS are whole atlas cells
-(128x128); SMALL, the sub-headings' own, are 64x64.
+(128x128); SMALL, the sub-headings' own, are 64x64; SHEET, drawn since 03/12/2026, are
+whole cells kept in `sheet/`, which the client packs into a texture of their own (the
+UI atlas is full).
 
     python scripts/settings_icons_draw.py <phosphor> crates/sjk-viewer/assets/settings
 
@@ -133,6 +135,48 @@ SMALL = {
 }
 SMALL_SIZE = CELL // 2
 
+# Whole-cell pictures past the atlas (`sheet/`, `ui_renderer/icon_sheet.rs`): the Esc
+# menu's entries, tools and buttons, and the Settings sub-headings that wore another
+# heading's picture.
+SHEET = {
+    # The Esc menu's entries.
+    "resume": "play",
+    "profile": "user-circle",
+    "collection": "trophy",
+    "everyone": "users-three",
+    "servers": "hard-drives",
+    "leave": "sign-out",
+    # Its tools and the match card's buttons.
+    "news": "newspaper-clipping",
+    "bug": "bug",
+    "map_editor": "map-pin-area",
+    "staff_tools": "shield-star",
+    "join": "sign-in",
+    "watch": "eye",
+    "siege_class": "shield-chevron",
+    "call_vote": "megaphone",
+    "ballot_yes": "thumbs-up",
+    "ballot_no": "thumbs-down",
+    # Settings' sub-headings that had a stand-in.
+    "preset": "sliders-horizontal",
+    "materials": "paint-bucket",
+    "light_shafts": "sun-horizon",
+    "rain_looks": "drop",
+    "chat_sounds": "speaker-simple-high",
+    "duel_lines": "chat-centered-text",
+    "translation": "translate",
+    "privacy": "lock-key",
+    "plugin_options": "plugs-connected",
+    "sith_cloud": "cloud",
+    "map_tools": "compass-tool",
+    "experimental": "flask",
+    "camera_aim": "target",
+    "force_shells": "shield",
+    "best_match": "star",
+    "more": "dots-three-circle",
+    "over_game": "stack",
+}
+
 
 def glyphs(package):
     """Each Phosphor fill glyph's character, by its name without the "-fill"."""
@@ -252,7 +296,11 @@ def main():
             out / "small" / f"{name}.png", optimize=True
         )
         drawn[name] = picture.resize((CELL, CELL), Image.LANCZOS)
-    print(f"{len(ICONS)} icons and {len(SMALL)} small ones in {out}")
+    (out / "sheet").mkdir(exist_ok=True)
+    for name, spec in SHEET.items():
+        drawn[name] = emboss(base, symbol(font, found, spec)).resize((CELL, CELL), Image.LANCZOS)
+        drawn[name].save(out / "sheet" / f"{name}.png", optimize=True)
+    print(f"{len(ICONS)} icons, {len(SMALL)} small ones and {len(SHEET)} on the sheet in {out}")
     if sheet_path:
         columns = 8
         rows = (len(drawn) + columns - 1) // columns

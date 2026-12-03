@@ -11,6 +11,7 @@ pub(crate) mod duel_badge;
 mod emblem;
 pub(crate) mod feat_pictures;
 mod gif_textures;
+pub(crate) mod icon_sheet;
 mod icons;
 mod levelshot;
 pub(crate) mod map_edit_pictures;
@@ -346,6 +347,7 @@ pub(crate) fn texture_switches(lists: &[&DrawList]) -> usize {
             None if crate::blade_stills::cell_of(texture).is_some() => Source::BladeStills,
             None if map_edit_pictures::cell_of(texture).is_some() => Source::MapEditCells,
             None if feat_pictures::cell_of(texture).is_some() => Source::FeatCells,
+            None if icon_sheet::cell_of(texture).is_some() => Source::IconSheet,
             None if texture == map_edit_pictures::PREVIEW => Source::MapEditPreview,
             None if crate::chat_gifs::slot_of(texture).is_some() => {
                 Source::Gif(crate::chat_gifs::slot_of(texture).unwrap_or_default() as u8)
@@ -431,6 +433,8 @@ pub(crate) struct ShapeRenderer {
     map_edit: MapEditPictures,
     /// The feats' medal pictures, once one is uploaded.
     feats: FeatPictures,
+    /// The settings icons past the atlas, filled at start.
+    sheet: icon_sheet::IconSheet,
     /// The frame blurred under acrylic backdrops ([`DrawCommand::Backdrop`]).
     backdrop: backdrop::BackdropBlur,
     preview_sampler: wgpu::Sampler,
@@ -637,6 +641,7 @@ impl ShapeRenderer {
             vertices: Vec::with_capacity(MAX_SHAPE_VERTICES),
             icons,
             runs: Vec::with_capacity(art::MAX_RUNS),
+            sheet: icon_sheet::IconSheet::new(device, queue, &texture_layout),
             texture_layout,
             art: ArtTextures::new(),
             emblem: EmblemTextures::new(),
@@ -922,6 +927,9 @@ impl ShapeRenderer {
                         Source::FeatCells => feat_pictures::uv_range(
                             feat_pictures::cell_of(texture).unwrap_or_default(),
                         ),
+                        Source::IconSheet => {
+                            icon_sheet::uv_range(icon_sheet::cell_of(texture).unwrap_or_default())
+                        }
                         Source::Atlas => icons::uv_range(animated(texture, now)),
                     };
                     let before = self.vertices.len();
@@ -954,6 +962,9 @@ impl ShapeRenderer {
                         Source::FeatCells => feat_pictures::uv_range(
                             feat_pictures::cell_of(texture).unwrap_or_default(),
                         ),
+                        Source::IconSheet => {
+                            icon_sheet::uv_range(icon_sheet::cell_of(texture).unwrap_or_default())
+                        }
                         Source::BladeStills => blade_still_range(texture),
                         _ => ([0.0, 0.0], [1.0, 1.0]),
                     };
@@ -995,8 +1006,11 @@ impl ShapeRenderer {
                         | Source::MapEditPreview
                         | Source::Preview
                         | Source::Backdrop => uv,
-                        Source::MapEditCells | Source::FeatCells => {
+                        Source::MapEditCells | Source::FeatCells | Source::IconSheet => {
                             let (low, high) = match source {
+                                Source::IconSheet => icon_sheet::uv_range(
+                                    icon_sheet::cell_of(texture).unwrap_or_default(),
+                                ),
                                 Source::FeatCells => feat_pictures::uv_range(
                                     feat_pictures::cell_of(texture).unwrap_or_default(),
                                 ),
@@ -1273,6 +1287,7 @@ impl ShapeRenderer {
                 self.feats.group()?;
                 Source::FeatCells
             }
+            None if icon_sheet::cell_of(texture).is_some() => Source::IconSheet,
             None if texture == map_edit_pictures::PREVIEW => {
                 self.map_edit.preview_group()?;
                 Source::MapEditPreview
@@ -1356,6 +1371,7 @@ impl ShapeRenderer {
                 Source::BladeStills => self.blade_stills.as_ref(),
                 Source::MapEditCells => self.map_edit.grid_group(),
                 Source::FeatCells => self.feats.group(),
+                Source::IconSheet => Some(self.sheet.group()),
                 Source::MapEditPreview => self.map_edit.preview_group(),
                 Source::Backdrop => self.backdrop.result(),
                 Source::Atlas => None,

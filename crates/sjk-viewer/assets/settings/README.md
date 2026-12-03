@@ -17,7 +17,7 @@ one look and a new icon is one line in the script:
   ([Phosphor-LICENSE.txt](Phosphor-LICENSE.txt)), laid on the disc as a raised white
   plate with a soft shadow; the crossed lightsabers are drawn by the script itself.
 
-There are two sizes. The 33 in this folder are 128x128, the UI atlas cell: the
+There are two sizes and two places. The 33 in this folder are 128x128, the UI atlas cell: the
 categories', the key bindings' groups' and the ones other screens draw large. The 32
 in [small/](small) are 64x64: the pictures only Settings' sub-headings wear, drawn
 small there. The client packs those four to an atlas cell at start
@@ -25,6 +25,18 @@ small there. The client packs those four to an atlas cell at start
 full: it is as tall as a device is asked to allow, so 32 more whole cells do not fit.
 `low_fps_night` (a moon, Low FPS Night's tab and heading) is the 33rd whole icon; its
 cell came from the quick wheel's spare ones too.
+
+The 33 in [sheet/](sheet), drawn on 03/12/2026, are whole 128x128 icons past the
+atlas: the Esc menu's entries (Resume, Profile, Collection, Players as `everyone`,
+Settings keeps its own, Servers, Leave), its tools (What's new as `news`, Report a bug
+as `bug`, Map editor, Staff tools), the match card's buttons (Join, Spectate as
+`watch`, the wheel having a `spectate`, Class and side, Call a vote, Yes, No) and the
+Settings sub-headings that had worn another heading's picture (Preset, Materials,
+Light shafts, Rain looks, Chat sounds, Duel lines, Translation, Privacy and blocks,
+the plugin options, Sith cloud, Map tools, Experimental, Camera and aim, Force shells,
+Best match, More, Over the game). The client puts them in a texture of their own at
+start, an 8 x 8 grid of atlas cells
+(`ui_renderer::icon_sheet`, 1024 x 1024, 4 MB), so 31 more fit there.
 All are on transparency with an anti-aliased round edge. The font is not in the
 repository: only the pictures drawn from it are.
 
@@ -46,9 +58,10 @@ python scripts/settings_icons_draw.py package crates/sjk-viewer/assets/settings
 
 `--sheet board.png` also writes a labelled contact sheet of the whole set.
 
-To add one: a line in the script's `ICONS` or `SMALL` (its file name and a Phosphor
-glyph's name, as on phosphoricons.com), the same name in `settings_icons.rs`'s `ICONS`
-or `SMALL`, and run the script. The atlas keeps 41 cells for them (`ui_renderer::icons`,
-`SETTINGS_ICON_CELLS`, nine of them taken from the quick wheel's spare ones): 33 whole
-icons and room for 32 small ones, all in use. A further icon needs a cell found
-elsewhere in the atlas; a test checks the count and the sizes.
+To add one: a line in the script's `SHEET` (its file name and a Phosphor glyph's name,
+as on phosphoricons.com), the same name in `settings_icons.rs`'s `SHEET`, and run the
+script (it draws every icon again, the same pixels for the ones already there). The
+atlas keeps 41 cells for `ICONS` and `SMALL` (`ui_renderer::icons`,
+`SETTINGS_ICON_CELLS`, nine of them taken from the quick wheel's spare ones), all in
+use, so new icons go on the sheet; a test checks the counts, the sizes and that no name
+is in two places.
