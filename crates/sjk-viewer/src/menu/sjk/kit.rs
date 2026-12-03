@@ -679,6 +679,29 @@ pub(crate) fn button(
     focused: bool,
     token: u16,
 ) {
+    icon_button(
+        canvas, frame, rect, label, None, primary, enabled, focused, token,
+    );
+}
+
+/// The size of a button's picture against its height, and the gap after it.
+const BUTTON_PICTURE: f32 = 0.62;
+const BUTTON_PICTURE_GAP: f32 = 8.0;
+
+/// [`button`] with `picture` (a settings icon's name, `settings_icons::picture`) before
+/// its label, the two centred together; the picture dims with the label.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn icon_button(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    rect: [f32; 4],
+    label: &str,
+    picture: Option<&str>,
+    primary: bool,
+    enabled: bool,
+    focused: bool,
+    token: u16,
+) {
     let [x, y, width, height] = rect;
     let hovered = canvas.token_hovered(token);
     if primary && enabled {
@@ -722,15 +745,41 @@ pub(crate) fn button(
         (false, true) => color::text(),
         (false, false) => color::quiet(),
     };
+    let side = height * BUTTON_PICTURE;
+    let k = crate::text::style::current().scale.max(0.5);
+    let words = DISPLAY_LETTER * 20.0 * k * label.chars().count() as f32;
+    // A narrow button keeps its word whole and leaves the picture out.
+    let fits = side + BUTTON_PICTURE_GAP + words <= width - 16.0;
+    let picture = picture
+        .filter(|_| fits)
+        .and_then(crate::settings_icons::picture);
+    let (label_x, label_width) = match picture {
+        Some(picture) => {
+            let whole = side + BUTTON_PICTURE_GAP + words;
+            let start = x + (width - whole) * 0.5;
+            let mut quad = picture.quad(frame.rect(start, y + (height - side) * 0.5, side, side));
+            if let DrawCommand::TexturedQuadUv { color, .. } = &mut quad {
+                color.a = if enabled { 1.0 } else { 0.45 };
+            }
+            push(canvas, quad);
+            let label_x = start + side + BUTTON_PICTURE_GAP;
+            (label_x, x + width - 8.0 - label_x)
+        }
+        None => (x, width),
+    };
     text(
         canvas,
         TextFamily::Display,
         format_args!("{label}"),
-        frame.rect(x, y + (height - 26.0) * 0.5, width, 26.0),
+        frame.rect(label_x, y + (height - 26.0) * 0.5, label_width, 26.0),
         20.0 * frame.s,
         ink,
         FontWeight::Regular,
-        TextAlign::Center,
+        if picture.is_some() {
+            TextAlign::Start
+        } else {
+            TextAlign::Center
+        },
     );
     canvas.hit_region(token, frame.rect(x, y, width, height));
 }
@@ -1171,141 +1220,131 @@ pub(crate) fn rail(
     }
 }
 
-/// The SJK UI's letters on average as a share of their size, to fit a scrim to text
+/// The SJK UI's letters on average as a share of their size, to fit a panel to text
 /// before it is drawn: Rajdhani's (the display family) and Exo 2's (the body).
 pub(crate) const DISPLAY_LETTER: f32 = 0.47;
 pub(crate) const BODY_LETTER: f32 = 0.52;
 
-/// How far a scrim's shade falls off past what it darkens, and the room it keeps
-/// round it at full strength, in frame pixels.
-const SCRIM_FEATHER: f32 = 150.0;
-const SCRIM_MARGIN: f32 = 30.0;
-/// The scrims' strength (the deep space colour's alpha) behind content.
-const SCRIM_ALPHA: f32 = 0.8;
-/// How quickly a scrim follows its content, per second (about a fifth of a second).
-const SCRIM_EASE: f32 = 12.0;
+/// A panel's corner radius and its edge's width, in frame pixels.
+pub(crate) const PANEL_RADIUS: f32 = 16.0;
+const PANEL_EDGE: f32 = 1.0;
+/// How much of the ground a panel lays over the blurred match ([`color::acrylic`]):
+/// between the status bars' and a pop-up card's, so the match still shows through while
+/// text over a bright sky keeps its contrast (the renderer holds the blur under its
+/// ceiling first).
+const PANEL_TINT: f32 = color::acrylic::PANEL;
 
-/// One block's shade: its frame rectangle and how strong it is (0 to 1).
-#[derive(Clone, Copy, Debug, Default)]
-struct Shade {
-    rect: [f32; 4],
-    alpha: f32,
+/// The keys' line's panel, from `left` to `right` on the line at `y` (frame pixels): a
+/// slim pill round the key caps.
+pub(crate) fn keys_panel(left: f32, right: f32, y: f32) -> [f32; 4] {
+    [left - 20.0, y - 10.0, right - left + 40.0, 44.0]
 }
 
-/// The darkness an SJK page keeps behind its content over a live backdrop (the main
-/// page's, the Esc menu's): one soft-edged shade fitted to each block of content and
-/// growing and shrinking with it, the rest of the screen left clear. A block that
-/// comes or goes fades, one that changes size eases. Kept from frame to frame.
-#[derive(Debug, Default)]
-pub(crate) struct Scrims {
-    shades: Vec<Shade>,
-    last: Option<f64>,
+/// How a panel's edge reads.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PanelEdge {
+    /// The theme's line-work, faint: most panels.
+    Quiet,
+    /// Gold: a panel that asks for an answer (the vote's).
+    Gold,
 }
 
-impl Scrims {
-    /// Darken behind `blocks` at menu time `seconds`: frame rectangles `[x, y, width,
-    /// height]` of the page's content, one slot each, `None` for a block not on show.
-    /// A slot keeps its meaning from frame to frame (the list, the card, the chat...).
-    /// Blocks that stand one above the other (a card and the chat under it) go as one,
-    /// so their shades do not overlap; where two do, the darkness only deepens softly.
-    pub(crate) fn draw(
-        &mut self,
-        canvas: &mut MenuCanvas,
-        frame: &Frame,
-        blocks: &[Option<[f32; 4]>],
-        seconds: f64,
-    ) {
-        let elapsed = self.last.map_or(f64::INFINITY, |last| seconds - last);
-        self.last = Some(seconds);
-        // A first frame, or one after the page was away, shows the scrims as they are.
-        let t = if (0.0..0.5).contains(&elapsed) {
-            1.0 - (-(elapsed as f32) * SCRIM_EASE).exp()
-        } else {
-            1.0
-        };
-        self.shades.resize(blocks.len(), Shade::default());
-        for (shade, block) in self.shades.iter_mut().zip(blocks) {
-            match block {
-                Some(rect) => {
-                    if shade.alpha <= 0.001 {
-                        shade.rect = *rect;
-                    } else {
-                        for (now, to) in shade.rect.iter_mut().zip(rect) {
-                            *now += (to - *now) * t;
-                        }
-                    }
-                    shade.alpha += (1.0 - shade.alpha) * t;
-                }
-                None => shade.alpha -= shade.alpha * t,
-            }
+/// The acrylic panels a page lays under its blocks of content (the Esc menu's, the main
+/// page's): each a bounded pane of frosted glass, the match blurred and tinted inside
+/// it, with soft corners and a fine edge, the text standing on it. A page opens it before
+/// drawing its content, adds a panel per block once the block is laid out, then closes
+/// it: the panels go under everything drawn since it opened (a backdrop covers the 2D
+/// drawn before it).
+pub(crate) struct Panels {
+    at: usize,
+    panes: Vec<([f32; 4], PanelEdge)>,
+}
+
+impl Panels {
+    /// Start a page's panels at the draw list's end.
+    pub(crate) fn open(canvas: &mut MenuCanvas) -> Self {
+        Self {
+            at: canvas.draw_list_mut().len(),
+            panes: Vec::new(),
         }
-        for shade in self.shades.iter().filter(|shade| shade.alpha > 0.003) {
-            let [x, y, width, height] = shade.rect;
-            let m = SCRIM_MARGIN;
-            soft_rect(
-                canvas,
-                frame.rect(x - m, y - m, width + m * 2.0, height + m * 2.0),
-                SCRIM_FEATHER * frame.s,
-                color::alpha(color::space(), SCRIM_ALPHA * shade.alpha),
-            );
+    }
+
+    /// A panel over frame rectangle `rect` (`[x, y, width, height]`).
+    pub(crate) fn add(&mut self, rect: [f32; 4], edge: PanelEdge) {
+        if rect[2] > 0.0 && rect[3] > 0.0 {
+            self.panes.push((rect, edge));
         }
+    }
+
+    /// Draw the panels and move them under the page's content.
+    pub(crate) fn close(self, canvas: &mut MenuCanvas, frame: &Frame) {
+        let end = canvas.draw_list_mut().len();
+        for (rect, edge) in &self.panes {
+            panel(canvas, frame, *rect, *edge);
+        }
+        canvas.draw_list_mut().sink(end, self.at);
     }
 }
 
-/// `colour` over window rectangle `core`, falling off smoothly to nothing `feather`
-/// pixels past it: the round shade picture cut in nine, its quarters at the corners,
-/// its middle lines stretched along the sides, its centre over the core.
-pub(crate) fn soft_rect(canvas: &mut MenuCanvas, core: Rect, feather: f32, colour: Color) {
-    let texture = crate::menu::emblem::EmblemLayer::Shade.texture();
-    let f = feather;
-    let (x0, x1, x2, x3) = (core.x - f, core.x, core.right(), core.right() + f);
-    let (y0, y1, y2, y3) = (core.y - f, core.y, core.bottom(), core.bottom() + f);
-    let xs = [(x0, x1, 0.0, 0.5), (x1, x2, 0.5, 0.5), (x2, x3, 0.5, 1.0)];
-    let ys = [(y0, y1, 0.0, 0.5), (y1, y2, 0.5, 0.5), (y2, y3, 0.5, 1.0)];
-    for (top, bottom, v0, v1) in ys {
-        for (left, right, u0, u1) in xs {
-            if right <= left || bottom <= top {
-                continue;
-            }
-            push(
-                canvas,
-                DrawCommand::TexturedQuadUv {
-                    rect: Rect::new(left, top, right - left, bottom - top),
-                    texture,
-                    color: colour,
-                    uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
-                },
-            );
-        }
-    }
+/// One acrylic panel over frame rectangle `rect`: the glass ([`DrawCommand::Backdrop`]:
+/// the scene blurred, held under its brightness ceiling, the theme's ground over it, a
+/// faint grain and a light top edge) and its fine edge. Drawn where it is pushed, so a
+/// page puts it under its content ([`Panels`]).
+pub(crate) fn panel(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4], edge: PanelEdge) {
+    let [x, y, width, height] = rect;
+    let s = frame.s;
+    let rect = frame.rect(x, y, width, height);
+    let radius = PANEL_RADIUS.min(height * 0.5) * s;
+    push(
+        canvas,
+        DrawCommand::Backdrop {
+            rect,
+            radius,
+            tint: color::tint(PANEL_TINT),
+        },
+    );
+    push(
+        canvas,
+        DrawCommand::Border {
+            rect,
+            radius,
+            width: PANEL_EDGE * s,
+            color: match edge {
+                PanelEdge::Quiet => color::alpha(color::holo(), 0.32),
+                PanelEdge::Gold => color::alpha(color::gold(), 0.6),
+            },
+        },
+    );
 }
 
 #[cfg(test)]
-mod scrim_tests {
+mod panel_tests {
     use super::*;
 
     #[test]
-    fn scrims_ease_towards_their_blocks() {
+    fn panels_go_under_the_content_drawn_before_them() {
         let mut canvas = MenuCanvas::new();
         canvas.begin_transparent([1920.0, 1080.0]);
         let frame = Frame::new([1920.0, 1080.0]);
-        let mut scrims = Scrims::default();
-        let block = [100.0, 100.0, 200.0, 200.0];
-        scrims.draw(&mut canvas, &frame, &[Some(block), None], 1.0);
-        // The first frame shows them as they are.
-        assert_eq!(scrims.shades[0].alpha, 1.0);
-        assert_eq!(scrims.shades[1].alpha, 0.0);
-        scrims.draw(&mut canvas, &frame, &[None, Some(block)], 1.05);
-        let (going, coming) = (scrims.shades[0].alpha, scrims.shades[1].alpha);
-        assert!(going > 0.3 && going < 0.9, "{going}");
-        assert!(coming > 0.1 && coming < 0.7, "{coming}");
-        scrims.draw(
-            &mut canvas,
-            &frame,
-            &[Some([100.0, 100.0, 400.0, 200.0]), None],
-            1.1,
+        let mut panels = Panels::open(&mut canvas);
+        pill(&mut canvas, &frame, [10.0, 10.0, 50.0, 20.0], color::gold());
+        panels.add([0.0, 0.0, 200.0, 100.0], PanelEdge::Quiet);
+        panels.add([0.0, 0.0, 0.0, 100.0], PanelEdge::Gold);
+        panels.close(&mut canvas, &frame);
+        let list = canvas.draw_list_mut();
+        let kinds: Vec<_> = list
+            .commands()
+            .iter()
+            .map(|command| match command {
+                DrawCommand::Backdrop { .. } => 'B',
+                DrawCommand::Border { .. } => 'E',
+                _ => 'o',
+            })
+            .collect();
+        assert_eq!(
+            kinds[kinds.len() - 3..],
+            ['B', 'E', 'o'],
+            "an empty panel is left out"
         );
-        let width = scrims.shades[0].rect[2];
-        assert!(width > 200.0 && width < 400.0, "{width}");
     }
 }
