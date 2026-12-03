@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Rig models hold a two-handed saber with the left hand on the hilt: a model whose arms are built unlike Kyle's no longer grips beside it _(Sanji)_
+
 ## 2026.1202.1 (Beta) | 02/12/2026
 
 New ticks for every rank, signature blades on the Solar character cards, and Kushina's fixes.

@@ -639,6 +639,8 @@ pub(crate) struct RigModel {
     /// Its body measured on the driver's bones, for a rig loaded to lend its clips
     /// to stock models ([`body`]).
     body: Option<body::Body>,
+    /// The left arm, for the hand on a two-handed hilt ([`grip`]).
+    left_grip: Option<grip::LeftGrip>,
 }
 
 /// The capsules dynamic chains are kept out of: one per bone map entry on a
@@ -1403,7 +1405,7 @@ impl RigModel {
             .iter()
             .flatten()
             .find_map(|driven| driven.translate.map(|base| (driven.bone, base)));
-        Ok(Self {
+        let mut rig = Self {
             joints,
             order,
             driven,
@@ -1416,7 +1418,10 @@ impl RigModel {
             clips,
             surfaces,
             body: None,
-        })
+            left_grip: None,
+        };
+        rig.left_grip = grip::LeftGrip::new(&rig, driver);
+        Ok(rig)
     }
 
     /// This rig's body ([`body::Body`]) from its surfaces in the bind pose: each vertex
@@ -1596,12 +1601,30 @@ impl RigModel {
                 joint.translation.z += self.lift;
             }
         }
+        self.fill_palette(pose, palette);
+    }
+
+    /// The skinning matrices for the model-space joints `pose`, into `palette`.
+    fn fill_palette(&self, pose: &[Affine3A], palette: &mut Vec<[[f32; 4]; 3]>) {
         palette.clear();
         palette.extend(
             pose.iter()
                 .zip(&self.joints)
                 .map(|(pose, joint)| rows(&(*pose * joint.inverse_bind))),
         );
+    }
+
+    /// Put the left hand on a two-handed hilt in `scratch`'s pose, posed from `bones`
+    /// (the driver's, whose mesh `mesh` holds the saber bolt): see [`grip`]. `false`,
+    /// the pose untouched, when the hand is off the hilt.
+    pub(crate) fn grip_hilt(
+        &self,
+        mesh: &Glm,
+        bones: &[[[f32; 4]; 3]],
+        scratch: &mut Scratch,
+    ) -> bool {
+        self.left_grip
+            .is_some_and(|grip| grip.apply(self, mesh, bones, scratch))
     }
 
     /// Where the driver's soles are now (its lowest sole point) and how far the rig in
@@ -1956,6 +1979,8 @@ mod clips;
 mod dynamics;
 #[path = "rig_eyes.rs"]
 mod eyes;
+#[path = "rig_grip.rs"]
+mod grip;
 #[path = "rig_stock.rs"]
 mod stock;
 
