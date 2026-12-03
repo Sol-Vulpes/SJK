@@ -258,10 +258,10 @@ the form; What's new, Update and Identity in the same look; and its Servers, the
 server browser with where the servers come from and which show on the left, the
 sortable list in the middle and the chosen server's map, numbers and players on
 the right; and its in-game menu, a compact arc of six entries (Resume, Profile,
-Players, Settings, Servers, Leave) on a dial, the match darkened only behind what
-the menu shows (soft scrims fitted to it, [sjk-ui.md](sjk-ui.md#scrims)),
-a row of small icons under the emblem (Camera control, What's new, Credits, Report a
-bug, SJK chat, and Staff tools for a staff key), and a card of the match (server, map,
+Players, Settings, Servers, Leave) on a dial, each block of the menu on its own
+acrylic panel over the match ([sjk-ui.md](sjk-ui.md#panels)), a bar of tools along
+the top (Camera control, What's new, Credits, Report a bug, SJK chat, and Staff tools
+for a staff key), and a card of the match (server, map,
 mode and limits, score and place, clock, players) on the right with the vote on (Yes,
 No), the player's side and its buttons (Join red, Join blue, Spectate) and Call a
 vote; and its Profile screen, one row of tabs: Character, Saber, Force, SJK Profile,
@@ -648,7 +648,7 @@ Join, Profile, Add Bot, Settings (retail's Controls and Setup), Vote, Call Vote
 and Exit, after SJK's own narrower SJK button at its left end. Each opens a pop-up under it or the matching screen. SJK's pop-up holds
 SJK's own screens, for now the [changelog page](#changelog-page)
 ([ingame_menu/sjk.rs](../crates/sjk-viewer/src/ingame_menu/sjk.rs) lists them);
-the SJK UI's in-game menu has them in its row of tools instead
+the SJK UI's in-game menu has them in its bar of tools instead
 ([sjk-ui.md](sjk-ui.md#in-game-menu)), its Join and Vote on the match card.
 About shows the server info. Join picks
 a team, or opens the class page in Siege (the team first, then that team's
@@ -706,8 +706,7 @@ the top every 2.6 s, and the amber bloom breathing slowly over all
 (`menu/art/motion.rs`). A page can point the neon (`emblem::draw_pointing`): it
 eases to the nearest quarter turn of the angle given, else it turns freely; the SJK
 UI's main page and Esc menu draw it in their ring with the gold arc and its dotted beam
-as one thing (`emblem::dial`). The emblem's pictures also carry a soft round shade
-(`EmblemLayer::Shade`, drawn by the worker), which the SJK UI's scrims are cut from. The emblem is bundled
+as one thing (`emblem::dial`). The emblem is bundled
 ([assets/branding](../assets/branding/README.md), drawn by
 [menu/emblem.rs](../crates/sjk-viewer/src/menu/emblem.rs)) and decoded with its
 mip chain on a worker thread when the first menu shows. The SJK UI's main page
@@ -1697,7 +1696,7 @@ only act under `cg_cameraStyle sjk`; the default `ejk` style keeps its own camer
 Camera control (named Shot controls until 08/10/2026) is a panel for framing
 screenshots and recordings in a match or a demo
 ([ingame_menu/shot.rs](../crates/sjk-viewer/src/ingame_menu/shot.rs)). The game
-menu's camera tool opens it (the SJK UI's row of tools; the classic bar has no
+menu's camera tool opens it (the SJK UI's bar of tools; the classic bar has no
 entry), as do F8 while F8 has no binding, the `cameracontrol` command (bindable
 under Controls > Other) and the quick wheel's Camera control. It drives the
 console's presentation director, the same one as the `demo_camera` and

@@ -1,3 +1,27 @@
+## Esc menu and main page on acrylic panels, tools on top, more icons (03/12/2026)
+
+Branch `personal/esc-acrylic`, based on `main` `271e2f98f`. Sol, after the fitted scrims:
+"the dynamic backdrop isn't looking good, maybe we should just set delimited acrylic
+stuffs", "put them all on top", "use more icons", "feel free to gen the missing settings
+images too".
+
+- **Panels** ([sjk-ui.md](sjk-ui.md#panels)): the scrims and the emblem's shade picture
+  are gone; each block of the main page and the Esc menu stands on its own acrylic panel
+  (`kit::Panels`), the renderer's real blur (`DrawCommand::Backdrop`) at the theme's
+  ground, a fine edge, radius 16. Design principle 1 now says so.
+- **Bar of tools** along the top of the Esc menu, in four groups, the lit tool's line
+  under it; Down returns to the list, Right from its last tool and Up from the card's
+  first line move between it and the card.
+- **Icons**: the Esc entries, the bar's tools, Join, Spectate, Class and side, Call a
+  vote, Yes and No (`kit::icon_button`).
+- **33 new icons** by `scripts/settings_icons_draw.py` in `assets/settings/sheet/`, in a
+  texture of their own (`ui_renderer::icon_sheet`, the atlas being full); 17 Settings
+  headings that wore a stand-in have their own.
+
+Verified: off-screen world shots of every Esc page and state, the main page, the menu
+snapshots and Settings headings, the HUD poll; the tests listed in the commit. Not run in
+the client; on DirectX 12 and in the CPU snapshots the panels are the plain tint.
+
 ## JoFTempleNight's FPS: lamp cache and sky portal culling (02/12/2026)
 
 Branch `personal/sky-portal-cull`, based on `main` `7304c3869`. Sol lost a lot of FPS on

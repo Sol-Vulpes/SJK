@@ -417,6 +417,21 @@ test: debug_holocron rare: the banner is frosted glass; Tab: the scoreboard colu
 test: r_drawTimings 1: the ui-backdrop line stays small (about 0.1 ms or less).
 note: On DirectX 12 the glass is a plain warm tint (no blur): the swapchain cannot be read.
 
+[esc-acrylic]
+area: Menus & settings
+title: Esc menu and main page on acrylic panels, the Esc tools on a top bar, more icons
+change: Each block (list, card, vote, chat, tools, profile, keys) on a blurred glass panel.
+change: Camera control, What's new, Credits, Report a bug, SJK chat, staff tools: top bar.
+change: Pictures on the Esc entries, Join, Spectate, Call a vote, Yes, No; 33 new icons.
+note: Settings headings that shared a picture (Preset, Translation, Sith cloud...) have own.
+test: Esc in a match, then main menu: panels blur the world; text reads over a bright sky.
+test: Esc: Tab list > bar > card > chat; Down from the bar returns to the list; Up from card.
+test: Hover each tool on the bar: it lights gold and its line shows under the bar.
+test: Large ui_textScale: the bar shows pictures only; the line under it names the tool.
+test: Call a vote, then Esc: the gold-edged vote panel sits over the card; F1/F2 vote.
+test: Settings > Chat, Graphics, Mods: every heading has its own picture, none blank.
+note: On DirectX 12 the panels are a plain warm tint (no blur), as the other glass.
+
 [esc-polish]
 area: Menus & settings
 title: Esc menu: the main page's dial, soft scrims fitted to what shows, polls shown whole

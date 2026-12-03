@@ -30,6 +30,15 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Esc menu: the game menu takes the main page's dial, SJK's emblem large inside the ring with the gold arc and its dotted line pointing at the chosen entry, and a vote or poll gets a card of its own over the match card _(Sol)_
+- Polls (JA+'s ampoll too) show whole in their colours, wrapped, on the HUD and in the Esc menu, and votes read in words ("Map: mp/ffa3") _(Sol)_
+- Menus on glass: the main page and the Esc menu set each block (list, match card, vote, chat, tools, profile card, keys) on its own blurred acrylic panel, so text stays easy to read over a bright sky _(Sol)_
+- Esc menu: Camera control, What's new, Credits, Report a bug, SJK chat and the staff tools move to a bar along the top, in groups, with what each opens said under it _(Sol)_
+- Esc menu: pictures on the entries and on Join, Spectate, Class and side, Call a vote, Yes and No _(Sol)_
+- Settings: 17 headings that shared another's picture (Preset, Translation, Sith cloud, Map tools...) have their own _(Sol)_
+
 ## 2026.1202.1 (Beta) | 02/12/2026
 
 New ticks for every rank, signature blades on the Solar character cards, and Kushina's fixes.

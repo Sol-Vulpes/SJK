@@ -37,6 +37,7 @@ did: The steel-and-sun emblem, drawn from its geometry, its sun alive in the men
 did: The gold starburst in 3D, its hidden JK in the sword: menus, icons, chat and site
 did: The emblem in layers and the Esc menu on its dial, with a vote card of its own
 did: Soft scrims fitted to what the menus show; polls shown whole, in their colours
+did: Menus on acrylic panels, the Esc tools on a top bar, more icons and settings pictures
 did: Faster lamp light on maps full of lamps (JoF Temple Night), culled sky portal views
 did: Your SJK page: sign-in from the game, joining keys, video bounties
 did: The assets folder: PK3s tidied into subfolders of your own, outside base
