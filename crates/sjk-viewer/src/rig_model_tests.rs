@@ -2145,6 +2145,55 @@ fn lineup_beside_a_stock_model() {
         println!("{pose}: {name} {}", extent(&rig_mesh));
         write(&format!("{pose}_stock.obj"), &stock_mesh);
         write(&format!("{pose}_rig.obj"), &rig_mesh);
+        // The same pose with the left hand put on the hilt (`rig_grip.rs`), as the game
+        // draws it, and where the wrist and knuckles sit in the hilt's frame (x and y
+        // across it, z along it) against Kyle's.
+        let mut gripped = scratch.clone();
+        if !rig.grip_hilt(&kyle, matrices, &mut gripped) {
+            continue;
+        }
+        let mesh: Mesh = rig_mesh
+            .iter()
+            .zip(&rig.surfaces)
+            .map(|((shader, _, uvs, triangles), s)| {
+                (
+                    shader.clone(),
+                    s.vertices
+                        .iter()
+                        .map(|v| skin(v, &gripped.palette).0)
+                        .collect(),
+                    uvs.clone(),
+                    triangles.clone(),
+                )
+            })
+            .collect();
+        write(&format!("{pose}_rig_grip.obj"), &mesh);
+        let (Ok(Some(bolt)), Some(bone)) = (
+            kyle.surface_bolt_matrix("*r_hand", 0, matrices),
+            kyle.surface_bolt_bone("*r_hand", 0),
+        ) else {
+            continue;
+        };
+        let hilt = rig.retarget_bolt(bone, matrices, Some(&scratch), bolt);
+        let in_hilt =
+            |bolt: &[[f32; 4]; 3], point: Vec3A| affine(bolt).inverse().transform_point3a(point);
+        for (bone_name, joint_name) in [
+            ("lhand", "hand_l"),
+            ("l_d2_j1", "middle_01_l"),
+            ("l_d1_j1", "thumb_01_l"),
+        ] {
+            let bone = gla.bones.iter().position(|b| b.name == bone_name).unwrap();
+            let kyle_at = affine(&matrices[bone]).transform_point3a(bone_at(bone));
+            let Some(joint) = rig.joints.iter().position(|j| j.name == joint_name) else {
+                continue;
+            };
+            println!(
+                "{pose}: {joint_name} in the hilt's frame: kyle {:.2?}, rig {:.2?}, on the hilt {:.2?}",
+                in_hilt(&bolt, kyle_at),
+                in_hilt(&hilt, scratch.pose[joint].translation),
+                in_hilt(&hilt, gripped.pose[joint].translation)
+            );
+        }
     }
     println!("written to {}", out.display());
 }

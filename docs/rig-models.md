@@ -375,6 +375,30 @@ and its offset from its bone, stretched by the limb's length ratio along the map
 mapped ancestor). A saber then sits in the rig's hand, a hat on its head. Saber
 traces and hit boxes stay the driver's.
 
+### The left hand on a two-handed hilt
+
+Only the right hand holds the saber bolt. The left hand is placed like any other
+joint: the driver's turns on the rig's own bone lengths, so a rig whose arms are
+built otherwise than Kyle's grips beside the hilt, not on it. Moving the hand's joints
+or mesh in the model does not fix it: the `Toward` aims turn the forearm back at the
+wrist joint (only its length gets through) and the hand at `middle_01`, and a mesh
+moved off its joints has its fingers bent about the wrong points (tried on the
+oldschoolsjk models, 3 December 2026). `RigModel::grip_hilt`
+([rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs)) fits the rig's own arm after
+the pose, whenever the driver's left wrist is on the hilt (within 3.5 units of its
+line, fading out by 5, 1 to 10 units along it from the right hand's bolt): the rig's
+wrist goes where the driver's sits from the hilt, carried onto the rig's right hand
+as the saber is (`retarget_point`, scaled by the hand's length ratio); the shoulder,
+elbow and wrist are solved to reach it (two bones, both lengths kept, the elbow on its
+side) and the hand and fingers move with the wrist without turning. It stays out of a
+rig clip (emotes) and the Ragdoll toy; bolts, sabers, traces and hits keep the
+driver's pose. The ignored lineup test writes the fitted pose as
+`<pose>_rig_grip.obj` and prints the wrist and knuckles in the hilt's frame against
+Kyle's. On oldschoolsjkv3 in BOTH_STAND2 the rig's wrist sat 0.4 units nearer the
+hilt line and 0.45 further along than Kyle's; fitted, it is within 0.1, the middle
+knuckle within 0.15. Tried in game on several models (3 December 2026), they then
+held the hilt where Kyle does.
+
 ### Code map
 
 | Step | Where |
@@ -388,6 +412,7 @@ traces and hit boxes stay the driver's.
 | Eyes on the look target | `Eyes` and `turn` in [rig_eyes.rs](../crates/sjk-viewer/src/rig_eyes.rs), `look_point` and `Scratch::look_at` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs) |
 | Dynamic joints (tails, capes), their settings and body capsules | `Settings`, `Capsule`, `Chains`, `simulate` and `on_the_ground` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs), `ground_under` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `ground_plane` and `Scratch::stand_on` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `dynamic_settings` and `body_capsules` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `RigModel::pose_after` |
 | Feet planted on the driver's ground | `Feet`, `Soles`, `sole`, `RigModel::with_feet`, `with_soles` and `planted` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), the ignored tests `feet_against_the_driver` and `walk_against_the_driver` |
+| Left hand put on a two-handed hilt | `LeftGrip` in [rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs), `RigModel::grip_hilt`, called after the pose in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `lineup_beside_a_stock_model` |
 | Bolts and Force points moved onto the rig | `PlayerPreview::bolt`, `RigModel::retarget_bolt` and `retarget_point`, [force_bones.rs](../crates/sjk-viewer/src/force_bones.rs) |
 | Dismemberment skipped, JoF first-person body off | [dismember.rs](../crates/sjk-viewer/src/dismember.rs), [actor_world_submission.rs](../crates/sjk-viewer/src/actor_world_submission.rs) |
 | Clips (emotes): read, converted, sampled, blended | [rig_clips.rs](../crates/sjk-viewer/src/rig_clips.rs), `RigModel::pose` and `play`, `emotes::playing` in [emotes.rs](../crates/sjk-viewer/src/emotes.rs) |
