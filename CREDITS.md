@@ -32,8 +32,8 @@ includes:
   its sword's lights pulse and its neon points at the chosen entry; and the SJK
   UI's in-game menu on its dial (layout A, 02/12/2026), drawn as the main page's,
   with polls (JA+'s `ampoll` too) shown whole in their colours, and since
-  03/12/2026 each block of the menus on an acrylic panel, the Esc menu's tools on
-  a bar along the top, pictures on its entries and buttons, and 33 more settings
+  03/12/2026 the menus floating on the world over fixed fades, in areas placed once
+  by hand, the Esc menu's tools on a bar along the top, pictures on its entries and buttons, and 33 more settings
   icons drawn from Phosphor's glyphs (17 of them for Settings headings that had
   shared another's);
 - SJK's slider entry habits (type to open, Space steps, clicking away applies);

@@ -152,6 +152,7 @@ impl GpuState {
                 self.close_game_menu();
             }
             Control::Team(team) => self.select_team(team),
+            Control::Teams => self.open_game_menu_page(Page::Team),
             Control::SiegeClass => {
                 self.open_siege_classes();
             }

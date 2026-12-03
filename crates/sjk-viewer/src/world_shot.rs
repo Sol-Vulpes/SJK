@@ -2803,7 +2803,7 @@ like this one.",
                 };
                 let vfs = gpu.vfs.clone();
                 gpu.in_game_menu.refresh_callvote(None, vfs.as_deref());
-                let red = Control::Team(LegacyTeamChoice::Red);
+                let red = Control::Teams;
                 let join = Control::Team(LegacyTeamChoice::Free);
                 let pages: Vec<(&str, Page, usize, Card, ShotView, Focus)> = if size[0] == 1920 {
                     vec![

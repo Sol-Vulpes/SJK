@@ -16,6 +16,11 @@ one look and a new icon is one line in the script:
   font, by the Phosphor Icons authors, under the MIT License
   ([Phosphor-LICENSE.txt](Phosphor-LICENSE.txt)), laid on the disc as a raised white
   plate with a soft shadow; the crossed lightsabers are drawn by the script itself.
+- since 03/12/2026 each symbol is centred on its visible shape, its ink box, not on the
+  font's box (which left some up to 8 pixels off at 128: the eye, the camera, the play
+  triangle); the lopsided ones (play, the sign-in and sign-out arrows, the thumbs, the
+  megaphone, the speakers, the speech bubbles; `OPTICAL_GLYPHS`) also move half way
+  towards their centre of mass, at most 5 pixels, so they look centred.
 
 There are two sizes and two places. The 33 in this folder are 128x128, the UI atlas cell: the
 categories', the key bindings' groups' and the ones other screens draw large. The 32

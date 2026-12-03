@@ -32,12 +32,13 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
-- Esc menu: the game menu takes the main page's dial, SJK's emblem large inside the ring with the gold arc and its dotted line pointing at the chosen entry, and a vote or poll gets a card of its own over the match card _(Sol)_
+- Esc menu: the game menu takes the main page's dial, SJK's emblem large inside the ring with the gold arc and its dotted line pointing at the chosen entry; the match, the vote and the SJK chat each have a fixed part of the right column, a vote or poll always in its own _(Sol)_
 - Polls (JA+'s ampoll too) show whole in their colours, wrapped, on the HUD and in the Esc menu, and votes read in words ("Map: mp/ffa3") _(Sol)_
-- Menus on glass: the main page and the Esc menu set each block (list, match card, vote, chat, tools, profile card, keys) on its own blurred acrylic panel, so text stays easy to read over a bright sky _(Sol)_
+- Menus over the world: the main page and the Esc menu float on the game with soft fixed fades from the sides, top and bottom, no boxes, and every part keeps its place whatever it shows _(Sol)_
 - Esc menu: Camera control, What's new, Credits, Report a bug, SJK chat and the staff tools move to a bar along the top, in groups, with what each opens said under it _(Sol)_
-- Esc menu: pictures on the entries and on Join, Spectate, Class and side, Call a vote, Yes and No _(Sol)_
+- Esc menu: pictures on the entries and on Join, Spectate, Class and side, Call a vote, Yes and No; in a team game one Choose team button opens the Team page _(Sol)_
 - Settings: 17 headings that shared another's picture (Preset, Translation, Sith cloud, Map tools...) have their own _(Sol)_
+- Icons: every settings and menu icon sits centred on its disc (some were up to 8 pixels off), and a button's picture and word stand centred together _(Sol)_
 
 ## 2026.1202.1 (Beta) | 02/12/2026
 
