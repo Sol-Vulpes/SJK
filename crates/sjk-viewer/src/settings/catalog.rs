@@ -2130,6 +2130,11 @@ pub(super) const NETWORK: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Translate into",
+        cvar: crate::chat::translate::TO_CVAR,
+        kind: ValueKind::Choice(crate::chat::translate::LANGUAGES),
+    },
+    Setting {
         label: "Never translate",
         cvar: crate::chat::translate::SKIP_CVAR,
         kind: ValueKind::Text,

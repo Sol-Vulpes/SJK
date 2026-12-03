@@ -1220,14 +1220,14 @@ pub(crate) fn react(message: u64, emoji: String, active: bool) -> bool {
         .is_some()
 }
 
-/// Ask the hub for `text` in English (`chat/translate.rs`); the serial its outcome
-/// will carry in [`sjk_identity::ChatState::translations`], `None` while the identity
-/// is not running.
-pub(crate) fn translate(text: String) -> Option<u64> {
+/// Ask the hub for `text` in the language `to` (`chat/translate.rs`,
+/// `cl_chatTranslateTo`); the serial its outcome will carry in
+/// [`sjk_identity::ChatState::translations`], `None` while the identity is not running.
+pub(crate) fn translate(text: String, to: String) -> Option<u64> {
     lock()
         .service
         .as_ref()
-        .map(|service| service.translate(text))
+        .map(|service| service.translate(text, to))
 }
 
 /// Request a chat ban for another key.

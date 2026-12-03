@@ -69,6 +69,9 @@ struct Weather {
     tune: vec4<f32>,
     // rgb the light settled snow gives back, in the scene's light units.
     snow: vec4<f32>,
+    // xy the way the wind blows the snow (unit, level), z how hard (0 calm, 1 a gale), w
+    // the day (1 day, 0 night).
+    drift: vec4<f32>,
     clouds: array<Cloud, 5>,
 };
 
@@ -84,8 +87,11 @@ struct Weather {
 // A pass's own image (group 3): for the puddles' mirror (`weather_mirror.rs`, ultra) the
 // scene in its copy pass and that copy at half size in the wet pass (one black texel
 // while there is none); for the fog's blend its half-size march (`fragment_volume_half`).
+// For the settled snow's blend its half-size image, and in binding 2 how far off the
+// pixel each of its texels was worked out at lies (`fragment_snow_half`).
 @group(3) @binding(0) var pass_image: texture_2d<f32>;
 @group(3) @binding(1) var pass_sampler: sampler;
+@group(3) @binding(2) var snow_guide: texture_2d<f32>;
 
 // Additive (GL_ONE GL_ONE) or alpha-blended sprites.
 override additive: bool = true;
@@ -93,6 +99,12 @@ override additive: bool = true;
 const SPLASH: u32 = 1u;
 const LIQUID: u32 = 2u;
 const VOID: u32 = 4u;
+// The cover texel's z holds the flags in its low `FLAG_BITS` bits; above them, how low
+// open sky reaches near the column (`sky_floor_code`): 0 nowhere, else 1 and the floor in
+// `SKY_FLOOR_STEP`s over `SKY_FLOOR_BASE`.
+const FLAG_BITS: u32 = 4u;
+const SKY_FLOOR_STEP: f32 = 8.0;
+const SKY_FLOOR_BASE: f32 = -65536.0;
 const HIDDEN: vec4<f32> = vec4(2.0, 2.0, 2.0, 1.0);
 const TAU: f32 = 6.2831853;
 
@@ -129,6 +141,19 @@ fn cover_at(p: vec2<f32>) -> vec3<f32> {
     let size = i32(weather.cover.y);
     let texel = ((vec2<i32>(cell) % size) + size) % size;
     return textureLoad(cover_map, texel, 0).xyz;
+}
+
+// The cover's whole texel under `p`: `cover_at`'s span and flags, and in w the way snow
+// blows in from the column's ground (`Surveyor::drift`; 0 outside the window).
+fn cover_texel(p: vec2<f32>) -> vec4<f32> {
+    if weather.cover.z == 0.0 { return vec4(-3.0e38, 3.0e38, 0.0, 0.0); }
+    let cell = floor(p / weather.cover.x);
+    if any(cell < weather.window.xy) || any(cell >= weather.window.zw) {
+        return vec4(3.0e38, -3.0e38, f32(VOID), 0.0);
+    }
+    let size = i32(weather.cover.y);
+    let texel = ((vec2<i32>(cell) % size) + size) % size;
+    return textureLoad(cover_map, texel, 0);
 }
 
 fn open_at(p: vec3<f32>) -> bool {
@@ -946,28 +971,387 @@ fn mirrored(p: vec3<f32>, dir: vec3<f32>, size: vec2<f32>, sharp: bool, level: f
     return vec4(colour, sure);
 }
 
+// Settled snow (`r_weatherSnowCover`), drawn by the wet pass.
+//
+// It lies on what faces up under open sky (never on lava, water or slime), deeper in
+// drifts and against the foot of a wall. Its edge under a roof follows the cover blurred over three columns each way at a
+// point the noise bends, so it wanders softly instead of stepping with the 16-unit
+// columns. On the ground it is a layer `SNOW_THICK` units deep: the eye sees its top
+// where its ray meets it, the side of its edge where the ray meets that first, and the
+// ground beside it shaded by it; its surface swells in soft lumps. A ledge or a step
+// wears a lip of it down the top of its face, rounded by a darker underside; walls facing
+// the wind are plastered towards their foot; and the wind blows it in a little past a
+// doorway or under the eaves, never through a wall (the survey's way in,
+// `Surveyor::drift`). Near the eye single flakes glint, white or a cold blue to lilac, as
+// the eye moves; far off a few sparser ones. Detail finer than a few pixels fades to its
+// mean, so nothing shimmers in the distance.
+
+// How far the noise bends the cover's edge (units) and the size of its bends.
+const SNOW_BEND: f32 = 14.0;
+const SNOW_BEND_SIZE: f32 = 170.0;
+// The layer's depth on the ground where it lies deepest (units), and how far from the eye
+// its edge is drawn with depth.
+const SNOW_THICK: f32 = 5.0;
+const SNOW_THICK_REACH: f32 = 1500.0;
+// The farthest the layer's top is looked for along the ground from where the eye's ray
+// meets the ground (units): at a grazing view the top lies far off along the ray, where
+// the snow's edge, drawn from the blurred cover, would smear into streaks.
+const SNOW_THICK_SHIFT: f32 = 9.0;
+// A ledge's lip of snow down its face (units, near the eye; it varies along the edge
+// and grows a little far off), and the riser of a step, which far off takes some snow so
+// the treads do not stripe.
+const SNOW_LIP: f32 = 4.5;
+const SNOW_RISER: f32 = 18.0;
+// How far in snow blown through a doorway reaches past it (units).
+const SNOW_BLOWN: f32 = 56.0;
+// Glints: the cells one may sit in (units), the share of cells with one, and how bright
+// they flash, near the eye and far off.
+const GLINT_NEAR_CELL: f32 = 0.75;
+const GLINT_NEAR_SHARE: f32 = 0.55;
+const GLINT_NEAR: f32 = 5.0;
+const GLINT_FAR_CELL: f32 = 6.0;
+const GLINT_FAR_SHARE: f32 = 0.2;
+const GLINT_FAR: f32 = 2.2;
+// The way-in steps of the survey (`DRIFT_STEP`, units).
+const DRIFT_STEP: f32 = 2.0;
+
+// How open to the sky the air just off the face at `p` (normal `n`) is (0..1), from the
+// cover's columns blurred by a quadratic B-spline over three each way, at a point the
+// noise bends; a column whose weather ends on a liquid counts as covered at its surface.
+// A column's floor that lies where the face at `p` (normal `n`) carries on to is that face
+// (a slope, a ramp, a roof's pitch rising beside the point), not a roof over it: on a
+// slope the higher columns uphill would otherwise cover it, breaking its snow up and
+// making it flicker as the pixel it is worked out at moves.
+fn snow_open(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let lift = p + n * 6.0;
+    let sloped = n.z >= 0.3;
+    let a = textureSampleLevel(noise, noise_sampler, vec3(lift.xy / SNOW_BEND_SIZE, 0.83), 0.0);
+    let b = textureSampleLevel(noise, noise_sampler, vec3(lift.xy / SNOW_BEND_SIZE, 0.29), 0.0);
+    let q = lift.xy + vec2(a.r - b.r, a.g - b.g) * (1.5 * SNOW_BEND);
+    let cell = q / weather.cover.x - 0.5;
+    let middle = round(cell);
+    let f = cell - middle;
+    var wx = array<f32, 3>(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
+    var wy = array<f32, 3>(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+    var open = 0.0;
+    for (var j = 0; j < 3; j++) {
+        for (var i = 0; i < 3; i++) {
+            let centre = (middle + vec2(f32(i - 1), f32(j - 1)) + 0.5) * weather.cover.x;
+            // The window's column, or the far cover beyond it (which knows no liquid).
+            let column = cover_texel(centre);
+            let flags = u32(column.z);
+            let span = select(column.xy, far_span(centre), (flags & VOID) != 0u);
+            // No snow lies on lava, water or slime.
+            let liquid = (flags & LIQUID) != 0u && lift.z < span.x + 24.0;
+            let plane = p.z - dot(n.xy, centre - p.xy) / max(n.z, 0.3);
+            let face = sloped && abs(span.x - plane) < 10.0;
+            if span.x <= span.y && (lift.z >= span.x - 8.0 || face) && lift.z <= span.y && !liquid {
+                open += wx[i] * wy[j];
+            }
+        }
+    }
+    return open;
+}
+
+// How much snow blows in to the floor at `p` from the ground along `heading` (number `h`
+// of `DRIFT_HEADINGS`) in the row of columns whose centre line runs `row` units across
+// it: from the nearest open ground within three columns, at about the floor's height,
+// as far as its way in reaches, fading over `SNOW_BLOWN` units past the edge.
+fn blown_row(p: vec3<f32>, heading: vec2<f32>, h: u32, row: f32) -> f32 {
+    let across = vec2(-heading.y, heading.x);
+    let base = p.xy + across * (row - dot(p.xy, across));
+    for (var k = 1; k <= 3; k++) {
+        let source = base - heading * (f32(k) * weather.cover.x);
+        let texel = cover_texel(source);
+        if texel.x > texel.y || texel.x > p.z + 12.0 || texel.x < p.z - 40.0 { continue; }
+        let centre = (floor(source / weather.cover.x) + 0.5) * weather.cover.x;
+        let along = dot(p.xy - centre, heading);
+        let reach = f32((u32(texel.w) >> (6u * h)) & 63u) * DRIFT_STEP;
+        let inside = max(along - 0.5 * weather.cover.x, 0.0);
+        return (1.0 - smoothstep(0.0, SNOW_BLOWN, inside)) * (1.0 - smoothstep(reach - 12.0, reach, along));
+    }
+    return 0.0;
+}
+
+// How much snow the wind blows in to the floor at `p` under a roof (0..1): along each
+// heading, blended between the two rows of columns either side of `p` so their edges
+// do not show, most from upwind.
+fn blown_in(p: vec3<f32>) -> f32 {
+    var most = 0.0;
+    for (var h = 0u; h < 4u; h++) {
+        // The headings of `DRIFT_HEADINGS`: +x, -x, +y, -y.
+        let sign = select(1.0, -1.0, (h & 1u) == 1u);
+        let heading = select(vec2(0.0, sign), vec2(sign, 0.0), h < 2u);
+        let weight = 0.4 + 0.6 * max(dot(heading, weather.drift.xy), 0.0) * weather.drift.z;
+        if weight <= most { continue; }
+        let across = dot(p.xy, vec2(-heading.y, heading.x)) / weather.cover.x - 0.5;
+        let first = floor(across);
+        let blend = across - first;
+        let a = blown_row(p, heading, h, (first + 0.5) * weather.cover.x);
+        let b = blown_row(p, heading, h, (first + 1.5) * weather.cover.x);
+        most = max(most, weight * mix(a, b, blend));
+    }
+    return most;
+}
+
+// How deep the snow lies (0 none, 1 and over where it covers well) on the ground at `q`
+// (`open` how open to the sky it is, `snow_open`; `nook` how much higher ground stands
+// beside it), with `blown` the snow blown in there: open sky, drifts, and its edge
+// broken up near the eye (`detail`).
+fn snow_depth(q: vec3<f32>, open: f32, nook: f32, blown: f32, detail: f32) -> f32 {
+    let drifts = textureSampleLevel(noise, noise_sampler, vec3(q.xy / 420.0, 0.61), 0.0).r;
+    let lying = 0.55 + 0.6 * smoothstep(0.25, 0.7, drifts) + 0.35 * nook;
+    var mottle = 0.5;
+    if detail > 0.0 {
+        mottle = mix(0.5, textureSampleLevel(noise, noise_sampler, vec3(q.xy / 38.0, 0.47), 0.0).g, detail);
+    }
+    return max(open * lying, 0.95 * blown) * weather.looks.z + 0.22 * (mottle - 0.5);
+}
+
+// How much of a face snow `depth` deep covers; `soft` (0..1) widens its edge where a pixel
+// spans much of the face, so the edge does not stair-step there.
+fn snow_cover(depth: f32, soft: f32) -> f32 {
+    return smoothstep(0.16 - 0.12 * soft, 0.52 + 0.12 * soft, depth);
+}
+
+// `q` is in the open air the screen shows (not inside what is drawn there).
+fn snow_in_air(q: vec3<f32>, size: vec2<f32>) -> bool {
+    let s = screen_of(q);
+    if s.w < 0.0 { return false; }
+    return behind(q, s, size) < 1.5;
+}
+
+// One layer of glints on the face at `p`: a flake in some of the `cell`-unit cells of its
+// plane, its facet leaning up to about 20 degrees off the face, flashing where it mirrors
+// `light` to the eye; at least about a pixel across (dimmer for it).
+fn glints(p: vec3<f32>, n: vec3<f32>, to_eye: vec3<f32>, light: vec3<f32>, upp: f32, cell: f32,
+    share: f32, salt: u32) -> vec3<f32> {
+    let a = abs(n);
+    var uv = p.xy;
+    var axis = 0u;
+    if a.x > a.z && a.x >= a.y {
+        uv = p.yz;
+        axis = 1u;
+    } else if a.y > a.z && a.y > a.x {
+        uv = p.xz;
+        axis = 2u;
+    }
+    let c = floor(uv / cell);
+    let ci = vec2<i32>(c);
+    let key = (bitcast<u32>(ci.x) * 0x8DA6B343u) ^ (bitcast<u32>(ci.y) * 0xD8163841u)
+        ^ ((axis + 4u * salt + 1u) * 0xCB1AB31Fu);
+    let h = hash3(key);
+    if h.x > share { return vec3(0.0); }
+    let k = hash3(key ^ 0x68E31DA4u);
+    let side = normalize(cross(n, select(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), abs(n.z) < 0.9)));
+    let other = cross(n, side);
+    let facet = normalize(n + (side * (k.x - 0.5) + other * (k.y - 0.5)) * 0.8);
+    let flash = pow(max(dot(facet, normalize(to_eye + light)), 0.0), 600.0);
+    if flash < 0.01 { return vec3(0.0); }
+    let centre = (c + 0.25 + 0.5 * h.yz) * cell;
+    let size = 0.13 * cell;
+    let radius = max(size, 0.75 * upp);
+    let shape = 1.0 - smoothstep(0.35 * radius, radius, length(uv - centre));
+    // Half the flakes white, the rest a cold blue through to lilac.
+    let tint = select(mix(vec3(0.62, 0.8, 1.0), vec3(0.86, 0.66, 1.0), k.z * 2.0 - 1.0), vec3(1.0),
+        k.z < 0.5);
+    return tint * (flash * shape * size / radius);
+}
+
+// The settled snow on the face at `p` (normal `n`, `view` towards the eye, `around` its
+// `shelter`): rgb the light it gives back, glints included, already weighed by its
+// cover; a how much of what is drawn there it hides (the ground beside the layer's edge
+// a little, in its shade).
+fn settled(p: vec3<f32>, n: vec3<f32>, view: vec3<f32>, size: vec2<f32>, around: vec3<f32>,
+    texel: f32) -> vec4<f32> {
+    let distance = length(view);
+    let to_eye = view / max(distance, 0.001);
+    // World units a pixel covers here, and along the face where the view skims it, by
+    // the `texel` pixels each worked-out point stands for: detail finer than a few of
+    // them fades to its mean, so nothing shimmers in the distance as the eye moves.
+    let upp = distance * 2.0 / max(weather.view.y, 1.0);
+    let footprint = upp * texel / max(abs(dot(n, to_eye)), 0.08);
+    // The mottle and the lumps hold to about 27 units a point, so the ground keeps its
+    // full look about three times as far out as the edge's own detail (`soft`), which
+    // still widens from about 1 unit so the cover's edge does not stair-step.
+    let detail = 1.0 - smoothstep(7.0, 27.0, footprint);
+    let lumpy = detail;
+    let far = smoothstep(300.0, 1500.0, distance);
+    let soft = smoothstep(0.8, 3.0, footprint);
+    // How well snow holds on the face: only on the level and gentle ground, all of it up
+    // to about 12 degrees of tilt, fading out by 20 (cos 12 = 0.978, cos 20 = 0.940); a
+    // slope or a pitched roof takes none, so nothing on it breaks up or flickers. Only a
+    // wall near the vertical takes the wind's plaster and a ledge's lip.
+    let up = smoothstep(0.940, 0.978, n.z);
+    let hold = up;
+    let steep = length(n.xy);
+    let wall = smoothstep(0.88, 0.97, steep);
+    // Snow lies on what faces up and on walls only; a ceiling takes none.
+    if up <= 0.0 && wall <= 0.0 { return vec4(0.0); }
+    // Nor does anything below the open sky near it (all that lies under a roof, away
+    // from its edge): the survey tells it once for every column (`sky_floor_code`), so
+    // it costs one load here. Snow is read down to 14 units under a column's floor
+    // (`snow_open`'s 8 and lift) and blown in from 12 over it; 24 keeps clear of both.
+    if weather.cover.z != 0.0 {
+        let code = u32(cover_texel(p.xy).z);
+        let sky = code >> FLAG_BITS;
+        let floor = f32(max(sky, 1u) - 1u) * SKY_FLOOR_STEP + SKY_FLOOR_BASE;
+        if (code & VOID) == 0u && (sky == 0u || p.z < floor - 24.0) { return vec4(0.0); }
+    }
+    let open = snow_open(p, n);
+    var blown = 0.0;
+    if open < 0.98 && up > 0.0 && distance < 2500.0 {
+        blown = blown_in(p);
+    }
+    if open <= 0.001 && blown <= 0.001 { return vec4(0.0); }
+
+    let level = n.xy / max(steep, 0.001);
+    // Higher ground beside the point (the foot of a wall or a kerb) gathers snow and
+    // shades it; on a slope that is only the slope itself going up.
+    let beside = around.y * max(smoothstep(0.88, 0.97, n.z), 1.0 - smoothstep(0.2, 0.3, n.z));
+    // The snow lying on the face (the layer's), and what a wall takes besides.
+    var depth = 0.0;
+    if up > 0.0 {
+        depth = snow_depth(p, open, beside, blown, detail);
+    }
+    var on_wall = 0.0;
+    // The layer's depth on the ground: where the eye's ray meets its top, nearer the eye
+    // than the ground point, the snow there is what shows; where it does not but snow
+    // lies here, the ray meets the side of its edge; just beside it the ground lies in
+    // its shade.
+    var side = 0.0;
+    var shaded = 0.0;
+    let thick = (1.0 - smoothstep(0.6 * SNOW_THICK_REACH, SNOW_THICK_REACH, distance)) * smoothstep(0.75, 0.95, n.z);
+    if thick > 0.0 {
+        let rise = SNOW_THICK * clamp(depth, 0.0, 1.2);
+        let level_eye = length(to_eye.xy);
+        let shift = min(SNOW_THICK * level_eye / max(to_eye.z, 0.05), SNOW_THICK_SHIFT);
+        let top = p + vec3(to_eye.xy / max(level_eye, 0.001) * shift, SNOW_THICK);
+        // Away from the cover's edge the top is as open as the ground under it.
+        var open_top = open;
+        if open > 0.001 && open < 0.999 {
+            open_top = snow_open(top, n);
+        }
+        let above = snow_depth(top, open_top, beside, blown, detail);
+        let here = snow_cover(depth, soft);
+        let seen = snow_cover(above, soft);
+        side = thick * clamp(here - seen, 0.0, 1.0) * smoothstep(0.0, 1.5, rise);
+        // The ground just outside the layer, darkened a little by it.
+        shaded = thick * clamp(snow_cover(depth + 0.22, soft) - here, 0.0, 1.0);
+        depth = mix(depth, max(depth, above), thick);
+    }
+    var underside = 0.0;
+    if wall > 0.0 && open > 0.0 {
+        let along = dot(p.xy, vec2(-level.y, level.x));
+        // Plastered by the wind on a wall facing it, thickest towards its foot, in
+        // streaks.
+        let facing = max(-dot(level, weather.drift.xy), 0.0) * weather.drift.z;
+        if facing > 0.0 {
+            let streaks = textureSampleLevel(noise, noise_sampler, vec3(along / 90.0, p.z / 160.0, 0.71), 0.0).r;
+            let low = 1.0 - smoothstep(6.0, 70.0, around.z);
+            let plaster = smoothstep(0.6, 0.9, streaks + 0.25 * low) * (0.15 + 0.85 * low);
+            on_wall = max(on_wall, 0.5 * wall * open * facing * plaster * weather.looks.z);
+        }
+        // A lip down the top of a ledge's face, its edge wandering along it; the lower
+        // part of it is its rounded, shaded underside. Far off a step's riser takes some
+        // snow between its treads.
+        if distance < 3000.0 {
+            let back = vec3(level, 0.0) * -max(4.0, 3.0 * upp);
+            let wave = textureSampleLevel(noise, noise_sampler, vec3(along / 60.0, 0.5, 0.13), 0.0).r;
+            let lip = SNOW_LIP * (0.6 + 0.6 * wave) + 3.0 * far;
+            if snow_in_air(p + vec3(0.0, 0.0, lip) + back, size) {
+                on_wall = max(on_wall, open * wall * weather.looks.z);
+                if !snow_in_air(p + vec3(0.0, 0.0, 0.45 * lip) + back, size) {
+                    underside = wall;
+                }
+            } else if far > 0.0 && snow_in_air(p + vec3(0.0, 0.0, SNOW_RISER) + back, size) {
+                on_wall = max(on_wall, 0.6 * far * open * wall * weather.looks.z);
+            }
+        }
+    }
+    let cover = max(snow_cover(depth, soft) * hold, snow_cover(on_wall, soft));
+    if cover <= 0.004 && shaded <= 0.004 { return vec4(0.0); }
+
+    // Soft lumps near the eye, lit from above and the sun's side by day; the sun's side
+    // brighter; the nooks against a wall, under a lip and the side of the layer's edge
+    // darker and bluer.
+    var bumped = n;
+    if lumpy * up > 0.0 {
+        let e = 6.0;
+        let lump = textureSampleLevel(noise, noise_sampler, vec3(p.xy / 160.0, 0.37), 0.0).r;
+        let lump_x = textureSampleLevel(noise, noise_sampler, vec3((p.xy + vec2(e, 0.0)) / 160.0, 0.37), 0.0).r;
+        let lump_y = textureSampleLevel(noise, noise_sampler, vec3((p.xy + vec2(0.0, e)) / 160.0, 0.37), 0.0).r;
+        let tilt = vec2(lump_x - lump, lump_y - lump) * (9.0 * lumpy * up);
+        bumped = normalize(n - vec3(tilt, 0.0));
+    }
+    let light = normalize(mix(vec3(0.0, 0.0, 1.0), weather.sun.xyz, 0.7 * weather.drift.w));
+    var shade = 0.7 + 0.3 * clamp(dot(bumped, light), 0.0, 1.0) / max(dot(n, light), 0.35);
+    let sunny = clamp(dot(n, weather.sun.xyz), 0.0, 1.0);
+    shade *= mix(1.0, 0.86 + 0.24 * sunny, weather.drift.w);
+    let nook = clamp(0.6 * beside + underside + side, 0.0, 1.0);
+    shade *= 1.0 - 0.2 * nook;
+    let colour = weather.snow.rgb * shade * mix(vec3(1.0), vec3(0.82, 0.89, 1.06), nook);
+
+    // Glints, but not on the shaded side of the layer.
+    let bright = dot(weather.snow.rgb, vec3(0.3, 0.5, 0.2)) * (1.0 - side);
+    var glint = vec3(0.0);
+    let near = 1.0 - smoothstep(780.0, 1300.0, distance);
+    if near > 0.0 {
+        glint += GLINT_NEAR * near * glints(p, bumped, to_eye, light, upp * texel, GLINT_NEAR_CELL, GLINT_NEAR_SHARE, 0u);
+    }
+    let distant = smoothstep(350.0, 650.0, distance) * (1.0 - smoothstep(900.0, 1300.0, distance));
+    if distant > 0.0 {
+        glint += GLINT_FAR * distant * glints(p, n, to_eye, light, upp * texel, GLINT_FAR_CELL, GLINT_FAR_SHARE, 1u);
+    }
+    // The shade beside the layer is a darkening only: it hides a little of the ground
+    // and gives nothing back.
+    let hidden = cover + 0.3 * shaded * (1.0 - cover);
+    return vec4((colour + glint * bright * cover) * cover, hidden);
+}
+
+// The normal of the face under texel `xy` of the depth (`centre` its `wet_point`), facing
+// the eye; zero where the depth gives none. It is taken `step` pixels across (a wider
+// step evens out the depth's own grain on a far slope) from the neighbour on each axis
+// whose face carries on through this pixel: the depth runs straight across a face on the
+// screen, so the side whose two pixels extend to this one's depth best is on its face.
+// Choosing by the nearer depth alone took the other face now and then along a crease,
+// which speckled the snow and the wet sheen there.
+fn face_normal(xy: vec2<i32>, centre: vec4<f32>, size: vec2<f32>, step: i32) -> vec3<f32> {
+    let last = vec2<i32>(size) - 1;
+    let p = centre.xyz;
+    let x = vec2(step, 0);
+    let y = vec2(0, step);
+    let left = wet_point(max(xy - x, vec2(0)), size);
+    let right = wet_point(min(xy + x, last), size);
+    let above = wet_point(max(xy - y, vec2(0)), size);
+    let below = wet_point(min(xy + y, last), size);
+    let left2 = textureLoad(scene_depth, max(xy - 2 * x, vec2(0)), 0);
+    let right2 = textureLoad(scene_depth, min(xy + 2 * x, last), 0);
+    let above2 = textureLoad(scene_depth, max(xy - 2 * y, vec2(0)), 0);
+    let below2 = textureLoad(scene_depth, min(xy + 2 * y, last), 0);
+    let off_left = abs(2.0 * left.w - left2 - centre.w);
+    let off_right = abs(2.0 * right.w - right2 - centre.w);
+    let off_above = abs(2.0 * above.w - above2 - centre.w);
+    let off_below = abs(2.0 * below.w - below2 - centre.w);
+    let edge = 2 * step - 1;
+    let use_right = xy.x <= edge || (xy.x < last.x - edge && off_right < off_left);
+    let use_below = xy.y <= edge || (xy.y < last.y - edge && off_below < off_above);
+    let dx = select(p - left.xyz, right.xyz - p, use_right);
+    let dy = select(p - above.xyz, below.xyz - p, use_below);
+    let n = cross(dx, dy);
+    if dot(n, n) < 1e-12 { return vec3(0.0); }
+    return normalize(n) * select(1.0, -1.0, dot(n, camera.position - p) < 0.0);
+}
+
 @fragment fn fragment_wet(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(scene_depth));
-    let last = vec2<i32>(size) - 1;
     let xy = vec2<i32>(pixel.xy);
     let centre = wet_point(xy, size);
     if centre.w >= 1.0 { discard; }
     let p = centre.xyz;
-    // The face's normal, from the neighbour on each axis whose depth is nearer this
-    // pixel's, so a pixel at an edge takes the face it belongs to.
-    let left = wet_point(max(xy - vec2(1, 0), vec2(0)), size);
-    let right = wet_point(min(xy + vec2(1, 0), last), size);
-    let above = wet_point(max(xy - vec2(0, 1), vec2(0)), size);
-    let below = wet_point(min(xy + vec2(0, 1), last), size);
-    let use_right = xy.x == 0 || (xy.x < last.x && abs(right.w - centre.w) < abs(left.w - centre.w));
-    let use_below = xy.y == 0 || (xy.y < last.y && abs(below.w - centre.w) < abs(above.w - centre.w));
-    let dx = select(p - left.xyz, right.xyz - p, use_right);
-    let dy = select(p - above.xyz, below.xyz - p, use_below);
-    var n = cross(dx, dy);
-    if dot(n, n) < 1e-12 { discard; }
-    n = normalize(n);
+    let n = face_normal(xy, centre, size, 1);
+    if all(n == vec3(0.0)) { discard; }
     let view = camera.position - p;
-    if dot(n, view) < 0.0 { n = -n; }
 
     // Rain reaches the face where the air in front of it is under open sky; the cover also
     // tells the ground beside it and under it (`shelter`).
@@ -978,18 +1362,7 @@ fn mirrored(p: vec3<f32>, dir: vec3<f32>, size: vec2<f32>, sharp: bool, level: f
     // Faces the rain slants onto take more of it, the lee side of a wall less.
     let facing = clamp(0.55 + 0.9 * dot(n, -weather.rain.xyz), 0.3, 1.0);
     let wet = weather.wet.x * open * facing;
-    // Snow settles on what faces up, thicker in drifts and against the foot of a wall.
-    var snow = 0.0;
-    var snow_shade = 1.0;
-    if weather.looks.z > 0.0 && open > 0.0 {
-        let drifts = textureSampleLevel(noise, noise_sampler, vec3(p.xy / 420.0, 0.61), 0.0);
-        let grain = textureSampleLevel(noise, noise_sampler, vec3(p.xy / 96.0, 0.23), 0.0);
-        let lying = 0.2 + 0.8 * smoothstep(0.25, 0.7, drifts.r) + 0.4 * around.y;
-        snow = clamp(weather.looks.z * open * smoothstep(0.3, 0.75, n.z) * lying
-            * (0.75 + 0.25 * grain.g), 0.0, 0.8);
-        snow_shade = 0.78 + 0.22 * grain.r;
-    }
-    if wet <= 0.004 && snow <= 0.004 { discard; }
+    if wet <= 0.004 { discard; }
 
     let level = u32(weather.wet.y);
     // Water fills the pores and darkens the surface; its film mirrors the sky, thin and
@@ -1101,6 +1474,87 @@ fn mirrored(p: vec3<f32>, dir: vec3<f32>, size: vec2<f32>, sharp: bool, level: f
     // Running water and rain rings catch the light even seen from above.
     let added = mirror_colour + weather.wet_sky.rgb * (0.2 * glint + 0.2 * rings);
     let through = (1.0 - clamp(darken, 0.0, 0.6)) * (1.0 - clamp(mirror_share, 0.0, 1.0));
-    // Settled snow covers what is under it and gives back the sky's light.
-    return vec4(added * (1.0 - snow) + weather.snow.rgb * (snow * snow_shade), through * (1.0 - snow));
+    return vec4(added, through);
+}
+
+// Where `fragment_snow_half`'s texel found nothing to lie on.
+const SNOW_NO_GUIDE: f32 = 1.0e9;
+
+struct SnowHalf {
+    // rgb the light the snow gives back, a how much of what is drawn there it hides.
+    @location(0) snow: vec4<f32>,
+    // How far from the eye the pixel it was worked out at lies.
+    @location(1) guide: f32,
+};
+
+// Settled snow at half size, one texel for each 2x2 block of the depth (`fragment_snow`
+// blends it in). It is worked out at the block's nearest pixel or its farthest, in a
+// checkerboard, so the blend finds a texel of the right side at every edge, and never at
+// the sky while the block shows anything else; the face's normal is taken two pixels
+// across.
+@fragment fn fragment_snow_half(@builtin(position) pixel: vec4<f32>) -> SnowHalf {
+    let size = vec2<f32>(textureDimensions(scene_depth));
+    let last = vec2<i32>(size) - 1;
+    let half = vec2<i32>(pixel.xy);
+    let block = half * 2;
+    let farthest = ((half.x + half.y) & 1) == 1;
+    var chosen = vec2(-1);
+    var depth = 0.0;
+    for (var k = 0; k < 4; k++) {
+        let texel = min(block + vec2(k & 1, k >> 1), last);
+        let d = textureLoad(scene_depth, texel, 0);
+        if d >= 1.0 { continue; }
+        if chosen.x < 0 || (farthest && d > depth) || (!farthest && d < depth) {
+            depth = d;
+            chosen = texel;
+        }
+    }
+    var out = SnowHalf(vec4(0.0), SNOW_NO_GUIDE);
+    if chosen.x < 0 { return out; }
+    let centre = wet_point(chosen, size);
+    let p = centre.xyz;
+    out.guide = length(camera.position - p);
+    let n = face_normal(chosen, centre, size, 2);
+    if all(n == vec3(0.0)) { return out; }
+    out.snow = settled(p, n, camera.position - p, size, shelter(p, p + n * 6.0), 2.0);
+    return out;
+}
+
+// Settled snow over the world: each pixel takes the half-size texels round it, by
+// nearness and by how close the distance of the pixel each was worked out at is to its
+// own (a joint bilateral blend), so the snow keeps to the edges of what it lies on; where
+// none is close, the closest. The scene times the alpha plus the colour, as for the wet.
+@fragment fn fragment_snow(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
+    let xy = vec2<i32>(pixel.xy);
+    let depth = textureLoad(scene_depth, xy, 0);
+    if depth >= 1.0 { discard; }
+    let reach = view_ray(pixel.xy, depth).w;
+    let last_half = vec2<i32>(textureDimensions(pass_image)) - 1;
+    // Half-size texel h covers the pixels 2h and 2h + 1: its centre is at 2h + 1.
+    let h = pixel.xy * 0.5 - 0.5;
+    let base = vec2<i32>(floor(h));
+    let f = h - floor(h);
+    let tolerance = 0.03 * reach + 6.0;
+    var sum = vec4(0.0);
+    var total = 0.0;
+    var best = 3.0e38;
+    var nearest = vec4(0.0);
+    for (var k = 0; k < 4; k++) {
+        let o = vec2(k & 1, k >> 1);
+        let texel = clamp(base + o, vec2(0), last_half);
+        let s = textureLoad(pass_image, texel, 0);
+        let other = textureLoad(snow_guide, texel, 0).r;
+        let near = select(1.0 - f, f, o == vec2(1));
+        let delta = abs(other - reach) / tolerance;
+        let w = near.x * near.y / (1.0 + delta * delta);
+        sum += w * s;
+        total += w;
+        if delta < best {
+            best = delta;
+            nearest = s;
+        }
+    }
+    let snow = select(nearest, sum / max(total, 1e-6), total > 0.05);
+    if snow.a <= 0.004 { discard; }
+    return vec4(snow.rgb, 1.0 - snow.a);
 }

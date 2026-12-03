@@ -859,9 +859,17 @@ fn a_manifest_names_its_dynamic_joints() {
         "dynamic tail_root\ndynamic hair 0\n\
          dynamic cape_l wag 0 stiffness 120 damping 9 nocollide\ndynamic cape_r 800 wag 0\n\
          dynamic strand limit 4 clearance 1.5 drag 0.8 arms head breeze 2.5 shape thickness 0.75\n\
-         layer strand over cape_l",
+         dynamic curtain skip thoracic lfemurYZ rtibia noground skip cranium keepside pelvis \
+         upper_lumbar drape\n\
+         layer strand over cape_l\nlayer curtain over strand within 1.5",
     );
-    assert_eq!(parsed.layers, [("strand".to_owned(), "cape_l".to_owned())]);
+    assert_eq!(
+        parsed.layers,
+        [
+            ("strand".to_owned(), "cape_l".to_owned(), None),
+            ("curtain".to_owned(), "strand".to_owned(), Some(1.5)),
+        ]
+    );
     let default = dynamics::Settings::default();
     assert_eq!(
         parsed.dynamic,
@@ -906,8 +914,34 @@ fn a_manifest_names_its_dynamic_joints() {
                     ..default
                 }
             ),
+            (
+                "curtain".to_owned(),
+                dynamics::Settings {
+                    skip: part_bit("thoracic").unwrap()
+                        | part_bit("lfemurYZ").unwrap()
+                        | part_bit("rtibia").unwrap()
+                        | part_bit("cranium").unwrap(),
+                    ground: false,
+                    keep_side: part_bit("pelvis").unwrap() | part_bit("upper_lumbar").unwrap(),
+                    drape: true,
+                    ..default
+                }
+            ),
         ]
     );
+    // Each part its own bit.
+    let parts: Vec<u32> = COLLISION_BONES
+        .iter()
+        .chain(ARM_BONES)
+        .chain([&HEAD_BONE])
+        .map(|bone| part_bit(bone).unwrap())
+        .collect();
+    assert_eq!(
+        parts.iter().fold(0, |all, bit| all | bit).count_ones() as usize,
+        parts.len()
+    );
+    assert_eq!(part_bit("lradius"), Some(1 << 10));
+    assert_eq!(part_bit("lhand"), None);
     for bad in [
         "dynamic tail limit -1",
         "dynamic tail limit 181",
@@ -919,7 +953,15 @@ fn a_manifest_names_its_dynamic_joints() {
         "dynamic tail breeze",
         "dynamic tail thickness -1",
         "dynamic tail thickness",
+        "dynamic tail skip",
+        "dynamic tail skip lhand",
+        "dynamic tail skip thoracic lhand",
+        "dynamic tail keepside",
+        "dynamic tail keepside lhand",
         "dynamic tail 0 1",
+        "layer a over b within",
+        "layer a over b within -1",
+        "layer a over b inside 1",
     ] {
         assert!(Manifest::parse(bad).is_err(), "{bad}");
     }
@@ -2103,6 +2145,55 @@ fn lineup_beside_a_stock_model() {
         println!("{pose}: {name} {}", extent(&rig_mesh));
         write(&format!("{pose}_stock.obj"), &stock_mesh);
         write(&format!("{pose}_rig.obj"), &rig_mesh);
+        // The same pose with the left hand put on the hilt (`rig_grip.rs`), as the game
+        // draws it, and where the wrist and knuckles sit in the hilt's frame (x and y
+        // across it, z along it) against Kyle's.
+        let mut gripped = scratch.clone();
+        if !rig.grip_hilt(&kyle, matrices, &mut gripped) {
+            continue;
+        }
+        let mesh: Mesh = rig_mesh
+            .iter()
+            .zip(&rig.surfaces)
+            .map(|((shader, _, uvs, triangles), s)| {
+                (
+                    shader.clone(),
+                    s.vertices
+                        .iter()
+                        .map(|v| skin(v, &gripped.palette).0)
+                        .collect(),
+                    uvs.clone(),
+                    triangles.clone(),
+                )
+            })
+            .collect();
+        write(&format!("{pose}_rig_grip.obj"), &mesh);
+        let (Ok(Some(bolt)), Some(bone)) = (
+            kyle.surface_bolt_matrix("*r_hand", 0, matrices),
+            kyle.surface_bolt_bone("*r_hand", 0),
+        ) else {
+            continue;
+        };
+        let hilt = rig.retarget_bolt(bone, matrices, Some(&scratch), bolt);
+        let in_hilt =
+            |bolt: &[[f32; 4]; 3], point: Vec3A| affine(bolt).inverse().transform_point3a(point);
+        for (bone_name, joint_name) in [
+            ("lhand", "hand_l"),
+            ("l_d2_j1", "middle_01_l"),
+            ("l_d1_j1", "thumb_01_l"),
+        ] {
+            let bone = gla.bones.iter().position(|b| b.name == bone_name).unwrap();
+            let kyle_at = affine(&matrices[bone]).transform_point3a(bone_at(bone));
+            let Some(joint) = rig.joints.iter().position(|j| j.name == joint_name) else {
+                continue;
+            };
+            println!(
+                "{pose}: {joint_name} in the hilt's frame: kyle {:.2?}, rig {:.2?}, on the hilt {:.2?}",
+                in_hilt(&bolt, kyle_at),
+                in_hilt(&hilt, scratch.pose[joint].translation),
+                in_hilt(&hilt, gripped.pose[joint].translation)
+            );
+        }
     }
     println!("written to {}", out.display());
 }

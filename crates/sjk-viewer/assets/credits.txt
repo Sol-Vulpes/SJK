@@ -435,7 +435,7 @@ link: Lukas's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+
 
 [Slash]
 github: JoFSlash
-role: Contributor: 168 merged pull requests
+role: Contributor: 169 merged pull requests
 did: #114 Tab completes cfg file names after exec and writeconfig
 did: #113 CTF team saber colours, an option
 did: #153 The SJK scoreboard tells who won the Siege round or team match
@@ -604,6 +604,7 @@ did: #432 Console: Ctrl+F find bar over the scrollback (headshots' idea)
 did: #436 Duels: hide others' duellists completely, cg_duelGhost 2 (headshots' idea)
 did: #437 Emotes: hide others' emotes, hide or mute single emotes (mg.perso's idea)
 did: #445 Server names with odd bytes: the KR main server loads again
+did: #475 Chat translation into any language (cl_chatTranslateTo)
 link: Slash's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AJoFSlash
 
 [Milamber]
@@ -630,7 +631,7 @@ link: Blackwolf1337's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=
 
 [Kushina]
 github: kushinaSJK
-role: Contributor: 35 merged pull requests; ideas for SJK
+role: Contributor: 37 merged pull requests; ideas for SJK
 did: #373 Rig model hair and other forked chains no longer jump about
 did: #374 Rig chains: limit, clearance, layer lines and levers; a bone's middle collides
 did: #377 Rig hair and capes trail behind a running player and keep out of the arms
@@ -673,6 +674,8 @@ did: JoF EJK's saber hit sparks, mouse 4/5 repeat and lagometer modes 2 and 3 fo
 did: The Banana peel toy (29/10 to 20/11/2026): drop peels players slip on, cartoon style
 did: Prediction as in 2026.1028.1, a Settings choice for players who preferred it
 did: Reported the JoF Shuttle ship drawn black and its younglings grey
+did: #473 Rig chains: within, keepside, drape, skip and noground
+did: #476 Snow settles: thicker drifts on level ground, at a quarter of the cost
 link: Kushina's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK
 
 [Hormorn]
@@ -708,10 +711,13 @@ did: Emotes kept while typing in the chat
 did: Holocron catch-up after a short day, and holocrons that count real play
 
 [Sanjisan]
-role: Ideas for SJK
+github: crazyidiot400-cyber
+role: Contributor: 1 merged pull request; ideas for SJK
+did: #467 Rig models hold a two-handed hilt with the left hand on it
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
 did: Solfox's and Creyon's hands and seams fixed (03/12/2026)
+link: Sanjisan's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber
 
 [Nib]
 role: Ideas for SJK

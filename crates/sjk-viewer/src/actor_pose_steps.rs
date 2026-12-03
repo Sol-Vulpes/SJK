@@ -360,6 +360,11 @@ pub(super) fn apply(
                 )
             });
         rig.pose(matrices, play, &mut mesh.preview.rig_pose);
+        // Its own arm's proportions take its left hand off the two-handed hilt its
+        // right hand holds: put it back on (bolts and traces keep `matrices`).
+        if !ragdoll {
+            rig.grip_hilt(&mesh.preview.mesh, matrices, &mut mesh.preview.rig_pose);
+        }
     }
     if let Some(palette) = &mut mesh.gpu_palette {
         match &mesh.preview.rig {

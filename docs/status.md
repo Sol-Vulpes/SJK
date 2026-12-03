@@ -113,6 +113,59 @@ blade mask the UI renderer cannot multiply by.
 Verified: rustfmt; the emblem, motion, in-game menu, home, ui_renderer, window icon,
 credits and changelog tests; the in-game world shots and the menu snapshots, looked at.
 Not seen in a running client.
+## Rig model chains: `within`, `skip`, `keepside`, `drape`, `noground` (01/12/2026)
+
+`feat/rig-chain-collide-choice`, based on `main` `1b9db50de`. For a curtain of hair on
+columns, each layered over its neighbour (a rig's back hair), whose sheet stretched when
+the columns came apart on a fast turn, a run or a push from the body, and which lay flat
+and spread on the floor in a crouch:
+
+- `layer <outer> over <inner> within <units>`: each outer joint also stays no further
+  from its inner bone (the layer's fixed bone) than at rest plus `within`, any way; the
+  speed away is stopped. The columns hold together, so the sheet between them cannot
+  stretch. It holds at once, after the other pushes, even on a limited chain (which eases
+  pushes in at `PUSH_RATE`, about a tenth of a second, just when the hair moves fast).
+  It needs no plane either: a joint beyond the inner bone's ends (a lock's tip below a
+  shorter one) or in the corner of a bend takes none, and on a measured ten-column curtain
+  13 of 78 joints were such, left free; they are held by their distance to the nearest
+  inner bone (or its end). A layer is one plane and one bone per joint, so this is one segment distance
+  per layered joint a frame.
+- `dynamic ... skip <bone>...`: the chain ignores the body capsules on those driver bones
+  (trunk, legs, arms, `cranium`); each capsule carries its part's bit (`part_bit`). It
+  lets the chain through the part: a curtain that skipped `thoracic` went through the back
+  in a crouch.
+- `dynamic ... keepside <bone>...`: those parts push each point out the side it lies on of
+  them at rest (across the capsule, in its bone's frame, `Chains::sides`) rather than
+  straight out from the axis. Leaning forward and looking down in a stance, the back rose
+  into the curtain a little to one side of the spine and pushed it round that side, the
+  whole sheet with it; kept, it goes straight back off the back, and a point that went
+  through comes out on its own side. Meant for the trunk: a leg turns too far in a crouch.
+- `dynamic ... drape`: a push no longer turns the chain below the pushed joint. Each
+  joint's bone aims at the next as drawn, and a chain with `shape` or a `limit` hangs each
+  joint on from its parent's bone, so one pushed joint turned everything below it like a
+  board, its tip standing off the back several times as far as the push. A chain that
+  drapes hangs on from its parent's frame as it would hang unpushed (`State::hung`, turned
+  by the swing alone), so the chain below is carried along, not turned, and lies close
+  along the body; its swing still turns it. Its spring runs free of the pushes, as a
+  limited chain's does, or an unlimited one would start each swing where the last push
+  left it and turn out below after all.
+- `dynamic ... noground`: the body still pushes the chain, the ground does not lay it out.
+
+Tests: a layered chain stays within reach of its neighbour stepping away from the first
+frame, limited or not (and does not without the word, its bone keeping its length), and so
+does a tip hanging below its neighbour's end; a skipped part lets the chain through and
+another part's bit does not; a part whose side a chain keeps pushes it out behind, from
+beside the axis and from beyond it, where the nearest way goes sideways and in front, and
+another part's side kept changes nothing; a strand pushed at its first joint turns out
+below it, its tip several units further off, limited or not, and hangs straight on below it when it
+drapes, every bone keeping its length; a `noground` strand hangs through the floor; the
+manifest reads the words and rejects an unknown part, a bare `skip` or `keepside` and a bad
+`within`. Older clients reject a manifest using them. Tried in a game on a rig with a
+ten-column curtain: with `within 0.5` on its nine `layer` lines the sheet no longer
+stretches on fast turns, runs or pushes; `skip thoracic` let it through the back in a
+crouch and was dropped; leaning forward and looking down in a stance the back still pushed
+it round its side, which `keepside` is for; with `keepside` on the trunk it was much better
+but the curtain still stood off the back, which `drape` is for.
 
 ## "The newest SJK kills my CPU" (hub #354, 01/12/2026): not reproduced
 
