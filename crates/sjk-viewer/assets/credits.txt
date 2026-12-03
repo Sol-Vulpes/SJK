@@ -711,6 +711,7 @@ did: Holocron catch-up after a short day, and holocrons that count real play
 role: Ideas for SJK
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
+did: Solfox's and Creyon's hands and seams fixed (03/12/2026)
 
 [Nib]
 role: Ideas for SJK

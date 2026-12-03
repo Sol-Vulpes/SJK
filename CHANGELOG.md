@@ -39,6 +39,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Esc menu: pictures on the entries and on Join, Spectate, Class and side, Call a vote, Yes and No; in a team game one Choose team button opens the Team page _(Sol)_
 - Settings: 17 headings that shared another's picture (Preset, Translation, Sith cloud, Map tools...) have their own _(Sol)_
 - Icons: every settings and menu icon sits centred on its disc (some were up to 8 pixels off), and a button's picture and word stand centred together _(Sol)_
+- Solfox and Creyon (hub models): Solfox's hands are smaller and his neck seam is closed; Creyon gets Solfox-style hands, and his shoulder, neck, wrist and tail openings are closed with a tail root that no longer folds _(Sanjisan)_
 
 ## 2026.1202.1 (Beta) | 02/12/2026
 

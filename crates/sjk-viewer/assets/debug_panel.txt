@@ -9387,6 +9387,16 @@ test: Character list: Solfox and Solfox cloth show with their portraits; pick ea
 test: Run, crouch, turn the head: no gap at the neck, cape and skirt swing.
 test: A second SJK client on the same server sees you as the new Solfox.
 
+[sanji-model-fixes]
+area: Rendering & effects
+title: Sanjisan's fixes on the hub's Solfox and Creyon: hands, neck and shoulder seams, tail
+change: sjk_solfox: hands 0.70x, neck seam capped, body and head fur drawn on both sides.
+change: sjk_creyon: Solfox-style hands (own texture), shoulder/neck/wrist/tail holes closed.
+test: /model solfox and /model creyon: hands sized right, fingers close on the hilt.
+test: Look at the neck and shoulders from behind and above: no gap or see-through fur.
+test: Creyon: tail hangs without a fold at the root; wrist seam not visible from close.
+test: Both cloth looks (solfox/cloth, creyon/cloth) still swing and wear the same.
+
 [solfox-pack]
 area: Rendering & effects
 title: Solfox player model from the hub (Reyced's model, for every SJK player)
