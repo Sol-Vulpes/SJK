@@ -1316,7 +1316,6 @@ pub(crate) mod tests {
             tag_cards: Vec::new(),
             gif_tags: None,
             passkeys: None,
-            gif_tags_max: None,
             credits: 0,
             cards: Vec::new(),
             keys: Vec::new(),

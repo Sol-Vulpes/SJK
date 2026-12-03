@@ -50,10 +50,16 @@ const CARD_PAD: f32 = 28.0;
 /// Where new tags come from: proposals on SJK's Discord, which Sol picks from
 /// (`docs/client.md`, "Tag").
 const PROPOSE: &str = "New tag ideas: SJK's Discord, #tag-proposals";
-/// Most tags and cards the wall lists: their tokens' room.
-pub(super) const MAX_ENTRIES: usize = 100;
-const _: () = assert!(TAG_BASE as usize + MAX_ENTRIES <= 8_200);
+/// Most tags, cards and GIF tags the wall lists: their tokens' room, up to the History
+/// tab's (200 since 03/12/2026: at 100 a player with 81 credits cards saw only 4 of
+/// their GIF tags, the rest made and held but never listed).
+pub(super) const MAX_ENTRIES: usize = 200;
+const _: () = assert!(TAG_BASE as usize + MAX_ENTRIES <= super::history::FILTER_BASE as usize);
 const _: () = assert!(crate::tags::CATALOGUE.len() < MAX_ENTRIES);
+/// The most GIF tags one person holds on the hub (its `gif_tags::PER_PERSON`): the wall
+/// keeps room for them all before the credits cards take theirs.
+const GIF_TAGS_ROOM: usize = 100;
+const _: () = assert!(crate::tags::CATALOGUE.len() + GIF_TAGS_ROOM < MAX_ENTRIES);
 /// The heading of the credits cards' part of the wall (the tags' are their collections').
 const CARDS_HEAD: &str = "Credits cards";
 /// The heading of the player's GIF tags.
@@ -68,9 +74,6 @@ pub(super) struct GifCard {
     hub: bool,
     /// The hub verified the player.
     verified: bool,
-    /// The most GIF tags the player may hold, when they hold that many already: Make is
-    /// not offered then, so no blank tag is spent on one the hub refuses.
-    full: Option<usize>,
     /// The GIPHY GIF pasted for the blank tag.
     link: Option<crate::chat_gifs::GifId>,
     /// Make was pressed once for `link`.
@@ -83,23 +86,18 @@ pub(super) struct GifCard {
 
 impl GifCard {
     /// Why the blank tag cannot be spent now, holding `blanks`; `None` when it can.
-    fn why_not(&self, blanks: u32) -> Option<String> {
-        let why = if !self.hub {
-            "This SJK hub does not make GIF tags yet."
+    fn why_not(&self, blanks: u32) -> Option<&'static str> {
+        if !self.hub {
+            Some("This SJK hub does not make GIF tags yet.")
         } else if !self.verified {
-            "GIF tags are for verified players."
+            Some("GIF tags are for verified players.")
         } else if !self.on {
-            "Turn GIF tags on first: the switch above."
-        } else if let Some(max) = self.full {
-            return Some(format!(
-                "You have {max} GIF tags, the most you can hold: your blank tags are kept."
-            ));
+            Some("Turn GIF tags on first: the switch above.")
         } else if blanks == 0 {
-            "You have no blank tag: holocrons drop them."
+            Some("You have no blank tag: holocrons drop them.")
         } else {
-            return None;
-        };
-        Some(why.to_owned())
+            None
+        }
     }
 }
 
@@ -530,13 +528,12 @@ impl Panel {
             _ => (None, None),
         };
         let cards = crate::tags::tag_cards(me);
-        let room = MAX_ENTRIES - crate::tags::CATALOGUE.len();
-        let cards_shown = cards.len().min(room);
-        let gifs: Vec<String> = crate::tags::gif_tags(me)
-            .unwrap_or_default()
+        let held_gifs = crate::tags::gif_tags(me).unwrap_or_default();
+        let (cards_shown, gifs_shown) = wall_room(cards.len(), held_gifs.len());
+        let gifs: Vec<String> = held_gifs
             .iter()
             .map(|tag| crate::tags::gif_tag_id(&tag.id))
-            .take(room - cards_shown)
+            .take(gifs_shown)
             .collect();
         let parts = wall_parts(cards_shown, gifs.len());
         self.tag_entries = crate::tags::COLLECTIONS
@@ -671,7 +668,6 @@ impl Panel {
         gif.on = inputs.gif_tags;
         gif.hub = crate::tags::gif_tags(me).is_some();
         gif.verified = me.is_some_and(|me| me.verified);
-        gif.full = crate::tags::gif_tags_full(me);
         let outcome = inputs
             .snapshot
             .and_then(|snapshot| snapshot.tag_trade.as_ref())
@@ -717,7 +713,7 @@ impl Panel {
         let gif = self.tag_gif.clone();
         let why = gif.why_not(blanks);
         let (words, colour) = match (&why, &gif.said, &gif.link) {
-            (Some(why), _, _) => (why.clone(), color::quiet()),
+            (Some(why), _, _) => ((*why).to_owned(), color::quiet()),
             (None, _, Some(_)) if gif.confirm => (
                 "Press Make again: one blank tag becomes this GIF tag, for good.".to_owned(),
                 color::gold_bright(),
@@ -1422,6 +1418,17 @@ pub(super) fn finish_badge(
     );
 }
 
+/// How many of `cards` credits cards and `gifs` GIF tags the wall lists after the
+/// catalogue, within [`MAX_ENTRIES`]: the GIF tags first, the player's own and each a
+/// blank tag spent, up to [`GIF_TAGS_ROOM`] and more when the cards leave room; the cards
+/// take what is left.
+fn wall_room(cards: usize, gifs: usize) -> (usize, usize) {
+    let room = MAX_ENTRIES - crate::tags::CATALOGUE.len();
+    let gifs_first = gifs.min(GIF_TAGS_ROOM);
+    let cards_shown = cards.min(room - gifs_first);
+    (cards_shown, gifs.min(room - cards_shown))
+}
+
 /// The wall's parts: each collection's heading and how many tags it holds, then the
 /// `cards` credits cards' and the `gifs` GIF tags'.
 fn wall_parts(cards: usize, gifs: usize) -> Vec<(&'static str, usize)> {
@@ -1574,6 +1581,30 @@ mod tests {
         );
     }
 
+    /// Every GIF tag held is listed (03/12/2026): 81 credits cards once left room for only
+    /// 4, and the fifth made stayed off the wall. The GIF tags come first, up to the hub's
+    /// most, and the cards take what is left.
+    #[test]
+    fn every_gif_tag_held_is_listed_whatever_the_cards() {
+        let room = MAX_ENTRIES - crate::tags::CATALOGUE.len();
+        assert_eq!(wall_room(81, 5), (81, 5));
+        assert_eq!(
+            wall_room(500, GIF_TAGS_ROOM),
+            (room - GIF_TAGS_ROOM, GIF_TAGS_ROOM)
+        );
+        assert_eq!(wall_room(500, 3), (room - 3, 3));
+        assert_eq!(
+            wall_room(10, 500),
+            (10, room - 10),
+            "more than the hub's most"
+        );
+        assert_eq!(wall_room(0, 0), (0, 0));
+        for (cards, gifs) in [(81, 5), (500, 500), (0, 500), (500, 0)] {
+            let (cards, gifs) = wall_room(cards, gifs);
+            assert!(crate::tags::CATALOGUE.len() + cards + gifs <= MAX_ENTRIES);
+        }
+    }
+
     /// A blank tag is spent (10/11/2026) only on a hub that makes GIF tags, by a verified
     /// player with GIF tags on who holds one; each lack says why.
     #[test]
@@ -1581,21 +1612,12 @@ mod tests {
         let mut card = GifCard::default();
         assert!(card.why_not(1).unwrap().contains("does not make GIF tags"));
         card.hub = true;
-        assert_eq!(
-            card.why_not(1).as_deref(),
-            Some("GIF tags are for verified players.")
-        );
+        assert_eq!(card.why_not(1), Some("GIF tags are for verified players."));
         card.verified = true;
         assert!(card.why_not(1).unwrap().starts_with("Turn GIF tags on"));
         card.on = true;
         assert!(card.why_not(0).unwrap().contains("no blank tag"));
         assert_eq!(card.why_not(1), None);
-        card.full = Some(20);
-        let full = card.why_not(3).unwrap();
-        assert!(
-            full.contains("20 GIF tags") && full.contains("kept"),
-            "{full}"
-        );
     }
 
     /// The wall scrolls: from the last first line everything fits, and the arrows bring

@@ -229,23 +229,6 @@ pub(crate) fn gif_tags(me: Option<&sjk_identity::Profile>) -> Option<&[sjk_ident
     me?.gif_tags.as_deref()
 }
 
-/// The most GIF tags one person holds when the hub does not say (`gif_tags_max`).
-pub(crate) const GIF_TAGS_MAX: usize = 20;
-
-/// The most GIF tags profile `me` may hold: the hub's word, else [`GIF_TAGS_MAX`].
-pub(crate) fn gif_tags_max(me: Option<&sjk_identity::Profile>) -> usize {
-    me.and_then(|me| me.gif_tags_max)
-        .map_or(GIF_TAGS_MAX, |max| max as usize)
-}
-
-/// The most GIF tags profile `me` may hold, when it holds that many already: no blank
-/// tag is to be spent then (`None`: room for another, or a hub before GIF tags).
-pub(crate) fn gif_tags_full(me: Option<&sjk_identity::Profile>) -> Option<usize> {
-    let held = gif_tags(me)?.len();
-    let max = gif_tags_max(me);
-    (held >= max).then_some(max)
-}
-
 /// The tag called `id`, if this client knows it.
 pub(crate) fn get(id: &str) -> Option<&'static Tag> {
     CATALOGUE.iter().find(|tag| tag.id == id)
@@ -633,28 +616,6 @@ mod tests {
             .collect();
         me.tag_cards = tag_cards.iter().map(|kind| (*kind).to_owned()).collect();
         me
-    }
-
-    /// At the most GIF tags one may hold (20 unless the hub says, 01/12/2026) the
-    /// profile is full, so the blank tag's Make waits; the hub's own word wins.
-    #[test]
-    fn gif_tags_are_full_at_the_most_one_may_hold() {
-        let gif = |n: usize| sjk_identity::GifTag {
-            id: format!("TestGif{n}"),
-            made: 0,
-        };
-        let mut me = profile(&[(BLANK, 3, 0, 0)], &[], &[]);
-        assert_eq!(gif_tags_full(Some(&me)), None, "a hub before GIF tags");
-        assert_eq!(gif_tags_full(None), None);
-        me.gif_tags = Some((0..GIF_TAGS_MAX - 1).map(gif).collect());
-        assert_eq!(gif_tags_max(Some(&me)), GIF_TAGS_MAX);
-        assert_eq!(gif_tags_full(Some(&me)), None);
-        me.gif_tags.as_mut().unwrap().push(gif(GIF_TAGS_MAX));
-        assert_eq!(gif_tags_full(Some(&me)), Some(GIF_TAGS_MAX));
-        me.gif_tags_max = Some(30);
-        assert_eq!(gif_tags_full(Some(&me)), None);
-        me.gif_tags_max = Some(4);
-        assert_eq!(gif_tags_full(Some(&me)), Some(4));
     }
 
     /// GIF tags (10/11/2026): `gif:` and a GIPHY id, held when the profile lists the GIF,
