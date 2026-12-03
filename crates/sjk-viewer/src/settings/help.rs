@@ -446,6 +446,7 @@ pub(super) fn choice_name(cvar: &str, value: &str) -> Option<&'static str> {
                 .flatten()
         })
         .or_else(|| crate::away_emote::choice_name(cvar, value))
+        .or_else(|| crate::chat::translate::choice_name(cvar, value))
         .or_else(|| crate::chat_sounds::choice_name(cvar, value))
         .or_else(|| crate::text::system_font::choice_name(cvar, value))
         .or_else(|| crate::chat::tabs::choice_name(cvar, value))
@@ -1709,11 +1710,15 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::chat::translate::CVAR,
-        "Click a line's text with the chat open, or type /tr, to put it into English. Only that line goes to the SJK hub.",
+        "Click a line's text with the chat open, or type /tr, to put it into your language. Only that line goes to the SJK hub.",
+    ),
+    (
+        crate::chat::translate::TO_CVAR,
+        "The language chat lines are translated into. English by default; lines already in it are never offered.",
     ),
     (
         crate::chat::translate::SKIP_CVAR,
-        "Languages /tr passes over and the SJK chat page does not offer, as codes: en sk cs. English is never offered.",
+        "Other languages you read, which /tr passes over and the SJK chat page does not offer, as codes: en sk cs.",
     ),
     (
         crate::chat_gifs::search::KEY_CVAR,

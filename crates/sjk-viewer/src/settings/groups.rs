@@ -125,6 +125,7 @@ const CHAT_ROWS: &[&str] = &[
     crate::chat_gifs::CVAR,
     crate::chat_gifs::VIDEO_CVAR,
     crate::chat::translate::CVAR,
+    crate::chat::translate::TO_CVAR,
     crate::chat::translate::SKIP_CVAR,
     crate::chat::client_icons::CVAR,
     crate::chat_gifs::search::KEY_CVAR,

@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Chat translation into any language: Settings > Chat > Translate into (`cl_chatTranslateTo`, English by default) picks the language a clicked line, `/tr` or the SJK chat page's Translate puts it into, from a list of 41 or any language code the translator knows typed in the console (`cl_chatTranslateTo pt-PT`). Lines already in that language are never offered, and English lines are offered when you read another. `cl_chatTranslateSkip` now lists only the other languages you read (empty by default). Needs the updated hub for any language but English _(Slash, PR #475)_
+
 ## 2026.1202.1 (Beta) | 02/12/2026
 
 New ticks for every rank, signature blades on the Solar character cards, and Kushina's fixes.

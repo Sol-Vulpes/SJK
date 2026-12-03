@@ -1228,3 +1228,42 @@ fn staff_publish_map_edits_that_every_key_reads() {
     assert!(!file.exists(), "deleted on the hub, removed here");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Since 02/12/2026: a line into the language asked (`"to"`), against a hub with a
+/// translator (`serve --translator FILE`). Spends a few lines of its translator.
+#[test]
+#[ignore = "needs a running hub with a translator (SJK_HUB_TEST_URL)"]
+fn a_line_is_translated_into_the_language_asked() {
+    use sjk_identity::TranslateError;
+    let mut hub = hub();
+    let me = Identity::generate().unwrap();
+    hub.register(&me, Some(&format!("Tr{}", &me.key_id()[..8])))
+        .unwrap();
+    let line = "Salut, est-ce que tu viens au duel ce soir avec nous ?";
+    let mut texts = Vec::new();
+    for to in ["en", "sk", "de", "zh-Hans", "pt-PT"] {
+        let translation = hub.translate(&me, line, to).unwrap();
+        println!("{to}: {} (from {})", translation.text, translation.from);
+        assert_eq!(translation.from, "fr", "{to}");
+        assert!(
+            !translation.text.is_empty() && translation.text != line,
+            "{to}"
+        );
+        texts.push(translation.text);
+    }
+    texts.dedup();
+    assert_eq!(texts.len(), 5, "each language its own text: {texts:?}");
+    // The same line into Slovak again: from the hub's cache.
+    let again = hub.translate(&me, line, "SK").unwrap();
+    assert!(again.cached);
+    assert_eq!(again.text, texts[1]);
+    // Not a language tag, and one the translator does not know.
+    assert_eq!(
+        hub.translate(&me, line, "slovak").unwrap_err(),
+        TranslateError::BadLang
+    );
+    assert_eq!(
+        hub.translate(&me, line, "xq").unwrap_err(),
+        TranslateError::BadLang
+    );
+}

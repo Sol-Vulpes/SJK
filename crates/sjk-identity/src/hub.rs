@@ -234,12 +234,14 @@ pub trait Hub: Send {
             "This hub client does not support chat reactions".into(),
         ))
     }
-    /// Put `text` (already checked by [`crate::translate::check`]) into English with
-    /// the hub's translator (`POST /v1/translate`), signed by the identity.
+    /// Put `text` (already checked by [`crate::translate::check`]) into the language
+    /// `to` ([`crate::translate::target`]) with the hub's translator
+    /// (`POST /v1/translate`), signed by the identity.
     fn translate(
         &mut self,
         _identity: &Identity,
         _text: &str,
+        _to: &str,
     ) -> Result<crate::translate::Translation, crate::translate::TranslateError> {
         Err(crate::translate::TranslateError::NeedsUpdate)
     }
@@ -2806,13 +2808,28 @@ impl Hub for HttpHub {
         &mut self,
         identity: &Identity,
         text: &str,
+        to: &str,
     ) -> Result<crate::translate::Translation, crate::translate::TranslateError> {
-        use crate::translate::{TranslateError, parse_answer};
+        use crate::translate::{TranslateError, is_english, parse_answer};
         self.refused_until = None;
-        let body = json!({ "text": text });
+        // English goes without `to`, as hubs from before 02/12/2026 take only `text`.
+        let english = is_english(to);
+        let body = if english {
+            json!({ "text": text })
+        } else {
+            json!({ "text": text, "to": to })
+        };
         let answer = self
             .send(Some(identity), "POST", "/v1/translate", Some(body))
-            .map_err(|error| TranslateError::from_hub(error, self.refused_until.take()))?;
+            .map_err(|error| match error {
+                // A hub from before other targets refuses the unknown field.
+                HubError::Rejected {
+                    status: 400,
+                    ref code,
+                    ..
+                } if !english && code == "bad_body" => TranslateError::NeedsUpdate,
+                error => TranslateError::from_hub(error, self.refused_until.take()),
+            })?;
         parse_answer(&answer).map_err(TranslateError::Hub)
     }
 
