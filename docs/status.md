@@ -1,3 +1,25 @@
+## Esc menu and main page over fixed fades in fixed areas (03/12/2026)
+
+Branch `personal/esc-fades`, based on `main` `468779e30` (which merged the acrylic panels).
+Sol rejected the panels ("The dynamic squares aren't good"; "drop the acrylic backdrops
+and rethink the UI") and picked the mock-up "1 · Fades".
+
+- **Fades** ([sjk-ui.md](sjk-ui.md#fades-and-areas)): `kit::Panels` and the blur under
+  the menus are gone; one `kit::fades` routine shades both pages from the sides, top and
+  bottom, fixed, in 24 smooth bands each. Design principle 1 now says so.
+- **Fixed areas** in the Esc menu: top strip (tools, server line and time), left area
+  (dial or a page's rows; the Players table moved there), right column cut into match,
+  vote and chat parts, bottom strip (profile card on every page, keys, version). Content
+  never moves or resizes an area; a long poll shrinks in steps to four lines, then "...".
+- **Match part**: two buttons, Join/Playing and Spectate/Watching; a team game's Choose
+  team opens the Team page (`Control::Teams`). The vote part always shows: the vote, or
+  "No vote is running" with Call a vote.
+- Kept from the panels round: the top bar's tools, the icons and the icon sheet.
+
+Verified: off-screen world shots of every Esc page and state (main, vote, poll, tools,
+column focused, staff, watching, Siege, Team, maps, Leave, Players, 4:3, bright sky), the
+main page and its menu snapshots; the tests listed in the commit. Not run in the client.
+
 ## Esc menu and main page on acrylic panels, tools on top, more icons (03/12/2026)
 
 Branch `personal/esc-acrylic`, based on `main` `271e2f98f`. Sol, after the fitted scrims:

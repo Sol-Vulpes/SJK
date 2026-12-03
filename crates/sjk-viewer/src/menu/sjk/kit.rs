@@ -702,9 +702,48 @@ pub(crate) fn icon_button(
     focused: bool,
     token: u16,
 ) {
+    let look = match (primary, enabled) {
+        (true, true) => Look::Primary,
+        (_, true) => Look::Plain,
+        (_, false) => Look::Off,
+    };
+    look_button(canvas, frame, rect, label, picture, look, focused, token);
+}
+
+/// How a [`look_button`] reads.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Look {
+    /// The screen's one main action: gold, dark words.
+    Primary,
+    /// Outlined.
+    Plain,
+    /// Dimmed, inert.
+    Off,
+    /// What the player already is or has (Playing, Watching): gold words on a faint
+    /// gold pill, passed over by the keys.
+    Current,
+}
+
+/// [`icon_button`] in `look`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn look_button(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    rect: [f32; 4],
+    label: &str,
+    picture: Option<&str>,
+    look: Look,
+    focused: bool,
+    token: u16,
+) {
     let [x, y, width, height] = rect;
     let hovered = canvas.token_hovered(token);
-    if primary && enabled {
+    let primary = look == Look::Primary;
+    let enabled = matches!(look, Look::Primary | Look::Plain);
+    if look == Look::Current {
+        pill(canvas, frame, rect, color::alpha(color::gold(), 0.16));
+        outline(canvas, frame, rect, color::alpha(color::gold(), 0.5));
+    } else if primary {
         pill(
             canvas,
             frame,
@@ -740,10 +779,11 @@ pub(crate) fn icon_button(
             },
         );
     }
-    let ink = match (primary && enabled, enabled) {
-        (true, _) => Color::new(0.078, 0.063, 0.02, 1.0),
-        (false, true) => color::text(),
-        (false, false) => color::quiet(),
+    let ink = match look {
+        Look::Primary => Color::new(0.078, 0.063, 0.02, 1.0),
+        Look::Plain => color::text(),
+        Look::Off => color::quiet(),
+        Look::Current => color::gold_bright(),
     };
     let side = height * BUTTON_PICTURE;
     let k = crate::text::style::current().scale.max(0.5);
@@ -759,7 +799,7 @@ pub(crate) fn icon_button(
             let start = x + (width - whole) * 0.5;
             let mut quad = picture.quad(frame.rect(start, y + (height - side) * 0.5, side, side));
             if let DrawCommand::TexturedQuadUv { color, .. } = &mut quad {
-                color.a = if enabled { 1.0 } else { 0.45 };
+                color.a = if look == Look::Off { 0.45 } else { 1.0 };
             }
             push(canvas, quad);
             let label_x = start + side + BUTTON_PICTURE_GAP;
@@ -1225,126 +1265,152 @@ pub(crate) fn rail(
 pub(crate) const DISPLAY_LETTER: f32 = 0.47;
 pub(crate) const BODY_LETTER: f32 = 0.52;
 
-/// A panel's corner radius and its edge's width, in frame pixels.
-pub(crate) const PANEL_RADIUS: f32 = 16.0;
-const PANEL_EDGE: f32 = 1.0;
-/// How much of the ground a panel lays over the blurred match ([`color::acrylic`]):
-/// between the status bars' and a pop-up card's, so the match still shows through while
-/// text over a bright sky keeps its contrast (the renderer holds the blur under its
-/// ceiling first).
-const PANEL_TINT: f32 = color::acrylic::PANEL;
+/// The fades the SJK UI's pages over a live match lay over it (Sol's "Fades", round 4 of
+/// the Esc menu, 03/12/2026): the same on every page whatever it shows, never fitted to
+/// the content. From the left edge, deep there and clear by [`LEFT_CLEAR`]; from the
+/// right, clear until [`RIGHT_CLEAR`] and deep at the edge; short ones at the top and
+/// bottom. Each eases in and out (no corner where it starts or ends) and is drawn in
+/// [`FADE_STEPS`] thin bands, so it shows no banding. Outside the 16:9 frame (a 4:3
+/// window's bands above and below, an ultrawide's sides) each fade keeps its edge's
+/// depth.
+const LEFT_CLEAR: f32 = 845.0;
+const RIGHT_CLEAR: f32 = 1190.0;
+const TOP_CLEAR: f32 = 140.0;
+const BOTTOM_CLEAR: f32 = 929.0;
+/// Each fade's depth at its edge (the ground's share), and how its depth falls off
+/// towards its clear end: `depth * (1 - t^shape)^2`, `t` from 0 at the edge to 1 where
+/// it is clear. The right one puts about 0.74 of the ground a quarter of the way in, as
+/// the mock-up's stops; the left one holds deeper over the entries (about 0.86 at x
+/// 460), so they read over a bright sky.
+const LEFT_DEPTH: f32 = 0.92;
+const LEFT_SHAPE: f32 = 5.5;
+const RIGHT_DEPTH: f32 = 0.92;
+const RIGHT_SHAPE: f32 = 4.5;
+const TOP_DEPTH: f32 = 0.78;
+const BOTTOM_DEPTH: f32 = 0.82;
+const END_SHAPE: f32 = 2.0;
+const FADE_STEPS: usize = 24;
 
-/// The keys' line's panel, from `left` to `right` on the line at `y` (frame pixels): a
-/// slim pill round the key caps.
-pub(crate) fn keys_panel(left: f32, right: f32, y: f32) -> [f32; 4] {
-    [left - 20.0, y - 10.0, right - left + 40.0, 44.0]
+/// How deep a fade is `t` of the way from its edge (0) to where it is clear (1).
+fn fade_depth(depth: f32, shape: f32, t: f32) -> f32 {
+    let falling = 1.0 - t.clamp(0.0, 1.0).powf(shape);
+    depth * falling * falling
 }
 
-/// How a panel's edge reads.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum PanelEdge {
-    /// The theme's line-work, faint: most panels.
-    Quiet,
-    /// Gold: a panel that asks for an answer (the vote's).
-    Gold,
-}
-
-/// The acrylic panels a page lays under its blocks of content (the Esc menu's, the main
-/// page's): each a bounded pane of frosted glass, the match blurred and tinted inside
-/// it, with soft corners and a fine edge, the text standing on it. A page opens it before
-/// drawing its content, adds a panel per block once the block is laid out, then closes
-/// it: the panels go under everything drawn since it opened (a backdrop covers the 2D
-/// drawn before it).
-pub(crate) struct Panels {
-    at: usize,
-    panes: Vec<([f32; 4], PanelEdge)>,
-}
-
-impl Panels {
-    /// Start a page's panels at the draw list's end.
-    pub(crate) fn open(canvas: &mut MenuCanvas) -> Self {
-        Self {
-            at: canvas.draw_list_mut().len(),
-            panes: Vec::new(),
-        }
-    }
-
-    /// A panel over frame rectangle `rect` (`[x, y, width, height]`).
-    pub(crate) fn add(&mut self, rect: [f32; 4], edge: PanelEdge) {
-        if rect[2] > 0.0 && rect[3] > 0.0 {
-            self.panes.push((rect, edge));
-        }
-    }
-
-    /// Draw the panels and move them under the page's content.
-    pub(crate) fn close(self, canvas: &mut MenuCanvas, frame: &Frame) {
-        let end = canvas.draw_list_mut().len();
-        for (rect, edge) in &self.panes {
-            panel(canvas, frame, *rect, *edge);
-        }
-        canvas.draw_list_mut().sink(end, self.at);
-    }
-}
-
-/// One acrylic panel over frame rectangle `rect`: the glass ([`DrawCommand::Backdrop`]:
-/// the scene blurred, held under its brightness ceiling, the theme's ground over it, a
-/// faint grain and a light top edge) and its fine edge. Drawn where it is pushed, so a
-/// page puts it under its content ([`Panels`]).
-pub(crate) fn panel(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4], edge: PanelEdge) {
-    let [x, y, width, height] = rect;
+/// Lay the page's fades over the match ([`LEFT_CLEAR`] and the others), in `frame`
+/// and to the window's edges round it.
+pub(crate) fn fades(canvas: &mut MenuCanvas, frame: &Frame) {
     let s = frame.s;
-    let rect = frame.rect(x, y, width, height);
-    let radius = PANEL_RADIUS.min(height * 0.5) * s;
-    push(
-        canvas,
-        DrawCommand::Backdrop {
-            rect,
-            radius,
-            tint: color::tint(PANEL_TINT),
-        },
-    );
-    push(
-        canvas,
-        DrawCommand::Border {
-            rect,
-            radius,
-            width: PANEL_EDGE * s,
-            color: match edge {
-                PanelEdge::Quiet => color::alpha(color::holo(), 0.32),
-                PanelEdge::Gold => color::alpha(color::gold(), 0.6),
+    let [left, top] = frame.origin;
+    let (width, height) = (1920.0 * s, 1080.0 * s);
+    let (window_w, window_h) = (left * 2.0 + width, top * 2.0 + height);
+    let ground = |depth: f32| color::alpha(color::space(), depth);
+    // The window beyond the frame keeps each edge's depth.
+    if left > 0.5 {
+        push(
+            canvas,
+            DrawCommand::SolidRect {
+                rect: Rect::new(0.0, 0.0, left, window_h),
+                color: ground(LEFT_DEPTH),
             },
-        },
-    );
+        );
+        push(
+            canvas,
+            DrawCommand::SolidRect {
+                rect: Rect::new(left + width, 0.0, window_w - left - width, window_h),
+                color: ground(RIGHT_DEPTH),
+            },
+        );
+    }
+    if top > 0.5 {
+        push(
+            canvas,
+            DrawCommand::SolidRect {
+                rect: Rect::new(0.0, 0.0, window_w, top),
+                color: ground(TOP_DEPTH),
+            },
+        );
+        push(
+            canvas,
+            DrawCommand::SolidRect {
+                rect: Rect::new(0.0, top + height, window_w, window_h - top - height),
+                color: ground(BOTTOM_DEPTH),
+            },
+        );
+    }
+    // One fade: from frame coordinate `edge` (deep) to `clear`, across or down, over
+    // the whole window's other way.
+    let mut ramp = |edge: f32, clear: f32, depth: f32, shape: f32, across: bool| {
+        for step in 0..FADE_STEPS {
+            let (t0, t1) = (
+                step as f32 / FADE_STEPS as f32,
+                (step + 1) as f32 / FADE_STEPS as f32,
+            );
+            let (a, b) = (edge + (clear - edge) * t0, edge + (clear - edge) * t1);
+            let (start, end) = (
+                ground(fade_depth(depth, shape, t0)),
+                ground(fade_depth(depth, shape, t1)),
+            );
+            // Bands run from the lower coordinate up.
+            let (low, high, first, last) = if a < b {
+                (a, b, start, end)
+            } else {
+                (b, a, end, start)
+            };
+            let rect = if across {
+                Rect::new(left + low * s, 0.0, (high - low) * s, window_h)
+            } else {
+                Rect::new(0.0, top + low * s, window_w, (high - low) * s)
+            };
+            push(
+                canvas,
+                DrawCommand::GradientRect {
+                    rect,
+                    radius: 0.0,
+                    gradient: sjk_ui::Gradient {
+                        start: first,
+                        end: last,
+                        vertical: !across,
+                    },
+                },
+            );
+        }
+    };
+    ramp(0.0, LEFT_CLEAR, LEFT_DEPTH, LEFT_SHAPE, true);
+    ramp(1920.0, RIGHT_CLEAR, RIGHT_DEPTH, RIGHT_SHAPE, true);
+    ramp(0.0, TOP_CLEAR, TOP_DEPTH, END_SHAPE, false);
+    ramp(1080.0, BOTTOM_CLEAR, BOTTOM_DEPTH, END_SHAPE, false);
 }
 
 #[cfg(test)]
-mod panel_tests {
+mod fade_tests {
     use super::*;
 
     #[test]
-    fn panels_go_under_the_content_drawn_before_them() {
-        let mut canvas = MenuCanvas::new();
-        canvas.begin_transparent([1920.0, 1080.0]);
-        let frame = Frame::new([1920.0, 1080.0]);
-        let mut panels = Panels::open(&mut canvas);
-        pill(&mut canvas, &frame, [10.0, 10.0, 50.0, 20.0], color::gold());
-        panels.add([0.0, 0.0, 200.0, 100.0], PanelEdge::Quiet);
-        panels.add([0.0, 0.0, 0.0, 100.0], PanelEdge::Gold);
-        panels.close(&mut canvas, &frame);
-        let list = canvas.draw_list_mut();
-        let kinds: Vec<_> = list
-            .commands()
-            .iter()
-            .map(|command| match command {
-                DrawCommand::Backdrop { .. } => 'B',
-                DrawCommand::Border { .. } => 'E',
-                _ => 'o',
-            })
-            .collect();
-        assert_eq!(
-            kinds[kinds.len() - 3..],
-            ['B', 'E', 'o'],
-            "an empty panel is left out"
-        );
+    fn the_fades_are_the_pages_own_and_ease_out() {
+        // Deep at the edges, the left one deeper over the entries for a bright sky,
+        // the right one at the mock-up's 0.74 a quarter in, clear in the middle.
+        assert!((fade_depth(LEFT_DEPTH, LEFT_SHAPE, 460.0 / LEFT_CLEAR) - 0.86).abs() < 0.03);
+        assert!(fade_depth(LEFT_DEPTH, LEFT_SHAPE, 620.0 / LEFT_CLEAR) > 0.6);
+        let right = (1920.0 - 1478.0) / (1920.0 - RIGHT_CLEAR);
+        assert!((fade_depth(RIGHT_DEPTH, RIGHT_SHAPE, right) - 0.74).abs() < 0.03);
+        assert_eq!(fade_depth(LEFT_DEPTH, LEFT_SHAPE, 1.0), 0.0);
+        // Falling all the way, never rising.
+        let mut last = f32::MAX;
+        for step in 0..=100 {
+            let depth = fade_depth(LEFT_DEPTH, LEFT_SHAPE, step as f32 / 100.0);
+            assert!(depth <= last);
+            last = depth;
+        }
+        // The same commands whatever the page holds: only the frame decides.
+        let draw = |viewport: [f32; 2]| {
+            let mut canvas = MenuCanvas::new();
+            canvas.begin_transparent(viewport);
+            fades(&mut canvas, &Frame::new(viewport));
+            canvas.draw_list_mut().len()
+        };
+        assert_eq!(draw([1920.0, 1080.0]), FADE_STEPS * 4);
+        // A 4:3 window's bands above and below take the edges' depth.
+        assert_eq!(draw([1440.0, 1080.0]), FADE_STEPS * 4 + 2);
     }
 }

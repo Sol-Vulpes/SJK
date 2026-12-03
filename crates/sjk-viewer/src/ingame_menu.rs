@@ -1147,7 +1147,7 @@ mod sjk_tests {
             sjk_focus::Focus::Card(sjk_focus::Control::VoteNo)
         );
         let placed = menu
-            .sjk_control_of(usize::from(sjk_view::CONTROL_TOKEN) + 1)
+            .sjk_control_of(usize::from(sjk_view::CONTROL_TOKEN) + 3)
             .expect("No");
         assert_eq!(placed.control, sjk_focus::Control::VoteNo);
         menu.build_sjk(view(Page::Main, 0, false, 0), [1_920.0, 1_080.0]);

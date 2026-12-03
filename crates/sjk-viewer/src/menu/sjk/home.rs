@@ -584,8 +584,8 @@ pub(crate) fn build(
     let seconds = view.seconds;
     canvas.begin_transparent(viewport);
     canvas.push_opacity(reveal);
-    // The acrylic panels go under their blocks, fitted to them once laid out.
-    let mut panels = super::kit::Panels::open(canvas);
+    // The page's fades, the Esc menu's: fixed, whatever the page shows.
+    super::kit::fades(canvas, &frame);
 
     // The emblem in its ring, the sunburst's warmth behind it.
     let centre = frame.point(RING[0], RING[1]);
@@ -709,26 +709,8 @@ pub(crate) fn build(
         },
         CARD_TOKEN,
     );
-    let [keys_left, keys_right] = hints(canvas, &frame, home, !view.servers.is_empty());
-    let version_left = version(canvas, &frame, view);
-    use super::kit::PanelEdge::Quiet;
-    let pad = PANEL_PAD;
-    let [x, y, width, height] = ring_block(home);
-    panels.add(
-        [x - pad, y - pad, width + pad * 2.0, height + pad * 2.0],
-        Quiet,
-    );
-    for block in column_blocks(view, version_left) {
-        panels.add(block, Quiet);
-    }
-    let [x, y, width, height] = crate::profile_card::AREA;
-    panels.add([x - 8.0, y - 8.0, width + 16.0, height + 16.0], Quiet);
-    panels.add(super::kit::keys_panel(keys_left, keys_right, KEYS_Y), Quiet);
-    if view.launcher {
-        let [left, top, height] = NOTICE;
-        panels.add([left - 16.0, top - 8.0, 736.0, height + 40.0], Quiet);
-    }
-    panels.close(canvas, &frame);
+    hints(canvas, &frame, home, !view.servers.is_empty());
+    version(canvas, &frame, view);
     // The card goes over everything, its targets last.
     match &view.chat {
         Some(dock) => {
@@ -744,77 +726,6 @@ pub(crate) fn build(
         Focus::Card => CARD_TOKEN,
     };
     canvas.finish(selected);
-}
-
-/// Room inside a panel round its content, in frame pixels.
-const PANEL_PAD: f32 = 28.0;
-
-/// The ring and its entries as a block for its panel: the ring, each entry's label as
-/// wide as its letters and the chosen one's line under it, short of the servers.
-fn ring_block(home: &Home) -> [f32; 4] {
-    let k = crate::text::style::current().scale.max(0.5);
-    let entries = home.entries();
-    let mut top = RING[1] - RING_RADIUS;
-    let mut bottom = RING[1] + RING_RADIUS;
-    let mut right = RING[0] + RING_RADIUS;
-    for (index, entry) in entries.iter().enumerate() {
-        let chosen = index == home.entry;
-        let size = if chosen { 68.0 } else { 44.0 };
-        let [x, y] = entry_point(index, entries.len());
-        let letters = entry.label.chars().count() as f32;
-        right = right.max(x + super::kit::DISPLAY_LETTER * size * k * letters);
-        top = top.min(y - size * 0.62);
-        bottom = bottom.max(y + size * 0.6);
-        if chosen && !entry.hint.is_empty() {
-            let hint = crate::terms::say(entry.hint);
-            let letters = hint.chars().count() as f32;
-            right = right.max(x + super::kit::BODY_LETTER * 18.0 * k * letters);
-            bottom = bottom.max(y + 56.0);
-        }
-    }
-    let left = RING[0] - RING_RADIUS;
-    let right = right.min(COLUMN_RULE - 120.0);
-    [left, top, right - left, bottom - top]
-}
-
-/// The right column's panels: the servers (or the suggested one), then the docked chat
-/// with the version at its foot (`version_left`, where the version's block starts), or
-/// the version alone without the chat.
-fn column_blocks(view: &HomeView<'_>, version_left: f32) -> Vec<[f32; 4]> {
-    let pad = 22.0;
-    let left = COLUMN_RULE - pad;
-    let right = COLUMN_X + COLUMN_WIDTH + pad;
-    let servers = COLUMN_TOP + 64.0 + view.servers.len().max(1) as f32 * SERVER_HEIGHT;
-    let mut blocks = Vec::new();
-    let servers_bottom = if view.chat.is_some() {
-        servers.min(DOCK.top - 40.0)
-    } else {
-        servers
-    };
-    blocks.push([
-        left,
-        COLUMN_TOP - pad,
-        right - left,
-        servers_bottom - COLUMN_TOP + pad,
-    ]);
-    let version_top = 950.0;
-    let version_bottom = match view.update {
-        Some(_) => UPDATE_TOP + UPDATE_BUTTON[1] + 14.0,
-        None => 1004.0,
-    };
-    if view.chat.is_some() {
-        let top = DOCK.top - 18.0;
-        blocks.push([left, top, right - left, version_bottom - top]);
-    } else {
-        let left = version_left - pad;
-        blocks.push([
-            left,
-            version_top,
-            right - left,
-            version_bottom - version_top,
-        ]);
-    }
-    blocks
 }
 
 /// The servers' column: the ones joined last, or the suggested JoF server.
@@ -1012,9 +923,8 @@ fn launcher(canvas: &mut MenuCanvas, frame: &Frame) {
     );
 }
 
-/// The keys of the page, bottom centre; returns where their line starts and ends (frame
-/// pixels).
-fn hints(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, servers: bool) -> [f32; 2] {
+/// The keys of the page, bottom centre.
+fn hints(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, servers: bool) {
     let s = frame.s;
     let arc_back = if home.page == Page::Main {
         "quit"
@@ -1064,8 +974,6 @@ fn hints(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, servers: bool) -> 
     for (keys, action) in rows {
         x = key_hint(canvas, keys, action, x, y, s) + gap;
     }
-    let left = (centre - total * 0.5 - frame.origin[0]) / s;
-    [left, left + total / s]
 }
 
 /// The update line's button, in 1080-line pixels: its size and its top.
@@ -1074,9 +982,8 @@ const UPDATE_TOP: f32 = 992.0;
 
 /// The version, bottom right, and under it the newer release the update check found
 /// with a button that installs it: a click starts the download, the line then shows
-/// its progress and, once installed, offers the restart. Returns where its widest line
-/// starts (frame pixels, estimated from its letters).
-fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) -> f32 {
+/// its progress and, once installed, offers the restart.
+fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) {
     use crate::update::Notice;
     let s = frame.s;
     text(
@@ -1089,11 +996,8 @@ fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) -> f32 {
         FontWeight::Regular,
         TextAlign::End,
     );
-    let k = crate::text::style::current().scale.max(0.5);
-    let letters = 4 + view.version.chars().count();
-    let left = 1824.0 - super::kit::DISPLAY_LETTER * 22.0 * k * letters as f32;
     let Some(notice) = view.update else {
-        return left;
+        return;
     };
     let right = 1824.0;
     let [button_width, button_height] = UPDATE_BUTTON;
@@ -1169,8 +1073,6 @@ fn version(canvas: &mut MenuCanvas, frame: &Frame, view: &HomeView<'_>) -> f32 {
             });
         }
     }
-    // The update's line, its button and progress, about the servers' column's width.
-    left.min(COLUMN_RULE)
 }
 
 #[cfg(test)]

@@ -122,6 +122,7 @@ impl Place {
     }
 
     /// The bottom of the dock's last line (why a message could not go, Open chat).
+    #[cfg(test)]
     pub(crate) const fn bottom(self) -> f32 {
         self.field_top() + 42.0 + 22.0
     }

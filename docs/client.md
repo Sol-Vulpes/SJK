@@ -258,13 +258,12 @@ the form; What's new, Update and Identity in the same look; and its Servers, the
 server browser with where the servers come from and which show on the left, the
 sortable list in the middle and the chosen server's map, numbers and players on
 the right; and its in-game menu, a compact arc of six entries (Resume, Profile,
-Players, Settings, Servers, Leave) on a dial, each block of the menu on its own
-acrylic panel over the match ([sjk-ui.md](sjk-ui.md#panels)), a bar of tools along
+Players, Settings, Servers, Leave) on a dial, floating on the match over fixed fades
+in areas placed once ([sjk-ui.md](sjk-ui.md#fades-and-areas)), a bar of tools along
 the top (Camera control, What's new, Credits, Report a bug, SJK chat, and Staff tools
-for a staff key), and a card of the match (server, map,
-mode and limits, score and place, clock, players) on the right with the vote on (Yes,
-No), the player's side and its buttons (Join red, Join blue, Spectate) and Call a
-vote; and its Profile screen, one row of tabs: Character, Saber, Force, SJK Profile,
+for a staff key), and on the right a column of fixed parts: the match (server, map,
+mode and limits, score and place, clock, players, Join or Choose team and Spectate),
+the vote (Yes and No, or Call a vote) and the SJK chat; and its Profile screen, one row of tabs: Character, Saber, Force, SJK Profile,
 Achievements, Medals and Collection (Ctrl+Tab).
 Tab moves the keyboard between the list, the row and the card
 ([sjk-ui.md](sjk-ui.md#in-game-menu)). Every other screen opens

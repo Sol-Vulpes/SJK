@@ -411,16 +411,6 @@ impl DrawList {
         }
     }
 
-    /// Move the commands from `from` on to stand at `at`, before those pushed between:
-    /// for what is laid out after the content it goes under (a shade fitted to it).
-    /// Nothing moves unless `at` comes before `from`.
-    pub fn sink(&mut self, from: usize, at: usize) {
-        let len = self.commands.len();
-        if at < from && from <= len {
-            self.commands[at..].rotate_right(len - from);
-        }
-    }
-
     /// Commands in submission order.
     pub fn commands(&self) -> &[DrawCommand] {
         &self.commands
