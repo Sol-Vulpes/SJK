@@ -1428,7 +1428,9 @@ Blep, a player, asked for duplicate tags to be broken down, traded and crafted t
 one: Sol built tag copies (03/11/2026).
 
 Sanjisan, a player, asked to whisper a player by clicking their name in the chat: Sol
-built it as the pinned chat card's Whisper button (23/10/2026).
+built it as the pinned chat card's Whisper button (23/10/2026). Sanjisan also fixed the
+Solfox and Creyon hub models (03/12/2026): Solfox's smaller hands and closed neck seam,
+Creyon's Solfox-style hands and closed shoulder, neck, wrist and tail openings.
 
 Nib, a player, asked to choose the saber sounds apart from the saber shader (18/10/2026,
 and hub report #109): Sol built it as the Saber tab's Sounds row (23/10/2026). Nib also
