@@ -126,6 +126,47 @@ fn t2_rogue_storm_timing() {
     });
 }
 
+/// What settled snow costs on `T2_Rogue` (`r_weatherForce 4`) at 2560x1440: the snow
+/// falling alone, then settled, from the start's street and a step under its arch.
+/// Timing only; the `perf:` lines name the settings the pass timings after them belong to.
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn t2_rogue_snow_timing() {
+    on_big_stack(|| {
+        let cvars = [("r_weatherForce", "4"), ("r_weatherFog", "2")];
+        let Some((mut gpu, _profile)) = open("maps/t2_rogue.bsp", [2560, 1440], None, &cvars)
+        else {
+            return;
+        };
+        gpu.is_menu_world = false;
+        let views: [([f32; 3], f32, f32); 2] = [
+            ([1872.0, -1984.0, -510.0], 90.0, -12.0),
+            ([1872.0, -1634.0, -510.0], 180.0, -5.0),
+        ];
+        // The surveys land first.
+        aim(&mut gpu, views[0].0, views[0].1, views[0].2);
+        let _ = frame(&mut gpu, 240);
+        for round in 0..3 {
+            for cover in ["0", "1"] {
+                if let Some(console) = gpu.console.as_mut() {
+                    console.set_cvar("r_weatherSnowCover", cover);
+                }
+                for (view, (eye, yaw, pitch)) in views.iter().enumerate() {
+                    aim(&mut gpu, *eye, *yaw, *pitch);
+                    // Long enough for the snow to settle (wall-clock time).
+                    let _ = frame(&mut gpu, 400);
+                    if round == 0 {
+                        eprintln!("perf: warm-up");
+                    } else {
+                        eprintln!("perf: snow cover {cover} view {view}");
+                    }
+                    let _ = frame(&mut gpu, if round == 0 { 32 } else { 160 });
+                }
+            }
+        }
+    });
+}
+
 /// Running water on `T2_Rogue`'s slanted walls and ramps in a storm at high quality, close
 /// up from the start's street (both sides, a step further on), as a contact sheet.
 #[test]
@@ -242,6 +283,45 @@ fn t2_rogue_wet_reflections() {
         println!(
             "{}",
             sheet(&images, 4, 640, "t2_rogue_wet_reflections").display()
+        );
+    });
+}
+
+/// Settled snow on `T2_Dpred` (`r_weatherForce 4`, `r_weatherSnowCover 1`) at 1920x1080,
+/// round its start at a low pitch: level snow seen at a glancing angle far off, slopes and
+/// the edges of the cover under the trees.
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn t2_dpred_snow_cover() {
+    on_big_stack(|| {
+        let cvars = [
+            ("r_weatherForce", "4"),
+            ("r_weatherFog", "2"),
+            ("r_weatherSnowCover", "1"),
+        ];
+        let Some((mut gpu, _profile)) = open("maps/t2_dpred.bsp", [1920, 1080], None, &cvars)
+        else {
+            return;
+        };
+        gpu.is_menu_world = false;
+        std::fs::create_dir_all(directory()).expect("the shot directory");
+        let eye = [-2112.0, -3888.0, -40.0];
+        let mut images = Vec::new();
+        for (index, yaw) in [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]
+            .into_iter()
+            .enumerate()
+        {
+            aim(&mut gpu, eye, yaw, -8.0);
+            // Long enough for the surveys, and for the snow to settle (wall-clock time).
+            let image = frame(&mut gpu, if index == 0 { 900 } else { 96 });
+            image
+                .save(directory().join(format!("t2_dpred_snow_cover_{index}.png")))
+                .expect("write the shot");
+            images.push(image);
+        }
+        println!(
+            "{}",
+            sheet(&images, 3, 800, "t2_dpred_snow_cover").display()
         );
     });
 }

@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Snow settles (`r_weatherSnowCover`): a thicker layer that lies on the level ground and gentle slopes only, in drifts and soft lumps, with a raised edge, ledge lips and wind-plastered walls, a little snow blown in past doorways, white and blue to lilac glints, a brighter moonlit blue at night and none on water or lava. Its full detail now reaches about three times as far, steep slopes no longer break up or flicker, and it costs far less _(Kushina)_
+
 ## 2026.1202.1 (Beta) | 02/12/2026
 
 New ticks for every rank, signature blades on the Solar character cards, and Kushina's fixes.

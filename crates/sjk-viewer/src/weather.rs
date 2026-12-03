@@ -136,10 +136,16 @@ const WAVE_LENGTHS: [f64; 2] = [1100.0, 430.0];
 const WAVE_DRIFT: f64 = 0.3;
 const WAVE_CALM: f64 = 60.0;
 const WAVE_AXES: [[f64; 2]; 2] = [[0.8, 0.6], [-0.6, 0.8]];
-/// Snow settled on the ground (`r_weatherSnowCover`): its colour under the overcast sky,
-/// times the sky's light, and how fast it settles and melts (a full cover in seconds).
-const SNOW_TINT: [f32; 3] = [0.56, 0.59, 0.64];
+/// Snow settled on the ground (`r_weatherSnowCover`): its colour under the overcast sky
+/// by day and under the moon at night, times the sky's light (following the day clock as
+/// the wet ground's mirror does); the share of the day's light it keeps at night (snow
+/// stays bright in moonlight); how fast it settles and melts (a full cover in seconds);
+/// and the wind that blows it hardest onto the walls facing it (units a second).
+const SNOW_TINT: [f32; 3] = [0.8, 0.83, 0.88];
+const SNOW_MOON: [f32; 3] = [0.5, 0.58, 0.8];
+const SNOW_NIGHT: f32 = 0.32;
 const SNOW_SETTLE: f32 = 6.0;
+const SNOW_GALE: f32 = 400.0;
 
 /// The map's weather state, its cover and its GPU resources.
 pub(crate) struct Runtime {
@@ -182,8 +188,10 @@ pub(crate) struct Runtime {
     clouds: Option<clouds::Gpu>,
     /// Clouds are drawn this frame.
     clouds_visible: bool,
-    /// Rain wets the world this frame.
+    /// Rain wets the world or settled snow lies on it this frame.
     wet: bool,
+    /// Rain wets the world this frame.
+    rains: bool,
     /// The puddles mirror the scene this frame ([`mirror`]).
     mirrored: bool,
     /// World shots compare the puddles with their mirror and without.
@@ -282,6 +290,7 @@ impl Runtime {
             clouds: None,
             clouds_visible: false,
             wet: false,
+            rains: false,
             mirrored: false,
             #[cfg(test)]
             mirror_allowed: true,
@@ -525,6 +534,7 @@ impl Runtime {
     pub(crate) fn prepare(&mut self, input: FrameInput<'_>) {
         self.batches.clear();
         self.wet = false;
+        self.rains = false;
         self.mirrored = false;
         let now = std::time::Instant::now();
         let seconds = self
@@ -759,7 +769,17 @@ impl Runtime {
         let (wetness, rain) = wetting(&self.effects.clouds, wind);
         // Without a cover (a map with no sky) the rain falls everywhere; it wets nothing.
         let rain_wets = quality.wet > 0 && wetness > 0.0;
-        self.wet = (rain_wets || self.snow > 0.0) && window.enabled;
+        self.rains = rain_wets && window.enabled;
+        let snows = self.snow > 0.0 && window.enabled;
+        self.wet = self.rains || snows;
+        // The snow is worked out at half size into an image of its own, kept while it lies.
+        if let Some(gpu) = self.gpu.as_mut() {
+            if snows {
+                gpu.fit_snow(input.device, input.viewport);
+            } else {
+                gpu.release_snow();
+            }
+        }
         self.uniform.wet = [
             if rain_wets { wetness } else { 0.0 },
             quality.wet as f32,
@@ -810,6 +830,14 @@ impl Runtime {
         ];
         let snow_light = snow_light(input.sky, flash);
         self.uniform.snow = [snow_light[0], snow_light[1], snow_light[2], 0.0];
+        let level = glam::Vec2::new(wind[0], wind[1]);
+        let blowing = level.try_normalize().unwrap_or(glam::Vec2::ZERO);
+        self.uniform.drift = [
+            blowing.x,
+            blowing.y,
+            (level.length() / SNOW_GALE).min(1.0),
+            input.sky.strength.clamp(0.0, 1.0),
+        ];
         // What wet surfaces mirror: the scene when it can be copied (puddles need ultra's
         // standing water; every wet surface only needs to be wet); else its copy goes.
         let reflections = match settings.reflections() {
@@ -882,7 +910,7 @@ impl Runtime {
         depth: &wgpu::BindGroup,
     ) {
         if let Some(gpu) = self.gpu.as_ref().filter(|_| self.wet) {
-            gpu.draw_wet(encoder, target, camera, depth, self.mirrored);
+            gpu.draw_wet(encoder, target, camera, depth, self.mirrored, self.rains);
         }
     }
 
@@ -966,10 +994,15 @@ fn wet_sky(sky: clouds::SkyLight, storm: f32) -> [f32; 3] {
 }
 
 /// The light settled snow gives back, in the scene's light units: the overcast sky's on
-/// it, dimmer at night, lit by a lightning flash as the wet ground's mirror is.
+/// it by day, a dimmer, bluer moonlight at night, lit by a lightning flash as the wet
+/// ground's mirror is.
 fn snow_light(sky: clouds::SkyLight, flash: f32) -> [f32; 3] {
-    let level = sky.radiance.max(0.0) * (0.08 + 0.92 * sky.strength.clamp(0.0, 1.0));
-    SNOW_TINT.map(|channel| channel * level * (1.0 + FLASH_WET * flash))
+    let day = sky.strength.clamp(0.0, 1.0);
+    let level = sky.radiance.max(0.0) * (SNOW_NIGHT + (1.0 - SNOW_NIGHT) * day);
+    std::array::from_fn(|channel| {
+        let tint = SNOW_MOON[channel] + (SNOW_TINT[channel] - SNOW_MOON[channel]) * day;
+        tint * level * (1.0 + FLASH_WET * flash)
+    })
 }
 
 /// Gravity and wind on a cloud's particles.
@@ -1266,9 +1299,22 @@ mod tests {
         // A wind along +x slants the rain that way.
         let (_, slanted) = wetting(&clouds(&["rain"]), [2000.0, 0.0, 0.0]);
         assert!(slanted[0] > 0.5 && slanted[2] < -0.5, "{slanted:?}");
-        // Settled snow is lit by the sky as the mirror is: dim at night, white by day.
+        // Settled snow is lit by the sky as the mirror is: white by day, and at night a
+        // bluer moonlight, not black.
         let day = snow_light(clouds::SkyLight::DEFAULT, 0.0);
-        assert!(day[2] > day[0] && day[0] > 0.5, "a cool white: {day:?}");
+        assert!(day[2] > day[0] && day[0] > 0.75, "a cool white: {day:?}");
+        let moon = snow_light(
+            clouds::SkyLight {
+                strength: 0.0,
+                ..clouds::SkyLight::DEFAULT
+            },
+            0.0,
+        );
+        assert!(
+            moon[2] > 0.2 && moon[2] > 1.4 * moon[0],
+            "moonlit: {moon:?}"
+        );
+        assert!(moon[2] < day[2], "{moon:?} {day:?}");
         // The mirrored sky follows the light: none at night, dimmer in a storm.
         let night = clouds::SkyLight {
             strength: 0.0,

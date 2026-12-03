@@ -5121,10 +5121,25 @@ reflection, smarter ways for it to happen"; `personal/weather-looks`):
 - *Rain in waves.* The streaks thicken and thin in two trains (1100 and 430 units long, a
   quarter turn apart) carried by the wind, up to half again as dense at full wind, a little
   even in calm air in a storm (`rain_waves`).
-- *Settled snow* (`r_weatherSnowCover`, off). Snow settles in about 6 seconds on what faces
-  up under open sky, deeper in drifts (a 420-unit noise) and against walls, grainy, lit by
-  the overcast sky (`SNOW_TINT`); it melts away as fast once the snow stops. Drawn by the wet
-  pass, so it runs at every quality from low when the snow falls.
+- *Settled snow* (`r_weatherSnowCover`, off). Snow settles in about 6 seconds under open
+  sky and melts away as fast once the snow stops (`settled` in `weather.wgsl`). It lies on
+  the level and gentle ground only: all of it up to about 12 degrees of tilt, fading out by
+  20, so a pitched roof or a ramp takes none and nothing on a slope breaks up. On it, a
+  5-unit layer (parallax top, shaded side at its edge, `SNOW_THICK`, near the eye), deeper
+  in drifts (a 420-unit noise) and against the foot of a wall; its edge under a roof follows
+  the cover, bent by noise. Walls near the vertical take a ledge's lip (screen probes) and
+  the wind's plaster on the side facing it. Snow blows in a little way past doorways
+  (`Surveyor::drift`, packed in the cover texel's w), never through a wall; none settles on
+  water or lava. Soft lumps (a 160-unit noise) and a finer mottle (38 units) hold until a
+  pixel spans about 7 units of the ground and are gone by 27, about 300 and 600 units out
+  at standing height; glints, white and a cold blue to lilac, flash near the eye (to
+  780-1300 units) and in a coarser layer farther off (fading 900-1300). Its colour follows
+  the day clock (`SNOW_TINT`), at night a brighter moonlit blue (`SNOW_NIGHT`, `SNOW_MOON`).
+  The survey keeps, for each column, the lowest open-sky floor within 4 columns
+  (`sky_floor_code` over the flags in the cover texel's z), so whatever lies under a roof
+  is skipped with one load. Drawn at half size (`fragment_snow_half`, `SNOW_FORMAT`, with a
+  distance guide) and blended up by depth (`fragment_snow`); the rain's wet pass runs only
+  while it rains.
 - *Sliders*: `r_weatherRainOpacity` for the streaks, `r_weatherHaze` for the haze and spray,
   `r_weatherFogDensity` for the ground fog.
 

@@ -36,6 +36,39 @@ pub(crate) const SURF_SKY: u32 = 0x2000;
 
 /// Steps through solid detail brushes inside a cluster.
 const SOLID_STEP: f32 = 16.0;
+/// Settled snow blows in level from open ground under a roof or through a doorway: how
+/// far the way in is measured along each heading, in steps of this many units, and how
+/// high over the ground (`Surveyor::drift`).
+pub(crate) const DRIFT_REACH: f32 = 126.0;
+pub(crate) const DRIFT_STEP: f32 = 2.0;
+const DRIFT_HEIGHT: f32 = 20.0;
+/// The headings measured, in the order their reaches are packed.
+pub(crate) const DRIFT_HEADINGS: [[f32; 2]; 4] = [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]];
+/// How many columns each way the window's survey looks for open sky near a column
+/// ([`sky_floor_code`]): the settled snow's blur reads columns up to 51 units off (1.5
+/// columns, its noise bend of 21 and its lift of 6), and snow blows in from at most three
+/// columns off.
+pub(crate) const SKY_NEAR_COLUMNS: usize = 4;
+/// The texel's z holds the column's flags in its low [`FLAG_BITS`] bits and, above them,
+/// how low open sky reaches near it ([`sky_floor_code`]), so the settled snow skips at
+/// once what lies under a roof with no sky near.
+pub(crate) const FLAG_BITS: u32 = 4;
+/// The step and base of [`sky_floor_code`]'s heights: every height a map holds fits, and
+/// with the flags the code stays below 2^24, where an `f32` counts exactly.
+pub(crate) const SKY_FLOOR_STEP: f32 = 8.0;
+pub(crate) const SKY_FLOOR_BASE: f32 = -65536.0;
+
+/// The code of the lowest floor of open sky near a column (`floor`; infinite where there
+/// is none, minus infinite where a column without the map's air lies near, whose sky the
+/// window cannot tell): 0 for none, else 1 and the floor in [`SKY_FLOOR_STEP`]s over
+/// [`SKY_FLOOR_BASE`], rounded down.
+pub(crate) fn sky_floor_code(floor: f32) -> u32 {
+    if floor == f32::INFINITY {
+        return 0;
+    }
+    let steps = ((floor - SKY_FLOOR_BASE) / SKY_FLOOR_STEP).floor();
+    1 + steps.clamp(0.0, -2.0 * SKY_FLOOR_BASE / SKY_FLOOR_STEP) as u32
+}
 /// Most points one column visits on its way down.
 const MAX_STEPS: usize = 1024;
 
@@ -377,6 +410,31 @@ impl Surveyor {
         Column::OUTSIDE_MAP
     }
 
+    /// How far snow can blow in level from the ground of the open column through
+    /// `(x, y)` (its survey `column`): along each of [`DRIFT_HEADINGS`], the open air
+    /// [`DRIFT_HEIGHT`] over its floor reaches this many [`DRIFT_STEP`]s (to
+    /// [`DRIFT_REACH`]), packed six bits a heading. 0 for a column without ground to
+    /// blow from (covered, water, or trimmed by a mark). Through a doorway the way goes
+    /// on under the roof; against a wall it stops at the wall, so no snow is drawn
+    /// behind it.
+    pub(crate) fn drift(&mut self, x: f32, y: f32, column: Column) -> u32 {
+        let ground = column.is_open()
+            && column.flags & Column::SPLASH != 0
+            && column.flags & Column::LIQUID == 0;
+        let z = column.bottom + DRIFT_HEIGHT;
+        if !ground || z > column.top {
+            return 0;
+        }
+        let mut packed = 0;
+        for (index, [dx, dy]) in DRIFT_HEADINGS.into_iter().enumerate() {
+            let end = [x + dx * DRIFT_REACH, y + dy * DRIFT_REACH, z];
+            let way = self.trace([x, y, z], end, CONTENTS_SOLID);
+            let steps = (way.fraction * DRIFT_REACH / DRIFT_STEP).floor() as u32;
+            packed |= steps.min(63) << (6 * index);
+        }
+        packed
+    }
+
     fn trace(&mut self, start: [f32; 3], end: [f32; 3], mask: u32) -> sjk_bsp::CollisionTrace {
         self.bsp
             .trace_box_with(&mut self.scratch, start, end, Aabb::POINT, mask)
@@ -446,6 +504,24 @@ mod tests {
         assert!((column.top - 1024.0).abs() < 0.5, "{column:?}");
         // Under the roof is below the column's floor: nothing falls there.
         assert!(column.bottom > 128.0);
+    }
+
+    #[test]
+    fn snow_blows_in_from_open_ground_but_not_through_a_wall() {
+        let bsp = courtyard(false);
+        let marks = Marks::read(&bsp, &[]);
+        let mut surveyor = Surveyor::new(bsp.clone(), marks);
+        let reach = |packed: u32, heading: usize| (packed >> (6 * heading)) & 63;
+        // Beside the east wall (x 1008): the way east ends at the wall, 8 units off
+        // (counted down, so it never reaches past it); west it runs the whole reach.
+        let column = surveyor.column(1000.0, 0.0);
+        let drift = surveyor.drift(1000.0, 0.0, column);
+        assert!((3..=4).contains(&reach(drift, 0)), "{drift:#x}");
+        assert_eq!(reach(drift, 1), 63, "{drift:#x}");
+        // Water and covered ground blow nothing.
+        let pool = surveyor.column(-384.0, -384.0);
+        assert_eq!(surveyor.drift(-384.0, -384.0, pool), 0);
+        assert_eq!(surveyor.drift(0.0, 0.0, Column::COVERED), 0);
     }
 
     #[test]
