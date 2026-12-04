@@ -162,12 +162,6 @@ impl GpuState {
             self.e2e_whisper_card_choice(choice);
             return;
         }
-        // And a mod's notice.
-        if !console_open && self.mod_notice.card.is_open() {
-            let choice = self.mod_notice.card.handle_key(&event);
-            self.mod_notice_choice(choice);
-            return;
-        }
         // And the trade window, but for the chat: its keys open the composer over the
         // window, which then has the typing (Enter sends, Escape closes it) so the
         // players can talk while they trade (#215).

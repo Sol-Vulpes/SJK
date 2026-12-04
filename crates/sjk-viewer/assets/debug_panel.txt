@@ -24,6 +24,15 @@
 
 # ---- Console & chat ----
 
+[sjk-chat-not-in-all]
+area: Console & chat
+title: SJK chat stays in SJK chat: never said in All chat, JoF servers included (04/12/2026)
+change: No copy in the server's All chat, no JoF notice card, red note or Send only in SJK.
+change: Copies from JoF EJK or older SJK clients still show once, labelled ALL/SJK.
+test: On a JoF server, say something on SJK: a non-SJK client sees nothing in All chat.
+test: Pick SJK in the composer there: no red note. The SJK chat page shows Send alone.
+test: A JoF EJK player's SJK chat line shows once for you, ALL/SJK, not also as an All line.
+
 [clan-chats-removed]
 area: Console & chat
 title: JoF and S clan chats removed: SJK chat is the only hub chat (Sol, 04/12/2026)
@@ -1844,13 +1853,6 @@ change: Block for this map and Block for all are buttons of their own for the pr
 test: Chat open, hover a name, click Block for this map: they read BLOCKED.
 test: With a staff key, Block for all: blocked for everyone on the server.
 
-[slash-mod-notice-settle]
-area: Menus & settings
-title: The mod notice ignores a jump as it opens (Slash, PR #257)
-change: No key or click for 0.6 s after it opens; Space no longer closes it.
-test: jof.sjkChatNotice 1, join a JoF server, jump as the card opens: it stays.
-test: Enter or Escape after a moment: it closes, jof.sjkChatNotice reads 0.
-
 [slash-whisper-blocks]
 area: Console & chat
 title: Blocked players' encrypted whispers stay out (Slash, PR #258)
@@ -2562,21 +2564,6 @@ test: Rename to {JoF}Test: the green J o F logo, not the teal one.
 test: Rename to (JAWA)Test: the hood. Then JAWA|Test and Test(JAWA): no emblem.
 test: Rename to {{s}}Test and Test{{S}}: no emblem. Check scoreboard and inspect (X) too.
 note: Both logos are small sources (80x93, 178x93): check they are not too soft at 4K.
-
-[jof-sjk-chat]
-area: Console & chat
-title: SJK chat said in All chat on JoF servers (JoF tools), ALL/SJK and SJK labels
-change: On a JoF server in a match, an SJK chat line the hub took is also said in All chat.
-change: One-time card on the first JoF match (jof.sjkChatNotice); red note on the SJK channel.
-change: Copies show once, labelled ALL/SJK; SJK-only lines read SJK. JoF EJK icon via a table.
-test: Join a JoF server with SJK chat on: the card shows once over the game menu; Got it.
-test: Rejoin: no card. Open chat, pick SJK: the red note shows above the field.
-test: Say something on SJK: a non-SJK client sees "SJK text"; you see it once, ALL/SJK.
-test: Same on a non-JoF server or in the menus: nothing in All chat, line labelled SJK.
-test: On JoF, send a GIF (or sjkgif 1): it stays in SJK chat, labelled SJK.
-test: SJK chat page on JoF: Send only in SJK (hover card explains); line stays SJK only.
-test: As staff, Shift+Enter in the composer or page: SJK only, nothing in All chat.
-note: Milamber's PR #194, moved into JoF tools at JoF's request.
 
 [e2e-whispers]
 area: Console & chat

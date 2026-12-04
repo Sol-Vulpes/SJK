@@ -1252,6 +1252,9 @@ fn retire_modern_ui(cvars: &mut CvarRegistry) {
         "cg_chatTabS",
         "cl_sjkChatJof",
         "cl_sjkChatS",
+        // JoF tools' card saying SJK chat was said in All chat on JoF servers, removed
+        // on 04/12/2026 with the copies themselves (Sol: SJK chat stays in SJK chat).
+        "jof.sjkChatNotice",
     ] {
         let _ = cvars.unset(retired);
     }

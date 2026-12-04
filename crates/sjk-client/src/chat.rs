@@ -456,26 +456,12 @@ pub fn chat_unescape(text: &str) -> std::borrow::Cow<'_, str> {
     std::borrow::Cow::Owned(output)
 }
 
-/// The end of the game server's copy of an SJK chat message (`docs/hub-chat.md`,
-/// "Said on the game server too", after JoF EternalJK): the hub's id for the message
-/// in colour codes, which no client draws: `^9`, then `^` and the number of digits,
-/// then `^` and each digit, so id 12 ends a line with `^9^2^1^2`. `None` for an id of
-/// more than nine digits, whose copy goes without it.
-pub fn sjk_copy_marker(id: u64) -> Option<String> {
-    let digits = id.to_string();
-    if digits.len() > 9 {
-        return None;
-    }
-    let mut marker = format!("^9^{}", digits.len());
-    for digit in digits.chars() {
-        marker.push('^');
-        marker.push(digit);
-    }
-    Some(marker)
-}
-
-/// The hub's id a chat line's text ends with ([`sjk_copy_marker`]): `Some` for the
-/// server's copy of an SJK chat message, `None` for any other line.
+/// The hub's id a chat line's text ends with: `Some` for the game server's copy of an
+/// SJK chat message, `None` for any other line (`docs/hub-chat.md`, "Copies from older
+/// clients"). JoF EternalJK, and SJK before 04/12/2026, end such a copy with the id in
+/// colour codes no client draws: `^9`, then `^` and the number of digits (at most
+/// nine), then `^` and each digit, so id 12 ends a line with `^9^2^1^2`. SJK no longer
+/// says SJK chat on the server; it only reads these copies to show each message once.
 pub fn sjk_copy_id(text: &str) -> Option<u64> {
     copy_id(text.trim_end().as_bytes())
 }
@@ -514,10 +500,9 @@ pub(crate) fn sjk_copy_command(command: &[u8]) -> bool {
     copy_id(&text[..end]).is_some()
 }
 
-/// What starts the game server's copy of an SJK chat message (and each of its pieces), so
-/// the server's players on any client read it as an SJK line: SJK in gold, then All
-/// chat's green again. JoF tools say such copies on JoF servers (`sjk-mod-jof`,
-/// `sjk_chat.rs`); the core only reads them.
+/// What starts the game server's copy of an SJK chat message (and each of its pieces), as
+/// SJK before 04/12/2026 said them on JoF servers: SJK in gold, then All chat's green
+/// again. The core only reads such copies now ([`sjk_copy_id`]).
 pub const SJK_COPY_TAG: &str = "^3SJK^2 ";
 
 /// Interpret the already-tokenized stock chat command (`G_SayTo`).
@@ -870,12 +855,16 @@ mod sjk_copy_tests {
     use super::*;
 
     #[test]
-    fn an_id_ends_the_line_in_colour_codes_and_reads_back() {
-        assert_eq!(sjk_copy_marker(12).as_deref(), Some("^9^2^1^2"));
-        assert_eq!(sjk_copy_marker(7).as_deref(), Some("^9^1^7"));
-        assert_eq!(sjk_copy_marker(1_000_000_000), None);
-        for id in [1, 9, 10, 99, 12_345, 999_999_999] {
-            let line = format!("Sol^7: ^2hello{}", sjk_copy_marker(id).unwrap());
+    fn an_id_at_the_end_of_the_line_in_colour_codes_reads_back() {
+        for (end, id) in [
+            ("^9^1^1", 1),
+            ("^9^1^7", 7),
+            ("^9^2^1^0", 10),
+            ("^9^2^1^2", 12),
+            ("^9^5^1^2^3^4^5", 12_345),
+            ("^9^9^9^9^9^9^9^9^9^9^9", 999_999_999),
+        ] {
+            let line = format!("Sol^7: ^2hello{end}");
             assert_eq!(sjk_copy_id(&line), Some(id), "{line}");
         }
         assert_eq!(sjk_copy_id("Sol^7: ^2hello^9^2^1^2\n"), Some(12));

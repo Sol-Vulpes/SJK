@@ -5753,7 +5753,7 @@ player says on SJK chat goes to the game server's chat too once the hub took it:
 lines starting with `^3SJK^2 ` and ending with the message's id in colour codes, and
 `consume_messages` holds such a line up to 2.5 s and drops it when that message joins the
 feed, so SJK chat players on the server see it once
-([hub-chat.md](hub-chat.md#said-on-the-game-server-too)). On Windows 11 the formatting
+([hub-chat.md](hub-chat.md#copies-from-older-clients)). On Windows 11 the formatting
 check, the workspace build, the locked workspace tests (3606 passed, 193 ignored) and
 Clippy (no warnings on the new lines) pass. End to end with a local hub, the branch's and
 its unchanged `main`, and JoF EJK clients on a local server: a JoF player's line showed
