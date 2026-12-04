@@ -30,8 +30,17 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1204.1 (Beta) | 04/12/2026
 
+The gold starburst returns as SJK's emblem, in 3D, the Esc menu is rebuilt round it, and polls read as questions.
+
+> Emblem: The old gold starburst is back, modelled in 3D, with turning rings and a blue pulse on its sword in the menus.
+> Esc menu: The emblem's dial comes into the match, with the tools along the top and fixed places for the match, the vote and SJK chat.
+> Polls and votes: A poll shows its whole question in its colours, and votes read in words, with Yes and No on F1 and F2.
+> Chat: SJK chat is the only hub chat now, and it no longer repeats in the server's All chat.
+> Snow and models: Thicker settled snow that costs far less, and steadier hair and hands on rig models.
+
+- SJK's emblem is the old gold starburst again, modelled in 3D with its hidden JK in the sword: the game's icon, the window and taskbar icon, the menus, the mark before SJK chat lines and the site. In the menus its rings turn, a blue pulse runs up the sword and its glow breathes _(Sol)_
 - Esc menu: the game menu takes the main page's dial, SJK's emblem large inside the ring with the gold arc and its dotted line pointing at the chosen entry; the match, the vote and the SJK chat each have a fixed part of the right column, a vote or poll always in its own _(Sol)_
 - Polls (JA+'s ampoll too) show whole in their colours, wrapped, on the HUD and in the Esc menu, and votes read in words ("Map: mp/ffa3") _(Sol)_
 - Menus over the world: the main page and the Esc menu float on the game with soft fixed fades from the sides, top and bottom, no boxes, and every part keeps its place whatever it shows _(Sol)_
