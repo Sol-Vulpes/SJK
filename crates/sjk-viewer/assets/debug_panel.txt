@@ -24,6 +24,15 @@
 
 # ---- Console & chat ----
 
+[clan-chats-removed]
+area: Console & chat
+title: JoF and S clan chats removed: SJK chat is the only hub chat (Sol, 04/12/2026)
+change: No JoF or S button, no messagemode7/8, no clan chat settings; old saved ones dropped.
+change: The client never asks the hub for a clan chat nor sends a message to one.
+test: Open the chat as a JoF-verified key: no JoF or S button, Tab never stops on one.
+test: cg_chatTabTeam 2 (Not in Tab) still works: Team clicks, Tab goes All > SJK.
+test: Settings > Chat: no JoF/S chat button nor clan chat rows; SJK chat sends and reads.
+
 [chat-translate-to]
 area: Console & chat
 title: Chat translation into any language: Translate into (Slash, PR #475)
@@ -741,7 +750,7 @@ note: Needs the Sith cloud redeployed with the new checks; 2026.1124.1 refuses v
 [chat-translate]
 area: Console & chat
 title: Chat translation on request (click a line, /tr, tr, Translate)
-change: With the chat open, a click on a line's text (game, SJK, clan chat) translates it.
+change: With the chat open, a click on a line's text (game or SJK chat) translates it.
 change: /tr in the chat field or tr in the console puts the newest foreign line into English.
 change: /tr <text> translates the text; the SJK chat page has Translate on a chosen message.
 test: Open the chat, click the text of another's French line: the English shows under it.
@@ -1038,34 +1047,13 @@ note: Nothing the server would not take from a quick tap; no restriction applies
 [chat-tab-tools]
 area: Console & chat
 title: Chat row: x on a button, + to put chats back, cog for quick settings
-change: Point at Team/SJK/JoF/S/Admin/PM while typing: an x after it takes it off the row.
+change: Point at Team/SJK/Admin/PM while typing: an x after it takes it off the row.
 change: + after the row lists the chats taken off (PM by default); a click puts one back.
 change: Cog: only this chat / every chat, Tab skips this chat, open on the last chat.
 test: Open chat, point at Team, click its x: Team leaves the row and Settings > Chat says Off.
 test: Click +, pick Team: it comes back. With nothing hidden, the + is gone.
 test: Cog > Show every chat: other channels' lines stay in view while on Team.
 test: Esc closes an open menu first, then the composer. Restart: the choices stayed.
-
-[clan-chat-own]
-area: Console & chat
-title: Clan chats: JoF players see JoF only, S players S only
-change: Hub rule: each clan reads and writes its own chat; staff and Sol keep both.
-change: Gold ticks and everyone else: SJK chat only, no JoF or S button.
-test: Needs the hub's clan-chat-own branch deployed first.
-test: As a JoF-verified key: JoF button, no S button even with cl_sjkChatS 1.
-test: As an S-verified key: S button, no JoF. As staff: both.
-
-[clan-chats]
-area: Console & chat
-title: Clan chats JoF and S beside SJK chat, and buttons out of Tab
-change: Verified JoF/S players and staff read the clan chats; Settings > Chat joins or leaves.
-change: Composer: JoF and S buttons, messagemode7/8; lines labelled JoF or S in their colour.
-change: Team/SJK/JoF/S/Admin buttons take Not in Tab (2): clickable, skipped by Tab.
-test: Needs the hub's clan-chats branch deployed first (old hubs list no clan chat).
-test: As a JoF-verified key: JoF button shows, a message there reaches another JoF player.
-test: An unverified key sees no JoF/S button and never gets their lines.
-test: cg_chatTabTeam 2: Team still clicks, Tab goes All > SJK > JoF.
-note: Not on the Esc docks or the SJK chat page: in-game chat only.
 
 [join-stutter-1103]
 area: Rendering & effects

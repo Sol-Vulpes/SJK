@@ -5,7 +5,7 @@
 //! the game server.
 //!
 //! - While the chat field is open, a click on a line's text (game chat of every kind,
-//!   SJK chat and clan chat lines in the feed) translates that line; a click on the
+//!   SJK chat lines in the feed) translates that line; a click on the
 //!   sender's name still opens their card. Not the player's own lines, this client's
 //!   notices and translations, nor a line already asked for.
 //! - `/tr` typed in the chat field (or the console's `tr`) translates the newest line in

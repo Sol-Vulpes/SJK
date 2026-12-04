@@ -115,16 +115,6 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
             "Admin chat (amsay, read by the server's admins) in the chat composer's row, on JA+ and jaPRO servers",
         ),
         (
-            crate::chat::tabs::JOF_CVAR,
-            1,
-            "JoF's clan chat in the chat composer's row once joined (cl_sjkChatJof); 2 keeps it out of Tab",
-        ),
-        (
-            crate::chat::tabs::SITH_CVAR,
-            1,
-            "The Sith clan's chat (S) in the chat composer's row once joined (cl_sjkChatS); 2 keeps it out of Tab",
-        ),
-        (
             crate::chat::tabs::FILTER_CVAR,
             1,
             "While typing, a chat button (Team, SJK, Admin or PM) shows only its own messages; 0 keeps every message and the button only picks where you talk",

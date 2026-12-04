@@ -44,6 +44,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Rig models: a `layer` line can end in `within <units>`, so columns of hair layered on each other stay close and the hair between them no longer stretches on fast moves or pushes; a `dynamic` line can `skip` body parts, say `keepside` so parts push it out the side it lies on (hair behind the back goes back off it, not round its side), say `drape` so a push carries the chain below along without turning it out (hair lies close along the back) and say `noground` to keep the body's push without lying flat on the floor _(Kushina, PR #473)_
 - Snow settles (`r_weatherSnowCover`): a thicker layer that lies on the level ground and gentle slopes only, in drifts and soft lumps, with a raised edge, ledge lips and wind-plastered walls, a little snow blown in past doorways, white and blue to lilac glints, a brighter moonlit blue at night and none on water or lava. Its full detail now reaches about three times as far, steep slopes no longer break up or flicker, and it costs far less _(Kushina, PR #476)_
 - Rig models hold a two-handed saber with the left hand on the hilt: a model whose arms are built unlike Kyle's no longer grips beside it _(Sanjisan, PR #467)_
+- Clan chats: the JoF and S chats are discontinued (04/12/2026), SJK chat is the only hub chat; their buttons, keys (`messagemode7`, `messagemode8`) and settings are gone _(Sol)_
 
 ## 2026.1202.1 (Beta) | 02/12/2026
 
