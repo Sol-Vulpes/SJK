@@ -1177,8 +1177,10 @@ impl crate::GpuState {
 
     /// While the Collection is open and nothing on screen waits: begin the loop of the next
     /// loaded kyber that has none on disk, so a scroll finds it kept. Only where loops are
-    /// kept. A signature whose pipelines are not built is asked for with the lowest urgency
-    /// and looked at again on the next round.
+    /// kept. A signature whose pipelines are not built is passed and looked at again on the
+    /// next round, never asked for: asking for every one compiled the whole catalogue at once
+    /// (Foshin, hub #354, 04/12/2026: 3.5-9 s each on his card, his CPU taken and the game
+    /// frozen). The menus' warm-up (`SaberGpu::warm_up`) or a still on screen builds them.
     fn plan_background_bake(&mut self, frame: u64, layout: Layout, budget: &mut usize) {
         if self.blade_stills.disk.is_none() {
             return;
@@ -1210,7 +1212,6 @@ impl crate::GpuState {
                 continue;
             }
             if !self.saber_gpu.skin_ready(index) {
-                self.ask_still_build(id, false);
                 self.blade_stills.skipped = true;
                 continue;
             }

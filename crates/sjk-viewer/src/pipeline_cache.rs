@@ -25,6 +25,14 @@ pub(crate) const MAX_BYTES: usize = 256 << 20;
 /// How long after the last new pipeline the cache is saved: a map load or a round of blade
 /// builds makes many in a row, saved once.
 const SETTLE: Duration = Duration::from_secs(10);
+/// The longest new pipelines wait to be saved while more keep coming: a run of slow blade
+/// builds never settled, and a game that then ended without a clean exit lost every one
+/// (Foshin, 04/12/2026: 3.5-9 s a build, the next ones came sooner than `SETTLE`).
+const LONGEST: Duration = Duration::from_secs(120);
+/// How full the cache file may be for the blade warm-up to add to it
+/// (`saber_gpu::SaberGpu::warm_up`): it only grows, and past [`MAX_BYTES`] it is dropped, so a
+/// warm-up filling it would start again from nothing each run.
+const WARM_BYTES: usize = MAX_BYTES / 4 * 3;
 
 /// The device feature the cache needs, where `adapter` offers it (Vulkan).
 pub(crate) fn feature(adapter: &wgpu::Adapter) -> wgpu::Features {
@@ -89,6 +97,10 @@ pub(crate) struct Disk {
     /// When the last pipeline was made with the cache since it was saved: milliseconds after
     /// `opened`, plus one; 0 when nothing is waiting to be saved.
     touched: AtomicU64,
+    /// The first such pipeline since the last save, in the same way.
+    waiting: AtomicU64,
+    /// The cache's size when last loaded or saved.
+    size: std::sync::atomic::AtomicUsize,
     /// The hash of the data saved last, held while saving so two saves never overlap.
     saved: Mutex<Option<u64>>,
 }
@@ -131,6 +143,8 @@ impl Disk {
             path,
             opened: Instant::now(),
             touched: AtomicU64::new(0),
+            waiting: AtomicU64::new(0),
+            size: std::sync::atomic::AtomicUsize::new(kept),
             saved: Mutex::new(None),
         };
         Some((disk, line))
@@ -140,6 +154,16 @@ impl Disk {
     fn touch(&self) {
         let now = u64::try_from(self.opened.elapsed().as_millis()).unwrap_or(u64::MAX - 1);
         self.touched.store(now + 1, Ordering::Release);
+        let _ = self
+            .waiting
+            .compare_exchange(0, now + 1, Ordering::AcqRel, Ordering::Acquire);
+    }
+
+    /// Whether the first pipeline not saved yet was made `longest` ago or more.
+    fn overdue(&self, longest: Duration) -> bool {
+        let waiting = self.waiting.load(Ordering::Acquire);
+        let since = self.opened.elapsed().as_millis() as u64;
+        waiting != 0 && since + 1 >= waiting + longest.as_millis() as u64
     }
 
     /// Whether a pipeline was made since the last save, longer ago than `settle`.
@@ -157,7 +181,9 @@ impl Disk {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.touched.store(0, Ordering::Release);
+        self.waiting.store(0, Ordering::Release);
         let data = self.cache.get_data()?;
+        self.size.store(data.len(), Ordering::Release);
         if data.len() > MAX_BYTES {
             // The cache only grows: rather than keep a file frozen at what it held when it
             // reached the limit, drop it so the next start fills a fresh one with what is
@@ -227,7 +253,7 @@ pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, f
             loop {
                 std::thread::sleep(Duration::from_secs(1));
                 if let Some(disk) = DISK.get()
-                    && disk.settled(SETTLE).is_some()
+                    && (disk.settled(SETTLE).is_some() || disk.overdue(LONGEST))
                     && let Some(line) = disk.save()
                 {
                     crate::log::progress(format_args!("{line}"));
@@ -245,6 +271,13 @@ pub(crate) fn of(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
     let disk = DISK.get().filter(|disk| disk.device == *device)?;
     disk.touch();
     Some(disk.cache.clone())
+}
+
+/// Whether the blade warm-up may add to the client's cache: there is one on disk to keep its
+/// builds, and it is under [`WARM_BYTES`].
+pub(crate) fn room_to_warm() -> bool {
+    DISK.get()
+        .is_some_and(|disk| disk.size.load(Ordering::Acquire) < WARM_BYTES)
 }
 
 /// Save the client's cache if pipelines were made since it was last saved (a clean exit).
@@ -366,8 +399,22 @@ mod tests {
             });
         assert!(pollster::block_on(scope.pop()).is_none());
         disk.touch();
+        // A run of new pipelines is saved once its first waited `LONGEST`, settled or not.
+        assert!(!disk.overdue(LONGEST));
+        assert!(disk.overdue(Duration::ZERO));
+        disk.touch();
+        assert!(
+            disk.overdue(Duration::ZERO),
+            "a later pipeline keeps the first's wait"
+        );
         let saved = disk.save().unwrap();
         assert!(saved.starts_with("pipeline cache: saved"), "{saved}");
+        assert!(!disk.overdue(Duration::ZERO), "a save ends the wait");
+        assert_eq!(
+            disk.size.load(Ordering::Acquire),
+            std::fs::read(&path).unwrap().len(),
+            "the warm-up's room is measured on what was saved"
+        );
         assert_ne!(std::fs::read(&path).unwrap(), vec![0x5a; 4096]);
         // Nothing new: the same data is not written again.
         assert_eq!(disk.save(), None);

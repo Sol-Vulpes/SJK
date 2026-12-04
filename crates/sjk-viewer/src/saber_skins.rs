@@ -2047,6 +2047,19 @@ impl GpuState {
         // Their signatures built ahead, before their blades first draw (`build_ahead`).
         let (revision, worn) = self.saber_skins.worn_ahead();
         self.saber_gpu.build_ahead(revision, worn);
+        // The rest warmed up into the disk cache while the player sits in the menus, off any
+        // server; never in game (`warm_up`).
+        let in_menus = self.live_session.is_none()
+            && self.resident.session.is_none()
+            && self.client_menu.as_ref().is_some_and(|menu| {
+                menu.is_visible()
+                    && !matches!(
+                        menu.phase(),
+                        crate::client_state::ClientPhase::Connecting(_)
+                            | crate::client_state::ClientPhase::InGame
+                    )
+            });
+        self.saber_gpu.warm_up(in_menus);
         if let Some(preview) = crate::saber_sound_choice::take_preview() {
             self.play_sound_preview(game_audio, preview);
         }

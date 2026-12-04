@@ -1,3 +1,24 @@
+## Blade shader warm-up, no Collection compile storm (04/12/2026)
+
+Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
+Collection in game made its background baking ask for every blade signature A to Z; each first
+build took the driver 3.5 to 9 s (under 0.1 s from the cache), the queue waited up to 67 s, a
+frame froze 3 s, another 10 s, and the game stopped uncleanly, so the pipeline cache, saved only
+after 10 quiet seconds, never kept any of them.
+
+- **Collection** ([unlockables.md](unlockables.md#kybers-tab)): the background baking pictures
+  only blades already built and never asks for a build.
+- **Cache saving** ([rendering.md](rendering.md#pipeline-cache-on-disk)): also 120 s after the
+  first unsaved pipeline while new ones keep coming.
+- **Warm-up** (same page): in the menus, off any server, one builder compiles the remaining
+  signatures one at a time into the disk cache; never in game, never without a disk cache or
+  past three quarters of its cap.
+
+Verified: `cargo test -p sjk-viewer` (pipeline cache, blade stills, build line) and the GPU test
+of the cache (now also its overdue save and measured size), clippy clean on the files changed.
+Not verified: nothing tried in a running client; the warm-up's pace on a slow card and its total
+size against the 192 MiB limit are not measured.
+
 ## Main menu's ring moved left (04/12/2026)
 
 Branch `personal/home-left`, based on `main` `5cdaadac0`. Sol: "the logo etc in the main
