@@ -482,6 +482,7 @@ impl Signature {
 
     /// Its `design` lane in `saber.wgsl`'s `Skin`: the signature's number, no reach of its
     /// own, its room (in the designs' metres) and whether it has a solid layer.
+    #[cfg(test)]
     pub(crate) fn lane(&self) -> [f32; 4] {
         self.lane_of(self.id)
     }
