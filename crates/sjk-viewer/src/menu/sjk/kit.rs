@@ -1275,7 +1275,7 @@ pub(crate) const BODY_LETTER: f32 = 0.52;
 /// [`FADE_STEPS`] thin bands, so it shows no banding. Outside the 16:9 frame (a 4:3
 /// window's bands above and below, an ultrawide's sides) each fade keeps its edge's
 /// depth.
-const LEFT_CLEAR: f32 = 845.0;
+const LEFT_CLEAR: f32 = 1040.0;
 const RIGHT_CLEAR: f32 = 1190.0;
 const TOP_CLEAR: f32 = 140.0;
 const BOTTOM_CLEAR: f32 = 929.0;
@@ -1283,15 +1283,23 @@ const BOTTOM_CLEAR: f32 = 929.0;
 /// towards its clear end: `depth * (1 - t^shape)^2`, `t` from 0 at the edge to 1 where
 /// it is clear. The right one puts about 0.74 of the ground a quarter of the way in, as
 /// the mock-up's stops; the left one holds deeper over the entries (about 0.86 at x
-/// 460), so they read over a bright sky.
+/// 460), so they read over a bright sky, and reaches to x 1040 (since 04/12/2026, the
+/// main page's ring moved left), so the main page's entries start over its darker
+/// part too.
 const LEFT_DEPTH: f32 = 0.92;
-const LEFT_SHAPE: f32 = 5.5;
+const LEFT_SHAPE: f32 = 4.2;
 const RIGHT_DEPTH: f32 = 0.92;
 const RIGHT_SHAPE: f32 = 4.5;
 const TOP_DEPTH: f32 = 0.78;
 const BOTTOM_DEPTH: f32 = 0.82;
 const END_SHAPE: f32 = 2.0;
 const FADE_STEPS: usize = 24;
+
+/// How deep the left fade is at frame x `x`.
+#[cfg(test)]
+pub(super) fn left_fade_at(x: f32) -> f32 {
+    fade_depth(LEFT_DEPTH, LEFT_SHAPE, x / LEFT_CLEAR)
+}
 
 /// How deep a fade is `t` of the way from its edge (0) to where it is clear (1).
 fn fade_depth(depth: f32, shape: f32, t: f32) -> f32 {

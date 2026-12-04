@@ -526,14 +526,19 @@ impl Home {
     }
 }
 
-/// The ring's centre, its radius and the arc's radius, in frame pixels.
-const RING: [f32; 2] = [620.0, 540.0];
+/// The ring's centre, its radius and the arc's radius, in frame pixels. Since
+/// 04/12/2026 the ring stands left (Sol: "too much centered"), 88 from the frame's edge
+/// as the Esc menu's dial stands near it, its entries over the left fade's darker part
+/// and the middle of the screen open onto the map.
+const RING: [f32; 2] = [400.0, 540.0];
 const RING_RADIUS: f32 = 312.0;
 const ARC_RADIUS: f32 = 440.0;
 /// Degrees between entries along the arc; closer for six, so the ends keep clear of
 /// the ring ([`arc_step`]).
 const ARC_STEP: f32 = 16.0;
 const ARC_STEP_SIX: f32 = 12.5;
+/// How far an entry answers the pointer from its start, at most.
+const ENTRY_REACH: f32 = 640.0;
 /// The servers' column: its rule's x, its text's x and width, its top and the
 /// height of one server.
 const COLUMN_RULE: f32 = 1470.0;
@@ -674,7 +679,12 @@ pub(crate) fn build(
         let pitch = ARC_RADIUS * arc_step(entries.len()).to_radians();
         canvas.hit_region(
             ENTRY_TOKEN + index as u16,
-            frame.rect(x - 16.0, y - pitch * 0.5, COLUMN_RULE - x - 40.0, pitch),
+            frame.rect(
+                x - 16.0,
+                y - pitch * 0.5,
+                (COLUMN_RULE - x - 40.0).min(ENTRY_REACH),
+                pitch,
+            ),
         );
     }
 
@@ -1106,6 +1116,11 @@ mod tests {
         assert_eq!(Frame::new([1_440.0, 1_080.0]).s, 0.75);
     }
 
+    // The ring stands left with a margin from the frame's edge, its ticks clear of
+    // the launcher notice above and the profile card below (04/12/2026).
+    const _: () = assert!(RING[0] - RING_RADIUS >= 80.0);
+    const _: () = assert!(RING[1] + RING_RADIUS + 40.0 < crate::profile_card::AREA[1]);
+
     #[test]
     fn the_arc_clears_the_ring_and_the_column() {
         for page in [Page::Main, Page::Play, Page::Sjk, Page::Quit] {
@@ -1117,6 +1132,9 @@ mod tests {
                 // 400 pixels of Rajdhani at 68) stays short of the column.
                 assert!(x + 400.0 < COLUMN_RULE, "{page:?} {index}");
                 assert!(y > 120.0 && y < 900.0, "{page:?} {index}");
+                // It starts over the left fade's darker part (04/12/2026).
+                let depth = super::super::kit::left_fade_at(x);
+                assert!(depth > 0.3, "{page:?} {index}: {depth}");
             }
         }
     }
