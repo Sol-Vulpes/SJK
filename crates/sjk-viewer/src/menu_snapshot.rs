@@ -69,10 +69,13 @@ fn blend(image: &mut RgbaImage, x: i64, y: i64, color: [f32; 4]) {
 
 /// Pixel bounds of `rect` inside `clip`.
 fn span(rect: Rect, clip: Rect) -> (std::ops::Range<i64>, std::ops::Range<i64>) {
-    let x0 = rect.x.max(clip.x).round() as i64;
-    let y0 = rect.y.max(clip.y).round() as i64;
-    let x1 = rect.right().min(clip.right()).round() as i64;
-    let y1 = rect.bottom().min(clip.bottom()).round() as i64;
+    // Edges a hair under a half round down with those on it, so two rects sharing an
+    // edge at x.5 (one's right a float step short of the other's left) leave no gap.
+    let edge = |value: f32| (value - 1e-3).round() as i64;
+    let x0 = edge(rect.x.max(clip.x));
+    let y0 = edge(rect.y.max(clip.y));
+    let x1 = edge(rect.right().min(clip.right()));
+    let y1 = edge(rect.bottom().min(clip.bottom()));
     (x0..x1, y0..y1)
 }
 
@@ -322,33 +325,26 @@ fn raster(
                 fill_rounded(image, *rect, *radius, clip, color(*c, o));
             }
             DrawCommand::GradientRect { rect, gradient, .. } => {
-                const STEPS: usize = 32;
-                for step in 0..STEPS {
-                    let t = (step as f32 + 0.5) / STEPS as f32;
-                    let (start, end) = (gradient.start, gradient.end);
-                    let c = [
-                        start.r + (end.r - start.r) * t,
-                        start.g + (end.g - start.g) * t,
-                        start.b + (end.b - start.b) * t,
-                        (start.a + (end.a - start.a) * t) * o,
-                    ];
-                    let part = step as f32 / STEPS as f32;
-                    let band = if gradient.vertical {
-                        Rect::new(
-                            rect.x,
-                            rect.y + rect.height * part,
-                            rect.width,
-                            rect.height / STEPS as f32,
-                        )
-                    } else {
-                        Rect::new(
-                            rect.x + rect.width * part,
-                            rect.y,
-                            rect.width / STEPS as f32,
-                            rect.height,
-                        )
-                    };
-                    fill(image, band, clip, c);
+                // Shaded per pixel along the gradient: bands cut at fractional edges
+                // could leave a pixel line between them unfilled.
+                let (start, end) = (gradient.start, gradient.end);
+                let (xs, ys) = span(*rect, clip);
+                for y in ys {
+                    for x in xs.clone() {
+                        let t = if gradient.vertical {
+                            (y as f32 + 0.5 - rect.y) / rect.height.max(1e-6)
+                        } else {
+                            (x as f32 + 0.5 - rect.x) / rect.width.max(1e-6)
+                        }
+                        .clamp(0.0, 1.0);
+                        let c = [
+                            start.r + (end.r - start.r) * t,
+                            start.g + (end.g - start.g) * t,
+                            start.b + (end.b - start.b) * t,
+                            (start.a + (end.a - start.a) * t) * o,
+                        ];
+                        blend(image, x, y, c);
+                    }
                 }
             }
             DrawCommand::Border {

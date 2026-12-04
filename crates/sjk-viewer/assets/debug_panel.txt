@@ -445,6 +445,16 @@ test: debug_holocron rare: the banner is frosted glass; Tab: the scoreboard colu
 test: r_drawTimings 1: the ui-backdrop line stays small (about 0.1 ms or less).
 note: On DirectX 12 the glass is a plain warm tint (no blur): the swapchain cannot be read.
 
+[home-left]
+area: Menus & settings
+title: Main menu: the emblem, ring and entries moved to the left
+change: The ring now stands near the left edge; the middle of the screen shows the map.
+change: The left fade reaches a little further, shared with the Esc menu.
+test: Main menu: ring well inside the left edge, clear of the profile card and notice.
+test: Turn the ring, hover each entry, open Play, SJK and Quit: all entries read clearly.
+test: Esc in a match: the dial and its entries look as before, the middle still clear.
+test: 4:3 window: the ring and entries keep their place, nothing overlaps.
+
 [esc-fades]
 area: Menus & settings
 title: Esc menu and main page over fixed fades in fixed areas, tools on a top bar, more icons

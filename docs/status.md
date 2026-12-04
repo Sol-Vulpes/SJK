@@ -1,3 +1,14 @@
+## Main menu's ring moved left (04/12/2026)
+
+Branch `personal/home-left`, based on `main` `5cdaadac0`. Sol: "the logo etc in the main
+menu seems too much centered, should be more on the left no?" The ring, its arc, the
+entries and their lines moved left as one, centre (620, 540) to (400, 540), 88 from the
+frame's edge; the shared left fade now clears at x 1040 (was 845) so every entry starts
+over its darker part; an entry's pointer area is capped at 640. The CPU menu snapshots
+shade gradients per pixel and round shared edges alike (thin light lines showed between
+the fade's bands). Verified with the home snapshots (all variants, 4:3) and world shots
+(duel6-menu, the Esc menu, bright sky). Not run in the client.
+
 ## Esc menu and main page over fixed fades in fixed areas (03/12/2026)
 
 Branch `personal/esc-fades`, based on `main` `468779e30` (which merged the acrylic panels).

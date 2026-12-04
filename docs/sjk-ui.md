@@ -337,7 +337,7 @@ the theme's ground colour (`color::space()`), each drawn as 24 gradient bands al
 
 | Fade | Edge depth | Clear at (frame pixels) |
 | --- | --- | --- |
-| Left | 0.92 | x 845 (44 %) |
+| Left | 0.92 | x 1040 (54 %; 845 until 04/12/2026, when the main page's ring moved left) |
 | Right | 0.92 | x 1190 (62 %) |
 | Top | 0.78 | y 140 |
 | Bottom | 0.82 | y 929 |
@@ -362,7 +362,10 @@ centred in the window: a wider window shows more map at its sides, a narrower
 one (4:3, 5:4) scales the frame down to its width.
 
 - **Ring:** SJK's emblem in a ring of tick marks, 312 in radius, centred at
-  (620, 540); since 02/12/2026 the emblem's square is 500 across, its blades
+  (400, 540), 88 from the frame's left edge (at (620, 540) until 04/12/2026, when
+  Sol found it "too much centered": the ring, its arc and entries moved left as one,
+  opening the middle of the screen onto the map, as the Esc menu's dial stands near
+  the edge); since 02/12/2026 the emblem's square is 500 across, its blades
   spanning about three quarters of the ring and its sword's tips inside the ticks.
   The page has the Esc menu's fades ([Fades and areas](#fades-and-areas)), no panels.
   The ring is a light picture drawn by the emblem worker (`EmblemLayer::Ring`),
@@ -374,7 +377,9 @@ one (4:3, 5:4) scales the frame down to its width.
   its ring), so the two read as the same object.
 - **Arc:** the page's entries on an arc of radius 440 round the ring's right
   side, 16 degrees apart (12.5 for six, so the ends keep clear of the ring); the
-  chosen one gold and larger, with a line saying what it opens. The pages:
+  chosen one gold and larger, with a line saying what it opens. Every entry starts
+  over the left fade's darker part (at least 0.3 of the ground) and answers the
+  pointer up to 640 from its start. The pages:
   - Main: Play, Profile (the [Profile screen](#profile-screen) on its Character
     tab; it read Character until 09/10/2026), Collection (the
     [Collection](#collection), since 10/10/2026), Settings (the settings screen),
