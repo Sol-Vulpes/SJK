@@ -1086,22 +1086,6 @@ const HELP: &[(&str, &str)] = &[
         "Shows Admin on JA+ and jaPRO servers: only the server's admins read it (amsay). Not in Tab: Tab skips it.",
     ),
     (
-        crate::chat::tabs::JOF_CVAR,
-        "Shows JoF when you type, once you joined JoF's clan chat. Not in Tab keeps the button but Tab skips it.",
-    ),
-    (
-        crate::chat::tabs::SITH_CVAR,
-        "Shows S when you type, once you joined the Sith clan's chat. Not in Tab keeps the button but Tab skips it.",
-    ),
-    (
-        crate::chat::tabs::JOF_JOIN_CVAR,
-        "JoF's clan chat, for verified JoF players and staff only. Auto joins it if it is yours; Joined or Left choose.",
-    ),
-    (
-        crate::chat::tabs::SITH_JOIN_CVAR,
-        "The Sith clan's chat (S), for verified S players and staff only. Auto joins it if it is yours.",
-    ),
-    (
         crate::chat::tabs::PM_CVAR,
         "Shows PM when you type: it replies to players who whispered you; left click next, right click back.",
     ),

@@ -54,8 +54,6 @@ const RETRY_TOKEN: u16 = 1_308;
 /// The chosen message's Ban 24 h, and staff's Lift chat ban.
 const BAN_TOKEN: u16 = 1_309;
 const LIFT_TOKEN: u16 = 1_363;
-/// Send only in SJK, under Send while a mod says SJK chat in this server's All chat.
-const ONLY_TOKEN: u16 = 1_364;
 /// The chosen message's Translate (`chat/translate.rs`).
 const TRANSLATE_TOKEN: u16 = 1_367;
 /// Translations the page keeps, the newest last.
@@ -98,8 +96,6 @@ pub(crate) enum PanelAction {
         emoji: String,
         active: bool,
     },
-    /// Send it to the SJK chat only, never said in the server's All chat.
-    SendSjkOnly(String),
     /// Mute or unmute, on this PC, the player with this key, last seen with this name.
     Mute {
         key_id: String,
@@ -146,9 +142,6 @@ pub(crate) struct Inputs<'a> {
     pub(crate) staff_state: Option<StaffShown<'a>>,
     /// `cl_giphyKey`, the player's own GIPHY key for the picker's search (empty: none).
     pub(crate) giphy_key: &'a str,
-    /// While a mod says SJK chat in this server's All chat, its words
-    /// (`chat/server_copy.rs`): the page offers Send only in SJK.
-    pub(crate) said_in_all: Option<crate::chat::server_copy::SaidInAll>,
     /// The languages never offered for translation while `cl_chatTranslate` is on;
     /// `None` while it is off, and the page offers no Translate.
     pub(crate) translate: Option<&'a crate::chat::translate::Skip>,
@@ -253,10 +246,6 @@ pub(crate) struct Panel {
     gifs: gif_picker::Picker,
     /// `cl_giphyKey` as the last frame had it, for the key card's Change GIPHY key.
     giphy_key: String,
-    /// Send only in SJK's hover card.
-    hover: crate::menu::sjk::hover::Hover,
-    /// The last frame offered Send only in SJK to a staff key: Shift+Enter takes it.
-    only_for_staff: bool,
     /// The translations the page asked for, the newest last ([`Panel::translation_sent`]).
     translations: Vec<Translated>,
     /// The language guess of the chosen message: its id, the skip list it was made
@@ -294,14 +283,7 @@ enum CardSource {
     Person(String),
 }
 
-impl Panel {
-    /// Type `draft` and show Send only in SJK's hover card in full, for a world shot.
-    #[cfg(test)]
-    pub(crate) fn only_sjk_for_shot(&mut self, draft: &str) {
-        self.draft = draft.to_owned();
-        self.hover.pin(Some(ONLY_TOKEN));
-    }
-}
+impl Panel {}
 
 impl Default for Panel {
     fn default() -> Self {
@@ -335,8 +317,6 @@ impl Panel {
             reaction_notice: reactions::Notice::default(),
             gifs: gif_picker::Picker::new(),
             giphy_key: String::new(),
-            hover: Default::default(),
-            only_for_staff: false,
             translations: Vec::new(),
             translate_guess: None,
             #[cfg(test)]
@@ -902,20 +882,15 @@ impl Panel {
         let chosen = self.shown.chosen.clone();
         match token {
             FIELD_TOKEN => PanelAction::None,
-            SEND_TOKEN | ONLY_TOKEN => {
+            SEND_TOKEN => {
                 let text = self.draft.trim().to_owned();
-                // Send only in SJK is laid out only while it is offered.
-                if text.is_empty() || (token == ONLY_TOKEN && !self.order.contains(&ONLY_TOKEN)) {
+                if text.is_empty() {
                     return PanelAction::None;
                 }
                 self.draft.clear();
                 self.focus = FIELD_TOKEN;
                 self.last_sent.clone_from(&text);
-                if token == ONLY_TOKEN {
-                    PanelAction::SendSjkOnly(text)
-                } else {
-                    PanelAction::Send(text)
-                }
+                PanelAction::Send(text)
             }
             RETRY_TOKEN => {
                 // Only laid out while a refusal and the text are there.
@@ -1053,7 +1028,6 @@ impl Panel {
         if event.repeat && !field.contains(&self.focus) {
             return PanelAction::None;
         }
-        self.hover.keyed();
         self.edit(key, event.text.as_deref(), shift, control)
     }
 
@@ -1102,13 +1076,8 @@ impl Panel {
             KeyCode::ArrowDown if !typing => self.step(true),
             KeyCode::ArrowUp => self.step(false),
             KeyCode::Enter | KeyCode::NumpadEnter if typing => {
-                // The keyboard stays in the field, sent or not. Staff's Shift+Enter
-                // sends only in SJK where a mod says SJK chat in All chat.
-                let action = self.activate(if shift && self.only_for_staff {
-                    ONLY_TOKEN
-                } else {
-                    SEND_TOKEN
-                });
+                // The keyboard stays in the field, sent or not.
+                let action = self.activate(SEND_TOKEN);
                 self.focus = FIELD_TOKEN;
                 return action;
             }
@@ -1174,7 +1143,6 @@ impl Panel {
         }
         if let InputEvent::PointerMove(at) = event {
             self.pointer = Some(at);
-            self.hover.moved();
         }
         let press = matches!(
             event,
@@ -1242,7 +1210,6 @@ mod tests {
             CARD_MUTE_TOKEN,
             CARD_BAN_TOKEN,
             CARD_TRADE_TOKEN,
-            ONLY_TOKEN,
             HIDE_GIF_TOKEN,
             TRANSLATE_TOKEN,
         ];
@@ -1310,15 +1277,12 @@ mod tests {
             text: text.to_owned(),
             holocron: None,
             official: None,
-            channel: Default::default(),
         }
     }
 
     pub(super) fn chat(count: u64) -> ChatState {
         ChatState {
             translations: Default::default(),
-            clan: Default::default(),
-            channels: Vec::new(),
             reaction: None,
             own_key: None,
             messages: (1..=count)
@@ -1345,7 +1309,6 @@ mod tests {
             trusted_chat: false,
             staff_state: None,
             giphy_key: "",
-            said_in_all: None,
             translate: None,
         }
     }
@@ -1394,61 +1357,6 @@ mod tests {
         // Down from the newest goes back to the field.
         press(&mut panel, KeyCode::ArrowDown, None);
         assert_eq!(panel.focus, FIELD_TOKEN);
-    }
-
-    #[test]
-    fn send_only_in_sjk_is_offered_only_where_sjk_chat_is_said_in_all_chat() {
-        const WORDS: crate::chat::server_copy::SaidInAll = crate::chat::server_copy::SaidInAll {
-            note: "note",
-            only: "Send only in SJK",
-            only_title: "Only in SJK chat",
-            only_why: &["why"],
-        };
-        let chat = chat(1);
-        let type_in = |panel: &mut Panel| {
-            for c in "hi".chars() {
-                press(panel, KeyCode::KeyA, Some(&c.to_string()));
-            }
-        };
-        // Not offered: the button is not there and Shift+Enter is a plain Send.
-        let mut panel = Panel::new();
-        panel.open(true);
-        drawn(&mut panel, &inputs(&chat, &[], true));
-        type_in(&mut panel);
-        assert_eq!(panel.activate(ONLY_TOKEN), PanelAction::None);
-        // The next frame puts the keyboard back in the field.
-        drawn(&mut panel, &inputs(&chat, &[], true));
-        assert_eq!(
-            panel.edit(KeyCode::Enter, Some("\r"), true, false),
-            PanelAction::Send("hi".into())
-        );
-        // Offered to everyone: the button sends only in SJK.
-        let offered = Inputs {
-            said_in_all: Some(WORDS),
-            ..inputs(&chat, &[], false)
-        };
-        drawn(&mut panel, &offered);
-        type_in(&mut panel);
-        assert_eq!(
-            panel.activate(ONLY_TOKEN),
-            PanelAction::SendSjkOnly("hi".into())
-        );
-        // Shift+Enter is staff's only.
-        type_in(&mut panel);
-        assert_eq!(
-            panel.edit(KeyCode::Enter, Some("\r"), true, false),
-            PanelAction::Send("hi".into())
-        );
-        let staff = Inputs {
-            said_in_all: Some(WORDS),
-            ..inputs(&chat, &[], true)
-        };
-        drawn(&mut panel, &staff);
-        type_in(&mut panel);
-        assert_eq!(
-            panel.edit(KeyCode::Enter, Some("\r"), true, false),
-            PanelAction::SendSjkOnly("hi".into())
-        );
     }
 
     #[test]

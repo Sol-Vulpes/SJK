@@ -12,8 +12,6 @@ pub(super) const LATEST: u16 = 102;
 pub(super) const SJK: u16 = 103;
 pub(super) const ADMIN: u16 = 104;
 pub(super) const PM: u16 = 105;
-pub(super) const JOF: u16 = 106;
-pub(super) const SITH: u16 = 107;
 /// The whisper recipient's `<`: the previous player who whispered you (`view/recipient.rs`).
 pub(super) const PM_PREV: u16 = 108;
 /// The whisper recipient's `>`: the next player who whispered you.
@@ -158,24 +156,20 @@ impl ChatOverlay {
             self.unread = 0;
             return ChatInputResult::Translate(text);
         }
-        // The hub's chats: the SJK chat and the clan chats.
-        if input.channel.is_hub() {
-            let channel = input.channel;
+        if input.channel == Channel::Sjk {
             let text = input.text.trim().to_owned();
             self.input = None;
             self.scroll = 0;
             self.unread = 0;
-            if text.is_empty() {
-                return ChatInputResult::None;
-            }
-            self.sent_on(channel, None);
-            return match channel.clan() {
-                Some(clan) => ChatInputResult::Clan(text, clan),
-                None => ChatInputResult::Sjk(text),
+            return if text.is_empty() {
+                ChatInputResult::None
+            } else {
+                self.sent_on(Channel::Sjk, None);
+                ChatInputResult::Sjk(text)
             };
         }
         let destination = match input.channel {
-            Channel::Sjk | Channel::Jof | Channel::Sith => unreachable!("sent to the hub above"),
+            Channel::Sjk => unreachable!("sent to the hub above"),
             Channel::Global => ChatDestination::Global,
             Channel::Team => ChatDestination::Team,
             Channel::Admin => ChatDestination::Admin,
@@ -265,7 +259,7 @@ impl ChatOverlay {
                 .chain(row_tools::CLOSES)
                 .chain([row_tools::ADD, row_tools::SETTINGS])
                 .chain([
-                    LATEST, PM_PREV, PM_NEXT, PM_NAME, PM, ADMIN, SITH, JOF, SJK, TEAM, GLOBAL,
+                    LATEST, PM_PREV, PM_NEXT, PM_NAME, PM, ADMIN, SJK, TEAM, GLOBAL,
                 ])
                 .chain(0..MAX_VISIBLE as u16)
                 .find(|token| {
@@ -382,8 +376,6 @@ impl ChatOverlay {
             TEAM => self.choose(Channel::Team),
             SJK => self.choose(Channel::Sjk),
             ADMIN => self.choose(Channel::Admin),
-            JOF => self.choose(Channel::Jof),
-            SITH => self.choose(Channel::Sith),
             PM => self.step_pm(1),
             PM_PREV => self.step_pm(-1),
             PM_NEXT => self.step_pm(1),
@@ -435,14 +427,7 @@ impl crate::GpuState {
                 let sent = self.send_chat_command(&command, None);
                 self.chat.settle_submitted(sent);
             }
-            ChatInputResult::Sjk(text) => {
-                // Staff's Shift+Enter keeps it out of the server's All chat.
-                let only = self.chat.modifiers.shift_key()
-                    && self.chat.said_in_all.is_some()
-                    && crate::player_identity::is_staff();
-                self.send_sjk_chat(text, only);
-            }
-            ChatInputResult::Clan(text, channel) => self.send_clan_chat(text, channel),
+            ChatInputResult::Sjk(text) => self.send_sjk_chat(text),
             ChatInputResult::Translate(text) => {
                 if let Err(why) = self.translate_chat(text.as_deref()) {
                     self.chat.translation_notice(&why, Instant::now());
@@ -453,40 +438,16 @@ impl crate::GpuState {
         self.sync_cursor_policy();
     }
 
-    /// Hand a message to the SJK chat (`only`: never said in the server's All chat, even
-    /// where a mod says SJK chat there); say why when it cannot go.
-    pub(crate) fn send_sjk_chat(&mut self, text: String, only: bool) {
+    /// Hand a message to the SJK chat; say why when it cannot go.
+    pub(crate) fn send_sjk_chat(&mut self, text: String) {
         let off = self
             .console
             .as_ref()
             .is_some_and(|console| !console.sjk_chat_on());
         let why = if off {
             Some("^3SJK chat is off (cl_sjkChat 1 turns it on)")
-        } else if !if only {
-            crate::player_identity::chat_sjk_only(text)
-        } else {
-            crate::player_identity::chat(text)
-        } {
+        } else if !crate::player_identity::chat(text) {
             Some("^3SJK chat needs the SJK identity (cl_identity 1)")
-        } else {
-            None
-        };
-        if let Some(why) = why {
-            self.chat.notice(why.to_owned(), Instant::now());
-        }
-    }
-
-    /// Hand a message to a clan chat (`chat/tabs.rs`); say why when it cannot go. It
-    /// never goes to the game server.
-    pub(crate) fn send_clan_chat(&mut self, text: String, channel: sjk_identity::HubChannel) {
-        let off = self
-            .console
-            .as_ref()
-            .is_some_and(|console| console.bool_cvar("cl_sjkChat") == Some(false));
-        let why = if off {
-            Some("^3The clan chats come with SJK chat, which is off (cl_sjkChat 1 turns it on)")
-        } else if !crate::player_identity::chat_clan(text, channel) {
-            Some("^3The clan chats need the SJK identity (cl_identity 1)")
         } else {
             None
         };

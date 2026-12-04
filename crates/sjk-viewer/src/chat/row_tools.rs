@@ -4,9 +4,7 @@
 //! last chat). Each writes the same setting Settings > Chat shows
 //! (`chat/tabs.rs`), so the two always agree; the frame saves it
 //! ([`ChatOverlay::take_settings`]).
-use super::tabs::{
-    ADMIN_CVAR, FILTER_CVAR, JOF_CVAR, PM_CVAR, SITH_CVAR, SJK_CVAR, Shown, TEAM_CVAR,
-};
+use super::tabs::{ADMIN_CVAR, FILTER_CVAR, PM_CVAR, SJK_CVAR, Shown, TEAM_CVAR};
 use super::*;
 
 /// The × after each removable button, by its place in the row's order (`tabs::ROW`).
@@ -22,7 +20,7 @@ pub(super) const ITEM_MAX: usize = 8;
 /// Every menu row's token.
 pub(super) const ITEMS: std::ops::Range<u16> = ITEM..ITEM + ITEM_MAX as u16;
 /// Every × token.
-pub(super) const CLOSES: std::ops::Range<u16> = CLOSE..CLOSE + 7;
+pub(super) const CLOSES: std::ops::Range<u16> = CLOSE..CLOSE + super::tabs::ROW.len() as u16;
 
 /// Which of the row's menus is open.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -50,8 +48,6 @@ fn cvar(channel: Channel) -> Option<&'static str> {
         Channel::Team => TEAM_CVAR,
         Channel::Sjk => SJK_CVAR,
         Channel::Admin => ADMIN_CVAR,
-        Channel::Jof => JOF_CVAR,
-        Channel::Sith => SITH_CVAR,
         Channel::Whisper => PM_CVAR,
         Channel::Global => return None,
     })
@@ -179,8 +175,6 @@ impl ChatOverlay {
             Channel::Team => tabs.team = shown,
             Channel::Sjk => tabs.sjk = shown,
             Channel::Admin => tabs.admin = shown,
-            Channel::Jof => tabs.jof = shown,
-            Channel::Sith => tabs.sith = shown,
             Channel::Whisper => tabs.pm = shown.shown(),
             Channel::Global => {}
         }

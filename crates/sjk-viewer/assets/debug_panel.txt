@@ -24,6 +24,24 @@
 
 # ---- Console & chat ----
 
+[sjk-chat-not-in-all]
+area: Console & chat
+title: SJK chat stays in SJK chat: never said in All chat, JoF servers included (04/12/2026)
+change: No copy in the server's All chat, no JoF notice card, red note or Send only in SJK.
+change: Copies from JoF EJK or older SJK clients still show once, labelled ALL/SJK.
+test: On a JoF server, say something on SJK: a non-SJK client sees nothing in All chat.
+test: Pick SJK in the composer there: no red note. The SJK chat page shows Send alone.
+test: A JoF EJK player's SJK chat line shows once for you, ALL/SJK, not also as an All line.
+
+[clan-chats-removed]
+area: Console & chat
+title: JoF and S clan chats removed: SJK chat is the only hub chat (Sol, 04/12/2026)
+change: No JoF or S button, no messagemode7/8, no clan chat settings; old saved ones dropped.
+change: The client never asks the hub for a clan chat nor sends a message to one.
+test: Open the chat as a JoF-verified key: no JoF or S button, Tab never stops on one.
+test: cg_chatTabTeam 2 (Not in Tab) still works: Team clicks, Tab goes All > SJK.
+test: Settings > Chat: no JoF/S chat button nor clan chat rows; SJK chat sends and reads.
+
 [chat-translate-to]
 area: Console & chat
 title: Chat translation into any language: Translate into (Slash, PR #475)
@@ -741,7 +759,7 @@ note: Needs the Sith cloud redeployed with the new checks; 2026.1124.1 refuses v
 [chat-translate]
 area: Console & chat
 title: Chat translation on request (click a line, /tr, tr, Translate)
-change: With the chat open, a click on a line's text (game, SJK, clan chat) translates it.
+change: With the chat open, a click on a line's text (game or SJK chat) translates it.
 change: /tr in the chat field or tr in the console puts the newest foreign line into English.
 change: /tr <text> translates the text; the SJK chat page has Translate on a chosen message.
 test: Open the chat, click the text of another's French line: the English shows under it.
@@ -1038,34 +1056,13 @@ note: Nothing the server would not take from a quick tap; no restriction applies
 [chat-tab-tools]
 area: Console & chat
 title: Chat row: x on a button, + to put chats back, cog for quick settings
-change: Point at Team/SJK/JoF/S/Admin/PM while typing: an x after it takes it off the row.
+change: Point at Team/SJK/Admin/PM while typing: an x after it takes it off the row.
 change: + after the row lists the chats taken off (PM by default); a click puts one back.
 change: Cog: only this chat / every chat, Tab skips this chat, open on the last chat.
 test: Open chat, point at Team, click its x: Team leaves the row and Settings > Chat says Off.
 test: Click +, pick Team: it comes back. With nothing hidden, the + is gone.
 test: Cog > Show every chat: other channels' lines stay in view while on Team.
 test: Esc closes an open menu first, then the composer. Restart: the choices stayed.
-
-[clan-chat-own]
-area: Console & chat
-title: Clan chats: JoF players see JoF only, S players S only
-change: Hub rule: each clan reads and writes its own chat; staff and Sol keep both.
-change: Gold ticks and everyone else: SJK chat only, no JoF or S button.
-test: Needs the hub's clan-chat-own branch deployed first.
-test: As a JoF-verified key: JoF button, no S button even with cl_sjkChatS 1.
-test: As an S-verified key: S button, no JoF. As staff: both.
-
-[clan-chats]
-area: Console & chat
-title: Clan chats JoF and S beside SJK chat, and buttons out of Tab
-change: Verified JoF/S players and staff read the clan chats; Settings > Chat joins or leaves.
-change: Composer: JoF and S buttons, messagemode7/8; lines labelled JoF or S in their colour.
-change: Team/SJK/JoF/S/Admin buttons take Not in Tab (2): clickable, skipped by Tab.
-test: Needs the hub's clan-chats branch deployed first (old hubs list no clan chat).
-test: As a JoF-verified key: JoF button shows, a message there reaches another JoF player.
-test: An unverified key sees no JoF/S button and never gets their lines.
-test: cg_chatTabTeam 2: Team still clicks, Tab goes All > SJK > JoF.
-note: Not on the Esc docks or the SJK chat page: in-game chat only.
 
 [join-stutter-1103]
 area: Rendering & effects
@@ -1856,13 +1853,6 @@ change: Block for this map and Block for all are buttons of their own for the pr
 test: Chat open, hover a name, click Block for this map: they read BLOCKED.
 test: With a staff key, Block for all: blocked for everyone on the server.
 
-[slash-mod-notice-settle]
-area: Menus & settings
-title: The mod notice ignores a jump as it opens (Slash, PR #257)
-change: No key or click for 0.6 s after it opens; Space no longer closes it.
-test: jof.sjkChatNotice 1, join a JoF server, jump as the card opens: it stays.
-test: Enter or Escape after a moment: it closes, jof.sjkChatNotice reads 0.
-
 [slash-whisper-blocks]
 area: Console & chat
 title: Blocked players' encrypted whispers stay out (Slash, PR #258)
@@ -2574,21 +2564,6 @@ test: Rename to {JoF}Test: the green J o F logo, not the teal one.
 test: Rename to (JAWA)Test: the hood. Then JAWA|Test and Test(JAWA): no emblem.
 test: Rename to {{s}}Test and Test{{S}}: no emblem. Check scoreboard and inspect (X) too.
 note: Both logos are small sources (80x93, 178x93): check they are not too soft at 4K.
-
-[jof-sjk-chat]
-area: Console & chat
-title: SJK chat said in All chat on JoF servers (JoF tools), ALL/SJK and SJK labels
-change: On a JoF server in a match, an SJK chat line the hub took is also said in All chat.
-change: One-time card on the first JoF match (jof.sjkChatNotice); red note on the SJK channel.
-change: Copies show once, labelled ALL/SJK; SJK-only lines read SJK. JoF EJK icon via a table.
-test: Join a JoF server with SJK chat on: the card shows once over the game menu; Got it.
-test: Rejoin: no card. Open chat, pick SJK: the red note shows above the field.
-test: Say something on SJK: a non-SJK client sees "SJK text"; you see it once, ALL/SJK.
-test: Same on a non-JoF server or in the menus: nothing in All chat, line labelled SJK.
-test: On JoF, send a GIF (or sjkgif 1): it stays in SJK chat, labelled SJK.
-test: SJK chat page on JoF: Send only in SJK (hover card explains); line stays SJK only.
-test: As staff, Shift+Enter in the composer or page: SJK only, nothing in All chat.
-note: Milamber's PR #194, moved into JoF tools at JoF's request.
 
 [e2e-whispers]
 area: Console & chat

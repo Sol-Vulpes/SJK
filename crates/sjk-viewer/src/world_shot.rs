@@ -425,10 +425,6 @@ mod official_shots;
 #[path = "world_shot_chat_gifs.rs"]
 mod chat_gifs_shots;
 
-#[cfg(feature = "mod-jof")]
-#[path = "world_shot_jof_sjk_chat.rs"]
-mod jof_sjk_chat_shots;
-
 #[path = "world_shot_find_blades.rs"]
 mod find_blades_shots;
 
@@ -3939,7 +3935,6 @@ like this one.",
                     text: (*text).to_owned(),
                     holocron: None,
                     official: None,
-                    channel: Default::default(),
                 },
             )
             .collect();
@@ -3994,8 +3989,6 @@ like this one.",
         };
         let mut listed = sjk_identity::ChatState {
             translations: Default::default(),
-            clan: Default::default(),
-            channels: Vec::new(),
             reaction: None,
             own_key: None,
             messages,

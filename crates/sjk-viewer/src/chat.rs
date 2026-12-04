@@ -62,35 +62,6 @@ enum Channel {
     Sjk,
     /// The server's admins, `amsay` (`chat/tabs.rs`): jaPRO's `<Admin>(name)` lines.
     Admin,
-    /// JoF's clan chat, through the SJK hub (`chat/sjk.rs`, `sjk_identity::channels`).
-    Jof,
-    /// The Sith clan's chat (`{{S}}`), through the SJK hub, shown as S.
-    Sith,
-}
-
-impl Channel {
-    /// The hub's clan chat this channel is, if it is one.
-    pub(crate) fn clan(self) -> Option<sjk_identity::HubChannel> {
-        match self {
-            Self::Jof => Some(sjk_identity::HubChannel::Jof),
-            Self::Sith => Some(sjk_identity::HubChannel::Sith),
-            _ => None,
-        }
-    }
-
-    /// The feed's channel for a hub message said in `channel`.
-    pub(super) fn of_hub(channel: sjk_identity::HubChannel) -> Self {
-        match channel {
-            sjk_identity::HubChannel::Jof => Self::Jof,
-            sjk_identity::HubChannel::Sith => Self::Sith,
-            _ => Self::Sjk,
-        }
-    }
-
-    /// Whether lines of this channel come from the SJK hub (SJK chat or a clan chat).
-    fn is_hub(self) -> bool {
-        matches!(self, Self::Sjk | Self::Jof | Self::Sith)
-    }
 }
 
 struct ChatLine {
@@ -243,11 +214,9 @@ pub(crate) struct ChatOverlay {
     sjk_mark: Option<(u64, u64, u64)>,
     /// When the SJK chat's sound last played (`chat/sjk.rs`, [`sjk::SOUND_GAP`]).
     sjk_sound_at: Option<Instant>,
-    /// SJK chat said on the game server too (`chat/server_copy.rs`).
+    /// The game server's copies of SJK chat messages from older clients
+    /// (`chat/server_copy.rs`).
     server_copies: server_copy::ServerCopies,
-    /// While a mod says SJK chat in this server's All chat (`sjk_chat_frame.rs`), the
-    /// red note above the field when the SJK channel is picked.
-    said_in_all: Option<server_copy::SaidInAll>,
     /// Whether SJK messages join the in-game general chat feed (`cl_sjkChatFeed`).
     sjk_feed_visible: bool,
     /// Whether the lines with a GIF read "GIF" and show it (`cl_sjkChatGifs`), or keep
@@ -264,9 +233,6 @@ pub(crate) struct ChatOverlay {
     last_channel: (Channel, Option<ChatTarget>),
     /// The server being played takes `amsay` (`chat/tabs.rs`).
     admin_server: bool,
-    /// The clan chats the player joined (`chat/tabs.rs`), JoF's then S's: their buttons
-    /// show only then.
-    clans: [bool; 2],
     /// Where the pointer last was over the chat, for hovers checked against this frame's
     /// layout ([`card`]): the canvas's hovered widget is the one under the pointer when it
     /// last moved, and a feed that changed under a still pointer (a tab chosen) would
@@ -425,7 +391,6 @@ impl ChatOverlay {
             sjk_mark: None,
             sjk_sound_at: None,
             server_copies: server_copy::ServerCopies::default(),
-            said_in_all: None,
             sjk_feed_visible: true,
             gifs_shown: true,
             gif_sources_revision: 0,
@@ -433,7 +398,6 @@ impl ChatOverlay {
             last_whisperer: None,
             last_channel: (Channel::Global, None),
             admin_server: false,
-            clans: [false; 2],
             pointer_at: None,
             links: links::Spots::default(),
             link_copied_ms: None,
@@ -1050,8 +1014,6 @@ pub(crate) enum ChatInputResult {
     Submit(String),
     /// A message for the SJK chat, to send through the hub.
     Sjk(String),
-    /// A message for a clan chat, to send through the hub.
-    Clan(String, sjk_identity::HubChannel),
     /// `/tr`: translate the text, or the newest foreign line when `None`
     /// (`chat/translate.rs`); nothing goes to the server.
     Translate(Option<String>),

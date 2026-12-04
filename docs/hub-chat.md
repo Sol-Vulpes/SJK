@@ -31,7 +31,6 @@ The hub's side is described in Sol-Vulpes/SJK-hub (`PROTOCOL.md`, "Chat", "Emote
 | Piece | Where |
 | --- | --- |
 | Text rules (word for word with the hub's `src/chat.rs`) | [chat.rs](../crates/sjk-identity/src/chat.rs) |
-| Clan chats: channels, who joins ([Clan chats](#clan-chats)) | [channels.rs](../crates/sjk-identity/src/channels.rs), [chat/tabs.rs](../crates/sjk-viewer/src/chat/tabs.rs) |
 | Wire types (`ChatMessage`, `Emote`, `LookEvent`, `Feed`) | [wire.rs](../crates/sjk-identity/src/wire.rs) |
 | Requests (`chat`, `emote`, `feed`) | [hub.rs](../crates/sjk-identity/src/hub.rs) |
 | The feed thread and `ChatState` | [feed.rs](../crates/sjk-identity/src/feed.rs), [service.rs](../crates/sjk-identity/src/service.rs) |
@@ -43,7 +42,7 @@ The hub's side is described in Sol-Vulpes/SJK-hub (`PROTOCOL.md`, "Chat", "Emote
 | Blocking for this map, and staff blocks for everyone | [map_blocks.rs](../crates/sjk-viewer/src/map_blocks.rs), `StaffRequest::MapBlock` in [staff.rs](../crates/sjk-identity/src/staff.rs), `MapBlock` in [wire.rs](../crates/sjk-identity/src/wire.rs) |
 | Sender card (pointer on a name) | [sender_card.rs](../crates/sjk-viewer/src/sender_card.rs), [chat/card.rs](../crates/sjk-viewer/src/chat/card.rs) |
 | In-game SJK channel | [chat/sjk.rs](../crates/sjk-viewer/src/chat/sjk.rs), [chat/view/sjk_line.rs](../crates/sjk-viewer/src/chat/view/sjk_line.rs), [sjk_chat_frame.rs](../crates/sjk-viewer/src/sjk_chat_frame.rs) |
-| Said on the game server too (JoF servers) | [chat/server_copy.rs](../crates/sjk-viewer/src/chat/server_copy.rs); the copy's tag and end in [sjk-client chat.rs](../crates/sjk-client/src/chat.rs) (`SJK_COPY_TAG`, `sjk_copy_*`); its `say` commands and the notice's words in [sjk-mod-jof sjk_chat.rs](../crates/sjk-mod-jof/src/sjk_chat.rs); sent by `sjk_chat_frame.rs`, the card in [mod_notice_card.rs](../crates/sjk-viewer/src/mod_notice_card.rs) |
+| Copies from older clients (shown once) | [chat/server_copy.rs](../crates/sjk-viewer/src/chat/server_copy.rs); the copy's tag and end in [sjk-client chat.rs](../crates/sjk-client/src/chat.rs) (`SJK_COPY_TAG`, `sjk_copy_id`) |
 | Other clients' icons | [chat/client_icons.rs](../crates/sjk-viewer/src/chat/client_icons.rs) (`KNOWN`, `cl_sjkChatClientIcons`) |
 | How a line looks everywhere (gold, tick, flow) | [sjk_chat_look.rs](../crates/sjk-viewer/src/sjk_chat_look.rs) |
 | The dock (main page, in-game menu) | [chat_dock.rs](../crates/sjk-viewer/src/menu/sjk/chat_dock.rs), placed by [home.rs](../crates/sjk-viewer/src/menu/sjk/home.rs) and [ingame_menu/sjk_view.rs](../crates/sjk-viewer/src/ingame_menu/sjk_view.rs) |
@@ -112,11 +111,9 @@ Old clients ignore all of it, so it stays `/v1/`.
   `POST /v1/chat` then refuses the banned player `chat_banned` (403) with `until`. Staff
   lift bans with `/v1/staff/chat-unban` `{"key_id"}` (answer `{"lifted":<n>}`).
 
-- Clan chats (03/11/2026, [below](#clan-chats)): `POST /v1/chat` takes an optional
-  `"channel":"jof"|"sith"` (400 `bad_channel`, 403 `not_in_channel`); the feed takes
-  `channels=jof,sith` and its messages carry `channel` (left out for SJK chat); every
-  answer to a player who may read one lists `channels`
-  (`[{"id":"jof","home":true},..]`). The hub's side is `PROTOCOL.md`, "Clan chats".
+- Clan chats ([below](#clan-chats)) are gone since 04/12/2026: `POST /v1/chat` refuses
+  a non-empty `channel` (400 `bad_channel`), the feed ignores `channels=` and sends no
+  `channels` list nor a message's `channel`. The client sends neither.
 - Announcements and reward rounds (25/10/2026, [below](#announcements-and-reward-rounds)):
   `GET /v1/announcements`, `GET /v1/rewards`, `POST /v1/rewards/claim` `{"id":n}` and the
   creator's `POST /v1/creator/announce`; the feed's `announcements`
@@ -158,13 +155,12 @@ Old clients ignore all of it, so it stays `/v1/`.
 - The chat overlay has a fourth channel, SJK. `messagemode5` (I by default in a new
   profile or a whole imported config, when I is free and nothing is bound to
   `messagemode5`; an existing profile binds it in Settings > Key bindings > Other)
-  opens the composer on it; Tab cycles All, Team and SJK, and the clan chats joined
-  ([Clan chats](#clan-chats)), then the last whisperer
+  opens the composer on it; Tab cycles All, Team and SJK, then the last whisperer
   ([client.md](client.md#chat-player-actions)); each button may stay out of Tab. The ordinary chat key (`messagemode`,
   Y by default) opens on global chat, or on SJK when the last message went there
-  with `cg_chatRememberChannel` 1 (off by default). Enter on SJK hands the text to the hub;
-  during a match the game server's chat gets it too ([Said on the game server
-  too](#said-on-the-game-server-too)).
+  with `cg_chatRememberChannel` 1 (off by default). Enter on SJK hands the text to the hub,
+  and only to it: the game server never gets it ([Copies from older
+  clients](#copies-from-older-clients)).
 - Hub messages join the chat feed as one flowing line ([How a line
   looks](#how-a-line-looks)): SJK's emblem, small, the name, the verified tick for a
   verified sender, then the message in the SJK chat's gold. Texts go through
@@ -204,40 +200,24 @@ Old clients ignore all of it, so it stays `/v1/`.
   the hub no longer lists the player as online: the player appears offline while
   testing. The Settings row still shows the saved `cl_sjkChat`.
 
-## Said on the game server too
+## Copies from older clients
 
-On JoF servers only, what the player says on the SJK chat during a match also goes to
-that server's All chat, so its players on other clients read it. JoF asked for it so
-that SJK chat does not split their players away from All chat (Sol's decision,
-22/10/2026, after Milamber's #194). It lives in JoF tools ([mods.md](mods.md#sjk-chat-on-jof-servers)):
-on every other server, in local games and in the menus, SJK chat goes nowhere else, and
-the base client has no server-specific rule for it. JoF EternalJK says its SJK chat
-lines on the server the same way, and the two keep a message from showing twice to SJK
-chat players there ([chat/server_copy.rs](../crates/sjk-viewer/src/chat/server_copy.rs)).
-The hub takes no part in it.
+SJK chat is only shown in SJK chat: since 04/12/2026 SJK never says an SJK chat message
+on the game server, on any server (Sol's decision). From 22/10/2026 to 04/12/2026, on
+JoF servers, JoF tools also said what the player said on the SJK chat during a match in
+the server's All chat, at JoF's request (after Milamber's #194), with a one-time notice
+card (`jof.sjkChatNotice`), a red note on the composer's SJK channel, the SJK chat
+page's Send only in SJK and staff's Shift+Enter; all of that is gone, and a saved
+`jof.sjkChatNotice` is dropped on load.
 
-- **Saying it.** Every field that sends SJK chat (the composer, the docks, the page,
-  `sjksay`) goes through `player_identity::chat`, which notes the text. While JoF tools
-  are loaded (a JoF server, `mod_jof` on) and the player is in a match there, the copy
-  goes once the hub took the message and the player's own message came back in the feed
-  with the hub's id: as `say`, starting with `^3SJK^2 ` (`sjk_client::SJK_COPY_TAG`) so
-  the server's players on any client read it as an SJK line (`Name: SJK text`, SJK in
-  gold), and ended with that id in colour codes no client draws
-  (`sjk_client::sjk_copy_marker`: `^9`, then `^` and the number of digits, then `^` and
-  each digit, so id 12 ends the line with `^9^2^1^2`). A server keeps 149 bytes of a
-  line, so a longer message goes as several, cut between words, each with the tag and
-  the end; the reliable channel sends them a second apart
-  (`sjk_mod_jof::sjk_chat::copy_commands`). Only messages the hub took go: one it
-  refused, or did not answer in 10 seconds, never reached SJK chat and is not said on
-  the server either. A copy for a match that ended goes nowhere. A message with a GIF,
-  one sent with the page's Send only in SJK, and a staff key's sent with Shift held
-  stay in SJK chat ([mods.md](mods.md#sjk-chat-on-jof-servers)).
-- **Telling the player.** The first time the player is in a match on a JoF server with
-  SJK chat on, a card over the game menu says that SJK chat is said in All chat there
-  and that JoF asked for it ([mod_notice_card.rs](../crates/sjk-viewer/src/mod_notice_card.rs),
-  `jof.sjkChatNotice`, turned off by Got it; on again, it shows on the next JoF
-  server). While the in-game composer is on the SJK channel there, a small red note on
-  the channels' row says "Also said in All chat: everyone on this server reads it".
+JoF EternalJK, and SJK clients from before 04/12/2026, still say their SJK chat lines in
+a JoF server's All chat: `say`, starting with `^3SJK^2 ` (`sjk_client::SJK_COPY_TAG`),
+ended with the hub's id for the message in colour codes no client draws (`^9`, then `^`
+and the number of digits, then `^` and each digit: id 12 ends the line with
+`^9^2^1^2`, read by `sjk_client::sjk_copy_id`). So that such a copy does not show twice
+to SJK chat players, the client keeps the receiving side
+([chat/server_copy.rs](../crates/sjk-viewer/src/chat/server_copy.rs)):
+
 - **Showing it once.** While `cl_sjkChat` is on, on any server, a global chat line from
   the server that ends so waits up to 2.5 seconds (`server_copy::HOLD`) for the SJK
   chat message of that id: when it comes, it shows as an SJK chat line (with its
@@ -250,7 +230,7 @@ The hub takes no part in it.
   shows as it came: a line may show twice, never vanish. A line without the end is never
   held. The server's copy plays no chat beep (`sjk-client` `local_sounds.rs`): the SJK
   chat's own sound announces the message.
-- Players on other clients see the copy as the player's normal chat line; the end's
+- Players on other clients see the copy as the sender's normal chat line; the end's
   colour codes draw nothing.
 
 ## A sound for a new message
@@ -768,8 +748,8 @@ falls back as above without it.
 
 With `cg_chatStyle classic` ([client.md](client.md#chat-style), 23/11/2026) the game's chat
 box draws an SJK chat line as JoF EJK draws one instead (its `CG_SJKChatBoxPaint`): the
-client's icon, the name with a green `+` for a verified sender, `SJK` (`ALL/SJK`, a clan
-chat's label) in `#E8B84A`, the text in `#F5C756`, and the field reaches it with Tab or its
+client's icon, the name with a green `+` for a verified sender, `SJK` (or `ALL/SJK`)
+in `#E8B84A`, the text in `#F5C756`, and the field reaches it with Tab or its
 key, `All Team SJK:` with SJK lit. The dock and the page keep the look below.
 
 Every SJK chat line looks the same wherever it shows, in the game's chat, on the dock
@@ -812,8 +792,8 @@ request, 08/10/2026):
   [Game chat lines look the same](#game-chat-lines-look-the-same).
 - In the game's chat an SJK chat line is labelled after the name, where All chat lines
   have none and Team chat reads TEAM: SJK for a message only in SJK chat, ALL/SJK for
-  one also said in the server's All chat ([Said on the game server too](#said-on-the-game-server-too);
-  Sol's request, 22/10/2026). A holocron drop has no label.
+  one an older client also said in the server's All chat ([Copies from older
+  clients](#copies-from-older-clients); Sol's request, 22/10/2026). A holocron drop has no label.
 - A verified sender has their tick (the nameplates' seal, gold or their
   group's, staff's or a creator's: [Ticks](identity.md#ticks),
   `ui_renderer::mark_texture`) and no word: no "SJK VERIFIED" or "Verified" tag. Staff
@@ -892,55 +872,11 @@ do not know. A muted player's drops are not shown.
 
 ## Clan chats
 
-Since 03/11/2026 (Sol's decision, from Lex's idea): two chats beside SJK chat, JoF's
-and the Sith clan's (`{{S}}`, shown as S), carried by the hub as SJK chat is, so they
-last across maps and servers (and, like it, are lost when the hub restarts). The hub
-decides who may use them (Sol-Vulpes/SJK-hub `PROTOCOL.md`, "Clan chats"), from the
-group staff gave the player's verified tick ([Ticks](identity.md#ticks)), never from a
-name or a clan tag:
-
-| Who | May read and write | Joined by default |
-| --- | --- | --- |
-| a verified JoF player (tick group `jof`) | JoF only | JoF |
-| a verified S player (tick group `sith`) | S only | S |
-| staff (and Sol) | JoF and S | both |
-| everyone else, gold ticks included | neither: SJK chat only, as before | none |
-
-Until 05/11/2026 each clan could also join the other's chat; Sol closed that (hub
-`clan-chat-own`): a JoF player never reads or writes S, an S player never JoF.
-
-- **Joining** ([channels.rs](../crates/sjk-identity/src/channels.rs),
-  [chat/tabs.rs](../crates/sjk-viewer/src/chat/tabs.rs)): every feed answer lists the
-  clan chats the player may read and which are home (`channels`); Settings > Chat
-  (and Network) "JoF clan chat" and "S clan chat" (`cl_sjkChatJof`, `cl_sjkChatS`:
-  -1 Auto, the default, joins a home channel; 1 Joined; 0 Left) choose. The feed asks
-  the hub for the joined ones (`channels=jof,sith`); joining or leaving reads the
-  feed again from its backlog, under a new reading, so the joined chat's history is
-  marked and not replayed. A player the hub lists none for sees no row and no button
-  whatever the settings say. A client from before clan chats asks for none, so it
-  never shows a clan line as SJK chat.
-- **In the game**: a joined chat has its button in the composer's row after SJK
-  (All, Team, SJK, JoF, S, Admin, PM; `cg_chatTabJof`, `cg_chatTabS`), its keys
-  `messagemode7` and `messagemode8` (Controls > JoF clan chat, S clan chat, no key by
-  default), and Tab stops on it. Enter sends it to the hub with its channel, never to
-  the game server (no copy in a JoF server's All chat). Its lines flow as SJK chat's,
-  emblem, name, tick, emoji, labelled `JoF` or `S` where SJK lines say `SJK`, the
-  message in the chat's own colour: JoF's light cyan `#8FDDF5`, S's rose red `#FA8C9E`
-  (`chat::view::clan_colour`; a test keeps both far from the game's colour codes, the
-  SJK gold and the encrypted pink). They play the SJK chat's sound and go to the
-  console with a `^5JoF` or `^1S` tag (`cl_sjkChatConsole`). `cl_sjkChatFeed 0` hides
-  SJK chat's lines from the game's feed but not the clan chats', which show nowhere
-  else; `cl_sjkChat 0` turns all three off.
-- **Not on the docks or the SJK chat page**: those stay SJK chat, as they were; a clan
-  chat reads only in the game's chat, so its messages cannot be reacted to from this
-  client yet (the hub takes reactions on them from the players who may read them).
-- **The rules that hold**: blocking a player hides their clan lines and sounds as their
-  SJK chat ones (the same list); the hub's mute, the text rules, the quota (shared
-  with SJK chat) and duplicates (per channel) hold. Chat bans hold too, but only ever
-  hold players who are neither verified nor staff, so none of a clan chat's; the limits
-  for unverified players and Ban 24 h have nobody to apply to there. Encrypted whispers
-  and their verified-only start are whispers, not a channel, and stay as they are.
-  Staff delete a clan line as any (the panel marks it JoF or S).
+JoF's and the Sith clan's (S) chats ran beside SJK chat through the hub from 03/11/2026
+to 04/12/2026, for their verified players and staff. Sol discontinued them on 04/12/2026:
+the hub refuses clan messages and the client has no clan chat left (no buttons,
+`messagemode7`/`messagemode8`, nor `cg_chatTabJof`, `cg_chatTabS`, `cl_sjkChatJof`,
+`cl_sjkChatS`, which a saved profile drops on load). SJK chat is the only hub chat.
 
 ## Chat bans
 
@@ -1797,7 +1733,8 @@ Not verified: no client was started, so nothing was seen in a game or over the m
 nothing went through Cloudflare's tunnel or the deployed hub (which does not have the
 routes yet); Windows; how the feed behaves with many players at once.
 
-- JoF EJK's icon and lines said on the game server too (21/10/2026, Windows 11): unit
+- JoF EJK's icon and lines said on the game server too (21/10/2026, Windows 11; the
+  sending was removed on 04/12/2026): unit
   tests for the copy's end and how it reads back, its `say` pieces with the tag, the
   beep check, holding and dropping, the player's own copy with its id, refused and
   unanswered lines, a copy for a match that ended, and a JoF EJK message's icon. End

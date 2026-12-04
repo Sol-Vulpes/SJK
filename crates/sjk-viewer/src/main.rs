@@ -211,7 +211,6 @@ mod menu_world;
 mod mimic;
 mod missile_trails;
 mod missing_saber_probe;
-mod mod_notice_card;
 mod model_materials;
 #[cfg(feature = "mod-jof")]
 mod model_sync;
@@ -558,8 +557,6 @@ struct GpuState {
     alpha_card: alpha_notice_card::Card,
     /// The SJK team's request for the player's logs ([`log_request_card`]).
     log_request_card: log_request_card::Card,
-    /// A client mod's notice, shown once on its servers ([`mod_notice_card`]).
-    mod_notice: mod_notice_card::State,
     small_card_notice: small_card_notice::Card,
     /// The playstyle card ([`playstyle_card`]).
     playstyle_card: playstyle_card::Card,
@@ -1680,7 +1677,6 @@ impl GpuState {
             trades: player_trades::State::default(),
             alpha_card: alpha_notice_card::Card::default(),
             log_request_card: log_request_card::Card::default(),
-            mod_notice: mod_notice_card::State::default(),
             small_card_notice: small_card_notice::Card::default(),
             playstyle_card: playstyle_card::Card::default(),
             news: news_panel::Panel::default(),
@@ -2453,21 +2449,6 @@ impl GpuState {
                 || emote_picker_shown
                 || self.medal_popup.pending(),
         );
-        // A mod's notice on its servers.
-        let mod_notice_shown = self.prepare_mod_notice_card(
-            covered
-                || medal_shown
-                || reload_shown
-                || fps_shown
-                || logs_shown
-                || official_shown
-                || news_shown
-                || playstyle_shown
-                || emote_help_shown
-                || emote_picker_shown
-                || whisper_shown
-                || self.medal_popup.pending(),
-        );
         // The trade window, last: it waits under every other card.
         let trade_shown = self.prepare_trade_window(
             covered
@@ -2480,12 +2461,10 @@ impl GpuState {
                 || emote_help_shown
                 || emote_picker_shown
                 || whisper_shown
-                || mod_notice_shown
                 || self.medal_popup.pending(),
         );
         let medal_popup = alpha_shown
             || official_shown
-            || mod_notice_shown
             || medal_shown
             || reload_shown
             || fps_shown
@@ -2808,8 +2787,6 @@ impl GpuState {
             self.append_emote_picker(viewport);
         } else if whisper_shown {
             self.append_e2e_whisper_card(viewport);
-        } else if mod_notice_shown {
-            self.append_mod_notice_card(viewport);
         } else if trade_shown {
             self.append_trade_window(viewport);
             if chat_over_trade {
@@ -2898,7 +2875,6 @@ impl GpuState {
             emote_help_shown.then(|| self.emote_help.card.draw_list()),
             emote_picker_shown.then(|| self.emote_picker.card.draw_list()),
             whisper_shown.then(|| self.e2e_whispers.card.draw_list()),
-            mod_notice_shown.then(|| self.mod_notice.card.draw_list()),
             trade_shown.then(|| self.trades.window.draw_list()),
             chat_drawn_over_trade.then(|| self.chat.draw_list()),
             trade_toast.then(|| self.trades.toast.draw_list()),
