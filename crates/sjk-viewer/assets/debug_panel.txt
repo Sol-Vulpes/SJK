@@ -4760,6 +4760,15 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[blade-warmup]
+area: Rendering & effects
+title: Blade shaders warm up in the menus; no compile storm in the Collection (04/12/2026)
+change: Main menu, off any server: one builder compiles unbuilt blade shaders into the cache.
+change: The Collection's background pictures never ask for compiles. Cache saved every 2 min.
+test: Sit on the main menu: session.log shows "wanted warm-up" builds, one at a time.
+test: Join a server: those lines stop. Open the Collection: no burst of "wanted ahead".
+note: Off past 192 MiB of pipeline cache (yours was 178 MiB). Foshin's hub #354.
+
 [lamp-cache-temple-night]
 area: Rendering & effects
 title: Faster lamp light on lamp-heavy maps (JoF Temple Night), culled sky portal views

@@ -617,7 +617,9 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   N means the driver dropped it), or `created empty (... is new)`. Deleting the file is always
   safe.
 - **Saving.** A thread (`sjk-pipeline-cache`) saves `get_data()` 10 s after the last pipeline
-  made with the cache, and the client saves it again at a clean exit; each save writes a
+  made with the cache, or 120 s after the first one not saved yet when new ones keep coming
+  (04/12/2026: Foshin's slow blade builds came every 3 to 9 s, never settled, and a game that
+  then stopped uncleanly lost them all), and the client saves it again at a clean exit; each save writes a
   temporary file and renames it over the old one, and skips data identical to the last save
   (log: `pipeline cache: saved N bytes to ...`). The file only grows (wgpu cannot trim a cache);
   data over 256 MiB is not saved and the file is removed, so the next start begins a new one
@@ -631,6 +633,17 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   other ~60 call sites (post-processing, UI, sky, weather, shadows, GI, reflections, effects)
   still pass `cache: None`; they are made once at start or on first use and can take
   `crate::pipeline_cache::of(device).as_ref()` the same way.
+- **Blade warm-up** (04/12/2026, `SaberGpu::warm_up`). While the player is in the menus (a menu
+  shown, no session, not connecting), every loaded signature nobody asked for yet is built at a
+  fourth, lowest urgency (`WANTED_WARM`, log `wanted warm-up`) by the last builder alone, one at
+  a time with a 250 ms rest, so the cache holds them before a blade or the Collection wants
+  them. In game, or connecting, those builds wait in the queue (the one under way finishes);
+  anything asked sooner goes first and other builders never take them. Off where there is no
+  disk cache (DX12, GL, Metal: the builds would be lost each run) and once the file passes
+  three quarters of its 256 MiB cap (`pipeline_cache::room_to_warm`, measured at load and each
+  save), since a file over the cap is dropped and the warm-up would begin again every run.
+  Cost: one core for a few seconds a blade, the first time only and after a driver update
+  (hub #354: 3.5 to 9 s a signature on Foshin's RTX 3060, driver 621.47).
 
 On the RTX 5080 of Sol's logs of 08/11/2026 most signature builds took about 20 ms, with the
 driver's own cache warm; Abyssal Eye and Eclipse took 6.8 and 8.2 s in one run and 25 ms in the
