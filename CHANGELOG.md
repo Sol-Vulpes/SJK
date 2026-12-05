@@ -30,6 +30,16 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## 2026.1206.1 (Beta) | 06/12/2026
+
+A fix for the Collection freezing the game on some graphics cards.
+
+> Collection: Opening the Collection no longer freezes the game while it prepares every blade at once.
+> Blades: The menus prepare the remaining blades in the background, one at a time, never during a match.
+> Shader cache: Prepared blades are saved to disk sooner, so the work is done once and kept.
+
+- Collection: the background pictures only use blades already prepared, so the Collection no longer asks for every blade at once and freezes (several seconds each on some cards); in the menus, off any server, the remaining blades are prepared one at a time into the shader cache, which is now also saved two minutes after its first unsaved entry (hub #354) _(Sol; reported by Foshin)_
+
 ## 2026.1204.1 (Beta) | 04/12/2026
 
 The gold starburst returns as SJK's emblem, in 3D, the Esc menu is rebuilt round it, and polls read as questions.
