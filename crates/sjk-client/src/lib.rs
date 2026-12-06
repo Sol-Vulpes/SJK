@@ -182,7 +182,7 @@ pub use chat::{
     CHAT_DRAFT_CHARS, CHAT_INPUT_BYTES, ChatDestination, ChatDraftTooLong, ChatRoster, ChatTarget,
     MAX_CHAT_PIECES, SJK_COPY_TAG, chat_body, chat_command, chat_command_full, chat_command_tokens,
     chat_commands, chat_display_text, chat_input_fits, chat_name_key, chat_plain_text,
-    chat_unescape, sjk_copy_id, sjk_copy_marker,
+    chat_unescape, sjk_copy_id,
 };
 pub use client_commands::{CompatConsoleCommand, console_commands as compat_console_commands};
 pub use compat_profile::{CompatProfile, PLUGIN_DISABLE_DEFAULT, PLUGIN_IDENTITY_KEY};
@@ -332,8 +332,8 @@ pub use view_weapon::{
 };
 pub use visual_effect_events::legacy_visual_effect;
 pub use vote_state::{
-    LegacyCallVote, LegacyCallVoteError, LegacyVoteScope, VoteState, legacy_global_vote,
-    legacy_team_vote, write_legacy_callvote,
+    LegacyCallVote, LegacyCallVoteError, LegacyVoteScope, PollPrint, VoteAsk, VoteState,
+    legacy_global_vote, legacy_team_vote, poll_print_parts, write_legacy_callvote,
 };
 pub use weapon_data::{
     LEGACY_WEAPON_COUNT, LEGACY_WEAPON_DATA, LegacyWeaponData, legacy_weapon_data,
@@ -430,6 +430,8 @@ pub struct ClientSession {
     highest_server_command: i32,
     pending_big_config_string: Option<(usize, Vec<u8>)>,
     events: VecDeque<ServerEvent>,
+    /// The question of the JA+ poll on, from its centre print ([`PollPrint`]).
+    poll_print: Option<PollPrint>,
     transitions: VecDeque<SessionTransition>,
     restart_received_at: Option<Instant>,
     pure_command_builder: PureCommandBuilder,
@@ -683,6 +685,14 @@ impl ClientSession {
             .or_else(|| {
                 (self.latest_snapshot.server_time > server_time).then_some(&self.latest_snapshot)
             })
+    }
+
+    /// The question of the JA+ poll on, read from its centre print; `None` when no
+    /// poll print came for the vote on now ([`VoteAsk::read`]).
+    pub fn poll_print(&self) -> Option<&PollPrint> {
+        self.poll_print
+            .as_ref()
+            .filter(|print| print.current(&self.game_state))
     }
 
     pub fn drain_events(&mut self) -> impl Iterator<Item = ServerEvent> + '_ {
@@ -1320,6 +1330,10 @@ impl ClientSession {
             let mut text = server_text(arguments.get(1..).unwrap_or_default());
             if name == b"cps" {
                 text = cps_key(&text);
+            } else if name == b"cp"
+                && let Some(print) = PollPrint::read(&text, &self.game_state)
+            {
+                self.poll_print = Some(print);
             } else if kind == ServerEventKind::Print
                 && text.contains(userinfo_update::INFO_CHANGE_REFUSED)
             {

@@ -34,6 +34,11 @@ role: Creator and developer of Sun JK
 did: Sun JK itself: its name, emblem, website, releases and self-updates
 did: Servers with more than 32 player slots: up to 64 players shown, every score row
 did: The steel-and-sun emblem, drawn from its geometry, its sun alive in the menus
+did: The gold starburst in 3D, its hidden JK in the sword: menus, icons, chat and site
+did: The emblem in layers and the Esc menu on its dial, with a vote card of its own
+did: Soft scrims fitted to what the menus show; polls shown whole, in their colours
+did: Menus over fixed fades in fixed areas, the Esc tools on a top bar, more icons
+did: Faster lamp light on maps full of lamps (JoF Temple Night), culled sky portal views
 did: Your SJK page: sign-in from the game, joining keys, video bounties
 did: The assets folder: PK3s tidied into subfolders of your own, outside base
 did: Feats: double kills, sprees and HOOKED! with medals and an announcer
@@ -711,6 +716,7 @@ role: Contributor: 1 merged pull request; ideas for SJK
 did: #467 Rig models hold a two-handed hilt with the left hand on it
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
+did: Solfox's and Creyon's hands and seams fixed (03/12/2026)
 link: Sanjisan's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber
 
 [Nib]

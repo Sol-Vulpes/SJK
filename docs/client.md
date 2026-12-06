@@ -258,12 +258,12 @@ the form; What's new, Update and Identity in the same look; and its Servers, the
 server browser with where the servers come from and which show on the left, the
 sortable list in the middle and the chosen server's map, numbers and players on
 the right; and its in-game menu, a compact arc of six entries (Resume, Profile,
-Players, Settings, Servers, Leave) over a dark fade on the match's left,
-a row of small icons under the emblem (Camera control, What's new, Credits, Report a
-bug, SJK chat, and Staff tools for a staff key), and a card of the match (server, map,
-mode and limits, score and place, clock, players) on the right with the vote on (Yes,
-No), the player's side and its buttons (Join red, Join blue, Spectate) and Call a
-vote; and its Profile screen, one row of tabs: Character, Saber, Force, SJK Profile,
+Players, Settings, Servers, Leave) on a dial, floating on the match over fixed fades
+in areas placed once ([sjk-ui.md](sjk-ui.md#fades-and-areas)), a bar of tools along
+the top (Camera control, What's new, Credits, Report a bug, SJK chat, and Staff tools
+for a staff key), and on the right a column of fixed parts: the match (server, map,
+mode and limits, score and place, clock, players, Join or Choose team and Spectate),
+the vote (Yes and No, or Call a vote) and the SJK chat; and its Profile screen, one row of tabs: Character, Saber, Force, SJK Profile,
 Achievements, Medals and Collection (Ctrl+Tab).
 Tab moves the keyboard between the list, the row and the card
 ([sjk-ui.md](sjk-ui.md#in-game-menu)). Every other screen opens
@@ -647,7 +647,7 @@ Join, Profile, Add Bot, Settings (retail's Controls and Setup), Vote, Call Vote
 and Exit, after SJK's own narrower SJK button at its left end. Each opens a pop-up under it or the matching screen. SJK's pop-up holds
 SJK's own screens, for now the [changelog page](#changelog-page)
 ([ingame_menu/sjk.rs](../crates/sjk-viewer/src/ingame_menu/sjk.rs) lists them);
-the SJK UI's in-game menu has them in its row of icons instead
+the SJK UI's in-game menu has them in its bar of tools instead
 ([sjk-ui.md](sjk-ui.md#in-game-menu)), its Join and Vote on the match card.
 About shows the server info. Join picks
 a team, or opens the class page in Siege (the team first, then that team's
@@ -692,14 +692,20 @@ the client's own shapes. Retail assets are never bundled.
 The art moves as retail's shaders move it (`shaders/ui.shader`); the `.menu`
 scripts themselves only swap pages at once and show or hide the glows. Retail's
 main page plays `video/ja01` (`gfx/menus/videologo`) in its ring; SJK shows its
-own emblem there instead and does not read the video: the steel monogram before
-a burning sun (since 16/11/2026; the gold starburst before), centred in the
-centre window's opening and drawn over the frames, 176 of the 640x480 canvas's
-units across (about 400 pixels at 1080 lines, 790 at 2160), with or without the
-retail art. Its sun is additive layers behind the still steel, kept inside that
-square here: the plasma disc turns once in four minutes and breathes, two flame
-layers turn against each other and cross-fade on an uneven beat, the rays
-shimmer and the embers drift out (`menu/art/motion.rs`). The emblem is bundled
+own emblem there instead and does not read the video: the gold starburst with
+the hidden JK in its sword, modelled in 3D (since 02/12/2026; the steel monogram
+before a burning sun from 16/11, the painted starburst before that), centred in
+the centre window's opening and drawn over the frames, 176 of the 640x480
+canvas's units across (about 400 pixels at 1080 lines, 790 at 2160), with or
+without the retail art. It is drawn in layers (since 02/12/2026): the body, then
+the dish's three rings as light turning at their own speeds (the ticks one way,
+the dots the other, the four neon arcs a full turn every 25 s), the sword over
+them, its cyan lights at a steady dim level with a pulse running from the tip to
+the top every 2.6 s, and the amber bloom breathing slowly over all
+(`menu/art/motion.rs`). A page can point the neon (`emblem::draw_pointing`): it
+eases to the nearest quarter turn of the angle given, else it turns freely; the SJK
+UI's main page and Esc menu draw it in their ring with the gold arc and its dotted beam
+as one thing (`emblem::dial`). The emblem is bundled
 ([assets/branding](../assets/branding/README.md), drawn by
 [menu/emblem.rs](../crates/sjk-viewer/src/menu/emblem.rs)) and decoded with its
 mip chain on a worker thread when the first menu shows. The SJK UI's main page
@@ -1689,7 +1695,7 @@ only act under `cg_cameraStyle sjk`; the default `ejk` style keeps its own camer
 Camera control (named Shot controls until 08/10/2026) is a panel for framing
 screenshots and recordings in a match or a demo
 ([ingame_menu/shot.rs](../crates/sjk-viewer/src/ingame_menu/shot.rs)). The game
-menu's camera icon opens it (the SJK UI's row of icons; the classic bar has no
+menu's camera tool opens it (the SJK UI's bar of tools; the classic bar has no
 entry), as do F8 while F8 has no binding, the `cameracontrol` command (bindable
 under Controls > Other) and the quick wheel's Camera control. It drives the
 console's presentation director, the same one as the `demo_camera` and
@@ -3742,9 +3748,9 @@ frame's height both ways (2.25 px at 1080 lines); the classic style does the sam
 | | JoF EJK | Classic style |
 | --- | --- | --- |
 | The field's place | `Con_DrawNotify` (`client/cl_console.cpp:1096-1160`): at x 8, under the notify lines (`v`), one `BIGCHAR_HEIGHT` (16) line | The same: x 8, under the notify lines drawn this frame (`ViewerConsole::notify_bottom`; under the top status bar while it shows), a 16-unit line |
-| The field's prompt | `Con_ChatChannels` (`cl_console.cpp:985-992`): `All Team SJK:`, the channel in use white, cyan or yellow, the others grey; a whisper `Whisper to <name>:` on its own line, the text on the next at x 16 | The same words and colours, for the channels the row offers (`cg_chatTab*`; JoF, S and Admin after SJK where they exist, in SJK's colours for them); `Whisper to <name>:` above the text at x 16, with ` (encrypted)` when the whisper goes encrypted |
+| The field's prompt | `Con_ChatChannels` (`cl_console.cpp:985-992`): `All Team SJK:`, the channel in use white, cyan or yellow, the others grey; a whisper `Whisper to <name>:` on its own line, the text on the next at x 16 | The same words and colours, for the channels the row offers (`cg_chatTab*`; Admin after SJK where it exists, in SJK's colours for it); `Whisper to <name>:` above the text at x 16, with ` (encrypted)` when the whisper goes encrypted |
 | The field's letters | The console character set in 16x16 cells (`SCR_DrawStringExt2`), a black shadow 2 units right and down, cursor character 10 blinking 256 ms on and off (`cl_keys.cpp:565`) | The console's characters (JetBrains Mono with `ui_gameFont`, else Inter) 16 units tall, a black shadow 1 unit right and down (`text::Edge::RetailChars`: half of JoF EJK's, as the vector letters' strokes are half as thick as the bitmap's and 2 units read as doubled text), `_` blinking 256 ms on and off |
-| Tab, Enter, Escape | Tab: All, Team, SJK, All; a whisper back to All; the text kept (`Message_Key`, `cl_keys.cpp:1053-1065`). Enter sends, Escape drops | Tab walks SJK's cycle (All, Team, SJK, then the clan chats and Admin where offered, the last whisperer), the text kept; Enter sends where SJK's field sends (`say`, `say_team`, `tell <slot>`, `amsay`, the hub); Escape drops |
+| Tab, Enter, Escape | Tab: All, Team, SJK, All; a whisper back to All; the text kept (`Message_Key`, `cl_keys.cpp:1053-1065`). Enter sends, Escape drops | Tab walks SJK's cycle (All, Team, SJK, then Admin where offered, the last whisperer), the text kept; Enter sends where SJK's field sends (`say`, `say_team`, `tell <slot>`, `amsay`, the hub); Escape drops |
 | The pointer | `KEYCATCH_MESSAGE` catches keys only: the mouse still turns the view | The pointer stays captured (`ChatOverlay::takes_keys_only`, `sync_cursor_policy`); clicks, the wheel and the mouse's extra buttons do nothing while the field is open |
 | The box's place | `CG_ChatBox_DrawStrings` (`cgame/cg_draw.c:11116-11117`): x `cg_chatBoxX` 30 times `widthRatioCoef`, bottom `cg_chatBoxHeight` 350 | The same from the same cvars: 67.5 px and 787.5 px at 1920x1080 (SJK's style puts x at 30/640 of the width, 90 px) |
 | Text size | `ocr_a` at `0.65 * cg_chatBoxFontSize` (default 1): a 21-unit line box, the baseline 19 x 0.65 under the row's y (`rd-common/tr_font.cpp:1608`) | SJK Chat in the same box, its baseline put where retail's is (2 x 0.65 units lower than SJK's style draws it). `cg_chatBoxFontSize` keeps SJK's default 0.85 outside EJK mode, which sets 1 |
@@ -3753,7 +3759,7 @@ frame's height both ways (2.25 px at 1080 lines); the classic style does the sam
 | Time | A message shows until `cg_chatBox` (10000) ms passed (`cg_draw.c:10476`, `11140`); `cg_chatBoxLines` 5 messages; no fade, no slide; an open field changes nothing | The same. The field does not bring expired messages back, filter the box by channel or scroll it, as SJK's does |
 | Names | The line as the server wrote it, name first (`^7Fox^7: ^2hi`, `(Fox^7): ^5hi`, `[Fox^7]: ^6hi`), white under its codes | The same (`ChatLine::lead`): no emblem, tick, clan emblem, TEAM or WHISPER label, name emoji or sender card. An encrypted whisper reads as a tell, `[Fox]: ` in a tell's magenta (its own is `[To Fox]: `) |
 | Shadow | `ITEM_TEXTSTYLE_OUTLINED` is retail's drop shadow: the text in grey 0.15, `Round(18 * scale * 0.075)` units right and down (`tr_font.cpp:1560-1596`), 1 unit at size 1 | The same (`text::Edge::RetailFont`): 3 px right and 2.25 px down at 1920x1080. `cg_chatBoxOutline` and `cg_darkTextOutline` still replace it when on |
-| SJK chat | `CG_SJKChatBoxPaint` (`cg_draw.c:11008-11035`): the client's icon (17 x 0.65 units, the text 3 x 0.65 after it), the name in its colours with a green `+` for a verified sender, `SJK` or `ALL/SJK` in `#E8B84A`, `: `, the text in `#F5C756`, later rows lined up after the icon | The same; a clan chat's line wears its label and colour, a holocron drop its tier's colour, and neither it nor the SJK team's lines an icon. `cl_sjkChatClientIcons 0` gives every message SJK's emblem, as in SJK's style |
+| SJK chat | `CG_SJKChatBoxPaint` (`cg_draw.c:11008-11035`): the client's icon (17 x 0.65 units, the text 3 x 0.65 after it), the name in its colours with a green `+` for a verified sender, `SJK` or `ALL/SJK` in `#E8B84A`, `: `, the text in `#F5C756`, later rows lined up after the icon | The same; a holocron drop wears its tier's colour, and neither it nor the SJK team's lines an icon. `cl_sjkChatClientIcons 0` gives every message SJK's emblem, as in SJK's style |
 | Emojis, GIFs | `cg_chatBoxEmojis`; `<GIF>` on `beta` | `cg_chatBoxEmojis` and `cl_sjkChatGifs` as in SJK's style (a GIF plays under its SJK line) |
 
 What the classic field keeps of SJK's: the draft's editing (Ctrl+A/C/X/V, Ctrl+Insert,
@@ -3827,7 +3833,7 @@ translated on its own and nothing goes to the game server:
 
 - While the chat field is open (the mouse is free then), a click on a line's text
   translates that line: public, team and private game chat, any server line, and SJK
-  and clan chat lines in the feed. A faint band shows under the pointer on a line that
+  chat lines in the feed. A faint band shows under the pointer on a line that
   can be clicked. A click on the sender's name still opens their card. The player's own
   lines, SJK's notices and translations, a blocked player's lines and a line already
   translated are not offered. The click is the ask, so the language guess does not
@@ -3864,7 +3870,7 @@ cache (Sol's review of PR #410).
 The sender card has no Translate of its own.
 
 In the console ([console_translate.rs](../crates/sjk-viewer/src/console_translate.rs)),
-a click on a chat line another player sent (game chat of every kind, SJK and clan chat)
+a click on a chat line another player sent (game chat of every kind, SJK chat)
 translates it as a click in the feed does; a faint band shows under the pointer resting
 on such a line. The console keeps the plain words of its last 256 chat lines for this;
 the player's own lines, end-to-end encrypted whispers, holocron drops and the SJK team's
@@ -4054,17 +4060,17 @@ the game (All once they leave). That lasts while SJK runs. The team, crosshair,
 last-attacker and SJK keys always open on their own channel.
 
 The composer's row of channels (29/10/2026;
-[chat/tabs.rs](../crates/sjk-viewer/src/chat/tabs.rs)) is All, then Team, SJK, the clan
-chats JoF and S once joined ([hub-chat.md](hub-chat.md#clan-chats), 03/11/2026), Admin
+[chat/tabs.rs](../crates/sjk-viewer/src/chat/tabs.rs)) is All, then Team, SJK, Admin
 and PM, each behind its own setting in Settings > Chat (`cg_chatTabTeam`,
-`cg_chatTabSjk`, `cg_chatTabJof`, `cg_chatTabS`, `cg_chatTabAdmin` 1 by default,
+`cg_chatTabSjk`, `cg_chatTabAdmin` 1 by default,
 `cg_chatTabPm` 0): a channel switched off (0) leaves the row and Tab skips it, but its
 key still opens it; since 03/11/2026 (Sol's request) Not in Tab (2) keeps the button
 while Tab skips it, so a player keeps Team or Admin clickable out of the cycle (Tab
 from a channel it skips goes on to the next one it stops on). With nothing typed, and
 no modifier held, Left and Right walk the same cycle backwards and forwards (since
-09/11/2026, akr's idea); with a draft they move the caret. The clan chats' keys are
-`messagemode7` (JoF) and `messagemode8` (S). Admin sends `amsay`, which only the
+09/11/2026, akr's idea); with a draft they move the caret. The JoF and S clan chats'
+buttons (03/11/2026) went with the clan chats on 04/12/2026
+([hub-chat.md](hub-chat.md#clan-chats)). Admin sends `amsay`, which only the
 server's admins read (JoF EJK `Cmd_Amsay_f`, `SAY_ADMIN`; they see it as `<Admin>`), and
 shows only on JA+ and jaPRO servers; its key is `messagemode6` (Controls > Admin chat, no
 key by default), which says so on other servers. Leaving one moves a composer on Admin to
@@ -4082,7 +4088,7 @@ shows only that channel's messages (whispers both ways, encrypted ones and the s
 private lines included; admin lines are jaPRO's `<Admin>(name)`), All shows everything,
 and closing the composer shows everything again; `cg_chatTabFilter` 0 (Settings > Chat >
 Tabs hide other chat) keeps the feed whole while typing: every chat in view, each line
-labelled with its channel (TEAM, SJK, JoF, S), the button picking only where the
+labelled with its channel (TEAM, SJK), the button picking only where the
 message goes.
 
 The row has its own tools since 06/11/2026 (Sol's request;
@@ -4092,7 +4098,7 @@ not glyphs, set level with the middle of the words' capitals and as tall as them
 (`UiFont::capital_middle`, `capital_height`; 06/11/2026). Pointing at any button but All shows a small × right after its word; a
 click takes it off the row (its setting to 0, as Settings > Chat would), and a
 composer on it moves to All. After the words, a + (only while a usable chat is off the
-row: PM by default, Admin only on servers that have it, a clan chat only once joined)
+row: PM by default, Admin only on servers that have it)
 lists those chats in their colours, and a click puts one back (1); the menu closes
 once none is left. A cog opens quick settings: Show only this chat and Show every chat
 (`cg_chatTabFilter` 1 or 0, the picked one lit), Tab skips the chosen chat (its
@@ -4920,7 +4926,11 @@ While a vote runs (`cg_drawVote`, on by default) the HUD shows it at the top cen
 style ([vote.rs](../crates/sjk-viewer/src/hud/vote.rs), geometry in
 [menu_widgets/vote.rs](../crates/sjk-viewer/src/menu_widgets/vote.rs)): a 560 by 186-pixel
 (1080-line) card, centred on the panel's anchor, with a thin bar of the 30 seconds left
-along its top, VOTE (or TEAM VOTE) and the seconds left, the proposal in large centred text,
+along its top, VOTE (TEAM VOTE, or POLL for a poll) and the seconds left, the proposal in
+large centred text (in words, `sjk_client::VoteAsk`: "Map: mp/ffa3", "Restart the map",
+"Kick: Rain", a poll's question; a long one wraps by its letters onto as many smaller lines
+as it takes, up to eight, the card growing and each line keeping the colour the one before
+ended in),
 a bar of the YES / NO share of the votes cast, the YES count in green at the left and the NO
 count in red at the right, and under each its key: F1 for YES and F2 for NO, then any other keys
 bound to `vote yes` / `vote no`. Until the player has voted, F1 and F2 vote in the card
@@ -4929,16 +4939,30 @@ which stock sets to push and pull ([key_events.rs](../crates/sjk-viewer/src/inpu
 Once they have voted, with F1 / F2, another key, the console or a menu (the client's sent
 commands, [`SentCommands`](../crates/sjk-client/src/sent_commands.rs)), or called the vote
 (the server counts its caller's YES), the card folds to one 64-pixel row (`VoteRow`): the
-time bar along its top, the YES count, the proposal (a JA+ `ampoll` question) over the
-YES / NO bar and the NO count, so it only shows what is asked and how the vote goes, and F1 / F2 are push and pull again. A team vote's card stands under the global one. It is drawn as SJK's
+time bar along its top, the YES count, the proposal (a poll's question, on as many lines
+as it takes) over the YES / NO bar and the NO count, so it only shows what is asked and how the vote goes, and F1 / F2 are push and pull again. A team vote's card stands under the global one. It is drawn as SJK's
 menu cards are (dark plate, holo edge, gold mark and time bar), in the HUD's font even under
 `ui_gameFont`, and stands under the match timer. The HUD edit mode drags it during a vote.
 
 `testvote` shows a made-up vote on the panel for 30 seconds, its counts growing, for
 seeing and moving the panel where no vote can run (alone on a devmap a vote passes at
 once, as bots do not vote); `testvote team` adds a team vote's card, `testvote off` ends it.
-`testpoll <question>` shows the same card asking `Poll: <question>`, as a JA+ `ampoll` does.
+`testpoll <question>` shows the same card asking `<question>` as a POLL, as a JA+ `ampoll` does.
 Only the HUD draws it: nothing is sent to the server, and a real vote keeps its card.
+
+How a poll arrives (02/12/2026): OpenJK mods' `callvote poll` and SJK's own server put
+`poll: <question>` (`Poll: <question>`) in the vote's configstring. JA+'s `ampoll` puts
+only `poll <asker>` there; the question (at most 149 letters, its colour codes kept)
+comes in a centre print the server sends every second of the poll, `^7<asker> made a
+^5POLL:
+ <question>
+TimeLeft : ^2<n> s`, besides a framed print in the console once.
+The session keeps that print's question for the vote it came in
+(`ClientSession::poll_print`, `sjk_client::PollPrint`), and while the vote cards are
+drawn (`cg_drawVote`) the print does not also show in the middle of the screen
+(`server_commands.rs`); before it has come, the card says "A poll by <asker>". Before,
+a JA+ poll's card read `poll <asker>`, and other votes their raw strings
+(`g_gametype Duel`, `map_restart`).
 
 ## Kill feed
 

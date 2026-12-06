@@ -91,8 +91,6 @@ struct Runtime {
     sent_name: Option<String>,
     /// Whether the SJK chat was last told on (`cl_sjkChat`).
     sent_chat: Option<bool>,
-    /// The clan chats last told joined ([`follow_clan_chats`]), JoF's then S's.
-    sent_clans: [bool; 2],
     /// The look the service was last given (`looks.rs`).
     sent_look: Option<sjk_identity::Look>,
     /// Whether the service was last told the player is actively playing
@@ -125,7 +123,6 @@ struct Runtime {
 }
 
 static RUNTIME: Mutex<Runtime> = Mutex::new(Runtime {
-    sent_clans: [false; 2],
     service: None,
     key_error: None,
     sent_settings: None,
@@ -1473,78 +1470,15 @@ pub(crate) fn staff_state() -> Option<sjk_identity::StaffState> {
 }
 
 /// Send an SJK chat message; false when the service has not started. What became of
-/// it arrives in the chat's `outcome`. In a match, the game server's chat gets it too
-/// (`chat/server_copy.rs`).
+/// it arrives in the chat's `outcome`. It only ever goes to the SJK chat, never to the
+/// game server (Sol, 04/12/2026).
 pub(crate) fn chat(text: String) -> bool {
-    send_chat(text, true)
-}
-
-/// [`chat`], but never said in the game server's chat: the SJK chat page's Send only in
-/// SJK, and staff's Shift+Enter. [`chat`] keeps a message with a GIF out of it too (`docs/mods.md`, "SJK chat on JoF servers").
-pub(crate) fn chat_sjk_only(text: String) -> bool {
-    send_chat(text, false)
-}
-
-/// Whether an SJK chat message may be said in the game server's chat too where a mod
-/// says SJK chat there: not one with a GIF, whose link would only spam the server's
-/// other players (Sol, 22/10/2026).
-fn may_go_to_server(text: &str) -> bool {
-    crate::chat_gifs::link::find(text).is_none()
-}
-
-fn send_chat(text: String, server_too: bool) -> bool {
     let runtime = lock();
     let Some(service) = runtime.service.as_ref() else {
         return false;
     };
-    if server_too && may_go_to_server(&text) {
-        let outcome = service.with_chat(|chat| chat.outcome.as_ref().map_or(0, |o| o.serial));
-        crate::chat::server_copy::note_said(&text, outcome);
-    }
     service.chat(text);
     true
-}
-
-/// Send a message to a clan chat (`chat/tabs.rs`); false when the service has not
-/// started. What became of it arrives in the chat's `outcome`. It never goes to the game
-/// server.
-pub(crate) fn chat_clan(text: String, channel: sjk_identity::HubChannel) -> bool {
-    let runtime = lock();
-    let Some(service) = runtime.service.as_ref() else {
-        return false;
-    };
-    service.clan_chat(text, channel);
-    true
-}
-
-/// Which clan chats the player reads, JoF's then S's: the ones the hub lists for them
-/// that `choice` (their join settings, `chat::tabs::join_choice`) keeps, telling the
-/// service when that changes. Called every frame; it allocates only on a change.
-pub(crate) fn follow_clan_chats(
-    choice: impl Fn(sjk_identity::HubChannel) -> Option<bool>,
-) -> [bool; 2] {
-    let mut runtime = lock();
-    let runtime = &mut *runtime;
-    let Some(service) = runtime.service.as_ref() else {
-        return [false; 2];
-    };
-    let joined = service.with_chat(|chat| {
-        sjk_identity::channels::CLANS.map(|clan| {
-            chat.channels
-                .iter()
-                .any(|listed| listed.id == clan && choice(clan).unwrap_or(listed.home))
-        })
-    });
-    if joined != runtime.sent_clans {
-        runtime.sent_clans = joined;
-        let wanted = sjk_identity::channels::CLANS
-            .into_iter()
-            .zip(joined)
-            .filter_map(|(clan, on)| on.then_some(clan))
-            .collect();
-        service.set_clan_chats(wanted);
-    }
-    joined
 }
 
 /// Play an emote for the player's slot; false when the service has not started.
@@ -1965,17 +1899,6 @@ mod tests {
             log_status(Some(&refused), &Status::Online).as_deref(),
             Some("identity: registered with the hub")
         );
-    }
-
-    #[test]
-    fn a_message_with_a_gif_is_never_said_on_the_server() {
-        assert!(may_go_to_server("gg wp"));
-        assert!(!may_go_to_server(
-            "hello https://giphy.com/gifs/hello-wave-ShotGifWide01"
-        ));
-        assert!(!may_go_to_server(
-            "https://i.giphy.com/ShotGifSquare02.gif nice"
-        ));
     }
 
     #[test]

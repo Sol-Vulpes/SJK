@@ -56,9 +56,8 @@ impl ChatOverlay {
         // A whisper's recipient on a line of its own under the row (`recipient.rs`),
         // which moves the field and its notes down.
         let whisper = input.channel == Channel::Whisper;
-        let sjk = input.channel == Channel::Sjk;
-        // The ×, + and cog (`chat/row_tools.rs`); the notes start after them.
-        let row_end = self.build_row_tools(font, g, &row[..count], row_end, y);
+        // The ×, + and cog (`chat/row_tools.rs`).
+        self.build_row_tools(font, g, &row[..count], row_end, y);
         let below = if whisper {
             recipient::ROW * g.scale
         } else {
@@ -66,18 +65,6 @@ impl ChatOverlay {
         };
         if whisper {
             self.build_recipient(font, g, y + 30.0 * g.scale);
-        }
-        // SJK chat said in this server's All chat too: a small red note says so.
-        if sjk && let Some(note) = self.said_in_all.map(|words| words.note) {
-            red_note(
-                &mut self.ui,
-                note,
-                [g.left + row_end * g.scale, y + 1.0 * g.scale],
-                g.width - (row_end + 120.0) * g.scale,
-                font,
-                g,
-                alpha,
-            );
         }
         if self.scroll > 0 {
             let rect = Rect::new(

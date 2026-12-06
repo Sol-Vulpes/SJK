@@ -17,9 +17,13 @@ fn texel_at(pixel: vec2<i32>) -> vec4<f32> {
 }
 // Displayed lamp light of a valid texel; interpolation error is judged where it shows.
 fn shown(texel: vec4<f32>) -> vec3<f32> { return lamp_response(max(texel.rgb, vec3(0.0))); }
-// Bilinear interpolation of a curve errs by an eighth of its second difference: 0.04
-// keeps the error near one 8-bit step. A missing neighbour falls back to the first
-// difference, which also catches a step at a chart's edge.
+// Bilinear interpolation of a curve errs by an eighth of its second difference: 0.16
+// keeps the error near five 8-bit steps of lamp light before the material and exposure.
+// 0.04 (about one step) poisoned the bake's own noise on maps of many small lamps:
+// JoFTempleNight's 34,000 sent a third of its light texels lamp by lamp, 2.0 of a 1080p
+// frame's light pass against 0.4 at 0.16, with no static pixel changed beyond two runs'
+// noise there, on JoFTemple or on mp/ffa5 (02/12/2026). A missing neighbour falls back
+// to the first difference, which also catches a step at a chart's edge.
 fn bend(here: vec4<f32>, before: vec4<f32>, after: vec4<f32>) -> f32 {
     let centre = shown(here);
     var d = vec3(0.0);
@@ -36,7 +40,7 @@ fn steep_texel(pixel: vec2<i32>) -> vec4<f32> {
     if here.a <= 0.0 { return here; }
     let across = bend(here, texel_at(pixel - vec2(1, 0)), texel_at(pixel + vec2(1, 0)));
     let along = bend(here, texel_at(pixel - vec2(0, 1)), texel_at(pixel + vec2(0, 1)));
-    if max(across, along) > 0.04 { return vec4(-1.0, -1.0, -1.0, 0.0); }
+    if max(across, along) > 0.16 { return vec4(-1.0, -1.0, -1.0, 0.0); }
     return here;
 }
 @fragment fn rim(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {

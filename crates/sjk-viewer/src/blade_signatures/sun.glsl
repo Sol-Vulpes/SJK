@@ -15,17 +15,15 @@
 // @star Glint
 // @haze Haze
 // @room 10
-// @solid 1
 // @moments own
 // @palette {"corona.rim_cool":[1.0,0.2,0.02],"corona.rim_hot":[1.0,0.42,0.05],"corona.inner":[1.0,0.72,0.24],"core.white":[1.0,0.97,0.86],"core.fringe_cool":[1.0,0.42,0.05],"core.fringe_hot":[1.0,0.72,0.24],"light.color":[1.5,0.85,0.3],"trail":[1.0,0.6,0.12]}
 // @trail plasma
 // @extras {"card":"sjk_alpha_000","card_name":"SJK Alpha 000 (Sol)","finish":"solar"}
-// @extra {"id":"flare_trail","name":"Flare trail","trail":"flare"}
-// @extra {"id":"swing_embers","name":"Swing embers","sheds":{"kind":"ember","per_unit":0.1,"life":0.9,"size":0.8,"fall":0.0,"rise":36.0,"drift":10.0,"fling":0.16}}
-// @extra {"id":"heat_wake","name":"Heat wake","wake":true}
+// @extra {"id":"flare_trail","name":"Fire trail","trail":"flare","blaze":true}
+// @extra {"id":"swing_embers","name":"Embers","layer":4,"sheds":{"kind":"ember","per_unit":0.12,"idle":8.5,"life":2.6,"size":1.9,"fall":0.0,"rise":45.0,"drift":8.0,"fling":0.2,"moving":0.03}}
+// @extra {"id":"heat_wake","name":"Heat wake","blaze":true}
 // @extra {"id":"solar_flare","name":"Solar flare","layer":1}
 // @extra {"id":"plasma_helix","name":"Plasma helix","layer":2}
-// @extra {"id":"worlds","name":"Orbiting worlds","layer":3}
 //
 // Sol's Sun blade's own layers (Sol, 02/12/2026: "more effect, look cooler"), each an extra drawn
 // only while its wearer has it on (`blade_extras.rs`), never on the Sun blade itself:
@@ -35,9 +33,14 @@
 //   it snaps; the whole blade flares white gold with it.
 // - Plasma helix (layer 2): two twisted ropes of plasma wound round the blade, light racing up
 //   them, white gold where they are hottest and cooling to orange at their edges.
-// - Orbiting worlds (layer 3): three small worlds wheeling round the star on tilted orbits, a red
-//   rock, a blue-green world and a banded gold giant, each lit on the side facing the blade and
-//   dark on the other.
+// - Embers (the Swing embers extra, layer 4; 02/12/2026, Sol: "fire embers" that "fly away like in
+//   Sekiro", never a shield round the blade): the lit blade lets go of embers all along its
+//   length all the time, more on a swing and as its wearer moves. Each is a particle in the world
+//   (`saber_petals.rs`), a small flake of fire tumbling as it goes, flung off with the swing and
+//   then carried up and about on the air along a tangled path of its own, cooling from yellow
+//   white to deep red and going out, some soon and some far off; now and then one leaves the
+//   blade's edge itself, white hot.
+// - Fire trail (the Flare trail extra, `saber_trail.wgsl`'s style 6): a swing leaves fire.
 
 
 const vec3 SU_WHITE = vec3(1.0, 0.96, 0.84);
@@ -193,6 +196,12 @@ vec3 sig_vol(vec3 ro, vec3 rd, float px){
   if (uFx > 0.0 && part(1.0) > 0.5){
     col += su_eruption(ro, rd, px)*uFx;
   }
+  if (uFx > 0.0 && part(4.0) > 0.5){
+    // the Embers are particles of their own (`saber_petals.rs`); here, now and then one
+    // leaves the blade's edge itself, white hot
+    float em = (1.0 + 0.4*sw)*uFx;
+    col += rxBorn(ro, rd, px, 10.0 + 8.0*sw, y0, y1, 0.45 + 0.4*sw, 3.5, 7.0, 0.1, 3.0, SU_WHITE*1.6, SU_ORANGE*1.3)*em;
+  }
   if (uFx > 0.0 && part(2.0) > 0.5){
     float ph = uTime*0.06;
     col += rxRibbon(ro, rd, 0.9, 1.3, 1.4, ph, y0, y1, 0.42, 3.0, mix(SU_WHITE, SU_GOLD, 0.3)*1.6, SU_ORANGE*1.2)*uFx;
@@ -270,56 +279,3 @@ vec3 su_eruption(vec3 ro, vec3 rd, float px){
   return col*life*roomAt(around(0.35 + 0.5*H, side, y0));
 }
 
-// world i of the Orbiting worlds (layer 3): its centre, on its own tilted orbit round the star
-vec3 su_world(float i){
-  float L = uLength;
-  float R = 5.0 + 2.0*i;
-  float a = uTime*(0.07 - 0.015*i) + i*0.37 + uSeed;
-  float tilt = 0.25 + 0.2*i;
-  float yc = L*(0.35 + 0.22*i);
-  vec3 p = around(R, a, 0.0);
-  return vec3(p.x, yc + tilt*p.z, p.z);
-}
-
-// the worlds' faint light where the star lights them
-vec3 sig_orbit(vec3 ro, vec3 rd, float px){
-  vec3 acc = vec3(0.0);
-  if (uFx <= 0.0 || part(3.0) < 0.5) return acc;
-  for (int i = 0; i < 3; i++){
-    vec3 c = su_world(float(i));
-    float t;
-    acc += SU_GOLD*halo(rayPt(ro, rd, c, t), 2.6)*0.2*roomAt(c);
-  }
-  return acc*uFx;
-}
-
-// the Orbiting worlds: three small worlds, lit on the side that faces the star
-vec4 sig_orbit_solid(vec3 ro, vec3 rd, float px){
-  vec4 res = vec4(0.0);
-  if (uFx <= 0.0 || part(3.0) < 0.5) return res;
-  for (int i = 0; i < 3; i++){
-    float fi = float(i);
-    vec3 c = su_world(fi);
-    float size = fi < 0.5 ? 1.0 : (fi < 1.5 ? 1.25 : 1.8);
-    vec3 n;
-    float cov = xBall(ro, rd, c, size, 1.0, px, n);
-    if (cov <= 0.0) continue;
-    // lit from the blade, the star at its middle height
-    vec3 toStar = normalize(vec3(0.0, uLength*0.5, 0.0) - c);
-    float lit = smoothstep(-0.15, 0.6, dot(n, toStar));
-    vec3 base;
-    if (fi < 0.5){
-      base = vec3(0.55, 0.2, 0.1)*(0.8 + 0.4*vn(n.xy*6.0 + vec2(n.z*3.0)));
-    } else if (fi < 1.5){
-      float land = smoothstep(0.5, 0.6, vn(vec2(atan(n.z, n.x)*2.0 + uTime*0.3, n.y*3.0)));
-      base = mix(vec3(0.1, 0.3, 0.7), vec3(0.2, 0.55, 0.25), land);
-    } else {
-      base = mix(vec3(0.85, 0.6, 0.3), vec3(0.55, 0.32, 0.15), 0.5 + 0.5*sin(n.y*18.0 + vn(vec2(n.y*6.0, uTime*0.2))*2.0));
-    }
-    // the night side faintly warm with the star's glow, the day side bright, a hot rim at the edge
-    vec3 col = base*(0.1 + 2.2*lit) + SU_ORANGE*pow(1.0 - abs(dot(n, -rd)), 3.0)*0.5*lit;
-    float a = cov*roomAt(c);
-    res = vec4(mix(res.rgb, col, a), max(res.a, a));
-  }
-  return vec4(su_sky(res.rgb), res.a*uFx);
-}

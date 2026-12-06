@@ -4,7 +4,7 @@
 end, pale at its base and blushing toward its tip, in three tints; and the Thousand Cranes'
 paper crane, white paper in three shades that the particle tints (25/10/2026); and the
 Hearth's ash, a ragged grey flake, plain and with an edge still glowing; and the Sun's
-swing ember, a soft white spark (26/10/2026); and the Moon's moondust, a speck of white light
+ember, a small flake of fire (26/10/2026, a flake 02/12/2026); and the Moon's moondust, a speck of white light
 with four short rays that the particle tints and adds (26/10/2026); and DOOM's cinder, a
 black flake burning red at its edge (13/11/2026).
 
@@ -176,20 +176,29 @@ print("written ash_grey, ash_ember")
 
 
 def ember():
-    """The Sun's swing ember: a white spark, hottest at its heart, its glow falling off softly
-    (the particle tints it from white gold to deep red and it is drawn added)."""
+    """The Sun's ember: a small flake of fire, longer than it is wide, white hot along its
+    heart, orange red through its body and soft glow (the particle tints it from white gold to deep red, turns it
+    fast so it tumbles and flickers from a sliver to a chip, and it is drawn added; Sekiro's
+    fire embers, 02/12/2026)."""
     img = Image.new("RGBA", (SIZE, SIZE))
     px = img.load()
     for j in range(SIZE):
         for i in range(SIZE):
             x = (i + 0.5) / SIZE * 2.0 - 1.0
             y = (j + 0.5) / SIZE * 2.0 - 1.0
-            r = math.hypot(x, y)
-            glow = math.exp(-r * r * 9.0) * 0.75 + math.exp(-r * r * 60.0) * 0.6
-            glow *= max(0.0, 1.0 - r) ** 0.5
-            core = min(1.0, math.exp(-r * r * 60.0) * 1.2)
-            px[i, j] = (255, int(round(255 * (0.85 + 0.15 * core))), int(round(255 * (0.7 + 0.3 * core))),
-                        int(round(min(glow, 1.0) * 255)))
+            # the flake: an ellipse three times as long as it is wide, a little bent
+            fx = (x + 0.12 * y * y) * 3.2
+            fy = y * 1.15
+            f = fx * fx + fy * fy
+            core = math.exp(-f * 7.0)
+            r = math.hypot(x * 1.6, y)
+            glow = math.exp(-r * r * 6.0) * 0.35
+            glow *= max(0.0, 1.0 - math.hypot(x, y)) ** 0.5
+            a = min(1.0, core * 1.1 + glow)
+            # white hot only at its very heart (its shine), its body and glow orange red
+            hot = min(1.0, math.exp(-f * 22.0) * 1.3)
+            px[i, j] = (255, int(round(255 * (0.42 + 0.58 * hot))), int(round(255 * (0.12 + 0.8 * hot))),
+                        int(round(a * 255)))
     return img
 
 

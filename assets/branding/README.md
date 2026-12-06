@@ -1,25 +1,24 @@
 # SJK branding
 
-SJK's emblem is Sol's monogram (16/11/2026): two steel rings, a pair of pillars
-with chamfered ends standing through them, and three 45-degree arms, the K on
-the right pillar and the peace sign's arm on the left, before a burning sun.
-Sol supplied it as two AI renders, the steel alone and the steel before a sun;
-neither is kept here. [sjk_emblem.py](../../scripts/sjk_emblem.py) rebuilds the
-design from about ten numbers measured on them (the renders' strokes wander by
-a few pixels; the rebuild's do not) and writes every image below, so none of
-them is edited by hand.
+SJK's emblem is the gold starburst, SJK's first logo, as a 3D model
+(02/12/2026): eight-fold gold and copper blades round a spun-copper dish with a
+glowing ring, and a gunmetal sword through it whose rails and arms hide a J and
+a K. [scripts/logo3d](../../scripts/logo3d) builds it in Blender and renders it
+straight on; two small scripts turn the renders into every SJK picture below,
+so none of them is edited by hand. (From 16/11 to 02/12/2026 the emblem was
+Sol's steel monogram before a burning sun, drawn by `scripts/sjk_emblem.py`;
+both are in git history.)
 
 | File | Size | Used by |
 | --- | --- | --- |
-| `sjk-emblem.svg` | vector | The flat master: the steel pieces on their dark outline |
-| `sjk-logo.png` | 1024, transparent | The emblem with its sun, round, for anything large |
+| `sjk-logo.png` | 1024, transparent | The emblem's layers at rest, with a share of its lights and bloom, for anything large |
 | `sjk-logo-512.png` | 512, transparent | README and release notes |
-| `emblem-steel.png` | 1024, transparent | The menu emblem's steel ([emblem.rs](../../crates/sjk-viewer/src/menu/emblem.rs)), warmed by the sun behind it |
-| `emblem-disc.png` | 512, additive | The menu sun's plasma disc, which turns |
-| `emblem-flames-a.png`, `emblem-flames-b.png` | 768, additive | The menu sun's flames and corona: two versions that turn against each other and cross-fade |
-| `emblem-rays.png` | 1024, additive | The menu sun's god rays and spikes |
-| `emblem-embers.png` | 512, additive | The menu sun's sparks; two copies drift out in turn |
-| `emblem-chat.png` | 128, transparent | SJK's emblem before SJK chat lines ([ui_renderer.rs](../../crates/sjk-viewer/src/ui_renderer.rs)): the small icons' drawing |
+| `emblem-logo.png` | 1024, transparent | The menu emblem's body ([emblem.rs](../../crates/sjk-viewer/src/menu/emblem.rs)): the 3D starburst straight on, without what turns, the sword or bloom |
+| `emblem-ticks.png`, `emblem-dots.png`, `emblem-neon.png` | 512, additive | The dish's three turning rings as light, framed on the dish alone (0.68 of the emblem's 2.2 units): ticks, dots, and the four neon arcs with their glints |
+| `emblem-top.png` | 1024, transparent | The sword and the band's brackets, drawn over the rings |
+| `emblem-cyan.png` | 1024, additive | The sword's cyan lights, held dim and pulsed from tip to top |
+| `emblem-glow.png` | 512, additive | The bloom alone, made amber and kept near the core, added over everything and breathing |
+| `emblem-chat.png` | 128, transparent | SJK's emblem before SJK chat lines ([ui_renderer.rs](../../crates/sjk-viewer/src/ui_renderer.rs)): the emblem, sharpened a little |
 | `icon-32.png`, `icon-64.png` | 32, 64 | The client's window icons ([window_icon.rs](../../crates/sjk-viewer/src/window_icon.rs)) |
 | `sjk.ico` | 16 to 256 | Windows icon of `sjk.exe` and `sjk-server.exe` (the crates' `build.rs`) |
 | `jof-emblem.png` | 128, full colour | The JoF clan's emblem beside tagged names ([jof_tag.rs](../../crates/sjk-viewer/src/jof_tag.rs)); the clan's green J o F logo (80x93, supplied by Sol, not kept here) enlarged by `python scripts/clan_emblem.py <logo.png> <out.png>` (not SJK's emblem) |
@@ -35,44 +34,44 @@ them is edited by hand.
 
 ## Regenerating
 
-With Python 3 and Pillow, numpy and scipy (`pip install pillow numpy scipy`),
-from the repository root (about four minutes):
+With Python 3 (Pillow, numpy) and Blender 5.3 (Cycles; about two minutes on an
+RTX 5080), from the repository root:
 
 ```sh
-python scripts/sjk_emblem.py build
+python scripts/logo3d/make_engraving.py <work dir>
+blender -b --factory-startup --python scripts/logo3d/build_logo3d.py -- <work dir> render cycles res=2048 layers
+python scripts/logo3d/menu_layers.py <work dir> assets/branding
+python scripts/logo3d/branding.py <work dir> .
 ```
 
-`python scripts/sjk_emblem.py preview <folder>` writes quick looks instead: the
-steel alone, the emblem with its sun, and every icon size magnified on a dark
-and a light background.
+`branding.py <work dir> . <folder>` writes quick looks to `<folder>` instead:
+every icon size magnified on a dark and a light background, the home-screen
+icon and the social card. Without `layers`, the Blender build renders its
+showcase shots instead (`shot=front,hero,...` picks some); it always saves the
+`.blend` in the work dir.
 
 ## Choices
 
-- **Geometry.** Every piece is a signed distance field, so each size is drawn
-  exactly with analytic anti-aliasing instead of shrunk from a picture. The
-  arms are exactly as wide as makes the K's two arms meet on the right pillar's
-  edge at the centre line, as the renders intended.
-- **Steel.** Polished gunmetal shaded from the distance field: a bevel inside
-  every edge, a key light from the upper left, a fine brushed grain, and the
-  sun's warmth on its faces and on the edges that face it.
-- **The sun.** Procedural, in the Sun blade's spirit: plasma (slow swirls,
-  granulation, bright filaments) brightest at the limb, a thin white-gold rim,
-  two rings of flame tongues (short dense ones, long curling ones) with a
-  corona, soft god rays, pointed spikes (the vertical one the longest, as in
-  Sol's render) and embers, bloomed in four widths and tone-mapped with the
-  ACES curve.
-- **Moving in the menu.** The sun is cut into layers the client moves: the
-  disc turns once in four minutes and breathes, the two flame layers turn
-  against each other and cross-fade on an uneven beat, the rays shimmer and the
-  embers grow outwards and fade (`menu/art/motion.rs`).
-- **Small icons.** 48 and 64 pixels use slightly heavier strokes and lighter
-  steel. At 32 pixels and under the full drawing turns to mush, so the icons
-  draw a simpler emblem: plain light steel, no thin band, a hot disc in place of
-  the flames; 32 keeps the pillars' slot, 20 and 24 join the pillars into one
-  stem, and 16 leaves the arms out. Large icons are rendered four times larger
-  and shrunk with an area filter, so their sparks and spikes do not alias, and
-  their glow fades out before the square's edge so the icon stays round.
-- **Formats.** PNG keeps the transparency (straight colour, un-multiplied from
-  the glow); the menu's light layers are opaque, black adding nothing. The
-  social card is a JPEG because it is opaque and photographic. Every `.ico`
+- **One render, in layers.** The model is rendered straight on at 2048 in
+  passes (`layers`): the body without its turning rings (transparent), the
+  sword on top (transparent), the cyan lights and the bloom as light on black,
+  and each ring alone, framed on the dish. The rings are rendered with the
+  Standard view, since AgX turns their bright orange pink. The menu turns the
+  rings at their own speeds, holds the lights dim with a pulse running up the
+  sword, and breathes the bloom (`menu/art/motion.rs`); `menu_layers.still()`
+  lays everything together at rest for the still pictures, 0.8 of the lights and
+  0.35 of the bloom, faded out before the square's edge so no square shows on a
+  light background.
+- **Light.** Even, soft light from the front (a wide softbox and four smaller
+  ones round it, a weak key and rim) at -0.6 exposure, so the blades read dark
+  bronze and gold as in the painting, and the dish's neon is the brightest thing.
+- **Texture cost.** The menu keeps about 22 MB of video memory for the emblem
+  with its mips (three 1024 pictures and four 512 ones; the Sunburst, Godrays
+  and Ring light pictures come on top), about twice the earlier two pictures.
+- **Sizes.** Each is shrunk from 2048 with an area filter on premultiplied
+  colour, so the blades' bright edges average instead of aliasing; 48 pixels
+  and under are sharpened a little after. At 16 to 24 pixels the emblem reads
+  as a gold star split by the dark sword.
+- **Formats.** PNG keeps the transparency (straight colour); the menu's bloom
+  is opaque, black adding nothing. The social card is a JPEG. Every `.ico`
   frame is PNG-compressed (Windows Vista and later).

@@ -13,12 +13,9 @@
 //! every chat stays in view, each line labelled with its channel, and the buttons only
 //! pick where the message goes.
 //!
-//! The clan chats (03/11/2026, Sol's decision from Lex's idea, `docs/hub-chat.md`
-//! "Clan chats"): JoF and S, hub chats like SJK, have a button each once the player
-//! joined them ([`JOF_JOIN_CVAR`], [`SITH_JOIN_CVAR`]; the hub says who may). Since then
-//! every switchable button but PM takes a third value, 2: shown, but left out of Tab's
-//! cycle ([`Shown`]), so a player keeps Team or Admin clickable without Tab stopping on
-//! it.
+//! Since 03/11/2026 every switchable button but PM takes a third value, 2: shown, but
+//! left out of Tab's cycle ([`Shown`]), so a player keeps Team or Admin clickable without
+//! Tab stopping on it.
 use super::*;
 use crate::console::ViewerConsole;
 use crate::text::UiFont;
@@ -29,19 +26,6 @@ pub(crate) const TEAM_CVAR: &str = "cg_chatTabTeam";
 pub(crate) const SJK_CVAR: &str = "cg_chatTabSjk";
 /// Admin chat (`amsay`) in the composer's row, on servers that have it.
 pub(crate) const ADMIN_CVAR: &str = "cg_chatTabAdmin";
-/// JoF's clan chat in the composer's row, once joined.
-pub(crate) const JOF_CVAR: &str = "cg_chatTabJof";
-/// The Sith clan's chat (S) in the composer's row, once joined.
-pub(crate) const SITH_CVAR: &str = "cg_chatTabS";
-/// Whether the player reads JoF's clan chat: -1 (the default) when it is their home
-/// channel (a JoF player's, or staff's), 1 joined, 0 left. The hub decides who may.
-pub(crate) const JOF_JOIN_CVAR: &str = "cl_sjkChatJof";
-/// [`JOF_JOIN_CVAR`] for the Sith clan's chat (S).
-pub(crate) const SITH_JOIN_CVAR: &str = "cl_sjkChatS";
-/// The key command that opens the composer on JoF's clan chat.
-pub(crate) const JOF_COMMAND: &str = "messagemode7";
-/// The key command that opens the composer on the Sith clan's chat (S).
-pub(crate) const SITH_COMMAND: &str = "messagemode8";
 /// A PM button (a whisper to the last whisperer) in the composer's row.
 pub(crate) const PM_CVAR: &str = "cg_chatTabPm";
 /// The key command that opens the composer on Admin chat, beside `messagemode5` (SJK).
@@ -60,8 +44,6 @@ pub(super) fn label(channel: Channel) -> &'static str {
         Channel::Sjk => "SJK",
         Channel::Admin => "Admin",
         Channel::Whisper => "PM",
-        Channel::Jof => "JoF",
-        Channel::Sith => "S",
     }
 }
 
@@ -73,8 +55,6 @@ pub(super) fn token(channel: Channel) -> u16 {
         Channel::Sjk => interaction::SJK,
         Channel::Admin => interaction::ADMIN,
         Channel::Whisper => interaction::PM,
-        Channel::Jof => interaction::JOF,
-        Channel::Sith => interaction::SITH,
     }
 }
 
@@ -85,9 +65,6 @@ pub(super) const NO_PM: &str =
     "No one has whispered you yet: click a player's name to whisper them.";
 /// What the composer says when the Admin key is used on a server without admin chat.
 pub(super) const NO_ADMIN: &str = "This server has no admin chat (amsay is JA+ and jaPRO's).";
-/// What the composer says when a clan chat's key is used without that chat joined.
-pub(super) const NO_CLAN: &str =
-    "You have not joined that clan chat: Settings > Chat, for that clan's verified players.";
 
 /// How a switchable channel's button is kept: its cvar's 0, 1 or 2.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -123,25 +100,16 @@ impl Shown {
 
 /// The names [`Shown`]'s values have in Settings.
 const SHOWN_CHOICES: [(&str, &str); 3] = [("0", "Off"), ("1", "On"), ("2", "Not in Tab")];
-/// The names a clan chat's join setting's values have in Settings.
-const JOIN_CHOICES: [(&str, &str); 3] = [("-1", "Auto"), ("0", "Left"), ("1", "Joined")];
 
 /// The name Settings shows for `value` of one of this module's choice settings.
 pub(crate) fn choice_name(cvar: &str, value: &str) -> Option<&'static str> {
-    let choices: &[(&str, &str)] = if [TEAM_CVAR, SJK_CVAR, ADMIN_CVAR, JOF_CVAR, SITH_CVAR]
+    if ![TEAM_CVAR, SJK_CVAR, ADMIN_CVAR]
         .iter()
         .any(|name| name.eq_ignore_ascii_case(cvar))
     {
-        &SHOWN_CHOICES
-    } else if [JOF_JOIN_CVAR, SITH_JOIN_CVAR]
-        .iter()
-        .any(|name| name.eq_ignore_ascii_case(cvar))
-    {
-        &JOIN_CHOICES
-    } else {
         return None;
-    };
-    choices
+    }
+    SHOWN_CHOICES
         .iter()
         .find(|(choice, _)| *choice == value.trim())
         .map(|(_, name)| *name)
@@ -153,8 +121,6 @@ pub(super) struct Tabs {
     pub(super) team: Shown,
     pub(super) sjk: Shown,
     pub(super) admin: Shown,
-    pub(super) jof: Shown,
-    pub(super) sith: Shown,
     pub(super) pm: bool,
     /// The composer's channel filters the feed ([`FILTER_CVAR`]).
     pub(super) filter: bool,
@@ -168,8 +134,6 @@ impl Tabs {
             team: Shown::of(value(TEAM_CVAR), Shown::On),
             sjk: Shown::of(value(SJK_CVAR), Shown::On),
             admin: Shown::of(value(ADMIN_CVAR), Shown::On),
-            jof: Shown::of(value(JOF_CVAR), Shown::On),
-            sith: Shown::of(value(SITH_CVAR), Shown::On),
             pm: on(PM_CVAR, false),
             filter: on(FILTER_CVAR, true),
         }
@@ -182,29 +146,9 @@ impl Tabs {
             Channel::Team => self.team,
             Channel::Sjk => self.sjk,
             Channel::Admin => self.admin,
-            Channel::Jof => self.jof,
-            Channel::Sith => self.sith,
             Channel::Whisper if self.pm => Shown::On,
             Channel::Whisper => Shown::Off,
         }
-    }
-}
-
-/// The player's choice for clan chat `channel` from its join cvar: joined, left, or
-/// `None` for the default (joined when it is their home channel).
-pub(crate) fn join_choice(
-    console: &ViewerConsole,
-    channel: sjk_identity::HubChannel,
-) -> Option<bool> {
-    let cvar = match channel {
-        sjk_identity::HubChannel::Jof => JOF_JOIN_CVAR,
-        sjk_identity::HubChannel::Sith => SITH_JOIN_CVAR,
-        _ => return None,
-    };
-    match console.integer_cvar(cvar) {
-        Some(0) => Some(false),
-        Some(1) => Some(true),
-        _ => None,
     }
 }
 
@@ -225,14 +169,12 @@ pub(super) fn is_admin_line(display: &str) -> bool {
         .starts_with("<Admin>(")
 }
 
-/// Every channel the row may hold, in its order: the hub's chats after Team, the server's
+/// Every channel the row may hold, in its order: the hub's chat after Team, the server's
 /// admins and whispers last.
-pub(super) const ROW: [Channel; 7] = [
+pub(super) const ROW: [Channel; 5] = [
     Channel::Global,
     Channel::Team,
     Channel::Sjk,
-    Channel::Jof,
-    Channel::Sith,
     Channel::Admin,
     Channel::Whisper,
 ];
@@ -272,40 +214,11 @@ impl ChatOverlay {
     }
 
     /// Whether `channel` can be used here, whatever its button: Admin on a server that
-    /// takes `amsay`, a clan chat once joined.
+    /// takes `amsay`.
     pub(super) fn available(&self, channel: Channel) -> bool {
         match channel {
             Channel::Admin => self.admin_server,
-            Channel::Jof => self.clans[0],
-            Channel::Sith => self.clans[1],
             _ => true,
-        }
-    }
-
-    /// Say which clan chats the player reads now (`sjk_identity::channels::joined`),
-    /// JoF's then S's. Leaving the one the composer is on moves it to All.
-    pub(crate) fn set_clan_chats(&mut self, joined: [bool; 2]) {
-        self.clans = joined;
-        let left = self
-            .input
-            .as_ref()
-            .is_some_and(|input| input.channel.clan().is_some() && !self.available(input.channel));
-        if left && let Some(input) = self.input.as_mut() {
-            input.channel = Channel::Global;
-        }
-    }
-
-    /// Open the composer on clan chat `clan` for its key, whether or not its button is
-    /// in the row; without it joined, on All with a word why.
-    pub(crate) fn open_clan(&mut self, clan: sjk_identity::HubChannel) {
-        let channel = Channel::of_hub(clan);
-        self.open(false);
-        if self.available(channel) {
-            if let Some(input) = self.input.as_mut() {
-                input.channel = channel;
-            }
-        } else {
-            self.notice = NO_CLAN;
         }
     }
 
@@ -474,8 +387,6 @@ mod tests {
             team: shown(team),
             sjk: shown(sjk),
             admin: shown(admin),
-            jof: Shown::On,
-            sith: Shown::On,
             pm: false,
             filter: true,
         };
@@ -616,8 +527,6 @@ mod tests {
                 team: Shown::On,
                 sjk: Shown::On,
                 admin: Shown::On,
-                jof: Shown::On,
-                sith: Shown::On,
                 pm: false,
                 filter: true
             }
@@ -625,65 +534,17 @@ mod tests {
     }
 
     #[test]
-    fn clan_chats_are_offered_once_joined_and_tab_skips_what_it_should() {
+    fn tab_skips_the_buttons_kept_out_of_its_cycle() {
         let mut chat = chat(true, true, true, true);
-        assert!(!chat.offers(Channel::Jof), "not joined");
-        chat.set_clan_chats([true, true]);
-        assert_eq!(
-            chat.offered().collect::<Vec<_>>(),
-            [
-                Channel::Global,
-                Channel::Team,
-                Channel::Sjk,
-                Channel::Jof,
-                Channel::Sith,
-                Channel::Admin
-            ]
-        );
         // Team and Admin kept as buttons, out of Tab's cycle.
         chat.options.tabs.team = Shown::NotInTab;
         chat.options.tabs.admin = Shown::NotInTab;
         assert!(chat.offers(Channel::Team));
         assert_eq!(chat.next_channel(Channel::Global), Some(Channel::Sjk));
-        assert_eq!(chat.next_channel(Channel::Sjk), Some(Channel::Jof));
-        assert_eq!(chat.next_channel(Channel::Sith), Some(Channel::Global));
+        assert_eq!(chat.next_channel(Channel::Sjk), Some(Channel::Global));
         // Clicked onto a button Tab skips, Tab goes on from there.
         assert_eq!(chat.next_channel(Channel::Team), Some(Channel::Sjk));
-        // Leaving the chat the composer is on moves it to All.
-        chat.open(false);
-        chat.choose(Channel::Sith);
-        chat.set_clan_chats([true, false]);
-        assert_eq!(chat.input.as_ref().unwrap().channel, Channel::Global);
-        assert!(!chat.offers(Channel::Sith));
-        // Its key says why it does not open.
-        chat.open_clan(sjk_identity::HubChannel::Sith);
-        assert_eq!(chat.notice, NO_CLAN);
-        chat.open_clan(sjk_identity::HubChannel::Jof);
-        assert_eq!(chat.input.as_ref().unwrap().channel, Channel::Jof);
-    }
-
-    #[test]
-    fn a_clan_chat_message_goes_to_the_hub() {
-        let mut chat = chat(true, true, true, true);
-        chat.set_clan_chats([false, true]);
-        chat.open(false);
-        click(&mut chat, interaction::SITH);
-        assert_eq!(chat.input.as_ref().unwrap().channel, Channel::Sith);
-        chat.input.as_mut().unwrap().text = " for the clan ".to_owned();
-        assert!(matches!(
-            chat.submit(),
-            ChatInputResult::Clan(text, sjk_identity::HubChannel::Sith) if text == "for the clan"
-        ));
-        assert!(chat.input.is_none());
-    }
-
-    #[test]
-    fn the_clan_keys_are_bindable_controls() {
-        for command in [JOF_COMMAND, SITH_COMMAND] {
-            assert!(crate::input::GameplayInput::recognizes(command));
-        }
         assert_eq!(choice_name(TEAM_CVAR, "2"), Some("Not in Tab"));
-        assert_eq!(choice_name(SITH_JOIN_CVAR, "-1"), Some("Auto"));
         assert_eq!(choice_name("cg_drawChat", "1"), None);
     }
 

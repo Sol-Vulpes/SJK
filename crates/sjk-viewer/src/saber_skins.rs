@@ -153,6 +153,8 @@ pub(crate) struct SkinColor {
     /// Whether its trail bends what is behind it, as heat does (an extra's, the Sun's
     /// Heat wake; `saber_trail.wgsl` `fragment_wake`).
     pub(crate) wake: bool,
+    /// Whether that wake is a blaze (Sol's Sun blade's Heat wake; `saber_trail::BLAZE`).
+    pub(crate) blaze: bool,
     /// The emitter's crackling stars ([`crate::saber::Instance::flashes`]); none when
     /// absent.
     pub(crate) flash: Option<FlashSpec>,
@@ -1070,6 +1072,7 @@ impl LoadedSkin {
                     },
                 ),
             wake: extras.wake,
+            blaze: extras.blaze,
             chroma: self.chroma(),
             off,
             // A design's quad reaches its glow's reach and its particles' room
@@ -1081,7 +1084,7 @@ impl LoadedSkin {
                 })
                 .max(
                     self.signature_shown()
-                        .map_or(0.0, |signature| signature.room()),
+                        .map_or(0.0, |signature| signature.room_of(self.id)),
                 ),
             star: self
                 .def
@@ -1397,7 +1400,7 @@ impl LoadedSkins {
                 uniform.design_color = [r, g, b, 1.0];
             }
             if let Some(signature) = skin.signature_shown() {
-                uniform.design = signature.lane();
+                uniform.design = signature.lane_of(skin.id);
                 // The light's colour, and a chroma's own hue (turns; -1 for none), which
                 // the shader turns to its wearer's.
                 let [r, g, b] = skin.def.light.color;
@@ -2044,6 +2047,19 @@ impl GpuState {
         // Their signatures built ahead, before their blades first draw (`build_ahead`).
         let (revision, worn) = self.saber_skins.worn_ahead();
         self.saber_gpu.build_ahead(revision, worn);
+        // The rest warmed up into the disk cache while the player sits in the menus, off any
+        // server; never in game (`warm_up`).
+        let in_menus = self.live_session.is_none()
+            && self.resident.session.is_none()
+            && self.client_menu.as_ref().is_some_and(|menu| {
+                menu.is_visible()
+                    && !matches!(
+                        menu.phase(),
+                        crate::client_state::ClientPhase::Connecting(_)
+                            | crate::client_state::ClientPhase::InGame
+                    )
+            });
+        self.saber_gpu.warm_up(in_menus);
         if let Some(preview) = crate::saber_sound_choice::take_preview() {
             self.play_sound_preview(game_audio, preview);
         }

@@ -1246,6 +1246,15 @@ fn retire_modern_ui(cvars: &mut CvarRegistry) {
         // Support SJK's switch, the shelved donation line of the main page, removed on
         // 23/11/2026.
         "ui_supportLinks",
+        // The JoF and S clan chats' buttons and join settings, removed with the clan
+        // chats on 04/12/2026 (Sol's decision).
+        "cg_chatTabJof",
+        "cg_chatTabS",
+        "cl_sjkChatJof",
+        "cl_sjkChatS",
+        // JoF tools' card saying SJK chat was said in All chat on JoF servers, removed
+        // on 04/12/2026 with the copies themselves (Sol: SJK chat stays in SJK chat).
+        "jof.sjkChatNotice",
     ] {
         let _ = cvars.unset(retired);
     }

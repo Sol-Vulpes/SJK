@@ -1210,16 +1210,6 @@ pub(super) const HUD: &[Setting] = &[
         kind: ValueKind::Choice(&["0", "1", "2"]),
     },
     Setting {
-        label: "JoF chat button",
-        cvar: crate::chat::tabs::JOF_CVAR,
-        kind: ValueKind::Choice(&["0", "1", "2"]),
-    },
-    Setting {
-        label: "S chat button",
-        cvar: crate::chat::tabs::SITH_CVAR,
-        kind: ValueKind::Choice(&["0", "1", "2"]),
-    },
-    Setting {
         label: "Admin chat button",
         cvar: crate::chat::tabs::ADMIN_CVAR,
         kind: ValueKind::Choice(&["0", "1", "2"]),
@@ -2138,16 +2128,6 @@ pub(super) const NETWORK: &[Setting] = &[
         label: "Never translate",
         cvar: crate::chat::translate::SKIP_CVAR,
         kind: ValueKind::Text,
-    },
-    Setting {
-        label: "JoF clan chat",
-        cvar: crate::chat::tabs::JOF_JOIN_CVAR,
-        kind: ValueKind::Choice(&["-1", "0", "1"]),
-    },
-    Setting {
-        label: "S clan chat",
-        cvar: crate::chat::tabs::SITH_JOIN_CVAR,
-        kind: ValueKind::Choice(&["-1", "0", "1"]),
     },
     Setting {
         label: "Other clients' icons",

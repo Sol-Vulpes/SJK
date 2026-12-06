@@ -1,3 +1,150 @@
+## Blade shader warm-up, no Collection compile storm (04/12/2026)
+
+Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
+Collection in game made its background baking ask for every blade signature A to Z; each first
+build took the driver 3.5 to 9 s (under 0.1 s from the cache), the queue waited up to 67 s, a
+frame froze 3 s, another 10 s, and the game stopped uncleanly, so the pipeline cache, saved only
+after 10 quiet seconds, never kept any of them.
+
+- **Collection** ([unlockables.md](unlockables.md#kybers-tab)): the background baking pictures
+  only blades already built and never asks for a build.
+- **Cache saving** ([rendering.md](rendering.md#pipeline-cache-on-disk)): also 120 s after the
+  first unsaved pipeline while new ones keep coming.
+- **Warm-up** (same page): in the menus, off any server, one builder compiles the remaining
+  signatures one at a time into the disk cache; never in game, never without a disk cache or
+  past three quarters of its cap.
+
+Verified: `cargo test -p sjk-viewer` (pipeline cache, blade stills, build line) and the GPU test
+of the cache (now also its overdue save and measured size), clippy clean on the files changed.
+Not verified: nothing tried in a running client; the warm-up's pace on a slow card and its total
+size against the 192 MiB limit are not measured.
+
+## Main menu's ring moved left (04/12/2026)
+
+Branch `personal/home-left`, based on `main` `5cdaadac0`. Sol: "the logo etc in the main
+menu seems too much centered, should be more on the left no?" The ring, its arc, the
+entries and their lines moved left as one, centre (620, 540) to (400, 540), 88 from the
+frame's edge; the shared left fade now clears at x 1040 (was 845) so every entry starts
+over its darker part; an entry's pointer area is capped at 640. The CPU menu snapshots
+shade gradients per pixel and round shared edges alike (thin light lines showed between
+the fade's bands). Verified with the home snapshots (all variants, 4:3) and world shots
+(duel6-menu, the Esc menu, bright sky). Not run in the client.
+
+## Esc menu and main page over fixed fades in fixed areas (03/12/2026)
+
+Branch `personal/esc-fades`, based on `main` `468779e30` (which merged the acrylic panels).
+Sol rejected the panels ("The dynamic squares aren't good"; "drop the acrylic backdrops
+and rethink the UI") and picked the mock-up "1 · Fades".
+
+- **Fades** ([sjk-ui.md](sjk-ui.md#fades-and-areas)): `kit::Panels` and the blur under
+  the menus are gone; one `kit::fades` routine shades both pages from the sides, top and
+  bottom, fixed, in 24 smooth bands each. Design principle 1 now says so.
+- **Fixed areas** in the Esc menu: top strip (tools, server line and time), left area
+  (dial or a page's rows; the Players table moved there), right column cut into match,
+  vote and chat parts, bottom strip (profile card on every page, keys, version). Content
+  never moves or resizes an area; a long poll shrinks in steps to four lines, then "...".
+- **Match part**: two buttons, Join/Playing and Spectate/Watching; a team game's Choose
+  team opens the Team page (`Control::Teams`). The vote part always shows: the vote, or
+  "No vote is running" with Call a vote.
+- Kept from the panels round: the top bar's tools, the icons and the icon sheet.
+
+Verified: off-screen world shots of every Esc page and state (main, vote, poll, tools,
+column focused, staff, watching, Siege, Team, maps, Leave, Players, 4:3, bright sky), the
+main page and its menu snapshots; the tests listed in the commit. Not run in the client.
+
+## Esc menu and main page on acrylic panels, tools on top, more icons (03/12/2026)
+
+Branch `personal/esc-acrylic`, based on `main` `271e2f98f`. Sol, after the fitted scrims:
+"the dynamic backdrop isn't looking good, maybe we should just set delimited acrylic
+stuffs", "put them all on top", "use more icons", "feel free to gen the missing settings
+images too".
+
+- **Panels** ([sjk-ui.md](sjk-ui.md#panels)): the scrims and the emblem's shade picture
+  are gone; each block of the main page and the Esc menu stands on its own acrylic panel
+  (`kit::Panels`), the renderer's real blur (`DrawCommand::Backdrop`) at the theme's
+  ground, a fine edge, radius 16. Design principle 1 now says so.
+- **Bar of tools** along the top of the Esc menu, in four groups, the lit tool's line
+  under it; Down returns to the list, Right from its last tool and Up from the card's
+  first line move between it and the card.
+- **Icons**: the Esc entries, the bar's tools, Join, Spectate, Class and side, Call a
+  vote, Yes and No (`kit::icon_button`).
+- **33 new icons** by `scripts/settings_icons_draw.py` in `assets/settings/sheet/`, in a
+  texture of their own (`ui_renderer::icon_sheet`, the atlas being full); 17 Settings
+  headings that wore a stand-in have their own.
+
+Verified: off-screen world shots of every Esc page and state, the main page, the menu
+snapshots and Settings headings, the HUD poll; the tests listed in the commit. Not run in
+the client; on DirectX 12 and in the CPU snapshots the panels are the plain tint.
+
+## JoFTempleNight's FPS: lamp cache and sky portal culling (02/12/2026)
+
+Branch `personal/sky-portal-cull`, based on `main` `7304c3869`. Sol lost a lot of FPS on
+JoF's Temple Night at 4K. Measured live in his client (`r_logTimings`) and off screen with
+his settings (`live_map_cost`):
+
+- **The map is not badly built**: full vis (3,684 clusters, a tenth visible on average),
+  124k triangles. PVS and frustum culling already worked on it.
+- **SJK's lamps were the cost.** 33,990 area lamps from 339 glowing materials halve its
+  lamp cache to 512²; the whole main floor was then too coarse for it, and the steep-light
+  test poisoned flat walls in blocks: 53 % of light texels walked their lamp lists each
+  frame. The cache now takes surfaces up to 16 (was 4) times coarser and poisons a texel
+  past a second difference of 0.16 (was 0.04): 16 % direct, `light-pass` 4.32 → 1.43 ms,
+  GPU frame 7.57 → 4.89 ms at 4K, with no static pixel changed beyond run-to-run noise
+  there, on JoFTemple or on mp/ffa5 ([rendering.md](rendering.md#movers-in-lamp-shadows), end of the section).
+- **Sky and map portal views** now cull by their own frustum, and the sky portal draws
+  only the rectangle of the visible sky faces. Indoors the PVS still keeps sky faces behind
+  walls, so the lobby's sky view stayed 0.89 ms; it helps where the sky fills part of the
+  view.
+
+Verified: fmt, clippy (no new warnings), the viewer's lamp cache, sky and scissor tests,
+the timings and picture differences above. Not yet run in the client.
+
+## Esc menu polish: the main page's dial, fitted scrims, polls whole (02/12/2026)
+
+Branch `personal/esc-polish`, based on `main` `7304c3869`. Sol found dots by the Esc
+menu's words, its backdrops unlike the main page's, an odd pool under its docked chat,
+and polls badly shown. The Esc dial is now the main page's own drawing (`emblem::dial`:
+ring, emblem, gold arc and dotted beam, scaled to a 264 ring), without the notches. Both
+pages darken the match only behind what they show (`kit::Scrims`,
+[sjk-ui.md](sjk-ui.md#scrims)): one soft shade per block, cut from one smooth picture,
+easing when a block comes, goes or grows; the chat's pool and lighter field are gone
+(its field is a fine line) and the Esc keys end by x 1270, clear of the chat. Polls:
+JA+'s `ampoll` puts only `poll <asker>` in the vote's configstring and sends the question
+in a centre print every second; the client now keeps that question
+(`ClientSession::poll_print`), the Esc vote card and the HUD card say POLL and show the
+question whole in its colours on as many lines as it takes (the Esc card shrinking its
+type, then sliding the match card down under it), and the centre print stays off the
+screen while the cards are drawn. Faults fixed on the way: a JA+ poll's card read
+`poll <asker>`, other votes their raw strings (`g_gametype Duel`); `testvote`'s own
+question read as a poll. The debug panel's four Sun blade fire entries are cut to the
+96-character limit (their surplus lines notes), so its tests pass again.
+
+Verified: rustfmt; the sjk-client vote tests; the emblem, in-game menu, home, kit, HUD
+vote, menu widget, ui_renderer, debug panel and credits tests; the in-game world shots,
+a poll one, one over the sky, the HUD poll over a demo and the menu snapshots, looked
+at. Not seen in a running client or against a real JA+ server.
+
+## The emblem in layers and the Esc menu on its dial (02/12/2026)
+
+Branch `personal/esc-dial`, based on `main` `36d3ebc7c` (Sol's approved design). The 3D
+emblem is relit closer to the painting (soft frontal light, -0.6 exposure, dark bronze
+and gold blades, a dark dish lit by its thin orange neon, gunmetal sword with clear cyan
+lights) and rendered in layers ([branding](../assets/branding/README.md)): the menu
+turns the dish's tick, dot and neon rings at their own speeds, holds the sword's lights
+dim with a pulse up the blade every 2.6 s and keeps the bloom's breath; a page can point
+the neon (`emblem::draw_pointing`). The SJK UI's Esc menu takes layout A
+([sjk-ui.md](sjk-ui.md#in-game-menu)): the emblem 422 across inside the UI's ring,
+entries round it 13.8 degrees apart, the gold mark, the ring's ticks and the neon turning
+with the choice, a named row of tools, Call a vote as a button, a vote card from the
+vote's configstrings (seconds left, count, F1 and F2, `teamvote` for a team's vote) and
+1 to 7 opening the main page's entries. The main page's emblem grows to 500 in its ring
+and points its neon at the choice. The emblem now keeps about 22 MB of video memory
+(about 11 before). The light crossing the blades every 16 s is not done: it needs a
+blade mask the UI renderer cannot multiply by.
+
+Verified: rustfmt; the emblem, motion, in-game menu, home, ui_renderer, window icon,
+credits and changelog tests; the in-game world shots and the menu snapshots, looked at.
+Not seen in a running client.
 ## Rig model chains: `within`, `skip`, `keepside`, `drape`, `noground` (01/12/2026)
 
 `feat/rig-chain-collide-choice`, based on `main` `1b9db50de`. For a curtain of hair on
@@ -851,7 +998,7 @@ the name says Sun JK: the SJK UI's home and welcome card, the classic menus' tit
 credits roll's heading and `credits.txt`, the Discord presence's text, the server's and
 client's startup line (`notice.rs`, `sjk-dedicated`), the release workflow's titles, the
 README, NOTICE, CREDITS.md, the site (`site/`, its social card redrawn by
-`scripts/sjk_emblem.py build`) and the docs that name it. The exe, crates, cvars, paths,
+`scripts/sjk_emblem.py build`, since 02/12/2026 by `scripts/logo3d/branding.py`) and the docs that name it. The exe, crates, cvars, paths,
 the repo, the hub and the short name SJK are unchanged; past changelog entries and this
 page's history keep the old name; the Ko-fi address (`ko-fi.com/soljk`) is an account's.
 Outside the repo, for Sol: the Discord application's name in its developer portal (the
@@ -5638,7 +5785,7 @@ player says on SJK chat goes to the game server's chat too once the hub took it:
 lines starting with `^3SJK^2 ` and ending with the message's id in colour codes, and
 `consume_messages` holds such a line up to 2.5 s and drops it when that message joins the
 feed, so SJK chat players on the server see it once
-([hub-chat.md](hub-chat.md#said-on-the-game-server-too)). On Windows 11 the formatting
+([hub-chat.md](hub-chat.md#copies-from-older-clients)). On Windows 11 the formatting
 check, the workspace build, the locked workspace tests (3606 passed, 193 ignored) and
 Clippy (no warnings on the new lines) pass. End to end with a local hub, the branch's and
 its unchanged `main`, and JoF EJK clients on a local server: a JoF player's line showed

@@ -92,6 +92,11 @@ pub(crate) struct PetalSpec {
     /// running, jumping, riding): the Moon sheds moondust as its wearer moves. 0 for none.
     #[serde(default)]
     pub(crate) moving: f32,
+    /// Petals a second the lit blade lets go of all the time, held still or swung: Sol's Sun
+    /// blade's embers leave its whole length and drift off as a fire's do (02/12/2026). 0 for
+    /// none.
+    #[serde(default)]
+    pub(crate) idle: f32,
     /// The turn (and greying) from the skin's own colours to its wearer's saber colour (a
     /// chroma's [`crate::saber_skins::Chroma::packed`]), set where the blade sheds them, never in the
     /// signature's line: the Moon's coloured moondust takes the wearer's colour (Creyon's
@@ -120,6 +125,7 @@ impl PetalSpec {
             && (0.0..=200.0).contains(&self.rise)
             && (0.0..=0.5).contains(&self.fling)
             && (0.0..=2.0).contains(&self.moving)
+            && (0.0..=60.0).contains(&self.idle)
     }
 }
 
@@ -182,7 +188,8 @@ impl PetalEmitter {
         let swung = body_tip.distance(last_body);
         // What the tip travelled through the world beyond its swing: the wearer moving.
         let moved = (tip.distance(last_tip) - swung).max(0.0);
-        self.carry += swung * spec.per_unit + moved * spec.moving;
+        self.carry +=
+            swung * spec.per_unit + moved * spec.moving + since as f32 * 0.001 * spec.idle;
         let mut count = (self.carry.floor() as u32).min(MOST_A_FRAME);
         self.carry -= self.carry.floor();
         if spec.kind == PetalKind::MistAlone {
@@ -197,8 +204,13 @@ impl PetalEmitter {
                 return;
             }
             let seed = key ^ (now as u32).wrapping_mul(2_654_435_761) ^ i.wrapping_mul(40_503);
-            // Along the blade's outer two thirds, a little to either side.
-            let along = 0.35 + 0.65 * unit(seed, 1);
+            // Along the blade's outer two thirds, a little to either side; an ember from
+            // anywhere along it, as a fire lets them go.
+            let along = if spec.kind == PetalKind::Ember {
+                0.05 + 0.95 * unit(seed, 1)
+            } else {
+                0.35 + 0.65 * unit(seed, 1)
+            };
             let side = Vec3::new(
                 unit(seed, 2) - 0.5,
                 unit(seed, 3) - 0.5,
@@ -307,8 +319,14 @@ const MIST_A_FRAME: u32 = 5;
 const MIST_THICK: f32 = 9.0;
 const MIST_BILLOW: f32 = 16.0;
 /// An ember's colour as it leaves the blade and as it goes out.
-const EMBER_HOT: [f32; 3] = [1.0, 0.92, 0.62];
-const EMBER_COOL: [f32; 3] = [0.95, 0.22, 0.04];
+/// Orange and red, never yellow (Sol, 02/12/2026); its picture keeps a white-hot heart, its
+/// shine.
+const EMBER_HOT: [f32; 3] = [1.0, 0.78, 0.55];
+const EMBER_COOL: [f32; 3] = [0.9, 0.2, 0.06];
+/// How hard the fire's air pushes an ember about (units a second², each its own share of it),
+/// and how fast one starts tumbling (its turn's speed, `particle_motion`'s units).
+const EMBER_WANDER: f32 = 80.0;
+const EMBER_SPIN: f32 = 70.0;
 /// The Moon's moondust (`moon.glsl`'s `MO_WHITE`, `MO_SILVER`, `MO_LILAC` and `MO_PURPLE`).
 const MOONLIGHT: [[f32; 3]; 4] = [
     [0.94, 0.97, 1.0],
@@ -408,6 +426,12 @@ pub(crate) fn frame(gpu: &mut crate::GpuState, now: Instant) {
             ((unit(seed, 9) - 0.5) * 30.0, (unit(seed, 8) - 0.5) * 12.0)
         } else if moon || doom {
             (unit(seed, 9) * 360.0, (unit(seed, 8) - 0.5) * 120.0)
+        } else if ember {
+            // A flake tumbling fast, so it flickers from a sliver to a chip.
+            (
+                unit(seed, 9) * 360.0,
+                (unit(seed, 8) - 0.5) * 2.0 * EMBER_SPIN,
+            )
         } else {
             (unit(seed, 9) * 360.0, (unit(seed, 8) - 0.5) * 50.0)
         };
@@ -450,24 +474,35 @@ pub(crate) fn frame(gpu: &mut crate::GpuState, now: Instant) {
         } else {
             [constant(r), constant(g), constant(b)]
         };
+        let motion = crate::particle_motion::Motion::new(
+            spawn.origin,
+            spawn.velocity,
+            // Sinking slowly, as a petal does in air (a crane climbing).
+            Vec3::new(0.0, 0.0, (spec.rise - spec.fall) * 0.6),
+            angle,
+            spin,
+            now,
+        );
+        // An ember rides the fire's air: pushed about along a tangled path of its own, its
+        // fling dying away, some going out early and some living on (Sekiro's fire embers).
+        let (motion, lives) = if ember {
+            (
+                motion.with_wander(EMBER_WANDER * (0.6 + 0.8 * unit(seed, 11)), seed),
+                0.45 + 1.1 * unit(seed, 10),
+            )
+        } else {
+            (motion, 0.8 + 0.4 * unit(seed, 10))
+        };
         gpu.particles.push(Particle {
-            motion: crate::particle_motion::Motion::new(
-                spawn.origin,
-                spawn.velocity,
-                // Sinking slowly, as a petal does in air (a crane climbing).
-                Vec3::new(0.0, 0.0, (spec.rise - spec.fall) * 0.6),
-                angle,
-                spin,
-                now,
-            ),
+            motion,
             spawned_at: now,
             delay: Duration::ZERO,
-            lifetime: Duration::from_secs_f32(spec.life * (0.8 + 0.4 * unit(seed, 10))),
+            lifetime: Duration::from_secs_f32(spec.life * lives),
             size: crate::effect_envelope::Envelope::from_values(
                 size,
                 match spec.kind {
                     PetalKind::Crane => size,
-                    PetalKind::Ember => size * 0.35,
+                    PetalKind::Ember => size * 0.45,
                     _ => size * 0.8,
                 },
                 0.0,
@@ -603,6 +638,7 @@ mod tests {
         rise: 0.0,
         fling: DEFAULT_FLING,
         moving: 0.0,
+        idle: 0.0,
         turn: 0.0,
     };
 

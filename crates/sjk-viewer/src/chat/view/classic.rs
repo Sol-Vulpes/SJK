@@ -10,7 +10,7 @@
 //!
 //! An SJK chat message is drawn as JoF EJK draws one (`CG_SJKChatBoxPaint`): the icon of
 //! the client it came from, the sender's name in its own colours with a green `+` for a
-//! verified sender, the label (`SJK`, `ALL/SJK`, a clan chat's) and the text in SJK's
+//! verified sender, the label (`SJK`, `ALL/SJK`) and the text in SJK's
 //! golds, the rest of a long message lined up after the icon.
 //!
 //! The field is `Con_DrawNotify`'s chat line (`client/cl_console.cpp`) as JoF EJK's
@@ -71,11 +71,9 @@ impl HubLead<'_> {
 /// line, drawn after [`ChatLine::lead`]).
 fn hub_lead(line: &ChatLine, alpha: f32) -> Option<HubLead<'_>> {
     let hub = line.hub.as_ref()?;
-    let clan = line.channel.clan();
-    let text_colour = match (hub.tier, clan) {
-        (Some(tier), _) => tier.colour_alpha(alpha),
-        (None, Some(clan)) => clan_colour(clan, alpha),
-        (None, None) => rgb(classic::SJK_TEXT, alpha),
+    let text_colour = match hub.tier {
+        Some(tier) => tier.colour_alpha(alpha),
+        None => rgb(classic::SJK_TEXT, alpha),
     };
     Some(HubLead {
         // A drop and the SJK team's lines are the hub's news: no client sent them.
@@ -87,11 +85,9 @@ fn hub_lead(line: &ChatLine, alpha: f32) -> Option<HubLead<'_>> {
             _ if hub.official => "",
             Some(_) => "",
             None if hub.in_all => "ALL/SJK",
-            None => crate::chat::tabs::label(line.channel),
+            None => "SJK",
         },
-        label_colour: clan.map_or(rgb(classic::SJK_LABEL, alpha), |clan| {
-            clan_colour(clan, alpha)
-        }),
+        label_colour: rgb(classic::SJK_LABEL, alpha),
         text_colour,
     })
 }
@@ -727,7 +723,6 @@ mod tests {
             emoji: String::new(),
             client: client.to_owned(),
             holocron: None,
-            channel: sjk_identity::HubChannel::Sjk,
             reactions: Default::default(),
             official: None,
         }

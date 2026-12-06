@@ -32,11 +32,44 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Collection > Tags lists every GIF tag you hold: with many credits cards it showed only the first few, so a GIF tag you made went missing from the wall though the hub kept it and the blank tag paid for it _(Kushina)_
+
+## 2026.1206.1 (Beta) | 06/12/2026
+
+A fix for the Collection freezing the game on some graphics cards.
+
+> Collection: Opening the Collection no longer freezes the game while it prepares every blade at once.
+> Blades: The menus prepare the remaining blades in the background, one at a time, never during a match.
+> Shader cache: Prepared blades are saved to disk sooner, so the work is done once and kept.
+
+- Collection: the background pictures only use blades already prepared, so the Collection no longer asks for every blade at once and freezes (several seconds each on some cards); in the menus, off any server, the remaining blades are prepared one at a time into the shader cache, which is now also saved two minutes after its first unsaved entry (hub #354) _(Sol; reported by Foshin)_
+
+## 2026.1204.1 (Beta) | 04/12/2026
+
+The gold starburst returns as SJK's emblem, in 3D, the Esc menu is rebuilt round it, and polls read as questions.
+
+> Emblem: The old gold starburst is back, modelled in 3D, with turning rings and a blue pulse on its sword in the menus.
+> Esc menu: The emblem's dial comes into the match, with the tools along the top and fixed places for the match, the vote and SJK chat.
+> Polls and votes: A poll shows its whole question in its colours, and votes read in words, with Yes and No on F1 and F2.
+> Chat: SJK chat is the only hub chat now, and it no longer repeats in the server's All chat.
+> Snow and models: Thicker settled snow that costs far less, and steadier hair and hands on rig models.
+
+- SJK's emblem is the old gold starburst again, modelled in 3D with its hidden JK in the sword: the game's icon, the window and taskbar icon, the menus, the mark before SJK chat lines and the site. In the menus its rings turn, a blue pulse runs up the sword and its glow breathes _(Sol)_
+- Esc menu: the game menu takes the main page's dial, SJK's emblem large inside the ring with the gold arc and its dotted line pointing at the chosen entry; the match, the vote and the SJK chat each have a fixed part of the right column, a vote or poll always in its own _(Sol)_
+- Polls (JA+'s ampoll too) show whole in their colours, wrapped, on the HUD and in the Esc menu, and votes read in words ("Map: mp/ffa3") _(Sol)_
+- Menus over the world: the main page and the Esc menu float on the game with soft fixed fades from the sides, top and bottom, no boxes, and every part keeps its place whatever it shows _(Sol)_
+- Esc menu: Camera control, What's new, Credits, Report a bug, SJK chat and the staff tools move to a bar along the top, in groups, with what each opens said under it _(Sol)_
+- Esc menu: pictures on the entries and on Join, Spectate, Class and side, Call a vote, Yes and No; in a team game one Choose team button opens the Team page _(Sol)_
+- Settings: 17 headings that shared another's picture (Preset, Translation, Sith cloud, Map tools...) have their own _(Sol)_
+- Main menu: the emblem, its ring and the menu move to the left, so the middle of the screen opens onto the map _(Sol)_
+- Icons: every settings and menu icon sits centred on its disc (some were up to 8 pixels off), and a button's picture and word stand centred together _(Sol)_
+- Solfox and Creyon (hub models): Solfox's hands are smaller and his neck seam is closed; Creyon gets Solfox-style hands, and his shoulder, neck, wrist and tail openings are closed with a tail root that no longer folds _(Sanjisan)_
 - Chat translation into any language: Settings > Chat > Translate into (`cl_chatTranslateTo`, English by default) picks the language a clicked line, `/tr` or the SJK chat page's Translate puts it into, from a list of 41 or any language code the translator knows typed in the console (`cl_chatTranslateTo pt-PT`). Lines already in that language are never offered, and English lines are offered when you read another. `cl_chatTranslateSkip` now lists only the other languages you read (empty by default). Needs the updated hub for any language but English _(Slash, PR #475)_
 - Rig models: a `layer` line can end in `within <units>`, so columns of hair layered on each other stay close and the hair between them no longer stretches on fast moves or pushes; a `dynamic` line can `skip` body parts, say `keepside` so parts push it out the side it lies on (hair behind the back goes back off it, not round its side), say `drape` so a push carries the chain below along without turning it out (hair lies close along the back) and say `noground` to keep the body's push without lying flat on the floor _(Kushina, PR #473)_
 - Snow settles (`r_weatherSnowCover`): a thicker layer that lies on the level ground and gentle slopes only, in drifts and soft lumps, with a raised edge, ledge lips and wind-plastered walls, a little snow blown in past doorways, white and blue to lilac glints, a brighter moonlit blue at night and none on water or lava. Its full detail now reaches about three times as far, steep slopes no longer break up or flicker, and it costs far less _(Kushina, PR #476)_
 - Rig models hold a two-handed saber with the left hand on the hilt: a model whose arms are built unlike Kyle's no longer grips beside it _(Sanjisan, PR #467)_
-- Collection > Tags lists every GIF tag you hold: with many credits cards it showed only the first few, so a GIF tag you made went missing from the wall though the hub kept it and the blank tag paid for it _(Kushina)_
+- Clan chats: the JoF and S chats are discontinued (04/12/2026), SJK chat is the only hub chat; their buttons, keys (`messagemode7`, `messagemode8`) and settings are gone _(Sol)_
+- SJK chat stays in SJK chat (04/12/2026): on JoF servers too, a message is no longer also said in the server's All chat, and the JoF notice card, the red note and Send only in SJK are gone. Lines that JoF EternalJK or older SJK clients still say in All chat show once, labelled ALL/SJK _(Sol)_
 
 ## 2026.1202.1 (Beta) | 02/12/2026
 

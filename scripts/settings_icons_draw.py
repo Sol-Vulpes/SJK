@@ -6,7 +6,9 @@ a darker face engraved with faint spokes, lit from the top left) is computed, an
 symbol is a glyph of the Phosphor Icons "fill" font (MIT, https://phosphoricons.com),
 laid on it as a raised white plate with a soft shadow. A few symbols Phosphor has no
 glyph for (the crossed lightsabers) are drawn here. ICONS are whole atlas cells
-(128x128); SMALL, the sub-headings' own, are 64x64.
+(128x128); SMALL, the sub-headings' own, are 64x64; SHEET, drawn since 03/12/2026, are
+whole cells kept in `sheet/`, which the client packs into a texture of their own (the
+UI atlas is full).
 
     python scripts/settings_icons_draw.py <phosphor> crates/sjk-viewer/assets/settings
 
@@ -133,6 +135,48 @@ SMALL = {
 }
 SMALL_SIZE = CELL // 2
 
+# Whole-cell pictures past the atlas (`sheet/`, `ui_renderer/icon_sheet.rs`): the Esc
+# menu's entries, tools and buttons, and the Settings sub-headings that wore another
+# heading's picture.
+SHEET = {
+    # The Esc menu's entries.
+    "resume": "play",
+    "profile": "user-circle",
+    "collection": "trophy",
+    "everyone": "users-three",
+    "servers": "hard-drives",
+    "leave": "sign-out",
+    # Its tools and the match card's buttons.
+    "news": "newspaper-clipping",
+    "bug": "bug",
+    "map_editor": "map-pin-area",
+    "staff_tools": "shield-star",
+    "join": "sign-in",
+    "watch": "eye",
+    "siege_class": "shield-chevron",
+    "call_vote": "megaphone",
+    "ballot_yes": "thumbs-up",
+    "ballot_no": "thumbs-down",
+    # Settings' sub-headings that had a stand-in.
+    "preset": "sliders-horizontal",
+    "materials": "paint-bucket",
+    "light_shafts": "sun-horizon",
+    "rain_looks": "drop",
+    "chat_sounds": "speaker-simple-high",
+    "duel_lines": "chat-centered-text",
+    "translation": "translate",
+    "privacy": "lock-key",
+    "plugin_options": "plugs-connected",
+    "sith_cloud": "cloud",
+    "map_tools": "compass-tool",
+    "experimental": "flask",
+    "camera_aim": "target",
+    "force_shells": "shield",
+    "best_match": "star",
+    "more": "dots-three-circle",
+    "over_game": "stack",
+}
+
 
 def glyphs(package):
     """Each Phosphor fill glyph's character, by its name without the "-fill"."""
@@ -181,15 +225,49 @@ def disc():
     return Image.fromarray((np.dstack([rgb, alpha]) * 255).astype(np.uint8), "RGBA")
 
 
+# Every glyph is centred on its ink box. The lopsided ones (a play triangle, thumbs,
+# arrows out of a door, a megaphone, speakers, speech bubbles) look off that way, so
+# they also move this share of the way towards their centre of mass, at most this far
+# (cell pixels). Not the others: a trophy, a flask or a half-filled circle centred by
+# their mass would sit too low or off their own outline.
+OPTICAL_GLYPHS = {
+    "play", "sign-in", "sign-out", "thumbs-up", "thumbs-down", "megaphone",
+    "speaker-high", "speaker-simple-high", "chat-circle-dots", "chats",
+    "chat-centered-text",
+}
+OPTICAL = 0.5
+OPTICAL_MOST = 5.0
+
+
+def centred(mask, optical=False):
+    """`mask` moved so its visible shape sits on the disc's centre: its ink box centred,
+    nudged towards its centre of mass when `optical`."""
+    ink = np.asarray(mask, np.float32) / 255
+    ys, xs = np.nonzero(ink > 0.5)
+    if len(xs) == 0:
+        return mask
+    yy, xx = np.mgrid[0:N, 0:N]
+    weight = ink.sum()
+    box = np.array([(xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2])
+    mass = np.array([(ink * xx).sum() / weight, (ink * yy).sum() / weight])
+    most = OPTICAL_MOST * SS
+    seen = box + (np.clip(OPTICAL * (mass - box), -most, most) if optical else 0)
+    dx, dy = np.round((N - 1) / 2 - seen).astype(int)
+    out = Image.new("L", (N, N), 0)
+    out.paste(mask, (int(dx), int(dy)))
+    return out
+
+
 def symbol(font_path, found, spec):
-    """The symbol's shape, white on black, centred on the disc."""
+    """The symbol's shape, white on black, centred on the disc by its visible shape."""
     mask = Image.new("L", (N, N), 0)
     if callable(spec):
         spec(mask)
-        return mask
+        return centred(mask)
     name, size = spec if isinstance(spec, tuple) else (spec, 0.70)
     font = ImageFont.truetype(str(font_path), int(N * size))
     draw = ImageDraw.Draw(mask)
+    # Drawn roughly in the middle first: the font's box is not the glyph's ink.
     box = draw.textbbox((0, 0), found[name], font=font)
     draw.text(
         ((N - (box[2] - box[0])) / 2 - box[0], (N - (box[3] - box[1])) / 2 - box[1]),
@@ -197,7 +275,7 @@ def symbol(font_path, found, spec):
         font=font,
         fill=255,
     )
-    return mask
+    return centred(mask, name in OPTICAL_GLYPHS)
 
 
 def emboss(base, mask):
@@ -252,7 +330,11 @@ def main():
             out / "small" / f"{name}.png", optimize=True
         )
         drawn[name] = picture.resize((CELL, CELL), Image.LANCZOS)
-    print(f"{len(ICONS)} icons and {len(SMALL)} small ones in {out}")
+    (out / "sheet").mkdir(exist_ok=True)
+    for name, spec in SHEET.items():
+        drawn[name] = emboss(base, symbol(font, found, spec)).resize((CELL, CELL), Image.LANCZOS)
+        drawn[name].save(out / "sheet" / f"{name}.png", optimize=True)
+    print(f"{len(ICONS)} icons, {len(SMALL)} small ones and {len(SHEET)} on the sheet in {out}")
     if sheet_path:
         columns = 8
         rows = (len(drawn) + columns - 1) // columns

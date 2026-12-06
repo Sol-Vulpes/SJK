@@ -16,6 +16,16 @@ macro_rules! icon {
     };
 }
 
+/// One sheet icon: its name and its picture, `assets/settings/sheet/<name>.png`.
+macro_rules! sheet {
+    ($name:literal) => {
+        (
+            $name,
+            include_bytes!(concat!("../assets/settings/sheet/", $name, ".png")).as_slice(),
+        )
+    };
+}
+
 /// One small icon: its name and its picture, `assets/settings/small/<name>.png`.
 macro_rules! small {
     ($name:literal) => {
@@ -102,6 +112,45 @@ pub(crate) const SMALL: [(&str, &[u8]); 32] = [
     small!("online"),
 ];
 
+/// The whole-cell icons past the atlas, in the script's order, in a texture of their own
+/// (`ui_renderer::icon_sheet`): the Esc menu's entries, tools and buttons, and the
+/// Settings sub-headings that wore another heading's picture (03/12/2026).
+pub(crate) const SHEET: [(&str, &[u8]); 33] = [
+    sheet!("resume"),
+    sheet!("profile"),
+    sheet!("collection"),
+    sheet!("everyone"),
+    sheet!("servers"),
+    sheet!("leave"),
+    sheet!("news"),
+    sheet!("bug"),
+    sheet!("map_editor"),
+    sheet!("staff_tools"),
+    sheet!("join"),
+    sheet!("watch"),
+    sheet!("siege_class"),
+    sheet!("call_vote"),
+    sheet!("ballot_yes"),
+    sheet!("ballot_no"),
+    sheet!("preset"),
+    sheet!("materials"),
+    sheet!("light_shafts"),
+    sheet!("rain_looks"),
+    sheet!("chat_sounds"),
+    sheet!("duel_lines"),
+    sheet!("translation"),
+    sheet!("privacy"),
+    sheet!("plugin_options"),
+    sheet!("sith_cloud"),
+    sheet!("map_tools"),
+    sheet!("experimental"),
+    sheet!("camera_aim"),
+    sheet!("force_shells"),
+    sheet!("best_match"),
+    sheet!("more"),
+    sheet!("over_game"),
+];
+
 /// A small icon's side: half the atlas cell's.
 pub(crate) const SMALL_SIZE: u32 = crate::ui_renderer::ICON_SIZE / 2;
 
@@ -124,6 +173,23 @@ impl Picture {
             uv: self.uv,
         }
     }
+}
+
+/// Every sheet icon's texture and pixels, for the menu snapshots, which draw each
+/// texture whole.
+#[cfg(test)]
+pub(crate) fn sheet_pictures() -> Vec<(sjk_ui::TextureId, image::RgbaImage)> {
+    SHEET
+        .iter()
+        .enumerate()
+        .filter_map(|(cell, (_, bytes))| {
+            let icon = image::load_from_memory(bytes).ok()?.into_rgba8();
+            Some((
+                crate::ui_renderer::icon_sheet::cell_texture(cell as u32),
+                icon,
+            ))
+        })
+        .collect()
 }
 
 /// The cell of small icon `index` and the quarter of it the icon fills, as corners
@@ -189,6 +255,12 @@ pub(crate) fn texture(name: &str) -> Option<sjk_ui::TextureId> {
         .position(|(icon, _)| *icon == name)
         .map(crate::ui_renderer::settings_icon)
         .or_else(|| {
+            SHEET
+                .iter()
+                .position(|(icon, _)| *icon == name)
+                .map(|cell| crate::ui_renderer::icon_sheet::cell_texture(cell as u32))
+        })
+        .or_else(|| {
             crate::quick_wheel::catalog::icon_index(name).map(crate::ui_renderer::wheel_icon)
         })
 }
@@ -223,6 +295,19 @@ mod tests {
             assert!(cells.iter().any(|(texture, _)| *texture == place.texture));
             assert!(!seen.contains(&(place.texture, place.uv[0])), "{name}");
             seen.push((place.texture, place.uv[0]));
+        }
+        for (name, bytes) in SHEET {
+            assert!(
+                !ICONS.iter().chain(&SMALL).any(|(icon, _)| *icon == name),
+                "{name} is on the sheet and in the atlas"
+            );
+            assert!(
+                crate::quick_wheel::catalog::icon_index(name).is_none(),
+                "{name} is a wheel icon too"
+            );
+            let icon = image::load_from_memory(bytes).expect(name);
+            let size = crate::ui_renderer::ICON_SIZE;
+            assert_eq!((icon.width(), icon.height()), (size, size), "{name}");
         }
         for (name, bytes) in ICONS {
             let icon = image::load_from_memory(bytes).expect(name);

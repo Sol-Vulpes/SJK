@@ -93,6 +93,7 @@ impl BladeColor {
                 stirred: false,
                 trail_kind: Default::default(),
                 wake: false,
+                blaze: false,
                 flash: None,
                 crackle: false,
                 flash_light: None,

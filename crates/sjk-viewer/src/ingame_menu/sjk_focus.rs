@@ -1,26 +1,27 @@
 //! What the SJK UI's in-game main page offers beside its list (`docs/sjk-ui.md`,
-//! In-game menu): the row of small icon buttons under the emblem ([`Icon`]) and the
-//! match card's controls ([`Control`]), and how the keyboard moves between the three
+//! In-game menu): the bar of tools along the top ([`Icon`]) and the
+//! right column's controls ([`Control`]: the match part's side buttons, the vote
+//! part's), and how the keyboard moves between the three
 //! ([`Focus`], [`step`]). The drawing is `sjk_view.rs`'s, what each one does
 //! `sjk_actions.rs`'s; this module holds only the model, so the tests can walk it.
 //!
 //! - Up and Down move along the list (as before); Right from the list enters the card.
-//! - Tab moves list, then the bottom row, then the card's controls, then the docked
+//! - Tab moves list, then the bar of tools, then the card's controls, then the docked
 //!   SJK chat's field, then the list again; Shift+Tab goes the other way.
-//! - In the bottom row Left and Right move between the icons (Right from the last
-//!   reaches the chat), Up returns to the list.
+//! - In the bar Left and Right move between the tools (Right from the last reaches the
+//!   card on the right), Down returns to the list.
 //! - On the card Left and Right move along a line of controls (Left from a line's
-//!   first returns to the list), Up and Down between its lines (Down from the last
-//!   reaches the chat).
-//! - On the chat's field Up returns to the list, Left reaches the row's last icon and
-//!   Right the card's last control.
+//!   first returns to the list), Up and Down between its lines (Up from the first
+//!   reaches the bar's last tool, Down from the last the chat).
+//! - On the chat's field Up and Right reach the right column's last control (the vote
+//!   part's, over the chat), Left returns to the list.
 //! - Enter acts on what has the keyboard (on the chat it starts typing); Escape returns
 //!   to the list from the row, the card or the chat, and from the list resumes the
 //!   match (the caller's).
 
 use sjk_client::LegacyTeamChoice;
 
-/// A small icon button of the row under the emblem, left to right.
+/// A tool of the bar along the top, left to right: its picture and its name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Icon {
     /// Camera control ([`super::Page::Shot`]); F8 opens it too.
@@ -107,12 +108,24 @@ impl Icon {
     pub(crate) fn picture(self) -> &'static str {
         match self {
             Self::Camera => "camera",
-            Self::WhatsNew => "whats_new",
+            Self::WhatsNew => "news",
             Self::Credits => "credits",
-            Self::ReportBug => "other_controls",
-            Self::Chat => "text",
-            Self::MapEditor => "maps_own",
-            Self::Staff => "identity",
+            Self::ReportBug => "bug",
+            Self::Chat => "sjk_chat",
+            Self::MapEditor => "map_editor",
+            Self::Staff => "staff_tools",
+        }
+    }
+
+    /// Its group in the bar, which a thin line parts from the next: the camera; what
+    /// SJK says (What's new, Credits); talking to people (Report a bug, SJK chat); the
+    /// staff's.
+    pub(crate) fn group(self) -> u8 {
+        match self {
+            Self::Camera => 0,
+            Self::WhatsNew | Self::Credits => 1,
+            Self::ReportBug | Self::Chat => 2,
+            Self::MapEditor | Self::Staff => 3,
         }
     }
 }
@@ -125,6 +138,8 @@ pub(crate) enum Control {
     VoteNo,
     /// Join a side, or spectate.
     Team(LegacyTeamChoice),
+    /// A team game: the Team page, to choose a side (one button, not one per side).
+    Teams,
     /// Siege: its page of classes and sides.
     SiegeClass,
     /// No vote on: the call-vote page.
@@ -141,25 +156,27 @@ impl Control {
             Self::Team(LegacyTeamChoice::Red) => "Join red",
             Self::Team(LegacyTeamChoice::Blue) => "Join blue",
             Self::Team(LegacyTeamChoice::Spectator) => "Spectate",
+            Self::Teams => "Choose team",
             Self::SiegeClass => "Class and side",
             Self::CallVote => "Call a vote",
         }
     }
 
-    /// The reliable command it sends the server, when it sends one rather than
-    /// opening a page.
-    pub(crate) fn command(self) -> Option<&'static [u8]> {
+    /// Its picture before its label (`settings_icons::picture`).
+    pub(crate) fn picture(self) -> &'static str {
         match self {
-            Self::VoteYes => Some(b"vote yes"),
-            Self::VoteNo => Some(b"vote no"),
-            Self::Team(choice) => Some(sjk_client::legacy_team_command(choice)),
-            Self::SiegeClass | Self::CallVote => None,
+            Self::VoteYes => "ballot_yes",
+            Self::VoteNo => "ballot_no",
+            Self::Team(LegacyTeamChoice::Spectator) => "watch",
+            Self::Team(_) | Self::Teams => "join",
+            Self::SiegeClass => "siege_class",
+            Self::CallVote => "call_vote",
         }
     }
 }
 
-/// A card control as laid out: the line of the card it stands on (0 the vote's,
-/// 1 the side's, 2 the foot's) and whether it can be taken now.
+/// A card control as laid out: the line of the right column it stands on (0 the match
+/// part's side buttons, 1 the vote part's) and whether it can be taken now.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Placed {
     pub(crate) control: Control,
@@ -168,9 +185,8 @@ pub(crate) struct Placed {
 }
 
 /// Lines of the card's controls.
-pub(crate) const VOTE_LINE: u8 = 0;
-pub(crate) const SIDE_LINE: u8 = 1;
-pub(crate) const FOOT_LINE: u8 = 2;
+pub(crate) const SIDE_LINE: u8 = 0;
+pub(crate) const VOTE_LINE: u8 = 1;
 
 /// The card's controls this frame, in reading order (fixed storage).
 #[derive(Clone, Copy, Debug)]
@@ -213,10 +229,11 @@ impl Controls {
         }
     }
 
-    /// The card's controls for `game`: Yes and No while a vote is on; the side's
-    /// buttons (Join red, Join blue and Spectate in a team game, Join and Spectate
-    /// otherwise, Class and side and Spectate in Siege), the side the player is on
-    /// passed over; Call a vote at the foot while no vote is on.
+    /// The right column's controls for `game`, top down: the match part's two side
+    /// buttons (Join and Spectate; in a team game Choose team, which opens the Team
+    /// page, and Spectate; in Siege Class and side and Spectate), the side the player
+    /// is on passed over; then the vote part's Yes and No while a vote is on, else Call
+    /// a vote.
     pub(crate) fn for_match(game: Match) -> Self {
         let mut controls = Self::none();
         if !game.known {
@@ -225,23 +242,10 @@ impl Controls {
         let watching = game.team == 3;
         // A follower's Spectate goes back to the free camera.
         let free_camera = watching && !game.following;
-        if game.vote {
-            controls.push(Control::VoteYes, VOTE_LINE, true);
-            controls.push(Control::VoteNo, VOTE_LINE, true);
-        }
         if game.siege {
             controls.push(Control::SiegeClass, SIDE_LINE, true);
         } else if game.team_game {
-            controls.push(
-                Control::Team(LegacyTeamChoice::Red),
-                SIDE_LINE,
-                game.team != 1,
-            );
-            controls.push(
-                Control::Team(LegacyTeamChoice::Blue),
-                SIDE_LINE,
-                game.team != 2,
-            );
+            controls.push(Control::Teams, SIDE_LINE, true);
         } else {
             controls.push(Control::Team(LegacyTeamChoice::Free), SIDE_LINE, watching);
         }
@@ -250,8 +254,11 @@ impl Controls {
             SIDE_LINE,
             !free_camera,
         );
-        if !game.vote {
-            controls.push(Control::CallVote, FOOT_LINE, true);
+        if game.vote {
+            controls.push(Control::VoteYes, VOTE_LINE, true);
+            controls.push(Control::VoteNo, VOTE_LINE, true);
+        } else {
+            controls.push(Control::CallVote, VOTE_LINE, true);
         }
         controls
     }
@@ -344,7 +351,7 @@ impl Controls {
     /// below `control`'s.
     fn across(&self, control: Control, down: bool) -> Option<Control> {
         let (line, column) = self.place(control)?;
-        let lines: [u8; 3] = [VOTE_LINE, SIDE_LINE, FOOT_LINE];
+        let lines: [u8; 2] = [SIDE_LINE, VOTE_LINE];
         let mut candidates: Vec<u8> = lines
             .into_iter()
             .filter(|other| if down { *other > line } else { *other < line })
@@ -410,7 +417,7 @@ pub(crate) enum Step {
     Stay,
 }
 
-/// Where `movement` takes the keyboard from `focus`, with `icons` in the bottom row,
+/// Where `movement` takes the keyboard from `focus`, with `icons` in the bar,
 /// `controls` on the card and the SJK chat docked or not (`chat`).
 pub(crate) fn step(
     focus: Focus,
@@ -435,7 +442,7 @@ pub(crate) fn step(
         (Focus::Row(icon), Move::Left | Move::Right) => {
             let at = icons.iter().position(|shown| *shown == icon).unwrap_or(0);
             let next = if movement == Move::Right {
-                icons.get(at + 1).copied().map(Focus::Row).or(field)
+                icons.get(at + 1).copied().map(Focus::Row).or(card_first)
             } else {
                 at.checked_sub(1)
                     .and_then(|before| icons.get(before))
@@ -444,8 +451,8 @@ pub(crate) fn step(
             };
             to(next)
         }
-        (Focus::Row(_), Move::Up) => Step::To(Focus::List),
-        (Focus::Row(_), Move::Down) => Step::Stay,
+        (Focus::Row(_), Move::Down) => Step::To(Focus::List),
+        (Focus::Row(_), Move::Up) => Step::Stay,
         (Focus::Row(_), Move::Tab) => Step::To(card_first.or(field).unwrap_or(Focus::List)),
         (Focus::Row(_), Move::BackTab) => Step::To(Focus::List),
         (Focus::Card(control), Move::Left) => Step::To(
@@ -454,14 +461,17 @@ pub(crate) fn step(
                 .map_or(Focus::List, Focus::Card),
         ),
         (Focus::Card(control), Move::Right) => to(controls.along(control, true).map(Focus::Card)),
-        (Focus::Card(control), Move::Up) => to(controls.across(control, false).map(Focus::Card)),
+        (Focus::Card(control), Move::Up) => to(controls
+            .across(control, false)
+            .map(Focus::Card)
+            .or(last_icon)),
         (Focus::Card(control), Move::Down) => {
             to(controls.across(control, true).map(Focus::Card).or(field))
         }
         (Focus::Card(_), Move::Tab) => Step::To(field.unwrap_or(Focus::List)),
         (Focus::Card(_), Move::BackTab) => Step::To(first_icon.unwrap_or(Focus::List)),
-        (Focus::Chat, Move::Up) => Step::To(Focus::List),
-        (Focus::Chat, Move::Left) => to(last_icon),
+        (Focus::Chat, Move::Up) => Step::To(card_last.unwrap_or(Focus::List)),
+        (Focus::Chat, Move::Left) => Step::To(Focus::List),
         (Focus::Chat, Move::Right) => to(card_last),
         (Focus::Chat, Move::Down) => Step::Stay,
         (Focus::Chat, Move::Tab) => Step::To(Focus::List),
@@ -494,25 +504,24 @@ mod tests {
 
     #[test]
     fn the_card_offers_the_sides_and_the_vote_the_match_has() {
-        // A CTF on blue, no vote: both sides and Spectate, blue passed over, then
-        // Call a vote at the foot.
+        // A CTF on blue, no vote: Choose team (the Team page) and Spectate in the match
+        // part, Call a vote in the vote part (round 4, 03/12/2026).
         assert_eq!(
             labels(&Controls::for_match(game(true, 2, false))),
             [
-                ("Join red", SIDE_LINE, true),
-                ("Join blue", SIDE_LINE, false),
+                ("Choose team", SIDE_LINE, true),
                 ("Spectate", SIDE_LINE, true),
-                ("Call a vote", FOOT_LINE, true),
+                ("Call a vote", VOTE_LINE, true),
             ]
         );
-        // An FFA with a vote on: Yes and No first, no Call a vote.
+        // An FFA with a vote on: the side first, then Yes and No; no Call a vote.
         assert_eq!(
             labels(&Controls::for_match(game(false, 0, true))),
             [
-                ("Yes", VOTE_LINE, true),
-                ("No", VOTE_LINE, true),
                 ("Join", SIDE_LINE, false),
                 ("Spectate", SIDE_LINE, true),
+                ("Yes", VOTE_LINE, true),
+                ("No", VOTE_LINE, true),
             ]
         );
         // Watching an FFA: Join offered, Spectate passed over.
@@ -541,39 +550,24 @@ mod tests {
                 ("Spectate", SIDE_LINE, true)
             ]
         );
+        // Never more than two buttons on the side's line.
+        for team_game in [false, true] {
+            for team in 0..4 {
+                let controls = Controls::for_match(game(team_game, team, false));
+                let side = controls
+                    .as_slice()
+                    .iter()
+                    .filter(|placed| placed.line == SIDE_LINE)
+                    .count();
+                assert_eq!(side, 2);
+            }
+        }
         // No match, no card.
         let none = Controls::for_match(Match {
             known: false,
             ..game(true, 1, true)
         });
         assert!(none.as_slice().is_empty());
-    }
-
-    #[test]
-    fn the_cards_controls_send_the_servers_own_commands() {
-        let sent = |control: Control| {
-            control
-                .command()
-                .map(|bytes| std::str::from_utf8(bytes).unwrap())
-        };
-        assert_eq!(sent(Control::VoteYes), Some("vote yes"));
-        assert_eq!(sent(Control::VoteNo), Some("vote no"));
-        assert_eq!(sent(Control::Team(LegacyTeamChoice::Red)), Some("team red"));
-        assert_eq!(
-            sent(Control::Team(LegacyTeamChoice::Blue)),
-            Some("team blue")
-        );
-        assert_eq!(
-            sent(Control::Team(LegacyTeamChoice::Free)),
-            Some("team free")
-        );
-        assert_eq!(
-            sent(Control::Team(LegacyTeamChoice::Spectator)),
-            Some("team s")
-        );
-        // These open pages instead.
-        assert_eq!(sent(Control::CallVote), None);
-        assert_eq!(sent(Control::SiegeClass), None);
     }
 
     #[test]
@@ -599,10 +593,7 @@ mod tests {
         assert_eq!(Icon::Camera.key(), Some("F8"));
         for icon in Icon::ALL {
             assert!(
-                crate::settings_icons::ICONS
-                    .iter()
-                    .any(|(name, _)| *name == icon.picture())
-                    || crate::quick_wheel::catalog::icon_index(icon.picture()).is_some(),
+                crate::settings_icons::picture(icon.picture()).is_some(),
                 "{icon:?}"
             );
         }
@@ -625,8 +616,7 @@ mod tests {
             seen,
             [
                 Focus::Row(Icon::Camera),
-                // Join blue is passed over: the player is on blue.
-                Focus::Card(Control::Team(LegacyTeamChoice::Red)),
+                Focus::Card(Control::Teams),
                 Focus::List,
             ]
         );
@@ -676,9 +666,10 @@ mod tests {
         );
         assert_eq!(
             step(Focus::List, Move::Right, icons, &card, false),
-            Step::To(Focus::Card(Control::VoteYes))
+            Step::To(Focus::Card(Control::Teams))
         );
-        // The row: Left and Right along it, its ends stay, Up back to the list.
+        // The bar: Left and Right along it, Right from its end to the card, Down back
+        // to the list.
         assert_eq!(
             step(Focus::Row(Icon::Camera), Move::Right, icons, &card, false),
             Step::To(Focus::Row(Icon::WhatsNew))
@@ -689,11 +680,27 @@ mod tests {
         );
         assert_eq!(
             step(Focus::Row(Icon::Staff), Move::Right, icons, &card, false),
-            Step::Stay
+            Step::To(Focus::Card(Control::Teams))
+        );
+        assert_eq!(
+            step(Focus::Row(Icon::Credits), Move::Down, icons, &card, false),
+            Step::To(Focus::List)
         );
         assert_eq!(
             step(Focus::Row(Icon::Credits), Move::Up, icons, &card, false),
-            Step::To(Focus::List)
+            Step::Stay
+        );
+        // Up from the column's first line (the match part's) reaches the bar's last
+        // tool.
+        assert_eq!(
+            step(
+                Focus::Card(Control::Team(LegacyTeamChoice::Spectator)),
+                Move::Up,
+                icons,
+                &card,
+                false
+            ),
+            Step::To(Focus::Row(Icon::Staff))
         );
         // The card: along a line, Left from its first back to the list.
         assert_eq!(
@@ -716,8 +723,22 @@ mod tests {
             ),
             Step::To(Focus::List)
         );
-        // Down from No to the side's line, nearest its place: on red, Join red is
-        // passed over, so Join blue under No.
+        // Down from Spectate to the vote part, nearest its place: No under it; Up
+        // from Yes back to Choose team.
+        assert_eq!(
+            step(
+                Focus::Card(Control::Team(LegacyTeamChoice::Spectator)),
+                Move::Down,
+                icons,
+                &card,
+                false
+            ),
+            Step::To(Focus::Card(Control::VoteNo))
+        );
+        assert_eq!(
+            step(Focus::Card(Control::VoteYes), Move::Up, icons, &card, false),
+            Step::To(Focus::Card(Control::Teams))
+        );
         assert_eq!(
             step(
                 Focus::Card(Control::VoteNo),
@@ -726,33 +747,13 @@ mod tests {
                 &card,
                 false
             ),
-            Step::To(Focus::Card(Control::Team(LegacyTeamChoice::Blue)))
-        );
-        assert_eq!(
-            step(
-                Focus::Card(Control::Team(LegacyTeamChoice::Spectator)),
-                Move::Up,
-                icons,
-                &card,
-                false
-            ),
-            Step::To(Focus::Card(Control::VoteNo))
-        );
-        assert_eq!(
-            step(
-                Focus::Card(Control::Team(LegacyTeamChoice::Spectator)),
-                Move::Down,
-                icons,
-                &card,
-                false
-            ),
             Step::Stay
         );
-        // A control that went away (the vote ended) settles on the card's first.
+        // A control that went away (the vote ended) settles on the column's first.
         let quiet = Controls::for_match(game(true, 1, false));
         assert_eq!(
             Focus::Card(Control::VoteNo).settle(icons, &quiet, false),
-            Focus::Card(Control::Team(LegacyTeamChoice::Blue))
+            Focus::Card(Control::Teams)
         );
     }
 
@@ -760,7 +761,7 @@ mod tests {
     fn the_docked_chat_joins_the_tab_cycle_and_the_arrows() {
         let icons = Icon::shown(false, false);
         let card = Controls::for_match(game(true, 2, false));
-        let red = Focus::Card(Control::Team(LegacyTeamChoice::Red));
+        let red = Focus::Card(Control::Teams);
         let vote = Focus::Card(Control::CallVote);
         let mut focus = Focus::List;
         let mut seen = Vec::new();
@@ -783,22 +784,19 @@ mod tests {
             step(Focus::Chat, Move::BackTab, icons, &card, true),
             Step::To(vote)
         );
-        // The row's last icon and the card's foot reach it; from it Up is the list.
-        assert_eq!(
-            step(Focus::Row(Icon::Chat), Move::Right, icons, &card, true),
-            Step::To(Focus::Chat)
-        );
+        // The column's last control (Call a vote, over the chat) reaches it; from it Up
+        // and Right go back there, Left to the list.
         assert_eq!(
             step(vote, Move::Down, icons, &card, true),
             Step::To(Focus::Chat)
         );
         assert_eq!(
             step(Focus::Chat, Move::Up, icons, &card, true),
-            Step::To(Focus::List)
+            Step::To(vote)
         );
         assert_eq!(
             step(Focus::Chat, Move::Left, icons, &card, true),
-            Step::To(Focus::Row(Icon::Chat))
+            Step::To(Focus::List)
         );
         assert_eq!(
             step(Focus::Chat, Move::Right, icons, &card, true),

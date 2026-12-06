@@ -297,42 +297,15 @@ toy) keeps its words. The words and the switch are
 
 ### SJK chat on JoF servers
 
-[sjk-mod-jof/sjk_chat.rs](../crates/sjk-mod-jof/src/sjk_chat.rs) says what the player
-says on the SJK chat in a JoF server's All chat too, during a match, once the hub took
-it, as JoF EternalJK does. JoF asked for it so that SJK chat does not split their
-players away from All chat (Sol's decision, 22/10/2026, after Milamber's #194). It is
-part of JoF tools and has no switch of its own: with `mod_jof 0`, on any other server,
-in local games and in the menus, nothing is said anywhere but the SJK chat, and the base
-client holds no server-specific rule for it. The mod owns the `say` commands (tag, id at
-the end, pieces of 149 bytes) and the words below; the viewer bridges them while the mod
-is loaded (`sjk_chat_frame.rs`, `GpuState::sjk_chat_said_in_all`). How copies show once
-for SJK chat players, labelled ALL/SJK, is the core's and works on every server:
-[hub-chat.md](hub-chat.md#said-on-the-game-server-too).
-
-So players used to a private SJK chat are not misled:
-
-- **The notice.** The first time the player is in a match on a JoF server with SJK chat
-  on, a card over the game menu says SJK chat is said in All chat here, that JoF asked
-  for it, and that elsewhere it stays as it was. Got it (Enter or Escape, taken only
-  0.6 s after the card opens, so a jump or a key meant for the game does not) turns
-  `jof.sjkChatNotice` (archived, on by default) off; turning it back on shows the card
-  on the next JoF server. The card is the core's generic mod notice
-  ([mod_notice_card.rs](../crates/sjk-viewer/src/mod_notice_card.rs)): a mod gives the
-  words and the setting, the core draws it in the SJK UI's look in every menu style.
-- **The note.** While the in-game composer is on the SJK channel there, a small red box
-  on the channels' row reads "Also said in All chat: everyone on this server reads it".
-
-What stays in SJK chat only, even there (Sol, 22/10/2026):
-
-- **GIFs.** A message with a GIF (a GIPHY link, a favourite sent with `sjkgif`) is never
-  said on the server: its link would only spam the server's other players
-  (`player_identity::may_go_to_server`).
-- **Send only in SJK.** The SJK chat page offers every player a Send only in SJK button
-  under Send while copies apply; its hover card says JoF asked for SJK chat to be said
-  in All chat so the community does not split, so a message only in SJK should be
-  justified (`player_identity::chat_sjk_only`).
-- **Staff's Shift.** A staff key holding Shift while sending (Shift+Enter in the in-game
-  composer or on the page) sends only in SJK.
+From 22/10/2026 to 04/12/2026 JoF tools said what the player said on the SJK chat in a
+JoF server's All chat too, at JoF's request (after Milamber's #194), with a one-time
+notice card (`jof.sjkChatNotice`), a red note on the composer's SJK channel, the SJK
+chat page's Send only in SJK and staff's Shift+Enter. Since 04/12/2026 SJK chat is only
+shown in SJK chat and never said on the server (Sol's decision): JoF tools no longer
+send anything for it, and the card, its setting (dropped from saved profiles), the note
+and the button are gone. Copies that JoF EternalJK and older SJK clients still say there
+show once for SJK chat players, labelled ALL/SJK; that is the core's and works on every
+server: [hub-chat.md](hub-chat.md#copies-from-older-clients).
 
 ### Destruction client controls
 

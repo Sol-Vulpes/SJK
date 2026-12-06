@@ -61,6 +61,12 @@ pub(crate) struct Runtime {
     signature: u64,
     selection: Option<Selection>,
     sky_view: Option<math::View>,
+    /// The normalized-device rectangle of the main view the sky portal shows through:
+    /// its pass draws only there ([`sky_visibility::SkyVisibility::visible`]).
+    sky_rect: [f32; 4],
+    /// Each secondary view's projection times view, for culling its draws by its own
+    /// frustum: `[map portal, sky portal]`, set where the views are uploaded.
+    clips: [Mat4; 2],
     sky_visibility: sky_visibility::SkyVisibility,
 
     sky_orientation: Option<(Vec3, f32)>,
@@ -213,6 +219,8 @@ impl Runtime {
             selection: None,
             sky_view: None,
             sky_visibility,
+            sky_rect: [-1.0, -1.0, 1.0, 1.0],
+            clips: [Mat4::IDENTITY; 2],
 
             sky_orientation,
             offline_sky,
@@ -438,12 +446,13 @@ impl Runtime {
         let parent = view.inverse();
         let eye = parent.w_axis.truncate();
         let cluster = usize::try_from(bsp.leaves()[bsp.leaf_at(eye.to_array())].cluster).ok();
-        if !self
+        let Some(rect) = self
             .sky_visibility
             .visible(bsp, area_mask, cluster, projection * view)
-        {
+        else {
             return;
-        }
+        };
+        self.sky_rect = rect;
         if let Some((anchor, scale)) = self.sky_orientation {
             origin += (eye - anchor) * scale;
         }

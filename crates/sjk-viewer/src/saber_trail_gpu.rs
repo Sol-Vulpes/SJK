@@ -15,6 +15,8 @@ pub(crate) struct Runtime {
     /// [`crate::saber_trail::WAKE`].
     wake_pipeline: wgpu::RenderPipeline,
     any_wake: bool,
+    /// Whether one of them is a blaze (`saber_trail::BLAZE`), which bends further.
+    any_blaze: bool,
     material: wgpu::BindGroup,
     buffer: wgpu::Buffer,
     vertices: Vec<Vertex>,
@@ -173,6 +175,7 @@ impl Runtime {
             any_black: false,
             wake_pipeline,
             any_wake: false,
+            any_blaze: false,
             material,
             buffer,
             vertices: Vec::with_capacity(MAX_SEGMENTS * 6),
@@ -194,6 +197,10 @@ impl Runtime {
             .vertices
             .iter()
             .any(|vertex| vertex.style & crate::saber_trail::WAKE != 0);
+        self.any_blaze = self
+            .vertices
+            .iter()
+            .any(|vertex| vertex.style & crate::saber_trail::BLAZE != 0);
         self.vertex_count = u32::try_from(self.vertices.len()).unwrap_or(u32::MAX);
         if !self.vertices.is_empty() {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.vertices));
@@ -223,6 +230,12 @@ impl Runtime {
     /// Whether the last prepared frame has a slice that bends what is behind it.
     pub(crate) const fn has_wake(&self) -> bool {
         self.any_wake
+    }
+
+    /// Whether one of those is a blaze (`saber_trail::BLAZE`), bending as far as
+    /// `effect_bounds::BLAZE_REACH`.
+    pub(crate) const fn has_blaze(&self) -> bool {
+        self.any_blaze
     }
 
     /// Draw the heat wakes into the effect layer, the scene image bound in `scene`

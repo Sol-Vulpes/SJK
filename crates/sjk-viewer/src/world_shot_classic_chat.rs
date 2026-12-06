@@ -35,7 +35,6 @@ fn message(id: u64, name: &str, text: &str, client: &str) -> sjk_identity::ChatM
         text: text.to_owned(),
         holocron: None,
         official: None,
-        channel: Default::default(),
     }
 }
 

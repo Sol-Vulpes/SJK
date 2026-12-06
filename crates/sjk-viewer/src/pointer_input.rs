@@ -491,11 +491,6 @@ impl GpuState {
             self.e2e_whisper_card_choice(choice);
             return true;
         }
-        if self.mod_notice.card.is_open() {
-            let choice = self.mod_notice.card.handle_pointer(event);
-            self.mod_notice_choice(choice);
-            return true;
-        }
         if self.trades.window.is_open() {
             let choice = self.trades.window.handle_pointer(event);
             self.trade_window_choice(choice);

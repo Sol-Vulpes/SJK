@@ -28,6 +28,8 @@ var wake_sampler: sampler;
 // A vertex style's bit for a trail that bends what is behind it (`saber_trail::WAKE`), and
 // the style itself in the low byte (`saber_trail::STYLE`).
 const WAKE: u32 = 0x100u;
+// With WAKE, a wake that is a blaze (`saber_trail::BLAZE`, Sol's Sun blade's Heat wake).
+const BLAZE: u32 = 0x200u;
 const STYLE: u32 = 0xffu;
 
 struct VertexOutput {
@@ -119,18 +121,84 @@ fn plasma(input: VertexOutput, tint: vec3<f32>) -> vec3<f32> {
     return plasma_colour(tint, fresh) * level * 0.7 + vec3(1.0, 0.92, 0.75) * seam * 0.6;
 }
 
-// The flare (style 6): the plasma, and past the tip (V below 0, `saber_trail::FLARE_REACH`)
-// flames and thin magnetic loops licking off it, as prominences off the Sun's limb.
+// A fire's colour at `heat` (0 nothing, 1 white hot and over): deep red, the trail's own
+// colour, gold, then white; drawn added, so where it is cold it is gone.
+fn fire_ramp(heat: f32, tint: vec3<f32>) -> vec3<f32> {
+    let deep = tint * vec3(0.8, 0.13, 0.04);
+    // orange and red above all, gold only where hottest (Sol: less yellow, 02/12/2026)
+    let gold = mix(tint, vec3(1.0, 0.7, 0.3), 0.5);
+    var c = deep * smoothstep(0.05, 0.4, heat);
+    c = mix(c, tint, smoothstep(0.2, 0.55, heat));
+    c = mix(c, gold, smoothstep(0.6, 0.95, heat));
+    c = mix(c, vec3(1.0, 0.93, 0.8), smoothstep(1.05, 1.4, heat));
+    return c * (0.15 + 0.85 * min(heat, 1.3));
+}
+
+// The fire trail (style 6, Sol's Sun blade's Flare trail; 02/12/2026, Sol: "a cool saber
+// trail", fire as in Sekiro): where the tip just passed a white-hot seam, behind it a sheet of
+// fire rolling in the world (its noise warped and climbing as heat does) that, as the slice
+// cools, breaks into tongues of flame licking upward and thins to red wisps, finer tongues
+// licking up fast off its young edge (a second noise, sharp edged); past the tip
+// (V below 0, `saber_trail::FLARE_REACH`) its tongues lick off the swing's edge; and embers
+// scattering up out of it as it burns down, each a speck in its own cell of the world that
+// climbs with the slice's age and twinkles out.
 fn flare(input: VertexOutput, tint: vec3<f32>, past: f32) -> vec3<f32> {
-    if input.uv.y >= 0.0 {
-        return plasma(input, tint);
-    }
-    // 0 at the tip to 1 at the slice's far edge.
-    let up = clamp(input.uv.y / min(past, -0.0001), 0.0, 1.0);
+    let age = input.color.a;
     let fresh = 1.0 - clamp(input.uv.x, 0.0, 1.0);
+    // 0 at the tip to 1 at the hilt, and past the tip 0 at the tip to 1 at the far edge.
+    let along = clamp(input.uv.y, 0.0, 1.0);
+    let up = select(0.0, clamp(input.uv.y / min(past, -0.0001), 0.0, 1.0), input.uv.y < 0.0);
+    // the rolling fire: warped, climbing, three octaves
+    let w = input.world * vec3(0.05, 0.05, 0.03) - vec3(0.0, 0.0, age * 3.0);
+    let warp = vec3(trail_noise(w), trail_noise(w + vec3(5.1, 9.2, 1.7)), trail_noise(w + vec3(2.3, 4.4, 8.8))) - 0.5;
+    // stretched up, so it burns in tongues rather than blots
+    let q = input.world * vec3(0.15, 0.15, 0.065) + warp * 2.0 - vec3(0.0, 0.0, age * 6.0);
+    let n = trail_noise(q) * 0.55 + trail_noise(q * 2.1 + vec3(3.0, 7.0, 1.0)) * 0.3
+        + trail_noise(q * 4.6 + vec3(9.0, 2.0, 5.0)) * 0.15;
+    // the fuel left: all of it where the tip just passed, burning down as the slice ages,
+    // thinning toward the hilt and out past the tip
+    let span = (1.0 - smoothstep(0.45, 0.92, along)) * (0.55 + 0.45 * (1.0 - along));
+    let fuel = fresh * span * (1.0 - up * 0.85);
+    let sheet = clamp(n * 1.5 - (1.0 - fuel) * 1.25 + 0.02, 0.0, 1.6);
+    // and over it finer tongues licking up fast off the young fire and past the tip, sharp
+    // edged, hot at their roots
+    let q2 = input.world * vec3(0.3, 0.3, 0.1) + warp * 1.3 - vec3(0.0, 0.0, age * 14.0);
+    let n2 = trail_noise(q2) * 0.65 + trail_noise(q2 * 2.3 + vec3(4.0, 1.0, 6.0)) * 0.35;
+    let lick = fresh * (1.0 - smoothstep(0.55, 0.95, along)) * (1.0 - up * 0.6);
+    let tongues = smoothstep(0.5, 0.62, n2 + lick * 0.5 - 0.22) * lick;
+    // Past the tip nothing burns along the blade's own line: there the newest slices lie
+    // straight on from the blade and read as a longer blade (Sol, 02/12/2026), so the flames
+    // there start only a little way behind the swing.
+    let beyond = select(1.0, 1.0 - smoothstep(0.62, 0.9, fresh), input.uv.y < 0.0);
+    let heat = max(sheet, tongues * (0.55 + 0.4 * fresh)) * smoothstep(0.0, 0.12, fresh) * beyond;
+    var col = fire_ramp(heat, tint);
+    // the white-hot seam where the tip just passed
+    let seam = exp(-along * along * 220.0) * smoothstep(0.75, 1.0, fresh) * select(1.0, 0.0, input.uv.y < 0.0);
+    col += vec3(1.0, 0.94, 0.8) * seam * 0.9;
+    // embers rising out of it as it burns down: one speck in some cells, climbing
+    let rise = input.world * 0.45 - vec3(0.0, 0.0, age * 5.5);
+    let cell = floor(rise);
+    let h = trail_hash(cell + vec3(17.0, 3.0, 29.0));
+    let at = vec3(trail_hash(cell + vec3(1.0, 0.0, 0.0)), trail_hash(cell + vec3(0.0, 1.0, 0.0)), trail_hash(cell + vec3(0.0, 0.0, 1.0)));
+    let d = length(fract(rise) - (0.2 + 0.6 * at));
+    let twinkle = 0.6 + 0.4 * sin(age * 40.0 + h * 50.0);
+    let speck = exp(-d * d * 90.0) * step(0.72, h) * twinkle;
+    let burning = smoothstep(0.05, 0.4, fresh) * (1.0 - smoothstep(0.75, 1.0, fresh)) * span;
+    col += mix(vec3(1.0, 0.72, 0.4), tint * vec3(1.0, 0.4, 0.12), 1.0 - fresh) * speck * burning * 1.8;
+    // past the tip, the Flare trail's own prominences kept (Sol, 02/12/2026: keep the tip's
+    // flames): tongues licking off the tip's edge and thin magnetic loops
+    if input.uv.y < 0.0 {
+        col += flare_tip(input, tint, up, fresh) * beyond;
+    }
+    return col;
+}
+
+// The Flare trail's flames past the tip, as it drew them before it became the fire trail:
+// tongues licking off the swing's edge (`up` 0 at the tip to 1 at the slice's far edge) and
+// thin magnetic loops where a second noise crosses its middle, as prominences off the Sun's limb.
+fn flare_tip(input: VertexOutput, tint: vec3<f32>, up: f32, fresh: f32) -> vec3<f32> {
     let tongues = trail_flames(input.world + vec3(13.0, 4.0, 9.0), input.color.a, 0.16);
     let lick = smoothstep(up - 0.12, up + 0.04, tongues * 1.15 - 0.12);
-    // Thin loops where a second noise crosses its middle.
     let loops_noise = trail_flames(input.world * 0.6 + vec3(2.0, 31.0, 5.0), input.color.a * 0.5, 0.2);
     let loops = (1.0 - smoothstep(0.0, 0.045, abs(loops_noise - 0.5))) * (1.0 - up * 0.7);
     let level = (lick * (1.0 - up) * 0.9 + loops * 0.6) * smoothstep(0.0, 0.5, fresh);
@@ -1001,6 +1069,9 @@ fn fragment_wake(input: VertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(wake_scene));
     let fresh = 1.0 - clamp(input.uv.x, 0.0, 1.0);
     let along = clamp(input.uv.y, 0.0, 1.0);
+    if (input.style & BLAZE) != 0u {
+        return blaze_wake(input, size, fresh, along);
+    }
     // Gone at both edges along the blade and toward the slice's end.
     let fade = sin(along * 3.14159) * smoothstep(0.0, 0.45, fresh);
     let age = input.color.a;
@@ -1017,4 +1088,47 @@ fn fragment_wake(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     let uv = (input.clip_position.xy + pixels) / size;
     return vec4(textureSampleLevel(wake_scene, wake_sampler, uv, 0.0).rgb, 1.0);
+}
+
+// A blazing wake (Sol's Sun blade's Heat wake, 02/12/2026; Sol: "a heat effect much bigger, like
+// we could literally see the trail of it"): the air the swing heated bends three times as far as
+// a wake (up to `effect_bounds::BLAZE_REACH` of the screen) in rolling waves that rise as it
+// cools, over the slice's whole life; its densest folds catch the heat's light, a faint gold
+// shimmer and thin bright ripple lines, so it shows in front of a plain wall too.
+fn blaze_wake(input: VertexOutput, size: vec2<f32>, fresh: f32, along: f32) -> vec4<f32> {
+    let age = input.color.a;
+    let fade = pow(sin(along * 3.14159), 0.6) * smoothstep(0.0, 0.35, fresh);
+    // rolling: two octaves laid in the world alone, so slices of different ages crossing on
+    // the screen bend alike and only their strength differs (an age in the noise tore them)
+    let p = input.world * 0.055;
+    let n1 = vec2(trail_noise(p), trail_noise(p + vec3(19.1, 7.3, 3.7))) - 0.5;
+    let p2 = p * 2.4 + vec3(4.2, 9.1, 1.7);
+    let n2 = vec2(trail_noise(p2), trail_noise(p2 + vec3(3.3, 11.9, 6.1))) - 0.5;
+    let n = n1 + 0.45 * n2;
+    let n3 = trail_noise(p + vec3(7.7, 2.9, 13.3)) - 0.5 + 0.45 * (trail_noise(p2 + vec3(9.4, 5.6, 2.2)) - 0.5);
+    // up to 8 units of bend in the world, lifted a little more as heat rises, projected to the
+    // screen: smooth across the slices' triangles, where their screen derivatives jump
+    // heat lifts the bend as the slice ages
+    let bend_world = (vec3(n, n3) * 2.0 * 7.0 + vec3(0.0, 0.0, 1.0 + 3.0 * age)) * fade;
+    let c0 = camera.view_projection * vec4(input.world, 1.0);
+    let c1 = camera.view_projection * vec4(input.world + bend_world, 1.0);
+    var pixels = vec2(0.0);
+    if c0.w > 0.01 && c1.w > 0.01 {
+        pixels = (c1.xy / c1.w - c0.xy / c0.w) * 0.5 * size * vec2(1.0, -1.0);
+    }
+    let most = 0.06 * max(size.x, size.y);
+    let len = length(pixels);
+    if len > most {
+        pixels *= most / len;
+    }
+    let uv = (input.clip_position.xy + pixels) / size;
+    var col = textureSampleLevel(wake_scene, wake_sampler, uv, 0.0).rgb;
+    // the heat's light: a faint gold shimmer, brighter where the air bends hardest, and thin
+    // bright ripple lines along the noise's folds, fading as it cools
+    let r = trail_noise(p * 1.6 + vec3(7.0, 2.0, 5.0));
+    let ripple = 1.0 - smoothstep(0.0, 0.035, abs(fract(r * 5.0) - 0.5) - 0.0);
+    let heat = fade * smoothstep(0.0, 0.8, fresh);
+    let bend = clamp(length(n) * 2.0, 0.0, 1.0);
+    col = col * (1.0 + 0.12 * heat) + vec3(1.0, 0.6, 0.2) * heat * (0.05 + 0.1 * bend + 0.22 * ripple * bend);
+    return vec4(col, 1.0);
 }

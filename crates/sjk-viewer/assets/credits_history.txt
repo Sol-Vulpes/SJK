@@ -10,7 +10,59 @@
 
 = Sol
 + 03/12/2026 | - | Credits: Slash's #475, Kushina's #473 and #476, Sanjisan's first, #467; test list entries
-- 9de5f41 |  | Credits: Slash's #475, Kushina's #473 and #476, Sanjisan's first, #467; test list entries
+- 587af99 |  | Credits: Slash's #475, Kushina's #473 and #476, Sanjisan's first, #467; test list entries
++ 03/12/2026 | - | Credits, changelog and debug panel for Sanjisan's Solfox and Creyon fixes
+- aff8fd5 |  | Credits, changelog and debug panel for Sanjisan's Solfox and Creyon fixes
++ 03/12/2026 | - | Esc menu and main page over fixed fades in fixed areas, no panels
+- 34993d6 |  | Esc menu and main page over fixed fades in fixed areas, no panels
++ 03/12/2026 | - | Icons centred on their visible shape; buttons centre picture and word
+- 0dfb36f |  | Icons centred on their visible shape; buttons centre picture and word
++ 03/12/2026 | - | Icon sheet: 33 new settings icons in a texture of their own
+- d90b2e7 |  | Icon sheet: 33 new settings icons in a texture of their own
++ 03/12/2026 | - | Esc menu and main page on acrylic panels, tools on a top bar, more icons
+- 0c249e6 |  | Esc menu and main page on acrylic panels, tools on a top bar, more icons
++ 03/12/2026 | - | Docs, credits, changelog and debug panel for the acrylic Esc menu
+- e79fc16 |  | Docs, credits, changelog and debug panel for the acrylic Esc menu
++ 02/12/2026 | - | Status: a blank line between the Temple Night and Esc polish entries
+- 271e2f9 |  | Status: a blank line between the Temple Night and Esc polish entries
++ 02/12/2026 | - | Lamp cache serves lamp-heavy maps; portal views cull by their own frustum
+- 512588e |  | Lamp cache serves lamp-heavy maps; portal views cull by their own frustum
++ 02/12/2026 | - | Debug panel: the Sun blade fire entries fit the 96-character line limit
+- 86e1907 |  | Debug panel: the Sun blade fire entries fit the 96-character line limit
++ 02/12/2026 | - | Esc menu: the main page's dial, soft scrims fitted to what shows, polls whole
+- 787784d |  | Esc menu: the main page's dial, soft scrims fitted to what shows, polls whole
++ 02/12/2026 | - | Docs, credits and debug panel for the Esc menu polish
+- 07cd8d8 |  | Docs, credits and debug panel for the Esc menu polish
++ 02/12/2026 | - | Sol's Sun blade: the Fire trail no longer makes the blade look longer
+- 7a72a04 |  | Sol's Sun blade: the Fire trail no longer makes the blade look longer
++ 02/12/2026 | - | Emblem: relight the 3D starburst closer to the painting
+- ba10c6c |  | Emblem: relight the 3D starburst closer to the painting
++ 02/12/2026 | - | Emblem in layers: turning rings, a pulsing sword and pointable neon
+- 19568ed |  | Emblem in layers: turning rings, a pulsing sword and pointable neon
++ 02/12/2026 | - | In-game menu: layout A, the dial
+- c272768 |  | In-game menu: layout A, the dial
++ 02/12/2026 | - | Main page: the emblem grows in its ring, its neon follows the choice
+- 49294b2 |  | Main page: the emblem grows in its ring, its neon follows the choice
++ 02/12/2026 | - | Esc dial: status, credits and the debug panel's test list
+- f2a41ae |  | Esc dial: status, credits and the debug panel's test list
++ 02/12/2026 | - | Sol's Sun blade: the Fire trail keeps the Flare trail's tip flames, bigger
+- 0284885 |  | Sol's Sun blade: the Fire trail keeps the Flare trail's tip flames, bigger
++ 02/12/2026 | - | Sol's Sun blade: fewer, redder embers with a shine; Fire trail with heat and finer flames
+- 9463815 |  | Sol's Sun blade: fewer, redder embers with a shine; Fire trail with heat and finer flames
++ 02/12/2026 | - | Rustfmt: menu emblem
+- 55bfed0 |  | rustfmt: menu emblem
++ 02/12/2026 | - | Sol's Sun blade: embers fly off as particles, a Fire trail, no planets
+- 2ddaeaa |  | Sol's Sun blade: embers fly off as particles, a Fire trail, no planets
++ 02/12/2026 | - | Menus: the gold starburst in 3D as SJK's emblem
+- 23f983d |  | Menus: the gold starburst in 3D as SJK's emblem
++ 02/12/2026 | - | Branding: the 3D starburst for the icons, chat mark and site too
+- 73ea8c8 |  | Branding: the 3D starburst for the icons, chat mark and site too
++ 02/12/2026 | - | Sol's Sun blade: Embers as a loose cloud of tumbling embers
+- 94c66ef |  | Sol's Sun blade: Embers as a loose cloud of tumbling embers
++ 02/12/2026 | - | Sol's Sun blade: the Heat wake blazes, a trail of heat you can see
+- 6d76082 |  | Sol's Sun blade: the Heat wake blazes, a trail of heat you can see
++ 02/12/2026 | - | Sol's Sun blade: Swing embers becomes Embers, a lot of embers flying round it
+- 7da3531 |  | Sol's Sun blade: Swing embers becomes Embers, a lot of embers flying round it
 + 02/12/2026 | - | debug_panel: sith-blades-rework back to three change lines (CI)
 - 603a327 |  | debug_panel: sith-blades-rework back to three change lines (CI)
 + 02/12/2026 | - | Remove the Ko-fi link from the README and the site

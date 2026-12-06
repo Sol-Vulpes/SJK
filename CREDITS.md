@@ -26,7 +26,16 @@ includes:
   retail logo video) and the SJK UI's holo ring, as the programs' and window's
   icons, and on the README, release notes and site; since 16/11/2026 Sol's steel
   monogram before a burning sun, rebuilt from its geometry with a procedural sun
-  that moves in the menus (`scripts/sjk_emblem.py`);
+  that moves in the menus (`scripts/sjk_emblem.py`); since 02/12/2026 the first
+  gold starburst again, modelled in 3D with its hidden JK, in the menus, icons,
+  chat and site (`scripts/logo3d`, Blender), drawn in layers so its rings turn,
+  its sword's lights pulse and its neon points at the chosen entry; and the SJK
+  UI's in-game menu on its dial (layout A, 02/12/2026), drawn as the main page's,
+  with polls (JA+'s `ampoll` too) shown whole in their colours, and since
+  03/12/2026 the menus floating on the world over fixed fades, in areas placed once
+  by hand, the Esc menu's tools on a bar along the top, pictures on its entries and buttons, and 33 more settings
+  icons drawn from Phosphor's glyphs (17 of them for Settings headings that had
+  shared another's);
 - SJK's slider entry habits (type to open, Space steps, clicking away applies);
 - the classic menu style as the default, and classic+ (the classic style
   modernised: the guide, the option panels' detail box and default marks, the
@@ -1433,7 +1442,9 @@ Blep, a player, asked for duplicate tags to be broken down, traded and crafted t
 one: Sol built tag copies (03/11/2026).
 
 Sanjisan, a player, asked to whisper a player by clicking their name in the chat: Sol
-built it as the pinned chat card's Whisper button (23/10/2026).
+built it as the pinned chat card's Whisper button (23/10/2026). Sanjisan also fixed the
+Solfox and Creyon hub models (03/12/2026): Solfox's smaller hands and closed neck seam,
+Creyon's Solfox-style hands and closed shoulder, neck, wrist and tail openings.
 
 Nib, a player, asked to choose the saber sounds apart from the saber shader (18/10/2026,
 and hub report #109): Sol built it as the Saber tab's Sounds row (23/10/2026). Nib also

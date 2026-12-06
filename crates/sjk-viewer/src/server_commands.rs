@@ -148,6 +148,11 @@ pub(crate) fn consume_messages(
     let sjk_chat = console
         .as_deref()
         .is_some_and(|console| console.bool_cvar("cl_sjkChat") != Some(false));
+    // A JA+ poll's question comes as a centre print every second; the vote cards show
+    // it while they are drawn (`cg_drawVote`), so it does not also fill the centre.
+    let votes_drawn = console
+        .as_deref()
+        .is_none_or(|console| console.bool_cvar("cg_drawVote") != Some(false));
     let mut events = chat.released_server_copies(now);
     for event in session.drain_events() {
         if !(sjk_chat && chat.hold_server_copy(&event, now)) {
@@ -238,6 +243,8 @@ pub(crate) fn consume_messages(
                     console.note_private_message();
                 }
             }
+            sjk_client::ServerEventKind::CenterPrint
+                if votes_drawn && sjk_client::poll_print_parts(&event.text).is_some() => {}
             sjk_client::ServerEventKind::CenterPrint => {
                 chat.receive_classified(
                     event.kind,

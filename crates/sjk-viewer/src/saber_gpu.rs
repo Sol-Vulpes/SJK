@@ -87,6 +87,8 @@ pub(crate) struct Runtime {
     /// The revision of the worn skins last asked for ahead ([`Self::build_ahead`]); 0 for
     /// none since the skins loaded.
     ahead_asked: u64,
+    /// Whether the warm-up was asked for these skins' signatures ([`Self::warm_up`]).
+    warm_asked: bool,
 }
 
 /// A loaded skin's signature shader and its pipelines: built from its own module off the
@@ -139,9 +141,17 @@ impl Signatures {
 /// How soon a signature's pipelines are wanted (Creyon's round 20: with every build waiting its
 /// turn alike, the blade in the preview waited behind the Collection's pictures and most blades
 /// seemed not to load).
-const WANTED_NOW: u8 = 2;
-const WANTED_PICTURE: u8 = 1;
-const WANTED_LATER: u8 = 0;
+const WANTED_NOW: u8 = 3;
+const WANTED_PICTURE: u8 = 2;
+const WANTED_LATER: u8 = 1;
+/// The warm-up's (04/12/2026, [`SaberGpu::warm_up`]): every loaded signature nobody asked for
+/// yet, built by one builder alone, only while [`BuildQueue::warming`] lets it, so the disk
+/// cache holds them before a blade or the Collection wants them. A signature's first build is
+/// the graphics driver's, 3.5-9 s each on Foshin's RTX 3060 (hub #354: the Collection asking
+/// for every one at once took his CPU and froze the game); from the cache it is under 0.1 s.
+const WANTED_WARM: u8 = 0;
+/// The builder's rest after a warm-up build, so the menus keep their frames.
+const WARM_REST: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// The signature builds waiting, by how soon they are wanted then in the order asked, and the
 /// threads building them (`BuildQueue::start`): a blade worn or in the preview
@@ -151,6 +161,9 @@ struct BuildQueue {
     jobs: std::sync::Mutex<Vec<(u8, u64, std::time::Instant, Signed)>>,
     ready: std::sync::Condvar,
     asked: std::sync::atomic::AtomicU64,
+    /// Whether the warm-up's builds may be taken now: the player in the menus, off any server
+    /// ([`SaberGpu::warm_up`]); they wait in the queue meanwhile.
+    warming: std::sync::atomic::AtomicBool,
 }
 
 impl BuildQueue {
@@ -161,6 +174,7 @@ impl BuildQueue {
             jobs: std::sync::Mutex::new(Vec::new()),
             ready: std::sync::Condvar::new(),
             asked: std::sync::atomic::AtomicU64::new(0),
+            warming: std::sync::atomic::AtomicBool::new(false),
         });
         // Two builders, three on a machine of nine cores or more.
         let workers = std::thread::available_parallelism()
@@ -175,7 +189,9 @@ impl BuildQueue {
                     loop {
                         // The first builder waits for the blade in hand or in the preview alone, so it
                         // never queues behind the Collection's pictures (update 22).
-                        let (wanted, asked, signed) = queue.next(worker == 0);
+                        // The last one alone takes the warm-up's, one at a time.
+                        let (wanted, asked, signed) =
+                            queue.next(worker == 0, worker + 1 == workers);
                         if signed.claim() {
                             let _ = signed.built.set(builder.build(
                                 signed.signature,
@@ -189,6 +205,8 @@ impl BuildQueue {
                                 // A short rest, so the game keeps its frames and its connection
                                 // (round 20: building several at once at launch stuttered it).
                                 std::thread::sleep(std::time::Duration::from_millis(40));
+                            } else if wanted == WANTED_WARM {
+                                std::thread::sleep(WARM_REST);
                             }
                         }
                     }
@@ -225,25 +243,41 @@ impl BuildQueue {
         self.ready.notify_all();
     }
 
+    /// Let the warm-up's builds be taken (`on`) or keep them waiting; waking the builders when
+    /// it turns on.
+    fn set_warming(&self, on: bool) {
+        let was = self.warming.swap(on, std::sync::atomic::Ordering::AcqRel);
+        if on && !was {
+            self.ready.notify_all();
+        }
+    }
+
     /// The build wanted soonest (the first asked among those) and when it was asked, waiting
-    /// for one.
-    fn next(&self, only_now: bool) -> (u8, std::time::Instant, Signed) {
+    /// for one: only those wanted now when `only_now`; the warm-up's only when `warms` and
+    /// the warm-up may run, with room left in the disk cache.
+    fn next(&self, only_now: bool, warms: bool) -> (u8, std::time::Instant, Signed) {
         let mut jobs = self
             .jobs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         loop {
-            if let Some(best) =
-                (0..jobs.len()).max_by_key(|&i| (jobs[i].0, std::cmp::Reverse(jobs[i].1)))
+            let warm = warms
+                && self.warming.load(std::sync::atomic::Ordering::Acquire)
+                && crate::pipeline_cache::room_to_warm();
+            if let Some(best) = (0..jobs.len())
+                .filter(|&i| warm || jobs[i].0 != WANTED_WARM)
+                .max_by_key(|&i| (jobs[i].0, std::cmp::Reverse(jobs[i].1)))
                 && (!only_now || jobs[best].0 == WANTED_NOW)
             {
                 let (wanted, _, asked, signed) = jobs.swap_remove(best);
                 return (wanted, asked, signed);
             }
+            // Looked at again each second: the cache's room changes without a call here.
             jobs = self
                 .ready
-                .wait(jobs)
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                .wait_timeout(jobs, std::time::Duration::from_secs(1))
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .0;
         }
     }
 }
@@ -543,6 +577,7 @@ fn build_line(id: &str, wanted: u8, times: &BuildTimes) -> String {
     let wanted = match wanted {
         WANTED_NOW => "now",
         WANTED_PICTURE => "picture",
+        WANTED_WARM => "warm-up",
         _ => "ahead",
     };
     let _ = write!(line, "; waited {} ms, wanted {wanted})", ms(times.waited));
@@ -900,6 +935,7 @@ impl Runtime {
             signed: Vec::new(),
             load_all_asked: 0,
             ahead_asked: 0,
+            warm_asked: false,
             trails,
             ribbons: crate::saber_ribbons::Gpu::new(device, camera_layout, format),
         })
@@ -948,6 +984,7 @@ impl Runtime {
         // Skins loaded since `saber_loadall` asked: theirs are asked for too.
         self.load_all_asked = 0;
         self.ahead_asked = 0;
+        self.warm_asked = false;
         // The skins' slots only: the black pair sits after them (2026.1021.2 lost it here,
         // black blades drawn with the neutral pair's opaque squares).
         let first = crate::saber_rgb::SKIN_MATERIAL as usize;
@@ -1026,6 +1063,27 @@ impl Runtime {
             if let Some(Some(signed)) = self.signed.get(usize::from(index)) {
                 self.builds.ask(signed, WANTED_LATER);
             }
+        }
+    }
+
+    /// The warm-up (04/12/2026): every loaded signature's pipelines asked for with the lowest
+    /// urgency, once a load, and built one at a time by one builder while `allowed` (the
+    /// player in the menus, off any server), so the disk cache holds them before a blade or the
+    /// Collection's pictures want them. Never where no cache keeps them (they would be built
+    /// again each run) nor once the cache file nears its limit
+    /// ([`crate::pipeline_cache::room_to_warm`]). Off in game: a build wanted there waits for
+    /// no warm-up build but the one under way.
+    pub(crate) fn warm_up(&mut self, allowed: bool) {
+        self.builds.set_warming(allowed);
+        if !allowed || self.warm_asked || self.signed.is_empty() {
+            return;
+        }
+        self.warm_asked = true;
+        if !crate::pipeline_cache::room_to_warm() {
+            return;
+        }
+        for signed in self.signed.iter().flatten() {
+            self.builds.ask(signed, WANTED_WARM);
         }
     }
 
@@ -1258,13 +1316,15 @@ impl Runtime {
     /// has black holes, the haze's when one has heat haze, else none. At most one look per
     /// loaded skin, nothing allocated.
     pub(crate) fn bent_reach(&self) -> f32 {
-        use crate::frame_target::aa::effects::bounds::{HAZE_REACH, LENS_REACH};
+        use crate::frame_target::aa::effects::bounds::{BLAZE_REACH, HAZE_REACH, LENS_REACH};
         if !self.has_haze() {
             return 0.0;
         }
         let first = crate::saber_rgb::SKIN_MATERIAL as usize;
-        // A heat wake bends as far as the haze does.
-        let mut reach = if self.trails.has_wake() {
+        // A heat wake bends as far as the haze does, a blazing one further.
+        let mut reach = if self.trails.has_blaze() {
+            BLAZE_REACH
+        } else if self.trails.has_wake() {
             HAZE_REACH
         } else {
             0.0_f32
@@ -1278,7 +1338,7 @@ impl Runtime {
                 return LENS_REACH;
             }
             if shown.haze.is_some() {
-                reach = HAZE_REACH;
+                reach = reach.max(HAZE_REACH);
             }
         }
         reach

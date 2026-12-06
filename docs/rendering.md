@@ -617,7 +617,9 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   N means the driver dropped it), or `created empty (... is new)`. Deleting the file is always
   safe.
 - **Saving.** A thread (`sjk-pipeline-cache`) saves `get_data()` 10 s after the last pipeline
-  made with the cache, and the client saves it again at a clean exit; each save writes a
+  made with the cache, or 120 s after the first one not saved yet when new ones keep coming
+  (04/12/2026: Foshin's slow blade builds came every 3 to 9 s, never settled, and a game that
+  then stopped uncleanly lost them all), and the client saves it again at a clean exit; each save writes a
   temporary file and renames it over the old one, and skips data identical to the last save
   (log: `pipeline cache: saved N bytes to ...`). The file only grows (wgpu cannot trim a cache);
   data over 256 MiB is not saved and the file is removed, so the next start begins a new one
@@ -631,6 +633,17 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   other ~60 call sites (post-processing, UI, sky, weather, shadows, GI, reflections, effects)
   still pass `cache: None`; they are made once at start or on first use and can take
   `crate::pipeline_cache::of(device).as_ref()` the same way.
+- **Blade warm-up** (04/12/2026, `SaberGpu::warm_up`). While the player is in the menus (a menu
+  shown, no session, not connecting), every loaded signature nobody asked for yet is built at a
+  fourth, lowest urgency (`WANTED_WARM`, log `wanted warm-up`) by the last builder alone, one at
+  a time with a 250 ms rest, so the cache holds them before a blade or the Collection wants
+  them. In game, or connecting, those builds wait in the queue (the one under way finishes);
+  anything asked sooner goes first and other builders never take them. Off where there is no
+  disk cache (DX12, GL, Metal: the builds would be lost each run) and once the file passes
+  three quarters of its 256 MiB cap (`pipeline_cache::room_to_warm`, measured at load and each
+  save), since a file over the cap is dropped and the warm-up would begin again every run.
+  Cost: one core for a few seconds a blade, the first time only and after a driver update
+  (hub #354: 3.5 to 9 s a signature on Foshin's RTX 3060, driver 621.47).
 
 On the RTX 5080 of Sol's logs of 08/11/2026 most signature builds took about 20 ms, with the
 driver's own cache warm; Abyssal Eye and Eclipse took 6.8 and 8.2 s in one run and 25 ms in the
@@ -1839,6 +1852,20 @@ light pass), cached the frame is 3.6 ms, and the spawn view differs by at most 8
 follows the card's video memory since 25/10/2026: on a card under 16 GB a large map's
 cache can be a resolution coarser, with more surfaces lit directly
 ([Experimental's lamp memory](#experimentals-lamp-memory)).
+
+Since 02/12/2026 the limit is sixteen times coarser, and a cache texel is poisoned (lit
+directly) when the second difference of its shown lamp light passes 0.16 instead of 0.04
+(`lamp_cache_rim.wgsl` `steep`). JoF's `JoFTempleNight` splits 339 glowing materials
+into 33,990 area lamps (up to 2,322 in one grid cell), which halve its cache to 512².
+Its whole main floor is 14.5 times coarser, and the 0.04 bound poisoned the bake's own
+noise in blocks across flat walls: 53 % of the light texels were lit lamp by lamp. At 4K
+with Sol's settings in the lobby (`setviewpos -39 185 -107 16`), the direct texels fell to
+16 %, `light-pass` from 4.32 to 1.43 ms and the GPU frame from 7.57 to 4.89 ms
+(`world_shot::live_map_cost`, which now prints the direct-lamp receiver count). The pictures
+differ from before by no more than two runs of one build differ, outside animated shaders,
+blades and moving lights: there, on `JoFTemple` (direct texels 2.7 % → 2.4 %) and on
+`mp/ffa5` (13.2 % → 12.5 %). A cache of 1024² (1.84 GiB) instead only took
+`light-pass` from 4.3 to 3.7 ms, so the budget is unchanged.
 
 The ignored world shot `world_shot::movers::movers_shadow_lamps` renders the movers with
 the most door lamps closed, open and with every mover hidden, from beside a lamp, and
@@ -3568,7 +3595,10 @@ at that point and returning the blade's own: `sig_glow(g, b, r, px)` the glow's 
   (largest difference 0.001), on Linux with lavapipe.
 - **Drawing.** [blade_signatures.rs](../crates/sjk-viewer/src/blade_signatures.rs) names
   the signature skins (`SIGNATURES`); a loaded skin with one carries `LAB_SIGNATURE`
-  (100) in its `design` lane, with its `@room` (units, in the lane's metres; its solid parts are cut at the tip the blade has
+  (100) in its `design` lane, with its `@room` (units, in the lane's metres; a signature blade,
+  the Secret version of its base blade, takes `@signatureroom` instead when the header has
+  one, up to 16, for extras only it draws (none since Sol's Sun blade's Embers became
+  particles, 02/12/2026); its solid parts are cut at the tip the blade has
   grown to, and once it is all out only past its rounded tip, 27/10/2026) and `@solid`
   (`@speed <factor>` sets how fast a signature's motion runs, `uTime` through `SIG_SPEED` in
   `sig_take`, 1 by default; its cycles and moments (`uClock`), lighting, swings and clashes keep
@@ -3779,7 +3809,15 @@ when it is swung, which its own quad could not hold: they are particles in the w
   through the world rather than settling. One white spark picture (`ember`, drawn by the
   same script) drawn added to what is behind it (`GL_SRC_ALPHA GL_ONE`), the particle's
   colour cooling from white gold to deep red and its size shrinking to a third over its
-  life. An extra's `sheds` is read as a `@petals` line without its part; switched on, it is
+  life. Since 02/12/2026 (Sol's Sun blade, Sol: fire embers flying away as in Sekiro, not a
+  shield of them round the blade) the picture is a small flake of fire, three times as long
+  as it is wide, that each ember turns fast (`EMBER_SPIN`), so it tumbles and flickers from a
+  sliver to a chip; each is pushed about by the particle's wandering force
+  (`Motion::with_wander`, `EMBER_WANDER` 80 units a second², each 0.6 to 1.4 of it), so it
+  rides the air on a tangled path of its own while its fling dies away, and lives 0.45 to 1.55
+  of the line's `life`; an ember is shed from anywhere along the blade, not only its outer
+  two thirds. A line's `idle` (embers a second, 0 to 60, default 0) sheds that many all the
+  time the blade is lit, held still or swung: Sol's blade's is 8.5 (28 at first; Sol, 02/12/2026: about 30 % as many). Since then too they are orange and red, never yellow (`EMBER_HOT`, `EMBER_COOL`, and the picture orange red but for a white-hot heart), and the `ember` shader adds the picture twice, so that heart shines past the orange. An extra's `sheds` is read as a `@petals` line without its part; switched on, it is
   shed instead of what the skin sheds of its own, if anything (`saber_skins.rs`, as an
   extra's trail is drawn instead of the skin's; since 20/11/2026, before which it was read
   only for a skin that shed nothing).
@@ -3877,9 +3915,23 @@ the Sun blade (Sol: a sun or fire trail; 1 the default, the Solar card unlocking
   two octaves of value noise laid in the world (so they run on unbroken from one slice to
   the next) and rising with the slice's age. The colours come from the trail colour
   normalised to its brightest channel, so another blade's plasma cools from its own.
-- **Flare** (style 6, the Sun's Flare trail extra): the plasma, and past the tip flames and
-  thin magnetic loops licking off it, as prominences off the Sun's limb: its slice reaches
-  `saber_trail::FLARE_REACH` (10 units) past the tip, the texture's V going below 0 there,
+- **Fire** (style 6, Sol's Sun blade's Fire trail extra, `flare_trail`, the Flare trail until
+  02/12/2026, when Sol asked for "a cool saber trail"): a swing leaves fire. A white-hot seam
+  where the tip passed; behind it a sheet of fire from three octaves of value noise laid in the
+  world, warped by a second noise and climbing with the slice's age, its heat the noise less
+  how far the slice has burned down (`fire_ramp`: deep red, the trail colour, gold, white), so
+  as the slice cools the sheet breaks into tongues licking upward and thins to red wisps; and
+  embers scattering up out of it as it burns down, a speck in some cells of a world grid that
+  climbs with the age and twinkles. Over the sheet, finer tongues from a second noise (finer,
+  stretched further up, climbing faster) lick sharp edged off the young fire and past the tip.
+  Its colours lean orange and red, gold and white only where hottest (Sol: less yellow). The
+  extra is also a blaze (`"blaze": true`): the Fire trail bends the air as the Heat wake does
+  (Sol: add the heat if not too costly; it is the Heat wake's one pass). Past the tip it also
+  keeps the Flare trail's own prominences (`flare_tip`; Sol: keep the tip's flames, bigger),
+  tongues licking off the tip's edge and thin magnetic loops, over the fire. Nothing past the
+  tip burns in the newest slices (`beyond`, and no seam there): those lie straight on from the
+  blade and made it look longer in a swing (Sol, 02/12/2026). Past the tip its tongues lick off the swing's edge: its slice reaches
+  `saber_trail::FLARE_REACH` (20 units since 02/12/2026, 10 before) past the tip, the texture's V going below 0 there,
   and each vertex carries that V at the far edge (`Vertex::past`, attribute 4).
 - **Heat wake** (`saber_trail::WAKE`, a bit beside the style, the Sun's Heat wake extra):
   what is behind the trail shimmers, drawn by `fragment_wake` in the blades' heat-haze run
@@ -3996,6 +4048,16 @@ The main view's PVS source cluster is the leaf of the camera actually used for t
 the camera sits behind and above the eye, often in another cluster; taking the eye's cluster
 culled walls the camera could see. Reflection, portal and scene views already used their own
 eye.
+
+The map portal and sky portal views cull their draws by their own frustum (`view_culling`'s
+scoped camera, as the reflections do); until 02/12/2026 they drew everything their PVS
+kept, wherever they looked. The sky portal's pass, its effects and its flares are also
+scissored to the screen rectangle of the main view's visible sky faces
+(`scene_sky_visibility.rs` `screen_rect`: each face's box, its edges cut just ahead of
+the eye). PVS cannot see walls, so indoors that rectangle is often still the whole
+screen: on `JoFTempleNight` the sky view stayed 0.89 ms at 4K in the lobby. It pays where
+the sky really fills part of the view. `SJK_SKY_PORTAL_CULL=0` draws the views as before,
+for comparison.
 
 A `portal` face (sort `portal`) shows a remote camera or a mirror when a `misc_portal_surface`
 entity (`ET_PORTAL`, 8) lies within 64 units of its plane, as stock's

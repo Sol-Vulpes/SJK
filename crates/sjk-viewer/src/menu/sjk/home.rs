@@ -24,11 +24,13 @@
 
 use super::chat_dock::{self, Dock, DockAction};
 use super::recent::Ago;
-use super::{Frame, color, fade, fade_across, key_hint, key_hint_width, text};
+use super::{Frame, color, fade, key_hint, key_hint_width, text};
 use crate::menu::MainDestination;
 use crate::menu::emblem::{self, EmblemLayer};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
-use sjk_ui::{DrawCommand, FontWeight, Rect, TextAlign};
+#[cfg(test)]
+use sjk_ui::Rect;
+use sjk_ui::{DrawCommand, FontWeight, TextAlign};
 use winit::keyboard::KeyCode;
 
 /// The JoF community's server, suggested while the player has joined none.
@@ -524,14 +526,19 @@ impl Home {
     }
 }
 
-/// The ring's centre, its radius and the arc's radius, in frame pixels.
-const RING: [f32; 2] = [620.0, 540.0];
+/// The ring's centre, its radius and the arc's radius, in frame pixels. Since
+/// 04/12/2026 the ring stands left (Sol: "too much centered"), 88 from the frame's edge
+/// as the Esc menu's dial stands near it, its entries over the left fade's darker part
+/// and the middle of the screen open onto the map.
+const RING: [f32; 2] = [400.0, 540.0];
 const RING_RADIUS: f32 = 312.0;
 const ARC_RADIUS: f32 = 440.0;
 /// Degrees between entries along the arc; closer for six, so the ends keep clear of
 /// the ring ([`arc_step`]).
 const ARC_STEP: f32 = 16.0;
 const ARC_STEP_SIX: f32 = 12.5;
+/// How far an entry answers the pointer from its start, at most.
+const ENTRY_REACH: f32 = 640.0;
 /// The servers' column: its rule's x, its text's x and width, its top and the
 /// height of one server.
 const COLUMN_RULE: f32 = 1470.0;
@@ -582,7 +589,8 @@ pub(crate) fn build(
     let seconds = view.seconds;
     canvas.begin_transparent(viewport);
     canvas.push_opacity(reveal);
-    scrims(canvas, viewport, &frame);
+    // The page's fades, the Esc menu's: fixed, whatever the page shows.
+    super::kit::fades(canvas, &frame);
 
     // The emblem in its ring, the sunburst's warmth behind it.
     let centre = frame.point(RING[0], RING[1]);
@@ -595,26 +603,6 @@ pub(crate) fn build(
         -turn * 0.6,
         color::alpha(color::gold(), 0.18),
     );
-    emblem::rays(
-        canvas,
-        EmblemLayer::Ring,
-        centre,
-        RING_RADIUS * s,
-        turn,
-        color::alpha(color::holo(), 0.9),
-    );
-    // The steel fills three quarters of the emblem's square, its sun the rest.
-    emblem::draw(
-        canvas,
-        Rect::new(
-            centre[0] - 215.0 * s,
-            centre[1] - 215.0 * s,
-            430.0 * s,
-            430.0 * s,
-        ),
-        seconds,
-    );
-
     // The gold arc points at the chosen entry, or at the servers.
     home.dock = view.chat.is_some();
     if !home.dock {
@@ -637,36 +625,20 @@ pub(crate) fn build(
         }
     };
     let arc = home.arc_towards(target, seconds);
-    let sweep = 0.42;
-    let _ = canvas.draw_list_mut().push(DrawCommand::Arc {
-        center: centre,
-        radius: (RING_RADIUS + 6.0) * s,
-        width: 6.0 * s,
-        start: arc - sweep * 0.5,
-        sweep,
-        color: color::gold_bright(),
-        knockout: None,
-    });
-    // A short beam from the arc towards its entry.
-    if home.focus == Focus::Arc {
-        let inner = RING_RADIUS + 12.0;
-        let outer = ARC_RADIUS - 18.0;
-        let steps = 12;
-        for step in 0..steps {
-            let t = step as f32 / steps as f32;
-            let r = inner + (outer - inner) * t;
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: Rect::new(
-                    centre[0] + r * arc.cos() * s - 1.2 * s,
-                    centre[1] + r * arc.sin() * s - 1.2 * s,
-                    2.4 * s,
-                    2.4 * s,
-                ),
-                radius: 1.2 * s,
-                color: color::alpha(color::gold_bright(), 0.85 * (1.0 - t)),
-            });
-        }
-    }
+    // The dial (`emblem::dial`, the Esc menu's too): the emblem in the ring, its
+    // neon pointing where the gold arc goes, the beam out to the chosen entry.
+    emblem::dial(
+        canvas,
+        &emblem::Dial {
+            centre,
+            radius: RING_RADIUS * s,
+            spin: turn,
+            arc,
+            point: target,
+            beam: (home.focus == Focus::Arc).then_some((ARC_RADIUS - 18.0) * s),
+        },
+        seconds,
+    );
 
     for (index, entry) in entries.iter().enumerate() {
         let chosen = index == home.entry;
@@ -707,7 +679,12 @@ pub(crate) fn build(
         let pitch = ARC_RADIUS * arc_step(entries.len()).to_radians();
         canvas.hit_region(
             ENTRY_TOKEN + index as u16,
-            frame.rect(x - 16.0, y - pitch * 0.5, COLUMN_RULE - x - 40.0, pitch),
+            frame.rect(
+                x - 16.0,
+                y - pitch * 0.5,
+                (COLUMN_RULE - x - 40.0).min(ENTRY_REACH),
+                pitch,
+            ),
         );
     }
 
@@ -759,46 +736,6 @@ pub(crate) fn build(
         Focus::Card => CARD_TOKEN,
     };
     canvas.finish(selected);
-}
-
-/// Fades keeping text readable over any map: dark on the left behind the ring
-/// and the arc, lighter in the middle, dark again behind the servers, and at
-/// the top and bottom.
-fn scrims(canvas: &mut MenuCanvas, viewport: [f32; 2], frame: &Frame) {
-    let [width, height] = viewport;
-    let space = |alpha| color::alpha(color::space(), alpha);
-    // The frame's stops, stretched to the window's edges.
-    let x = |frame_x: f32| frame.point(frame_x, 0.0)[0];
-    let stops = [
-        (0.0, 0.92),
-        (x(730.0), 0.78),
-        (x(1190.0), 0.35),
-        (x(1400.0), 0.62),
-        (width, 0.78),
-    ];
-    for pair in stops.windows(2) {
-        let ((left, from), (right, to)) = (pair[0], pair[1]);
-        if right > left {
-            fade_across(
-                canvas,
-                Rect::new(left, 0.0, right - left, height),
-                space(from),
-                space(to),
-            );
-        }
-    }
-    fade(
-        canvas,
-        Rect::new(0.0, 0.0, width, height * 0.22),
-        space(0.55),
-        space(0.0),
-    );
-    fade(
-        canvas,
-        Rect::new(0.0, height * 0.72, width, height * 0.28),
-        space(0.0),
-        space(0.85),
-    );
 }
 
 /// The servers' column: the ones joined last, or the suggested JoF server.
@@ -1179,6 +1116,11 @@ mod tests {
         assert_eq!(Frame::new([1_440.0, 1_080.0]).s, 0.75);
     }
 
+    // The ring stands left with a margin from the frame's edge, its ticks clear of
+    // the launcher notice above and the profile card below (04/12/2026).
+    const _: () = assert!(RING[0] - RING_RADIUS >= 80.0);
+    const _: () = assert!(RING[1] + RING_RADIUS + 40.0 < crate::profile_card::AREA[1]);
+
     #[test]
     fn the_arc_clears_the_ring_and_the_column() {
         for page in [Page::Main, Page::Play, Page::Sjk, Page::Quit] {
@@ -1190,6 +1132,9 @@ mod tests {
                 // 400 pixels of Rajdhani at 68) stays short of the column.
                 assert!(x + 400.0 < COLUMN_RULE, "{page:?} {index}");
                 assert!(y > 120.0 && y < 900.0, "{page:?} {index}");
+                // It starts over the left fade's darker part (04/12/2026).
+                let depth = super::super::kit::left_fade_at(x);
+                assert!(depth > 0.3, "{page:?} {index}: {depth}");
             }
         }
     }

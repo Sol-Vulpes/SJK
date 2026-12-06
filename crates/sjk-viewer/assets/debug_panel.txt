@@ -24,6 +24,24 @@
 
 # ---- Console & chat ----
 
+[sjk-chat-not-in-all]
+area: Console & chat
+title: SJK chat stays in SJK chat: never said in All chat, JoF servers included (04/12/2026)
+change: No copy in the server's All chat, no JoF notice card, red note or Send only in SJK.
+change: Copies from JoF EJK or older SJK clients still show once, labelled ALL/SJK.
+test: On a JoF server, say something on SJK: a non-SJK client sees nothing in All chat.
+test: Pick SJK in the composer there: no red note. The SJK chat page shows Send alone.
+test: A JoF EJK player's SJK chat line shows once for you, ALL/SJK, not also as an All line.
+
+[clan-chats-removed]
+area: Console & chat
+title: JoF and S clan chats removed: SJK chat is the only hub chat (Sol, 04/12/2026)
+change: No JoF or S button, no messagemode7/8, no clan chat settings; old saved ones dropped.
+change: The client never asks the hub for a clan chat nor sends a message to one.
+test: Open the chat as a JoF-verified key: no JoF or S button, Tab never stops on one.
+test: cg_chatTabTeam 2 (Not in Tab) still works: Team clicks, Tab goes All > SJK.
+test: Settings > Chat: no JoF/S chat button nor clan chat rows; SJK chat sends and reads.
+
 [chat-translate-to]
 area: Console & chat
 title: Chat translation into any language: Translate into (Slash, PR #475)
@@ -427,6 +445,68 @@ test: debug_holocron rare: the banner is frosted glass; Tab: the scoreboard colu
 test: r_drawTimings 1: the ui-backdrop line stays small (about 0.1 ms or less).
 note: On DirectX 12 the glass is a plain warm tint (no blur): the swapchain cannot be read.
 
+[home-left]
+area: Menus & settings
+title: Main menu: the emblem, ring and entries moved to the left
+change: The ring now stands near the left edge; the middle of the screen shows the map.
+change: The left fade reaches a little further, shared with the Esc menu.
+test: Main menu: ring well inside the left edge, clear of the profile card and notice.
+test: Turn the ring, hover each entry, open Play, SJK and Quit: all entries read clearly.
+test: Esc in a match: the dial and its entries look as before, the middle still clear.
+test: 4:3 window: the ring and entries keep their place, nothing overlaps.
+
+[esc-fades]
+area: Menus & settings
+title: Esc menu and main page over fixed fades in fixed areas, tools on a top bar, more icons
+change: No boxes or glass: soft fades from the sides, top and bottom that never move.
+change: Esc: tools top left, server and time top right, dial left, profile bottom left.
+change: Right column: match, vote and chat parts of fixed size, gold rules between them.
+note: Team games: one Choose team button opens the Team page; 33 new icons.
+test: Esc in a match, then main menu: no panels; text reads over a bright sky.
+test: Call a vote, then Esc: the vote fills its part; match and chat stay where they were.
+test: A long ampoll: up to 4 lines in smaller type, ends with ... only if still too long.
+test: Esc: Tab list > bar > column > chat; Up from the chat goes to Call a vote or No.
+test: Team game: Choose team opens the Team page; Esc there returns to Choose team.
+test: Players page: the table stays left of the screen's middle; the card on the right.
+test: 4:3 window: every part keeps its place, nothing overlaps.
+test: Settings and Esc icons: each symbol centred on its disc (eye, camera, play, thumbs).
+
+[esc-polish]
+area: Menus & settings
+title: Esc menu: the main page's dial, soft scrims fitted to what shows, polls shown whole
+change: The Esc dial is drawn as the main page's: gold arc and dotted beam, no notches.
+change: Soft shades fitted to the dial, card, vote, chat and keys, easing; the rest stays clear.
+change: Polls (JA+ ampoll too): titled Poll, whole coloured question, wrapped, HUD and Esc.
+note: The docked chat's field is a fine line; the keys end before the chat. Votes read in words.
+test: Esc in a match, then main menu: both dials read the same; the beam reaches the entry.
+test: Esc over a bright sky: menu text readable, no hard edges or bands round the shades.
+test: JA+ server: ampoll a long question with colours: Esc card and HUD show it all, F1/F2.
+test: Call a map vote: the cards say "Map: mp/ffa3", not the raw vote string; F1 votes.
+
+[esc-dial]
+area: Menus & settings
+title: Esc menu on the dial: the big 3D emblem in the ring, entries round it, a vote card
+change: The emblem is in layers: its dish's rings turn, the sword's lights pulse up the blade.
+change: Esc menu (SJK UI): emblem in the ring, entries round it, named tools, vote button.
+change: A vote on gets its own card (time left, count, F1/F2); 1 to 7 open the menu's entries.
+test: Esc in a match: choosing an entry turns the gold mark, the ring's ticks and the neon.
+test: Local server, call a vote, Esc: its card counts the seconds and votes; F1 and F2 vote.
+test: Esc, then 1 to 7: each opens its entry; typing in the docked chat, numbers stay there.
+test: A 4:3 window and the Change map list (16 maps): everything fits, nothing overlaps.
+test: Main menu: the emblem larger in its ring; its neon follows the chosen entry; classic too.
+
+[menu-emblem-3d]
+area: Menus & settings
+title: SJK's emblem is the gold starburst again, modelled in 3D with the hidden JK in its sword
+change: Main menus (classic ring, SJK UI ring, in-game SJK page, credits) draw the 3D starburst.
+change: Its glow (ring, stars, cyan readout) breathes slowly; the old moving sun is gone.
+change: Game icon, window icon, SJK chat mark and the site's pictures are the starburst too.
+test: Main menu (SJK UI): the starburst in its ring, sharp, its glow breathing gently.
+test: ui_menuStyle classic: the starburst sits inside the centre window, no square edge shows.
+test: Esc in a match, SJK page; and the credits: the same emblem there.
+test: At 4K and at 1080p: no jagged blades or shimmer while the ring turns.
+test: Title bar, taskbar, Alt+Tab, sjk.exe in Explorer and SJK chat lines show the starburst.
+
 [new-emblem]
 area: Menus & settings
 title: New emblem: the steel SJK monogram before a burning sun, in menus, icons and chat
@@ -689,7 +769,7 @@ note: Needs the Sith cloud redeployed with the new checks; 2026.1124.1 refuses v
 [chat-translate]
 area: Console & chat
 title: Chat translation on request (click a line, /tr, tr, Translate)
-change: With the chat open, a click on a line's text (game, SJK, clan chat) translates it.
+change: With the chat open, a click on a line's text (game or SJK chat) translates it.
 change: /tr in the chat field or tr in the console puts the newest foreign line into English.
 change: /tr <text> translates the text; the SJK chat page has Translate on a chosen message.
 test: Open the chat, click the text of another's French line: the English shows under it.
@@ -986,34 +1066,13 @@ note: Nothing the server would not take from a quick tap; no restriction applies
 [chat-tab-tools]
 area: Console & chat
 title: Chat row: x on a button, + to put chats back, cog for quick settings
-change: Point at Team/SJK/JoF/S/Admin/PM while typing: an x after it takes it off the row.
+change: Point at Team/SJK/Admin/PM while typing: an x after it takes it off the row.
 change: + after the row lists the chats taken off (PM by default); a click puts one back.
 change: Cog: only this chat / every chat, Tab skips this chat, open on the last chat.
 test: Open chat, point at Team, click its x: Team leaves the row and Settings > Chat says Off.
 test: Click +, pick Team: it comes back. With nothing hidden, the + is gone.
 test: Cog > Show every chat: other channels' lines stay in view while on Team.
 test: Esc closes an open menu first, then the composer. Restart: the choices stayed.
-
-[clan-chat-own]
-area: Console & chat
-title: Clan chats: JoF players see JoF only, S players S only
-change: Hub rule: each clan reads and writes its own chat; staff and Sol keep both.
-change: Gold ticks and everyone else: SJK chat only, no JoF or S button.
-test: Needs the hub's clan-chat-own branch deployed first.
-test: As a JoF-verified key: JoF button, no S button even with cl_sjkChatS 1.
-test: As an S-verified key: S button, no JoF. As staff: both.
-
-[clan-chats]
-area: Console & chat
-title: Clan chats JoF and S beside SJK chat, and buttons out of Tab
-change: Verified JoF/S players and staff read the clan chats; Settings > Chat joins or leaves.
-change: Composer: JoF and S buttons, messagemode7/8; lines labelled JoF or S in their colour.
-change: Team/SJK/JoF/S/Admin buttons take Not in Tab (2): clickable, skipped by Tab.
-test: Needs the hub's clan-chats branch deployed first (old hubs list no clan chat).
-test: As a JoF-verified key: JoF button shows, a message there reaches another JoF player.
-test: An unverified key sees no JoF/S button and never gets their lines.
-test: cg_chatTabTeam 2: Team still clicks, Tab goes All > SJK > JoF.
-note: Not on the Esc docks or the SJK chat page: in-game chat only.
 
 [join-stutter-1103]
 area: Rendering & effects
@@ -1804,13 +1863,6 @@ change: Block for this map and Block for all are buttons of their own for the pr
 test: Chat open, hover a name, click Block for this map: they read BLOCKED.
 test: With a staff key, Block for all: blocked for everyone on the server.
 
-[slash-mod-notice-settle]
-area: Menus & settings
-title: The mod notice ignores a jump as it opens (Slash, PR #257)
-change: No key or click for 0.6 s after it opens; Space no longer closes it.
-test: jof.sjkChatNotice 1, join a JoF server, jump as the card opens: it stays.
-test: Enter or Escape after a moment: it closes, jof.sjkChatNotice reads 0.
-
 [slash-whisper-blocks]
 area: Console & chat
 title: Blocked players' encrypted whispers stay out (Slash, PR #258)
@@ -2522,21 +2574,6 @@ test: Rename to {JoF}Test: the green J o F logo, not the teal one.
 test: Rename to (JAWA)Test: the hood. Then JAWA|Test and Test(JAWA): no emblem.
 test: Rename to {{s}}Test and Test{{S}}: no emblem. Check scoreboard and inspect (X) too.
 note: Both logos are small sources (80x93, 178x93): check they are not too soft at 4K.
-
-[jof-sjk-chat]
-area: Console & chat
-title: SJK chat said in All chat on JoF servers (JoF tools), ALL/SJK and SJK labels
-change: On a JoF server in a match, an SJK chat line the hub took is also said in All chat.
-change: One-time card on the first JoF match (jof.sjkChatNotice); red note on the SJK channel.
-change: Copies show once, labelled ALL/SJK; SJK-only lines read SJK. JoF EJK icon via a table.
-test: Join a JoF server with SJK chat on: the card shows once over the game menu; Got it.
-test: Rejoin: no card. Open chat, pick SJK: the red note shows above the field.
-test: Say something on SJK: a non-SJK client sees "SJK text"; you see it once, ALL/SJK.
-test: Same on a non-JoF server or in the menus: nothing in All chat, line labelled SJK.
-test: On JoF, send a GIF (or sjkgif 1): it stays in SJK chat, labelled SJK.
-test: SJK chat page on JoF: Send only in SJK (hover card explains); line stays SJK only.
-test: As staff, Shift+Enter in the composer or page: SJK only, nothing in All chat.
-note: Milamber's PR #194, moved into JoF tools at JoF's request.
 
 [e2e-whispers]
 area: Console & chat
@@ -4723,6 +4760,26 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[blade-warmup]
+area: Rendering & effects
+title: Blade shaders warm up in the menus; no compile storm in the Collection (04/12/2026)
+change: Main menu, off any server: one builder compiles unbuilt blade shaders into the cache.
+change: The Collection's background pictures never ask for compiles. Cache saved every 2 min.
+test: Sit on the main menu: session.log shows "wanted warm-up" builds, one at a time.
+test: Join a server: those lines stop. Open the Collection: no burst of "wanted ahead".
+note: Off past 192 MiB of pipeline cache (yours was 178 MiB). Foshin's hub #354.
+
+[lamp-cache-temple-night]
+area: Rendering & effects
+title: Faster lamp light on lamp-heavy maps (JoF Temple Night), culled sky portal views
+change: The lamp cache takes coarser surfaces and ignores its bake noise: fewer pixels lit lamp by lamp.
+change: Temple Night lobby at 4K (Sol's settings): GPU 7.6 -> 4.9 ms, lamp pass 4.3 -> 1.4 ms.
+change: Sky and map portal views cull by their own view; the sky draws only where sky shows.
+test: Temple Night at 4K, r_drawTimings 1 in the lobby: light-pass about 1.5 ms, not 4.
+test: Look over the floors and walls there: lamp light as smooth as before, no blocks or seams.
+test: JoFTemple and ffa5: lighting looks the same as before.
+test: A map with a sky portal (duel6): the sky shows whole when you turn and look up.
+note: Back to before for comparison: SJK_SKY_PORTAL_CULL=0 (sky); lamps need the old build.
 [rig-grip-left-hand]
 area: Rendering & effects
 title: Rig models put the left hand on a two-handed hilt (Sanjisan, PR #467)
@@ -5098,6 +5155,64 @@ test: Watch 30 s: eyes open one pair at a time; at the surge both open, runes go
 test: Swing hard: embers and more lightning; clash: a storm of bolts. Trail black and crimson.
 test: Collection > Shaders > its parts: each of the six switches off on its own.
 note: Needs the hub side (catalogue, pack file, sounds) before others see it; no sounds yet.
+
+[sun-embers-ds]
+area: Rendering & effects
+title: Sol's Sun blade's Embers: a loose cloud of tumbling embers, as round a DS3 embered knight
+change: Embers redone: five loose layers out to ~7 units and 9 above the tip, abundant, not packed.
+change: Each ember a small flake tumbling and swaying as it rises, yellow white cooling to deep red.
+change: Sol's Sun blade keeps a wider quad (@signatureroom 16); the Sun blade keeps @room 10.
+test: Sol's Sun blade, Embers on, standing still: a wide cloud of embers drifting up past the tip.
+test: Look from above and along the blade: no hard edge where the embers stop.
+test: Sun blade (plain): no embers, same size as before; FPS with Sol's blade out.
+note: Client only.
+
+[sun-fire]
+area: Rendering & effects
+title: Sol's Sun blade: embers fly off as particles (Sekiro), Fire trail, no planets
+change: Shell embers (they read as a shield) gone: embers are particles leaving the whole blade.
+change: Each ember tumbles on its own wandering path, cools yellow white to deep red; some live long.
+change: Flare trail is now the Fire trail: white-hot seam, rolling fire breaking into rising tongues.
+note: Orbiting worlds removed; Sol's Sun blade no longer keeps the wider quad. Embers in the trail.
+test: Sun blade, Embers on, standing: embers keep leaving the blade and drift off, never a ring.
+test: Swing hard: a burst of embers flung along the swing, then floating up and away.
+test: Fire trail on: swings leave fire that breaks into tongues and red wisps; FPS with many embers.
+
+[sun-fire-2]
+area: Rendering & effects
+title: Sol's Sun blade: fewer, redder embers with a shine; Fire trail with heat and finer flames
+change: Embers about 30 % as many (8.5 a second standing), orange and red, a white-hot shining heart.
+change: Fire trail: finer, faster tongues over the fire, flames 15 units past the tip, more orange/red.
+change: Fire trail also bends the air (blaze heat), as the Heat wake does.
+test: Embers on, standing: a few embers drifting off, orange/red, each with a bright heart.
+test: Fire trail on, swing hard: flames lick up and past the tip; the air behind wobbles with heat.
+test: FPS with Fire trail + Embers on in a duel.
+
+[sun-fire-tip]
+area: Rendering & effects
+title: Sol's Sun blade's Fire trail keeps the Flare trail's tip flames, bigger
+change: Past the tip: the old flare tongues and magnetic loops over the fire, reaching 20 units (15).
+test: Fire trail on, swing: flames and thin loops lick off past the tip, bigger than the old Flare.
+
+[sun-fire-length]
+area: Rendering & effects
+title: Sol's Sun blade's Fire trail no longer makes the blade look longer in a swing
+change: Past the tip, the trail's newest part (straight on from the blade) no longer burns.
+note: Flames start behind the swing.
+test: Fire trail on, swing: blade keeps its length; tip flames lick off behind, never straight out.
+
+[sun-blaze-wake]
+area: Rendering & effects
+title: Sol's Sun blade: the Heat wake blazes, a trail of heat you can see; a lot more embers
+change: Heat wake bends 3x as far (6 % of the screen), rolls and rises as it cools, whole trail life.
+change: Faint gold shimmer and thin bright ripple lines in its folds, so it shows on plain walls.
+change: Swing embers is now Embers: 3x as many, shed on the move too, ~110 always round the blade.
+test: Sol's Sun blade, Heat wake on: swing big in front of a plain wall; the heat trail shows.
+test: Swing in front of busy scenery: strong rolling bend, no stale strips at its edges.
+test: Moon blade's Moonlit wake looks as before.
+test: Embers on: embers fly round the blade standing still; swings throw a shower; running sheds some.
+note: Client only.
+note: Only Sol's Sun blade (blaze flag); Creyon's Moonlit wake unchanged.
 
 [sith-blades-rework]
 area: Rendering & effects
@@ -9299,6 +9414,16 @@ test: After the hub deploy, start: log says sjk_solfox downloaded (new size, 8.3
 test: Character list: Solfox and Solfox cloth show with their portraits; pick each.
 test: Run, crouch, turn the head: no gap at the neck, cape and skirt swing.
 test: A second SJK client on the same server sees you as the new Solfox.
+
+[sanji-model-fixes]
+area: Rendering & effects
+title: Sanjisan's fixes on the hub's Solfox and Creyon: hands, neck and shoulder seams, tail
+change: sjk_solfox: hands 0.70x, neck seam capped, body and head fur drawn on both sides.
+change: sjk_creyon: Solfox-style hands (own texture), shoulder/neck/wrist/tail holes closed.
+test: /model solfox and /model creyon: hands sized right, fingers close on the hilt.
+test: Look at the neck and shoulders from behind and above: no gap or see-through fur.
+test: Creyon: tail hangs without a fold at the root; wrist seam not visible from close.
+test: Both cloth looks (solfox/cloth, creyon/cloth) still swing and wear the same.
 
 [solfox-pack]
 area: Rendering & effects

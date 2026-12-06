@@ -52,22 +52,14 @@ impl crate::console::ViewerConsole {
 impl GpuState {
     /// Follow the SJK chat in the chat feed while `cl_sjkChat` is on.
     pub(crate) fn update_sjk_chat(&mut self) {
-        self.send_server_copies(Instant::now());
         let Some(console) = self.console.as_ref() else {
             return;
         };
         if !console.sjk_chat_on() {
-            // No hub chat at all: no clan chat buttons either.
-            self.chat.set_clan_chats([false; 2]);
             return;
         }
         let feed = console.bool_cvar(FEED_CVAR) != Some(false);
         let in_console = console.bool_cvar(CONSOLE_CVAR) != Some(false);
-        // The clan chats the player joined (`chat/tabs.rs`): read with the chat, a
-        // button each in the composer.
-        let clans =
-            player_identity::follow_clan_chats(|clan| chat::tabs::join_choice(console, clan));
-        self.chat.set_clan_chats(clans);
         self.chat.set_sjk_feed_visible(feed);
         let sound = sound_on(console);
         let mutes = player_mutes::revision();
@@ -106,18 +98,12 @@ impl GpuState {
                 .messages
                 .iter()
                 .filter(|message| after.is_some_and(|after| message.id > after));
-            chat.follow_server_copies(joined, own_key.as_deref(), state.outcome.as_ref(), now);
-            let news = after.is_some_and(|after| {
-                chat::sjk::worth_a_sound(chat::sjk::merged(state), after, hushed)
-            });
+            chat.follow_server_copies(joined, now);
+            let news =
+                after.is_some_and(|after| chat::sjk::worth_a_sound(&state.messages, after, hushed));
             let console_lines = if in_console {
                 after.map_or_else(Vec::new, |after| {
-                    chat::sjk::console_entries(
-                        chat::sjk::merged(state),
-                        after,
-                        is_muted,
-                        own_key.as_deref(),
-                    )
+                    chat::sjk::console_entries(&state.messages, after, is_muted, own_key.as_deref())
                 })
             } else {
                 Vec::new()
@@ -138,67 +124,6 @@ impl GpuState {
         if sound && news && self.chat.sjk_sound_due(now) {
             audio::ui_cues::post(audio::ui_cues::Cue::SjkChat);
         }
-    }
-
-    /// Whether JoF tools say SJK chat in this server's All chat: loaded (a JoF server,
-    /// `mod_jof` on) and in a match on a game server (`docs/mods.md`, "SJK chat on JoF
-    /// servers"). Nowhere else, and never in a build without `mod-jof`.
-    pub(crate) fn sjk_chat_said_in_all(&self) -> bool {
-        #[cfg(feature = "mod-jof")]
-        {
-            self.live_session
-                .as_ref()
-                .is_some_and(|session| !session.is_local())
-                && self.console.as_ref().is_some_and(|console| {
-                    console.mods.loaded(sjk_mod_jof::ID)
-                        && console.bool_cvar("mod_jof").unwrap_or(false)
-                })
-        }
-        #[cfg(not(feature = "mod-jof"))]
-        {
-            false
-        }
-    }
-
-    /// While JoF tools say SJK chat in this server's All chat, what the player said on
-    /// the SJK chat goes there too once the hub took it (`chat/server_copy.rs`); anywhere
-    /// else it goes nowhere else, and nothing waits.
-    fn send_server_copies(&mut self, now: Instant) {
-        let said = chat::server_copy::take_said();
-        if !self.sjk_chat_said_in_all() {
-            self.chat.set_said_in_all(None);
-            self.chat.stop_server_copies();
-            return;
-        }
-        #[cfg(feature = "mod-jof")]
-        {
-            use sjk_mod_jof::sjk_chat;
-            self.chat
-                .set_said_in_all(Some(chat::server_copy::SaidInAll {
-                    note: sjk_chat::COMPOSER_NOTE,
-                    only: sjk_chat::ONLY_SJK,
-                    only_title: sjk_chat::ONLY_SJK_TITLE,
-                    only_why: &sjk_chat::ONLY_SJK_WHY,
-                }));
-            let server = self
-                .live_session
-                .as_ref()
-                .map(|session| session.server_id());
-            for (text, id) in self.chat.due_server_copies(said, server, now) {
-                for command in sjk_mod_jof::sjk_chat::copy_commands(&text, id) {
-                    if let Some(session) = self.live_session.as_mut()
-                        && let Err(error) = session.send_reliable_command_from(
-                            command.as_bytes(),
-                            sjk_client::ReliableCommandOrigin::Chat,
-                        )
-                    {
-                        eprintln!("failed to say an SJK chat message on the server: {error}");
-                    }
-                }
-            }
-        }
-        #[cfg(not(feature = "mod-jof"))]
-        let _ = (said, now);
     }
 }
 

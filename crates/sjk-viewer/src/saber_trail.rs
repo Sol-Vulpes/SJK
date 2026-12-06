@@ -11,6 +11,11 @@ pub(crate) const MAX_SEGMENTS: usize = 4_096;
 /// A vertex style's bit for a trail that bends what is behind it (`saber_trail.wgsl`
 /// `fragment_wake`, a skin's Heat wake), beside the style in its low byte.
 pub(crate) const WAKE: u32 = 0x100;
+/// With [`WAKE`], a vertex style's bit for a wake that is a blaze (Sol's Sun blade's Heat
+/// wake, 02/12/2026, `blade_extras::Extra::blaze`): it bends the picture as far as
+/// `effect_bounds::BLAZE_REACH`, rises and lasts the slice's whole life, and shows a
+/// shimmer of heat light.
+pub(crate) const BLAZE: u32 = 0x200;
 /// The vertex style's low byte: the style itself.
 pub(crate) const STYLE: u32 = 0xff;
 /// How many times longer a plasma, flare, moonlight (and its eclipse and starfall) or wake
@@ -52,7 +57,7 @@ const INK_STILL: InkEdges = InkEdges {
     new: (100.0, 1.0),
 };
 /// How far (units) the flare trail's flames reach past the tip.
-pub(crate) const FLARE_REACH: f32 = 10.0;
+pub(crate) const FLARE_REACH: f32 = 20.0;
 
 #[path = "thrown_saber_tilt.rs"]
 pub(crate) mod tilt;
@@ -564,7 +569,11 @@ pub(crate) fn vertex_style(style: u8, color: BladeColor) -> u32 {
     match (style, color) {
         (1, _) => 1,
         (_, BladeColor::Black) => 2,
-        (0, BladeColor::Skin(skin)) => skin.trail_kind.style() | if skin.wake { WAKE } else { 0 },
+        (0, BladeColor::Skin(skin)) => {
+            skin.trail_kind.style()
+                | if skin.wake { WAKE } else { 0 }
+                | if skin.blaze { WAKE | BLAZE } else { 0 }
+        }
         _ => u32::from(style),
     }
 }

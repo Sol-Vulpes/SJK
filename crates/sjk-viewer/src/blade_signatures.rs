@@ -482,13 +482,35 @@ impl Signature {
 
     /// Its `design` lane in `saber.wgsl`'s `Skin`: the signature's number, no reach of its
     /// own, its room (in the designs' metres) and whether it has a solid layer.
+    #[cfg(test)]
     pub(crate) fn lane(&self) -> [f32; 4] {
+        self.lane_of(self.id)
+    }
+
+    /// The same for skin `skin` drawn with it: its own room ([`Self::room_of`]).
+    pub(crate) fn lane_of(&self, skin: &str) -> [f32; 4] {
         [
             NUMBER as f32,
             0.0,
-            self.room() * crate::blade_lab_designs::METRE,
+            self.room_of(skin) * crate::blade_lab_designs::METRE,
             if self.solid() { 1.0 } else { 0.0 },
         ]
+    }
+
+    /// The room skin `skin` drawn with it keeps round its blade (units): its signature blade's
+    /// (`@signatureroom`, the Secret version `crate::unlockables::SIGNATURE_BLADES` names, for
+    /// the extras only it draws; Sol's Sun blade's Embers, 02/12/2026) where it has one, else
+    /// the signature's own (`@room`), so the base blade keeps its quad.
+    pub(crate) fn room_of(&self, skin: &str) -> f32 {
+        if skin != self.id {
+            if let Some(room) = self
+                .meta("signatureroom")
+                .and_then(|room| room.parse().ok())
+            {
+                return room;
+            }
+        }
+        self.room()
     }
 
     /// `def` as the signature draws it: none of the file's sections but its afterimages,
@@ -1224,6 +1246,20 @@ mod tests {
                 signature.id
             );
         }
+        for signature in &SIGNATURES {
+            let wide = signature.room_of("saber_x");
+            assert!(
+                (signature.room()..=16.0).contains(&wide),
+                "{}: @signatureroom {wide}",
+                signature.id
+            );
+        }
+        // Without `@signatureroom` the Secret version keeps the blade's own room (Sol's Sun
+        // blade's Embers, which needed more, are particles since 02/12/2026).
+        let sun = of("saber_sun").unwrap();
+        assert_eq!(sun.room_of("saber_sun"), 10.0);
+        assert_eq!(sun.room_of("saber_sun_sol"), 10.0);
+        assert_eq!(sun.lane()[2], sun.room() * crate::blade_lab_designs::METRE);
         let star_dragon = of("saber_star_dragon").unwrap();
         assert_eq!(star_dragon.room(), 10.0);
         assert_eq!(star_dragon.lane()[0], NUMBER as f32);
