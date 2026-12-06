@@ -363,6 +363,24 @@ turning with the eye would drag the skin round it. The turn comes after the anim
 any clip and before the dynamic chains. A joint the line names that the glTF does not have
 is logged when the model loads.
 
+### Round light (anime faces)
+
+A face modelled for anime is drawn flat in its own engine: its nose, lips and cheeks carry
+real normals, so the game's light (and toon bands, `r_toonModels`) put a hard shadow beside
+the nose and under the lips and break the face into patches. A `roundlight <material>
+[<share>]` line (07/12/2026) lights that glTF material as if it were round: at load each of its
+vertices' normals is turned by the share (0 to 1, 0.7 when left out) towards the direction
+from the middle of all that material's vertices (their bounding box's centre) out to the
+vertex (`round_normals` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs)). The face
+then shades as one smooth ball under any light, its side away from the light darker and the
+nose no longer casting its own patch, and toon bands cross it in clean curves; 1 is a ball
+outright, so a little less keeps some shape. For a whole head in one material the middle is
+the skull's; for a face shell alone it lies just behind the face, which still turns the
+cheeks out to the sides and the forehead up. A normal that would vanish (pointing straight
+back at a share of a half) is kept. The last line on a material wins, names are
+case-insensitive, and a material the glTF does not have is logged. Only the normals change,
+once at load: nothing a frame.
+
 ### Bolts on the rig
 
 The driver's bolts (`*r_hand`, `*l_hand`, `*head_top`, the feet, cosmetics, the
@@ -437,6 +455,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `scale <n>` or `scale auto` | game units per glTF metre | `auto` |
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
+| `roundlight <material> [<share>]` | that glTF material is lit as if round, its normals turned by the share (0 to 1) out from its middle (see [Round light](#round-light-anime-faces)) | none; share 0.7 |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
 | `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
@@ -446,7 +465,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`) does not load at all,
 rather than dropping that line.
 
 ### Variants
