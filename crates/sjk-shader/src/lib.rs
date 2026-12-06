@@ -143,6 +143,9 @@ pub struct ShaderStage {
     pub depth_function: DepthFunction,
     /// Optional rend2 material-map keywords; ignored unless material maps are enabled.
     pub material: StageMaterial,
+    /// SJK's `hairSheen`: a lit model stage drawn as hair, a band of light running across
+    /// its strands. Other renderers ignore the keyword.
+    pub hair_sheen: HairSheen,
     /// The shader said `nopicmip` or `nomipmaps` before this stage: its images, and
     /// rend2's material maps for it, keep their full size whatever `r_picmip`
     /// (rd-vanilla `ParseStage` passes `!shader.noPicMip` to `R_FindImageFile` as each
@@ -180,6 +183,16 @@ pub struct WaveForm {
     pub amplitude: f32,
     pub phase: f32,
     pub frequency: f32,
+}
+
+/// Which way a `hairSheen` stage's strands run in its picture: down it (`hairSheen`, the
+/// usual hair card or strip) or across it (`hairSheen across`).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum HairSheen {
+    #[default]
+    Off,
+    Down,
+    Across,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
