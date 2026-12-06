@@ -197,6 +197,8 @@ pub(crate) struct Manifest {
     pub(crate) layers: Vec<(String, String, Option<f32>)>,
     /// The `eyes` line's joints, which turn towards the player's look target ([`eyes`]).
     pub(crate) eyes: Vec<String>,
+    /// `outline` lines: the toon outline of every surface or of one material ([`outline`]).
+    pub(crate) outlines: Vec<outline::Outline>,
 }
 
 /// The driver's bones whose rig joints (from their bone map entry to the joint it
@@ -336,6 +338,7 @@ impl Manifest {
             dynamic: Vec::new(),
             layers: Vec::new(),
             eyes: Vec::new(),
+            outlines: Vec::new(),
         };
         for (number, line) in text.lines().enumerate() {
             let line = line.split("//").next().unwrap_or("").trim();
@@ -386,6 +389,9 @@ impl Manifest {
                 ["eyes", joints @ ..] if !joints.is_empty() => manifest
                     .eyes
                     .extend(joints.iter().map(|joint| (*joint).to_owned())),
+                ["outline", rest @ ..] => manifest
+                    .outlines
+                    .push(outline::parse(rest).ok_or_else(bad)?),
                 ["map", joint, bone] => manifest.map.push(entry(joint, bone, Align::Rest)),
                 ["map", joint, bone, "as", other] => {
                     manifest
@@ -634,8 +640,20 @@ pub(crate) fn sole(mesh: &Glm) -> Option<f32> {
 #[derive(Clone, Debug)]
 pub(crate) struct Surface {
     pub(crate) shader: String,
+    /// Its glTF material's name, which `outline` lines name.
+    pub(crate) material: Option<String>,
+    /// For an outline's shell ([`outline`]), the outline's colour.
+    pub(crate) outline: Option<[f32; 3]>,
     pub(crate) vertices: Vec<Vertex>,
     pub(crate) indices: Vec<u32>,
+}
+
+impl Surface {
+    /// Its vertices' colour: an outline shell's, white for the others.
+    pub(crate) fn vertex_color(&self) -> [f32; 4] {
+        self.outline
+            .map_or([1.0; 4], |[red, green, blue]| [red, green, blue, 1.0])
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -865,6 +883,12 @@ impl RigModel {
         let mut rig = Self::fit(model, &base, manifest, driver)?
             .with_feet(driver, sole(driver_mesh))
             .with_soles(driver, driver_mesh);
+        // After the feet: a shell's sole lies the outline's width under the surface's.
+        for problem in outline::unknown_materials(&rig.surfaces, &manifest.outlines) {
+            crate::log::progress(format_args!("rig model {directory}: {problem}"));
+        }
+        let shells = outline::shells(&rig.surfaces, &manifest.outlines);
+        rig.surfaces.extend(shells);
         rig.borrow_clips(vfs, directory, &path, driver);
         Ok(rig)
     }
@@ -1410,6 +1434,7 @@ impl RigModel {
                     .base_color_image
                     .as_deref()
                     .map_or_else(|| UNTEXTURED_SHADER.to_owned(), |uri| join(base, uri));
+                let material = primitive.material;
                 // glTF fronts wind counter-clockwise, the game's clockwise (its
                 // default `cull front` hides the other side), so each triangle turns.
                 let mut indices = primitive.indices;
@@ -1418,6 +1443,8 @@ impl RigModel {
                 }
                 Ok(Surface {
                     shader,
+                    material,
+                    outline: None,
                     vertices,
                     indices,
                 })
@@ -2042,6 +2069,8 @@ mod dynamics;
 mod eyes;
 #[path = "rig_grip.rs"]
 mod grip;
+#[path = "rig_outline.rs"]
+pub(crate) mod outline;
 #[path = "rig_stock.rs"]
 mod stock;
 

@@ -162,7 +162,7 @@ fn append_rig_mesh(
             surface
                 .vertices
                 .iter()
-                .map(|vertex| rig_gpu_vertex(vertex, None)),
+                .map(|vertex| rig_gpu_vertex(vertex, None, surface.vertex_color())),
         );
         for index in &surface.indices {
             scene.indices.push(
@@ -188,10 +188,12 @@ fn append_rig_mesh(
     Ok((draws, vertex_ranges))
 }
 
-/// A rig vertex for the shared buffer: bind pose, or skinned with `palette` (CPU path).
+/// A rig vertex for the shared buffer: bind pose, or skinned with `palette` (CPU path),
+/// its colour its surface's ([`crate::rig_model::Surface::vertex_color`]).
 pub(crate) fn rig_gpu_vertex(
     vertex: &crate::rig_model::Vertex,
     palette: Option<&[[[f32; 4]; 3]]>,
+    color: [f32; 4],
 ) -> GpuVertex {
     let (position, normal) = palette.map_or((vertex.position, vertex.normal), |palette| {
         crate::rig_model::skin(vertex, palette)
@@ -199,7 +201,7 @@ pub(crate) fn rig_gpu_vertex(
     GpuVertex {
         position,
         normal,
-        color: [1.0; 4],
+        color,
         texture_coordinates: vertex.texture_coordinates,
         lightmap_coordinates: [0.0; 2],
     }

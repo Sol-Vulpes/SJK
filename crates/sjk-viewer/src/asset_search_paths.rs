@@ -588,6 +588,7 @@ impl Options {
         super::force_presets::mount(&mut vfs)?;
         crate::card_outline::mount(&mut vfs)?;
         crate::duel_ghost::mount(&mut vfs)?;
+        crate::rig_model::outline::mount(&mut vfs)?;
         crate::sjk_packs::mount_below_game_data(&mut vfs);
         // JoF EJK's hats and capes, below everything else so they never
         // replace other content.
