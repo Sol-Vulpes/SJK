@@ -302,6 +302,7 @@ pub(super) fn is_stage_directive(token: &str) -> bool {
                 | "depthwrite"
                 | "detail"
                 | "glow"
+                | "eyeglint"
                 | "surfacesprites"
                 | "ssfademax"
                 | "ssfadescale"

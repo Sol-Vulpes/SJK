@@ -31,6 +31,7 @@ pub(super) fn parse_stage(
         depth_write: true,
         depth_function: DepthFunction::LessEqual,
         material: StageMaterial::default(),
+        eye_glint: false,
         no_picmip: definition.no_picmip,
     };
     let mut depth_write_explicit = false;
@@ -84,6 +85,7 @@ pub(super) fn parse_stage(
                 *cursor += 1;
             }
             "glow" => stage.glow = true,
+            "eyeglint" => stage.eye_glint = true,
             "blendfunc" => {
                 let first = token(tokens, *cursor, source)?.to_ascii_lowercase();
                 *cursor += 1;
@@ -278,6 +280,19 @@ mod tests {
         );
         assert_eq!(stage.texture_modifications.len(), 1);
         assert_ne!(stage.blend, crate::StageBlend::Replace);
+    }
+
+    #[test]
+    fn eye_glint_marks_its_stage_and_ends_an_anim_map() {
+        let definitions = parse_shader_script(
+            b"models/players/a/eyes\n{\n{\nanimMap 1 a b\neyeGlint\n}\n{\nmap c\n}\n}",
+            "scripts/a.shader",
+        )
+        .expect("script parses");
+        let stages = &definitions[0].stages;
+        assert!(stages[0].eye_glint);
+        assert_eq!(stages[0].images, ["a", "b"]);
+        assert!(!stages[1].eye_glint);
     }
 
     #[test]

@@ -143,6 +143,9 @@ pub struct ShaderStage {
     pub depth_function: DepthFunction,
     /// Optional rend2 material-map keywords; ignored unless material maps are enabled.
     pub material: StageMaterial,
+    /// SJK's `eyeGlint`: a model stage drawn as an eye, a small light caught in it above
+    /// the viewer. Other renderers ignore the keyword.
+    pub eye_glint: bool,
     /// The shader said `nopicmip` or `nomipmaps` before this stage: its images, and
     /// rend2's material maps for it, keep their full size whatever `r_picmip`
     /// (rd-vanilla `ParseStage` passes `!shader.noPicMip` to `R_FindImageFile` as each

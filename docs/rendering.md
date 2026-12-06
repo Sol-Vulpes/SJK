@@ -2149,6 +2149,38 @@ than flat cartoon colours; there are no ink outlines yet; a player's corpse afte
 respawn is a body of its own and keeps stock shading. `world_shot_toon.rs` renders stock and toon side by
 side from a demo (`SJK_TEST_DEMO`, an ignored test).
 
+## Eye glint
+
+Painters put a small light in an eye, and an eye without one looks dead. A model shader
+stage that says `eyeGlint` (SJK's own keyword, 07/12/2026; other renderers skip it as an
+unknown keyword) draws one: the parser sets `ShaderStage::eye_glint`, the stage compile bit
+256 of its `wave_functions.w` (`world_stage::EYE_GLINT`), and `eye_glint` in
+`stage_runtime.wgsl` adds it per pixel after the stage's colour.
+
+- It is the mirror image of a light a little above and to the left of the viewer
+  (`GLINT_FROM`, in the camera's right and up), so it stays in the eye as the viewer
+  moves and slides over it as the eye turns: white where the eye's normal (its normal
+  map's, where it has one) faces half way between the viewer and that light, with a soft
+  edge (`GLINT_EDGE`), hard under toon shading.
+- It is dimmer in the dark (the model's ambient and directed light), never below 35%.
+- Only an entity-lit stage gets it. Only a round eye shows it as a dot: an eyeball, or a
+  rig model's eye material under `roundlight <material> 1`
+  ([rig-models.md](rig-models.md#round-light-anime-faces)); a flat eye lights up all at once
+  as it faces the light.
+
+```
+models/players/mymodel/eyes
+{
+    {
+        map models/players/mymodel/eyes
+        rgbGen lightingDiffuse
+        eyeGlint
+    }
+}
+```
+
+A stage without the word is unchanged.
+
 ## Entity render effects
 
 NPC nameplate health uses JoF EJK
