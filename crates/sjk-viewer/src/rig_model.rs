@@ -237,7 +237,8 @@ fn part_bit(bone: &str) -> Option<u32> {
 /// A `dynamic` line's words after the joint: `[gravity] [gravity <n>] [wag <n>]
 /// [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms]
 /// [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...]
-/// [keepside <bone>...] [drape] [noground] [nocollide]`, any order after the bare gravity.
+/// [keepside <bone>...] [drape] [float] [noground] [nocollide]`, any order after the bare
+/// gravity.
 fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
     let mut settings = dynamics::Settings::default();
     let number = |word: &str| word.parse::<f32>().ok().filter(|n| n.is_finite());
@@ -268,6 +269,7 @@ fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
             "skip" => settings.skip |= parts(&mut words)?,
             "keepside" => settings.keep_side |= parts(&mut words)?,
             "drape" => settings.drape = true,
+            "float" => settings.float = true,
             _ => return None,
         }
     }
@@ -1553,6 +1555,11 @@ impl RigModel {
         !self.eyes.is_empty()
     }
 
+    /// Whether a chain floats in water, so [`Scratch::swim_in`] is worth calling.
+    pub(crate) fn wants_water(&self) -> bool {
+        !self.chains.is_empty() && self.chains.wants_water()
+    }
+
     /// Whether a chain stays off the ground, so [`Scratch::stand_on`] is worth calling.
     pub(crate) fn wants_ground(&self) -> bool {
         !self.chains.is_empty() && self.chains.wants_ground()
@@ -1591,6 +1598,7 @@ impl RigModel {
             eyes: eye_state,
             look,
             ground: found_ground,
+            water: found_water,
             plant,
             last: _,
         } = scratch;
@@ -1655,6 +1663,7 @@ impl RigModel {
         if !self.chains.is_empty() {
             // The ground where the chains stand before the lift raises the rig.
             chain_state.ground = found_ground.map(|(point, up)| (point - Vec3A::Z * self.lift, up));
+            chain_state.water = found_water.map(|surface| surface - self.lift);
             dynamics::simulate(&self.joints, &self.chains, pose, chain_state, step);
         }
         if self.lift != 0.0 {
@@ -1895,6 +1904,8 @@ pub(crate) struct Scratch {
     look: Option<Vec3A>,
     /// The ground under the actor in the model's space: a point on it and its upward normal.
     ground: Option<(Vec3A, Vec3A)>,
+    /// The height of the water's surface over the actor in the model's space.
+    water: Option<f32>,
     /// The rise the feet planting gave the last pose ([`PLANT_EASE`]).
     plant: Option<f32>,
     last: Option<std::time::Instant>,
@@ -1931,11 +1942,31 @@ impl Scratch {
     pub(crate) fn stand_on(&mut self, ground: Option<([f32; 3], [f32; 3])>) {
         self.ground = ground.map(|(point, up)| (Vec3A::from_array(point), Vec3A::from_array(up)));
     }
+
+    /// The height of the water's surface over the actor in its model space
+    /// ([`water_height`]), which its floating chains rise under; `None`: no water in reach.
+    pub(crate) fn swim_in(&mut self, water: Option<f32>) {
+        self.water = water;
+    }
 }
 
 /// How far under a player's origin the ground is looked for, game units: the feet stand
 /// 24 under it (`DEFAULT_MINS_2`), and a long strand reaches no further than this.
 pub(crate) const GROUND_REACH: f32 = 96.0;
+
+/// How far over a player's origin the water's surface is looked for, game units: the head's
+/// top stands about 40 over it, and hair floating up rises some way above that.
+pub(crate) const WATER_REACH: f32 = 64.0;
+
+/// The height in the model's space of an actor at `origin` (scaled by `scale`, drawn
+/// `raised` units up) of the water's surface at world height `surface`, or `f32::MAX` for
+/// water over everything ([`Scratch::swim_in`]).
+pub(crate) fn water_height(origin: [f32; 3], scale: f32, raised: f32, surface: f32) -> f32 {
+    if surface == f32::MAX {
+        return f32::MAX;
+    }
+    (surface - origin[2] - raised) / scale.max(0.01)
+}
 
 /// The ground a trace met at `point` (world) with the upward `normal`, in the model space of
 /// an actor at `origin` facing `yaw_degrees` (its legs', the game's yaw) drawn `scale` times

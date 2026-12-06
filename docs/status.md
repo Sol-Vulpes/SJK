@@ -1,3 +1,20 @@
+## Rig model chains: `float` (07/12/2026)
+
+`feat/rig-chain-float`, based on `main` `d297a471d`. Under water chains hung and swung as in the
+air. `dynamic ... float` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) makes a
+chain's points under the water's surface rise (400 units per second squared at the tip, whatever
+the gravity), damped 10 per second more, trailing as the player swims (as `drag 3`) and out of
+the breeze. The surface is found per actor only for a rig with such a chain: seven
+`point_contents` checks between the feet and 64 units over the origin, halving
+(`water_over` in `actor_pose_steps.rs`), carried into the model's space as the ground is
+(`Scratch::swim_in`, `State::water`). `ground_under`'s scale and lift moved into `drawn_scale`
+for both.
+
+Tests: a level strand that hangs below level in the air rises above level under water with the
+word, a weightless one too; without the word, or with the surface below it, the water changes
+nothing; a floating chain asks for the movement; the manifest reads the word. Older clients
+reject a manifest using it. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
