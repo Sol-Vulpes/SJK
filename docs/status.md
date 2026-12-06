@@ -1,3 +1,17 @@
+## Rig model chains: `taper` (07/12/2026)
+
+`feat/rig-chain-taper`, based on `main` `d297a471d`. A chain's stiffness was the same at every
+joint, so a lock's root swung as freely as its tip. `dynamic ... taper <ratio>`
+([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) makes each strand's first joint
+`ratio` times as stiff as its tip, the line's stiffness halfway on a log scale and the damping
+as its square root, worked out once at load into the per-joint settings (`tapered`).
+
+Tests: with `taper 4` a two-joint strand's first joint takes twice the stiffness and its tip
+half, the damping by the square root; a lone joint and a chain without the word keep the line's;
+under an anchor carried sideways the tapered tip trails its root further than a plain one; the
+manifest reads the word and rejects a bare or non-positive one. Older clients reject a manifest
+using it. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
