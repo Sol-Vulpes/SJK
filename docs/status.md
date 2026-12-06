@@ -1,3 +1,21 @@
+## Rig model chains: `vary` (06/12/2026)
+
+`feat/rig-chain-vary`, based on `main` `d297a471d`. One `dynamic` line's settings move all its
+strands alike, so a curtain of ten locks set swinging by a stop, a push or a gust swung as one
+board and settled together. `dynamic ... vary <share>` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes))
+gives each strand its own tempo, `1 / (1 + share)` to `1 + share` times the line's (spring,
+weight, air and breeze times it, damping times its square root: the same damping, faster or
+slower), and its wag and breeze up to `share` times half a second out of step. Where a strand
+rests, hangs in the air of a run or leans in the breeze does not change. The draw is a hash of
+the strand's joint index, the same on every client.
+
+Tests: two strands of a line with the word take different tempos within the range, a strand's
+joints the same, and the same again on another load; without it every tempo is 1 and nothing
+is late; a varied chain hangs in the air of a run where it would without; two strands carried
+sideways swing exactly alike without the word and apart with it; the manifest reads the word
+and rejects a bare, negative or over 1 one. Older clients reject a manifest using it. Not seen
+in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

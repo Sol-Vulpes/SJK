@@ -36,6 +36,9 @@ pub(super) const GRAVITY: f32 = 1600.0;
 /// A frame step longer than this (a hitch, a teleport, the first frame) starts the
 /// chain again at the animated pose.
 const MAX_STEP: f32 = 0.1;
+/// How far out of step, seconds either way, [`Settings::vary`] 1 puts a strand's wag and
+/// breeze: as far as the breeze takes to run down a chain ([`BREEZE_TRAVEL`]).
+const VARY_LATE: f32 = 0.5;
 /// A bone shorter than this, in game units, has no direction to aim along: some rigs
 /// stack joints on one spot, and their offsets are only the bind matrices' rounding.
 const MIN_BONE: f32 = 0.01;
@@ -140,6 +143,12 @@ pub(crate) struct Settings {
     /// rather than standing off it like a board turned on the first joint pushed. Its
     /// swing still turns the chain below.
     pub(crate) drape: bool,
+    /// How much the chain's strands differ from one another, 0 to 1: each its own tempo,
+    /// between `1 / (1 + vary)` and `1 + vary` times the line's, and its wag and breeze up
+    /// to `vary` times [`VARY_LATE`] out of step, so locks set swinging together drift
+    /// apart. Where each hangs at rest, in the air or in the breeze stays the same. 0, the
+    /// default, moves every strand of the line alike.
+    pub(crate) vary: f32,
 }
 
 impl Default for Settings {
@@ -162,6 +171,7 @@ impl Default for Settings {
             skip: 0,
             keep_side: 0,
             drape: false,
+            vary: 0.0,
         }
     }
 }
@@ -442,6 +452,13 @@ pub(super) struct Chains {
     load: Vec<f32>,
     /// Its chain's settings.
     settings: Vec<Settings>,
+    /// Its strand's tempo ([`Settings::vary`]): the spring, weight, air and breeze times this,
+    /// the damping times its square root, so it swings this much faster or slower with
+    /// the same damping and comes to rest in the same place. 1 without `vary`.
+    tempo: Vec<f32>,
+    /// How many seconds its strand's wag and breeze run behind the line's (0 without
+    /// `vary`).
+    late: Vec<f32>,
     /// Whether any chain has a [`Settings::drag`] or a [`Settings::breeze`], read each frame
     /// for each actor.
     motion: bool,
@@ -643,6 +660,27 @@ impl Chains {
             .iter()
             .map(|&(index, depth, ..)| (tips[index] - depth + 1) as f32 / tips[index] as f32)
             .collect();
+        // Each joint's strand, the joint right under its line's anchor (parents come
+        // first), and from it the strand's tempo and lateness.
+        let mut strand_root = vec![usize::MAX; joints.len()];
+        let (tempo, late): (Vec<f32>, Vec<f32>) = found
+            .iter()
+            .map(|&(index, depth, _, settings)| {
+                let root = match joints[index].parent {
+                    Some(parent) if depth > 1 => strand_root[parent],
+                    _ => index,
+                };
+                strand_root[index] = root;
+                if settings.vary <= 0.0 {
+                    return (1.0, 0.0);
+                }
+                let (faster, later) = strand_draw(root);
+                (
+                    (1.0 + settings.vary).powf(faster),
+                    settings.vary * VARY_LATE * later,
+                )
+            })
+            .unzip();
         Self {
             joints: found.iter().map(|(index, ..)| *index).collect(),
             along: found
@@ -652,6 +690,8 @@ impl Chains {
             along_step: 1.0 / deepest,
             load,
             settings: found.iter().map(|(.., settings)| *settings).collect(),
+            tempo,
+            late,
             motion: found
                 .iter()
                 .any(|(.., settings)| settings.drag > 0.0 || settings.breeze > 0.0),
@@ -1112,7 +1152,8 @@ pub(super) fn simulate(
     // Model space: +X is the player's side (-Y the front, +Z up). The tip trails the base
     // a little, so the wag runs down the chain.
     let wag_at = |slot: usize, along: f32| {
-        Vec3A::X * chains.settings[slot].wag * along.max(0.0) * (phase - along * 0.6).sin()
+        let behind = std::f32::consts::TAU * WAG_HERTZ * chains.late[slot];
+        Vec3A::X * chains.settings[slot].wag * along.max(0.0) * (phase - along * 0.6 - behind).sin()
     };
     let wag = |slot: usize| wag_at(slot, chains.along[slot]);
     // A chain that keeps its shape already carries each joint on its parent's wag, and
@@ -1467,8 +1508,25 @@ pub(super) fn simulate(
     }
 }
 
+/// Two numbers from -1 to 1 for the strand under `root`, the same on every client and
+/// every load of the model, and unalike for joints next to one another: how much faster
+/// ([`Chains::tempo`]) and how late ([`Chains::late`]) the strand moves.
+fn strand_draw(root: usize) -> (f32, f32) {
+    // The 32-bit finish of MurmurHash3.
+    let mix = |mut x: u32| {
+        x ^= x >> 16;
+        x = x.wrapping_mul(0x85eb_ca6b);
+        x ^= x >> 13;
+        x = x.wrapping_mul(0xc2b2_ae35);
+        x ^ (x >> 16)
+    };
+    let unit = |x: u32| x as f32 / u32::MAX as f32 * 2.0 - 1.0;
+    let seed = mix(mix(u32::try_from(root).unwrap_or(u32::MAX)).wrapping_add(0x9e37_79b9));
+    (unit(mix(seed)), unit(mix(seed ^ 0x5bd1_e995)))
+}
+
 /// Move `slot`'s point and velocity by `step` seconds: its spring towards `target`, its
-/// damping, its weight, and the air and the breeze on it.
+/// damping, its weight, and the air and the breeze on it, at its strand's tempo.
 fn spring(
     chains: &Chains,
     slot: usize,
@@ -1494,13 +1552,14 @@ fn spring(
     // The breeze holds the tip `breeze` units out at its strongest, as the spring
     // balances it, less towards the anchor.
     let blown = if breeze > 0.0 {
-        motion.breeze(time, along * BREEZE_TRAVEL) * breeze * stiffness * along
+        motion.breeze(time, along * BREEZE_TRAVEL + chains.late[slot]) * breeze * stiffness * along
     } else {
         Vec3A::ZERO
     };
     let pull = target - *point;
-    *velocity +=
-        (pull * stiffness - *velocity * damping + chains.weight(slot) + air + blown) * step;
+    let tempo = chains.tempo[slot];
+    let pulled = pull * stiffness + chains.weight(slot) + air + blown;
+    *velocity += (pulled * tempo - *velocity * (damping * tempo.sqrt())) * step;
     *point += *velocity * step;
 }
 
@@ -2875,6 +2934,103 @@ mod tests {
             (still - Vec3A::new(0.0, 0.0, 20.0)).length() < 1e-4,
             "{still:?}"
         );
+    }
+
+    /// Two 20-unit strands hanging 10 units apart from one anchor at 40 units.
+    fn two_strands() -> Vec<Joint> {
+        let top = Vec3A::new(0.0, 0.0, 40.0);
+        let (left, right) = (Vec3A::new(-5.0, 0.0, 30.0), Vec3A::new(5.0, 0.0, 30.0));
+        vec![
+            joint(None, Vec3A::ZERO, top),
+            joint(Some(0), top, left),
+            joint(Some(1), left, Vec3A::new(-5.0, 0.0, 20.0)),
+            joint(Some(0), top, right),
+            joint(Some(3), right, Vec3A::new(5.0, 0.0, 20.0)),
+        ]
+    }
+
+    #[test]
+    fn each_strand_of_a_line_with_vary_takes_its_own_tempo_and_lateness() {
+        let joints = two_strands();
+        let order = [0, 1, 2, 3, 4];
+        let alike = Chains::under(&joints, &order, &[(0, Settings::default())]);
+        assert_eq!(alike.tempo, [1.0; 4]);
+        assert_eq!(alike.late, [0.0; 4]);
+        let vary = 0.6;
+        let settings = Settings {
+            vary,
+            ..Settings::default()
+        };
+        let chains = Chains::under(&joints, &order, &[(0, settings)]);
+        // A strand's joints move alike: slots 0 and 1 are one strand, 2 and 3 the other.
+        assert_eq!(chains.tempo[0], chains.tempo[1]);
+        assert_eq!(chains.tempo[2], chains.tempo[3]);
+        assert_eq!(chains.late[0], chains.late[1]);
+        assert_eq!(chains.late[2], chains.late[3]);
+        assert!(
+            (chains.tempo[0] - chains.tempo[2]).abs() > 0.05,
+            "{:?}",
+            chains.tempo
+        );
+        for (&tempo, &late) in chains.tempo.iter().zip(&chains.late) {
+            assert!(
+                tempo >= 1.0 / (1.0 + vary) && tempo <= 1.0 + vary,
+                "{tempo}"
+            );
+            assert!(late.abs() <= vary * VARY_LATE, "{late}");
+        }
+        // The same model draws the same again.
+        let again = Chains::under(&joints, &order, &[(0, settings)]);
+        assert_eq!((again.tempo, again.late), (chains.tempo, chains.late));
+    }
+
+    #[test]
+    fn a_chain_with_vary_hangs_in_the_air_where_it_would_without() {
+        // Its weight and the air of a run hold it where they would; only how fast it gets
+        // there changes.
+        let hanging = |vary| Settings {
+            wag: 0.0,
+            drag: 1.0,
+            vary,
+            ..Settings::default()
+        };
+        let alike = strand_tip_in(hanging(0.0), running(250.0, 30.0), 4);
+        let varied = strand_tip_in(hanging(1.0), running(250.0, 30.0), 4);
+        assert!((alike - varied).length() < 0.05, "{alike:?} {varied:?}");
+    }
+
+    #[test]
+    fn strands_with_vary_swing_out_of_step() {
+        let joints = two_strands();
+        let order = [0, 1, 2, 3, 4];
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        // The anchor carried 5 units to the side: each tip's lag behind its own place, the
+        // most the two lags differ by over a second.
+        let unlike = |settings: Settings| {
+            let chains = Chains::under(&joints, &order, &[(0, settings)]);
+            let mut state = State::default();
+            let mut pose = rest.clone();
+            simulate(&joints, &chains, &mut pose, &mut state, None);
+            let mut most = 0.0f32;
+            for _ in 0..60 {
+                pose.clone_from(&rest);
+                for joint in &mut pose {
+                    joint.translation.x += 5.0;
+                }
+                simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+                let left = pose[2].translation.x;
+                let right = pose[4].translation.x - 10.0;
+                most = most.max((left - right).abs());
+            }
+            most
+        };
+        let still = Settings {
+            wag: 0.0,
+            ..Settings::default()
+        };
+        assert!(unlike(still) < 1e-3, "{}", unlike(still));
+        let varied = unlike(Settings { vary: 1.0, ..still });
+        assert!(varied > 0.3, "{varied}");
     }
 
     #[test]
