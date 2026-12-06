@@ -21,7 +21,10 @@ colour or extra word; a material's own line wins over the line for every surface
 stands out along the normal, keeps the skin and turns its triangles, and shells are not
 outlined again; a seam's vertices close along their mean normal while a cloth's two layers
 keep their own; an unknown material is named. Older clients reject a manifest using it.
-Not seen in a running client yet.
+Tried in a game (06/12/2026, a release build of this branch) on an anime rig model with
+the line on its body and clothes (its head and hair keep a modelled outline shell, so they
+said `none`, as did its eye decals and sparkles): the outline draws and follows the model;
+0.4 read as too thick, 0.2 and 0.1 were tried through `rig_reload`, and 0.15 was kept.
 
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 

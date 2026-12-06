@@ -366,16 +366,17 @@ is logged when the model loads.
 ### Outlines
 
 An `outline <width> [#rrggbb]` line gives every surface a toon outline (06/12/2026), as
-anime models have, `width` in game units (0.3 to 0.5 reads as a fine line at the usual
-camera distance), the colour black unless named. `outline <material> <width> [#rrggbb]`
+anime models have, `width` in game units, the colour black unless named. Tried in a game
+on a player-sized anime model: 0.4 read as a thick line, 0.15 as the fine one wanted; much
+under that (0.1) a line can drop under a pixel at a distance. `outline <material> <width> [#rrggbb]`
 gives one glTF material its own, and `outline <material> none` none; a material's own
 line wins over the line for every surface, and of two lines for the same, the later.
 Material names are matched ignoring case; a line naming a material no surface has is
 logged when the model loads.
 
 ```
-outline 0.4 #2a1a1a     // every surface: a dark brown line
-outline Hair 0.3 #3a2030
+outline 0.15 #2a1a1a    // every surface: a dark brown line
+outline Hair 0.1 #3a2030
 outline Eyes none       // eyes, mouth, lashes: no line
 ```
 
