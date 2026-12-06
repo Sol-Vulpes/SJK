@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Menus: the profile preview and Character page show a rig model as itself, not its stock driver model _(Kushina)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.

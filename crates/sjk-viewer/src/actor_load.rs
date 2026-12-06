@@ -148,7 +148,7 @@ pub(crate) fn build_actor_mesh(
 
 /// Append a rig model's surfaces in their bind pose; each range's `surface_index`
 /// is the rig surface it holds.
-fn append_rig_mesh(
+pub(crate) fn append_rig_mesh(
     scene: &mut FlattenedScene,
     rig: &crate::rig_model::RigModel,
 ) -> Result<(Vec<ActorDraw>, Vec<PreviewVertexRange>), Box<dyn Error>> {

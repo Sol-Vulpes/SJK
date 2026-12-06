@@ -631,9 +631,13 @@ loads it again from the new files, without a restart or a map load.
   cut hides and shows.
 - In first person, JoF's body view (the saber arm drawn) does not show a rig model's
   body: it is one surface, with no head to hide. The classic first person applies.
-- Menus (Character, Profile) still show the driver model; the character grid lists a
-  rig model with an `icon_default` picture under "High quality", and picking it
-  wears it.
+- The menus' stage model (the profile preview, the Character page, the model picker) is
+  drawn as the rig model since 07/12/2026: `menu_stage::load` appends its glTF surfaces
+  (`actor_load::append_rig_mesh`) and `animate_stage_actor` poses it from the stage's
+  driver bones each new pose (`RigModel::pose`, the left hand put back on a two-handed
+  hilt), its chains settling as it stands; bolts (sabers, cosmetics) stay on the driver,
+  as in the world. Emote clips do not play there. The character grid lists a rig model
+  with an `icon_default` picture under "High quality", and picking it wears it.
 - Only the player sees it: other players see the rig model only when they have the
   same folder; otherwise they see their own fallback for an unknown model, as for any
   custom model.

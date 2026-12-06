@@ -136,8 +136,12 @@ fn read(model: &str, stance: &'static str, sources: Sources) -> Result<Read, Str
     }
     let frame = animation_frame(&preview.sequence, 0.0);
     let mut scene = FlattenedScene::default();
-    let (draws, vertex_ranges) =
-        append_actor_mesh(&mut scene, &preview, frame).map_err(|error| error.to_string())?;
+    // A rig model draws its own glTF, as in the world (`actor_load`), not its driver.
+    let (draws, vertex_ranges) = match preview.rig.clone() {
+        Some(rig) => crate::actor_load::append_rig_mesh(&mut scene, &rig),
+        None => append_actor_mesh(&mut scene, &preview, frame),
+    }
+    .map_err(|error| error.to_string())?;
     let textures = crate::world_materials::warm_entity_materials(
         &vfs,
         &shaders,

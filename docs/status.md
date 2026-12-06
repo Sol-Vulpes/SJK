@@ -1,3 +1,16 @@
+## Rig models in the menus (07/12/2026)
+
+`feat/rig-menu-stage`, based on `main` `d297a471d`. The menus' stage model (profile preview,
+Character page, model picker) showed a rig model's driver, as `menu_stage::load` appended the
+driver's surfaces and `animate_stage_actor` skinned them, though the loader already read the
+rig. It now appends the rig's glTF surfaces (`actor_load::append_rig_mesh`, made
+`pub(crate)`) and poses them each new pose from the stage's driver bones
+(`RigModel::pose`, `grip_hilt`), as `actor_pose_steps` does in the world. See
+[rig-models.md](rig-models.md#limits).
+
+Tests: none new (the GPU stage has no headless test); build, tests and clippy by CI. Not
+seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
