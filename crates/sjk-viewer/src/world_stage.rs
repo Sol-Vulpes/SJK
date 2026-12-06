@@ -20,6 +20,10 @@ use sjk_shader::{
 pub(crate) const MAX_SHADER_STAGES: usize = 8;
 const MAX_TEXMODS: usize = 4;
 pub(crate) const SORT_OPAQUE: f32 = 3.0;
+/// `wave_functions.w` bit of a stage that said `warmSkin` (`skin_diffuse` and `skin_tint`
+/// in `model_light_grid.wgsl`); 1, 2, 4, 8 and 16 are the vertex-light, debug-end,
+/// diffuse-cover, relit-shine and model normal map bits.
+pub(crate) const WARM_SKIN: u32 = 32;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -234,6 +238,7 @@ fn implicit_stage(
         depth_write,
         depth_function: DepthFunction::LessEqual,
         material: Default::default(),
+        warm_skin: false,
         no_picmip: false,
     }
 }

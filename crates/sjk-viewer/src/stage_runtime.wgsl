@@ -91,8 +91,10 @@ fn vertex_result(input: VertexInput, position: vec3<f32>, normal: vec3<f32>,
     output.light_ambient = vec4(light.ambient, select(0.0, 1.0, entity_lit));
     output.light_directed = light.directed;
     output.light_direction = light.direction;
+    var diffuse = diffuse_light(normal, light);
+    if warm_skin() { diffuse = skin_diffuse(normal, light); }
     output.lighting_diffuse = vec4(
-        select(input.color.rgb, diffuse_light(normal, light), entity_lit),
+        select(input.color.rgb, diffuse, entity_lit),
         specular_alpha(position, normal, light, entity_lit));
     var uv = select(input.texture_coordinates, input.lightmap_coordinates,
         i32(stage.animation.w) == 1);
@@ -310,6 +312,9 @@ fn generated_color(input: VertexOutput) -> vec4<f32> {
         let normal = model_shading_normal(input.world_normal);
         if toon {
             diffuse = toon_diffuse(input.world_position, normal, light);
+            if warm_skin() { diffuse = skin_tint(diffuse); }
+        } else if warm_skin() {
+            diffuse = skin_diffuse(normal, light);
         } else {
             diffuse = diffuse_light(normal, light);
         }
