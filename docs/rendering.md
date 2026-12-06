@@ -2164,8 +2164,8 @@ unknown keyword) draws one: the parser sets `ShaderStage::eye_glint`, the stage 
   edge (`GLINT_EDGE`), hard under toon shading.
 - It is dimmer in the dark (the model's ambient and directed light), never below 35%.
 - Only an entity-lit stage gets it. Only a round eye shows it as a dot: an eyeball, or a
-  rig model's eye material under `roundlight <material> 1`
-  ([rig-models.md](rig-models.md#round-light-anime-faces)); a flat eye lights up all at once
+  rig model's eye material under `roundlight <material> 1` (the rig manifest's round
+  light, once it is in); a flat eye lights up all at once
   as it faces the light.
 
 ```
