@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Rig models: hair and capes with `drag` are blown by explosions and by a Force Push or Pull nearby _(Kushina)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.

@@ -93,7 +93,14 @@ pub(super) struct Frame<'a> {
     pub presentation_time: i64,
     /// The world, for the wall a player in a wall rebound holds.
     pub collision: &'a crate::movement_collision::BspMovementCollision<'a>,
+    /// The gusts blowing now, which rig models' chains with `drag` feel, and the time.
+    pub gusts: &'a crate::effect_aux::gusts::Gusts,
+    pub now: std::time::Instant,
 }
+
+/// How far over a player's origin the gusts are felt, game units: about the shoulders,
+/// where hair and capes hang from.
+const GUST_HEIGHT: f32 = 24.0;
 
 /// Prepare one actor without allowing a bad attachment or angle query to stop its peers.
 pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box<dyn Error>> {
@@ -107,6 +114,8 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         game_state,
         presentation_time,
         collision,
+        gusts,
+        now,
     } = *frame;
     // A cut-off limb plays its copied animator; any request lets it evaluate.
     if let Some(limb) = &mesh.limb {
@@ -227,6 +236,11 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
                 presentation_time,
                 source,
             );
+            let air = gusts.at(
+                glam::Vec3::new(origin[0], origin[1], origin[2] + GUST_HEIGHT),
+                now,
+            );
+            mesh.preview.rig_pose.feel_gust(air.to_array());
         }
         if mesh
             .preview
