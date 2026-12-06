@@ -2999,15 +2999,31 @@ mod tests {
         assert!((alike - varied).length() < 0.05, "{alike:?} {varied:?}");
     }
 
+    /// Two 20-unit strands each from an anchor of its own, 10 units apart at 40 units: on one
+    /// anchor the anchor turns towards its first strand and takes the other with it.
+    fn two_anchored_strands() -> Vec<Joint> {
+        let (left, right) = (Vec3A::new(-5.0, 0.0, 40.0), Vec3A::new(5.0, 0.0, 40.0));
+        let below = |top: Vec3A, units: f32| top - Vec3A::Z * units;
+        vec![
+            joint(None, Vec3A::ZERO, Vec3A::new(0.0, 0.0, 40.0)),
+            joint(Some(0), Vec3A::new(0.0, 0.0, 40.0), left),
+            joint(Some(1), left, below(left, 10.0)),
+            joint(Some(2), below(left, 10.0), below(left, 20.0)),
+            joint(Some(0), Vec3A::new(0.0, 0.0, 40.0), right),
+            joint(Some(4), right, below(right, 10.0)),
+            joint(Some(5), below(right, 10.0), below(right, 20.0)),
+        ]
+    }
+
     #[test]
     fn strands_with_vary_swing_out_of_step() {
-        let joints = two_strands();
-        let order = [0, 1, 2, 3, 4];
+        let joints = two_anchored_strands();
+        let order = [0, 1, 2, 3, 4, 5, 6];
         let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
-        // The anchor carried 5 units to the side: each tip's lag behind its own place, the
+        // The anchors carried 5 units to the side: each tip's lag behind its own place, the
         // most the two lags differ by over a second.
         let unlike = |settings: Settings| {
-            let chains = Chains::under(&joints, &order, &[(0, settings)]);
+            let chains = Chains::under(&joints, &order, &[(1, settings), (4, settings)]);
             let mut state = State::default();
             let mut pose = rest.clone();
             simulate(&joints, &chains, &mut pose, &mut state, None);
@@ -3018,8 +3034,8 @@ mod tests {
                     joint.translation.x += 5.0;
                 }
                 simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
-                let left = pose[2].translation.x;
-                let right = pose[4].translation.x - 10.0;
+                let left = pose[3].translation.x;
+                let right = pose[6].translation.x - 10.0;
                 most = most.max((left - right).abs());
             }
             most
