@@ -1,3 +1,25 @@
+## Rig model chains: `inertia` (06/12/2026)
+
+`feat/rig-chain-inertia`, based on `main` `d297a471d`. Chains move in the model's space, so the
+player's run through the world reached them only through `drag`, the air, by speed: a stop
+from a run let the hair settle back rather than swing on, and a start, a jump, a landing or a
+turn gave it no jolt at all. `dynamic ... inertia <share>` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes))
+adds the model's space's own acceleration turned round, the turn's outward pull and its start
+or stop to each point's spring, times the share, more towards the tip, at most 3000 units per
+second squared:
+
+- `Motion` follows the movement a second way for it, smoothed as for `drag` but taken up as
+  it is on the first step (a player already running when followed is no jolt), and smooths
+  its change again; the turn the same way.
+- No new per-frame work for a rig without the word; with it one vector sum per point.
+
+Tests: a strand on a player who runs a second and stops swings on forward and back, and hangs
+as at rest while the run is steady; without the word the movement does not reach it; a player
+followed already running gives no push; a turn flings a point out by about spin squared times
+its reach and leaves it behind as it starts; the manifest reads the word and rejects a bare or
+negative one; a chain with it asks for the movement. Older clients reject a manifest using it.
+Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

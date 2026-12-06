@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Rig models: a `dynamic` line can say `inertia`, so hair, tails and cloth swing on when the player stops from a run, are left behind as they start, jump or cut sideways, drop on and bounce as they land and fly out as they turn _(Kushina)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.

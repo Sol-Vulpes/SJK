@@ -151,6 +151,23 @@ for every player, and a player turning sees their hair blow the other way; the p
 every 1000 seconds, which keeps the clock precise. An actor whose movement is not followed takes
 its own clock and faces +X.
 
+`inertia <share>` (06/12/2026) lets a chain feel the player's change of movement as weight left
+behind, which `drag` (the air, by speed) cannot give: stopping from a run, the hair swings on
+forward and back; starting, cutting sideways or jumping it is left behind; landing it drops
+on and bounces; turning on the spot it is flung out, and left behind as the turn starts and
+carried on as it stops. Each point accelerates by the model's space's own acceleration
+turned round (the movement followed as for `drag`, smoothed twice at 10 per second), plus
+the turn's outward pull (spin squared times the point's reach from the up axis) and its
+start or stop (`Motion::inertia` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs)),
+times the share, at the tip and less towards the anchor as `drag` is; at most 3000 units per
+second squared, as a landing from a long fall stops about 1000 units per second in a few
+frames. 1 is as a free weight would; less for hair that should only answer a little, more to
+exaggerate it. The spring and `limit` still hold the chain, so with the default stiffness
+(70) a stop from the game's run (250) swings a tip some units forward. The movement is
+taken up as it is on the first step it is followed (a respawn on the move, another body on
+the mesh), so it gives no jolt, and a teleport starts it again at rest. 0, the default,
+changes nothing.
+
 `shape` keeps a chain's modelled curve as it hangs (19/11/2026). Without it each joint's spring
 pulls towards where the animation puts the joint in the model, so a strong `gravity` drags
 every point down on its own and a styled strand hangs flat, while `gravity 0` keeps the
@@ -438,7 +455,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
-| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
+| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [inertia <share>] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, swinging on as the player starts, stops, lands or turns with `inertia`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape, inertia 0 |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -446,7 +463,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `inertia`) does not load at all,
 rather than dropping that line.
 
 ### Variants
