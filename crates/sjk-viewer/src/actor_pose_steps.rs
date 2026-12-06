@@ -93,6 +93,8 @@ pub(super) struct Frame<'a> {
     pub presentation_time: i64,
     /// The world, for the wall a player in a wall rebound holds.
     pub collision: &'a crate::movement_collision::BspMovementCollision<'a>,
+    /// How wet each player is, which weighs a rig model's chains down.
+    pub wetness: &'a crate::actor_wetness::Wetness,
 }
 
 /// Prepare one actor without allowing a bad attachment or angle query to stop its peers.
@@ -107,6 +109,7 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         game_state,
         presentation_time,
         collision,
+        wetness,
     } = *frame;
     // A cut-off limb plays its copied animator; any request lets it evaluate.
     if let Some(limb) = &mesh.limb {
@@ -227,6 +230,14 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
                 presentation_time,
                 source,
             );
+        }
+        if mesh.preview.rig.is_some() {
+            let number = mesh
+                .entity_id
+                .and_then(|id| u16::try_from(id.get().checked_sub(1)?).ok());
+            mesh.preview
+                .rig_pose
+                .soak(number.map_or(0.0, |number| wetness.level(number)));
         }
         if mesh
             .preview

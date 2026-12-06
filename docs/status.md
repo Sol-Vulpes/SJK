@@ -1,3 +1,17 @@
+## Wet players in rain and water (07/12/2026)
+
+`feat/wet-models`, based on `main` `d297a471d`. Rain wet the world but left players dry.
+`actor_wetness.rs` tests each player every 200 ms: water at its chest soaks it in 0.4 s, rain
+under open sky on its head in 6 s, and it dries in 45 s. The level rides in bits 29..31 of
+its model instances' `view_flags` and on to the entity light's `a` as a fraction;
+`model_wet` in `stage_runtime.wgsl` darkens the lit stages by up to 30% and lays a shining
+film on them. A rig model's chains weigh up to half as much again and blow half as little
+(`Motion::soak`). See [rendering.md](rendering.md#weather).
+
+Tests: rain soaks a player in about 6 s and dry air dries it slowly; water soaks at once and
+a long frame counts short; the level fits three bits over the toon flag; a soaked chain
+trails less behind a run, a dry one as before. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

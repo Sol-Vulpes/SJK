@@ -5100,6 +5100,20 @@ small to see. Everything runs down at 110 units a second of height, the scroll a
 film's change kept wrapped on the CPU (520 units, one noise tile; the drops' spacing
 divides it), so nothing jumps when it wraps.
 
+**Wet players** (07/12/2026, [actor_wetness.rs](../crates/sjk-viewer/src/actor_wetness.rs)).
+The wet surfaces pass leaves players and models dry; a player soaked by the weather is drawn
+wet instead. Every 200 ms each player is tested: water at its chest (16 units up) soaks it in
+0.4 s; rain (a rain cloud configured, as for saber steam) on its head (36 units up) under open
+sky (`rain_exposed`) soaks it in 6 s; out of both it dries in 45 s, and a player out of view
+keeps its level. The level, 0 to 7, rides in bits 29..31 of its model instances' `view_flags`
+(`actor_wetness::SHIFT`), the vertex adds a seventh of `WET_SPAN` (0.4) for each to the entity
+light's `a` (1 lit, 2 toon), and `model_wet` in `stage_runtime.wgsl` draws its lit stages
+(`rgbGen lightingDiffuse`, `lightingDiffuseEntity`) wet: darker by up to 30% as water fills
+skin and cloth, with a film shining a tight highlight of the directed light (exponent 70,
+strength 0.35, hard-edged under toon shading) and a faint sheen of the ambient at grazing
+angles. A rig model's chains weigh up to half as much again and blow half as little
+([rig-models.md](rig-models.md#dynamic-joints-tails-capes)).
+
 The way down is laid in one of 16 headings round the vertical: across it runs level
 along the surface, down it runs the height, so a lane follows the slope's fall line on a
 ramp facing any way, not only on walls facing x or y. The face's normal, which the depth
