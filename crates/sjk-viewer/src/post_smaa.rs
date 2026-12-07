@@ -327,6 +327,7 @@ impl Smaa {
 #[cfg(test)]
 mod tests {
     use super::{AREA, AREA_SIZE, SEARCH, SEARCH_SIZE, padded, padded_row};
+    use wgpu::naga;
 
     #[test]
     fn the_program_validates_with_both_passes_and_the_resolve() {
