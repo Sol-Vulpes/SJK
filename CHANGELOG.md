@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.

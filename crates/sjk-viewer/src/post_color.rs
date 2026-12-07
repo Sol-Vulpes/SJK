@@ -179,7 +179,7 @@ impl crate::GpuState {
             self.configuration.format,
             self.context.ui_direct,
             [self.configuration.width, self.configuration.height],
-            self.context.fxaa,
+            self.context.aa,
             policy,
             self.context.hdr,
             Some(self.scene_size()),

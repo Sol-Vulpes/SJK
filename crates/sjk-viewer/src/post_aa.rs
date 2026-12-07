@@ -24,18 +24,61 @@ pub(crate) mod exposure;
 /// Dynamic glow (`r_DynamicGlow`): the glowing stages' image, its blur and settings.
 pub(crate) mod glow;
 
-/// Register an honestly named post-process control, on by default.
+#[path = "post_smaa.rs"]
+/// SMAA 1x (`r_fxaa 2`): the edges and blending weights the resolve blends by.
+mod smaa;
+
+/// The scene's anti-aliasing, `r_fxaa`: 0 none, 1 FXAA, 2 SMAA.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Mode {
+    Off,
+    /// FXAA, the resolve's own edge-directed filter: the default.
+    #[default]
+    Fxaa,
+    /// SMAA 1x ([`smaa`]): each edge's line found and blended by its area, two passes
+    /// before the resolve.
+    Smaa,
+}
+
+impl Mode {
+    /// `r_fxaa`'s value: 0 off, 2 and above SMAA, any other FXAA (it was on/off).
+    pub(crate) const fn from_cvar(value: i64) -> Self {
+        match value {
+            0 => Self::Off,
+            2.. => Self::Smaa,
+            _ => Self::Fxaa,
+        }
+    }
+
+    /// The resolve anti-aliases the scene.
+    pub(crate) const fn on(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+
+    /// The resolve's `controls.x`, which picks the filter in `post_aa.wgsl`.
+    const fn control(self) -> f32 {
+        match self {
+            Self::Off => 0.0,
+            Self::Fxaa => 1.0,
+            Self::Smaa => 2.0,
+        }
+    }
+}
+
+/// Register an honestly named post-process control, FXAA by default.
 ///
-/// Measured at 0.026 ms per frame at 2560x1080 on an RX 9060 XT (interleaved A/B on a fixed
-/// scene: 0.529/0.531 off against 0.558/0.554 on), so the visual gain is worth the cost by
-/// default. `r_fxaa 0` restores the untouched base image exactly.
+/// FXAA measured at 0.026 ms per frame at 2560x1080 on an RX 9060 XT (interleaved A/B on a
+/// fixed scene: 0.529/0.531 off against 0.558/0.554 on), so the visual gain is worth the
+/// cost by default. `r_fxaa 0` restores the untouched base image exactly; `r_fxaa 2` is
+/// SMAA ([`Mode::Smaa`]).
 pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), CvarError> {
     hdr::register(cvars)?;
     cvars.register(CvarDefinition::new(
         "r_fxaa",
         1_i64,
         CvarFlags::ARCHIVE,
-        "Scene FXAA (not MSAA); applies after a graphics reload (vid_restart)",
+        "Scene anti-aliasing: 0 off, 1 FXAA, 2 SMAA (cleaner edges, a little costlier); \
+         applies after a graphics reload (vid_restart)",
     ))?;
     cvars.on_change("r_fxaa", |_| {
         crate::log::progress(format_args!(
@@ -47,8 +90,10 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), CvarError> {
 }
 
 /// Resolve startup policy; retained by the process context across console-free map installs.
-pub(crate) fn enabled(console: Option<&crate::console::ViewerConsole>) -> bool {
-    console.and_then(|c| c.integer_cvar("r_fxaa")).unwrap_or(1) != 0
+pub(crate) fn mode(console: Option<&crate::console::ViewerConsole>) -> Mode {
+    console
+        .and_then(|c| c.integer_cvar("r_fxaa"))
+        .map_or(Mode::default(), Mode::from_cvar)
 }
 
 /// A single-sample scene intermediate and an edge-directed resolve into the final output.
@@ -60,7 +105,9 @@ pub(crate) struct Runtime {
     parameters: wgpu::Buffer,
     /// The sharpening amount (`r_sharpen`) at binding 10, when the resolve sharpens.
     sharpen: Option<wgpu::Buffer>,
-    fxaa: bool,
+    aa: Mode,
+    /// SMAA's edges and weights, drawn before the resolve, when [`Self::aa`] is SMAA.
+    smaa: Option<smaa::Smaa>,
     hdr: hdr::Settings,
     /// Applied controls, allowing steady frames to skip updates.
     pub(super) policy: color::Policy,
@@ -102,7 +149,7 @@ impl Runtime {
             context.format,
             context.ui_direct,
             size,
-            context.fxaa,
+            context.aa,
             context.post_color.policy(),
             context.hdr,
             Some(size),
@@ -117,14 +164,14 @@ impl Runtime {
         format: wgpu::TextureFormat,
         ui_direct: bool,
         size: [u32; 2],
-        fxaa: bool,
+        aa: Mode,
         policy: color::Policy,
         hdr: hdr::Settings,
         effects: Option<[u32; 2]>,
     ) -> Option<Self> {
         if effects.is_none()
             && hdr.mode == 0
-            && !fxaa
+            && !aa.on()
             && !policy.tonemap
             && !policy.bloom
             && policy.gamma == 1.0
@@ -133,13 +180,13 @@ impl Runtime {
         {
             return None;
         }
-        let mut runtime = Self::pass_hdr(device, format, size, fxaa, policy, hdr, effects);
+        let mut runtime = Self::pass_hdr(device, format, size, aa, policy, hdr, effects);
         if runtime.scene_effects() && needs_display_pass(policy.gamma, ui_direct) {
             runtime.display = Some(Box::new(Self::pass(
                 device,
                 format,
                 size,
-                false,
+                Mode::Off,
                 color::Policy {
                     gamma: policy.gamma,
                     ..Default::default()
@@ -153,14 +200,14 @@ impl Runtime {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         size: [u32; 2],
-        fxaa: bool,
+        aa: Mode,
         policy: color::Policy,
     ) -> Self {
         Self::pass_hdr(
             device,
             format,
             size,
-            fxaa,
+            aa,
             policy,
             hdr::Settings::default(),
             None,
@@ -172,7 +219,7 @@ impl Runtime {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         size: [u32; 2],
-        fxaa: bool,
+        aa: Mode,
         policy: color::Policy,
         hdr: hdr::Settings,
         effects: Option<[u32; 2]>,
@@ -180,7 +227,7 @@ impl Runtime {
         let scene_format = hdr.format(format);
         // As `scene_effects`: this pass resolves the scene before the HUD.
         let resolves_scene = hdr.mode != 0
-            || fxaa
+            || aa.on()
             || policy.tonemap
             || policy.bloom
             || policy.sharpen > 0.0
@@ -261,7 +308,7 @@ impl Runtime {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let mut values = parameters(fxaa, policy);
+        let mut values = parameters(aa, policy);
         if hdr.mode != 0 {
             values[2] = 1.0;
         }
@@ -283,6 +330,21 @@ impl Runtime {
         let exposure_state = exposure
             .as_ref()
             .map_or_else(|| exposure::neutral(device), |e| e.state().clone());
+        let smaa = (aa == Mode::Smaa).then(|| {
+            smaa::Smaa::new(
+                device,
+                size,
+                &smaa::Scene {
+                    sample: &sample,
+                    sampler: &sampler,
+                    controls: &parameters,
+                    bloom: bloom.as_ref().map_or(&sample, |b| &b.output),
+                    exposure: &exposure_state,
+                    hdr: hdr.mode != 0,
+                    exposed: resolves_scene,
+                },
+            )
+        });
         let inputs = Inputs {
             sample,
             sampler,
@@ -312,6 +374,7 @@ impl Runtime {
             &inputs,
             layer.as_ref(),
             glow.as_ref(),
+            smaa.as_ref(),
         );
         Self {
             scene,
@@ -319,7 +382,8 @@ impl Runtime {
             pipeline,
             parameters,
             sharpen,
-            fxaa,
+            aa,
+            smaa,
             hdr,
             policy,
             display: None,
@@ -341,6 +405,7 @@ impl Runtime {
         inputs: &Inputs,
         effects: Option<&effects::Layer>,
         glow: Option<&glow::Glow>,
+        smaa: Option<&smaa::Smaa>,
     ) -> wgpu::BindGroup {
         let view = |binding, view| wgpu::BindGroupEntry {
             binding,
@@ -387,6 +452,8 @@ impl Runtime {
                 binding: 10,
                 resource: sharpen.unwrap_or(parameters).as_entire_binding(),
             },
+            // Without SMAA its blend is never taken; the scene stands in for its weights.
+            view(11, smaa.map_or(&inputs.sample, smaa::Smaa::weights)),
         ];
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SJK FXAA scene sample"),
@@ -437,6 +504,7 @@ impl Runtime {
             &self.inputs,
             Some(&layer),
             self.glow.as_ref(),
+            self.smaa.as_ref(),
         );
         self.effects = Some(layer);
     }
@@ -511,7 +579,7 @@ impl Runtime {
 
     fn scene_effects(&self) -> bool {
         self.hdr.mode != 0
-            || self.fxaa
+            || self.aa.on()
             || self.policy.tonemap
             || self.policy.bloom
             || self.policy.sharpen > 0.0
@@ -546,7 +614,7 @@ impl Runtime {
         if let Some(display) = &mut self.display {
             display.set_gamma(queue, gamma);
         } else {
-            let mut values = parameters(self.fxaa, self.policy);
+            let mut values = parameters(self.aa, self.policy);
             if self.hdr.mode != 0 {
                 values[2] = 1.0;
             }
@@ -561,6 +629,10 @@ impl Runtime {
         }
         if let Some(glow) = &self.glow {
             glow.blur(encoder);
+        }
+        // After the bloom, which the edges see in an HDR scene as the resolve shows it.
+        if let Some(smaa) = &self.smaa {
+            smaa.draw(encoder);
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("SJK FXAA resolve"),
@@ -595,12 +667,12 @@ fn sharpen_values(amount: f32) -> [f32; 4] {
     [amount.clamp(0.0, 1.0), 0.0, 0.0, 0.0]
 }
 
-fn parameters(fxaa: bool, policy: color::Policy) -> [f32; 4] {
+fn parameters(aa: Mode, policy: color::Policy) -> [f32; 4] {
     [
-        f32::from(u8::from(fxaa)),
+        aa.control(),
         f32::from(u8::from(policy.tonemap)),
         // A scene resolve leaves gamma to the display pass after the HUD.
-        if fxaa || policy.tonemap || policy.bloom || policy.sharpen > 0.0 {
+        if aa.on() || policy.tonemap || policy.bloom || policy.sharpen > 0.0 {
             1.0
         } else {
             policy.gamma
@@ -611,7 +683,7 @@ fn parameters(fxaa: bool, policy: color::Policy) -> [f32; 4] {
 
 #[cfg(test)]
 mod tests {
-    use super::{color, needs_display_pass, parameters};
+    use super::{Mode, color, needs_display_pass, parameters};
 
     #[test]
     fn a_sharpening_resolve_leaves_gamma_to_the_display_pass() {
@@ -621,8 +693,25 @@ mod tests {
             ..Default::default()
         };
         // Gamma ramps the HUD too, so a scene resolve never applies it itself.
-        assert_eq!(parameters(false, policy(0.5))[2], 1.0);
-        assert_eq!(parameters(false, policy(0.0))[2], 1.4);
+        assert_eq!(parameters(Mode::Off, policy(0.5))[2], 1.0);
+        assert_eq!(parameters(Mode::Off, policy(0.0))[2], 1.4);
+        assert_eq!(parameters(Mode::Smaa, policy(0.0))[2], 1.0);
+    }
+
+    #[test]
+    fn r_fxaa_picks_the_filter_and_keeps_its_old_values() {
+        // 0 and 1 mean what they did when it was on or off; 2 is SMAA.
+        assert_eq!(Mode::from_cvar(0), Mode::Off);
+        assert_eq!(Mode::from_cvar(1), Mode::Fxaa);
+        assert_eq!(Mode::from_cvar(2), Mode::Smaa);
+        assert_eq!(Mode::from_cvar(-1), Mode::Fxaa);
+        assert_eq!(Mode::default(), Mode::Fxaa);
+        // The resolve's `controls.x` picks the filter in `post_aa.wgsl`.
+        let control = |aa| parameters(aa, color::Policy::default())[0];
+        assert_eq!(
+            [control(Mode::Off), control(Mode::Fxaa), control(Mode::Smaa)],
+            [0.0, 1.0, 2.0]
+        );
     }
 
     #[test]

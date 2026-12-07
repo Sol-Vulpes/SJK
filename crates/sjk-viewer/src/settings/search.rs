@@ -100,7 +100,10 @@ const SYNONYMS: &[(&str, &[&str])] = &[
     ("idle", &["away"]),
     ("idling", &["away"]),
     ("pov", &["field of view", "weapon fov"]),
-    ("msaa", &["supersampling", "fxaa"]),
+    ("msaa", &["supersampling", "anti-aliasing"]),
+    // The row was "FXAA" until it offered SMAA too.
+    ("fxaa", &["anti-aliasing"]),
+    ("smaa", &["anti-aliasing"]),
     ("antialiasing", &["supersampling", "fxaa"]),
     ("anti-aliasing", &["supersampling", "fxaa"]),
     ("aliasing", &["supersampling", "fxaa"]),
@@ -433,6 +436,8 @@ mod tests {
         assert!(finds("afk", crate::away_emote::IDLE_CVAR));
         assert!(finds("pov", "cg_fov"));
         assert!(finds("msaa", "r_fxaa"));
+        assert!(finds("fxaa", "r_fxaa"));
+        assert!(finds("smaa", "r_fxaa"));
         assert!(finds("anti", "r_superSample"));
         assert!(finds("quite mode", crate::chat::quiet::CVAR));
         assert!(finds("vsync", "r_vsync"));

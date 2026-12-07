@@ -14,7 +14,7 @@ impl GpuState {
                 self.configuration.format,
                 self.context.ui_direct,
                 [size.width, size.height],
-                self.context.fxaa,
+                self.context.aa,
                 self.context.post_color.policy(),
                 self.context.hdr,
                 Some([size.width, size.height]),

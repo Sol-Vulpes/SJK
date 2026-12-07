@@ -331,6 +331,9 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     ("r_DynamicGlow", "2", "Sabers"),
     ("r_dynamicGlowStyle", "0", "Original"),
     ("r_dynamicGlowStyle", "1", "Vulkan"),
+    ("r_fxaa", "0", "Off"),
+    ("r_fxaa", "1", "FXAA"),
+    ("r_fxaa", "2", "SMAA"),
     ("r_superSample", "1", "Off"),
     ("r_superSample", "2", "2x"),
     ("r_superSample", "3", "3x"),
@@ -1955,7 +1958,10 @@ const HELP: &[(&str, &str)] = &[
         "r_dynamicGlowStyle",
         "How the glow is blurred: like the original renderer, or like EternalJK's Vulkan one.",
     ),
-    ("r_fxaa", "Smooths jagged edges with a light filter."),
+    (
+        "r_fxaa",
+        "Smooths jagged edges: FXAA with a light filter, SMAA by finding each edge's shape, cleaner and a little costlier.",
+    ),
     (
         crate::frame_target::aa::color::SHARPEN_CVAR,
         "Sharpens the world against the blur of edge smoothing and textures, without halos.          0 is off. Menus and HUD are not touched.",
