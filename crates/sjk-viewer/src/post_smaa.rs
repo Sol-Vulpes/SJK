@@ -356,8 +356,8 @@ mod tests {
         for binding in [
             "@binding(11) var smaa_weights_image",
             "@binding(12) var smaa_edges_image",
-            "@binding(13) var smaa_area",
-            "@binding(14) var smaa_search",
+            "@binding(13) var smaa_area_image",
+            "@binding(14) var smaa_search_image",
         ] {
             assert!(source.contains(binding), "{binding}");
         }

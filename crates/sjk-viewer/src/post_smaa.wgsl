@@ -24,8 +24,8 @@ const SMAA_SEARCHTEX_PACKED_SIZE: vec2<f32> = vec2<f32>(64.0, 16.0);
 // The second pass's inputs: the edges of the first, and the area (RG8, 160x560) and
 // search (R8, 64x16) tables, all read through `linear_clamp`, as SMAA asks.
 @group(0) @binding(12) var smaa_edges_image: texture_2d<f32>;
-@group(0) @binding(13) var smaa_area: texture_2d<f32>;
-@group(0) @binding(14) var smaa_search: texture_2d<f32>;
+@group(0) @binding(13) var smaa_area_image: texture_2d<f32>;
+@group(0) @binding(14) var smaa_search_image: texture_2d<f32>;
 
 // [1 / width, 1 / height, width, height] of the edges (SMAA_RT_METRICS).
 var<private> smaa_metrics: vec4<f32>;
@@ -119,7 +119,7 @@ fn smaa_area_diag(dist: vec2<f32>, e: vec2<f32>, offset: f32) -> vec2<f32> {
     // Diagonal areas are the table's right half, each subsample offset its own band.
     texcoord.x += 0.5;
     texcoord.y += SMAA_AREATEX_SUBTEX_SIZE * offset;
-    return textureSampleLevel(smaa_area, linear_clamp, texcoord, 0.0).rg;
+    return textureSampleLevel(smaa_area_image, linear_clamp, texcoord, 0.0).rg;
 }
 
 fn smaa_diag_weights(texcoord: vec2<f32>, e: vec2<f32>, subsample: vec4<f32>) -> vec2<f32> {
@@ -178,7 +178,7 @@ fn smaa_search_length(e: vec2<f32>, offset: f32) -> f32 {
     bias += vec2<f32>(0.5, -0.5);
     scale *= 1.0 / SMAA_SEARCHTEX_PACKED_SIZE;
     bias *= 1.0 / SMAA_SEARCHTEX_PACKED_SIZE;
-    return textureSampleLevel(smaa_search, linear_clamp, scale * e + bias, 0.0).r;
+    return textureSampleLevel(smaa_search_image, linear_clamp, scale * e + bias, 0.0).r;
 }
 
 // The line searches, two pixels a step: each read falls between edges (offset by -0.25 and
@@ -233,7 +233,7 @@ fn smaa_area(dist: vec2<f32>, e1: f32, e2: f32, offset: f32) -> vec2<f32> {
     var texcoord = vec2<f32>(SMAA_AREATEX_MAX_DISTANCE) * round(4.0 * vec2<f32>(e1, e2)) + dist;
     texcoord = SMAA_AREATEX_PIXEL_SIZE * texcoord + 0.5 * SMAA_AREATEX_PIXEL_SIZE;
     texcoord.y = SMAA_AREATEX_SUBTEX_SIZE * offset + texcoord.y;
-    return textureSampleLevel(smaa_area, linear_clamp, texcoord, 0.0).rg;
+    return textureSampleLevel(smaa_area_image, linear_clamp, texcoord, 0.0).rg;
 }
 
 // Corners keep some of their shape: less blending where a line meets another at its end.
