@@ -246,8 +246,12 @@ fn saber_glow_draws_the_glow_capsule_without_the_core() {
     let source = include_str!("saber.wgsl");
     let module = validate("saber", source);
     assert!(entry_points(&module).contains(&"fragment_glow"));
+    // The entry fades what is close to the eye (`near_fade`) of what `glow_colour` draws.
+    let entry = &source[source.find("fn fragment_glow").unwrap()..];
+    let entry = &entry[..entry.find("\n}").unwrap()];
+    assert!(entry.contains("glow_colour(input)") && entry.contains("near_fade(input.ray)"));
     // A core instance carries zero hilt radius (`Instance::pair_flickering`).
-    let glow = &source[source.find("fn fragment_glow").unwrap()..];
+    let glow = &source[source.find("fn glow_colour").unwrap()..];
     let body = &glow[..glow.find("\n}").unwrap()];
     assert!(body.contains("if input.hilt <= 0.0 { discard; }"));
     assert!(body.contains("glow_capsule(input)"));

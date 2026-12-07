@@ -124,6 +124,8 @@ fn signature_gpu_cost_against_stock() {
     );
     let mut camera = matrix.to_cols_array().to_vec();
     camera.extend_from_slice(&[eye.x, eye.y, eye.z, 0.0]);
+    // The rest of `CameraUniform`: view forward and flags (none: blades drawn whole).
+    camera.extend_from_slice(&[0.0; 4]);
     let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
         contents: bytemuck::cast_slice(&camera),

@@ -238,6 +238,8 @@ fn blades_seen_as_players_see_them() {
             projection * glam::camera::rh::view::look_at_mat4(view.eye, view.target, glam::Vec3::Z);
         let mut camera = matrix.to_cols_array().to_vec();
         camera.extend_from_slice(&[view.eye.x, view.eye.y, view.eye.z, 0.0]);
+        // The rest of `CameraUniform`: view forward and flags (none: blades drawn whole).
+        camera.extend_from_slice(&[0.0; 4]);
         let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
             contents: bytemuck::cast_slice(&camera),

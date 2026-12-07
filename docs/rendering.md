@@ -3073,6 +3073,26 @@ moments, the Spectral's afterimages, the Runic spelling a name, the Banner outsi
 and in red and blue, the Chameleon in three places' light), rendered on one GPU and
 reviewed by eye; their cost not measured, not seen in a live match.
 
+### Blades close to the camera
+
+A blade right before the eye covers much of the picture, and every pixel it covers runs its
+skin's or signature's shading, the costliest the renderer has: the frame rate fell whenever a
+blade swung across the camera or the camera came up against one (Kushina, 07/12/2026). So in the
+scene's own view, unless it is first person, a blade fades out close to the camera
+(`near_fade`, 07/12/2026): fully drawn from 36 units away, gone within 10, and within those
+10 units discarded before any of its shading runs. This applies to everything a blade draws:
+its glow, core and glints, a signature's effects in the air (the half-size layer) and solid
+layer, its heat haze and black holes, which bend the scene less and then not at all, and its
+trails and heat wakes (`saber_trail.wgsl`). The scene camera says so with a view flag
+(`CameraUniform::_padding` bit 5, `camera_uniform::NEAR_FADE`, set by `scene_flags`):
+
+- In first person the player's own blade is always that close, so the flag is off there.
+- Other views leave it off too, so their blades are drawn whole: the menu stage, the
+  Collection's cards and pictures, secondary views and reflections.
+
+Stock blades and every trail fade alike, so all blades look the same up close. JA+ black
+blades themselves are left alone (`fragment_black`), as they are cheap.
+
 ## Holstered saber hilts
 
 The actor submission uses the same map-owned `HiltCatalog` meshes for held
