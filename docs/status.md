@@ -1,3 +1,17 @@
+## Memory lines say whether the machine or the card ran out (07/12/2026)
+
+Branch `personal/memory-line`, based on `main` `d297a471d`. Emi's two crashes with no
+error (hub #973, #979; GTX 1060 3 GB, 2026.1202.1, JoF public) ended at 5.5 GB private
+after 53 minutes and 10.6 GB after 16 hours. Across the 30 hub crash reports that carry
+memory lines, players sit at 7 to 10 GB minutes after joining and stay flat (within
+0.5 GB) inside each report's trail; no runaway leak shows, but no report covers a long
+session from its start. The `host memory at ...` lines now add the machine's free RAM
+and commit room, the card's memory in use against its budget with what spilled into
+shared memory, and (once a minute) the decoded sounds, so the next such report tells a
+growing process, a machine out of commit and a full card apart
+([rendering.md](rendering.md#host-memory)). Verified: clippy, sjk-gpu-memory's tests.
+Not run in the client.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

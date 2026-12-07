@@ -1062,7 +1062,13 @@ frees, after the first map. Measured on Sol's PC (RTX 5080, Vanilla, 30/11/2026)
 
 The session log has `host memory at <event>` lines (Windows) at each world attach,
 connect and disconnect and once a minute on a server, with the decoded images kept and
-the number of actor meshes, so a report of growing memory shows when it grew.
+the number of actor meshes, so a report of growing memory shows when it grew. Each line
+also gives the machine's free RAM and commit room (`sjk_gpu_memory::system`) and the
+card's memory in use against its budget, with what spilled into shared system memory
+(DXGI's non-local segment), and the minute's line the decoded sounds the mixer holds:
+a crash with no error after a long session then tells a process that grew, a machine
+that ran out of commit and a full card apart (hub reports #973 and #979, a 3 GB card at
+10.6 GB private after 16 hours).
 
 Not found locally: nothing grew in 10,000 frames on one map with 6 bots. 24 distinct
 retail models still add about 15 MiB of heap each (360 MiB); about 8 MiB of each sits
