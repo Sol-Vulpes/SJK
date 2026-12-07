@@ -32,7 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
-- Graphics: a saber blade, its trail and its heat fade out right in front of the camera instead of filling the view, which cut the frame rate; first person is unchanged _(Kushina)_
+- Graphics: a saber blade, its trail and its heat fade out right in front of the camera instead of filling the view, and the blades' dynamic glow is drawn at half size, so a blade close to the camera no longer cuts the frame rate; first person is unchanged _(Kushina)_
 
 ## 2026.1206.1 (Beta) | 06/12/2026
 

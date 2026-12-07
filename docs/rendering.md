@@ -3094,6 +3094,17 @@ trails and heat wakes (`saber_trail.wgsl`). The scene camera says so with a view
 Stock blades and every trail fade alike, so all blades look the same up close. JA+ black
 blades themselves are left alone (`fragment_black`), as they are cheap.
 
+The same play test's frame timings (r_logTimings, 10 and 36 units then) put the rest of the cost
+in the dynamic glow: a close blade took the frame's GPU time from 3.3 to 8.3 ms, 2.8 ms of it
+the glow image (0.2 ms before), where every blade is drawn a second time with its skin's full
+glow, and 1.8 ms its main pass. So the blades' glow is drawn into a half-size layer
+(`saber_gpu::Runtime::draw_glow_layer`, `saber.wgsl` `fragment_glow_half`, the half-size layer
+the signatures' air uses, `saber_volume.rs`) and added to the glow image with one filtered tap
+(`glow_composite_pipeline`): a quarter of the pixels, at every distance, and the image is blurred
+after, so it shows the same. The layer has no depth attachment: a fragment behind the scene's
+farthest depth among the four pixels it covers is discarded, as the full-size pass's depth test
+would hide it. The trails' glow stays at full size, and so do black holes' horizons.
+
 ## Holstered saber hilts
 
 The actor submission uses the same map-owned `HiltCatalog` meshes for held

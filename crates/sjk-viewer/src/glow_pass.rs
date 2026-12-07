@@ -57,6 +57,15 @@ impl GpuState {
         if !effects {
             return;
         }
+        // The blades at half size first (`saber_gpu::Runtime::draw_glow_layer`), added in the pass.
+        if sabers {
+            self.saber_gpu.draw_glow_layer(
+                encoder,
+                &self.camera_bind_group,
+                &self.depth.view,
+                glow.size(),
+            );
+        }
         let mut pass = glow.begin(encoder, &self.depth.view, false, !world);
         let camera = &self.camera_bind_group;
         if particles {

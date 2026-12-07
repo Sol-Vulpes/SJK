@@ -2445,13 +2445,36 @@ fn star_glow(input: VertexOutput, pixel: f32) -> vec3<f32> {
 // Dynamic glow: the glow capsule only; the core line's shader has no `glow` stage.
 @fragment
 fn fragment_glow(input: VertexOutput) -> @location(0) vec4<f32> {
-    let c = glow_colour(input);
+    let c = glow_colour(input, 1.0);
     return vec4(c.rgb * near_fade(input.ray), c.a);
 }
 
-fn glow_colour(input: VertexOutput) -> vec4<f32> {
+// The blades' dynamic glow into a half-size layer (`saber_gpu.rs` `draw_glow_layer`), added to
+// the glow image after (Kushina, 07/12/2026: a blade close to the camera drew its whole skin a
+// second time into the full-size glow image, 0.2 ms becoming 3 ms of the frame; the image is
+// blurred, so a quarter of the pixels shows the same). Hidden by the scene as the full-size
+// pass's depth test would hide it, against the farthest of the four depths it covers, and
+// added (alpha 0) by `saber_volume::glow_composite_pipeline`.
+@fragment
+fn fragment_glow_half(input: VertexOutput) -> @location(0) vec4<f32> {
+    let last = vec2<i32>(textureDimensions(volume_depth)) - vec2(1);
+    let at = vec2<i32>(input.clip_position.xy * 2.0);
+    let far = max(
+        max(textureLoad(volume_depth, clamp(at, vec2(0), last), 0),
+            textureLoad(volume_depth, clamp(at + vec2(1, 0), vec2(0), last), 0)),
+        max(textureLoad(volume_depth, clamp(at + vec2(0, 1), vec2(0), last), 0),
+            textureLoad(volume_depth, clamp(at + vec2(1, 1), vec2(0), last), 0)),
+    );
+    if input.clip_position.z > far { discard; }
+    // The layer is half size, the picture it ends in is not: sized by the full picture's pixel.
+    let c = glow_colour(input, 0.5);
+    return vec4(c.rgb * near_fade(input.ray), 0.0);
+}
+
+// What a blade adds to the dynamic glow; `scale` the share of a target pixel in the picture's.
+fn glow_colour(input: VertexOutput, scale: f32) -> vec4<f32> {
     // Taken before any branch (uniform control flow).
-    let pixel = fwidth(input.blade.x);
+    let pixel = fwidth(input.blade.x) * scale;
     if input.kind == KIND_BLACK || near_fade(input.ray) <= 0.0 { discard; }
     if input.hilt <= STAR { return vec4(star_glow(input, pixel), 1.0); }
     if input.hilt <= 0.0 { discard; }
