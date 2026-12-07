@@ -49,8 +49,8 @@ var<uniform> camera: Camera;
 // one came that close (Kushina, 07/12/2026). Within NEAR_GONE units of the eye nothing of them is
 // drawn or shaded (discarded before the work); they come in fully by NEAR_FULL.
 const NEAR_FADE_VIEW: u32 = 32u;
-const NEAR_GONE: f32 = 10.0;
-const NEAR_FULL: f32 = 36.0;
+const NEAR_GONE: f32 = 16.0;
+const NEAR_FULL: f32 = 52.0;
 
 // How much of a blade's fragment `ray` (from the camera) away is drawn: 0 to 1.
 fn near_fade(ray: vec3<f32>) -> f32 {

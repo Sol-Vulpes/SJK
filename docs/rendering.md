@@ -3079,8 +3079,9 @@ A blade right before the eye covers much of the picture, and every pixel it cove
 skin's or signature's shading, the costliest the renderer has: the frame rate fell whenever a
 blade swung across the camera or the camera came up against one (Kushina, 07/12/2026). So in the
 scene's own view, unless it is first person, a blade fades out close to the camera
-(`near_fade`, 07/12/2026): fully drawn from 36 units away, gone within 10, and within those
-10 units discarded before any of its shading runs. This applies to everything a blade draws:
+(`near_fade`, 07/12/2026): fully drawn from 52 units away, gone within 16, and within those
+16 units discarded before any of its shading runs (first 36 and 10; Kushina's play test
+the same day found it helped and asked for more). This applies to everything a blade draws:
 its glow, core and glints, a signature's effects in the air (the half-size layer) and solid
 layer, its heat haze and black holes, which bend the scene less and then not at all, and its
 trails and heat wakes (`saber_trail.wgsl`). The scene camera says so with a view flag
