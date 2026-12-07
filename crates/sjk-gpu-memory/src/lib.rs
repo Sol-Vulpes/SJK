@@ -9,7 +9,8 @@
 //! software adapters. Elsewhere it reads nothing.
 //!
 //! [`process`] reads this process's own host memory (private bytes and working set),
-//! for the session log's memory lines.
+//! for the session log's memory lines, and [`system`] the whole machine's (free RAM and
+//! commit), to tell a process that grew from a machine that ran out.
 //!
 //! This crate is allowed `unsafe` (as sjk-mediafoundation is): the calls below are
 //! DXGI COM calls.
@@ -25,6 +26,9 @@ pub struct VideoMemory {
     pub budget: Option<u64>,
     /// What this process uses of it now, when DXGI 1.4 says (the VRAM measurements).
     pub usage: Option<u64>,
+    /// What this process uses of the system memory the card borrows (DXGI's non-local
+    /// segment) now, when DXGI 1.4 says: what spilled out of a full card.
+    pub shared_usage: Option<u64>,
 }
 
 /// The high-performance adapter's memory, `None` without DXGI or an adapter.
@@ -32,8 +36,8 @@ pub struct VideoMemory {
 pub fn high_performance() -> Option<VideoMemory> {
     use windows::Win32::Graphics::Dxgi::{
         CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
-        DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO, IDXGIAdapter3,
-        IDXGIFactory6,
+        DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL,
+        DXGI_QUERY_VIDEO_MEMORY_INFO, IDXGIAdapter3, IDXGIFactory6,
     };
 
     // SAFETY: CreateDXGIFactory1 has no preconditions; the factory is a COM pointer
@@ -57,6 +61,13 @@ pub fn high_performance() -> Option<VideoMemory> {
                 .ok();
         let budget = queried.map(|()| info.Budget);
         let usage = queried.map(|()| info.CurrentUsage);
+        let mut shared = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
+        // SAFETY: as above, for the non-local segment group.
+        let shared_usage = unsafe {
+            adapter.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &mut shared)
+        }
+        .ok()
+        .map(|()| shared.CurrentUsage);
         let end = desc.Description.iter().position(|&c| c == 0);
         return Some(VideoMemory {
             name: String::from_utf16_lossy(
@@ -65,6 +76,7 @@ pub fn high_performance() -> Option<VideoMemory> {
             dedicated: desc.DedicatedVideoMemory as u64,
             budget,
             usage,
+            shared_usage,
         });
     }
     None
@@ -121,6 +133,47 @@ pub fn process() -> Option<ProcessMemory> {
 /// This process's host memory: not read off Windows.
 #[cfg(not(windows))]
 pub fn process() -> Option<ProcessMemory> {
+    None
+}
+
+/// The whole machine's memory, in bytes: whether the system, not only this process,
+/// was running out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SystemMemory {
+    /// Physical memory installed (`ullTotalPhys`).
+    pub total_physical: u64,
+    /// Physical memory free for use now (`ullAvailPhys`).
+    pub available_physical: u64,
+    /// The most memory the system can commit, RAM plus page file (`ullTotalPageFile`).
+    pub commit_limit: u64,
+    /// What this process could still commit before the limit (`ullAvailPageFile`):
+    /// near zero, allocations fail.
+    pub commit_available: u64,
+}
+
+/// The machine's memory, `None` off Windows or when the call fails.
+#[cfg(windows)]
+pub fn system() -> Option<SystemMemory> {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    let mut status = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `status` is a valid MEMORYSTATUSEX whose size `dwLength` states, as the
+    // call requires; it only fills it.
+    unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
+    Some(SystemMemory {
+        total_physical: status.ullTotalPhys,
+        available_physical: status.ullAvailPhys,
+        commit_limit: status.ullTotalPageFile,
+        commit_available: status.ullAvailPageFile,
+    })
+}
+
+/// The machine's memory: not read off Windows.
+#[cfg(not(windows))]
+pub fn system() -> Option<SystemMemory> {
     None
 }
 
@@ -205,6 +258,14 @@ mod tests {
         let memory = super::process().expect("GetProcessMemoryInfo");
         assert!(memory.private > 0 && memory.working_set > 0);
         assert!(memory.peak_working_set >= memory.working_set);
+    }
+
+    #[test]
+    fn this_machine_has_memory() {
+        let memory = super::system().expect("GlobalMemoryStatusEx");
+        assert!(memory.available_physical > 0);
+        assert!(memory.available_physical <= memory.total_physical);
+        assert!(memory.commit_available <= memory.commit_limit);
     }
 
     #[test]

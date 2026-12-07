@@ -4760,6 +4760,16 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[memory-line-system]
+area: Rendering & effects
+title: Memory lines add free RAM, commit room, card memory and decoded sounds (07/12/2026)
+change: Each "host memory at" line in session.log adds system free RAM and commit room,
+change: the card's memory in use of its budget and what spilled to shared memory.
+change: The minute's line also gives the decoded sounds the mixer holds.
+test: Play a few minutes on a server; session.log's minute lines show the new numbers.
+test: Video memory stays under the budget; shared memory near 0 on your 16 GB card.
+note: For Emi's crashes with no error (hub #973, #979): tells growth, full RAM, full card.
+
 [blade-warmup]
 area: Rendering & effects
 title: Blade shaders warm up in the menus; no compile storm in the Collection (04/12/2026)
