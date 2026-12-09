@@ -32,6 +32,8 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Achievements: five style grandmasters, 100 duels won in a style against 10 different players (Legendary dormant kyber each), and a Grapple band on the Fun page for JA+ servers: Get Over Here, Zipline, Zip Master and a hidden one _(Sol, after Dante's and SimpleSmokie's ideas)_
+- Feats: HOOKED! now counts a kill of the player your grapple hook holds, the saber or a fall included; before, only the hook's own one-point blow counted, which almost never kills. `cg_debugKills 1` writes each kill's means of death, weapon and hook to the console _(Sol)_
 - Emotes: Settings > Sound > Emotes: JA+ typing emotes (`japlus.typingEmotes`, off) plays JA+'s talking gestures in turn while your chat box is open on a JA+ server, and stops when you send or close it; JA+ typing emote list (`japlus.typingEmoteList`) picks them (`amnod`, `amshake`, `amwon`, `amhello`, `amcomeon`) _(Sol, after Neffie's idea)_
 - Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
 - Mouse wheel: a notch presses its bind once, however the mouse reports it; on high-resolution or free-spinning wheels and touchpads one notch bound to `forcenext` or `weapnext` raced through several powers or weapons (hub #360) _(Sol; reported by headshots and another player; after EternalJK)_

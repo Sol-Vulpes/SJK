@@ -819,9 +819,10 @@ mod tests {
     }
 
     /// General's five categories fit four bands of twelve: Combat alone, Duels and flags
-    /// alone (with the five style masters), Journeys beside Community, Collection alone;
+    /// on a band of its own and four more (the style grandmasters, 09/12/2026) beside
+    /// Journeys, Community beside Collection;
     /// a retired achievement not held is left out and one held takes its place. Fun's
-    /// seven toys fit four too, two to a band but the last; Hobbies' two share one. Every listed achievement is on one page.
+    /// seven toys and the grapple fit four too, two to a band; Hobbies' two share one. Every listed achievement is on one page.
     #[test]
     fn the_wall_packs_the_categories_into_bands() {
         // A new player: the removed toys' achievements are not there (Force Throw's
@@ -838,7 +839,8 @@ mod tests {
                 ("Drone", 0, 0, 2),
                 ("Boombox", 0, 3, 3),
                 ("Force Throw", 1, 0, 6),
-                ("Box hunt", 1, 7, 4)
+                ("Box hunt", 1, 7, 4),
+                ("Grapple", 2, 0, 4)
             ]
         );
         assert!(groups(&new, Page::Hobbies).is_empty());
@@ -856,10 +858,11 @@ mod tests {
             layout(Page::General),
             [
                 ("Combat", 0, 0, 11),
-                ("Duels and flags", 1, 0, 11),
-                ("Journeys", 2, 0, 5),
-                ("Community", 2, 6, 3),
-                ("Collection", 3, 0, 7),
+                ("Duels and flags", 1, 0, 12),
+                ("Duels and flags", 2, 0, 4),
+                ("Journeys", 2, 5, 5),
+                ("Community", 3, 0, 3),
+                ("Collection", 3, 4, 7),
             ]
         );
         assert_eq!(
@@ -872,6 +875,7 @@ mod tests {
                 ("Boombox", 2, 0, 3),
                 ("Force Throw", 2, 4, 6),
                 ("Box hunt", 3, 0, 4),
+                ("Grapple", 3, 5, 4),
             ]
         );
         assert_eq!(

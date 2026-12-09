@@ -1002,6 +1002,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Log each effect as it plays, with its shaders and sizes (diagnostics)",
         ),
         CvarDefinition::new(
+            crate::kill_debug::CVAR,
+            false,
+            CvarFlags::NONE,
+            "Say each kill's means of death, the killer's weapon and the grapple hook's part (diagnostics)",
+        ),
+        CvarDefinition::new(
             crate::emote_end_debug::CVAR,
             false,
             CvarFlags::NONE,

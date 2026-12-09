@@ -5087,14 +5087,36 @@ hears the player followed.
 | First Blood | the level's first kill, only when the client saw the level start: `CS_LEVEL_START_TIME` changed while connected, or it was less than 10 s old at the first look, so joining a match never claims it |
 | Revenge | killing the player who last killed you |
 | Spree Ended | killing a player on a spree of 5 or more |
-| HOOKED! | a kill by JA+'s grapple hook: a `MOD_STUN_BATON` kill whose killer did not hold the stun baton |
+| HOOKED! | a hook kill on a JA+ server: a kill of the player the killer's grapple hook holds (any means: the saber, a fall), or the hook's own blow, a `MOD_STUN_BATON` kill whose killer did not hold the stun baton |
 
 HOOKED!'s evidence: JA+ fires the hook as a stun baton missile with `damage = 1` and
 `methodOfDeath = MOD_STUN_BATON` (Blackwolf's VisionJK rebuild of JA+ 2.4 B7,
-`codemp/game/japlus/g_japlus_hook.c:146-147`), whatever weapon its owner holds. The
-obituary carries the killer's held weapon from the snapshot of the kill
-(`ObituaryEvent::attacker_weapon`), so a real stun baton kill is not taken for the hook.
-No server is checked by name.
+`codemp/game/japlus/g_japlus_hook.c:146-147`; JoF JA+ `g_missile.c`, `fire_grapple`),
+whatever weapon its owner holds. The obituary carries the killer's held weapon from the
+snapshot of the kill (`ObituaryEvent::attacker_weapon`), so a real stun baton kill is not
+taken for the hook. No server is checked by name. That blow is one point without
+`DAMAGE_HALF_ABSORB`, so any shield takes all of it (`CheckArmor`): alone it finishes
+only a player left with 1 health and no shield. Until 09/12/2026 HOOKED! counted only
+that blow, and Sol's first hook kill (16/11/2026) showed nothing; the cause was not seen
+in a log, but a kill "with the hook" is nearly always the saber or a fall while the hook
+holds its victim. Since then the kill of the player the viewed player's hook holds counts
+too ([hook_watch.rs](../crates/sjk-client/src/hook_watch.rs),
+`ObituaryEvent::attacker_hook_held`): a hook striking a player spawns an `EV_MISSILE_HIT`
+entity naming that player (`otherEntityNum`, no weapon) at the point the game also copies
+to the shooter's anchor (`ps.lastHitLoc`); the hit nearest the anchor (within 64 units)
+while the hook is out (bit 9 of `ps.eFlags2`) names the player held, until the hook is
+let go and half a second after. Only the viewed player's hook is known (no other player's
+`eFlags2` or anchor is sent), so HOOKED! by another player is the blow alone. The same
+reading gives `ObituaryEvent::attacker_pulled` (`PMF_GRAPPLE` in the kill's snapshot or
+half a second before), which the grapple achievements read
+([identity.md](identity.md#achievements)).
+
+`cg_debugKills 1` (off, not archived; [kill_debug.rs](../crates/sjk-viewer/src/kill_debug.rs))
+writes a console line for every kill the client decodes: victim and killer with their
+client numbers, the means of death and its kill message's key, the killer's held weapon,
+whether the hook held the victim and the killer was pulled, and whether the kill is
+HOOKED! and the hook's own blow. Turn it on before trying a hook kill; the line lands in
+the session log too.
 
 All of one kill's feats show at once, in the order of the table's families (HOOKED!,
 First Blood, the chain, the spree, Spree Ended, Revenge). A medal pops in, holds 2.5 s of

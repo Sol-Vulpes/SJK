@@ -1,3 +1,38 @@
+## Style grandmasters, grapple achievements and HOOKED! for a held victim (09/12/2026)
+
+`personal/achievements-1209`, based on `main` `3c0afc00f`, hub branch `achievements-1209`
+(Sol's approval of 09/12/2026; Dante's and SimpleSmokie's ideas). Nine achievements, in the
+client's catalogue and the hub's with the same ids
+([identity.md](identity.md#achievements)): `style_<x>_100` for the five styles (Legendary,
+60 an hour, held at 99 until 10 different players were beaten in the style), and on a new
+Grapple band of the Fun page `hook_kill` Get Over Here (Uncommon), `zipline` Zipline (Rare),
+`zipline_25` Zip Master (Legendary, 10 an hour) and the hidden `reeled_in` Reeled In (Rare).
+
+- **HOOKED! (16/11/2026, silent on Sol's first hook kill).** Proven from the sources, not
+  from a log (no kill line of that day was kept): the JA+ hook kills with `MOD_STUN_BATON`
+  and its owner as the killer (JoF JA+ `g_missile.c` `fire_grapple`, `G_MissileImpact`;
+  VisionJK `g_japlus_hook.c`), as the feat read, but its blow is one point that any shield
+  takes in full (`CheckArmor` without `DAMAGE_HALF_ABSORB`), so it kills only a player left
+  with 1 health and no shield. The likely cause is that Sol's kill was the saber or a fall
+  while the hook held the victim, which never counted. HOOKED! now also counts the kill of
+  the player the viewed player's hook holds ([client.md](client.md#feats),
+  [hook_watch.rs](../crates/sjk-client/src/hook_watch.rs)), and `cg_debugKills 1` logs every
+  kill's means of death, the killer's weapon and the hook's part so a real hook kill can be
+  checked. The proposal's Reeled In ("kill the player your hook is holding") became that
+  wider HOOKED! rule (Get Over Here); Reeled In is the hook's own blow, the rare one.
+- **Hub sending.** The client no longer sends retired achievements' counts: with the new
+  ones, 73 ids could have gone to a hub that takes 64 at most a sending.
+- **Unverified.** The hook's hit entity matched to the anchor (`EV_MISSILE_HIT` with no
+  weapon, within 64 units of `ps.lastHitLoc`) is read from the module's sources and unit
+  tests, not from a JA+ server's snapshots. Seen in passing: the HUD's vitals estimate
+  takes a hook hit as one point only when the hit entity carries `WP_STUN_BATON`, which
+  the sources never set on it; left as is.
+
+Verified on Windows 11: unit tests (`hook_watch`, the obituary's held victim, feats,
+tracker rivals and grapple counts, the grandmasters' rival gate and the hub sending under
+64, the board's bands, the crystals), the hub's achievement tests, fmt, build, Clippy and
+both repositories' tests. Not tried on a server.
+
 ## JA+ typing emotes (09/12/2026)
 
 `personal/emote-ideas-1209`, based on `main` `55edcd57`, Neffie's idea. Settings > Sound >

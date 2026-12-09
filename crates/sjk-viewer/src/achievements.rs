@@ -146,6 +146,20 @@ pub(crate) enum Counter {
     OreKinds,
     /// The Heart of the Mountain dug.
     MountainHearts,
+    // The style grandmasters' rivals (Dante's idea, Sol's approval of 09/12/2026): the
+    // different players beaten in a duel with the saber in each style, by name.
+    StyleBlueRivals,
+    StyleYellowRivals,
+    StyleRedRivals,
+    StyleDualRivals,
+    StyleStaffRivals,
+    // The grapple's (JA+ servers, 09/12/2026; `feats::hook_kill`).
+    /// Hook kills: the hook's own blow, or a kill of the player the hook held.
+    HookKills,
+    /// Saber kills while the player was being pulled by the hook (`PMF_GRAPPLE`).
+    ZiplineKills,
+    /// Kills by the hook's own blow (one point: a player left with 1 health, no shield).
+    HookBlows,
 }
 
 /// How far a monitor must fly to its hit for Long Distance Call (game units, from where
@@ -161,7 +175,7 @@ const JUNK_KINDS: u64 = 6;
 const ORE_KINDS: u64 = 9;
 
 impl Counter {
-    const COUNT: usize = 50;
+    const COUNT: usize = 58;
     const ALL: [Self; Self::COUNT] = [
         Self::Kills,
         Self::SaberKills,
@@ -213,6 +227,14 @@ impl Counter {
         Self::CleanStrikes,
         Self::OreKinds,
         Self::MountainHearts,
+        Self::StyleBlueRivals,
+        Self::StyleYellowRivals,
+        Self::StyleRedRivals,
+        Self::StyleDualRivals,
+        Self::StyleStaffRivals,
+        Self::HookKills,
+        Self::ZiplineKills,
+        Self::HookBlows,
     ];
 
     /// Its name in `achievements.json`.
@@ -268,6 +290,14 @@ impl Counter {
             Self::CleanStrikes => "clean_strikes",
             Self::OreKinds => "ore_kinds",
             Self::MountainHearts => "mountain_hearts",
+            Self::StyleBlueRivals => "style_blue_rivals",
+            Self::StyleYellowRivals => "style_yellow_rivals",
+            Self::StyleRedRivals => "style_red_rivals",
+            Self::StyleDualRivals => "style_dual_rivals",
+            Self::StyleStaffRivals => "style_staff_rivals",
+            Self::HookKills => "hook_kills",
+            Self::ZiplineKills => "zipline_kills",
+            Self::HookBlows => "hook_blows",
         }
     }
 
@@ -292,7 +322,14 @@ impl Counter {
     const fn is_named(self) -> bool {
         matches!(
             self,
-            Self::BoxSpotted | Self::Order66Victims | Self::MonitorVictims
+            Self::BoxSpotted
+                | Self::Order66Victims
+                | Self::MonitorVictims
+                | Self::StyleBlueRivals
+                | Self::StyleYellowRivals
+                | Self::StyleRedRivals
+                | Self::StyleDualRivals
+                | Self::StyleStaffRivals
         )
     }
 
@@ -320,6 +357,8 @@ pub(crate) enum Category {
     Boombox,
     Monitor,
     BoxHunt,
+    /// JA+'s grapple hook (09/12/2026), on the Fun page in the room the removed toys left.
+    Grapple,
     Fishing,
     Mining,
     /// The Toy Master's secrets, which the hub alone names ([`secret_kind`]).
@@ -354,7 +393,7 @@ impl Page {
 
 impl Category {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 15] = [
+    pub(crate) const ALL: [Self; 16] = [
         Self::Combat,
         Self::Duels,
         Self::Journeys,
@@ -367,6 +406,7 @@ impl Category {
         Self::Boombox,
         Self::Monitor,
         Self::BoxHunt,
+        Self::Grapple,
         Self::Fishing,
         Self::Mining,
         Self::ToyMaster,
@@ -387,6 +427,7 @@ impl Category {
             Self::Boombox => "Boombox",
             Self::Monitor => "Force Throw",
             Self::BoxHunt => "Box hunt",
+            Self::Grapple => "Grapple",
             Self::Fishing => "Fishing",
             Self::Mining => "Mining",
             Self::ToyMaster => "Toy Master",
@@ -433,6 +474,11 @@ pub(crate) struct Kind {
     /// No longer obtainable (Surveyor, 26/10/2026): shown only to those who hold it, and
     /// counted in a person's total only then.
     pub(crate) retired: bool,
+    /// Also needs this many different players in this named set ([`Counter::is_named`]):
+    /// until then its count stops one short of the goal, here and at the hub
+    /// ([`Record::progress`]). The style grandmasters' 10 rivals (09/12/2026), to slow
+    /// down wins farmed on a second account.
+    pub(crate) rivals: Option<(Counter, u64)>,
 }
 
 /// What a board calls a hidden achievement not unlocked yet.
@@ -462,6 +508,7 @@ const fn kind(
         edition: crate::editions::ALPHA,
         hidden: false,
         retired: false,
+        rivals: None,
     }
 }
 
@@ -481,17 +528,28 @@ impl Kind {
             ..self
         }
     }
+
+    /// The same achievement, also needing `rivals` different players in `set`.
+    const fn against(self, set: Counter, rivals: u64) -> Self {
+        Self {
+            rivals: Some((set, rivals)),
+            ..self
+        }
+    }
 }
 
+/// How many different players a style grandmaster must have beaten in its style.
+pub(crate) const STYLE_RIVALS: u64 = 10;
+
 use Category::{
-    Boombox, BoxHunt, CardboardBox, Collection, Combat, Community, Drone, Duels, Fishing, Hax,
-    Journeys, Mining, Monitor, Order66,
+    Boombox, BoxHunt, CardboardBox, Collection, Combat, Community, Drone, Duels, Fishing, Grapple,
+    Hax, Journeys, Mining, Monitor, Order66,
 };
 use Counter as C;
 use Source::{Client, Hub};
 
 /// Every achievement, in the hub's catalogue order.
-pub(crate) const ALL: [Kind; 80] = [
+pub(crate) const ALL: [Kind; 89] = [
     kind(
         "first_blood",
         "First Blood",
@@ -1178,6 +1236,87 @@ pub(crate) const ALL: [Kind; 80] = [
     )
     .secret()
     .retire(),
+    // 09/12/2026 (Dante's and SimpleSmokie's ideas, Sol's approval): the styles' second
+    // step, against 10 different players in the style.
+    kind(
+        "style_blue_100",
+        "Blue Grandmaster",
+        "Win 100 duels in the Fast (blue) style against 10 different players.",
+        100,
+        Duels,
+        Client(C::DuelStyleBlue),
+    )
+    .against(C::StyleBlueRivals, STYLE_RIVALS),
+    kind(
+        "style_yellow_100",
+        "Yellow Grandmaster",
+        "Win 100 duels in the Medium (yellow) style against 10 different players.",
+        100,
+        Duels,
+        Client(C::DuelStyleYellow),
+    )
+    .against(C::StyleYellowRivals, STYLE_RIVALS),
+    kind(
+        "style_red_100",
+        "Red Grandmaster",
+        "Win 100 duels in the Strong (red) style against 10 different players.",
+        100,
+        Duels,
+        Client(C::DuelStyleRed),
+    )
+    .against(C::StyleRedRivals, STYLE_RIVALS),
+    kind(
+        "style_dual_100",
+        "Dual Sabers Grandmaster",
+        "Win 100 duels with two sabers against 10 different players.",
+        100,
+        Duels,
+        Client(C::DuelStyleDual),
+    )
+    .against(C::StyleDualRivals, STYLE_RIVALS),
+    kind(
+        "style_staff_100",
+        "Staff Grandmaster",
+        "Win 100 duels with a saber staff against 10 different players.",
+        100,
+        Duels,
+        Client(C::DuelStyleStaff),
+    )
+    .against(C::StyleStaffRivals, STYLE_RIVALS),
+    // 09/12/2026: JA+'s grapple hook (`+button12`), on JA+ servers.
+    kind(
+        "hook_kill",
+        "Get Over Here",
+        "Defeat a player your grapple hook holds.",
+        1,
+        Grapple,
+        Client(C::HookKills),
+    ),
+    kind(
+        "zipline",
+        "Zipline",
+        "Defeat a player with your saber while your grapple hook pulls you.",
+        1,
+        Grapple,
+        Client(C::ZiplineKills),
+    ),
+    kind(
+        "zipline_25",
+        "Zip Master",
+        "Defeat 25 players with your saber while your grapple hook pulls you.",
+        25,
+        Grapple,
+        Client(C::ZiplineKills),
+    ),
+    kind(
+        "reeled_in",
+        "Reeled In",
+        "Defeat a player with the blow of your grapple hook itself.",
+        1,
+        Grapple,
+        Client(C::HookBlows),
+    )
+    .secret(),
 ];
 
 /// How many achievements can still be earned (every one but the retired).
@@ -1540,13 +1679,27 @@ impl Record {
         }
     }
 
+    /// Achievement `kind`'s count: its counter's, one short of the goal while the
+    /// different players it also needs ([`Kind::rivals`]) are too few; 0 for one the hub
+    /// counts.
+    pub(crate) fn progress(&self, kind: &Kind) -> u64 {
+        let Client(counter) = kind.source else {
+            return 0;
+        };
+        let count = self.count(counter);
+        match kind.rivals {
+            Some((set, need)) if self.count(set) < need => count.min(kind.goal.saturating_sub(1)),
+            _ => count,
+        }
+    }
+
     /// The counts of the achievements the client counts, by id, as the hub takes them.
+    /// Retired ones are left out: the hub never raises them, and with them a long-time
+    /// player's list passed the 64 entries a sending may carry (09/12/2026).
     pub(crate) fn hub_counts(&self) -> BTreeMap<String, u64> {
         ALL.iter()
-            .filter_map(|kind| match kind.source {
-                Client(counter) => Some((kind.id.to_owned(), self.count(counter))),
-                Hub => None,
-            })
+            .filter(|kind| matches!(kind.source, Client(_)) && !kind.retired)
+            .map(|kind| (kind.id.to_owned(), self.progress(kind)))
             .filter(|(_, count)| *count > 0)
             .collect()
     }
@@ -1594,11 +1747,11 @@ impl Record {
     fn unlock(&mut self, now: i64, hub: bool) -> Vec<&'static Kind> {
         let mut new = Vec::new();
         for kind in &ALL {
-            let Client(counter) = kind.source else {
+            if !matches!(kind.source, Client(_)) {
                 continue;
-            };
+            }
             if kind.retired
-                || self.count(counter) < kind.goal
+                || self.progress(kind) < kind.goal
                 || self.unlocked.contains_key(kind.id)
             {
                 continue;
@@ -1620,10 +1773,7 @@ impl Record {
         ALL.iter()
             .map(|kind| {
                 let hub = held.iter().find(|held| held.id == kind.id);
-                let local = match kind.source {
-                    Client(counter) => self.count(counter),
-                    Hub => 0,
-                };
+                let local = self.progress(kind);
                 let progress = local.max(hub.map_or(0, |hub| hub.progress)).min(kind.goal);
                 let confirmed = self
                     .unlocked
@@ -2164,6 +2314,15 @@ mod tests {
                 "mine_clean_250",
                 "mine_kinds",
                 "heart_of_the_mountain",
+                "style_blue_100",
+                "style_yellow_100",
+                "style_red_100",
+                "style_dual_100",
+                "style_staff_100",
+                "hook_kill",
+                "zipline",
+                "zipline_25",
+                "reeled_in",
             ]
         );
         assert_eq!(ALL[20].id, "decorated");
@@ -2185,6 +2344,7 @@ mod tests {
                 "monitor_triple",
                 "old_whiskers",
                 "heart_of_the_mountain",
+                "reeled_in",
             ]
         );
         let retired: Vec<&str> = ALL.iter().filter(|k| k.retired).map(|k| k.id).collect();
@@ -2204,6 +2364,47 @@ mod tests {
         assert_eq!(find("hax_minutes_5").unwrap().amount(3), "3 min");
         assert_eq!(Order66.page(), Page::Fun);
         assert_eq!(Collection.page(), Page::General);
+    }
+
+    /// A style grandmaster's count stops one short of the goal, here and for the hub,
+    /// until 10 different players were beaten in the style (09/12/2026).
+    #[test]
+    fn a_style_grandmaster_needs_ten_rivals() {
+        let mut record = Record::default();
+        record.add(C::DuelStyleBlue, 140);
+        for name in ["^1Sol", "sol", "Bishop", "Creyon"] {
+            record.name(C::StyleBlueRivals, name);
+        }
+        let grandmaster = find("style_blue_100").unwrap();
+        assert_eq!(record.progress(grandmaster), 99);
+        assert_eq!(record.progress(find("style_blue_50").unwrap()), 140);
+        assert_eq!(record.hub_counts()["style_blue_100"], 99);
+        assert!(
+            record
+                .unlock(1, false)
+                .iter()
+                .all(|kind| kind.id != "style_blue_100")
+        );
+        for n in 0..7 {
+            record.name(C::StyleBlueRivals, &format!("Rival {n}"));
+        }
+        assert_eq!(record.count(C::StyleBlueRivals), 10);
+        assert_eq!(record.progress(grandmaster), 140);
+        assert_eq!(record.hub_counts()["style_blue_100"], 140);
+        assert!(
+            record
+                .unlock(2, false)
+                .iter()
+                .any(|kind| kind.id == "style_blue_100")
+        );
+        // The hub may take every count the client keeps in one sending (64 at most).
+        let full = Record {
+            counts: [1; Counter::COUNT],
+            ..Record::default()
+        };
+        assert!(full.hub_counts().len() <= 64, "{}", full.hub_counts().len());
+        assert!(!full.hub_counts().contains_key("surveyor"));
+        assert!(!full.hub_counts().contains_key("fish_first"));
     }
 
     /// The toys' sets of players count each name once (colours left out), their minutes

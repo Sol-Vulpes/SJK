@@ -1053,7 +1053,8 @@ clients show the stand-in.
 An achievement is a milestone of the player's own play. Since 21/10/2026 each brings a
 dormant kyber once, when it unlocks ([holocrons.md](holocrons.md#dormant-kybers)): Uncommon
 for most, Rare for the harder ones, Legendary for Duel Master, Veteran, Keeper of the
-Holocrons and Full Set, Mythical for Legend of the Arena. The Collection's Achievements tab says it under the achievement up
+Holocrons, Full Set, the five style grandmasters and Zip Master, Mythical for Legend of
+the Arena. The Collection's Achievements tab says it under the achievement up
 close ("Reward: Rare Dormant Kyber" after the dormant kyber's gem, in its colour), its hover card
 ends with it, and the notification banner says it under what the achievement asked, in
 place of the category, when the hub unlocked it (not with the identity off, which brings no
@@ -1122,11 +1123,18 @@ and in the hub (same ids):
 | Sharp Eye (retired 20/11/2026) | `mine_clean_250` | 250 clean strikes (a blow as the boulder glints) | client |
 | Prospector (retired 20/11/2026) | `mine_kinds` | every kind of ore dug (9, `achievements::ORE_KINDS`, the Heart among them) | client |
 | Heart of the Mountain (hidden) (retired 20/11/2026) | `heart_of_the_mountain` | the Heart of the Mountain dug | client |
+| Blue, Yellow, Red, Dual Sabers, Staff Grandmaster | `style_blue_100`, `style_yellow_100`, `style_red_100`, `style_dual_100`, `style_staff_100` | 100 duels won with the saber in that style, as the style masters count them, against 10 different players beaten so in that style (`achievements::STYLE_RIVALS`; the count stops at 99 until then) | client |
+| Get Over Here | `hook_kill` | a hook kill on a JA+ server: the player the player's grapple hook holds defeated (any means), or one defeated by the hook's own blow; the HOOKED! feat's rule ([client.md](client.md#feats)) | client |
+| Zipline, Zip Master | `zipline`, `zipline_25` | 1, 25 players defeated with the saber while the player's grapple hook pulls them (`PMF_GRAPPLE` in the kill's snapshot or up to 0.5 s before) | client |
+| Reeled In (hidden) | `reeled_in` | a player defeated by the grapple hook's own blow (`MOD_STUN_BATON` without the baton in hand: a player left with 1 health and no shield) | client |
 
 
 The fourteen after Decorated came on 26/10/2026 (Sol's list), with the categories
 Collection and Toys; the five style masters on 29/10/2026 (Dante's idea in #ideas,
-duels only at Slash's call); the toys' own from Sneaking Mission on, on 30/10/2026 (a
+duels only at Slash's call), and their grandmasters on 09/12/2026 (Dante's and
+SimpleSmokie's ideas, Sol's approval), each also asking for 10 different players beaten
+in the style so that wins farmed on a second account go slower; the grapple's four on
+09/12/2026, in a Grapple category on the Fun page (in the room the removed toys left); the toys' own from Sneaking Mission on, on 30/10/2026 (a
 player's ideas, reworked with Sol), when Toys became a category for each toy on the
 board's Fun page; the five Fishing ones on 29/10/2026 (Slash), in a Fishing category of
 their own on the Fun page, after Box hunt; the five Mining ones on 05/11/2026 (vinry's toy, Slash), in
@@ -1199,6 +1207,17 @@ live snapshot by `achievements_frame.rs`):
   Duel game, kept by the name the server shows without colours or punctuation
   (`sjk_identity::normal_form`), so a player who changes name counts again and two who
   share one count once;
+- a style grandmaster's rivals are the opponents of the duels won with the saber in
+  that style, kept as duel partners are (by the name the server shows, without colours
+  or punctuation), a set per style in `achievements.json`'s `named` (`style_blue_rivals`
+  ...). Until a style's set holds 10 players its grandmaster's count stops at 99, here
+  and in what goes to the hub (`Record::progress`), so the hub never unlocks it before;
+- the grapple's (JA+ servers, 09/12/2026) read what the obituary tracker adds to the
+  viewed player's kills from its grapple hook ([client.md](client.md#feats)): a kill of
+  the player the hook holds, or by the hook's own blow, counts Get Over Here; the blow
+  alone counts Reeled In; a saber kill while the hook pulls the player, or half a second
+  after, counts Zipline and Zip Master (the hub takes at most 10 an hour). A duel allows
+  no hook, so these come from open play;
 - a long saber throw is a saber kill (the game gives a thrown saber's kills
   `MOD_SABER`, as a swing's) while the player's saber is in flight (`saberInFlight`, in
   that snapshot or the one before) with the victim 512 units or more away
@@ -1244,7 +1263,9 @@ every 20 seconds while they change, through a temporary file, and on the way out
 so they work with the identity off. With it on, the identity service sends the
 counts of the achievements the client counts to the hub (`PUT /v1/achievements`, a
 signed request, at most once a minute while they change, and unchanged again an hour
-later when the hub held part back; changed counts go at the minute even after a hold,
+later when the hub held part back; retired ones are left out since 09/12/2026, as the
+hub never raises them and with them a long-time player's list could pass the 64 entries
+a sending may carry; changed counts go at the minute even after a hold,
 so an achievement unlocked then reaches the hub within a minute). When the hub's answer
 unlocks an achievement, the profile is read again within 30 seconds, so its kyber
 dormant kyber is listed at once rather than at the next ten-minute reading (reports 149 and
@@ -1310,7 +1331,7 @@ kyber glints and daily goals until 20/11/2026), and a request from the SJK team 
 pages (since 30/10/2026, Sol: "the general/normal ones and the more specific ones / fun
 ones", so it can keep growing): General, with Combat, Duels and flags, Journeys,
 Community and Collection, and Fun, with a category for each toy (Cardboard box, Order
-66, Hax, Drone, Boombox, Monitor, Box hunt; `Category::page`). The switch at the wall's
+66, Hax, Drone, Boombox, Monitor, Box hunt, and Grapple since 09/12/2026; `Category::page`). The switch at the wall's
 top right, or F, turns them; the board opens on General. Each page shows every
 achievement listed on it as a wall of medallions in four bands of up to twelve (since
 26/10/2026; each category's run under its name and count, short categories sharing a
