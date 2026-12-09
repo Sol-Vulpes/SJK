@@ -633,17 +633,15 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   other ~60 call sites (post-processing, UI, sky, weather, shadows, GI, reflections, effects)
   still pass `cache: None`; they are made once at start or on first use and can take
   `crate::pipeline_cache::of(device).as_ref()` the same way.
-- **Blade warm-up** (04/12/2026, `SaberGpu::warm_up`). While the player is in the menus (a menu
-  shown, no session, not connecting), every loaded signature nobody asked for yet is built at a
-  fourth, lowest urgency (`WANTED_WARM`, log `wanted warm-up`) by the last builder alone, one at
-  a time with a 250 ms rest, so the cache holds them before a blade or the Collection wants
-  them. In game, or connecting, those builds wait in the queue (the one under way finishes);
-  anything asked sooner goes first and other builders never take them. Off where there is no
-  disk cache (DX12, GL, Metal: the builds would be lost each run) and once the file passes
-  three quarters of its 256 MiB cap (`pipeline_cache::room_to_warm`, measured at load and each
-  save), since a file over the cap is dropped and the warm-up would begin again every run.
-  Cost: one core for a few seconds a blade, the first time only and after a driver update
-  (hub #354: 3.5 to 9 s a signature on Foshin's RTX 3060, driver 621.47).
+- **No blade warm-up** (09/12/2026). 2026.1206.1 built every loaded signature in the menus,
+  one at a time, into this cache (`SaberGpu::warm_up`). That release's games stopped with no
+  error about four times as often as 2026.1204.1's (42 hub reports in three days against 9 in
+  two), on NVIDIA and AMD cards alike, several within half a minute of reaching the main menu
+  (hub #365: Senkyr's GTX 1060, five in a row; Krovos's GT 730, an access violation 15 and
+  23 s after start), and Foshin's 2026.1204.1 game had stopped the same way while the
+  Collection asked for every signature (hub #354). The warm-up is gone: a signature is built
+  only when a blade worn, in the preview or in a still on screen wants it. What in the
+  driver gives out is not known (no backtrace: the process dies outside Rust).
 
 On the RTX 5080 of Sol's logs of 08/11/2026 most signature builds took about 20 ms, with the
 driver's own cache warm; Abyssal Eye and Eclipse took 6.8 and 8.2 s in one run and 25 ms in the

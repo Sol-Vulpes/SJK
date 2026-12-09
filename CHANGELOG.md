@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.

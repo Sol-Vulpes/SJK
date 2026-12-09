@@ -1,3 +1,32 @@
+## Blade warm-up removed: games stopping with no error since 2026.1206.1 (09/12/2026)
+
+Branch `personal/blade-preview-crash`, based on `main` `872713b9d`. Senkyr (hub #365, GTX 1060
+6 GB, driver 582.66): the game closes when he opens his Kybers or picks a colour on Profile >
+Lightsaber; five crash reports in a row on 2026.1206.1 (#1013, #1020, #1021, #1024, #1025),
+all "stopped without reporting an error", none from him on 2026.1204.1 or 2026.1202.1.
+
+- **Evidence.** 2026.1206.1 differs from 2026.1204.1 only by the menus' blade warm-up
+  (`828236bf6`, every loaded signature built one at a time while in the menus) and its two
+  companions. The hub holds 42 unclean reports from 2026.1206.1 in three days against 9 from
+  2026.1204.1 and 14 from 2026.1202.1. Six end in the main menu with the trail at
+  "identity: off" (#1001 AMD RX 9060 XT, #1003 and #1004 RTX 5060, #1015 RTX 3050, #1021
+  Senkyr, #1023 RTX 5070): the marker that becomes an unclean report is written every 30 s,
+  so each died within half a minute of reaching the menus, where the warm-up starts.
+  Senkyr's cache file stayed at exactly 161 602 463 bytes over four runs: no new pipeline
+  ever survived to a save. Krovos (group `71df246d12040973`, #974/#975, GT 730, access
+  violation 15 and 23 s after start, in the menus) fits the same: his cache was refused by
+  the driver (100 of 5.6 MB kept), so the warm-up compiled from nothing at once. Foshin's
+  2026.1204.1 game (#959) stopped the same way while the Collection asked for every signature.
+- **Fix.** The warm-up is removed (`SaberGpu::warm_up`, `WANTED_WARM`,
+  `pipeline_cache::room_to_warm`); signatures are built only for a blade worn, in the preview
+  or in a still on screen, as before 2026.1206.1. Kept from that release: the Collection's
+  background baking never asks for builds, and the cache is saved 120 s after its first
+  unsaved pipeline.
+- **Not proven.** Which call fails is unknown: no backtrace (the process dies outside Rust),
+  and it was not reproduced on Sol's RTX 5080. The link is the timing and the release
+  diff, not a trace. If Senkyr still crashes on the next release, his `session.log` (log
+  request) and whether it happens in the Collection without the menus first are needed.
+
 ## Memory lines say whether the machine or the card ran out (07/12/2026)
 
 Branch `personal/memory-line`, based on `main` `d297a471d`. Emi's two crashes with no
