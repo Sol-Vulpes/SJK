@@ -24,6 +24,18 @@
 
 # ---- Console & chat ----
 
+[mentions]
+area: Console & chat
+title: @mentions: gold line, ping, flash and banner; @ lists people (headshots, 09/12/2026)
+change: cl_sjkChatMentions (Settings > Chat > SJK chat, on): @ + your hub or worn name notifies.
+change: SJK chat and the server's chat; typing @ on SJK or the page lists online/recent people.
+test: A second client says "@YourName hi" on SJK: gold band, ping, "X mentioned you" banner.
+test: Alt-tab first: the taskbar flashes. Same sender again within 30 s: band, no ping/banner.
+test: Same on the server's chat with your worn name (JoF EJK typing it by hand works too).
+test: Block the sender, or dnd on: nothing notifies. Reconnect: old mentions stay silent.
+test: Type "@" then a letter on SJK (or the page): list; Up/Down, Tab or Enter puts the name.
+test: Ctrl+A, Ctrl+C, Ctrl+V and held Backspace still work in both fields.
+
 [spatial-walls-once]
 area: Audio
 title: 3D sound builds the level's walls once per map (09/12/2026)

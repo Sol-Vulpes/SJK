@@ -2120,6 +2120,11 @@ pub(super) const NETWORK: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Mentions",
+        cvar: crate::mentions::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Holocron notifications",
         cvar: crate::holocron_banners::NOTIFICATIONS_CVAR,
         kind: ValueKind::Choice(&["0", "1", "2"]),

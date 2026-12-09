@@ -47,6 +47,7 @@ The hub's side is described in Sol-Vulpes/SJK-hub (`PROTOCOL.md`, "Chat", "Emote
 | How a line looks everywhere (gold, tick, flow) | [sjk_chat_look.rs](../crates/sjk-viewer/src/sjk_chat_look.rs) |
 | The dock (main page, in-game menu) | [chat_dock.rs](../crates/sjk-viewer/src/menu/sjk/chat_dock.rs), placed by [home.rs](../crates/sjk-viewer/src/menu/sjk/home.rs) and [ingame_menu/sjk_view.rs](../crates/sjk-viewer/src/ingame_menu/sjk_view.rs) |
 | Typing and pasting in the page's and docks' field | [sjk_chat_field.rs](../crates/sjk-viewer/src/sjk_chat_field.rs) |
+| @mentions: matching, limits, the list under `@`; the feed's side; the frame hook | [mentions.rs](../crates/sjk-viewer/src/mentions.rs), [chat/mention.rs](../crates/sjk-viewer/src/chat/mention.rs), [mentions_frame.rs](../crates/sjk-viewer/src/mentions_frame.rs) |
 | SJK chat page | [sjk_chat_panel.rs](../crates/sjk-viewer/src/sjk_chat_panel.rs), [sjk_chat_panel_view.rs](../crates/sjk-viewer/src/sjk_chat_panel_view.rs), [console_sjk_chat_page.rs](../crates/sjk-viewer/src/console_sjk_chat_page.rs) |
 | Emotes | [emotes.rs](../crates/sjk-viewer/src/emotes.rs), [emotes_frame.rs](../crates/sjk-viewer/src/emotes_frame.rs) |
 | GIFs from GIPHY: links, fetching, decoding, the cache, drawing | [chat_gifs.rs](../crates/sjk-viewer/src/chat_gifs.rs) and its `link`, `fetch`, `decode`, `draw` modules; textures in [gif_textures.rs](../crates/sjk-viewer/src/ui_renderer/gif_textures.rs) |
@@ -869,6 +870,54 @@ own `You found an Uncommon Holocron.` The identity service's feed relays a drop 
 `ChatMessage` with an empty text and `holocron` set, in the feed's order; the game's chat,
 the dock and the page word it from the tier (`holocrons::line`) and leave out a tier they
 do not know. A muted player's drops are not shown.
+
+## Mentions
+
+A line that says `@` and the player's name calls for them (headshots' idea, approved by Sol
+on 09/12/2026). Phase 1 is the client's alone: the hub is unchanged, and the hub's
+`POST /v1/chat` still takes only `text`, `name` and `channel`. Phase 2, an optional
+`mentions: [key_id]` field (at most 3) sent back in the feed, waits until names are
+reported to collide.
+
+- **Who is meant** (`mentions::mentions`): `@` starting a word (so an e-mail address calls
+  nobody), then the player's hub name (their profile's display name) or the name they wear
+  in the game, compared in normal form (`sjk_identity::normal_form`: colour codes, case and
+  anything but letters and digits aside, so `@^3Sol ^7Vulpes` and `@sol-vulpes` both call
+  SolVulpes), with no letter or digit straight after (`@Sol` does not call Solar). Custom
+  hub names are unique by normal form; worn names are not, so two players wearing one
+  name are both called. A JoF EJK player typing it by hand is heard the same way.
+- **Where:** SJK chat (live messages, `ChatOverlay::note_sjk_mentions`, beside the feed's
+  sync in `sjk_chat_frame.rs`) and the game server's public and team chat
+  (`ChatOverlay::note_game_mention`, as a line joins the feed; a whisper notifies as one
+  already, `cl_privateChatFlash`).
+- **What it does:** the line is drawn on a gold band with a gold bar at its left, in the
+  game's chat feed and on the SJK chat page; and, once per sender in 30 seconds
+  (`mentions::Limiter`, by SJK key or by the game slot and name), the mention's ping plays
+  (`*sjk/mention`, made from the game's talk sound a fourth higher with one bright echo,
+  [sjk_chat_sound.rs](../crates/sjk-viewer/src/audio/sjk_chat_sound.rs); it replaces the
+  SJK chat's own sound for that message and plays while `cg_chatSounds` is not 0), the
+  taskbar flashes while the window is away, and a notification banner reads "X mentioned
+  you" over the line's words, labelled MENTION, SJK chat or Game chat
+  ([unlock_toast.rs](../crates/sjk-viewer/src/unlock_toast.rs), `Unlock::Mention`, held
+  in a private duel and under Tactical as every banner is).
+- **Never:** from the player's own lines or key, from a player blocked on this PC, under
+  Do not disturb (`dnd`, `chat/quiet.rs`: the line keeps its band if it shows), from the
+  backlog a hub sends when its reading starts or after a reconnection (only messages newer
+  than what the feed had marked count), from holocron drops or the SJK team's lines. The
+  unverified players' limit (one message every 30 seconds) already caps spam.
+- **Typing one:** `@` in the game's composer on the SJK channel, or in the SJK chat page's
+  field, opens a list of the people the feed's `people` names, online first then recently
+  active, the player's own key left out, each once by normal form, filtered by what
+  follows the `@` (names that start with it first, then those holding it), six at most.
+  It stands over the feed above the composer's channel row, and over the newest messages
+  above the page's field. Up and Down choose, Tab or Enter (or a click) put `@Name ` in
+  (colour codes and what a message may not hold left out), Escape closes it until the
+  next `@`. Every other key (Ctrl+A, Ctrl+C, Ctrl+V, a held Backspace) does what it did.
+  The docks on the main page and the in-game menu have no list (too small); a name typed
+  there still notifies.
+- **Switch:** `cl_sjkChatMentions` (archived, default 1, Sol's decision; Settings > Chat >
+  SJK chat > Mentions) turns all of it off, the game server's `@name` included. The SJK
+  Launcher's chat window is a separate program and is not covered.
 
 ## Clan chats
 

@@ -1187,6 +1187,14 @@ pub(crate) fn has_right(right: sjk_identity::Right) -> bool {
     own_profile_says(|me| me.has_right(right))
 }
 
+/// The player's own name at the hub (their profile's display name), for the mentions
+/// (`mentions.rs`); `None` before the hub answered.
+pub(crate) fn own_hub_name() -> Option<String> {
+    lock().service.as_ref().and_then(|service| {
+        service.with_snapshot(|snapshot| snapshot.me.as_ref().map(|me| me.name.clone()))
+    })
+}
+
 /// What `test` says of the player's own profile; false before the hub answered.
 fn own_profile_says(test: impl FnOnce(&sjk_identity::Profile) -> bool) -> bool {
     lock().service.as_ref().is_some_and(|service| {

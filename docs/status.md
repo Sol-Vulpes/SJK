@@ -1,3 +1,16 @@
+## @mentions, phase 1 (09/12/2026)
+
+`personal/mentions`, based on `main` `3c0afc00f`, headshots' idea approved by Sol. A chat line
+with `@` and the player's hub or worn name (normal form) is banded in gold in the game's feed
+and on the SJK chat page, and, once per sender in 30 s, pings, flashes the taskbar and shows
+an "X mentioned you" banner; typing `@` on the SJK channel or the SJK chat page lists the
+feed's online and recent people. `cl_sjkChatMentions`, on by default, also covers the game
+server's chat. Client only ([hub-chat.md](hub-chat.md#mentions)). Verified on Windows 11 by
+unit tests only (`mentions.rs`: matching, limiter, list and insertion; `chat/mention.rs`:
+backlog silent, own/blocked/DND/off silent, one per sender, game lines, the composer's
+list). Not tried in a game: the band's and list's look, the ping's sound and the banner are
+unseen; the docks have no list.
+
 ## JA+ typing emotes (09/12/2026)
 
 `personal/emote-ideas-1209`, based on `main` `55edcd57`, Neffie's idea. Settings > Sound >

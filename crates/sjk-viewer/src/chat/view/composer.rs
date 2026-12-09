@@ -124,11 +124,85 @@ impl ChatOverlay {
                 0.0,
             );
         }
+        // The list under `@` (`chat/mention.rs`) lies over the feed above the row.
+        self.build_mention_list(font, g, y);
         // The + or cog menu lies over the feed, so it goes last.
         self.build_row_menu(font, g, y);
         self.ui.pop_opacity();
     }
 }
+
+impl ChatOverlay {
+    /// The people the `@` being typed may name, over the feed right above the channel row
+    /// whose top is `row_y`: the best fit nearest the field, the chosen one on a gold band
+    /// with a gold bar at its left. A click on one puts it in, as Tab does.
+    fn build_mention_list(&mut self, font: &UiFont, g: &Geometry, row_y: f32) {
+        let Some(shown) = self.mention_list() else {
+            return;
+        };
+        let row = 28.0 * g.scale;
+        let pad = 6.0 * g.scale;
+        let size = 14.0 * g.scale;
+        let width = (300.0 * g.scale).min(g.width);
+        let height = shown.count as f32 * row + pad * 2.0;
+        let panel = Rect::new(g.left, row_y - 8.0 * g.scale - height, width, height);
+        let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: panel,
+            radius: 6.0 * g.scale,
+            color: Color::new(0.035, 0.04, 0.05, 0.92),
+        });
+        let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+            rect: panel,
+            radius: 6.0 * g.scale,
+            width: 1.0 * g.scale,
+            color: crate::sjk_chat_look::gold(0.45),
+        });
+        for slot in 0..shown.count {
+            // The first fit at the bottom, by the field.
+            let top = panel.bottom() - pad - (slot + 1) as f32 * row;
+            let rect = Rect::new(panel.x + pad, top, panel.width - pad * 2.0, row);
+            let chosen = slot == shown.chosen;
+            if chosen {
+                self.ui.accent_bar(rect, crate::sjk_chat_look::gold(0.16));
+                self.ui.accent_bar(
+                    Rect::new(rect.x, rect.y, 3.0 * g.scale, rect.height),
+                    crate::sjk_chat_look::gold(1.0),
+                );
+            }
+            let token = MENTION_ROW + slot as u16;
+            self.ui.hit_region(token, rect);
+            let name = self
+                .mentions
+                .people
+                .get(shown.found[slot])
+                .map_or("", String::as_str);
+            let room = (rect.width - 20.0 * g.scale).max(0.0);
+            let end = layout::fitting_end(name, font, room, size);
+            self.ui.text_fmt_aligned(
+                format_args!("@{}", &name[..end]),
+                Rect::new(
+                    rect.x + 12.0 * g.scale,
+                    rect.y + (row - size) * 0.5,
+                    room,
+                    size,
+                ),
+                size,
+                if chosen {
+                    crate::sjk_chat_look::gold(1.0)
+                } else {
+                    Color::new(0.86, 0.89, 0.92, 1.0)
+                },
+                FontWeight::Semibold,
+                0.0,
+                TextAlign::Start,
+            );
+        }
+    }
+}
+
+/// The list under `@`'s first row's token; the others follow, up to
+/// [`crate::mentions::LIST_MAX`] of them.
+pub(in crate::chat) const MENTION_ROW: u16 = 180;
 
 /// A small red note in a pill at `at` (its top-left), as wide as its words and at most
 /// `room`, the words centred in it.

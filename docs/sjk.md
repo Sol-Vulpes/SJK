@@ -100,6 +100,7 @@ migrated, except where the table says so. Where each is documented:
 | `cg_statusBar`, `cg_statusBarTop` | on (Sol, 16/11/2026): a bar docked to the screen's bottom and one to its top, the HUD inside them; their parts' switches on; each offered again in the News panel | [Status bars](client.md#status-bars) |
 | `con_chatOnly` | off (the open console shows every line) | [Classic console](client.md#classic-console) |
 | `cl_chatTranslate` | on: a click on a chat line (feed or console), `/tr`, `tr` and the SJK chat page's Translate put a chosen line into the `cl_chatTranslateTo` language (English by default) through the hub; nothing is translated unasked | [Chat translation](client.md#chat-translation) |
+| `cl_sjkChatMentions` | on (Sol, 09/12/2026): a chat line with `@` and the player's name is highlighted, pings, flashes the taskbar and shows a banner; offered in the News panel | [Mentions](hub-chat.md#mentions) |
 | `cl_experimentalShowcase` | off (the experimental `ghost` and `mimic` commands, staff keys only) | [Ghost replay](client.md#ghost-replay) |
 | `ui_sliderPeek` | on: over a match, a Settings slider held a moment fades the rest of the screen away | [Settings](sjk-ui.md#settings) |
 | `ui_launcherNotice` | on: without the SJK Launcher on the computer, the main page says it is out, with a link | [Main page](sjk-ui.md#main-page) |

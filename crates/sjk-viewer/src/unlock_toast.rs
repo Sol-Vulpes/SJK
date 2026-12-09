@@ -24,7 +24,10 @@
 //!   and without the sound; the Update page opening takes it away;
 //! - a content collection's automatic update that changed files
 //!   (`console_jof_content.rs`), with SJK's emblem and what came, in amber and without
-//!   the sound.
+//!   the sound;
+//! - a chat line that mentions the player (`mentions_frame.rs`): "X mentioned you" and
+//!   the line's words, in gold, without the chime (the mention's own ping plays as the
+//!   line arrives).
 //!
 //! One banner shows at a time, the others queue. Several of one kind waiting together
 //! (achievements, medals, holocrons, dormant kybers: [`GROUP_AT`] or more) fold into one
@@ -172,6 +175,10 @@ pub(crate) enum Unlock {
     /// The SJK team asks for the game's logs (request `id` at the hub): the consent card
     /// waits for a menu (`log_request_card.rs`).
     LogRequest { id: i64 },
+    /// A chat line mentioned the player (`mentions.rs`), numbered `serial` among the
+    /// banners' mentions ([`UnlockToast::push_mention`], which keeps its words); `sjk`
+    /// when it came by the SJK chat, else the game server's chat.
+    Mention { serial: u32, sjk: bool },
     /// `count` of one kind that waited together, on one banner ([`GROUP_AT`]).
     Many { many: Many, count: u32 },
 }
@@ -223,6 +230,7 @@ impl Unlock {
             (Self::Update { version, .. }, Self::Update { version: other, .. }) => version == other,
             (Self::Reward { id }, Self::Reward { id: other }) => id == other,
             (Self::LogRequest { id }, Self::LogRequest { id: other }) => id == other,
+            (Self::Mention { serial, .. }, Self::Mention { serial: other, .. }) => serial == other,
             (Self::Wished { skin }, Self::Wished { skin: other }) => skin.id == other.id,
             (
                 Self::Content {
@@ -398,6 +406,7 @@ impl Unlock {
             Self::Content { .. } => "CONTENT UPDATED",
             Self::Wished { .. } => "ON YOUR WISHLIST",
             Self::LogRequest { .. } => "LOG REQUEST",
+            Self::Mention { .. } => "MENTION",
             Self::Many {
                 many: Many::Achievements { .. },
                 ..
@@ -423,6 +432,7 @@ impl Unlock {
                 | Self::Content { .. }
                 | Self::Wished { .. }
                 | Self::LogRequest { .. }
+                | Self::Mention { .. }
         )
     }
 
@@ -446,6 +456,8 @@ impl Unlock {
             Self::Content { .. } => "Automatic update",
             Self::Wished { .. } => "Collection, Forge, Shop",
             Self::LogRequest { .. } => "Open the menu to answer",
+            Self::Mention { sjk: true, .. } => "SJK chat",
+            Self::Mention { sjk: false, .. } => "Game chat",
             Self::Many {
                 many: Many::Achievements { .. },
                 ..
@@ -467,6 +479,7 @@ impl Unlock {
             Self::Achievement { kind, .. } => tint(kind.category),
             Self::Medal { .. }
             | Self::Reward { .. }
+            | Self::Mention { .. }
             | Self::Many {
                 many: Many::Achievements { .. } | Many::Medals,
                 ..
@@ -542,6 +555,7 @@ impl fmt::Display for Name {
             Unlock::Content { title, .. } => write!(formatter, "{title} updated"),
             Unlock::Wished { skin } => formatter.write_str(skin.name),
             Unlock::LogRequest { .. } => formatter.write_str("The SJK team asks for your logs"),
+            Unlock::Mention { .. } => formatter.write_str("Someone mentioned you"),
             Unlock::Many {
                 many: Many::Achievements { .. },
                 count,
@@ -620,6 +634,8 @@ impl fmt::Display for Description {
             Unlock::LogRequest { .. } => {
                 formatter.write_str("Nothing leaves your PC unless you send them")
             }
+            // The line's words, written by `UnlockToast::write_mention`.
+            Unlock::Mention { .. } => Ok(()),
             Unlock::Many {
                 many: Many::Achievements { crystals: true },
                 ..
@@ -748,10 +764,20 @@ pub(crate) struct UnlockToast {
     /// Where the banner showing was laid out this frame, for a click on an update's
     /// banner; `None` while none draws.
     card: Option<Rect>,
+    /// The words of the mentions waiting or showing, by their serial: who and what they
+    /// said, colour codes out ([`Self::push_mention`]), the last [`MENTIONS_KEPT`].
+    mentions: VecDeque<(u32, String, String)>,
+    /// The last mention's serial.
+    mention_serial: u32,
     /// A moment held still (seconds after the start), for the off-screen shots.
     #[cfg(test)]
     held: Option<f32>,
 }
+
+/// How many mentions' words the banners keep: older ones waiting show without them.
+const MENTIONS_KEPT: usize = 8;
+/// The most characters of a mention's words its banner shows.
+const MENTION_CHARS: usize = 90;
 
 impl Default for UnlockToast {
     fn default() -> Self {
@@ -767,6 +793,8 @@ impl Default for UnlockToast {
             update_seen: 0,
             update_given: None,
             card: None,
+            mentions: VecDeque::with_capacity(MENTIONS_KEPT),
+            mention_serial: 0,
             #[cfg(test)]
             held: None,
         }
@@ -819,6 +847,42 @@ impl UnlockToast {
             }
         }
         self.queue.push_back(unlock);
+    }
+
+    /// A chat line mentioned the player: its banner, "`who` mentioned you" over the line's
+    /// `text` (both shown without colour codes, the text cut at [`MENTION_CHARS`]), waits
+    /// for those before it.
+    pub(crate) fn push_mention(&mut self, who: &str, text: &str, sjk: bool) {
+        self.mention_serial = self.mention_serial.wrapping_add(1);
+        let serial = self.mention_serial;
+        let who = crate::text::Plain(who).to_string();
+        let plain = crate::text::Plain(text).to_string();
+        let mut words: String = plain.trim().chars().take(MENTION_CHARS).collect();
+        if plain.trim().chars().count() > MENTION_CHARS {
+            words.push_str("...");
+        }
+        if self.mentions.len() == MENTIONS_KEPT {
+            self.mentions.pop_front();
+        }
+        self.mentions.push_back((serial, who, words));
+        self.push(Unlock::Mention { serial, sjk });
+    }
+
+    /// Write mention `serial`'s words over the banner's title and line.
+    fn write_mention(&mut self, serial: u32) {
+        use std::fmt::Write as _;
+        let Some((_, who, text)) = self.mentions.iter().find(|(kept, ..)| *kept == serial) else {
+            return;
+        };
+        self.words.title.clear();
+        let who = if who.trim().is_empty() {
+            "Someone"
+        } else {
+            who.trim()
+        };
+        let _ = write!(self.words.title, "{who} mentioned you");
+        self.words.body.clear();
+        self.words.body.push_str(text);
     }
 
     /// Take back the banners `which` picks, waiting or showing, at `now`.
@@ -939,6 +1003,9 @@ impl UnlockToast {
                     reduced: self.reduced,
                 });
                 self.words.write(unlock);
+                if let Unlock::Mention { serial, .. } = unlock {
+                    self.write_mention(serial);
+                }
                 self.started = Some(unlock);
                 if sound && unlock.chimes() {
                     ui_cues::post(Cue::Achievement);

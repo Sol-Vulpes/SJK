@@ -486,6 +486,7 @@ const CHAT: &[Section] = &[
             "cl_sjkChat",
             "cl_sjkChatFeed",
             "cl_sjkChatConsole",
+            "cl_sjkChatMentions",
             "cl_sjkChatClientIcons",
             "cl_sjkChatGifs",
             "cl_sjkChatVideo",

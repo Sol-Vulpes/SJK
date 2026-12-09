@@ -118,6 +118,7 @@ const CHAT_ROWS: &[&str] = &[
     "cl_sjkChat",
     crate::sjk_chat_frame::FEED_CVAR,
     crate::sjk_chat_frame::CONSOLE_CVAR,
+    crate::mentions::CVAR,
     crate::chat_gifs::CVAR,
     crate::chat_gifs::VIDEO_CVAR,
     crate::chat::translate::CVAR,
