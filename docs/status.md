@@ -1,3 +1,16 @@
+## JA+ typing emotes (09/12/2026)
+
+`personal/emote-ideas-1209`, based on `main` `55edcd57`, Neffie's idea. Settings > Sound >
+Emotes: JA+ typing emotes (`japlus.typingEmotes`, off by default) plays JA+'s talking
+gestures (`japlus.typingEmoteList`, `amnod amwon amshake`) in turn while the chat box is
+open on a JA+ server, at most one every 2.5 s and only when JA+ would take it
+([hub-chat.md](hub-chat.md#emotes-in-the-client)). The second half of the idea, an away
+emote of tapping a console or talking into a comlink, has nothing to offer: JA+ has no such
+emote, and SJK's own emotes do not play `torso` animations. Verified on Windows 11: unit
+tests in `typing_emotes.rs` (the list keeps talking gestures only, the loop's gap and order,
+a closed box stops it and the next starts over). Not tried on a JA+ server: whether a
+gesture plays over a typing player's talk balloon on every JA+ build is unverified.
+
 ## Blade warm-up removed: games stopping with no error since 2026.1206.1 (09/12/2026)
 
 Branch `personal/blade-preview-crash`, based on `main` `872713b9d`. Senkyr (hub #365, GTX 1060

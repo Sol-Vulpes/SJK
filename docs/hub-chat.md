@@ -1267,6 +1267,24 @@ The second gap is `s_muteSounds` ([client.md](client.md#muted-sounds)).
   that already holds the player when they go away (one they chose, `amsit5` or
   `ammeditate`) is left alone: neither away emote goes over it and no crouch follows,
   which got them up (hub report #196, `Away::turn`'s `held`).
+- Typing emotes (since 09/12/2026, Neffie's idea,
+  [typing_emotes.rs](../crates/sjk-viewer/src/typing_emotes.rs)): with Settings > Sound >
+  Emotes: JA+ typing emotes (`japlus.typingEmotes`, off) on, while the player's chat box
+  is open on a JA+ server their character plays JA+'s talking gestures one after another,
+  as if talking, and stops when the message is sent or the box closed. The gestures are
+  JA+'s own emote commands sent to the server (JA+ typing emote list,
+  `japlus.typingEmoteList`, `amnod amwon amshake` by default, in turn), so every player
+  sees them; only the ones that play once and let go may be listed (`amnod`, `amshake`,
+  `amwon`, `amhello`, `amcomeon`, `typing_emotes::TALK_EMOTES`), never a pose JA+ holds
+  until a crouch, so closing the box has nothing to undo. One goes after the box has been
+  open half a second, then at most one every 2.5 seconds, and only while the player could
+  play it (alive, not spectating, in no duel, on no vehicle, not held in a pose, the last
+  gesture over: JA+'s `JP_CanAct` and `JP_Emote` checks), not while their own SJK emote
+  plays or they are away. Off a JA+ server nothing is sent: SJK's own emotes do not play
+  `torso` animations, and no talking one exists. JA+ has no console-tapping or comlink
+  emote either (VisionJK `g_japlus_cmds.c:120-148`, JoF's JA+), so the away emote cannot
+  offer one; an SJK emote pack with such a looping clip would show in Away emote's list
+  by itself.
 - The quick wheel's editor lists the installed emotes under Emotes. An emote's `icon`
   is decoded when the catalogue loads and put into the UI atlas's emote cells
   (`emote_icons.rs`, 128 of them): a wheel choice that runs `sjkemote <id>` wears it,

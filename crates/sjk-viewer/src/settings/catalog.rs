@@ -406,6 +406,16 @@ pub(super) const AUDIO: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "JA+ typing emotes",
+        cvar: crate::typing_emotes::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "JA+ typing emote list",
+        cvar: crate::typing_emotes::LIST_CVAR,
+        kind: ValueKind::Text,
+    },
+    Setting {
         label: "Away emote",
         cvar: crate::away_emote::SJK_CVAR,
         kind: ValueKind::Live(crate::away_emote::sjk_choices),
