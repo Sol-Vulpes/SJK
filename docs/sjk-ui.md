@@ -2203,7 +2203,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   opens, P shows the Loadouts card, Escape leaves the Collection; resting the pointer
   chooses a tile, a click opens it. Ctrl+Tab from the hall opens the first kind
   (Ctrl+Shift+Tab the last). `ui_collectionHall` (Settings > Interface "Collection
-  hall", on by default) opens the Collection on the hall; off, on the kind used last.
+  hall", on by default) opens the Collection on the hall; off, on the kind used last, Kybers
+  before any in the run (09/12/2026, Creo: it opened on Medals, "Collection › Honors"
+  with JoF names, so the Kybers were a second click on "Collection" away).
   Discord says "Looking at their collection" there. The way in and out moves
   ([collection_transition.rs](../crates/sjk-viewer/src/collection_transition.rs), 15/11/2026,
   idea 9 of the ideas round): Enter on a tile grows its card into the page over 180 ms,

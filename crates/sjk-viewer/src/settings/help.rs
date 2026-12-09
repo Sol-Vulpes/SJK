@@ -1520,7 +1520,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::console::collection_panel::hall::CVAR,
-        "The Collection opens on its hall, a tile to each kind with what is new in it. Off opens it on the kind you used last.",
+        "The Collection opens on its hall, a tile to each kind with what is new in it. Off: your kybers, then the kind you used last.",
     ),
     (
         crate::ejk_mode::CVAR,

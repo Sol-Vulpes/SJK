@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Collection: with the hall switched off (Settings > Interface > Collection hall), the Collection opens on your kybers rather than on Medals, then on the kind you used last _(Sol, after Creo's idea)_
 - Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
 
 ## 2026.1206.1 (Beta) | 06/12/2026

@@ -1,3 +1,16 @@
+## Menu ideas: the Collection lands on Kybers (09/12/2026)
+
+Branch `personal/menu-ideas-1209`, based on `main` `0f3f247b9`, Sol's pick of players' menu
+ideas.
+
+- **Collection in one click** (Creo: "why do I have to click Collection 2 times"): with the
+  hall switched off (`ui_collectionHall 0`) the Collection opened on Medals the first time in a
+  run ("Collection › Honors" with JoF names), the Kybers a click on the breadcrumb and another
+  on a tile away. It now opens on Kybers, then on the kind used last; Honors stay a hall tile
+  and a Ctrl+Tab away. With the hall on (the default) nothing changes. Verified: the
+  `ui_collectionHall` unit test and the `duel6_sjk_collection_landing` world shot (before: the
+  Honors page; after: Kybers). Not tried in a game.
+
 ## Blade warm-up removed: games stopping with no error since 2026.1206.1 (09/12/2026)
 
 Branch `personal/blade-preview-crash`, based on `main` `872713b9d`. Senkyr (hub #365, GTX 1060

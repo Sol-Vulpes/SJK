@@ -958,7 +958,9 @@ impl Panel {
             owns_console: false,
             hub: false,
             back: ReturnTarget::MainMenu,
-            tab: Tab::Medals,
+            // Kybers until another kind shows: with the hall off (`ui_collectionHall 0`) the
+            // Collection opens on them, not on Medals (Creo, 09/12/2026).
+            tab: Tab::Shaders,
             hall: false,
             kind_shown: false,
             hall_state: hall::Hall::default(),

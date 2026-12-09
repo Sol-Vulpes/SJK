@@ -23,7 +23,7 @@ pub(super) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
         (
             crate::console::collection_panel::hall::CVAR,
             1,
-            "Collection: 1 opens it on its hall, a tile to each kind; 0 on the kind used last",
+            "Collection: 1 opens it on its hall, a tile to each kind; 0 on the kind used last (Kybers at first)",
         ),
         (
             "ui_browserShowPasswordProtected",
