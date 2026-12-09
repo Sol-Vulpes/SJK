@@ -428,6 +428,7 @@ impl Group {
             Self::GameOptions => &[
                 "assetbrowser",
                 "cg_simpleItems",
+                sjk_client::idle_animations::CVAR,
                 crate::tactical::CVAR,
                 crate::tactical::DUEL_CVAR,
                 crate::tactical::MODEL_CVAR,
@@ -648,6 +649,7 @@ impl Group {
                 crate::hud::movement::LINES_ROW,
                 crate::hud::movement::AURA_CVAR,
                 crate::hud::movement::AURA_GROUND_CVAR,
+                crate::strafe_trail::CVAR,
                 crate::hud::lagometer::CVAR,
                 "cg_lagometerScale",
                 "cg_killfeed",

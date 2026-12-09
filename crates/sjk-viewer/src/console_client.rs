@@ -289,6 +289,7 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
         crate::graphics_quality::HELP,
     ),
     (crate::tactical::COMMAND, crate::tactical::HELP),
+    (crate::strafe_trail::COMMAND, crate::strafe_trail::HELP),
     (crate::ejk_mode::COMMAND, crate::ejk_mode::HELP),
     (
         crate::graphics_quality::RENDERER_COMMAND,
@@ -1419,6 +1420,7 @@ impl crate::GpuState {
                 let console = self.console.as_mut().ok_or("Console unavailable")?;
                 return crate::graphics_quality::command(console, args);
             }
+            crate::strafe_trail::COMMAND => return self.strafe_trail_command(args),
             crate::tactical::COMMAND => {
                 let console = self.console.as_mut().ok_or("Console unavailable")?;
                 return crate::tactical::command(console, args);

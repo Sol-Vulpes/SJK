@@ -1193,6 +1193,10 @@ const HELP: &[(&str, &str)] = &[
         "Shows pickups as flat icons instead of 3D models, easier to spot from afar.",
     ),
     (
+        sjk_client::idle_animations::CVAR,
+        "A player still for 5 seconds looks around, as in stock JKA. Off keeps everyone, you too, in their stance, as JK2.",
+    ),
+    (
         "cg_forceModel",
         "Draws every player with your own model and skin.",
     ),
@@ -1842,6 +1846,10 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::hud::movement::AURA_GROUND_CVAR,
         "Shows the strafe aura while you run on the ground too, not only in the air.",
+    ),
+    (
+        crate::strafe_trail::CVAR,
+        "Your path stays in the air as a thin line: run, swing, look back. strafetrail <slot> trails another player.",
     ),
     (
         crate::scoreboard::style::CVAR,

@@ -127,6 +127,7 @@ const GAMEPLAY: &[Section] = &[
             "cg_defaultModelRandom",
             "cg_modelBlacklist",
             "cg_simpleItems",
+            "cg_idleAnimations",
             // What a saber kill does to the body; Sabers is full.
             "cg_finishers",
             "cg_tactical",
@@ -381,6 +382,7 @@ const HUD: &[Section] = &[
             "strafelines",
             "cg_strafeAura",
             "cg_strafeAuraGround",
+            "cg_strafeTrail",
             "cg_groundHud",
         ],
     ),

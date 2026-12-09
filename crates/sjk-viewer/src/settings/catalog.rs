@@ -700,6 +700,11 @@ pub(super) const HUD_OPTIONS: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Strafe trail",
+        cvar: crate::strafe_trail::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Scoreboard style",
         cvar: crate::scoreboard::style::CVAR,
         kind: ValueKind::Choice(&crate::scoreboard::style::ScoreboardStyle::NAMES),
@@ -1379,6 +1384,11 @@ pub(super) const GAME: &[Setting] = &[
     Setting {
         label: "Simple pickup icons",
         cvar: "cg_simpleItems",
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Idle animations",
+        cvar: sjk_client::idle_animations::CVAR,
         kind: ValueKind::Bool,
     },
     Setting {
