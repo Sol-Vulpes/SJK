@@ -24,6 +24,17 @@
 
 # ---- Console & chat ----
 
+[forge-refine]
+area: Menus & settings
+title: Forge Refine + Cards Break down duplicates (Blep's craft-up, 09/12/2026)
+change: Forge > Refine (5): 5 Normal tag/card copies of a tier -> 1 Holo, 10 Holo -> 1 Solar.
+change: Collection > Cards: Break down N duplicates for the chosen card (keeps one + best).
+test: Needs the hub craft-up deployed. Forge shows a fifth chip Refine; rows readiest first.
+test: Lock or star a tag: it leaves its pile. Refine asks twice, then a Holo tag arrives.
+test: Refine 5 Normal cards: a sealed card appears on Cards; Reveal it; no blade unlocks.
+test: Cards: pick a card held x3: Break down 2 duplicates, confirm, shards go up.
+note: Against a hub without it, neither Refine nor Break down shows.
+
 [spatial-walls-once]
 area: Audio
 title: 3D sound builds the level's walls once per map (09/12/2026)

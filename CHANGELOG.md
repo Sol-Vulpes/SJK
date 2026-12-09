@@ -32,6 +32,8 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Forge: Refine (5), on a hub that has it: 5 Normal copies of a tag or card tier make a Holo one, 10 Holo copies a Solar one; a tag comes as one you lack in that finish, a card comes sealed (reveal it on the Cards tab) and brings no blade; locked and starred ones never go _(Sol; Blep's idea)_
+- Collection > Cards: Break down N duplicates under the grid turns the chosen card's spare copies into kyber shards (1, 3, 6, 15, 40 by rarity, x5 Holo, x25 Solar), keeping one copy and its best finish, pressed twice _(Sol; Blep's idea)_
 - Emotes: Settings > Sound > Emotes: JA+ typing emotes (`japlus.typingEmotes`, off) plays JA+'s talking gestures in turn while your chat box is open on a JA+ server, and stops when you send or close it; JA+ typing emote list (`japlus.typingEmoteList`) picks them (`amnod`, `amshake`, `amwon`, `amhello`, `amcomeon`) _(Sol, after Neffie's idea)_
 - Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
 - Mouse wheel: a notch presses its bind once, however the mouse reports it; on high-resolution or free-spinning wheels and touchpads one notch bound to `forcenext` or `weapnext` raced through several powers or weapons (hub #360) _(Sol; reported by headshots and another player; after EternalJK)_

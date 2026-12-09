@@ -111,6 +111,8 @@ pub(super) const CONFIRM: Duration = Duration::from_secs(5);
 pub(super) const COLUMNS: usize = 5;
 pub(super) const LINES: usize = 3;
 pub(super) const ROWS: usize = 6;
+/// Refine's rows shown (09/12/2026).
+pub(super) const REFINE_ROWS: usize = 7;
 
 /// The Forge's sections, in the chips' order.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -125,14 +127,35 @@ pub(crate) enum Section {
     /// Duplicates of one tier fused into a shader of the next (10/11/2026, a hub whose
     /// economy says `fuse`).
     Fuse,
+    /// Tag and card copies of one finish refined a finish up (09/12/2026, a hub whose
+    /// economy says `tag_refine` or `card_copies`, [`crate::forge_refine`]).
+    Refine,
 }
 
 impl Section {
-    pub(crate) const ALL: [Self; 4] = [Self::Shop, Self::Craft, Self::Break, Self::Fuse];
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Shop,
+        Self::Craft,
+        Self::Break,
+        Self::Fuse,
+        Self::Refine,
+    ];
 
-    /// The sections shown: Fuse only on a hub that fuses (`fuse`).
-    pub(crate) fn shown(fuse: bool) -> &'static [Self] {
-        if fuse { &Self::ALL } else { &Self::ALL[..3] }
+    /// The sections shown: Fuse only on a hub that fuses (`fuse`), Refine only on one that
+    /// refines (`refine`).
+    pub(crate) fn shown(fuse: bool, refine: bool) -> &'static [Self] {
+        const REFINE: [Section; 4] = [
+            Section::Shop,
+            Section::Craft,
+            Section::Break,
+            Section::Refine,
+        ];
+        match (fuse, refine) {
+            (true, true) => &Self::ALL,
+            (true, false) => &Self::ALL[..4],
+            (false, true) => &REFINE,
+            (false, false) => &Self::ALL[..3],
+        }
     }
 
     /// The chip's name.
@@ -142,29 +165,21 @@ impl Section {
             Self::Craft => "Craft",
             Self::Break => "Break down",
             Self::Fuse => "Fuse",
-        }
-    }
-
-    const fn index(self) -> usize {
-        match self {
-            Self::Shop => 0,
-            Self::Craft => 1,
-            Self::Break => 2,
-            Self::Fuse => 3,
+            Self::Refine => "Refine",
         }
     }
 
     /// The section after this one (`forward`) or before it among the three first, wrapping.
     pub(crate) fn next(self, forward: bool) -> Self {
-        self.next_in(forward, false)
+        self.next_in(forward, false, false)
     }
 
     /// The section after this one (`forward`) or before it among those shown (`fuse`: Fuse
-    /// too), wrapping.
-    pub(crate) fn next_in(self, forward: bool, fuse: bool) -> Self {
-        let shown = Self::shown(fuse);
+    /// too; `refine`: Refine too), wrapping.
+    pub(crate) fn next_in(self, forward: bool, fuse: bool, refine: bool) -> Self {
+        let shown = Self::shown(fuse, refine);
         let count = shown.len();
-        let at = self.index().min(count - 1);
+        let at = shown.iter().position(|shown| *shown == self).unwrap_or(0);
         let index = if forward {
             (at + 1) % count
         } else {
@@ -213,6 +228,13 @@ pub(crate) struct ForgeData {
     pub(crate) fuse: [u32; crate::economy::TIERS],
     /// The player's wishlist (10/11/2026); `None` on a hub that keeps none.
     pub(crate) wishlist: Option<Vec<String>>,
+    /// The copies a tag refine and a card refine take from Normal and from Holo copies
+    /// (09/12/2026; 0 on a hub that does not refine them), and the card tables.
+    pub(crate) tag_refine: [u32; 2],
+    pub(crate) card_refine: [u32; 2],
+    pub(crate) card_tables: Option<sjk_identity::CardTables>,
+    /// What became of the last tag or card copies request (09/12/2026).
+    pub(crate) copy_trade: Option<sjk_identity::TagOutcome>,
 }
 
 impl ForgeData {
@@ -225,6 +247,30 @@ impl ForgeData {
     pub(crate) fn fuse_need(&self, tier: Rarity) -> Option<u32> {
         let need = self.fuse.get(tier as usize).copied().unwrap_or(0);
         (need > 0 && crate::forge_fuse::next_tier(tier).is_some()).then_some(need)
+    }
+
+    /// Whether the hub refines tag or card copies: the Refine section shows.
+    pub(crate) fn refines(&self) -> bool {
+        self.tag_refine.iter().chain(&self.card_refine).any(|need| *need > 0)
+    }
+
+    /// The copies a refine of `kind` from copies in `finish` takes; `None` when the hub
+    /// does not refine them.
+    pub(crate) fn refine_need(
+        &self,
+        kind: crate::forge_refine::Kind,
+        finish: &str,
+    ) -> Option<u32> {
+        let table = match kind {
+            crate::forge_refine::Kind::Tags => self.tag_refine,
+            crate::forge_refine::Kind::Cards => self.card_refine,
+        };
+        let need = match finish {
+            "normal" => table[0],
+            "holo" => table[1],
+            _ => 0,
+        };
+        (need > 0).then_some(need)
     }
 
     /// Whether shader `id` is on the wishlist.
@@ -291,6 +337,21 @@ impl ForgeData {
                     .unwrap_or(0)
             }),
             wishlist: economy.and_then(|tables| tables.wishlist.clone()),
+            tag_refine: ["normal", "holo"].map(|finish| {
+                economy
+                    .and_then(|tables| tables.tag_refine_need(finish))
+                    .unwrap_or(0)
+            }),
+            card_refine: ["normal", "holo"].map(|finish| {
+                economy
+                    .and_then(|tables| tables.card_tables())
+                    .and_then(|tables| tables.refine_need(finish))
+                    .unwrap_or(0)
+            }),
+            card_tables: economy
+                .and_then(|tables| tables.card_tables())
+                .cloned(),
+            copy_trade: snapshot.tag_trade.clone(),
         }
     }
 
@@ -499,6 +560,8 @@ pub(super) enum Press {
     Break(&'static str),
     /// Fuse the picked duplicates (10/11/2026).
     Fuse,
+    /// Refine the chosen pile's proposed copies (09/12/2026).
+    Refine,
 }
 
 /// The card over the page that asks before a trade that cannot be pressed twice.
@@ -687,6 +750,12 @@ pub(super) struct Forge {
     pub(super) fuse_stale: bool,
     /// The shader the last fusion gave, revealed on Fuse's card until the picks change.
     pub(super) fused: Option<&'static Unlockable>,
+    /// Refine (09/12/2026): the piles as the last frame listed them, the one chosen and the
+    /// first row shown, and the copies request sent: its outcome's serial before it.
+    pub(super) refine_list: Vec<crate::forge_refine::Pile>,
+    pub(super) refine: usize,
+    pub(super) refine_first: usize,
+    pub(super) sent_refine: Option<u64>,
 }
 
 impl Forge {
@@ -712,6 +781,7 @@ impl Forge {
             Section::Craft => self.craft_list.len(),
             Section::Break => self.break_list.len(),
             Section::Fuse => self.fuse_list.len(),
+            Section::Refine => self.refine_list.len(),
         }
     }
 
@@ -722,12 +792,39 @@ impl Forge {
             Section::Craft => &mut self.craft,
             Section::Break => &mut self.breaks,
             Section::Fuse => &mut self.fuse,
+            Section::Refine => &mut self.refine,
         }
     }
 
-    /// The sections shown, Fuse on a hub that fuses.
+    /// The sections shown, Fuse on a hub that fuses, Refine on one that refines.
     pub(super) fn sections(&self) -> &'static [Section] {
-        Section::shown(self.data.fuses())
+        Section::shown(self.data.fuses(), self.data.refines())
+    }
+
+    /// The serial of the last copies outcome, 0 before any.
+    fn copy_serial(&self) -> u64 {
+        self.data.copy_trade.as_ref().map_or(0, |trade| trade.serial)
+    }
+
+    /// The hub's answer to the last refine sent from the Forge, once it came.
+    pub(super) fn refine_answer(&self) -> Option<&sjk_identity::TagOutcome> {
+        let outcome = self.data.copy_trade.as_ref()?;
+        self.sent_refine
+            .filter(|asked| outcome.serial > *asked)
+            .map(|_| outcome)
+    }
+
+    /// Refine's button: asks twice, then sends the chosen pile's proposal.
+    fn press_refine(&mut self, now: Instant) -> PanelAction {
+        if !self
+            .refine_list
+            .get(self.refine)
+            .is_some_and(crate::forge_refine::Pile::ready)
+        {
+            self.armed = None;
+            return PanelAction::None;
+        }
+        self.press(Press::Refine, now)
     }
 
     /// Fuse's tier.
@@ -954,7 +1051,9 @@ impl Forge {
     /// Whether a trade sent from the Forge waits for the hub's answer.
     pub(super) fn waiting(&self) -> bool {
         let serial = self.data.trade.as_ref().map_or(0, |trade| trade.serial);
-        self.sent.is_some_and(|(asked, _)| asked == serial)
+        self.sent_refine
+            .is_some_and(|asked| asked == self.copy_serial())
+            || self.sent.is_some_and(|(asked, _)| asked == serial)
             || self.sent_all.is_some_and(|asked| asked == serial)
             || self
                 .sent_many
@@ -1018,6 +1117,14 @@ impl Forge {
 
     /// Send `press` to the hub.
     fn send(&mut self, press: Press) -> PanelAction {
+        if press == Press::Refine {
+            // A copies request: its answer comes as the tag trade's.
+            let Some(pile) = self.refine_list.get(self.refine) else {
+                return PanelAction::None;
+            };
+            self.sent_refine = Some(self.copy_serial());
+            return PanelAction::Refine(pile.kind, pile.finish, pile.propose());
+        }
         self.sent = Some((self.serial(), press));
         match press {
             Press::Offer(index) => self.offers().get(index).map_or(PanelAction::None, |offer| {
@@ -1031,6 +1138,7 @@ impl Forge {
             Press::Craft(id) => PanelAction::Craft(id),
             Press::Break(id) => PanelAction::Shatter(id),
             Press::Fuse => PanelAction::Fuse(crate::forge_fuse::ids(&self.fuse_picks)),
+            Press::Refine => PanelAction::None,
         }
     }
 
@@ -1292,6 +1400,7 @@ impl Forge {
             Section::Break if self.selecting => self.ask_picked(),
             Section::Break => self.press_break(now),
             Section::Fuse => self.press_fuse(now),
+            Section::Refine => self.press_refine(now),
         }
     }
 
@@ -1361,6 +1470,7 @@ impl Forge {
         match self.section {
             Section::Break => self.break_first = 0,
             Section::Fuse => self.fuse_first = 0,
+            Section::Refine => self.refine_first = 0,
             _ => self.craft_first = 0,
         }
         self.armed = None;
@@ -1416,7 +1526,7 @@ impl Forge {
                 .fuse_list
                 .get(self.fuse)
                 .map(|item| (item.skin.id, true)),
-            Section::Shop => None,
+            Section::Shop | Section::Refine => None,
         }
     }
 
@@ -1440,6 +1550,8 @@ impl Forge {
 
     /// An arrow in the section on show; `grid` whether Craft and Break down show the grid.
     fn arrow(&mut self, key: KeyCode, grid: bool) {
+        // Refine lists rows only.
+        let grid = grid && self.section != Section::Refine;
         let count = self.listed();
         let line = if grid && self.section != Section::Shop {
             COLUMNS as isize
@@ -1526,7 +1638,10 @@ impl Forge {
             KeyCode::Escape if picking => self.toggle_select(),
             KeyCode::Escape => PanelAction::Close,
             KeyCode::Tab => {
-                self.show(self.section.next_in(!shift, self.data.fuses()));
+                self.show(
+                    self.section
+                        .next_in(!shift, self.data.fuses(), self.data.refines()),
+                );
                 PanelAction::None
             }
             KeyCode::Digit1 | KeyCode::Digit2 | KeyCode::Digit3 => {
@@ -1539,6 +1654,10 @@ impl Forge {
             }
             KeyCode::Digit4 if self.data.fuses() => {
                 self.show(Section::Fuse);
+                PanelAction::None
+            }
+            KeyCode::Digit5 if self.data.refines() => {
+                self.show(Section::Refine);
                 PanelAction::None
             }
             KeyCode::Space if fusing => {
@@ -1648,7 +1767,7 @@ impl Forge {
             self.leave_search();
         }
         if let Some(index) = within(SECTION_BASE, self.sections().len()) {
-            self.show(Section::ALL[index]);
+            self.show(self.sections()[index]);
             return Some(PanelAction::None);
         }
         if let Some(index) = within(FUSE_TIER_BASE, crate::forge_fuse::TIERS.len())
@@ -1704,7 +1823,13 @@ impl Forge {
     /// kept in view.
     pub(super) fn wheel(&mut self, up: bool, grid: bool) {
         let count = self.listed();
-        let (per, shown) = if grid { (COLUMNS, LINES) } else { (1, ROWS) };
+        let (per, shown) = if self.section == Section::Refine {
+            (1, REFINE_ROWS)
+        } else if grid {
+            (COLUMNS, LINES)
+        } else {
+            (1, ROWS)
+        };
         let lines = count.div_ceil(per);
         let last = lines.saturating_sub(shown);
         let first = match self.section {
@@ -1712,6 +1837,7 @@ impl Forge {
             Section::Craft => &mut self.craft_first,
             Section::Break => &mut self.break_first,
             Section::Fuse => &mut self.fuse_first,
+            Section::Refine => &mut self.refine_first,
         };
         *first = if up {
             first.saturating_sub(1)
@@ -1870,6 +1996,7 @@ impl Panel {
                 .get(chosen)
                 .map_or(Press::Offer(0), |item| Press::Break(item.skin.id)),
             Section::Fuse => Press::Fuse,
+            Section::Refine => Press::Refine,
         };
         if armed {
             forge.armed = Some((press, Instant::now()));
@@ -2029,6 +2156,10 @@ pub(crate) fn sample_data(shards: u64, credits: u64, left: i64, abilities: bool)
         trade: None,
         fuse: if abilities { [3, 3, 3, 5, 0] } else { [0; 5] },
         wishlist: abilities.then(Vec::new),
+        tag_refine: if abilities { [5, 10] } else { [0; 2] },
+        card_refine: if abilities { [5, 10] } else { [0; 2] },
+        card_tables: None,
+        copy_trade: None,
     }
 }
 
@@ -2076,6 +2207,29 @@ mod tests {
         panel.forge.key(None, key, false, false, false)
     }
 
+    /// Refine (09/12/2026) lists the piles with copies to spare and asks twice before it
+    /// sends the chosen pile's proposal; a hub that does not refine hides it.
+    #[test]
+    fn refine_lists_piles_and_sends_on_the_second_press() {
+        let held = [copy("tag_gonk", 4), copy("tag_kyber", 3)];
+        let mut panel = forge(Section::Refine, &held, sample_data(0, 0, 3_600, true));
+        assert_eq!(panel.forge.section, Section::Refine);
+        let pile = panel.forge.refine_list[0].clone();
+        assert_eq!(pile.kind, crate::forge_refine::Kind::Tags);
+        assert!(pile.ready());
+        assert_eq!(key(&mut panel, KeyCode::Enter), PanelAction::None, "armed only");
+        let PanelAction::Refine(kind, finish, picks) = key(&mut panel, KeyCode::Enter) else {
+            panic!("the second press sends");
+        };
+        assert_eq!((kind, finish), (crate::forge_refine::Kind::Tags, "normal"));
+        assert_eq!(picks.iter().map(|(_, copies)| copies).sum::<u32>(), 5);
+        assert!(panel.forge.waiting());
+        let mut panel = forge(Section::Refine, &held, sample_data(0, 0, 3_600, false));
+        assert_eq!(panel.forge.section, Section::Shop, "no Refine on this hub");
+        assert_eq!(key(&mut panel, KeyCode::Digit5), PanelAction::None);
+        assert_eq!(panel.forge.section, Section::Shop);
+    }
+
     /// Creyon, 31/10/2026: a shader tile is chosen by a click only; the pointer resting
     /// on another tile on the way to Break down leaves the choice alone.
     #[test]
@@ -2096,6 +2250,11 @@ mod tests {
         assert_eq!(Section::Shop.next(true), Section::Craft);
         assert_eq!(Section::Break.next(true), Section::Shop);
         assert_eq!(Section::Shop.next(false), Section::Break);
+        assert_eq!(Section::Fuse.next_in(true, true, true), Section::Refine);
+        assert_eq!(Section::Refine.next_in(true, true, true), Section::Shop);
+        assert_eq!(Section::Break.next_in(true, false, true), Section::Refine);
+        assert_eq!(Section::Shop.next_in(false, false, true), Section::Refine);
+        assert_eq!(Section::shown(false, true).len(), 4);
         assert_eq!(day_text("2026-10-21"), "21/10/2026");
         assert_eq!(day_text("soon"), "soon");
         assert_eq!(countdown_text(30), "less than a minute");

@@ -27,6 +27,7 @@ fn stacks() -> Vec<sjk_identity::CardStack> {
         count: 1,
         first: 1_791_641_100,
         last: 1_791_641_100,
+        crafted: 0,
     };
     vec![
         stack("sjk_alpha_000", "mythical", "normal"),

@@ -116,6 +116,7 @@ fn dress(me: &mut sjk_identity::Profile, faces: &[crate::cards::faces::Face], no
                     count: 1,
                     first: now,
                     last: now,
+                    crafted: 0,
                 });
             }
         }

@@ -590,6 +590,7 @@ fn duel6_sjk_hover_cards() {
             count: 2,
             first: 1_791_641_100,
             last: 1_791_641_100,
+            crafted: 0,
         }];
         if let Some(console) = gpu.console.as_mut() {
             console.preview_profile(preview());
@@ -1041,6 +1042,7 @@ fn duel6_sjk_collection_tags() {
                     count,
                     first: 1_791_336_225,
                     last: 1_791_336_225,
+                    crafted: 0,
                 })
                 .to_vec();
         }

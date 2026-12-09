@@ -491,9 +491,12 @@ pub(crate) fn gated(setting: &str, holds: impl Fn(&Gate) -> bool) -> String {
 }
 
 /// Whether `cards` (the own profile's) hold a revealed copy of `gate`'s card in its finish.
+/// A copy a refine made (`crafted`, 09/12/2026) never brings a blade, so it does not count.
 pub(crate) fn holds(cards: &[sjk_identity::CardStack], gate: &Gate) -> bool {
     cards.iter().any(|stack| {
-        stack.card.as_deref() == Some(gate.card.as_str()) && stack.finish == gate.finish
+        stack.card.as_deref() == Some(gate.card.as_str())
+            && stack.finish == gate.finish
+            && stack.count > stack.crafted
     })
 }
 
@@ -655,6 +658,12 @@ mod tests {
         };
         let gate = &sun().gate;
         assert!(!holds(&[stack("sjk_alpha_000", "holo")], gate));
+        let crafted: sjk_identity::CardStack = serde_json::from_value(serde_json::json!({
+            "card": "sjk_alpha_000", "rarity": "mythical", "finish": "solar", "count": 1,
+            "crafted": 1
+        }))
+        .unwrap();
+        assert!(!holds(&[crafted], gate), "a refine's Solar copy brings no blade");
         assert!(!holds(&[stack("sjk_alpha_001", "solar")], gate));
         assert!(holds(
             &[

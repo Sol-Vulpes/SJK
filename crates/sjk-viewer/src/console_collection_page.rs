@@ -163,6 +163,24 @@ impl ViewerConsole {
             PanelAction::Fuse(ids) => {
                 let _ = crate::economy::fuse(&ids);
             }
+            PanelAction::Refine(kind, finish, picks) => {
+                let each = picks
+                    .iter()
+                    .flat_map(|(id, copies)| std::iter::repeat_n(id.as_str(), *copies as usize));
+                match kind {
+                    crate::forge_refine::Kind::Tags => crate::player_identity::refine_tags(
+                        each.map(|id| sjk_identity::TagCopy::new(id, finish))
+                            .collect(),
+                    ),
+                    crate::forge_refine::Kind::Cards => crate::player_identity::refine_cards(
+                        each.map(|id| sjk_identity::CardCopy::new(id, finish))
+                            .collect(),
+                    ),
+                }
+            }
+            PanelAction::ShatterCards(items) => {
+                crate::player_identity::shatter_cards(items);
+            }
             PanelAction::Wish(id, on) => {
                 if let Some(words) = crate::wishlist::set(id, on) {
                     self.push_log(format!("^3Collection: {words}"));

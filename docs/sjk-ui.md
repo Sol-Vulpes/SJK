@@ -2573,6 +2573,19 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
     (`forge_alert.rs`), and once a shop day a card says "ON YOUR WISHLIST" with the
     kyber's name when one is on offer (`wishlist.rs`). A hub without these sends none of
     them, and nothing of them shows.
+  - **Refine** (09/12/2026, Blep's craft-up, Sol's decision; [cards.md](cards.md#refine-and-card-copies)).
+    On a hub whose economy says `tag_refine` or `card_copies` a chip **Refine** (5) shows
+    after Fuse: rows down the left (86 apart, 76 high, seven shown, the wheel scrolls),
+    one per kind, tier and finish with copies to spare ("Uncommon tags, Normal", "6 to
+    spare · 5 make 1 Holo", "1 refine" in gold at the right or "3 / 5"), the readiest and
+    biggest first (`forge_refine.rs`); a free tag, the blank tag and anything locked or
+    starred never take part, a tag keeps a copy and a card a copy and its best finish.
+    The card on the right reads "Normal to Holo", "Refine copies", what one refine does
+    and the copies the Forge takes (the fullest source first, six named); over the button
+    "Ready: the SJK hub gives you a Holo tag." (a card: sealed, to reveal on the Cards
+    tab, no blade) or how many more are needed, then the hub's answer; **Refine 5 / 5**
+    asks twice ("Confirm: refine 5 copies"). Up and Down choose, Enter refines. The
+    Forge's dot shows on Refine when a pile is ready.
   - The Holocrons tab's Shop (or S) shows the Forge on its Shop, and the Kybers tab's card
     leads to it: "Craft in the Forge" for a kyber of the trade not held, "Break down in the
     Forge" for one of the player's own copies, the kyber chosen there. A held blade card's
@@ -2590,7 +2603,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   right, each naming its card under its picture with its rarity at its foot): sealed
   copies first, a tile per rarity, then the cards by set and number in their best
   finish's light with an "x3" pill, the ones not found yet greyed; Reveal under the grid
-  at y 958 with its outcome beside it; and the tile chosen up close on the right (470
+  at y 958 with its outcome beside it, then, on a hub that says `card_copies`, **Break down
+  N duplicates** for the chosen card's spare copies (one copy and its best finish kept;
+  pressed twice, the second reading "Confirm: +N kyber shards"; 09/12/2026); and the tile chosen up close on the right (470
   wide from y 150) with its name, the copies by finish and edition (or "Not found yet"),
   its rarity, kind and set (no card shows its number), and when the first was found (or
   its odds). The arrows (Up and Down a line), Tab and the pointer choose; Ctrl+Tab goes

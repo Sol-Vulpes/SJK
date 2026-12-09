@@ -57,6 +57,7 @@ mod editions;
 mod entity_view;
 mod forge_alert;
 mod forge_fuse;
+mod forge_refine;
 mod kyber;
 mod loot_odds;
 mod quests;

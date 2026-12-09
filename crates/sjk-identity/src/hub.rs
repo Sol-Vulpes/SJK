@@ -687,6 +687,42 @@ pub trait Hub: Send {
         ))
     }
 
+    /// Give tag copies of one finish and tier for a tag of that tier a finish up (`POST
+    /// /v1/tags/refine`, 09/12/2026, hubs whose economy says `tag_refine`).
+    fn refine_tags(
+        &mut self,
+        _identity: &Identity,
+        _copies: &[crate::wire::TagCopy],
+    ) -> Result<crate::wire::TagRefineAnswer, HubError> {
+        Err(HubError::Protocol(
+            "this hub client does not refine tags".to_owned(),
+        ))
+    }
+
+    /// Break duplicate card copies down into kyber shards (`POST /v1/cards/shatter`,
+    /// 09/12/2026, hubs whose economy says `card_copies`): each item a copy and how many.
+    fn shatter_cards(
+        &mut self,
+        _identity: &Identity,
+        _items: &[(crate::wire::CardCopy, u32)],
+    ) -> Result<crate::wire::CardShatterAnswer, HubError> {
+        Err(HubError::Protocol(
+            "this hub client does not break cards down".to_owned(),
+        ))
+    }
+
+    /// Give card copies of one finish and rarity for a sealed copy of that rarity a finish
+    /// up (`POST /v1/cards/refine`, 09/12/2026, hubs whose economy says `card_copies`).
+    fn refine_cards(
+        &mut self,
+        _identity: &Identity,
+        _copies: &[crate::wire::CardCopy],
+    ) -> Result<crate::wire::CardRefineAnswer, HubError> {
+        Err(HubError::Protocol(
+            "this hub client does not refine cards".to_owned(),
+        ))
+    }
+
     /// Spend a blank tag on GIPHY GIF `giphy`, a GIF tag for good (`POST /v1/tags/gif`,
     /// 10/11/2026, verified players on hubs whose profiles list `gif_tags`).
     fn make_gif_tag(
@@ -2204,6 +2240,51 @@ impl Hub for HttpHub {
             Some(identity),
             "POST",
             "/v1/tags/craft",
+            Some(json!({ "copies": copies })),
+        )?)
+    }
+
+    fn refine_tags(
+        &mut self,
+        identity: &Identity,
+        copies: &[crate::wire::TagCopy],
+    ) -> Result<crate::wire::TagRefineAnswer, HubError> {
+        parse(self.send(
+            Some(identity),
+            "POST",
+            "/v1/tags/refine",
+            Some(json!({ "copies": copies })),
+        )?)
+    }
+
+    fn shatter_cards(
+        &mut self,
+        identity: &Identity,
+        items: &[(crate::wire::CardCopy, u32)],
+    ) -> Result<crate::wire::CardShatterAnswer, HubError> {
+        let items: Vec<serde_json::Value> = items
+            .iter()
+            .map(|(copy, copies)| {
+                json!({"card": copy.card, "finish": copy.finish, "copies": copies})
+            })
+            .collect();
+        parse(self.send(
+            Some(identity),
+            "POST",
+            "/v1/cards/shatter",
+            Some(json!({ "items": items })),
+        )?)
+    }
+
+    fn refine_cards(
+        &mut self,
+        identity: &Identity,
+        copies: &[crate::wire::CardCopy],
+    ) -> Result<crate::wire::CardRefineAnswer, HubError> {
+        parse(self.send(
+            Some(identity),
+            "POST",
+            "/v1/cards/refine",
             Some(json!({ "copies": copies })),
         )?)
     }

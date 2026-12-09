@@ -757,6 +757,7 @@ mod tests {
                 count: 1,
                 first: 1_791_641_100,
                 last: 1_791_641_100,
+                crafted: 0,
             },
             sjk_identity::CardStack {
                 card: None,
@@ -766,6 +767,7 @@ mod tests {
                 count: 2,
                 first: 1_791_700_000,
                 last: 1_791_700_000,
+                crafted: 0,
             },
         ]);
         let faces = crate::cards::faces::Faces::of_list(Vec::new());
