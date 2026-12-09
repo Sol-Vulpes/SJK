@@ -1,3 +1,32 @@
+## Wheel notches and tags off the wall (09/12/2026)
+
+Branch `personal/forcenext-tags`, based on `main` `872713b9d`.
+
+- **Hub #360, forcenext racing** (2026.1202.1, JoF JA+, Vjun3; headshots on Discord: "I
+  hit forcenext one time, the selection goes haywire and just keeps cycling"): winit hands
+  Windows' wheel delta over 120, so a high-resolution or free-spinning wheel (or a
+  touchpad) gives a notch as several fractional turns, and SJK pressed `MWHEELUP` or
+  `MWHEELDOWN` on every one; stock's SDL 2 adds them up and EternalJK presses once per
+  whole step. Gameplay wheel presses now wait for a whole notch, at most one an event
+  ([client.md](client.md#useful-console-commands), `WheelNotches`). Read and ruled out: the local
+  selection never fights the snapshot (it is sent in every command, held 1.4 s after the
+  last press, then the server's value, which by then is the one sent, as JoF EJK does),
+  the wheel order matches the HUD bar's (`force_wheel::build_with`), a held key's repeat
+  is stock's (#309), and a bound `+forcenext` is an unknown command in SJK and EJK alike.
+  The "resets to Sense or Rage" part is not explained by code read: those are the
+  server's spawn selection (`lastFPKnown`, `w_force.c`), and nothing found keeps the
+  server from taking the sent one. If it persists on a plain notched wheel or a key, a
+  session log with the bind and HUD style is needed.
+- **Hub #362, tag z-fighting** (Hormorn, 2026.1206.1, FFA4): tags lay on the surface
+  with the marks' polygon offset only, less than a 32-bit float depth step far away
+  (about `d * d / 67e6` units at distance `d` with a 4-unit near plane). Each fragment
+  now stands 0.5 units off its own face, toward the sprayer
+  ([rendering.md](rendering.md#tags), `tag_render::lift`).
+
+Verified: unit tests (`a_notch_presses_the_wheel_key_once_however_it_is_reported`,
+`a_fragment_stands_off_its_own_face_toward_the_sprayer`), the workspace's tests. Not run in
+the client: no game started, no hi-res wheel tried, no tag looked at from afar.
+
 ## Memory lines say whether the machine or the card ran out (07/12/2026)
 
 Branch `personal/memory-line`, based on `main` `d297a471d`. Emi's two crashes with no

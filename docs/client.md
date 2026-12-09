@@ -8530,6 +8530,14 @@ ioquake3 alike. SJK moves the whole next user command for a press let go in the 
 millisecond, and only for that: a key held even 1 ms keeps its share of the command.
 See `KeyState::tapped` in [state.rs](../crates/sjk-viewer/src/input/state.rs).
 
+A notch is a whole one, however the mouse reports it (hub report #360). High-resolution
+and free-spinning wheels and touchpads send a notch as several small turns; stock's SDL 2
+adds them up and EternalJK presses the wheel key once per whole step, so SJK adds them up
+too and presses `MWHEELUP` or `MWHEELDOWN` once a notch is made (at most once per event, as
+EternalJK), carrying the rest over. Before, each small turn pressed the key, and one notch
+bound to `forcenext` raced the Force selector through several powers. See `WheelNotches`
+in [pointer_input.rs](../crates/sjk-viewer/src/pointer_input.rs).
+
 `cg_gripVictimFX` (archived, default **on**) shows red puffs near choking players'
 necks, following JoF EJK's Grip victim effect. Turn **Grip victim effects** off in
 classic Settings > Game options or SJK Settings > Advanced > Gameplay to hide
