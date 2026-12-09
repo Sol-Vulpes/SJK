@@ -1712,6 +1712,7 @@ like this one.",
                     name: None,
                     description: None,
                     group: None,
+                    retired: false,
                 })
                 .collect(),
             names: vec![

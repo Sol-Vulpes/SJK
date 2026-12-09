@@ -532,6 +532,7 @@ mod tests {
             name: None,
             description: None,
             group: None,
+            retired: false,
         };
         // The hub says another tier for one, nothing for another, an unknown one (worked
         // out without the shared table, which the other tests read).

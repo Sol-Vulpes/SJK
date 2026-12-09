@@ -1930,6 +1930,7 @@ fn player_card_profile(shots: &mut Snapshot) {
         name: None,
         description: None,
         group: None,
+        retired: false,
     };
     let profile = sjk_identity::Profile {
         tag_cards: Vec::new(),

@@ -3390,6 +3390,15 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[retired-toy-master-achievement]
+area: Menus & settings
+title: A taken-away Toy Master toy's achievement reads No longer obtainable (hub #358)
+change: The hub's `retired` flag on a Toy Master achievement now reaches the board.
+change: Hax, cardboard box and Order 66 ones already show only to their holders.
+test: Key without the removed toys' achievements: Collection > Achievements > Fun lacks them.
+test: Key holding the cat's (once the hub retires secret_cat): Toy Master, No longer obtainable.
+note: Needs the hub to mark secret_cat retired; until then nothing changes in game.
+
 [force-throw-names]
 area: Menus & settings
 title: Force Throw: no Monitor name left (hub #337)

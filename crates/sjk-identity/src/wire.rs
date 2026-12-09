@@ -1653,6 +1653,10 @@ pub struct Achievement {
     /// The group it shows in (an achievement the hub alone knows).
     #[serde(default)]
     pub group: Option<String>,
+    /// Whether it can no longer be obtained (the hub's catalogue marks it retired, as a
+    /// Toy Master's toy that was taken away); its holders keep it. Left out when false.
+    #[serde(default)]
+    pub retired: bool,
 }
 
 /// The group of the achievements the Toy Master's secrets unlock ([`Achievement::group`]).

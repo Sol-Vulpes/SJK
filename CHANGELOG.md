@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Achievements: a Toy Master achievement whose toy was taken away (the cat) reads "No longer obtainable" once the hub marks it retired, as the removed toys' achievements do; those are shown only to players who hold them (hub #358) _(Sol; reported by Rollembones)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.
