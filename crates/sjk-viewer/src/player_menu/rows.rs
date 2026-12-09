@@ -255,6 +255,15 @@ impl PlayerMenu {
         rows
     }
 
+    /// Whether the saber holds two blades, a pair of sabers or a staff: the Blade row then
+    /// dresses either (`blade_skins::BladeChoice::set_target`).
+    pub(super) fn two_blades(&self) -> bool {
+        matches!(
+            self.saber.style(),
+            saber::SaberStyle::Staff | saber::SaberStyle::Dual
+        )
+    }
+
     /// Number of selectable rows on the current page.
     pub(super) fn row_count(&self) -> usize {
         match self.page {

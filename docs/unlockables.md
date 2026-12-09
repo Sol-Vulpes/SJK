@@ -2308,6 +2308,16 @@ stage model (or the live preview, opened from a game) wears the skin once the lo
 read the setting again, within half a second, as after Equip. The classic menus are
 unchanged.
 
+With two blades (Staff or Dual; 09/12/2026, headshots' request: the second blade's shader
+was chosen only on the Collection's Kybers page) the row's name is followed by a switch, two
+round chips "1" and "2": "2" makes the row dress the second saber's blade (the staff's
+other half's), `cg_saberSkin2` ([looks.rs](../crates/sjk-viewer/src/looks.rs)
+`SECOND_CVAR`), the setting the Kybers page's target switch writes, by its rules (a skin
+not held is no choice; the stock blade is `stock`); with no choice of its own the second
+shows the first's skin chosen, as it wears it. Enter on the row, or a click on a chip,
+switches; the keys line says which ("Enter blade 2"). Dual's stock swatch then takes the
+second blade's colour. Back to Single, the row dresses the first again.
+
 Verified: unit tests (the stock blade and the owned skins offered in catalogue order,
 locked and unknown ids left out, picking and stepping writing the setting, a pending
 choice kept, the hint without skins or identity, a click on a swatch wearing it, the

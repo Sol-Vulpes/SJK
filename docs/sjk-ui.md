@@ -581,7 +581,10 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
   a chroma in the first blade's colour, with its colour wheel in the swatch's top
   right corner, [unlockables.md](unlockables.md#chromas)),
   the one worn ringed gold, and under the row's name the name of the one under
-  the pointer or worn; six show at a time (10/10/2026), scrolled so the worn one
+  the pointer or worn; for Staff and Dual a switch after the row's name, round chips "1"
+  and "2" (09/12/2026), says which blade the row dresses, the second's `cg_saberSkin2` as
+  the Kybers page's switch writes it (Enter on the row switches too,
+  [unlockables.md](unlockables.md#saber-tabs-blade-choice)); six show at a time (10/10/2026), scrolled so the worn one
   stands third where it can, with a gold chevron at a side that has more; with no skin owned, or the identity off, only the stock
   blade and a line saying why. Under it the Sounds row (23/10/2026, after Nib's idea): a
   Preview button, then a ‹ › control with the saber sounds chosen apart from the blade,
@@ -597,7 +600,8 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
   The camera cuts to the saber shot, where the model throws the saber to float
   and turn before it. World shot: `world_shot::saber_skins::duel6_sjk_saber_page`
   (the search typed, a search finding nothing with no skin owned, the Sounds row, Dual; at 1080p,
-  with `ui_textScale` 1.2, and at 4K with it).
+  with `ui_textScale` 1.2, and at 4K with it); `duel6_sjk_saber_blade_2` Dual's Blade row on
+  "1" and on "2".
 - **Force:** the **Force templates** panel at the right offers separate
   **Jedi Academy** and **Community** selectors, retail first. Left/Right or
   either half of a selector loads that group's previous/next preset into the

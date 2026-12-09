@@ -3390,6 +3390,14 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[saber-page-blade-2]
+area: Menus & settings
+title: Profile > Saber: the second blade's shader too (headshots, 09/12/2026)
+change: Staff or Dual: chips 1 and 2 after Blade; 2 picks cg_saberSkin2, as Collection's switch.
+test: Profile > Saber, Dual: click 2, pick a kyber: the left saber wears it, the right keeps its.
+test: Enter on the Blade row switches 1/2 (keys line says so); stock on 2 = the stock blade.
+test: Collection > Kybers, 2nd saber: shows the same choice. Single: no chips, row dresses 1.
+
 [collection-lands-on-kybers]
 area: Menus & settings
 title: Collection hall off: Collection opens on Kybers, not Honors (Creo, 09/12/2026)

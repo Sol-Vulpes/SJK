@@ -1,4 +1,4 @@
-## Menu ideas: the Collection lands on Kybers (09/12/2026)
+## Menu ideas: Collection on Kybers, second blade in Profile (09/12/2026)
 
 Branch `personal/menu-ideas-1209`, based on `main` `0f3f247b9`, Sol's pick of players' menu
 ideas.
@@ -10,6 +10,11 @@ ideas.
   and a Ctrl+Tab away. With the hall on (the default) nothing changes. Verified: the
   `ui_collectionHall` unit test and the `duel6_sjk_collection_landing` world shot (before: the
   Honors page; after: Kybers). Not tried in a game.
+- **The second blade in Profile > Saber** (headshots): with Staff or Dual the Blade row has
+  a "1" / "2" switch after its name; "2" picks `cg_saberSkin2`, the setting the Kybers page's
+  target switch writes. Verified: `blade_skins` unit tests and the `duel6_sjk_saber_blade_2`
+  world shot (before: no switch; after: on "1" and on "2"). Not tried in a game: the stage
+  model taking the second skin live.
 
 ## Blade warm-up removed: games stopping with no error since 2026.1206.1 (09/12/2026)
 

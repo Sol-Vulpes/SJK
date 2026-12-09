@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Profile > Saber: with a staff or two sabers, the Blade row has a 1 / 2 switch, so the second blade's kyber can be chosen there too, not only in the Collection _(Sol, after headshotsmcgee117's idea)_
 - Collection: with the hall switched off (Settings > Interface > Collection hall), the Collection opens on your kybers rather than on Medals, then on the kind you used last _(Sol, after Creo's idea)_
 - Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
 
