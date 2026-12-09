@@ -390,6 +390,7 @@ mod status_balloons;
 mod status_balloons_frame;
 mod status_bar;
 mod stock_blades;
+mod strafe_trail;
 mod symbols;
 mod tactical;
 mod terms;
@@ -635,6 +636,8 @@ struct GpuState {
     /// Blade skins' spark emitters.
     saber_sparks: saber_sparks::Sparks,
     speed_trails: actor_world_submission::speed_trail::Trails,
+    /// Where each strafe trail got its last segment (`strafe_trail.rs`).
+    strafe_trails: strafe_trail::Trails,
     /// Illuminate's holocron, the client's own toy (`toy_illuminate`).
     illuminate: illuminate::Holocron,
     /// The other players' holocrons, lit by their looks.
@@ -1729,6 +1732,7 @@ impl GpuState {
             ribbons_at: None,
             saber_sparks: saber_sparks::Sparks::default(),
             speed_trails: Default::default(),
+            strafe_trails: Default::default(),
             illuminate: Default::default(),
             illuminate_others: Default::default(),
             drone: Default::default(),

@@ -649,6 +649,7 @@ impl Group {
                 crate::hud::movement::LINES_ROW,
                 crate::hud::movement::AURA_CVAR,
                 crate::hud::movement::AURA_GROUND_CVAR,
+                crate::strafe_trail::CVAR,
                 crate::hud::lagometer::CVAR,
                 "cg_lagometerScale",
                 "cg_killfeed",

@@ -380,6 +380,7 @@ const HUD: &[Section] = &[
             "strafelines",
             "cg_strafeAura",
             "cg_strafeAuraGround",
+            "cg_strafeTrail",
             "cg_groundHud",
         ],
     ),

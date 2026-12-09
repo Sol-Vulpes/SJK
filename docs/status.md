@@ -6,6 +6,11 @@ Branch `personal/ideas-1209`, based on `main` `872713b9d`, one commit per idea.
   off draws the stock server idles (`BOTH_STAND1IDLE1` and the rest) as their stances, for
   every player shown. Verified: sjk-client's unit tests (the clip table against the
   animation names). Not run in the client.
+- **Strafe trail** (Creo; [client.md](client.md#strafe-trail)): `strafetrail`, `cg_strafeTrail`
+  (Settings > HUD > Movement), `cg_strafeTrailPlayers`, `cg_strafeTrailLife`,
+  `cg_strafeTrailRadius`, after jaPRO's and JoF EJK's; segments are effect particles.
+  Verified: unit tests of the segment steps, slot gating and colours. Not run in the
+  client: the line's look and its particle cost with many trails are unseen.
 
 ## Memory lines say whether the machine or the card ran out (07/12/2026)
 

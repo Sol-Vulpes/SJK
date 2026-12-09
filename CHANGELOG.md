@@ -33,6 +33,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - Idle animations (`cg_idleAnimations`, Settings > Game options, on by default as in the stock game): off, a player left still no longer looks around after five seconds and keeps their stance, as in JK2; it is how you see every player, yourself included _(Sol; MicroPCS's idea)_
+- Strafe trail (`strafetrail`, after jaPRO and JoF EJK): your path stays in the air as a thin line for 5 seconds, so you can run, swing and look back at it (Settings > HUD > Movement > Strafe trail, `cg_strafeTrail`); `strafetrail <slot>` trails another player, `strafetrail -1` everyone, `strafetrail list` shows who; `cg_strafeTrailLife` and `cg_strafeTrailRadius` set its length and width _(Sol; Creo's idea)_
 
 ## 2026.1206.1 (Beta) | 06/12/2026
 

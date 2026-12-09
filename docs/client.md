@@ -4543,6 +4543,32 @@ is drawn on JAPRO servers (their serverinfo names `japro`), whose movement style
 change the physics, while in a vehicle, zoomed or in a special movement type. The
 helper's sound, accel bar, Weze, Warsow and original styles are not drawn.
 
+## Strafe trail
+
+A player's path drawn as a thin line through the air (Creo's request, 09/12/2026: "run
+forward, make a swing, then look back and see my running path"), after jaPRO's and JoF
+EternalJK's strafe trail (`CG_AddStrafeTrails`, `cg_snapshot.c`). Every 25 ms (their
+`cg_strafeTrailFPS` 40) a trailed player who moved gains a segment from the last point
+to their origin; each segment stays `cg_strafeTrailLife` seconds (5) and is
+`cg_strafeTrailRadius` units wide (2), coloured by slot from EternalJK's table for
+players outside the teams (slot 0 cyan, 6 white, past 19 blue). A step longer than 192
+units (a teleport, a respawn) starts the line over. The segments are effect particles
+(white streaks, as a JA+ hook's rope), depth tested in the world; none is added while
+the effect pool is full.
+
+- Settings > HUD > Movement > "Strafe trail" (`cg_strafeTrail`, off) draws your own.
+- `strafetrail` alone switches your own; `strafetrail <slot>` adds or stops another
+  player's (`cg_strafeTrailPlayers`, a bit per slot, not saved, as EternalJK's);
+  `strafetrail -1` adds every player's, or stops them all when some are on;
+  `strafetrail list` lists the players with an X on those trailed.
+
+A mind-tricked player leaves no trail. A server whose serverinfo `restricts` has bit 8
+(jaPRO's `RESTRICT_STRAFETRAIL`) shows none. The trail belongs to the core client, as
+the strafe helper does, not to jaPRO tools ([mods.md](mods.md)): it draws on every
+server and touches no jaPRO movement. EternalJK's team colours, trail files
+(`loadTrail`), `clearTrail` and race-only trails are not ported. See
+[strafe_trail.rs](../crates/sjk-viewer/src/strafe_trail.rs).
+
 ## Followed player's name
 
 While following (spectating) someone, and throughout demo playback, the HUD names

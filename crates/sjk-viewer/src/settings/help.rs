@@ -1840,6 +1840,10 @@ const HELP: &[(&str, &str)] = &[
         "Shows the strafe aura while you run on the ground too, not only in the air.",
     ),
     (
+        crate::strafe_trail::CVAR,
+        "Your path stays in the air as a thin line: run, swing, look back. strafetrail <slot> trails another player.",
+    ),
+    (
         crate::scoreboard::style::CVAR,
         "Auto matches the menus: SJK's own with the SJK UI, else the classic one after the original game's.",
     ),

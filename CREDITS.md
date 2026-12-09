@@ -1512,6 +1512,10 @@ MicroPCS, a player, asked to turn off the way a still character "absentmindedly 
 around" and keep JK2's stillness: Sol built Idle animations (`cg_idleAnimations`,
 09/12/2026), which draws the stock idle animations as the stance they came from.
 
+Creo also asked to run, swing and look back at his running path as a line in the air:
+Sol built the strafe trail (`strafetrail`, `cg_strafeTrail`, 09/12/2026) after jaPRO's
+and JoF EternalJK's.
+
 ## Testing
 
 Glen, a player, was the first to play SJK on a Mac (25/10/2026), on a MacBook Pro

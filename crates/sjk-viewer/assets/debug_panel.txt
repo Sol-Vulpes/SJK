@@ -11322,3 +11322,14 @@ test: Stand still 5 s, third person (cg_thirdPerson 1): you look around, as befo
 test: Game options > Idle animations off, stand still 5 s: you stay in your stance.
 test: Another player idling in front of you stays in their stance too.
 test: Desann style idle, setting off: still Desann's pose (BOTH_STAND9), no look-around.
+
+[strafe-trail]
+area: HUD
+title: Strafe trail: your path as a line in the air (Creo's idea, after jaPRO and JoF EJK)
+change: strafetrail: your own on/off (cg_strafeTrail, Settings > HUD > Movement > Strafe trail).
+change: strafetrail <slot> another player, -1 everyone, list; cg_strafeTrailLife 5, Radius 2.
+test: strafetrail, run forward, swing, look back: a cyan-ish line where you ran, gone in 5 s.
+test: Jump around: the line follows the arcs; teleport: no line across the map.
+test: strafetrail list, then strafetrail <their slot>: their path drawn in their colour.
+test: cg_strafeTrailLife 20, cg_strafeTrailRadius 6: longer, thicker line.
+test: The line hides behind walls (depth tested); effects still play around it.
