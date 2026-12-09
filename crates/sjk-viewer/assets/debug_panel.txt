@@ -36,6 +36,18 @@ test: Block the sender, or dnd on: nothing notifies. Reconnect: old mentions sta
 test: Type "@" then a letter on SJK (or the page): list; Up/Down, Tab or Enter puts the name.
 test: Ctrl+A, Ctrl+C, Ctrl+V and held Backspace still work in both fields.
 
+[achievements-1209]
+area: Gameplay
+title: Style grandmasters, grapple achievements, HOOKED! on a held victim (09/12/2026)
+change: style_<x>_100: 100 duel wins in a style vs 10 different players (stops at 99 before).
+change: Fun page Grapple band: Get Over Here, Zipline, Zip Master, hidden Reeled In.
+change: HOOKED! also counts a kill of the player your hook holds; cg_debugKills logs kills.
+test: cg_debugKills 1, JA+ server: hook a player, kill them with the saber while held.
+test: The kill line says hook held the victim yes, HOOKED! yes; the medal shows (cg_feats 1).
+test: Saber kill while pulled: line says pulled yes; Zipline unlocks (hub on: after the hub).
+test: Collection > Achievements > Fun: Grapple band; General: the five grandmasters in Duels.
+note: If HOOKED! stays silent, keep the session.log kill lines: they show what the server sent.
+
 [spatial-walls-once]
 area: Audio
 title: 3D sound builds the level's walls once per map (09/12/2026)

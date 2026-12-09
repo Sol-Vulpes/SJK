@@ -188,6 +188,7 @@ mod input_health;
 mod jof_content;
 mod jof_tag;
 mod keybind_editor;
+mod kill_debug;
 mod lamp_lights;
 mod launch;
 mod load_profile;
