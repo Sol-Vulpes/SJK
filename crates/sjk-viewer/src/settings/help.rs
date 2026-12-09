@@ -1628,6 +1628,10 @@ const HELP: &[(&str, &str)] = &[
         "Keeps live SJK chat messages in console scrollback. Off does not hide SJK chat anywhere else.",
     ),
     (
+        crate::mentions::CVAR,
+        "A chat line with @ and your name: gold band, ping, flash and banner, once per sender in 30 s. Typing @ lists who is online.",
+    ),
+    (
         crate::chat_sounds::MASTER_CVAR,
         "Every chat sound. Distinct (EJK) gives team chat and private messages EJK's own sounds when theirs is Default.",
     ),

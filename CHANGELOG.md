@@ -32,6 +32,9 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+= cl_sjkChatMentions: Mentions: a chat line with @ and your name is highlighted in gold, pings, flashes the taskbar and says who mentioned you. Typing @ lists people.
+
+- Mentions (`cl_sjkChatMentions`, Settings > Chat > SJK chat, on): a line in the SJK chat or the server's chat with `@` and your SJK name or the name you wear is highlighted in gold, plays a ping of its own, flashes the taskbar while SJK is in the background and shows "X mentioned you"; typing `@` on the SJK channel or the SJK chat page lists who is online or was recently, Tab or Enter puts the name in. Not from blocked players, under Do not disturb or from old messages, and once per sender in 30 seconds _(Sol, after headshots' idea)_
 - Emotes: Settings > Sound > Emotes: JA+ typing emotes (`japlus.typingEmotes`, off) plays JA+'s talking gestures in turn while your chat box is open on a JA+ server, and stops when you send or close it; JA+ typing emote list (`japlus.typingEmoteList`) picks them (`amnod`, `amshake`, `amwon`, `amhello`, `amcomeon`) _(Sol, after Neffie's idea)_
 - Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
 - Mouse wheel: a notch presses its bind once, however the mouse reports it; on high-resolution or free-spinning wheels and touchpads one notch bound to `forcenext` or `weapnext` raced through several powers or weapons (hub #360) _(Sol; reported by headshots and another player; after EternalJK)_

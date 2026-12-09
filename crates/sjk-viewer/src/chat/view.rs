@@ -8,6 +8,7 @@ mod name;
 mod recipient;
 mod row_tools;
 
+pub(super) use composer::MENTION_ROW;
 pub(super) use recipient::LIST_MAX as PM_LIST_MAX;
 mod sjk_line;
 
@@ -286,6 +287,23 @@ impl ChatOverlay {
                     self.options.backdrop * alpha,
                 );
             }
+        }
+        // A line that mentions the player (`chat/mention.rs`) on a gold band, a gold bar
+        // at its left, under its text.
+        for (&[x, y], &(index, _, alpha, _)) in origins.iter().zip(&visible[..count]) {
+            let line = &self.lines[index];
+            if !line.mention || line.muted {
+                continue;
+            }
+            let rows = line.wrap.len.max(1) as f32;
+            let left = x - 6.0 * g.scale;
+            let band = Rect::new(left, y, g.width - 6.0 * g.scale, rows * g.row);
+            self.ui
+                .accent_bar(band, crate::sjk_chat_look::gold(0.16 * alpha));
+            self.ui.accent_bar(
+                Rect::new(left, y, 3.0 * g.scale, band.height),
+                crate::sjk_chat_look::gold(0.95 * alpha),
+            );
         }
         for (token, (index, _, alpha, gif)) in visible[..count].iter().copied().enumerate().rev() {
             let [x, y] = origins[token];

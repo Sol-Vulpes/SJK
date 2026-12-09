@@ -5,7 +5,8 @@
 //! pictures come from (`avatars.rs`) and the profile card what it shows
 //! (`profile_card.rs`), and the hub whether the player is actively playing
 //! (`holocrons_frame.rs`), and the holocron odds the hub's (`loot_odds.rs`). Each frame it also lets the chat feed follow the SJK chat
-//! (`sjk_chat_frame.rs`), keeps crash reports up to date and sent
+//! (`sjk_chat_frame.rs`) and tells of the lines that mention the player
+//! (`mentions_frame.rs`), keeps crash reports up to date and sent
 //! (`crash_report.rs`), tells Discord what the player is doing
 //! (`discord_presence.rs`), starts and ends emotes (`emotes_frame.rs`) and the away emote
 //! (`away_emote.rs`), shows the pings
@@ -31,6 +32,7 @@ impl GpuState {
         player_identity::follow_game_menu(self.game_menu);
         self.remember_profile_hub_tab();
         self.update_sjk_chat();
+        self.update_mentions();
         self.update_chat_translations();
         self.update_tactical();
         self.update_ejk_mode();

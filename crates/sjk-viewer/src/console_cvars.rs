@@ -1487,6 +1487,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Keep live SJK chat messages in console scrollback",
         ),
         CvarDefinition::new(
+            crate::mentions::CVAR,
+            true,
+            archive,
+            "A chat line with @ and your SJK or game name (SJK chat or the server's) is highlighted in gold, pings and shows who mentioned you; typing @ lists online people",
+        ),
+        CvarDefinition::new(
             crate::installed_models::CVAR,
             true,
             archive,

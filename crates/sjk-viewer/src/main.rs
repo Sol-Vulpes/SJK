@@ -199,6 +199,8 @@ mod log_request_card;
 mod main_scene_pass;
 mod medal_popup;
 mod medals;
+mod mentions;
+mod mentions_frame;
 mod menu;
 mod menu_backdrop;
 mod menu_hud;
