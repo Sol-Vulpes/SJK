@@ -1000,6 +1000,10 @@ impl Panel {
                         keys.push((&["Arrows"], "choose"));
                         keys.push((&["Enter"], "buy"));
                     }
+                    forge::Section::Refine => {
+                        keys.push((&["Up", "Down"], "choose"));
+                        keys.push((&["Enter"], "refine"));
+                    }
                     section => {
                         keys.push((&["Arrows"], "choose"));
                         keys.push((&["V"], if self.grid { "list" } else { "grid" }));

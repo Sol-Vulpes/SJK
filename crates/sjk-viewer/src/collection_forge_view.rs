@@ -7,7 +7,9 @@
 //! page asks before the last copy, every duplicate or the shaders picked go. Fuse
 //! (10/11/2026) lists a tier's duplicates like Break down, and its card on the right says
 //! what the fusion gives, reveals the shader gained, and holds Fuse, the stepper and
-//! Propose.
+//! Propose. Refine (09/12/2026) lists piles of tag and card copies as rows, the readiest
+//! first, and its card on the right says what one refine takes and gives, and holds
+//! Refine.
 
 use super::forge::*;
 use super::view::{LEFT_X, RIGHT_X, label_width, left_lines};
@@ -62,6 +64,14 @@ const RADIUS: f32 = 16.0;
 const ASK: [f32; 4] = [520.0, 0.0, 880.0, 0.0];
 /// The chosen thing's outline: white, apart from every tier's colour.
 const CHOSEN: Color = Color::new(1.0, 1.0, 1.0, 1.0);
+/// Refine's rows (09/12/2026): their step down and height.
+const REFINE_STEP: f32 = 86.0;
+const REFINE_HEIGHT: f32 = 76.0;
+
+/// "s" after a count other than one.
+fn plural(count: u32) -> &'static str {
+    if count == 1 { "" } else { "s" }
+}
 
 /// A section's grid card or list row: where it is, which thing, how it shows.
 struct Item<'a> {
@@ -133,6 +143,7 @@ impl Panel {
             Section::Craft => self.forge_craft(frame, inputs, seconds),
             Section::Break => self.forge_break(frame, inputs, seconds),
             Section::Fuse => self.forge_fuse(frame, inputs, seconds),
+            Section::Refine => self.forge_refine(frame),
         }
         self.forge_info(frame, info_x);
     }
@@ -163,6 +174,7 @@ impl Panel {
             .filter(|item| !breaks.only || item.count > 1)
             .collect();
         self.forge_fuse_lists(inputs);
+        self.forge_refine_lists(inputs);
         if let Some(id) = self.forge.want.take() {
             let at = match self.forge.section {
                 Section::Craft => self
@@ -175,7 +187,7 @@ impl Panel {
                     .break_list
                     .iter()
                     .position(|item| item.skin.id == id),
-                Section::Shop | Section::Fuse => None,
+                Section::Shop | Section::Fuse | Section::Refine => None,
             };
             if let Some(at) = at {
                 match self.forge.section {
@@ -206,6 +218,13 @@ impl Panel {
             forge.breaks / per,
             forge.break_list.len().div_ceil(per),
             shown,
+        );
+        forge.refine = forge.refine.min(forge.refine_list.len().saturating_sub(1));
+        forge.refine_first = shaders::window(
+            forge.refine_first,
+            forge.refine,
+            forge.refine_list.len(),
+            REFINE_ROWS,
         );
         forge.fuse = forge.fuse.min(forge.fuse_list.len().saturating_sub(1));
         forge.fuse_first = shaders::window(
@@ -259,6 +278,374 @@ impl Panel {
         self.forge.follow_fuse(list, targets);
     }
 
+    /// Refine's piles for this frame (09/12/2026): every tier and finish of tags and cards
+    /// with copies to spare, never a locked or starred one; Refine gives way to the Shop on
+    /// a hub that stopped refining.
+    fn forge_refine_lists(&mut self, inputs: &Inputs<'_>) {
+        if !self.forge.data.refines() {
+            if self.forge.section == Section::Refine {
+                self.forge.section = Section::Shop;
+            }
+            self.forge.refine_list.clear();
+            return;
+        }
+        let unlocks = match inputs.holdings {
+            crate::unlockables::Holdings::Known(unlocks) => unlocks,
+            _ => &[],
+        };
+        let cards = self.held_cards(inputs);
+        let data = &self.forge.data;
+        let marks = &self.marks;
+        let list = crate::forge_refine::piles(
+            unlocks,
+            cards,
+            |finish| data.refine_need(crate::forge_refine::Kind::Tags, finish),
+            |finish| data.refine_need(crate::forge_refine::Kind::Cards, finish),
+            |id| marks.locked(id) || marks.favourite(id),
+        );
+        // The chosen pile stays chosen while it is listed.
+        let chosen = self
+            .forge
+            .refine_list
+            .get(self.forge.refine)
+            .map(|pile| (pile.kind, pile.tier, pile.finish));
+        if let Some(at) = chosen.and_then(|chosen| {
+            list.iter()
+                .position(|pile| (pile.kind, pile.tier, pile.finish) == chosen)
+        }) {
+            self.forge.refine = at;
+        }
+        self.forge.refine_list = list;
+    }
+
+    /// Refine (09/12/2026): the piles as rows on the left, the chosen one's card on the
+    /// right.
+    fn forge_refine(&mut self, frame: &Frame) {
+        let s = frame.s;
+        self.forge_intro(
+            "Refine copies a finish up: 5 Normal make a Holo one, 10 Holo a Solar one. You \
+             keep a copy of every tag and card (and a card's best finish); locked and \
+             starred ones never go.",
+        );
+        let list = self.forge.refine_list.clone();
+        if list.is_empty() {
+            self.forge_empty(
+                frame,
+                [LIST_LEFT, LIST_TOP - 40.0, LIST_RIGHT - LIST_LEFT, 560.0],
+                "No copies to refine yet",
+                &crate::terms::say_owned(
+                    "Tags and cards holocrons bring you again pile up here: 5 Normal copies \
+                     of one tier make a Holo one, 10 Holo copies a Solar one."
+                        .to_owned(),
+                ),
+            );
+        }
+        let first = self.forge.refine_first;
+        let top = LIST_TOP - 40.0;
+        let width = LIST_RIGHT - LIST_LEFT;
+        for (index, pile) in list.iter().enumerate().skip(first).take(REFINE_ROWS) {
+            let y = top + (index - first) as f32 * REFINE_STEP;
+            let rect = frame.rect(LIST_LEFT, y, width, REFINE_HEIGHT);
+            let token = TILE_BASE + index as u16;
+            let chosen = index == self.forge.refine;
+            let hovered = self.ui.token_hovered(token);
+            let colour = pile.tier.colour();
+            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
+                rect,
+                radius: 12.0 * s,
+                color: color::alpha(
+                    colour,
+                    if chosen {
+                        0.16
+                    } else if hovered {
+                        0.09
+                    } else {
+                        0.04
+                    },
+                ),
+            });
+            let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+                rect,
+                radius: 12.0 * s,
+                width: if chosen { 2.0 } else { 1.2 } * s,
+                color: color::alpha(colour, if chosen { 1.0 } else { 0.35 }),
+            });
+            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
+                rect: frame.rect(LIST_LEFT + 14.0, y + 14.0, 6.0, REFINE_HEIGHT - 28.0),
+                radius: 3.0 * s,
+                color: colour,
+            });
+            text(
+                &mut self.ui,
+                TextFamily::Display,
+                format_args!("{}  {}", pile.tier.symbol(), pile.title()),
+                frame.rect(LIST_LEFT + 36.0, y + 10.0, width - 260.0, 30.0),
+                22.0 * s,
+                if chosen { color::text() } else { color::muted() },
+                FontWeight::Semibold,
+                TextAlign::Start,
+            );
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!(
+                    "{} to spare  ·  {} make 1 {}",
+                    pile.spare(),
+                    pile.need,
+                    crate::forge_refine::finish_name(pile.up)
+                ),
+                frame.rect(LIST_LEFT + 36.0, y + 44.0, width - 260.0, 22.0),
+                16.0 * s,
+                color::quiet(),
+                FontWeight::Regular,
+                TextAlign::Start,
+            );
+            let ready = pile.ready();
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!(
+                    "{}",
+                    if ready {
+                        format!("{} refine{}", pile.spare() / pile.need, plural(pile.spare() / pile.need))
+                    } else {
+                        format!("{} / {}", pile.spare(), pile.need)
+                    }
+                ),
+                frame.rect(LIST_RIGHT - 220.0, y + 24.0, 200.0, 26.0),
+                18.0 * s,
+                if ready {
+                    color::gold_bright()
+                } else {
+                    color::quiet()
+                },
+                FontWeight::Semibold,
+                TextAlign::End,
+            );
+            self.ui.hit_region(token, rect);
+        }
+        if list.len() > REFINE_ROWS {
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!(
+                    "Rows {}-{} of {}",
+                    first + 1,
+                    (first + REFINE_ROWS).min(list.len()),
+                    list.len()
+                ),
+                frame.rect(
+                    LIST_RIGHT - 220.0,
+                    top + REFINE_ROWS as f32 * REFINE_STEP,
+                    200.0,
+                    22.0,
+                ),
+                15.0 * s,
+                color::quiet(),
+                FontWeight::Regular,
+                TextAlign::End,
+            );
+        }
+        self.forge_detail_refine(frame);
+    }
+
+    /// Refine's card on the right: what the chosen pile's refine takes (the copies the
+    /// Forge picks, the fullest first) and gives, why not yet, the hub's answer and Refine
+    /// (pressed twice).
+    fn forge_detail_refine(&mut self, frame: &Frame) {
+        let s = frame.s;
+        let now = Instant::now();
+        let [x0, y0, width0, height0] = DETAIL;
+        let area = frame.rect(x0, y0, width0, height0);
+        let pile = self.forge.refine_list.get(self.forge.refine).cloned();
+        let colour = pile.as_ref().map_or(color::holo(), |pile| pile.tier.colour());
+        let _ = self.ui.draw_list_mut().push(DrawCommand::GradientRect {
+            rect: frame.rect(x0, y0, width0, 260.0),
+            radius: RADIUS * s,
+            gradient: sjk_ui::Gradient {
+                start: color::alpha(colour, 0.14),
+                end: color::alpha(colour, 0.0),
+                vertical: true,
+            },
+        });
+        let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: frame.rect(x0 + 24.0, y0, width0 - 48.0, 4.0),
+            radius: 2.0 * s,
+            color: colour,
+        });
+        let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+            rect: area,
+            radius: RADIUS * s,
+            width: 1.4 * s,
+            color: color::alpha(colour, 0.8),
+        });
+        let x = x0 + PAD;
+        let width = width0 - PAD * 2.0;
+        let mut y = y0 + 22.0;
+        text(
+            &mut self.ui,
+            TextFamily::Display,
+            format_args!(
+                "{}",
+                pile.as_ref().map_or_else(
+                    || "Tags and cards".to_owned(),
+                    |pile| format!(
+                        "{}   to   {}",
+                        crate::forge_refine::finish_name(pile.finish),
+                        crate::forge_refine::finish_name(pile.up)
+                    )
+                )
+            ),
+            frame.rect(x, y, width, 28.0),
+            21.0 * s,
+            colour,
+            FontWeight::Semibold,
+            TextAlign::Start,
+        );
+        y += 40.0;
+        text(
+            &mut self.ui,
+            TextFamily::Display,
+            format_args!("Refine copies"),
+            frame.rect(x, y, width, 58.0),
+            46.0 * s,
+            color::text(),
+            FontWeight::Semibold,
+            TextAlign::Start,
+        );
+        y += 66.0;
+        if let Some(pile) = &pile {
+            y = left_lines(
+                &mut self.ui,
+                frame,
+                &pile.summary(),
+                [x, y, width],
+                (80, 2),
+                17.0,
+                color::text(),
+                TextAlign::Start,
+            );
+            y += 10.0;
+            let picks = pile.propose();
+            let shown_max = 6;
+            for (id, copies) in picks.iter().take(shown_max) {
+                let name = match pile.kind {
+                    crate::forge_refine::Kind::Tags => {
+                        crate::tags::get(id).map_or(id.clone(), |tag| tag.name.to_owned())
+                    }
+                    crate::forge_refine::Kind::Cards => crate::cards::faces::current()
+                        .find(id)
+                        .map_or_else(|| id.clone(), |(_, face)| face.name.clone()),
+                };
+                text(
+                    &mut self.ui,
+                    TextFamily::Body,
+                    format_args!("{}  {name}  x{copies}", symbols::COPIES),
+                    frame.rect(x, y, width, 22.0),
+                    16.0 * s,
+                    color::holo(),
+                    FontWeight::Semibold,
+                    TextAlign::Start,
+                );
+                y += 26.0;
+            }
+            if picks.len() > shown_max {
+                text(
+                    &mut self.ui,
+                    TextFamily::Body,
+                    format_args!("and {} more", picks.len() - shown_max),
+                    frame.rect(x, y, width, 22.0),
+                    15.0 * s,
+                    color::quiet(),
+                    FontWeight::Regular,
+                    TextAlign::Start,
+                );
+            }
+        }
+        // The foot: why not yet (or what comes), the hub's answer and Refine.
+        let bottom = y0 + height0;
+        let button_y = bottom - PAD - 56.0;
+        let (note, note_colour) = match &pile {
+            None => (String::new(), color::muted()),
+            Some(pile) if pile.ready() => (
+                match pile.kind {
+                    crate::forge_refine::Kind::Tags => format!(
+                        "Ready: the SJK hub gives you a {} tag.",
+                        crate::forge_refine::finish_name(pile.up)
+                    ),
+                    crate::forge_refine::Kind::Cards => format!(
+                        "Ready: a sealed {} card, to reveal on the Cards tab. It brings no blade.",
+                        crate::forge_refine::finish_name(pile.up)
+                    ),
+                },
+                color::gold_bright(),
+            ),
+            Some(pile) => (
+                format!(
+                    "{} of {} copies to spare: {} more needed.",
+                    pile.spare(),
+                    pile.need,
+                    pile.need - pile.spare()
+                ),
+                color::ember(),
+            ),
+        };
+        text(
+            &mut self.ui,
+            TextFamily::Body,
+            format_args!("{note}"),
+            frame.rect(x, button_y - 64.0, width, 22.0),
+            15.0 * s,
+            note_colour,
+            FontWeight::Semibold,
+            TextAlign::Start,
+        );
+        let (words, words_colour) = match self.forge.refine_answer() {
+            Some(outcome) => (
+                crate::tag_copies::outcome_words(outcome),
+                if outcome.done() {
+                    color::gold_bright()
+                } else {
+                    color::ember()
+                },
+            ),
+            None if self.forge.waiting() => ("Asking the SJK hub...".to_owned(), color::muted()),
+            None => (
+                self.forge.data.why_not.clone().unwrap_or_default(),
+                color::muted(),
+            ),
+        };
+        let _ = left_lines(
+            &mut self.ui,
+            frame,
+            &words,
+            [x, button_y - 30.0, width],
+            (((width * 46.0 / 280.0) as usize).clamp(46, 120), 2),
+            15.0,
+            words_colour,
+            TextAlign::Start,
+        );
+        let waiting = self.forge.waiting();
+        let ready = self.forge.data.can_trade && pile.as_ref().is_some_and(|pile| pile.ready());
+        let armed = self.forge.is_armed(Press::Refine, now);
+        let label = match &pile {
+            _ if waiting && self.forge.sent_refine.is_some() => "Refining...".to_owned(),
+            Some(pile) if armed && ready => format!("Confirm: refine {} copies", pile.need),
+            Some(pile) => format!("Refine  {} / {}", pile.spare().min(pile.need), pile.need),
+            None => "Refine".to_owned(),
+        };
+        kit::button(
+            &mut self.ui,
+            frame,
+            [x, button_y, 340.0, 56.0],
+            &label,
+            ready,
+            ready && !waiting,
+            armed,
+            ACTION_TOKEN,
+        );
+    }
+
     /// Whether something waits on the Shop: an offer on the wishlist, or the deal of the
     /// day within reach, neither held nor bought (10/11/2026).
     pub(super) fn forge_shop_waits(&self) -> bool {
@@ -290,6 +677,11 @@ impl Panel {
             let dot = match section {
                 Section::Shop => shop_waits,
                 Section::Fuse => self.fuse_ready,
+                Section::Refine => self
+                    .forge
+                    .refine_list
+                    .iter()
+                    .any(crate::forge_refine::Pile::ready),
                 _ => false,
             };
             let label_room = label_width(section.label(), 24.0, self.widen);
@@ -3351,7 +3743,7 @@ impl Panel {
                     Section::Craft => self.forge.craft_list.get(index)?.skin,
                     Section::Break => self.forge.break_list.get(index)?.skin,
                     Section::Fuse => self.forge.fuse_list.get(index)?.skin,
-                    Section::Shop => return None,
+                    Section::Shop | Section::Refine => return None,
                 };
                 Some(hover::shader_card(
                     Some(skin),

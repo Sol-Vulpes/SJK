@@ -1373,6 +1373,28 @@ pub(crate) fn craft_tags(copies: [sjk_identity::TagCopy; 2]) {
     }
 }
 
+/// Refine tag copies of one finish and tier into a tag a finish up (09/12/2026).
+pub(crate) fn refine_tags(copies: Vec<sjk_identity::TagCopy>) {
+    if let Some(service) = lock().service.as_ref() {
+        service.refine_tags(copies);
+    }
+}
+
+/// Break duplicate card copies down, each a copy and how many (09/12/2026).
+pub(crate) fn shatter_cards(items: Vec<(sjk_identity::CardCopy, u32)>) {
+    if let Some(service) = lock().service.as_ref() {
+        service.shatter_cards(items);
+    }
+}
+
+/// Refine card copies of one finish and rarity into a sealed copy a finish up
+/// (09/12/2026).
+pub(crate) fn refine_cards(copies: Vec<sjk_identity::CardCopy>) {
+    if let Some(service) = lock().service.as_ref() {
+        service.refine_cards(copies);
+    }
+}
+
 /// Spend a blank tag on GIPHY GIF `giphy` for a GIF tag (verified players).
 pub(crate) fn make_gif_tag(giphy: String) {
     if let Some(service) = lock().service.as_ref() {

@@ -439,6 +439,10 @@ pub struct CardStack {
     /// When the newest of them was obtained, unix seconds.
     #[serde(default)]
     pub last: i64,
+    /// How many of them a refine made (09/12/2026, [`CARD_COPIES_ABILITY`]): such a copy
+    /// brings no blade. 0 from hubs before.
+    #[serde(default)]
+    pub crafted: u32,
 }
 
 /// The copy one opening brought.
@@ -752,9 +756,19 @@ pub struct TagTables {
     /// Multipliers by finish id.
     #[serde(default)]
     pub finish: std::collections::BTreeMap<String, u64>,
+    /// The copies one refine takes, by the finish they are in (09/12/2026, with
+    /// [`TAG_REFINE_ABILITY`]): `{"normal":5,"holo":10}`, a copy a finish up for them.
+    /// Empty from hubs before.
+    #[serde(default)]
+    pub refine: std::collections::BTreeMap<String, u32>,
 }
 
 impl TagTables {
+    /// The copies a refine of copies in `finish` takes, when the tables say.
+    pub fn refine_need(&self, finish: &str) -> Option<u32> {
+        self.refine.get(finish).copied().filter(|need| *need > 0)
+    }
+
     /// The shards a copy of tier index `tier` in `finish` breaks into, if the tables say.
     pub fn yield_of(&self, tier: usize, finish: &str) -> Option<u64> {
         let base = *self.shatter.get(tier)?;
@@ -815,6 +829,137 @@ pub struct TagCrafted {
 pub struct TagCraftAnswer {
     /// What was made.
     pub crafted: TagCrafted,
+    /// The person's profile after.
+    pub profile: Profile,
+}
+
+/// The economy's ability that says the hub refines tag copies a finish up (`POST
+/// /v1/tags/refine`, 09/12/2026): [`TagTables::refine`] copies of one finish and tier for
+/// one tag of that tier a finish up.
+pub const TAG_REFINE_ABILITY: &str = "tag_refine";
+
+/// The hub's answer to `POST /v1/tags/refine`: the tag made, in a craft's shape.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct TagRefineAnswer {
+    /// What was made (its `gave` the copies taken).
+    pub refined: TagCrafted,
+    /// The person's profile after.
+    pub profile: Profile,
+}
+
+/// The economy's ability that says the hub breaks duplicate card copies down and refines
+/// them (`POST /v1/cards/shatter`, `POST /v1/cards/refine`, 09/12/2026).
+pub const CARD_COPIES_ABILITY: &str = "card_copies";
+
+/// What card copies give and take (09/12/2026, with [`CARD_COPIES_ABILITY`]): `shatter` by
+/// card rarity, common to mythical, times the copy's finish's multiplier (`finish`), and
+/// the copies a refine takes by finish (`refine`).
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+pub struct CardTables {
+    /// Shards per card copy by rarity, common to mythical.
+    #[serde(default)]
+    pub shatter: Vec<u64>,
+    /// The multiplier by finish.
+    #[serde(default)]
+    pub finish: std::collections::BTreeMap<String, u64>,
+    /// The copies a refine takes by finish.
+    #[serde(default)]
+    pub refine: std::collections::BTreeMap<String, u32>,
+}
+
+impl CardTables {
+    /// The shards a copy of rarity index `rarity` in `finish` breaks into, if the tables
+    /// say.
+    pub fn yield_of(&self, rarity: usize, finish: &str) -> Option<u64> {
+        let base = *self.shatter.get(rarity)?;
+        let times = self.finish.get(finish).copied().unwrap_or(1);
+        Some(base.saturating_mul(times))
+    }
+
+    /// The copies a refine of copies in `finish` takes, when the tables say.
+    pub fn refine_need(&self, finish: &str) -> Option<u32> {
+        self.refine.get(finish).copied().filter(|need| *need > 0)
+    }
+}
+
+/// One card copy in a request: the card and its finish (`normal`, `holo`, `solar`).
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, serde::Serialize)]
+pub struct CardCopy {
+    /// The card's id.
+    pub card: String,
+    /// The copy's finish.
+    #[serde(default = "normal_finish")]
+    pub finish: String,
+}
+
+impl CardCopy {
+    /// A copy of card `card` in `finish`.
+    pub fn new(card: &str, finish: &str) -> Self {
+        Self {
+            card: card.to_owned(),
+            finish: finish.to_owned(),
+        }
+    }
+}
+
+/// What breaking copies of one card in one finish down gave (`POST /v1/cards/shatter`).
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct CardShattered {
+    /// The card's id.
+    pub card: String,
+    /// The copies' finish.
+    #[serde(default = "normal_finish")]
+    pub finish: String,
+    /// The copies broken down.
+    #[serde(default)]
+    pub copies: u32,
+    /// The shards they gave.
+    #[serde(default)]
+    pub shards: u64,
+    /// How many copies of the card the person holds now, every finish.
+    #[serde(default)]
+    pub count: u32,
+}
+
+/// The hub's answer to `POST /v1/cards/shatter`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct CardShatterAnswer {
+    /// What each card and finish gave.
+    #[serde(default)]
+    pub shattered: Vec<CardShattered>,
+    /// The copies and shards in all.
+    #[serde(default)]
+    pub copies: u32,
+    /// The shards in all.
+    #[serde(default)]
+    pub shards: u64,
+    /// The person's shards after.
+    #[serde(default)]
+    pub balance: u64,
+    /// The person's profile after.
+    pub profile: Profile,
+}
+
+/// The sealed copy a card refine made (`POST /v1/cards/refine`).
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct CardRefined {
+    /// The new copy's number at the hub.
+    #[serde(default)]
+    pub id: u64,
+    /// Its rarity.
+    pub rarity: String,
+    /// Its finish.
+    pub finish: String,
+    /// The copies it took.
+    #[serde(default)]
+    pub gave: Vec<CardCopy>,
+}
+
+/// The hub's answer to `POST /v1/cards/refine`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct CardRefineAnswer {
+    /// The sealed copy made.
+    pub refined: CardRefined,
     /// The person's profile after.
     pub profile: Profile,
 }
@@ -1068,12 +1213,31 @@ pub struct EconomyTables {
     /// `None` from hubs before, which keep none.
     #[serde(default)]
     pub wishlist: Option<Vec<String>>,
+    /// What card copies give and take (09/12/2026, with [`CARD_COPIES_ABILITY`]); `None`
+    /// from hubs before.
+    #[serde(default)]
+    pub cards: Option<CardTables>,
 }
 
 impl EconomyTables {
     /// Whether the hub's trade can do `ability` (`shatter_last`, `shatter_duplicates`).
     pub fn can(&self, ability: &str) -> bool {
         self.abilities.iter().any(|known| known == ability)
+    }
+
+    /// The copies a tag refine of copies in `finish` takes, when the hub refines tags
+    /// (it says [`TAG_REFINE_ABILITY`]); `None` otherwise.
+    pub fn tag_refine_need(&self, finish: &str) -> Option<u32> {
+        if !self.can(TAG_REFINE_ABILITY) {
+            return None;
+        }
+        self.tags.as_ref()?.refine_need(finish)
+    }
+
+    /// The card tables, when the hub breaks card copies down and refines them (it says
+    /// [`CARD_COPIES_ABILITY`]); `None` otherwise.
+    pub fn card_tables(&self) -> Option<&CardTables> {
+        self.cards.as_ref().filter(|_| self.can(CARD_COPIES_ABILITY))
     }
 
     /// The duplicates a fusion of tier index `tier` takes, when the hub fuses that tier
@@ -2315,6 +2479,32 @@ mod tests {
         .unwrap();
         assert_eq!(fused.crafted.id, "saber_sakura");
         assert_eq!(fused.used.iter().map(|used| used.copies).sum::<u32>(), 3);
+        let economy: EconomyTables = serde_json::from_str(
+            r#"{"abilities":["tag_refine","card_copies"],
+                "tags":{"shatter":[2,5,12,30,75],"finish":{"normal":1,"holo":5,"solar":25},
+                        "craft":2,"refine":{"normal":5,"holo":10}},
+                "cards":{"shatter":[1,3,6,15,40],"finish":{"normal":1,"holo":5,"solar":25},
+                         "refine":{"normal":5,"holo":10}}}"#,
+        )
+        .unwrap();
+        assert_eq!(economy.tag_refine_need("normal"), Some(5));
+        assert_eq!(economy.tag_refine_need("solar"), None);
+        let cards = economy.card_tables().unwrap();
+        assert_eq!(cards.yield_of(2, "holo"), Some(30));
+        assert_eq!(cards.refine_need("holo"), Some(10));
+        let older: EconomyTables =
+            serde_json::from_str(r#"{"cards":{"shatter":[1]},"tags":{"refine":{"normal":5}}}"#)
+                .unwrap();
+        assert!(older.card_tables().is_none() && older.tag_refine_need("normal").is_none());
+        let refined: CardRefineAnswer = serde_json::from_str(
+            r#"{"refined":{"id":812,"rarity":"rare","finish":"holo","gave":[{"card":"a_001",
+                "finish":"normal"}]},"profile":{"key_id":"0123456789abcdef","key":"k",
+                "name":"Sol","bio":"","verified":false,"created":1,
+                "cards":[{"card":null,"rarity":"rare","finish":"holo","count":1,"crafted":1}]}}"#,
+        )
+        .unwrap();
+        assert_eq!(refined.refined.finish, "holo");
+        assert_eq!(refined.profile.cards[0].crafted, 1);
         let wished: WishlistAnswer =
             serde_json::from_str(r#"{"wishlist":["saber_aurora"]}"#).unwrap();
         assert_eq!(wished.wishlist, Some(vec!["saber_aurora".to_owned()]));

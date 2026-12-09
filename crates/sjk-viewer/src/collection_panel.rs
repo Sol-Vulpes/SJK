@@ -206,6 +206,8 @@ const GRID_VIEW_TOKEN: u16 = 1_313;
 const OPTION_BASE: u16 = 1_320;
 /// The Cards tab's Reveal button.
 const REVEAL_TOKEN: u16 = 1_350;
+/// The Cards tab's Break down duplicates (09/12/2026, a hub that says `card_copies`).
+const CARD_BREAK_TOKEN: u16 = 1_351;
 const _: () = assert!(OPTION_BASE as usize + OPTION_TOKENS <= REVEAL_TOKEN as usize);
 /// The Cards tab's tiles (19/10/2026, the binder): one token each in the list the filter
 /// shows, up to [`CARD_TILES_MAX`]; then its filter's chips (All, Owned and Missing,
@@ -479,6 +481,12 @@ pub(crate) enum PanelAction {
     /// Fuse these duplicates (each shader once per copy) into a shader of the next tier (a
     /// hub that says `fuse`, 10/11/2026).
     Fuse(Vec<&'static str>),
+    /// Refine these copies (each source's id and how many, all in this finish) a finish
+    /// up: tags or cards (a hub that says `tag_refine` or `card_copies`, 09/12/2026).
+    Refine(crate::forge_refine::Kind, &'static str, Vec<(String, u32)>),
+    /// Break these duplicate card copies down (a hub that says `card_copies`,
+    /// 09/12/2026): each a copy and how many.
+    ShatterCards(Vec<(sjk_identity::CardCopy, u32)>),
     /// Add this shader to the wishlist (`true`) or take it off (10/11/2026).
     Wish(&'static str, bool),
     /// Ask the hub to sell the player this offer of the day.
@@ -798,6 +806,12 @@ pub(crate) struct Panel {
     /// The identity's last reveal when Reveal was pressed: the line under the button
     /// says what the next one brought.
     reveal_asked: Option<u64>,
+    /// The chosen card's spare copies and the shards they give, when the hub breaks cards
+    /// down (09/12/2026); Break down pressed once, waiting for its second press; the
+    /// identity's last copies outcome when it was sent.
+    card_breakdown: Option<(Vec<(sjk_identity::CardCopy, u32)>, u64)>,
+    card_break_armed: Option<(String, std::time::Instant)>,
+    card_break_asked: Option<u64>,
     /// The first of the Shaders tab's lines shown (its headings, lines of tiles or rows;
     /// it scrolls a line at a time), the lines as the last frame laid them out and how many
     /// of them it showed.
@@ -1012,6 +1026,9 @@ impl Panel {
             shader_focus: None,
             revealable: 0,
             reveal_asked: None,
+            card_breakdown: None,
+            card_break_armed: None,
+            card_break_asked: None,
             lab: LabStage::default(),
             lab_drag: None,
             lab_held: crate::player_menu::SaberStyle::Single,
@@ -2696,6 +2713,7 @@ impl Panel {
                 PanelAction::None
             }
             EXTRAS_BODY_TOKEN => PanelAction::None,
+            CARD_BREAK_TOKEN => self.break_card(),
             // A toy's row chooses it; its own switch runs it.
             TOY_TOKEN | RAGDOLL_TOKEN | DRONE_TOKEN | BOOMBOX_TOKEN | MONITOR_TOKEN
             | BOX_HUNT_TOKEN | QUESTS_TOKEN => {
@@ -2738,6 +2756,32 @@ impl Panel {
 
     /// Reveal the sealed cards, when the last frame offered it: the line under the button
     /// waits for the identity's answer.
+    /// The Cards tab's Break down: the first press arms it, a second within five seconds
+    /// sends the chosen card's spare copies (09/12/2026).
+    fn break_card(&mut self) -> PanelAction {
+        let Some((items, _)) = self.card_breakdown.clone() else {
+            return PanelAction::None;
+        };
+        let card = items[0].0.card.clone();
+        let now = std::time::Instant::now();
+        let armed = self.card_break_armed.as_ref().is_some_and(|(armed, at)| {
+            *armed == card && now.saturating_duration_since(*at) < forge::CONFIRM
+        });
+        crate::audio::ui_cues::post(crate::audio::ui_cues::Cue::Click);
+        if !armed {
+            self.card_break_armed = Some((card, now));
+            return PanelAction::None;
+        }
+        self.card_break_armed = None;
+        self.card_break_asked = Some(
+            crate::player_identity::with_snapshot(|snapshot| {
+                snapshot.tag_trade.as_ref().map_or(0, |outcome| outcome.serial)
+            })
+            .unwrap_or(0),
+        );
+        PanelAction::ShatterCards(items)
+    }
+
     fn reveal(&mut self) -> PanelAction {
         if self.revealable == 0 {
             return PanelAction::None;

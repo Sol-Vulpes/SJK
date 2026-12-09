@@ -182,7 +182,10 @@ fn answers(outcome: &sjk_identity::TagOutcome, tag: &crate::tags::Tag, finish: &
     match &outcome.trade {
         sjk_identity::TagTrade::Shatter(copy) => this(copy),
         sjk_identity::TagTrade::Craft(copies) => copies.iter().any(this),
-        sjk_identity::TagTrade::Gif(_) => false,
+        sjk_identity::TagTrade::Refine(copies) => copies.iter().any(this),
+        sjk_identity::TagTrade::Gif(_)
+        | sjk_identity::TagTrade::CardShatter(_)
+        | sjk_identity::TagTrade::CardRefine(_) => false,
     }
 }
 
@@ -1501,6 +1504,7 @@ mod tests {
             trade,
             shards: 0,
             crafted: None,
+            card: None,
             message: String::new(),
         };
         let gif = outcome(sjk_identity::TagTrade::Gif("abc".to_owned()));
