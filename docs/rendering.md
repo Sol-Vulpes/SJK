@@ -4747,7 +4747,10 @@ stretched over 56 units of wall.
   corona along the outline, inside the picture, and its glow outside fading within a few of
   its reaches and to nothing before the decal's edge. Normal is the picture alone.
 - **Drawn** in the effect layer right after the world's marks (`particle_draw.rs`), so
-  heat haze, weather and effects lie over them; depth-tested with the marks' polygon offset
+  heat haze, weather and effects lie over them; each fragment lifted half a unit off its
+  own face, toward the side the tag was sprayed from (hub report #362, Hormorn: tags
+  z-fought with their walls from afar, where the polygon offset alone is less than a
+  depth step); depth-tested with the marks' polygon offset
   (`qglPolygonOffset(-1, -2)`), never writing depth, alpha blended, fullbright as the marks
   are. The main view's effect rectangle takes them in (`effect_bounds.rs`); mirror and
   portal views draw them too.

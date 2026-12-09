@@ -80,6 +80,41 @@ impl CursorPolicy {
 /// Windows delivers the two together; the rest allows for a frame or a hitch between.
 const REFOCUS_CLICK: std::time::Duration = std::time::Duration::from_millis(250);
 
+/// A whole wheel notch in [`normalize_wheel`]'s units (one `LineDelta` line).
+const WHEEL_NOTCH: f32 = 40.0;
+
+/// The wheel's turn toward its next `MWHEELUP`/`MWHEELDOWN` press (hub report #360).
+///
+/// High-resolution and free-spinning wheels, and touchpads, report a notch as several
+/// small events (winit gives Windows' `WM_MOUSEWHEEL` delta over 120, so 0.25 or less
+/// each). Stock's SDL 2 adds them up and reports a whole step only (`SDL_SendMouseWheel`'s
+/// accumulated `y`), and EternalJK presses the wheel key once per such event
+/// (`IN_ProcessEvents`, `SDL_MOUSEWHEEL`). SJK pressed it on every small event, so one
+/// notch on such a mouse ran `forcenext` or `weapnext` several times and the selector
+/// raced. The turn is added up here and a press is due once it makes a whole notch; the
+/// rest carries over, and turning back takes it off first.
+#[derive(Default)]
+pub(crate) struct WheelNotches {
+    turned: f32,
+}
+
+impl WheelNotches {
+    /// Add a normalized vertical delta; `Some(true)` presses `MWHEELUP`, `Some(false)`
+    /// `MWHEELDOWN`, at most once per event as EternalJK, `None` while under a notch.
+    pub(crate) fn turn(&mut self, vertical: f32) -> Option<bool> {
+        if !vertical.is_finite() {
+            return None;
+        }
+        self.turned += vertical;
+        let notches = (self.turned / WHEEL_NOTCH).trunc();
+        if notches == 0.0 {
+            return None;
+        }
+        self.turned -= notches * WHEEL_NOTCH;
+        Some(notches > 0.0)
+    }
+}
+
 /// The mouse press that brings the window back into focus (hub report #281): the pointer
 /// is captured again by then, so without this it would reach the game as an attack.
 #[derive(Default)]
@@ -638,10 +673,10 @@ impl GpuState {
         if self.live_session.is_none() || self.chat.is_typing() || self.game_menu {
             return;
         }
-        if vertical == 0.0 {
+        let Some(up) = self.wheel_notches.turn(vertical) else {
             return;
-        }
-        let key = input::keys::name(input::keys::Source::Wheel(vertical > 0.0)).unwrap();
+        };
+        let key = input::keys::name(input::keys::Source::Wheel(up)).unwrap();
         if let Some(console) = &mut self.console {
             console.queue_bound_script(key, true);
             console.queue_bound_script(key, false);
@@ -719,6 +754,35 @@ mod tests {
         }
         let swipe = MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, 60.0));
         assert_eq!(wheel_binding_direction(vertical(swipe)), Some(true));
+    }
+
+    /// Hub report #360: a notch reported in quarters presses the wheel key once, a
+    /// classic notch each time, and a fast spin at most once per event.
+    #[test]
+    fn a_notch_presses_the_wheel_key_once_however_it_is_reported() {
+        let mut wheel = WheelNotches::default();
+        let quarters: Vec<_> = (0..8)
+            .map(|_| wheel.turn(normalize_wheel(MouseScrollDelta::LineDelta(0.0, -0.25)).y))
+            .collect();
+        assert_eq!(
+            quarters,
+            [None, None, None, Some(false), None, None, None, Some(false)]
+        );
+        for _ in 0..3 {
+            assert_eq!(wheel.turn(40.0), Some(true));
+        }
+        assert_eq!(
+            wheel.turn(3.0 * 40.0),
+            Some(true),
+            "one press for a spun event"
+        );
+        assert_eq!(wheel.turn(0.0), None);
+        // Half a notch one way, then back: nothing pressed.
+        assert_eq!(wheel.turn(20.0), None);
+        assert_eq!(wheel.turn(-20.0), None);
+        assert_eq!(wheel.turn(-30.0), None);
+        assert_eq!(wheel.turn(f32::NAN), None);
+        assert_eq!(wheel.turn(-10.0), Some(false));
     }
 
     #[test]

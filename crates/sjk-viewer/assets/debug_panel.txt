@@ -11321,3 +11321,20 @@ test: On JoF FFA1, walk into the academy with r_drawTimings 2: which row grows t
 test: Type /viewpos in the academy and note the position (for SJK_VIEWPOS).
 test: Same spot with r_logTimings 1: keep GameData\SJK\logs\timings.log and session.log.
 note: Compare with EJK at the same spot: if EJK slows too, it is the server (academy NPCs).
+
+[wheel-whole-notches]
+area: Input
+title: A wheel notch presses its bind once, on any mouse (hub #360, forcenext racing)
+change: Small wheel turns (hi-res, free-spin, touchpad) add up; one press per whole notch.
+change: Before, each small turn ran the bind: one notch on forcenext raced the Force selector.
+test: Bind MWHEELDOWN forcenext; in a match, turn one notch: the selector moves one power.
+test: Spin the wheel (free-spin if yours has it): steps, never a race; it stops when you stop.
+test: weapnext on the wheel: one weapon a notch. Menus and the console still scroll as before.
+
+[tag-lift]
+area: Rendering & effects
+title: Tags stand half a unit off the wall: no z-fighting from afar (hub #362)
+change: Each piece of a tag is lifted 0.5 units off its own face (walls, floors, corners).
+test: Stick a tag (toy_tag) on a wall, back off across a big map: no flicker through the wall.
+test: Up close and along the wall: the tag looks painted on, no visible gap or float.
+test: A tag over an outer corner: both pieces sit on their faces, no seam or overlap.

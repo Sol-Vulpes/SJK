@@ -24,7 +24,9 @@
 //! - **The outline:** a signed distance to the picture's edge ([`outline`]), in a second
 //!   texture, for Solar's corona.
 //! - **Drawn** in the effect layer right after the world's marks (`particle_draw.rs`),
-//!   depth-tested with the marks' polygon offset, never writing depth.
+//!   depth-tested with the marks' polygon offset, never writing depth, each fragment
+//!   lifted [`LIFT`] off its surface ([`lift`]) so it does not flicker against the wall
+//!   from afar (hub report #362).
 
 use glam::Vec3;
 use image::{GrayImage, RgbaImage};
@@ -55,6 +57,40 @@ const BIAS: wgpu::DepthBiasState = wgpu::DepthBiasState {
     slope_scale: -1.0,
     clamp: 0.0,
 };
+
+/// How far a tag's fragment stands off its surface, in world units (hub report #362,
+/// Hormorn: tags z-fought with their walls). The marks' polygon offset alone is a fixed
+/// share of the depth range: with the stock 4-unit near plane a 32-bit float depth step
+/// is about `d * d / 67e6` units at distance `d`, a fifth of a unit 3,500 units away,
+/// so a tag on the far wall of a big room flickered through it. Half a unit (half an
+/// inch on a player's scale) holds past 5,000 units and cannot be seen standing off the
+/// wall, even along it. Marks are small and fade, so they keep the offset alone.
+const LIFT: f32 = 0.5;
+
+/// The lift of a fragment off its own surface: [`LIFT`] along the fragment's plane
+/// normal, turned to the side the tag was sprayed from (`facing`, the tag's normal). A
+/// tag over a corner lifts each face's piece off that face; a fragment too thin to give
+/// a plane lifts along `facing`.
+fn lift(fragment: &[crate::decal_marks::DecalVertex], facing: Vec3) -> Vec3 {
+    let point = |index: usize| Vec3::from_array(fragment[index].position);
+    let mut normal = Vec3::ZERO;
+    // Newell's normal: the whole polygon's, whatever its first corners are.
+    for index in 0..fragment.len() {
+        let (a, b) = (point(index), point((index + 1) % fragment.len()));
+        normal += Vec3::new(
+            (a.y - b.y) * (a.z + b.z),
+            (a.z - b.z) * (a.x + b.x),
+            (a.x - b.x) * (a.y + b.y),
+        );
+    }
+    let normal = normal.try_normalize().unwrap_or(facing);
+    let normal = if normal.dot(facing) < 0.0 {
+        -normal
+    } else {
+        normal
+    };
+    normal * LIFT
+}
 
 /// One corner of a tag's fragment.
 #[repr(C)]
@@ -509,8 +545,9 @@ impl TagRender {
             let seed = (at.x * 0.013 + at.y * 0.029 + at.z * 0.071).rem_euclid(1.0);
             let start = self.vertices.len() as u32;
             for fragment in fragments {
+                let lifted = lift(fragment, normal);
                 let corner = |point: &crate::decal_marks::DecalVertex| Vertex {
-                    position: point.position,
+                    position: (Vec3::from_array(point.position) + lifted).to_array(),
                     uv: point.st,
                     right: axes[1].to_array(),
                     down: axes[2].to_array(),
@@ -1044,6 +1081,44 @@ fn transform_1d(f: &[f64], d: &mut [f64], v: &mut [usize], z: &mut [f64]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Hub report #362: each fragment stands [`LIFT`] off its own face, toward where the
+    /// tag was sprayed from, whichever way its corners turn; a sliver lifts along the tag.
+    #[test]
+    fn a_fragment_stands_off_its_own_face_toward_the_sprayer() {
+        let corner = |x: f32, y: f32, z: f32| crate::decal_marks::DecalVertex {
+            position: [x, y, z],
+            st: [0.0; 2],
+        };
+        // A wall facing +x, its corners either way round: lifted along +x.
+        let wall = [
+            corner(0.0, 0.0, 0.0),
+            corner(0.0, 10.0, 0.0),
+            corner(0.0, 10.0, 10.0),
+            corner(0.0, 0.0, 10.0),
+        ];
+        let facing = Vec3::X;
+        assert!(lift(&wall, facing).abs_diff_eq(Vec3::X * LIFT, 1e-6));
+        let mut reversed = wall;
+        reversed.reverse();
+        assert!(lift(&reversed, facing).abs_diff_eq(Vec3::X * LIFT, 1e-6));
+        // The same tag's piece over the corner on the floor lifts up, not along +x.
+        let floor = [
+            corner(0.0, 0.0, 0.0),
+            corner(5.0, 0.0, 0.0),
+            corner(5.0, 10.0, 0.0),
+            corner(0.0, 10.0, 0.0),
+        ];
+        let tilted = Vec3::new(1.0, 0.0, 0.3).normalize();
+        assert!(lift(&floor, tilted).abs_diff_eq(Vec3::Z * LIFT, 1e-6));
+        // Corners in a line give no plane: the tag's own normal.
+        let sliver = [
+            corner(0.0, 0.0, 0.0),
+            corner(0.0, 5.0, 0.0),
+            corner(0.0, 10.0, 0.0),
+        ];
+        assert!(lift(&sliver, facing).abs_diff_eq(Vec3::X * LIFT, 1e-6));
+    }
 
     /// A disc of `radius` texels in the middle of an `edge` square, opaque white.
     fn disc(edge: u32, radius: f32) -> RgbaImage {
