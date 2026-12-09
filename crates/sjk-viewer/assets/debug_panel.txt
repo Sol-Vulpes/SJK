@@ -24,6 +24,15 @@
 
 # ---- Console & chat ----
 
+[spatial-walls-once]
+area: Audio
+title: 3D sound builds the level's walls once per map (09/12/2026)
+change: With s_spatial on, the walls were built again every 0.75 s on big maps, never kept.
+test: s_spatial 1, join JoF Temple Night: session.log has ONE "the level's walls" line.
+test: Walls and rooms are heard (muffled behind a door, echo in a hall).
+test: Change map: one new walls line for the new map, none repeating.
+note: Whispers on JoF public (hub #363, #361): cause not found; whisper there and report.
+
 [sjk-chat-not-in-all]
 area: Console & chat
 title: SJK chat stays in SJK chat: never said in All chat, JoF servers included (04/12/2026)

@@ -56,6 +56,32 @@ Verified: unit tests (`a_notch_presses_the_wheel_key_once_however_it_is_reported
 `a_fragment_stands_off_its_own_face_toward_the_sprayer`), the workspace's tests. Not run in
 the client: no game started, no hi-res wheel tried, no tag looked at from afar.
 
+## Whisper crash and freeze on JoF public: not found; 3D sound wall loop fixed (09/12/2026)
+
+Branch `personal/whisper-freeze`, based on `main` `872713b9d`. Hub #363 (cyberZzz,
+2026.1206.1, "instant crash" whispering on JoF public) and #361 (Jaykmeit, 2026.1204.1,
+private messages freeze the game a few seconds). cyberZzz's three reports (#978, #980,
+#981) are unclean with no panic: the game stopped (killed, an abort, a stack overflow or
+the driver), #981 nine seconds after joining, the trail running normally to its last line
+with no hitch and no whisper echoed, so it died opening, typing or sending one. Jaykmeit
+has no report. Not reproduced: on JoF only plain `tell` runs (encrypted whispers are off
+there and need a verified sender), and the whisper path read end to end (composer, name
+completion, reply and PM tabs, split and send, the echo, chat sound, taskbar flash, crash
+trail) holds no blocking work, unbounded loop or panic found. A new test
+(`chat::reply::tests::whispers_to_odd_names_neither_panic_nor_hang`) drives that path in
+both chat styles over JoF's names and odd ones (colour codes, brackets, backslashes,
+quotes, empty, duplicates): no panic, no hang. The cause stays open.
+
+Found on the way, in Foshin's unclean report #982 (JoF Temple Night, during whispers):
+`3D sound: the level's walls are 342668 triangles ... ready in 730 ms` every 0.75 s.
+With `s_spatial` on, the frame asked for the level every frame; while the direct thread
+built it, nothing said so, so each frame queued the same level again and the finished
+build was dropped for the queued one: the walls were built forever, a core busy and the
+level never kept. The thread now marks the level it builds and keeps it unless another
+was asked for meanwhile (`sjk-acoustics` worker tests). Not shown to cause the whisper
+crash. Verified: fmt, clippy, sjk-acoustics and sjk-viewer tests, the workspace tests.
+Not run in the client.
+
 ## Memory lines say whether the machine or the card ran out (07/12/2026)
 
 Branch `personal/memory-line`, based on `main` `d297a471d`. Emi's two crashes with no

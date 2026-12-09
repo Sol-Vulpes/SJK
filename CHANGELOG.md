@@ -35,6 +35,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
 - Mouse wheel: a notch presses its bind once, however the mouse reports it; on high-resolution or free-spinning wheels and touchpads one notch bound to `forcenext` or `weapnext` raced through several powers or weapons (hub #360) _(Sol; reported by headshots and another player; after EternalJK)_
 - Tags stand half a unit off their wall or floor, so they no longer flicker through it from afar (hub #362) _(Sol; reported by Hormorn)_
+- 3D sound (`s_spatial`): the level's walls are built once per map; they could be built again and again (most of a second each on big maps such as JoF Temple Night), keeping a processor core busy and the 3D sound without walls _(Sol; found in Foshin's crash report)_
 
 ## 2026.1206.1 (Beta) | 06/12/2026
 
