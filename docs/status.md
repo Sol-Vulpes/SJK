@@ -1,4 +1,4 @@
-## Menu ideas: Collection on Kybers, second blade in Profile (09/12/2026)
+## Menu ideas: Collection on Kybers, second blade in Profile, New kybers (09/12/2026)
 
 Branch `personal/menu-ideas-1209`, based on `main` `0f3f247b9`, Sol's pick of players' menu
 ideas.
@@ -15,6 +15,11 @@ ideas.
   target switch writes. Verified: `blade_skins` unit tests and the `duel6_sjk_saber_blade_2`
   world shot (before: no switch; after: on "1" and on "2"). Not tried in a game: the stage
   model taking the second skin live.
+- **A New chip on Kybers** (Blep): the toolbar's New chip, or Shift+N, lists the New kybers
+  alone (the local seen-list's, `collection_seen`); those New when it was switched on stay
+  listed once seen. Verified: the collection panel unit test and the
+  `duel6_sjk_kybers_new_filter` world shot (before: no chip; after: off and on). Not tried in
+  a game.
 
 ## Blade warm-up removed: games stopping with no error since 2026.1206.1 (09/12/2026)
 

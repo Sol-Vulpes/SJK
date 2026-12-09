@@ -106,6 +106,7 @@ impl Panel {
                 FAVOURITE_TOKEN => Some(MarkToken::Favourite),
                 LOCK_TOKEN => Some(MarkToken::Lock),
                 FILTER_FAVOURITE_TOKEN => Some(MarkToken::Favourites),
+                FILTER_NEW_TOKEN => Some(MarkToken::NewOnly),
                 SEEN_ALL_TOKEN => Some(MarkToken::SeenAll),
                 _ => None,
             };
@@ -439,6 +440,8 @@ pub(super) enum MarkToken {
     Favourites,
     /// Mark all seen.
     SeenAll,
+    /// The New-only chip.
+    NewOnly,
 }
 
 /// The hover card of a marks' control: what the star, the padlock, the chip or Mark all
@@ -449,7 +452,7 @@ pub(super) fn mark_card(
     marks: &crate::shader_marks::Marks,
     chosen: Option<(&str, bool)>,
 ) -> Option<Card> {
-    if !marks.kept && which != MarkToken::SeenAll {
+    if !marks.kept && !matches!(which, MarkToken::SeenAll | MarkToken::NewOnly) {
         return None;
     }
     let card = match which {
@@ -511,6 +514,21 @@ pub(super) fn mark_card(
                      crafts) carry a New sticker until you choose one, here or in the Forge.",
                 ),
                 Line::status("Kept on this PC only. Mark all seen (N) clears them all."),
+            ],
+        },
+        MarkToken::NewOnly => Card {
+            title: "New".to_owned(),
+            colour: color::gold_bright(),
+            lines: vec![
+                Line::how(
+                    "Shows only the kybers you got since you last looked (Shift+N); again \
+                     shows them all. One you look at stays listed until you switch it off.",
+                ),
+                Line::status(match marks.new_count() {
+                    0 => "No new kybers right now.".to_owned(),
+                    1 => "1 new kyber.".to_owned(),
+                    count => format!("{count} new kybers."),
+                }),
             ],
         },
     };

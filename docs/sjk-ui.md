@@ -2295,7 +2295,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   own on the wall and in the list by tier (simply first in the list's other orders), a
   Favourites chip (Shift+F, after Chroma, only on a hub that keeps marks) shows them alone,
   and the headline is followed by the New count ("2 new" after a New sticker) and Mark all
-  seen (N) while a kyber is New ([Marks](#marks)). Two views, V or the switches, kept
+  seen (N) while a kyber is New, and a New chip (Shift+N, after Chroma, since 09/12/2026)
+  lists the New ones alone ([Marks](#marks)). Two views, V or the switches, kept
   in `ui_shaderList` (0 the wall, everyone's start; 1 the list; it replaced
   `ui_shaderView`, whose 0 was the old rack, dropped from saved profiles):
   - **The wall** (from y 400): a heading to each tier ("Mythical" in its colour, "2 of
@@ -2733,7 +2734,13 @@ kyber the Kybers tab, the Forge and the trade window list carries its marks:
   seen" when the full label would reach the view switches). A click on "?" opens the New
   note over the page, on a darker fill than a hover card: how many kybers are New and
   what New means; another click anywhere, Escape or another tab closes it. Nothing is New
-  while the debug collectibles show.
+  while the debug collectibles show. The toolbar's New chip (09/12/2026, Blep: "when you
+  press New the list only shows the new shaders you got"), after Chroma, or Shift+N, lists
+  the New kybers alone (`ShaderFilter::new`), under the stock blade as every filter does;
+  the ones New when it was switched on stay listed once seen (`was_new`), so looking at
+  them does not empty the list, until the chip goes off. With none New it lists none.
+  Its hover card says what it does and how many are New. World shot:
+  `world_shot_collection::new_shots::duel6_sjk_kybers_new_filter` (off, then on).
 
 #### New on every kind
 

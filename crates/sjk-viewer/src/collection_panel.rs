@@ -274,6 +274,9 @@ const _: () = assert!(FILTER_FAVOURITE_TOKEN < CARD_BASE);
 const FILTER_EDITION_TOKEN: u16 = 7_321;
 const _: () = assert!(FILTER_FAVOURITE_TOKEN < FILTER_EDITION_TOKEN);
 const _: () = assert!(FILTER_EDITION_TOKEN < CARD_BASE);
+/// The New-only chip (09/12/2026, Blep's idea).
+const FILTER_NEW_TOKEN: u16 = 7_322;
+const _: () = assert!(FILTER_NEW_TOKEN < CARD_BASE);
 /// The most characters a search holds.
 const SEARCH_MAX: usize = 24;
 /// The tiers the Forge's chips filter by, after All, the commonest first, as its Craft
@@ -317,6 +320,11 @@ pub(super) struct ShaderFilter {
     /// One edition's id (`crate::editions::ALL`), `None` for every edition.
     pub(super) edition: Option<&'static str>,
     pub(super) query: String,
+    /// The New ones alone (09/12/2026, Blep: "when you press New the list only shows the
+    /// new shaders you got"), and the kybers New when the chip was switched on: they stay
+    /// listed once looked at, so the list does not empty under the player.
+    pub(super) new: bool,
+    pub(super) was_new: Vec<&'static str>,
 }
 
 impl ShaderFilter {
@@ -327,7 +335,13 @@ impl ShaderFilter {
             || self.chroma
             || self.favourite
             || self.edition.is_some()
+            || self.new
             || !self.query.trim().is_empty()
+    }
+
+    /// Whether shader `id`, New now or not (`new`), stays in the list under the New chip.
+    pub(super) fn keeps_new(&self, id: &str, new: bool) -> bool {
+        !self.new || new || self.was_new.contains(&id)
     }
 
     /// Whether `skin` (held or not, a favourite or not) stays in the list.
@@ -1596,6 +1610,7 @@ impl Panel {
                 KeyCode::KeyL if !control => {
                     return self.toggle_mark(sjk_identity::Mark::Locked);
                 }
+                KeyCode::KeyN if shift && !control => return self.toggle_new_only(),
                 KeyCode::KeyN if !control => return self.see_all(),
                 KeyCode::KeyT => return self.cycle_tier(shift),
                 KeyCode::KeyO => return self.toggle_owned(),
@@ -1790,6 +1805,18 @@ impl Panel {
     /// Show only the shaders held, or all again.
     fn toggle_owned(&mut self) -> PanelAction {
         self.shader_filter.owned = !self.shader_filter.owned;
+        self.filter_changed()
+    }
+
+    /// Show only the New shaders, or all again (Shift+N): the ones New now are kept
+    /// listed until the chip goes off, even once seen.
+    fn toggle_new_only(&mut self) -> PanelAction {
+        self.shader_filter.new = !self.shader_filter.new;
+        self.shader_filter.was_new = if self.shader_filter.new {
+            self.marks.new_ids().collect()
+        } else {
+            Vec::new()
+        };
         self.filter_changed()
     }
 
@@ -2519,6 +2546,9 @@ impl Panel {
             if token == FILTER_FAVOURITE_TOKEN {
                 return self.toggle_favourites_only();
             }
+            if token == FILTER_NEW_TOKEN {
+                return self.toggle_new_only();
+            }
             if token == FILTER_EDITION_TOKEN {
                 return self.cycle_edition(false);
             }
@@ -2863,6 +2893,12 @@ impl Panel {
         self.shader = row.min(SHADER_ROWS - 1);
     }
 
+    /// Switch the Kybers page's New chip, for a world shot.
+    #[cfg(test)]
+    pub(crate) fn new_only_for_shot(&mut self) {
+        let _ = self.toggle_new_only();
+    }
+
     /// Choose kyber `id` on the Kybers page (its view scrolls to it), for a world shot.
     #[cfg(test)]
     pub(crate) fn focus_shader_for_shot(&mut self, id: &'static str) {
@@ -3000,6 +3036,50 @@ mod tests {
             .map(|skin| skin.number)
             .collect();
         assert_eq!(found, [2]);
+    }
+
+    /// The New chip (Shift+N, 09/12/2026, Blep's idea) lists the New kybers alone, and
+    /// keeps one listed once it is seen, until the chip goes off.
+    #[test]
+    fn the_new_chip_lists_the_new_kybers_alone() {
+        let held = [
+            sun(),
+            sjk_identity::Unlock {
+                id: "saber_void".to_owned(),
+                ..sun()
+            },
+        ];
+        let inputs = inputs(Holdings::Known(&held), "");
+        let mut panel = drawn(Tab::Shaders, &inputs);
+        let all = ids(&panel);
+        assert!(panel.ui.rect_for(FILTER_NEW_TOKEN).is_some(), "the chip");
+        panel.marks_for_shot(Some(crate::shader_marks::Marks::shown(
+            &[],
+            &[],
+            &["saber_void"],
+            Some("saber_sun"),
+        )));
+        redraw(&mut panel, &inputs);
+        let _ = panel.toggle_new_only();
+        redraw(&mut panel, &inputs);
+        assert!(panel.shader_filter.active());
+        assert_eq!(ids(&panel), ["saber_void"]);
+        // Seen now: still listed while the chip stays on.
+        panel.marks_for_shot(Some(crate::shader_marks::Marks::shown(
+            &[],
+            &[],
+            &[],
+            Some("saber_sun"),
+        )));
+        redraw(&mut panel, &inputs);
+        assert_eq!(ids(&panel), ["saber_void"]);
+        let _ = panel.toggle_new_only();
+        redraw(&mut panel, &inputs);
+        assert_eq!(ids(&panel), all);
+        // Switched on with nothing New: only the stock blade.
+        let _ = panel.toggle_new_only();
+        redraw(&mut panel, &inputs);
+        assert!(ids(&panel).is_empty());
     }
 
     /// The Edition chip (E, 06/11/2026) lists one edition alone: Alpha, then Beta

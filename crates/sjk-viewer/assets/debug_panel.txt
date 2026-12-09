@@ -3390,6 +3390,15 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[kybers-new-filter]
+area: Menus & settings
+title: Collection > Kybers: a New chip lists the new kybers alone (Blep, 09/12/2026)
+change: Toolbar chip New after Chroma, or Shift+N; N alone still marks all seen.
+change: Kybers New when switched on stay listed once looked at, until the chip goes off.
+test: Get a kyber (or a fresh seen-list), Kybers: New chip lists it alone, under Stock.
+test: Choose it a second (sticker goes): still listed. Chip off: every kyber again.
+test: Hover the chip: card with the count. With nothing new: only the stock blade.
+
 [saber-page-blade-2]
 area: Menus & settings
 title: Profile > Saber: the second blade's shader too (headshots, 09/12/2026)
