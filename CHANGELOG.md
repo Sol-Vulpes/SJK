@@ -30,7 +30,16 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1209.1 (Beta) | 09/12/2026
+
+A fix for games closing in the menus since 2026.1206.1, then a batch of your ideas.
+
+> Stability: The game no longer closes without an error in the menus, the Collection or the lightsaber page.
+> Chat: Mention someone with @name; they see it in gold, hear a ping and get a notice.
+> Forge: Refine spare tags and cards into Holo and Solar ones, and break down duplicate cards into shards.
+> Achievements: Style grandmasters at 100 duel wins and a new Grapple band on the Fun page.
+> Movement: The mouse wheel steps one power per notch, and strafetrail draws your path in the air.
+> Menus: A New filter for kybers, the second blade's kyber in Profile, and quieter cfg loading.
 
 = cl_sjkChatMentions: Mentions: a chat line with @ and your name is highlighted in gold, pings, flashes the taskbar and says who mentioned you. Typing @ lists people.
 
