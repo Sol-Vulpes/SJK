@@ -66,6 +66,7 @@ pub(super) fn preview() -> crate::console::profile_panel::Preview {
             name: None,
             description: None,
             group: None,
+            retired: false,
         })
         .collect();
     preview.standings = crate::achievements::standings(&held);
@@ -844,6 +845,7 @@ fn duel6_sjk_more_achievements() {
                     name: None,
                     description: None,
                     group: None,
+                    retired: false,
                 })
                 .collect();
             for achievement in &mut held {
@@ -1423,6 +1425,7 @@ fn duel6_sjk_toy_master() {
             name: Some("Found in a shot".to_owned()),
             description: Some("You found the Toy Master's toy of the shots.".to_owned()),
             group: Some(sjk_identity::wire::TOY_MASTER.to_owned()),
+            retired: false,
         };
         let mut all: Vec<sjk_identity::Achievement> = found
             .standings
@@ -1436,6 +1439,7 @@ fn duel6_sjk_toy_master() {
                 name: None,
                 description: None,
                 group: None,
+                retired: false,
             })
             .collect();
         all.push(held);

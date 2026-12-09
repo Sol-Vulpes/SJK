@@ -40,6 +40,9 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Idle animations (`cg_idleAnimations`, Settings > Game options, on by default as in the stock game): off, a player left still no longer looks around after five seconds and keeps their stance, as in JK2; it is how you see every player, yourself included _(Sol; MicroPCS's idea)_
 - Strafe trail (`strafetrail`, after jaPRO and JoF EJK): your path stays in the air as a thin line for 5 seconds, so you can run, swing and look back at it (Settings > HUD > Movement > Strafe trail, `cg_strafeTrail`); `strafetrail <slot>` trails another player, `strafetrail -1` everyone, `strafetrail list` shows who; `cg_strafeTrailLife` and `cg_strafeTrailRadius` set its length and width _(Sol; Creo's idea)_
 - Tactical mode, and Do not disturb in a duel, hide the season's map decorations (the Christmas props staff placed), which stood in duel areas and in the camera's way _(Sol; Creo's idea)_
+- Achievements: a Toy Master achievement whose toy was taken away (the cat) reads "No longer obtainable" once the hub marks it retired, as the removed toys' achievements do; those are shown only to players who hold them (hub #358) _(Sol; reported by Rollembones)_
+- Collection > Medals: the Videographer medal no longer hangs on the rail for players who were not given it, as Supporter, while video bounties are not open _(Sol; reported by Blep)_
+- Console: `exec` says one line, how many lines the file ran, instead of a line for every setting and bind it makes, so loading a cfg no longer pushes chat out of the console; `developer 1` shows them again _(Sol; idea by headshots)_
 
 ## 2026.1206.1 (Beta) | 06/12/2026
 

@@ -1160,7 +1160,10 @@ The Toy Master's achievements (since 30/10/2026, [toy-master.md](toy-master.md))
 in the client's catalogue: the hub sends one only once it is unlocked, with its `name`,
 `description` and `group` (`toy_master`), fields no other achievement carries. The board
 shows them in a "Toy Master" category, and totals count them like retired ones held:
-in both numbers, only for whoever holds them.
+in both numbers, only for whoever holds them. A toy taken away (the cat, 24/11/2026)
+leaves its achievement to those who found it: the hub sends it with `retired`, as it does
+Surveyor, and the board marks it "No longer obtainable" like the catalogue's retired ones
+(09/12/2026, hub report #358).
 
 What the client counts comes from its live matches on servers, never a demo, a game
 it hosts or a server on the player's own machine (a loopback address: Create game and

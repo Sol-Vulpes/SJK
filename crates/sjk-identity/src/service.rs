@@ -6493,6 +6493,7 @@ mod tests {
                     name: None,
                     description: None,
                     group: None,
+                    retired: false,
                 })
                 .collect();
             *self.held.lock().unwrap() = held.clone();

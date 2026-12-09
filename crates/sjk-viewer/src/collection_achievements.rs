@@ -730,6 +730,7 @@ mod tests {
                 name: None,
                 description: None,
                 group: None,
+                retired: false,
             })
             .collect();
         crate::achievements::Record::default().standings(&held)
@@ -783,6 +784,7 @@ mod tests {
             name: Some(id.to_owned()),
             description: Some("Found.".to_owned()),
             group: Some(sjk_identity::wire::TOY_MASTER.to_owned()),
+            retired: false,
         };
         let mut held = vec![found("secret_wall_a"), found("secret_wall_b")];
         held.extend(
@@ -978,6 +980,7 @@ mod tests {
             name: None,
             description: None,
             group: None,
+            retired: false,
         }];
         let standings = crate::achievements::standings(&held);
         let chosen = first_choice(&standings, Page::General);

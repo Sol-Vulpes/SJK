@@ -1226,10 +1226,12 @@ pub(crate) fn secret_kind(held: &sjk_identity::Achievement) -> Option<&'static K
     let mut kinds = SECRET_KINDS
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(kind) = kinds
-        .iter()
-        .find(|kind| kind.id == held.id && kind.name == name && kind.description == description)
-    {
+    if let Some(kind) = kinds.iter().find(|kind| {
+        kind.id == held.id
+            && kind.name == name
+            && kind.description == description
+            && kind.retired == held.retired
+    }) {
         return Some(kind);
     }
     if kinds.len() >= SECRET_KINDS_MAX {
@@ -1238,6 +1240,9 @@ pub(crate) fn secret_kind(held: &sjk_identity::Achievement) -> Option<&'static K
     let text = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
     let kind: &'static Kind = Box::leak(Box::new(Kind {
         hidden: true,
+        // A toy the Toy Master took away (the cat, 24/11/2026): the hub marks its
+        // achievement retired, and its holders read "No longer obtainable".
+        retired: held.retired,
         category: Category::ToyMaster,
         ..kind(
             text(&held.id),
@@ -2002,6 +2007,7 @@ mod tests {
             name: None,
             description: None,
             group: None,
+            retired: false,
         }
     }
 
@@ -2042,6 +2048,7 @@ mod tests {
                 name: name.map(str::to_owned),
                 description: Some("Found it.".to_owned()),
                 group: Some(group.to_owned()),
+                retired: false,
             };
         let found = secret("secret_test", Some("Test toy"), "toy_master", 1_000);
         let kind = secret_kind(&found).expect("named");
@@ -2049,6 +2056,20 @@ mod tests {
         assert_eq!(kind.category, Category::ToyMaster);
         assert!(std::ptr::eq(kind, secret_kind(&found).unwrap()));
         assert!(std::ptr::eq(kind, held_kind(&found).unwrap()));
+        assert!(!kind.retired);
+        // A toy taken away: the hub marks its achievement retired, kept by its holders.
+        let gone = sjk_identity::Achievement {
+            retired: true,
+            ..secret("secret_gone", Some("Gone toy"), "toy_master", 1_000)
+        };
+        let gone_kind = secret_kind(&gone).expect("named");
+        assert!(gone_kind.retired && gone_kind.hidden);
+        let standing = Record::default()
+            .standings(std::slice::from_ref(&gone))
+            .into_iter()
+            .find(|standing| standing.kind.id == "secret_gone")
+            .expect("listed");
+        assert!(standing.listed() && !standing.secret());
         assert_eq!(
             secret_kind(&secret("secret_x", None, "toy_master", 1)),
             None

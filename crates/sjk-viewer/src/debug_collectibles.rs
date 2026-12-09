@@ -98,6 +98,7 @@ fn dress(me: &mut sjk_identity::Profile, faces: &[crate::cards::faces::Face], no
                 name: None,
                 description: None,
                 group: None,
+                retired: false,
             }),
         }
     }

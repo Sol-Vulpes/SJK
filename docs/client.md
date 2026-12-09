@@ -7697,6 +7697,15 @@ no name for are dropped. Any other line still stops the load (and saving, so the
 file is not overwritten). The [Import page](#importing-from-another-client) is the
 way that takes only the name, model, field of view and bindings.
 
+`exec` says one line, `execing <file>: <n> lines`, and the file's `set`, `seta`,
+`setu`, `sets`, `reset`, `bind`, `unbind`, `unbindall`, `alias`, `unalias` and
+`unaliasall` lines (and those of an alias or `vstr` it runs) make their change without
+the line each says when typed, so a cfg of hundreds of binds no longer pushes chat out
+of the console (09/12/2026; retail Jedi Academy's `set` and `bind` say nothing,
+typed or not). Errors and `echo` still show; with `developer 1` every line says what
+it set (`QUIET_IN_CFG`, [shell.rs](../crates/sjk-shell/src/shell.rs)). `execq` leaves
+out the `execing` line too.
+
 If `GameData/SJK/` cannot be written, the client uses its per-user folder:
 `%APPDATA%\SJK\` on Windows, `~/Library/Application Support/SJK/` on macOS, or
 `$XDG_CONFIG_HOME/SJK/` (otherwise `~/.config/SJK/`) elsewhere. The chosen folder

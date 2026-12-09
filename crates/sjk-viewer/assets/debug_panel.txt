@@ -43,6 +43,15 @@ test: Send or close the chat: no more gestures; a second client saw them too.
 test: Dead, spectating, in a duel, on a vehicle, or sitting (amsit): nothing is sent.
 test: japlus.typingEmoteList "amhello amsit": only amhello plays. Off JA+: nothing sent.
 
+[quiet-exec]
+area: Console & chat
+title: exec says one line, not one per setting and bind (headshots, 09/12/2026)
+change: A cfg's set/seta/bind/alias lines set quietly; exec prints "execing x.cfg: N lines".
+change: echo and errors still show; developer 1 brings the per-line output back.
+test: Say something in chat, then exec a big cfg: one execing line, chat still in view.
+test: Typed "bind f5 kill" and "set cg_fov 90" still answer with the value.
+test: developer 1, exec the cfg again: every setting and bind line shows.
+
 [sjk-chat-not-in-all]
 area: Console & chat
 title: SJK chat stays in SJK chat: never said in All chat, JoF servers included (04/12/2026)
@@ -3408,6 +3417,22 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 
 # ---- Menus & settings ----
+
+[videographer-medal-shelved]
+area: Menus & settings
+title: Videographer medal hidden until given, as Supporter (Blep, 09/12/2026)
+change: Collection > Medals lists Videographer only for a key that was given it.
+test: Key without it: the headline reads "N of 3 medals", no Videographer on the rail.
+test: debug_collectibles 1 (or a key given it): Videographer hangs first, lit.
+
+[retired-toy-master-achievement]
+area: Menus & settings
+title: A taken-away Toy Master toy's achievement reads No longer obtainable (hub #358)
+change: The hub's `retired` flag on a Toy Master achievement now reaches the board.
+change: Hax, cardboard box and Order 66 ones already show only to their holders.
+test: Key without the removed toys' achievements: Collection > Achievements > Fun lacks them.
+test: Key holding the cat's (once the hub retires secret_cat): Toy Master, No longer obtainable.
+note: Needs the hub to mark secret_cat retired; until then nothing changes in game.
 
 [force-throw-names]
 area: Menus & settings
