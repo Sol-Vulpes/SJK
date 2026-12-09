@@ -1372,6 +1372,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Idle animations",
+        cvar: sjk_client::idle_animations::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Tactical mode",
         cvar: crate::tactical::CVAR,
         kind: ValueKind::Choice(&["0", "1", "2", "3"]),

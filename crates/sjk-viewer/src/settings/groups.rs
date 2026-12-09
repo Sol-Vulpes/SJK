@@ -428,6 +428,7 @@ impl Group {
             Self::GameOptions => &[
                 "assetbrowser",
                 "cg_simpleItems",
+                sjk_client::idle_animations::CVAR,
                 crate::tactical::CVAR,
                 crate::tactical::DUEL_CVAR,
                 crate::tactical::MODEL_CVAR,

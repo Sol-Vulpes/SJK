@@ -11312,3 +11312,13 @@ test: On JoF FFA1, walk into the academy with r_drawTimings 2: which row grows t
 test: Type /viewpos in the academy and note the position (for SJK_VIEWPOS).
 test: Same spot with r_logTimings 1: keep GameData\SJK\logs\timings.log and session.log.
 note: Compare with EJK at the same spot: if EJK slows too, it is the server (academy NPCs).
+
+[idle-animations]
+area: Gameplay
+title: Idle animations off: a still player keeps their stance, as JK2 (MicroPCS's idea)
+change: cg_idleAnimations (Settings > Game options, on by default): off draws the idles as stances.
+change: For every player you see, you too; others still see your idle on their own screens.
+test: Stand still 5 s, third person (cg_thirdPerson 1): you look around, as before.
+test: Game options > Idle animations off, stand still 5 s: you stay in your stance.
+test: Another player idling in front of you stays in their stance too.
+test: Desann style idle, setting off: still Desann's pose (BOTH_STAND9), no look-around.

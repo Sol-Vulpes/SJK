@@ -387,6 +387,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Hide pickups only while you are in a private duel",
         ),
         CvarDefinition::new(
+            sjk_client::idle_animations::CVAR,
+            true,
+            archive,
+            "Play the stock idle animations (a still player looks around); off keeps everyone in their stance",
+        ),
+        CvarDefinition::new(
             "cg_wallGrabLock",
             false,
             archive,

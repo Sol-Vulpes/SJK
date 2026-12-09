@@ -18,6 +18,7 @@ pub mod body_fade_assets {
         EV_BODYFADE, HUM_PERIOD_MILLIS, HUM_SOUND, LIGHT_SHADER, LIGHT_START_SOUND,
     };
 }
+pub mod idle_animations;
 mod idle_stances;
 mod shader_remaps;
 mod siege_result;

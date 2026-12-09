@@ -1,3 +1,12 @@
+## Player ideas: idle animations, strafe trail, decorations in duels (09/12/2026)
+
+Branch `personal/ideas-1209`, based on `main` `872713b9d`, one commit per idea.
+
+- **Idle animations** (MicroPCS; [client.md](client.md#idle-animations)): `cg_idleAnimations`
+  off draws the stock server idles (`BOTH_STAND1IDLE1` and the rest) as their stances, for
+  every player shown. Verified: sjk-client's unit tests (the clip table against the
+  animation names). Not run in the client.
+
 ## Memory lines say whether the machine or the card ran out (07/12/2026)
 
 Branch `personal/memory-line`, based on `main` `d297a471d`. Emi's two crashes with no

@@ -11,8 +11,9 @@
 //! (`away_emote.rs`), shows the pings
 //! relayed for this server (`world_ping_frame.rs`), keeps the
 //! players' looks (`looks_frame.rs`), follows the players muted on this PC
-//! (`muted_players_frame.rs`) and what SJK knows of each slot's player for the game
-//! chat (`chat/marks.rs`), notes the Profile screen's tab on show
+//! (`muted_players_frame.rs`), whether idle animations play (`cg_idleAnimations`)
+//! and what SJK knows of each slot's player for the game chat (`chat/marks.rs`), notes
+//! the Profile screen's tab on show
 //! (`profile_hub.rs`), hands the hub the player models the game has
 //! (`installed_models.rs`), tells the hub's service when the game menu opens, so its
 //! pages read the hub again, puts the pictures that finished loading into the UI's atlas and
@@ -47,6 +48,9 @@ impl GpuState {
             crate::collection_seen::load(console.config_directory());
             chat_gifs::sources::load(console.config_directory());
             crate::jof_tag::set_shown(console.bool_cvar(crate::jof_tag::CVAR) != Some(false));
+            sjk_client::idle_animations::set_shown(
+                console.bool_cvar(sjk_client::idle_animations::CVAR) != Some(false),
+            );
             crate::chat::client_icons::set_shown(
                 console.bool_cvar(crate::chat::client_icons::CVAR) != Some(false),
             );

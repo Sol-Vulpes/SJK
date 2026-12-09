@@ -125,6 +125,7 @@ const GAMEPLAY: &[Section] = &[
             "cg_defaultModelRandom",
             "cg_modelBlacklist",
             "cg_simpleItems",
+            "cg_idleAnimations",
             // What a saber kill does to the body; Sabers is full.
             "cg_finishers",
             "cg_tactical",

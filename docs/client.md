@@ -1444,6 +1444,22 @@ The change is visual: simulation, prediction inputs, attack timers and protocol
 Live appearance with installed animations remains unverified; see
 [status](status.md#tavion-and-desann-idle-poses).
 
+## Idle animations
+
+A player who stands still, presses nothing and keeps their view for five seconds plays
+their stance's idle animation: the stock server's `G_CheckClientIdle`
+(`codemp/game/g_active.c`; SJK's server: `sjk_game_jka::client_idle`) sets
+`BOTH_STAND1IDLE1`, `BOTH_STAND2IDLE1` or `IDLE2`, `BOTH_STAND3IDLE1` or
+`BOTH_STAND5IDLE1` on both tracks, and the character looks around and shifts its weight.
+It is a server animation, so every client shows it on every player. Idle animations
+(`cg_idleAnimations`, Settings > Game options, on by default; MicroPCS's idea,
+09/12/2026) off draws each of those clips as the stance it came from (`BOTH_STAND1`,
+`BOTH_STAND2`, ...), for the player's own character and every other one, as JK2 did not
+have them. It runs before the Tavion and Desann poses above, so a Desann idle shows
+`BOTH_STAND9`. Only presentation changes: prediction, timers and the wire keep the
+server's animation, and other players still see the idle on their screens. See
+[idle_animations.rs](../crates/sjk-client/src/idle_animations.rs).
+
 ## Wall grab facing
 
 A player grabbing a wall to jump off it (Force jump 3, pushing into a wall in the

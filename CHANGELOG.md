@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Idle animations (`cg_idleAnimations`, Settings > Game options, on by default as in the stock game): off, a player left still no longer looks around after five seconds and keeps their stance, as in JK2; it is how you see every player, yourself included _(Sol; MicroPCS's idea)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.

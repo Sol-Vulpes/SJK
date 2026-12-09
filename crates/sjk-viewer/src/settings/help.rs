@@ -1185,6 +1185,10 @@ const HELP: &[(&str, &str)] = &[
         "Shows pickups as flat icons instead of 3D models, easier to spot from afar.",
     ),
     (
+        sjk_client::idle_animations::CVAR,
+        "A player still for 5 seconds looks around, as in stock JKA. Off keeps everyone, you too, in their stance, as JK2.",
+    ),
+    (
         "cg_forceModel",
         "Draws every player with your own model and skin.",
     ),

@@ -756,6 +756,10 @@ did: Moving with the console open (cl_consoleMove)
 did: The kill feed placed anywhere, dragged in the HUD edit mode
 did: The damage hitmarker in green for hits your shield takes
 
+[MicroPCS]
+role: Ideas for SJK
+did: Idle animations off: a still player keeps their stance, as in JK2
+
 == Testing
 
 [Glen]
