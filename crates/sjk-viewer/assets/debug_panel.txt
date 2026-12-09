@@ -4770,6 +4770,15 @@ test: Play a few minutes on a server; session.log's minute lines show the new nu
 test: Video memory stays under the budget; shared memory near 0 on your 16 GB card.
 note: For Emi's crashes with no error (hub #973, #979): tells growth, full RAM, full card.
 
+[blade-warmup-removed]
+area: Rendering & effects
+title: Blade warm-up removed: crashes with no error since 2026.1206.1 (09/12/2026)
+change: The menus no longer build every blade shader; only blades worn or on screen build.
+change: Collection still never asks for every blade; cache still saved every 2 min.
+test: Sit on the main menu 2 min: session.log shows no "wanted warm-up" line.
+test: Open the Collection and Profile > Lightsaber, pick colours: no crash.
+note: Senkyr's hub #365 (GTX 1060). Replaces the blade-warmup entry below.
+
 [blade-warmup]
 area: Rendering & effects
 title: Blade shaders warm up in the menus; no compile storm in the Collection (04/12/2026)

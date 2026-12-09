@@ -2140,8 +2140,9 @@ tier's colour and the kyber worn glows gold from its foot
   open, so a scroll finds them on disk; only those whose signature pipelines are already
   built: since 04/12/2026 that background baking never asks for a build (it asked for every
   signature in turn, and on Foshin's RTX 3060 each first build took 3.5 to 9 s, his CPU
-  pegged and the game frozen for 10 s, hub #354); the menus' blade warm-up
-  ([rendering.md](rendering.md#pipeline-cache-on-disk)) or a still on screen builds them. While that first baking runs (a bake in the last
+  pegged and the game frozen for 10 s, hub #354); a blade worn, in the
+  preview or in a still on screen builds them (the menus' warm-up that built the rest in
+  2026.1206.1 is gone, [rendering.md](rendering.md#pipeline-cache-on-disk)). While that first baking runs (a bake in the last
   1.5 s, a loaded kyber not on disk), the hall and every page show a slim glass line at
   the bottom left, "Preparing kyber pictures · N / M" (the loaded kybers kept on disk, of
   how many), with "Once only: the Collection may be slow until they are done"
