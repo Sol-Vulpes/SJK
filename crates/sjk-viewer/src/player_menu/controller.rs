@@ -482,6 +482,13 @@ impl PlayerMenu {
             (ProfilePage::Saber, row) if self.saber_rows().get(row) == Some(&SaberRow::Sounds) => {
                 self.preview_sounds();
             }
+            // Enter on the Blade row of two blades turns it to the other blade.
+            (ProfilePage::Saber, row)
+                if self.saber_rows().get(row) == Some(&SaberRow::Skin) && self.two_blades() =>
+            {
+                let second = !self.blade_choice.second_target();
+                self.blade_choice.set_target(second);
+            }
             (ProfilePage::Character, row) if self.is_sjk() => {
                 if self.character_rows().get(row) == Some(&CharacterRow::Apply) {
                     self.apply_look(console);

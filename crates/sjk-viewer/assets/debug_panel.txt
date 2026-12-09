@@ -3469,6 +3469,32 @@ test: Key without the removed toys' achievements: Collection > Achievements > Fu
 test: Key holding the cat's (once the hub retires secret_cat): Toy Master, No longer obtainable.
 note: Needs the hub to mark secret_cat retired; until then nothing changes in game.
 
+[kybers-new-filter]
+area: Menus & settings
+title: Collection > Kybers: a New chip lists the new kybers alone (Blep, 09/12/2026)
+change: Toolbar chip New after Chroma, or Shift+N; N alone still marks all seen.
+change: Kybers New when switched on stay listed once looked at, until the chip goes off.
+test: Get a kyber (or a fresh seen-list), Kybers: New chip lists it alone, under Stock.
+test: Choose it a second (sticker goes): still listed. Chip off: every kyber again.
+test: Hover the chip: card with the count. With nothing new: only the stock blade.
+
+[saber-page-blade-2]
+area: Menus & settings
+title: Profile > Saber: the second blade's shader too (headshots, 09/12/2026)
+change: Staff or Dual: chips 1 and 2 after Blade; 2 picks cg_saberSkin2, as Collection's switch.
+test: Profile > Saber, Dual: click 2, pick a kyber: the left saber wears it, the right keeps its.
+test: Enter on the Blade row switches 1/2 (keys line says so); stock on 2 = the stock blade.
+test: Collection > Kybers, 2nd saber: shows the same choice. Single: no chips, row dresses 1.
+
+[collection-lands-on-kybers]
+area: Menus & settings
+title: Collection hall off: Collection opens on Kybers, not Honors (Creo, 09/12/2026)
+change: With ui_collectionHall 0 the first Collection of a run shows Kybers, then the kind
+change: used last. With the hall on (default) nothing changes. Honors: hall tile or Ctrl+Tab.
+test: Settings > Interface > Collection hall off; restart; Esc > Collection: Kybers page.
+test: Collection > Honors, leave, Collection again: Honors (the kind used last).
+test: Hall on: Collection opens on the hall as before.
+
 [force-throw-names]
 area: Menus & settings
 title: Force Throw: no Monitor name left (hub #337)

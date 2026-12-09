@@ -1938,3 +1938,43 @@ fn duel6_sjk_collection_hall() {
         }
     });
 }
+
+/// The menus' Collection with the hall switched off (`ui_collectionHall 0`; Creo,
+/// 09/12/2026: "why do I have to click Collection 2 times"): it opens where the
+/// Collection lands, the Kybers page the first time in a run.
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_sjk_collection_landing() {
+    on_big_stack(|| {
+        super::saber_skins::mount_test_packs();
+        let cvars = [
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            (crate::unlockables::SABER_SKIN_CVAR, "saber_sun"),
+            (crate::console::collection_panel::hall::CVAR, "0"),
+            ("name", "^1Sol^7Vulpes"),
+            (crate::discord_presence::CVAR, "0"),
+        ];
+        let Some((mut gpu, _profile)) = open(
+            "maps/mp/duel6.bsp",
+            [1920, 1080],
+            Some(menu::ClientMenu::new(true, String::new())),
+            &cvars,
+        ) else {
+            return;
+        };
+        gpu.looks.shot_owns_unlocks = true;
+        let _ = frame(&mut gpu, 10);
+        if let Some(console) = gpu.console.as_mut() {
+            console.preview_profile(preview());
+            console.preview_collection(Some(vec![sun()]), 0.8);
+            let tab = console.collection_landing();
+            assert_eq!(tab, Tab::Shaders, "Kybers, not Medals");
+            console.open_profile_hub_page(tab, ReturnTarget::MainMenu);
+        }
+        gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
+        let name = "duel6-collection-landing";
+        println!("{}", shoot(&mut gpu, 150, name).display());
+        assert!(!overflowed(&gpu), "{name}");
+    });
+}

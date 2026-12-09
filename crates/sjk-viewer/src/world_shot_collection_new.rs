@@ -168,3 +168,70 @@ fn duel6_sjk_collection_new() {
         assert!(!overflowed(&gpu), "the Inventory");
     });
 }
+
+/// The Kybers page with two New kybers among those held (Blep, 09/12/2026: "when you
+/// press New the list only shows the new shaders you got").
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_sjk_kybers_new_filter() {
+    on_big_stack(|| {
+        super::super::saber_skins::mount_test_packs();
+        let cvars = [
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            (crate::unlockables::SABER_SKIN_CVAR, "saber_sun"),
+            ("name", "^1Sol^7Vulpes"),
+            (crate::discord_presence::CVAR, "0"),
+        ];
+        let Some((mut gpu, _profile)) = open(
+            "maps/mp/duel6.bsp",
+            [1920, 1080],
+            Some(menu::ClientMenu::new(true, String::new())),
+            &cvars,
+        ) else {
+            return;
+        };
+        gpu.looks.shot_owns_unlocks = true;
+        let _ = frame(&mut gpu, 10);
+        let unlocks: Vec<sjk_identity::Unlock> = [
+            "saber_sun",
+            "saber_void",
+            "saber_storm",
+            "saber_frost",
+            "saber_sakura",
+            "saber_circuit",
+        ]
+        .iter()
+        .map(|id| sjk_identity::Unlock {
+            id: (*id).to_owned(),
+            count: 1,
+            ..sun()
+        })
+        .collect();
+        if let Some(console) = gpu.console.as_mut() {
+            console.preview_profile(preview());
+            console.preview_collection(Some(unlocks), 0.8);
+            console.collection_marks_for_shot(Some(crate::shader_marks::Marks::shown(
+                &[],
+                &[],
+                &["saber_sakura", "saber_circuit"],
+                Some("saber_sun"),
+            )));
+            let _ = console.set_cvar(crate::console::collection_panel::SHADER_VIEW_CVAR, "0");
+            console.open_profile_hub_page(Tab::Shaders, ReturnTarget::MainMenu);
+        }
+        gpu.profile_hub_show_for_shot(Tab::Shaders);
+        gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
+        let name = "duel6-kybers-new-off";
+        println!("{}", shoot(&mut gpu, 150, name).display());
+        assert!(!overflowed(&gpu), "{name}");
+        // The New chip on: the stock blade and the two New kybers alone.
+        if let Some(console) = gpu.console.as_mut() {
+            console.collection_new_only_for_shot();
+        }
+        let _ = frame(&mut gpu, 2);
+        let name = "duel6-kybers-new-on";
+        println!("{}", shoot(&mut gpu, 30, name).display());
+        assert!(!overflowed(&gpu), "{name}");
+    });
+}

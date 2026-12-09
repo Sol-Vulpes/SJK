@@ -1585,6 +1585,12 @@ impl ClientMenu {
         self.player.dual_for_shot();
     }
 
+    /// The Saber page's Blade row dressing the second blade or the first (world shots).
+    #[cfg(test)]
+    pub(crate) fn player_blade_target_for_shot(&mut self, second: bool) {
+        self.player.blade_target_for_shot(second);
+    }
+
     /// The Saber page's hilt search showing `search` (typed when `typing`) and its
     /// blade choice offering what `unlocks` own (world shots).
     #[cfg(test)]

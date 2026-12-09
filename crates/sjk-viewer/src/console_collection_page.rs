@@ -63,7 +63,7 @@ impl ViewerConsole {
         self.show_collection_panel(tab, owns_console, false, ReturnTarget::MainMenu);
     }
 
-    /// The Collection's kind on show, or shown last (Medals the first time).
+    /// The Collection's kind on show, or shown last (Kybers the first time).
     pub(crate) fn collection_tab(&self) -> Tab {
         if self.holocrons_last {
             Tab::Holocrons
@@ -956,6 +956,12 @@ impl ViewerConsole {
         self.collection_panel.lab_chase_for_shot(chase);
     }
 
+    /// Switch the Kybers page's New chip, for a world shot.
+    #[cfg(test)]
+    pub(crate) fn collection_new_only_for_shot(&mut self) {
+        self.collection_panel.new_only_for_shot();
+    }
+
     /// Choose kyber `id` on the Kybers page, for a world shot.
     #[cfg(test)]
     pub(crate) fn collection_kyber_for_shot(&mut self, id: &'static str) {
@@ -1093,8 +1099,12 @@ mod tests {
             super::super::collection_panel::hall::Tile::Holocrons
         );
         console.close_profile_hub_page();
-        // Off: the Collection opens on the kind used last.
+        // Off: the Collection opens on the kind used last, Kybers before any (Creo,
+        // 09/12/2026: it opened on Medals, one click from the Kybers).
         let _ = console.set_cvar(super::super::collection_panel::hall::CVAR, "0");
+        let mut fresh = ViewerConsole::new(directory.path().join("fresh.cfg")).unwrap();
+        let _ = fresh.set_cvar(super::super::collection_panel::hall::CVAR, "0");
+        assert_eq!(fresh.collection_landing(), Tab::Shaders);
         console.open_profile_hub_page(Tab::Toys, ReturnTarget::MainMenu);
         console.close_profile_hub_page();
         assert_eq!(console.collection_landing(), Tab::Toys);

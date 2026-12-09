@@ -581,7 +581,10 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
   a chroma in the first blade's colour, with its colour wheel in the swatch's top
   right corner, [unlockables.md](unlockables.md#chromas)),
   the one worn ringed gold, and under the row's name the name of the one under
-  the pointer or worn; six show at a time (10/10/2026), scrolled so the worn one
+  the pointer or worn; for Staff and Dual a switch after the row's name, round chips "1"
+  and "2" (09/12/2026), says which blade the row dresses, the second's `cg_saberSkin2` as
+  the Kybers page's switch writes it (Enter on the row switches too,
+  [unlockables.md](unlockables.md#saber-tabs-blade-choice)); six show at a time (10/10/2026), scrolled so the worn one
   stands third where it can, with a gold chevron at a side that has more; with no skin owned, or the identity off, only the stock
   blade and a line saying why. Under it the Sounds row (23/10/2026, after Nib's idea): a
   Preview button, then a ‹ › control with the saber sounds chosen apart from the blade,
@@ -597,7 +600,8 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
   The camera cuts to the saber shot, where the model throws the saber to float
   and turn before it. World shot: `world_shot::saber_skins::duel6_sjk_saber_page`
   (the search typed, a search finding nothing with no skin owned, the Sounds row, Dual; at 1080p,
-  with `ui_textScale` 1.2, and at 4K with it).
+  with `ui_textScale` 1.2, and at 4K with it); `duel6_sjk_saber_blade_2` Dual's Blade row on
+  "1" and on "2".
 - **Force:** the **Force templates** panel at the right offers separate
   **Jedi Academy** and **Community** selectors, retail first. Left/Right or
   either half of a selector loads that group's previous/next preset into the
@@ -2203,7 +2207,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   opens, P shows the Loadouts card, Escape leaves the Collection; resting the pointer
   chooses a tile, a click opens it. Ctrl+Tab from the hall opens the first kind
   (Ctrl+Shift+Tab the last). `ui_collectionHall` (Settings > Interface "Collection
-  hall", on by default) opens the Collection on the hall; off, on the kind used last.
+  hall", on by default) opens the Collection on the hall; off, on the kind used last, Kybers
+  before any in the run (09/12/2026, Creo: it opened on Medals, "Collection › Honors"
+  with JoF names, so the Kybers were a second click on "Collection" away).
   Discord says "Looking at their collection" there. The way in and out moves
   ([collection_transition.rs](../crates/sjk-viewer/src/collection_transition.rs), 15/11/2026,
   idea 9 of the ideas round): Enter on a tile grows its card into the page over 180 ms,
@@ -2291,7 +2297,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   own on the wall and in the list by tier (simply first in the list's other orders), a
   Favourites chip (Shift+F, after Chroma, only on a hub that keeps marks) shows them alone,
   and the headline is followed by the New count ("2 new" after a New sticker) and Mark all
-  seen (N) while a kyber is New ([Marks](#marks)). Two views, V or the switches, kept
+  seen (N) while a kyber is New, and a New chip (Shift+N, after Chroma, since 09/12/2026)
+  lists the New ones alone ([Marks](#marks)). Two views, V or the switches, kept
   in `ui_shaderList` (0 the wall, everyone's start; 1 the list; it replaced
   `ui_shaderView`, whose 0 was the old rack, dropped from saved profiles):
   - **The wall** (from y 400): a heading to each tier ("Mythical" in its colour, "2 of
@@ -2744,7 +2751,13 @@ kyber the Kybers tab, the Forge and the trade window list carries its marks:
   seen" when the full label would reach the view switches). A click on "?" opens the New
   note over the page, on a darker fill than a hover card: how many kybers are New and
   what New means; another click anywhere, Escape or another tab closes it. Nothing is New
-  while the debug collectibles show.
+  while the debug collectibles show. The toolbar's New chip (09/12/2026, Blep: "when you
+  press New the list only shows the new shaders you got"), after Chroma, or Shift+N, lists
+  the New kybers alone (`ShaderFilter::new`), under the stock blade as every filter does;
+  the ones New when it was switched on stay listed once seen (`was_new`), so looking at
+  them does not empty the list, until the chip goes off. With none New it lists none.
+  Its hover card says what it does and how many are New. World shot:
+  `world_shot_collection::new_shots::duel6_sjk_kybers_new_filter` (off, then on).
 
 #### New on every kind
 
