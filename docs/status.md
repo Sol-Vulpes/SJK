@@ -11,6 +11,10 @@ Branch `personal/ideas-1209`, based on `main` `872713b9d`, one commit per idea.
   `cg_strafeTrailRadius`, after jaPRO's and JoF EJK's; segments are effect particles.
   Verified: unit tests of the segment steps, slot gating and colours. Not run in the
   client: the line's look and its particle cost with many trails are unseen.
+- **Decorations off in duels** (Creo; [map-edits.md](map-edits.md#seasonal-decorations)):
+  placed models from `models/map_objects/sjk_xmas/` (a table) are not drawn under Tactical
+  at any level, or with Do not disturb on in a duel; the editor's panel still shows them.
+  Verified: unit tests of the folder table and of when they hide. Not run in the client.
 
 ## Memory lines say whether the machine or the card ran out (07/12/2026)
 

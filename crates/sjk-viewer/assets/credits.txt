@@ -701,6 +701,7 @@ did: The worn saber shader marked in the Forge's Break down, and said on the las
 role: Ideas for SJK
 did: The chat's backdrop and text outline, so the chat reads over bright maps
 did: The strafe trail: your path as a line in the air (strafetrail)
+did: Christmas decorations hidden under Tactical and Do not disturb in duels
 
 [Turin]
 role: Ideas for SJK

@@ -21,6 +21,9 @@
 //! **Tactical in duels** ([`DUEL_CVAR`], Sol, 11/11/2026) raises the level while the
 //! player duels, and Do not disturb can follow duels too (`chat/quiet.rs`).
 //!
+//! At every level, and with Do not disturb on in a duel, the map edits' seasonal
+//! decorations are not drawn ([`hides_decorations`], `map_edits/decorations.rs`).
+//!
 //! The settings a level changes are put aside first, `cvar=value` pairs in
 //! [`RESTORE_CVAR`], and given back when the level drops, as `renderer vanilla` does
 //! (`graphics_quality::toggle_vanilla`): Tactical off leaves the player's settings as they
@@ -121,6 +124,8 @@ impl Level {
 static LEVEL: AtomicU8 = AtomicU8::new(0);
 /// Whether the player was in a duel at the last frame, for the console command.
 static IN_DUEL: AtomicBool = AtomicBool::new(false);
+/// Whether seasonal decorations are hidden ([`hides_decorations`]).
+static DECORATIONS_HIDDEN: AtomicBool = AtomicBool::new(false);
 /// Whether the level was followed once since the client started: a client closed in a
 /// duel gives the duel's settings back on its first frame.
 static STARTED: AtomicBool = AtomicBool::new(false);
@@ -133,6 +138,18 @@ pub(crate) fn level() -> Level {
 /// Whether other players' emotes, toys and the banners are hidden (Minimal and up).
 pub(crate) fn hides_fun() -> bool {
     level() >= Level::Minimal
+}
+
+/// Whether the map edits' seasonal decorations are not drawn
+/// (`map_edits/decorations.rs`): Tactical at any level (a duel's included), or Do not
+/// disturb on while the player duels.
+pub(crate) fn hides_decorations() -> bool {
+    DECORATIONS_HIDDEN.load(Ordering::Relaxed)
+}
+
+/// [`hides_decorations`] from the level in force, Do not disturb and the duel.
+fn decorations_hidden(level: Level, do_not_disturb: bool, in_duel: bool) -> bool {
+    level >= Level::Minimal || (do_not_disturb && in_duel)
 }
 
 /// Whether other players are drawn plain (Max).
@@ -372,6 +389,11 @@ impl crate::GpuState {
         if (wanted != level() || !started) && !adopt(console, wanted) {
             apply(console, wanted);
         }
+        let do_not_disturb = console.bool_cvar(crate::chat::quiet::CVAR).unwrap_or(false);
+        DECORATIONS_HIDDEN.store(
+            decorations_hidden(level(), do_not_disturb, in_duel),
+            Ordering::Relaxed,
+        );
     }
 }
 
@@ -390,6 +412,17 @@ mod tests {
             .cvar(cvar)
             .map(sjk_shell::CvarValue::as_text)
             .unwrap_or_default()
+    }
+
+    #[test]
+    fn decorations_hide_under_tactical_or_do_not_disturb_in_a_duel() {
+        assert!(!decorations_hidden(Level::Off, false, false));
+        assert!(!decorations_hidden(Level::Off, false, true));
+        assert!(!decorations_hidden(Level::Off, true, false));
+        assert!(decorations_hidden(Level::Off, true, true));
+        for level in [Level::Minimal, Level::Medium, Level::Max] {
+            assert!(decorations_hidden(level, false, false));
+        }
     }
 
     #[test]

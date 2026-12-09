@@ -1514,7 +1514,8 @@ around" and keep JK2's stillness: Sol built Idle animations (`cg_idleAnimations`
 
 Creo also asked to run, swing and look back at his running path as a line in the air:
 Sol built the strafe trail (`strafetrail`, `cg_strafeTrail`, 09/12/2026) after jaPRO's
-and JoF EternalJK's.
+and JoF EternalJK's. He found the Christmas props in the way of his duels and his
+camera: Tactical mode and Do not disturb in a duel now hide the season's decorations.
 
 ## Testing
 

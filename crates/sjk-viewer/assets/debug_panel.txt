@@ -11333,3 +11333,13 @@ test: Jump around: the line follows the arcs; teleport: no line across the map.
 test: strafetrail list, then strafetrail <their slot>: their path drawn in their colour.
 test: cg_strafeTrailLife 20, cg_strafeTrailRadius 6: longer, thicker line.
 test: The line hides behind walls (depth tested); effects still play around it.
+
+[decorations-off-in-duels]
+area: Gameplay
+title: Christmas decorations hidden under Tactical and Do not disturb in duels (Creo's idea)
+change: Placed models of the season's pack (sjk_xmas) are not drawn at any Tactical level.
+change: Nor while dnd is on in a duel (cg_doNotDisturbDuel 1 turns it on as the duel starts).
+test: On a map with Christmas props: tactical minimal: the props are gone; tactical off: back.
+test: cg_doNotDisturbDuel 1, start a private duel: props gone; duel ends: back.
+test: dnd on outside a duel: props stay. cg_tacticalDuel 1 in a duel: gone.
+test: Staff: mapedit panel open under Tactical: the props show, and can be selected.

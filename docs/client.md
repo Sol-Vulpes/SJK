@@ -1087,6 +1087,11 @@ only at the graphics' start wait for a reload, so in a duel they stay as they we
 reload card offers it in the game menu); the rest switches live, and Max loads the others'
 Tactical model as the duel starts.
 
+At every level, and while Do not disturb is on in a duel (`cg_doNotDisturb`, which
+`cg_doNotDisturbDuel` turns on), the map edits' seasonal decorations are not drawn (Creo,
+09/12/2026: the Christmas props blocked part of a duel area and his camera;
+[map-edits.md](map-edits.md#seasonal-decorations)).
+
 The settings a level changes are put aside first, as `cvar=value` pairs in
 `cg_tacticalRestore`, and given back when the level drops, as `renderer vanilla` does: off
 leaves the player's settings as they were, and a profile saved at a level comes back at it
