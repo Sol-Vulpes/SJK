@@ -376,4 +376,77 @@ mod tests {
         chat.open_chat();
         assert_eq!(chat.input.as_ref().unwrap().channel, Channel::Global);
     }
+
+    /// Hub #363 / #361 (whispers on JoF's public server crashed or froze the game):
+    /// the whole whisper path, both chat styles, over a JoF server's names and odd
+    /// ones (colour codes, brackets, backslashes, quotes, empty, duplicates): no
+    /// panic and no hang, opening, typing, completing, switching and sending.
+    #[test]
+    fn whispers_to_odd_names_neither_panic_nor_hang() {
+        let names = [
+            "^0JoF^3'^9'^7Foshin ^3\u{b7} ^7J",
+            "{{JoFA}Smokie{A}",
+            "^7H^6i^7soka^3.",
+            "0",
+            "Padawan (22)",
+            "{JoF}Bolto{I}",
+            "J^1\u{f8}fa^2.^7Instruct^1\u{f8}^7rSch^2\u{f8}\u{f8}l",
+            "^0{^1JoFA^0}^1H^0ormorn^0{^1A^0}",
+            "\u{b}Toxiee\u{b}",
+            "^",
+            "^^",
+            "[",
+            "[x]: ",
+            "\\",
+            "\"",
+            "%",
+            "",
+            " ",
+            "Padawan",
+            "Padawan",
+        ];
+        // Names a player can be picked by: these must open a whisper.
+        let whisperable = 9;
+        let players: Vec<(usize, &str)> = names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| (index * 2 + 1, *name))
+            .collect();
+        let game = roster(5, &players);
+        let font = crate::text::test_font();
+        let size = [1920.0, 1080.0];
+        for style in [super::super::style::Style::Sjk, super::super::style::Style::Classic] {
+            let mut chat = chat_with(&game);
+            chat.options.style = style;
+            for (index, &(slot, name)) in players.iter().enumerate() {
+                let slot = u16::try_from(slot).unwrap();
+                whisper(&mut chat, slot, name);
+                chat.receive(
+                    ServerEventKind::Chat,
+                    format!("\u{19}[{name}^7\u{19}]: ^6hi \\ % \"q\""),
+                    None,
+                    Instant::now(),
+                );
+                chat.close_composer();
+                let opened = chat.whisper_to(Some(slot)) && chat.is_typing();
+                assert!(opened || index >= whisperable, "no whisper to {name:?}");
+                if !opened {
+                    continue;
+                }
+                chat.build(true, &font, size, 1_000);
+                typed(&mut chat, "hello there ^1x \\");
+                chat.build(true, &font, size, 1_200);
+                for key in [KeyCode::Tab, KeyCode::Tab, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+                    press(&mut chat, key);
+                    chat.build(true, &font, size, 1_300);
+                }
+                chat.step_pm(1);
+                chat.step_pm(-1);
+                chat.build(true, &font, size, 1_400);
+                let _ = press(&mut chat, KeyCode::Enter);
+                chat.close_composer();
+                chat.build(true, &font, size, 1_500);
+            }
+        }
+    }
 }

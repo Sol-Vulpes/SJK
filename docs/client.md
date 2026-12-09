@@ -2156,7 +2156,9 @@ a few times more than bare ones (a level is furnished, not a sealed concrete box
 for seconds), and walls let more through than real ones (concrete 0.18, 0.06 and 0.02 of
 the amplitude in the three bands).
 
-**Threads.** `sjk-acoustics-direct` builds a level's walls and then traces the sounds;
+**Threads.** `sjk-acoustics-direct` builds a level's walls (once: the level it is
+building counts as asked for, so the frames asking for it meanwhile do not queue it
+again) and then traces the sounds;
 `sjk-acoustics-room` traces the room, with 2 threads of its own for a pass. The render
 thread fills their snapshot in place each frame (no allocation once its lists have
 grown) and forwards what comes back on the usual command queue

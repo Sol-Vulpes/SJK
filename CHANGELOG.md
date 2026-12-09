@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- 3D sound (`s_spatial`): the level's walls are built once per map; they could be built again and again (most of a second each on big maps such as JoF Temple Night), keeping a processor core busy and the 3D sound without walls _(Sol; found in Foshin's crash report)_
+
 ## 2026.1206.1 (Beta) | 06/12/2026
 
 A fix for the Collection freezing the game on some graphics cards.
