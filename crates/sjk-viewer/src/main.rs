@@ -266,6 +266,7 @@ mod toy_sounds;
 mod toy_switch_words;
 mod trade_window;
 mod trip_mine_lasers;
+mod typing_emotes;
 mod video_memory;
 mod viewer_app;
 use object_meshes::StaticModelMesh;

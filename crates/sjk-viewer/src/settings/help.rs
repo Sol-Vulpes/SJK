@@ -820,6 +820,14 @@ const HELP: &[(&str, &str)] = &[
         "On: while a player types (chat, console or menu open), their emote stays, even if pushed; moving after ends it.",
     ),
     (
+        crate::typing_emotes::CVAR,
+        "On a JA+ server, while your chat box is open you nod, shake and gesture in turn, as if talking. Off by default.",
+    ),
+    (
+        crate::typing_emotes::LIST_CVAR,
+        "The JA+ gestures played while you type, in turn: amnod, amshake, amwon, amhello, amcomeon.",
+    ),
+    (
         crate::unlock_toast::SOUND_CVAR,
         "Plays the secret-area chime with each reward's banner: an achievement, a new holocron, or a new medal in a match.",
     ),

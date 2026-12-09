@@ -35,6 +35,7 @@ impl GpuState {
         self.update_ejk_mode();
         self.update_emotes();
         self.update_away_emote();
+        self.update_typing_emotes();
         self.update_world_pings();
         self.update_muted_players();
         self.update_chat_marks();

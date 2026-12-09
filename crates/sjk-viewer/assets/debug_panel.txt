@@ -24,6 +24,16 @@
 
 # ---- Console & chat ----
 
+[typing-emotes]
+area: Console & chat
+title: JA+ typing emotes: talking gestures while the chat box is open (Neffie, 09/12/2026)
+change: Settings > Sound > Emotes: JA+ typing emotes (japlus.typingEmotes, off by default).
+change: Open chat on a JA+ server: amnod, amwon, amshake in turn, one per 2.5 s at most.
+test: JA+ server, japlus.typingEmotes 1, open chat: after 0.5 s a nod, then the others, looping.
+test: Send or close the chat: no more gestures; a second client saw them too.
+test: Dead, spectating, in a duel, on a vehicle, or sitting (amsit): nothing is sent.
+test: japlus.typingEmoteList "amhello amsit": only amhello plays. Off JA+: nothing sent.
+
 [sjk-chat-not-in-all]
 area: Console & chat
 title: SJK chat stays in SJK chat: never said in All chat, JoF servers included (04/12/2026)

@@ -74,6 +74,8 @@ const SOUND: &[Section] = &[
             "s_mutedEmotes",
             "cg_emoteAttackStop",
             "cg_emoteTypingKeep",
+            "japlus.typingEmotes",
+            "japlus.typingEmoteList",
         ],
     ),
     section(

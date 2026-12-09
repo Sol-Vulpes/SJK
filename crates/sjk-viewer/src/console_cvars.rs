@@ -855,6 +855,18 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Seconds without input before you count as away for emotes; 0 never (SJK)",
         ),
         CvarDefinition::new(
+            crate::typing_emotes::CVAR,
+            false,
+            archive,
+            "While your chat box is open on a JA+ server, play JA+ talking gestures in turn (SJK)",
+        ),
+        CvarDefinition::new(
+            crate::typing_emotes::LIST_CVAR,
+            crate::typing_emotes::DEFAULT_LIST,
+            archive,
+            "The JA+ gestures japlus.typingEmotes plays: amnod amshake amwon amhello amcomeon (SJK)",
+        ),
+        CvarDefinition::new(
             crate::unlock_toast::SOUND_CVAR,
             true,
             archive,
