@@ -288,8 +288,9 @@ impl ChatOverlay {
                 );
             }
         }
-        // A line that mentions the player (`chat/mention.rs`) on a gold band, a gold bar
-        // at its left, under its text.
+        // A line that mentions the player (`chat/mention.rs`) lit as a whole under its
+        // text: a warm band in a thin gold edge, the edge glowing (`hud_light::lit`), no
+        // bar at its side.
         for (&[x, y], &(index, _, alpha, _)) in origins.iter().zip(&visible[..count]) {
             let line = &self.lines[index];
             if !line.mention || line.muted {
@@ -298,12 +299,7 @@ impl ChatOverlay {
             let rows = line.wrap.len.max(1) as f32;
             let left = x - 6.0 * g.scale;
             let band = Rect::new(left, y, g.width - 6.0 * g.scale, rows * g.row);
-            self.ui
-                .accent_bar(band, crate::sjk_chat_look::gold(0.16 * alpha));
-            self.ui.accent_bar(
-                Rect::new(left, y, 3.0 * g.scale, band.height),
-                crate::sjk_chat_look::gold(0.95 * alpha),
-            );
+            crate::hud_light::lit(self.ui.draw_list_mut(), band, 6.0 * g.scale, alpha);
         }
         for (token, (index, _, alpha, gif)) in visible[..count].iter().copied().enumerate().rev() {
             let [x, y] = origins[token];
