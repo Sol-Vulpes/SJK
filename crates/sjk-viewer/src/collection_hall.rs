@@ -27,7 +27,9 @@ use art::Art;
 
 #[path = "collection_hall_art.rs"]
 mod art;
-use crate::menu::sjk::{Frame, color, fade, fade_across, key_hint, key_hint_width, kit, text};
+use crate::menu::sjk::{
+    Frame, color, effects, fade, fade_across, key_hint, key_hint_width, kit, text,
+};
 use crate::menu_widgets::TextFamily;
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
 
@@ -373,6 +375,9 @@ pub(crate) struct Hall {
     summaries: Vec<Summary>,
     /// When the summaries were made (the page's seconds): made again four times a second.
     built_at: Option<f32>,
+    /// The pointer's light over the tiles (a spotlight and a glowing edge), eased in and
+    /// out tile by tile.
+    light: crate::tile_shine::HoverEase,
 }
 
 impl Hall {
@@ -1028,6 +1033,24 @@ impl Panel {
                 color::alpha(color::holo(), 0.22)
             },
         });
+        // The pointer's light (`docs/sjk-ui.md`, "Effects"): a soft spotlight under it
+        // and the tile's edge lit nearest it, easing out when it leaves or the keys move.
+        let window = frame.rect(x, y, width, height);
+        let pointer = effects::live::pointer().filter(|_| !effects::live::keys());
+        if let Some(hover) = self
+            .hall_state
+            .light
+            .update(index, window, pointer, seconds)
+        {
+            let [across, down] = hover.light();
+            let at = [
+                window.x + across * window.width,
+                window.y + down * window.height,
+            ];
+            let area = [x, y, width, height];
+            effects::spotlight(&mut self.ui, frame, area, 16.0, at, hover.hold, seconds);
+            effects::elements::glow_edge(&mut self.ui, frame, area, 16.0, at, hover.hold);
+        }
         let pad = 22.0;
         let ts = text_scale.max(0.1);
         let label = tile.label();
