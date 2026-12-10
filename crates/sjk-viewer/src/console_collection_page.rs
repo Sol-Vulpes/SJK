@@ -872,6 +872,12 @@ impl ViewerConsole {
         self.collection_panel.hover_for_shot(index);
     }
 
+    /// Show the achievements board's `page`, for a world shot.
+    #[cfg(test)]
+    pub(crate) fn achievement_page_for_shot(&mut self, page: crate::achievements::Page) {
+        self.collection_panel.achievement_page_for_shot(page);
+    }
+
     /// Open (or close) the Collection's New note and Extra features note, for a world
     /// shot.
     #[cfg(test)]

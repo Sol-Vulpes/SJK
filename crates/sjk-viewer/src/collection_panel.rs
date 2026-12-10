@@ -2910,6 +2910,12 @@ impl Panel {
             .map(|index| index + 1)
     }
 
+    /// Show the achievements board's `page`, for a world shot.
+    #[cfg(test)]
+    pub(crate) fn achievement_page_for_shot(&mut self, page: crate::achievements::Page) {
+        self.set_achievement_page(page);
+    }
+
     /// Show the hover card of the tab's thing `index` (the toy for Toys; `None` for none),
     /// for a world shot.
     #[cfg(test)]

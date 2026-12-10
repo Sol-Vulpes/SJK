@@ -997,7 +997,15 @@ impl Panel {
             }
             Tab::Achievements => {
                 keys.push((&["Arrows"], "choose"));
-                keys.push((&["F"], "General or Fun"));
+                // A third page (Legacy, for a holder of a retired one): "page".
+                keys.push((
+                    &["F"],
+                    if self.achievement_pages.len() > 2 {
+                        "page"
+                    } else {
+                        "General or Fun"
+                    },
+                ));
             }
             Tab::Forge if self.forge.ask.is_some() => {
                 keys.push((&["Tab"], "switch"));
