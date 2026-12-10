@@ -1735,6 +1735,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Tactical mode while you duel (a private duel, or a Duel server): 0 none, 1              minimal, 2 medium, 3 max; back to cg_tactical when the duel ends",
         ),
         CvarDefinition::new(
+            crate::tactical::REMAPS_CVAR,
+            crate::tactical::REMAPS_DEFAULT,
+            archive,
+            "The Tactical level from which server shader remaps are left out: 1 minimal, 2 medium, 3 max (default), 0 never; your remap settings stay as they are",
+        ),
+        CvarDefinition::new(
             crate::tactical::MODEL_CVAR,
             crate::tactical::MODEL_DEFAULT,
             archive,
