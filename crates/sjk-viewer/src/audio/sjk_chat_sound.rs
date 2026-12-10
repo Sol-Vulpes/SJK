@@ -12,6 +12,10 @@
 //! An end-to-end encrypted whisper (`e2e_whispers.rs`) has a variant of its own,
 //! [`whisper_variant`] under [`WHISPER_KEY`]: the talk sound a little lower and slower,
 //! shorter, with one soft echo, so a private message sounds apart from both.
+//!
+//! A message that mentions the player (`mentions.rs`) has a third,
+//! [`mention_variant`] under [`MENTION_KEY`]: the talk sound a fourth higher, short,
+//! with one bright echo, two quick high notes that stand out from both.
 
 use super::GameAudio;
 use sjk_audio::{ChannelId, SourceId};
@@ -25,6 +29,8 @@ pub(crate) const TALK: &str = "sound/player/talk.wav";
 pub(crate) const HANDLE_KEY: &str = "*sjk/chat";
 /// The encrypted whisper's made sound's name among the handles.
 pub(crate) const WHISPER_KEY: &str = "*sjk/whisper";
+/// A mention's made sound's name among the handles.
+pub(crate) const MENTION_KEY: &str = "*sjk/mention";
 
 /// How much faster (and so higher) the talk sound plays.
 const PITCH: f64 = 1.122;
@@ -83,6 +89,20 @@ const WHISPER: Recipe = Recipe {
     level: 1.40,
 };
 
+/// A mention's: a fourth higher than the talk sound (and quicker), 0.4 seconds, one
+/// echo after 120 ms as loud as half of it, so it reads as two quick high notes, as loud
+/// as the chat sound.
+const MENTION: Recipe = Recipe {
+    pitch: 1.335,
+    keep: 0.40,
+    fade_start: 0.28,
+    fade_length: 0.12,
+    dry: 0.8,
+    taps: &[(0.120, 0.55)],
+    wet: 0.6,
+    level: 1.45,
+};
+
 /// Make the SJK chat sound from the talk sound's mono `talk` samples at `rate` Hz: play
 /// them [`PITCH`] times faster (pitch and speed rise together, [`quicken`]), keep the
 /// first [`KEEP`] seconds and fade their last [`FADE_LENGTH`] out ([`fade`]), add the two
@@ -96,6 +116,12 @@ pub(crate) fn variant(talk: &[f32], rate: u32) -> Vec<f32> {
 /// the [`WHISPER`] recipe.
 pub(crate) fn whisper_variant(talk: &[f32], rate: u32) -> Vec<f32> {
     make(&WHISPER, talk, rate)
+}
+
+/// Make a mention's sound from the talk sound, as [`variant`] does with the
+/// [`MENTION`] recipe.
+pub(crate) fn mention_variant(talk: &[f32], rate: u32) -> Vec<f32> {
+    make(&MENTION, talk, rate)
 }
 
 fn make(recipe: &Recipe, talk: &[f32], rate: u32) -> Vec<f32> {
@@ -251,6 +277,17 @@ impl GameAudio {
         self.output
             .decode_variant(whisper, &asset.bytes, extension, whisper_variant);
         self.handles.insert(WHISPER_KEY.to_owned(), whisper);
+        let mention = sjk_audio::SoundHandle(self.next_handle);
+        self.next_handle = self.next_handle.wrapping_add(1);
+        self.output
+            .decode_variant(mention, &asset.bytes, extension, mention_variant);
+        self.handles.insert(MENTION_KEY.to_owned(), mention);
+    }
+
+    /// Play a mention's sound (`mentions.rs`), as [`GameAudio::play_sjk_chat`] plays the
+    /// chat's; the frame posts it only while the chat sounds' master switch is on.
+    pub(super) fn play_mention(&mut self, source: SourceId, channel: ChannelId) {
+        self.play_local(MENTION_KEY, 1.0, source, channel);
     }
 
     /// Play the SJK chat sound as the game's chat beep plays: beside the listener, at

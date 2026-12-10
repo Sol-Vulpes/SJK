@@ -143,10 +143,13 @@ impl Shell {
         else {
             return Err(ShellError::ScriptNotFound(filename));
         };
-        // Cmd_Exec_f inserts the bytes at the front (`cmd.cpp:272-297`).
-        self.command_buffer
-            .insert_after_current(&text, exec_depth.saturating_add(1))?;
-        Ok(vec![format!("execing {filename}")])
+        // Cmd_Exec_f inserts the bytes at the front (`cmd.cpp:272-297`). Its lines set
+        // quietly (`QUIET_IN_CFG`): this line says how many there are.
+        let count =
+            self.command_buffer
+                .insert_after_current(&text, exec_depth.saturating_add(1), true)?;
+        let plural = if count == 1 { "" } else { "s" };
+        Ok(vec![format!("execing {filename}: {count} line{plural}")])
     }
 
     fn vstr_command(
@@ -164,7 +167,7 @@ impl Shell {
             .unwrap_or_default();
         // Cmd_Vstr_f feeds the value through Cbuf_InsertText (`cmd.cpp:303-317`).
         self.command_buffer
-            .insert_after_current(&value, exec_depth)?;
+            .insert_after_current(&value, exec_depth, self.running_from_file)?;
         Ok(Vec::new())
     }
 

@@ -6,16 +6,21 @@
 //! contents in a left, a centre and a right group. From 16/11 to 21/11/2026 a second bar
 //! stood on the top edge (`cg_statusBarTop`, retired) with the match's parts.
 //!
-//! - **Left:** the player's credits and DOOM coins (the hub's numbers, each an icon and
+//! - **Left:** every toy's switch, its picture lit while on (Sol, 10/12/2026: "put the toys
+//!   on the left"; they stood first in the right group until then, and
+//!   `cg_statusBarToysSide 1` puts them back there), then the player's credits and DOOM
+//!   coins (the hub's numbers, each an icon and
 //!   its number), then their match: the Force powers known (the selected one lit, one in
-//!   use dotted) and their place and score (the teams' scores in a team game). Until
+//!   use dotted), their place and score (the teams' scores in a team game) and the time
+//!   left when the server sets a time limit (in the centre, after the weapons, until
+//!   10/12/2026; Sol: "the time left on the left side, not in the middle"). Until
 //!   25/11/2026 the kyber shards, the dormant kybers, the Collection's New nudge, the
 //!   saber's kyber and what was on about the player stood there too (Sol: not needed).
 //!   The Force powers' levels are not shown: protocol 26 sends only Jump's and Sense's,
 //!   and the rest would be guesses.
 //! - **Centre:** the weapons they hold, by their selection icons, the one in hand lit with
-//!   its ammunition after the row, and the time left when the server sets a time limit.
-//! - **Right:** every toy's switch, its picture lit while on, who joins and leaves
+//!   its ammunition after the row.
+//! - **Right:** who joins and leaves
 //!   ([`feed`]), the server's name, the map, the game type, the players on the server over
 //!   its slots, the ping (the server's measure, as the scoreboard shows it, [`ping`]), the
 //!   frame rate, then the local time (24-hour) and the date (day first).
@@ -28,6 +33,11 @@
 //! parts that matter least go first ([`Part::keep`], the server's name, the toys and the
 //! feed before the clock and the time left, [`arrange`]). Tactical mode, which is there to
 //! fight, leaves the toys out.
+//!
+//! **Its look** ([`Look`], 10/12/2026) is the player's too: which side the toys stand on
+//! ([`TOYS_SIDE_CVAR`]), its size ([`SIZE_CVAR`], every piece and the room it keeps
+//! scaled together) and its ground ([`GLASS_CVAR`]: clear, the acrylic glass, or a darker
+//! glass). Each starts as the bar was, the toys on their new side.
 //!
 //! They show over play only, as the HUD's elements do: not under the menus or the
 //! console, not at an intermission, not over a demo (they tell the player's own things,
@@ -75,6 +85,17 @@ use std::time::{Duration, Instant};
 pub(crate) const CVAR: &str = "cg_statusBar";
 /// The top bar's switch until 21/11/2026, dropped from saved settings at load.
 pub(crate) const RETIRED_TOP_CVAR: &str = "cg_statusBarTop";
+/// Archived, default 0: the toys' side, 0 left, 1 right (where they stood until
+/// 10/12/2026).
+pub(crate) const TOYS_SIDE_CVAR: &str = "cg_statusBarToysSide";
+/// Archived, default 100: the bar's size in percent, its pieces and the room it keeps
+/// scaled together, held to [`SIZE_RANGE`].
+pub(crate) const SIZE_CVAR: &str = "cg_statusBarSize";
+/// The sizes [`SIZE_CVAR`] takes, in percent.
+pub(crate) const SIZE_RANGE: std::ops::RangeInclusive<i64> = 70..=150;
+/// Archived, default 1: the bar's ground, 0 clear (its hairline only), 1 the acrylic
+/// glass, 2 a darker glass.
+pub(crate) const GLASS_CVAR: &str = "cg_statusBarGlass";
 
 /// How often what the bars show is read again; the clock is read once a second.
 const EVERY: Duration = Duration::from_millis(250);
@@ -86,6 +107,61 @@ pub(crate) enum Group {
     Left,
     Centre,
     Right,
+}
+
+impl Group {
+    /// Its place along the bar, left first.
+    const fn rank(self) -> usize {
+        self as usize
+    }
+}
+
+/// The bar's ground ([`GLASS_CVAR`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Glass {
+    /// No ground: the pieces straight over the game, the hairline along the top kept.
+    Clear,
+    /// The SJK UI's clear acrylic glass (the default).
+    Acrylic,
+    /// The same glass, darker, for a busy or bright map.
+    Dark,
+}
+
+/// How the player set the bar out: the toys' side, its size and its ground.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Look {
+    /// Whether the toys stand in the left group (the default), else first in the right.
+    pub(crate) toys_left: bool,
+    /// Its size, 1.0 as designed.
+    pub(crate) size: f32,
+    pub(crate) glass: Glass,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            toys_left: true,
+            size: 1.0,
+            glass: Glass::Acrylic,
+        }
+    }
+}
+
+impl Look {
+    /// The look `console` sets; an unread or out-of-range value keeps its default.
+    pub(crate) fn read(console: Option<&ViewerConsole>) -> Self {
+        let integer = |name: &str| console.and_then(|console| console.integer_cvar(name));
+        let size = integer(SIZE_CVAR).unwrap_or(100);
+        Self {
+            toys_left: integer(TOYS_SIDE_CVAR) != Some(1),
+            size: size.clamp(*SIZE_RANGE.start(), *SIZE_RANGE.end()) as f32 / 100.0,
+            glass: match integer(GLASS_CVAR) {
+                Some(0) => Glass::Clear,
+                Some(2) => Glass::Dark,
+                _ => Glass::Acrylic,
+            },
+        }
+    }
 }
 
 /// A part of a bar, each with its own switch.
@@ -110,16 +186,17 @@ pub(crate) enum Part {
 }
 
 impl Part {
-    /// Every part, in the bar's order (the left group's, the centre's, the right's) and
-    /// the Settings rows'.
+    /// Every part, in the bar's order: the left group's, the centre's, the right's, the
+    /// toys first wherever they stand (first on the left, or first on the right as they
+    /// were until 10/12/2026).
     pub(crate) const ALL: [Self; 16] = [
+        Self::Toys,
         Self::Credits,
         Self::Coins,
         Self::Force,
         Self::Score,
-        Self::Weapons,
         Self::TimeLeft,
-        Self::Toys,
+        Self::Weapons,
         Self::Feed,
         Self::Server,
         Self::Map,
@@ -195,11 +272,12 @@ impl Part {
         }
     }
 
-    /// Where it stands on its bar.
-    pub(crate) const fn group(self) -> Group {
+    /// Where it stands on its bar, the toys on their side (`toys_left`, [`Look`]).
+    pub(crate) const fn group(self, toys_left: bool) -> Group {
         match self {
-            Self::Credits | Self::Coins | Self::Force | Self::Score => Group::Left,
-            Self::Weapons | Self::TimeLeft => Group::Centre,
+            Self::Toys if toys_left => Group::Left,
+            Self::Credits | Self::Coins | Self::Force | Self::Score | Self::TimeLeft => Group::Left,
+            Self::Weapons => Group::Centre,
             _ => Group::Right,
         }
     }
@@ -298,6 +376,24 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
             part.help(),
         ))?;
     }
+    cvars.register(CvarDefinition::new(
+        TOYS_SIDE_CVAR,
+        0_i64,
+        CvarFlags::ARCHIVE,
+        "Status bar's toys: 0 on the left (default), 1 on the right",
+    ))?;
+    cvars.register(CvarDefinition::new(
+        SIZE_CVAR,
+        100_i64,
+        CvarFlags::ARCHIVE,
+        "Status bar's size in percent, 70 to 150 (100 default)",
+    ))?;
+    cvars.register(CvarDefinition::new(
+        GLASS_CVAR,
+        1_i64,
+        CvarFlags::ARCHIVE,
+        "Status bar's ground: 0 clear, 1 glass (default), 2 dark glass",
+    ))?;
     Ok(())
 }
 
@@ -646,13 +742,22 @@ fn bar_height(k: f32) -> f32 {
 
 /// Where each piece goes along a bar `screen` pixels wide (at 1080 lines), the pieces
 /// given by their part (`parts`, in the bar's order: the left group's, the centre's, the
-/// right's) and width: their left edges from the screen's into `xs`, and whether each is
+/// right's; the toys in the group `toys_left` says) and width: their left edges from the
+/// screen's into `xs`, and whether each is
 /// kept into `kept`. The left group starts at the screen's left (past [`PAD`]), the right
 /// one ends at its right, the centre one is centred; while groups would come nearer than
 /// [`GROUP_GAP`], the piece of the part that matters least ([`Part::keep`]) among those
 /// in the way is left out, one at a time. A piece without width is left out.
-fn arrange(parts: &[Part], widths: &[f32], screen: f32, xs: &mut [f32], kept: &mut [bool]) {
+fn arrange(
+    parts: &[Part],
+    widths: &[f32],
+    screen: f32,
+    toys_left: bool,
+    xs: &mut [f32],
+    kept: &mut [bool],
+) {
     let count = parts.len().min(widths.len()).min(xs.len()).min(kept.len());
+    let group_of = |index: usize| parts[index].group(toys_left);
     for index in 0..count {
         kept[index] = widths[index] > 0.0;
     }
@@ -660,7 +765,7 @@ fn arrange(parts: &[Part], widths: &[f32], screen: f32, xs: &mut [f32], kept: &m
         let mut width = 0.0_f32;
         let mut last: Option<Part> = None;
         for index in 0..count {
-            if !kept[index] || parts[index].group() != group {
+            if !kept[index] || group_of(index) != group {
                 continue;
             }
             width += match last {
@@ -700,14 +805,7 @@ fn arrange(parts: &[Part], widths: &[f32], screen: f32, xs: &mut [f32], kept: &m
         if crowded == [false; 3] {
             break;
         }
-        let in_way = |index: usize| {
-            kept[index]
-                && crowded[match parts[index].group() {
-                    Group::Left => 0,
-                    Group::Centre => 1,
-                    Group::Right => 2,
-                }]
-        };
+        let in_way = |index: usize| kept[index] && crowded[group_of(index).rank()];
         let Some(least) = (0..count)
             .filter(|index| in_way(*index))
             .map(|index| parts[index].keep())
@@ -736,7 +834,7 @@ fn arrange(parts: &[Part], widths: &[f32], screen: f32, xs: &mut [f32], kept: &m
         let mut x = start;
         let mut last: Option<Part> = None;
         for index in 0..count {
-            if !kept[index] || parts[index].group() != group {
+            if !kept[index] || group_of(index) != group {
                 continue;
             }
             x += match last {
@@ -757,6 +855,7 @@ fn arrange(parts: &[Part], widths: &[f32], screen: f32, xs: &mut [f32], kept: &m
 struct Laid<I> {
     inputs: I,
     parts: Parts,
+    look: Look,
     viewport: [f32; 2],
     /// The text size.
     k: f32,
@@ -797,11 +896,13 @@ pub(crate) struct State {
     feed_read: Option<Instant>,
     /// The ping the top bar shows, followed snapshot by snapshot ([`ping`]).
     ping: ping::Ping,
-    /// The bars' switches and their parts', as read at an archive revision of the
-    /// console's cvars ([`ViewerConsole::archive_revision`]).
-    switches: Option<(u64, bool, Parts)>,
+    /// The bars' switches, their parts' and the look, as read at an archive revision of
+    /// the console's cvars ([`ViewerConsole::archive_revision`]).
+    switches: Option<(u64, bool, Parts, Look)>,
     /// The parts on this frame (Tactical mode's taken out).
     parts: Parts,
+    /// The look this frame.
+    look: Look,
     /// The room the bars keep this frame.
     reserved: Reserved,
     /// The parts showing a value this frame.
@@ -828,6 +929,7 @@ impl Default for State {
             ping: ping::Ping::default(),
             switches: None,
             parts: Parts(0),
+            look: Look::default(),
             reserved: Reserved::NONE,
             showing: Parts(0),
             scratch: String::with_capacity(48),
@@ -911,8 +1013,8 @@ impl State {
     }
 }
 
-/// Lay a bar out from `list` (its pieces, `count` of them) on `canvas`, `edge` the
-/// screen edge it is docked to; whether anything was drawn.
+/// Lay a bar out from `list` (its pieces, `count` of them) on `canvas` as `look` says;
+/// whether anything was drawn.
 #[allow(clippy::too_many_arguments)]
 fn build(
     canvas: &mut MenuCanvas,
@@ -920,10 +1022,11 @@ fn build(
     texts: Texts<'_>,
     viewport: [f32; 2],
     k: f32,
+    look: Look,
     measures: Measures<'_>,
     scratch: &mut String,
 ) -> bool {
-    let s = crate::menu::sjk::scale(viewport);
+    let s = crate::menu::sjk::scale(viewport) * look.size;
     canvas.begin_transparent(viewport);
     let count = list.len().min(MAX_PIECES);
     let mut widths = [0.0_f32; MAX_PIECES];
@@ -938,29 +1041,31 @@ fn build(
         &owners[..count],
         &widths[..count],
         viewport[0] / s,
+        look.toys_left,
         &mut xs[..count],
         &mut kept[..count],
     );
     let height = bar_height(k) * s;
     let top = viewport[1] - height;
     let bar = Rect::new(0.0, top, viewport[0], height);
-    glass(canvas, bar, s);
+    glass(canvas, bar, s, look.glass);
     let mut pen = pieces::Pen {
         canvas,
         middle: top + height * 0.5,
         s,
         k,
     };
-    let mut previous: Option<Part> = None;
+    // The last part drawn in each group: a rule stands between two parts of one group.
+    let mut previous: [Option<Part>; 3] = [None; 3];
     for index in 0..count {
         if !kept[index] {
             continue;
         }
         let (part, piece) = list[index];
         let x = xs[index] * s;
-        if let Some(previous) = previous
+        let group = part.group(look.toys_left).rank();
+        if let Some(previous) = previous[group]
             && previous != part
-            && previous.group() == part.group()
         {
             let rule = x - PART_GAP * 0.5 * s;
             let _ = pen.canvas.draw_list_mut().push(DrawCommand::SolidRect {
@@ -973,7 +1078,7 @@ fn build(
                 color: color::alpha(color::holo(), 0.28),
             });
         }
-        previous = Some(part);
+        previous[group] = Some(part);
         pieces::draw(
             &mut pen,
             piece,
@@ -991,19 +1096,32 @@ fn build(
 /// The bar's glass: clear acrylic across the screen (the game behind it blurred, a third of
 /// the ground's tint over it, `color::acrylic::BAR`; Sol, 17/11/2026: "the top bar and
 /// bottom bar really need much more transparency"), an amber hairline along its top.
-fn glass(canvas: &mut MenuCanvas, bar: Rect, s: f32) {
+/// [`Glass::Dark`] lays [`DARK_GLASS`] of the ground instead; [`Glass::Clear`] keeps the
+/// hairline alone.
+fn glass(canvas: &mut MenuCanvas, bar: Rect, s: f32, glass: Glass) {
     let list = canvas.draw_list_mut();
-    let _ = list.push(DrawCommand::Backdrop {
-        rect: bar,
-        radius: 0.0,
-        tint: color::tint(color::acrylic::BAR),
-    });
+    let tint = match glass {
+        Glass::Clear => None,
+        Glass::Acrylic => Some(color::acrylic::BAR),
+        Glass::Dark => Some(DARK_GLASS),
+    };
+    if let Some(amount) = tint {
+        let _ = list.push(DrawCommand::Backdrop {
+            rect: bar,
+            radius: 0.0,
+            tint: color::tint(amount),
+        });
+    }
     let hair = 1.0_f32.max(s);
     let _ = list.push(DrawCommand::SolidRect {
         rect: Rect::new(bar.x, bar.y, bar.width, hair),
         color: color::alpha(color::holo(), 0.34),
     });
 }
+
+/// How much of the ground [`Glass::Dark`] lays over the blurred game: a panel's
+/// (`color::acrylic::PANEL`), against the bar's own third.
+const DARK_GLASS: f32 = color::acrylic::PANEL;
 
 impl crate::GpuState {
     /// Whether play shows for the bars this frame, as for the HUD's elements: a game
@@ -1048,14 +1166,15 @@ impl crate::GpuState {
         let console = self.console.as_ref();
         // The switches are archived: read again only when one of those changes.
         let revision = console.map(ViewerConsole::archive_revision);
-        let (on, mut parts) = match self.status_bar.switches {
-            Some((kept, on, parts)) if Some(kept) == revision => (on, parts),
+        let (on, mut parts, look) = match self.status_bar.switches {
+            Some((kept, on, parts, look)) if Some(kept) == revision => (on, parts, look),
             _ => {
                 let on = console
                     .and_then(|console| console.bool_cvar(CVAR))
                     .unwrap_or(true);
-                let read = (on, Parts::read(console));
-                self.status_bar.switches = revision.map(|revision| (revision, read.0, read.1));
+                let read = (on, Parts::read(console), Look::read(console));
+                self.status_bar.switches =
+                    revision.map(|revision| (revision, read.0, read.1, read.2));
                 read
             }
         };
@@ -1089,7 +1208,8 @@ impl crate::GpuState {
         }
         state.bar.shown = shown;
         state.parts = parts;
-        let s = crate::menu::sjk::scale(viewport);
+        state.look = look;
+        let s = crate::menu::sjk::scale(viewport) * look.size;
         let height = bar_height(self.ui_font.style().scale.max(0.5)) * s;
         state.reserved = Reserved {
             top: 0.0,
@@ -1122,6 +1242,7 @@ impl crate::GpuState {
     /// shapes go into the frame's layers.
     pub(crate) fn append_status_bars(&mut self, viewport: [f32; 2]) -> bool {
         let parts = self.status_bar.parts;
+        let look = self.status_bar.look;
         let k = self.ui_font.style().scale.max(0.5);
         let state = &mut self.status_bar;
         if !state.bar.shown {
@@ -1145,6 +1266,7 @@ impl crate::GpuState {
         let laid = Laid {
             inputs: (state.inputs, state.top_inputs),
             parts,
+            look,
             viewport,
             k,
         };
@@ -1159,6 +1281,7 @@ impl crate::GpuState {
                     texts,
                     viewport,
                     k,
+                    look,
                     measures,
                     &mut state.scratch,
                 );
@@ -1239,15 +1362,38 @@ mod tests {
         for (index, part) in Part::ALL.iter().enumerate() {
             assert_eq!(part.order(), index);
         }
-        let groups: Vec<Group> = Part::ALL.iter().map(|part| part.group()).collect();
-        assert!(groups.windows(2).all(|pair| {
-            let rank = |group: Group| match group {
-                Group::Left => 0,
-                Group::Centre => 1,
-                Group::Right => 2,
-            };
-            rank(pair[0]) <= rank(pair[1])
-        }));
+        let groups: Vec<Group> = Part::ALL.iter().map(|part| part.group(true)).collect();
+        assert!(
+            groups
+                .windows(2)
+                .all(|pair| pair[0].rank() <= pair[1].rank())
+        );
+        // The toys on the left by default, first on the right when set there.
+        assert_eq!(Part::Toys.group(true), Group::Left);
+        assert_eq!(Part::Toys.group(false), Group::Right);
+        assert_eq!(Part::ALL[0], Part::Toys);
+    }
+
+    /// The look starts as the bar was designed, the toys on the left; the console's values
+    /// are held to their range.
+    #[test]
+    fn the_look_reads_its_three_settings() {
+        assert_eq!(Look::read(None), Look::default());
+        let directory = tempfile::tempdir().unwrap();
+        let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        assert_eq!(Look::read(Some(&console)), Look::default());
+        console.set_cvar(TOYS_SIDE_CVAR, "1");
+        console.set_cvar(SIZE_CVAR, "125");
+        console.set_cvar(GLASS_CVAR, "2");
+        let look = Look::read(Some(&console));
+        assert!(!look.toys_left);
+        assert_eq!(look.size, 1.25);
+        assert_eq!(look.glass, Glass::Dark);
+        console.set_cvar(SIZE_CVAR, "400");
+        console.set_cvar(GLASS_CVAR, "0");
+        let look = Look::read(Some(&console));
+        assert_eq!(look.size, 1.5);
+        assert_eq!(look.glass, Glass::Clear);
     }
 
     /// The one bar holds the player's things and the match's in the bar's order: the
@@ -1272,8 +1418,9 @@ mod tests {
         let mut out = [NO_PIECE; MAX_PIECES];
         let count = bar_pieces(&inputs, &top, Parts::ALL, &mut out);
         let parts: Vec<Part> = out[..count].iter().map(|(part, _)| *part).collect();
-        assert!(parts.starts_with(&[Part::Credits]));
+        assert!(parts.starts_with(&[Part::Toys; TOY_COUNT]));
         let at = |part: Part| parts.iter().position(|p| *p == part).unwrap();
+        assert_eq!(at(Part::Credits), TOY_COUNT);
         assert!(at(Part::Credits) < at(Part::Force));
         assert!(at(Part::Force) < at(Part::TimeLeft));
         assert!(at(Part::TimeLeft) < at(Part::Map));
@@ -1400,7 +1547,7 @@ mod tests {
         assert!(
             out[..5]
                 .windows(2)
-                .all(|pair| pair[0].0.group() as u8 <= pair[1].0.group() as u8),
+                .all(|pair| pair[0].0.group(true).rank() <= pair[1].0.group(true).rank()),
             "in the groups' order"
         );
     }
@@ -1470,7 +1617,7 @@ mod tests {
         let widths = [20.0, 20.0, 50.0, 40.0, 30.0];
         let mut xs = [0.0; 5];
         let mut kept = [false; 5];
-        arrange(&parts, &widths, 1920.0, &mut xs, &mut kept);
+        arrange(&parts, &widths, 1920.0, true, &mut xs, &mut kept);
         assert_eq!(kept, [true; 5]);
         assert_eq!(xs[0], PAD);
         assert_eq!(xs[1], PAD + 20.0 + GAP);
@@ -1484,7 +1631,8 @@ mod tests {
     /// a group out of the way keeps everything.
     #[test]
     fn what_matters_least_goes_first_when_room_runs_out() {
-        // Right group: 4 toys and the time; centre: the weapons. 400 wide.
+        // Right group (the toys set on the right): 4 toys and the time; centre: the
+        // weapons. 400 wide.
         let parts = [
             Part::Weapons,
             Part::Toys,
@@ -1496,27 +1644,57 @@ mod tests {
         let widths = [60.0, 30.0, 30.0, 30.0, 30.0, 40.0];
         let mut xs = [0.0; 6];
         let mut kept = [false; 6];
-        arrange(&parts, &widths, 410.0, &mut xs, &mut kept);
+        arrange(&parts, &widths, 410.0, false, &mut xs, &mut kept);
         // Middle 205, the weapons 175..235; the right group must end by 396 and start at
         // 267 or later: the time (40) and two toys (30 + 7 + 30, + 21 to the time) fit.
         assert_eq!(kept, [true, true, true, false, false, true]);
         assert!(xs[1] >= 235.0 + GROUP_GAP, "{xs:?}");
         // Ten narrower: one toy fewer.
-        arrange(&parts, &widths, 400.0, &mut xs, &mut kept);
+        arrange(&parts, &widths, 400.0, false, &mut xs, &mut kept);
         assert_eq!(kept, [true, true, false, false, false, true]);
         // Narrower: the toys all go, the time stays.
-        arrange(&parts, &widths, 300.0, &mut xs, &mut kept);
+        arrange(&parts, &widths, 300.0, false, &mut xs, &mut kept);
         assert_eq!(kept, [true, false, false, false, false, true]);
         // The feed loses its oldest (first) entry first.
         let parts = [Part::TimeLeft, Part::Feed, Part::Feed, Part::Fps];
         let widths = [60.0, 50.0, 50.0, 40.0];
         let mut xs = [0.0; 4];
         let mut kept = [false; 4];
-        arrange(&parts, &widths, 420.0, &mut xs, &mut kept);
+        // The time left stands on the left (60), the feed and frame rate on the right (168):
+        // with 232 of room, one feed entry has to go.
+        arrange(&parts, &widths, 260.0, true, &mut xs, &mut kept);
         assert_eq!(kept, [true, false, true, true]);
         // A piece without width is never kept; with room, everything is.
-        arrange(&parts, &[60.0, 0.0, 50.0, 40.0], 1920.0, &mut xs, &mut kept);
+        arrange(
+            &parts,
+            &[60.0, 0.0, 50.0, 40.0],
+            1920.0,
+            true,
+            &mut xs,
+            &mut kept,
+        );
         assert_eq!(kept, [true, false, true, true]);
+    }
+
+    /// The toys on the left stand first from the screen's left end, the money after them;
+    /// set on the right, they stand first in the right group, the time at its end.
+    #[test]
+    fn the_toys_stand_on_their_side() {
+        let parts = [Part::Toys, Part::Toys, Part::Credits, Part::Time];
+        let widths = [17.0, 17.0, 60.0, 40.0];
+        let mut xs = [0.0; 4];
+        let mut kept = [false; 4];
+        arrange(&parts, &widths, 1920.0, true, &mut xs, &mut kept);
+        assert_eq!(kept, [true; 4]);
+        assert_eq!(xs[0], PAD);
+        assert_eq!(xs[1], PAD + 17.0 + GAP);
+        assert_eq!(xs[2], PAD + 34.0 + GAP + PART_GAP);
+        assert_eq!(xs[3], 1920.0 - PAD - 40.0);
+        arrange(&parts, &widths, 1920.0, false, &mut xs, &mut kept);
+        assert_eq!(xs[2], PAD, "the money at the left end");
+        assert_eq!(xs[3], 1920.0 - PAD - 40.0);
+        assert_eq!(xs[1], xs[3] - PART_GAP - 17.0);
+        assert_eq!(xs[0], xs[1] - GAP - 17.0);
     }
 
     /// Two sides without a centre share the room; one group too wide for the screen loses
@@ -1527,13 +1705,13 @@ mod tests {
         let widths = [100.0, 100.0, 150.0, 50.0];
         let mut xs = [0.0; 4];
         let mut kept = [false; 4];
-        arrange(&parts, &widths, 480.0, &mut xs, &mut kept);
+        arrange(&parts, &widths, 480.0, true, &mut xs, &mut kept);
         // Room 452: 207 + 32 + 221 = 460 > 452, so the server's name goes.
         assert_eq!(kept, [true, true, false, true]);
         let parts = [Part::Force; 3];
         let mut xs = [0.0; 3];
         let mut kept = [false; 3];
-        arrange(&parts, &[100.0; 3], 250.0, &mut xs, &mut kept);
+        arrange(&parts, &[100.0; 3], 250.0, true, &mut xs, &mut kept);
         assert_eq!(kept, [true, true, false]);
     }
 

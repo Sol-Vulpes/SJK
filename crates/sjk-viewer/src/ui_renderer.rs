@@ -248,6 +248,9 @@ const POLYGON_MODE: f32 = 7.0;
 /// `parameters.y` value that selects the acrylic backdrop shader path (`ui_shapes.wgsl`).
 const BACKDROP_MODE: f32 = 8.0;
 
+/// `parameters.y` value that selects the menu effects' shader path (`ui_shapes.wgsl`).
+const EFFECT_MODE: f32 = 9.0;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(super) struct ShapeVertex {
@@ -1124,6 +1127,18 @@ impl ShapeRenderer {
                         viewport,
                     );
                 }
+                DrawCommand::Effect { rect, effect } => {
+                    let (pieces, count) = sjk_ui::effect_pieces(&effect, rect);
+                    for piece in &pieces[..count] {
+                        self.push_effect(
+                            rect,
+                            clipped(*piece, clips[clip_depth]),
+                            effect,
+                            opacity[opacity_depth],
+                            viewport,
+                        );
+                    }
+                }
                 DrawCommand::Backdrop { rect, radius, tint } => {
                     let shown = clipped(rect, clips[clip_depth]);
                     if self.backdrop.ready() {
@@ -1709,6 +1724,53 @@ impl ShapeRenderer {
                 parameters: [shine.alpha * opacity, SHINE_MODE],
                 uv: [shown.x - rect.x, shown.y - rect.y],
             }));
+    }
+
+    /// One quad over `shown` (a piece of the effect over `rect`, cut by the clip);
+    /// `ui_shapes.wgsl` shades it per pixel as [`sjk_ui::effect_shade`] does, from the
+    /// effect packed in the colours: `local` is the pixel's place from `rect`'s top left
+    /// and `size` the area's, so the pattern holds to the whole area.
+    fn push_effect(
+        &mut self,
+        rect: Rect,
+        shown: Rect,
+        effect: sjk_ui::Effect,
+        opacity: f32,
+        viewport: [f32; 2],
+    ) {
+        if shown.width <= 0.0
+            || shown.height <= 0.0
+            || effect.alpha * opacity <= 0.0
+            || self.vertices.len() + 6 > MAX_SHAPE_VERTICES
+        {
+            return;
+        }
+        art::untextured(&mut self.runs, self.vertices.len());
+        let kind = match effect.kind {
+            sjk_ui::EffectKind::Lamp => 0.0,
+            sjk_ui::EffectKind::Meteors => 1.0,
+            sjk_ui::EffectKind::Spotlight => 2.0,
+            sjk_ui::EffectKind::MovingBorder => 3.0,
+            sjk_ui::EffectKind::Sparkles => 4.0,
+        };
+        let corners = [
+            [shown.x, shown.y],
+            [shown.right(), shown.y],
+            [shown.right(), shown.bottom()],
+            [shown.x, shown.y],
+            [shown.right(), shown.bottom()],
+            [shown.x, shown.bottom()],
+        ];
+        let [r, g, b] = effect.colour;
+        self.vertices.extend(corners.map(|[x, y]| ShapeVertex {
+            position: [x / viewport[0] * 2.0 - 1.0, 1.0 - y / viewport[1] * 2.0],
+            local: [x - rect.x, y - rect.y],
+            size: [rect.width, rect.height],
+            start_color: [r, g, b, effect.time],
+            end_color: [kind, effect.radius, effect.focus[0], effect.focus[1]],
+            parameters: [effect.alpha * opacity, EFFECT_MODE],
+            uv: [effect.amount, 0.0],
+        }));
     }
 
     /// One quad over `shown` (the part of the backdrop at `rect` left by the clip);

@@ -34,6 +34,25 @@ pub fn query_server_status(
     parse_status_response(&packet)
 }
 
+/// Ask every server in `servers` for its status at once, as
+/// [`crate::query_server_infos`] asks for their info, and hand each answer to `found`
+/// as it arrives; servers that never answer are simply absent. The server browser's
+/// player search reads who plays where from these answers, as retail's Find Player
+/// asked every listed server for its status.
+pub fn query_server_statuses(
+    servers: &[SocketAddr],
+    timeout: Duration,
+    mut found: impl FnMut(SocketAddr, ServerStatus),
+) -> Result<(), NetworkError> {
+    crate::query_servers(
+        servers,
+        "getstatus sjk",
+        timeout,
+        parse_status_response,
+        |server, status, _| found(server, status),
+    )
+}
+
 /// Parse a raw `statusResponse` packet (OOB prefix included).
 pub fn parse_status_response(packet: &[u8]) -> Result<ServerStatus, NetworkError> {
     let payload = packet
@@ -82,5 +101,48 @@ mod charset_tests {
             status.info.get("sv_hostname"),
             Some("\u{bb}JoF\u{ab} Temple")
         );
+    }
+}
+
+#[cfg(test)]
+mod many_tests {
+    use super::query_server_statuses;
+    use std::net::UdpSocket;
+    use std::time::Duration;
+
+    /// Every server asked answers with its players; one asked with `getstatus`.
+    #[test]
+    fn several_servers_say_who_plays_there() {
+        let servers: Vec<UdpSocket> = (0..3)
+            .map(|_| UdpSocket::bind("127.0.0.1:0").expect("a local server"))
+            .collect();
+        let addresses: Vec<_> = servers
+            .iter()
+            .map(|server| server.local_addr().unwrap())
+            .collect();
+        let answering = std::thread::spawn(move || {
+            let mut packet = [0_u8; 1_400];
+            for (index, server) in servers.iter().enumerate() {
+                server
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let (length, client) = server.recv_from(&mut packet).expect("a getstatus");
+                assert!(packet[..length].starts_with(b"\xff\xff\xff\xffgetstatus"));
+                let mut answer = vec![0xff; 4];
+                answer.extend(
+                    format!("statusResponse\n\\sv_hostname\\s{index}\n3 40 \"^1Kyle{index}\"\n")
+                        .bytes(),
+                );
+                server.send_to(&answer, client).unwrap();
+            }
+        });
+        let mut names = Vec::new();
+        query_server_statuses(&addresses, Duration::from_millis(500), |_, status| {
+            names.push(status.players[0].name.clone());
+        })
+        .expect("the query");
+        answering.join().unwrap();
+        names.sort();
+        assert_eq!(names, ["^1Kyle0", "^1Kyle1", "^1Kyle2"]);
     }
 }

@@ -98,8 +98,11 @@ migrated, except where the table says so. Where each is documented:
 | `con_drawNotify` | off (no console feed at the top left; chat keeps its box) | [Classic console](client.md#classic-console) |
 | `cg_drawClock` | off (no local time clock on the HUD) | [Local time clock](client.md#local-time-clock) |
 | `cg_statusBar`, `cg_statusBarTop` | on (Sol, 16/11/2026): a bar docked to the screen's bottom and one to its top, the HUD inside them; their parts' switches on; each offered again in the News panel | [Status bars](client.md#status-bars) |
+| `cg_statusBarToysSide`, `cg_statusBarSize`, `cg_statusBarGlass` | 0 toys on the left (Sol, 10/12/2026; on the right before), 100 %, 1 the acrylic glass | [Status bars](client.md#status-bars) |
+| `cg_tacticalRemaps` | 3: Tactical leaves server remaps out at Max only, as before it existed (1 from Minimal, 2 from Medium, 0 never) | [Tactical mode](client.md#tactical-mode) |
 | `con_chatOnly` | off (the open console shows every line) | [Classic console](client.md#classic-console) |
 | `cl_chatTranslate` | on: a click on a chat line (feed or console), `/tr`, `tr` and the SJK chat page's Translate put a chosen line into the `cl_chatTranslateTo` language (English by default) through the hub; nothing is translated unasked | [Chat translation](client.md#chat-translation) |
+| `cl_sjkChatMentions` | on (Sol, 09/12/2026): a chat line with `@` and the player's name is highlighted, pings, flashes the taskbar and shows a banner; offered in the News panel | [Mentions](hub-chat.md#mentions) |
 | `cl_experimentalShowcase` | off (the experimental `ghost` and `mimic` commands, staff keys only) | [Ghost replay](client.md#ghost-replay) |
 | `ui_sliderPeek` | on: over a match, a Settings slider held a moment fades the rest of the screen away | [Settings](sjk-ui.md#settings) |
 | `ui_launcherNotice` | on: without the SJK Launcher on the computer, the main page says it is out, with a link | [Main page](sjk-ui.md#main-page) |

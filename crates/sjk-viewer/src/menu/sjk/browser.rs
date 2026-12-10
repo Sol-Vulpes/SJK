@@ -13,7 +13,7 @@ use super::{
     Frame, SearchPill, TextTarget, color, key_hint, key_hint_width, kit, text, top_bar, wrap,
 };
 use crate::console::ViewerConsole;
-use crate::menu::browser_filters::BASE as FILTER_BASE;
+use crate::menu::browser_filters::{BASE as FILTER_BASE, MOD_TOKEN, MODE_TOKEN, PING_TOKEN};
 use crate::menu::browser_table::TABLE_TOKEN;
 use crate::menu::browser_view::{
     ADD_FAVOURITE_TOKEN, ADDRESS_TOKEN, BACK_TOKEN, COPY_IP_TOKEN, FAVOURITE_TOKEN, FILTER_TOKEN,
@@ -23,6 +23,8 @@ use crate::menu::levelshot::{Preview, cover_uv};
 use crate::menu::{ClientMenu, MenuAction};
 use crate::menu_widgets::{MenuCanvas, TAB_BASE, TextFamily};
 use crate::player_menu::ReturnTarget;
+use crate::server_browser::RosterPlayer;
+use crate::server_browser::filters::MODS;
 use crate::server_browser::{
     DetailsState, Fact, ServerBrowser, ServerEntry, SortColumn, gametype_name,
 };
@@ -173,15 +175,19 @@ enum Side {
     Full,
     Locked,
     Mode,
+    Mod,
+    Ping,
 }
 
-const SIDE: [Side; 6] = [
+const SIDE: [Side; 8] = [
     Side::All,
     Side::Favourites,
     Side::Empty,
     Side::Full,
     Side::Locked,
     Side::Mode,
+    Side::Mod,
+    Side::Ping,
 ];
 
 impl Side {
@@ -193,8 +199,15 @@ impl Side {
             Self::Empty => FILTER_BASE,
             Self::Full => FILTER_BASE + 1,
             Self::Locked => FILTER_BASE + 2,
-            Self::Mode => FILTER_BASE + 4,
+            Self::Mode => MODE_TOKEN,
+            Self::Mod => MOD_TOKEN,
+            Self::Ping => PING_TOKEN,
         }
+    }
+
+    /// Whether it is a cycler (Left and Right step it) rather than a switch or a source.
+    fn cycles(self) -> bool {
+        matches!(self, Self::Mode | Self::Mod | Self::Ping)
     }
 
     /// The item answering to `token`, as its place in [`SIDE`].
@@ -280,7 +293,7 @@ impl ClientMenu {
             dialog.is_none().then_some(SearchPill {
                 query: self.browser.filter_text(),
                 active: self.filter_editing,
-                prompt: "Find a server or map",
+                prompt: "Find a server, map or player",
                 found,
                 token: FILTER_TOKEN,
             }),
@@ -345,8 +358,12 @@ impl ClientMenu {
                 KeyCode::ArrowDown | KeyCode::KeyS => {
                     self.sjk_browser.side = Some((index + 1) % SIDE.len());
                 }
-                KeyCode::ArrowLeft if side == Side::Mode => self.step_browser_mode(-1, console),
-                KeyCode::ArrowRight if side == Side::Mode => self.step_browser_mode(1, console),
+                KeyCode::ArrowLeft if side.cycles() => {
+                    self.step_browser_cycler(side.token(), -1, console);
+                }
+                KeyCode::ArrowRight if side.cycles() => {
+                    self.step_browser_cycler(side.token(), 1, console);
+                }
                 KeyCode::ArrowRight | KeyCode::Escape => self.sjk_browser.side = None,
                 KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
                     self.take_side(side, console);
@@ -370,8 +387,8 @@ impl ClientMenu {
 
     /// A click on `token` (at `position`) on the SJK UI's browser, before the
     /// shared pointer: a left-column item takes the keyboard (anything else
-    /// hands it back to the list), and the game type steps back when clicked
-    /// on its left half. `None` leaves the click to the shared pointer.
+    /// hands it back to the list), and a cycler (game type, mod, ping) steps back
+    /// when clicked on its left half. `None` leaves the click to the shared pointer.
     pub(crate) fn sjk_browser_pointer(
         &mut self,
         token: u16,
@@ -379,13 +396,13 @@ impl ClientMenu {
         console: &mut ViewerConsole,
     ) -> Option<MenuAction> {
         self.sjk_browser.side = Side::of_token(token);
-        if token != Side::Mode.token() {
+        if !Side::of_token(token).is_some_and(|index| SIDE[index].cycles()) {
             return None;
         }
         let back = position
             .zip(self.ui.rect_for(token))
             .is_some_and(|(point, rect)| point.x < rect.x + rect.width * 0.5);
-        self.step_browser_mode(if back { -1 } else { 1 }, console);
+        self.step_browser_cycler(token, if back { -1 } else { 1 }, console);
         Some(MenuAction::None)
     }
 
@@ -397,7 +414,9 @@ impl ClientMenu {
                 self.browser.set_favorites_only(side == Side::Favourites);
                 self.browser_focus = ROW_TOKEN + self.browser.selected() as u16;
             }
-            Side::Mode => self.step_browser_mode(1, console),
+            Side::Mode | Side::Mod | Side::Ping => {
+                self.step_browser_cycler(side.token(), 1, console);
+            }
             Side::Empty | Side::Full | Side::Locked => {
                 let _ = self.activate_filter(side.token(), console);
             }
@@ -564,6 +583,10 @@ impl ClientMenu {
             .collect::<Vec<_>>();
         let favourite = entries[0].address;
         self.browser.list_for_test(entries, &[favourite]);
+        // Who plays on CTF Night, for the player search's shot.
+        let ctf = entries_address("192.0.2.12:29070");
+        self.browser
+            .roster_for_test(ctf, &["^5Kyle ^7Katarn", "Jan", "^3Rosh"]);
         let names = [
             ("^1Darth ^7Sol", 41),
             ("^5Kyle", 37),
@@ -635,6 +658,12 @@ impl ClientMenu {
             .map(|entry| entry.address.to_string());
         self.password = typed.to_owned();
     }
+}
+
+/// A made-up server's address, for the world shots.
+#[cfg(test)]
+fn entries_address(address: &str) -> std::net::SocketAddr {
+    address.parse().expect("a shot's address")
 }
 
 /// What has the keyboard, for the keys at the bottom.
@@ -735,6 +764,8 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
         (Side::Full, "Full servers", filters.full),
         (Side::Locked, "Locked servers", filters.password),
         (Side::Mode, "Game type", false),
+        (Side::Mod, "Mod", false),
+        (Side::Ping, "Ping", false),
     ];
     for (row, (side, label, on)) in rows.into_iter().enumerate() {
         let index = row + 2;
@@ -758,14 +789,32 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
             FontWeight::Regular,
             TextAlign::Start,
         );
-        if side == Side::Mode {
+        if side.cycles() {
             let cycler = [SIDE_X + 136.0, middle - 19.0, SIDE_WIDTH - 148.0, 38.0];
-            let mode = if filters.mode < 0 {
-                "All"
-            } else {
-                gametype_name(Some(filters.mode))
-            };
-            kit::cycler(ui, frame, cycler, format_args!("{mode}"), None, focused);
+            let ping = filters.max_ping;
+            match side {
+                Side::Mode if filters.mode >= 0 => {
+                    let mode = gametype_name(Some(filters.mode));
+                    kit::cycler(ui, frame, cycler, format_args!("{mode}"), None, focused);
+                }
+                Side::Mod => {
+                    let label = MODS
+                        .get(filters.mod_choice)
+                        .map_or("All", |(label, _)| label);
+                    kit::cycler(ui, frame, cycler, format_args!("{label}"), None, focused);
+                }
+                Side::Ping if ping > 0 => {
+                    kit::cycler(
+                        ui,
+                        frame,
+                        cycler,
+                        format_args!("Up to {ping} ms"),
+                        None,
+                        focused,
+                    );
+                }
+                _ => kit::cycler(ui, frame, cycler, format_args!("All"), None, focused),
+            }
             let [x, y, width, height] = cycler;
             ui.hit_region(side.token(), frame.rect(x, y, width, height));
         } else {
@@ -899,8 +948,11 @@ fn draw_list(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser) {
             entry,
             top,
             row,
-            row == browser.selected(),
-            browser.is_favorite(entry.address),
+            RowMarks {
+                selected: row == browser.selected(),
+                favourite: browser.is_favorite(entry.address),
+                found: browser.found_player(entry.address),
+            },
         );
     }
     if browser.visible_len() > VISIBLE {
@@ -929,8 +981,12 @@ impl std::fmt::Display for EmptyNote<'_> {
         if !search.is_empty() {
             write!(
                 formatter,
-                "No server or map matches \u{201c}{search}\u{201d}."
-            )
+                "No server, map or player matches \u{201c}{search}\u{201d}."
+            )?;
+            if browser.player_search().is_some() {
+                formatter.write_str(" Still asking the servers who plays there...")?;
+            }
+            Ok(())
         } else if browser.favorites_only() && browser.favorites_listed() == 0 {
             formatter.write_str("No favourites answered. F on a server keeps it here.")
         } else if browser.entries().is_empty() && browser.is_refreshing() {
@@ -943,6 +999,13 @@ impl std::fmt::Display for EmptyNote<'_> {
     }
 }
 
+/// What sets a row apart: chosen, a favourite, a player the search found there.
+struct RowMarks<'a> {
+    selected: bool,
+    favourite: bool,
+    found: Option<&'a RosterPlayer>,
+}
+
 /// Server `entry`, row `row` of the list, on the line whose top is `top`.
 fn draw_row(
     ui: &mut MenuCanvas,
@@ -950,9 +1013,13 @@ fn draw_row(
     entry: &ServerEntry,
     top: f32,
     row: usize,
-    selected: bool,
-    favourite: bool,
+    marks: RowMarks<'_>,
 ) {
+    let RowMarks {
+        selected,
+        favourite,
+        found,
+    } = marks;
     let s = frame.s;
     let token = ROW_TOKEN + row as u16;
     let middle = top + ROW * 0.5;
@@ -973,12 +1040,29 @@ fn draw_row(
     }
     let humans = i32::from(entry.players) - entry.bots.max(0);
     let lock = if entry.password { 26.0 } else { 0.0 };
+    // A player the search found here goes under the name, which moves up for it.
+    let (name_top, name_height) = match found {
+        Some(_) => (top + 3.0, 30.0),
+        None => (top, ROW),
+    };
+    if let Some(player) = found {
+        text(
+            ui,
+            TextFamily::Body,
+            format_args!("Playing: {}", player.name),
+            frame.rect(NAME.x, top + 29.0, NAME.width - lock, 20.0),
+            14.0 * s,
+            color::gold_bright(),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+    }
     // The name in its colours; an empty server's faded, its colours too.
     text(
         ui,
         TextFamily::Body,
         format_args!("{}", entry.name),
-        frame.rect(NAME.x, top, NAME.width - lock, ROW),
+        frame.rect(NAME.x, name_top, NAME.width - lock, name_height),
         19.0 * s,
         match (selected, humans > 0) {
             (true, _) => Color::new(1.0, 1.0, 1.0, 1.0),
@@ -1413,6 +1497,10 @@ fn draw_detail(
             );
             for player in view.players.iter().skip(first).take(PLAYER_LINES) {
                 let bot = player.ping == 0;
+                if browser.search_matches_name(&player.name) {
+                    // A player the search found: a gold dot before the name.
+                    kit::changed_dot(ui, frame, DETAIL_X + 3.0, line_y + PLAYER_LINE * 0.5);
+                }
                 text(
                     ui,
                     TextFamily::Body,
@@ -1497,6 +1585,11 @@ fn limits(facts: &[Fact]) -> Option<String> {
 fn status_line(browser: &ServerBrowser, status: &str) -> String {
     let count = browser.entries().len();
     let refreshing = browser.is_refreshing();
+    if let (Some((answered, asked)), false) = (browser.player_search(), refreshing) {
+        return format!(
+            "Looking for players: {answered} of {asked} servers said who plays there..."
+        );
+    }
     match (count, refreshing) {
         (0, true) => "Asking the master server...".to_owned(),
         (count, true) => format!("{count} servers so far, more answering..."),
@@ -1534,6 +1627,8 @@ fn draw_keys(ui: &mut MenuCanvas, frame: &Frame, focus: &Focus) {
         Focus::Side(side) => {
             keys.push(match side {
                 Side::Mode => (&["Left", "Right"][..], "game type"),
+                Side::Mod => (&["Left", "Right"][..], "mod"),
+                Side::Ping => (&["Left", "Right"][..], "ping"),
                 Side::All | Side::Favourites => (&["Enter"][..], "show"),
                 _ => (&["Enter"][..], "switch"),
             });
@@ -1767,7 +1862,7 @@ const _: () = assert!(DETAIL_X + DETAIL_WIDTH <= 1824.0);
 const _: () = assert!(super::SEARCH_PILL[1] + super::SEARCH_PILL[3] < HEADER_TOP);
 const _: () = assert!(HEADER_TOP + HEADER_HEIGHT < ROWS_TOP);
 const _: () = assert!(ROWS_TOP + VISIBLE as f32 * ROW < KEYS_Y - 20.0);
-const _: () = assert!(FILTERS_TOP + 4.0 * FILTER_STEP < ACTIONS_TOP);
+const _: () = assert!(FILTERS_TOP + 6.0 * FILTER_STEP < ACTIONS_TOP);
 const _: () = assert!(ACTIONS_TOP + 3.0 * ACTION_HEIGHT + 24.0 < KEYS_Y - 20.0);
 const _: () = assert!(PICTURE[1] + PICTURE[3] < NAME_TOP && NAME_TOP + 72.0 < STATS_TOP);
 const _: () = assert!(STATS_TOP + 112.0 <= ADDRESS_Y && ADDRESS_Y + 52.0 < BUTTONS_TOP);
@@ -2161,8 +2256,11 @@ mod tests {
         menu.sjk_browser_key(KeyCode::ArrowDown, &mut console);
         menu.sjk_browser_key(KeyCode::Enter, &mut console);
         assert!(menu.browser.favorites_only());
-        // Up from the first item wraps to the game type, which Left and Right
-        // step.
+        // Up from the first item wraps to the ping, then the mod and the game
+        // type, which Left and Right step.
+        menu.sjk_browser_key(KeyCode::ArrowUp, &mut console);
+        menu.sjk_browser_key(KeyCode::ArrowUp, &mut console);
+        assert_eq!(menu.sjk_browser.side, Some(7));
         menu.sjk_browser_key(KeyCode::ArrowUp, &mut console);
         menu.sjk_browser_key(KeyCode::ArrowUp, &mut console);
         assert_eq!(menu.sjk_browser.side, Some(5));
@@ -2223,5 +2321,57 @@ mod tests {
         }
         assert!(menu.ui.rect_for(ROW_TOKEN).is_none());
         assert!(menu.ui.rect_for(FILTER_TOKEN).is_none());
+    }
+
+    /// A sort the player chose is kept in its cvars, and a saved one is taken back:
+    /// the browser opens sorted as it was left.
+    #[test]
+    fn the_sort_is_remembered_in_its_cvars() {
+        let (mut menu, mut console, _profile) = browsing();
+        menu.configure_browser(&mut console);
+        assert_eq!(menu.browser.sort_state(), (SortColumn::Ping, false));
+        menu.browser.sort_by(SortColumn::Players);
+        menu.configure_browser(&mut console);
+        assert_eq!(console.integer_cvar("ui_browserSort"), Some(2));
+        assert_eq!(console.integer_cvar("ui_browserSortDescending"), Some(1));
+        // As a saved config (or the console) sets them.
+        console.set_cvar("ui_browserSort", "0");
+        console.set_cvar("ui_browserSortDescending", "0");
+        menu.configure_browser(&mut console);
+        assert_eq!(menu.browser.sort_state(), (SortColumn::Name, false));
+        let first = menu
+            .browser
+            .visible_entry(0)
+            .map(|entry| entry.name.clone());
+        assert_eq!(first.as_deref(), Some("Far away"));
+    }
+
+    /// The mod and ping cyclers step their cvars round, and the list follows.
+    #[test]
+    fn the_mod_and_ping_cyclers_step_round() {
+        let (mut menu, mut console, _profile) = browsing();
+        menu.configure_browser(&mut console);
+        menu.step_browser_cycler(MOD_TOKEN, 1, &mut console);
+        assert_eq!(console.integer_cvar("ui_browserMod"), Some(1));
+        assert_eq!(menu.browser.visible_len(), 3);
+        menu.step_browser_cycler(MOD_TOKEN, 1, &mut console);
+        assert_eq!(console.integer_cvar("ui_browserMod"), Some(2));
+        assert_eq!(menu.browser.visible_len(), 0);
+        menu.step_browser_cycler(MOD_TOKEN, -2, &mut console);
+        assert_eq!(console.integer_cvar("ui_browserMod"), Some(0));
+        menu.step_browser_cycler(PING_TOKEN, 1, &mut console);
+        assert_eq!(console.integer_cvar("ui_browserMaxPing"), Some(60));
+        assert_eq!(menu.browser.visible_len(), 1);
+        menu.step_browser_cycler(PING_TOKEN, -1, &mut console);
+        menu.step_browser_cycler(PING_TOKEN, -1, &mut console);
+        assert_eq!(console.integer_cvar("ui_browserMaxPing"), Some(400));
+        assert_eq!(menu.browser.visible_len(), 3);
+        // A found player shows under the server's name and the screen still fits.
+        menu.browser
+            .roster_for_test("192.0.2.3:29070".parse().unwrap(), &["^5Kyle"]);
+        menu.browser.push_filter("kyle");
+        assert_eq!(menu.browser.visible_len(), 1);
+        menu.build_sjk_browser([1920.0, 1080.0]);
+        assert!(!menu.ui.overflowed());
     }
 }

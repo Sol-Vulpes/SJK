@@ -19,6 +19,10 @@
 //! while `cg_remapsShared` is on (the default, Sol's choice), ignores server remaps on
 //! those maps whose own choice is `default`. A map the player set `on` keeps them.
 //! `syncBlockRemaps` / `syncUnblockRemaps [map]` change the shared list (creator only).
+//!
+//! Tactical mode leaves every server remap out from the level `cg_tacticalRemaps` names
+//! (`tactical.rs`, [`crate::tactical::hides_remaps`]), whatever the lists say, without
+//! touching them: the mode below is 0 while it does, and the world follows at once.
 
 /// Maps whose server remaps are ignored, archived with the player's settings.
 pub(crate) const CVAR: &str = "cg_remapsBlockedMaps";
@@ -279,6 +283,9 @@ impl crate::GpuState {
         let Some(console) = self.console.as_ref() else {
             return 1;
         };
+        if crate::tactical::hides_remaps() {
+            return 0;
+        }
         let loaded = !map_name(map).is_empty();
         let text = |name| console.text_cvar(name).unwrap_or("");
         let choice = if loaded {
@@ -336,6 +343,9 @@ impl crate::GpuState {
         }
         if sync != Sync::None {
             self.remap_blocked_maps.seen(console.remap_maps_revisions());
+        }
+        if crate::tactical::hides_remaps() {
+            return 0;
         }
         self.remap_blocked_maps
             .mode(console.server_remaps_on(), console.remap_filter())
