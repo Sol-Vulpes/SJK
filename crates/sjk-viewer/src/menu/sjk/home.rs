@@ -24,6 +24,7 @@
 
 use super::chat_dock::{self, Dock, DockAction};
 use super::effects;
+use super::kit;
 use super::recent::Ago;
 use super::{Frame, color, fade, key_hint, key_hint_width, text};
 use crate::menu::MainDestination;
@@ -671,6 +672,15 @@ pub(crate) fn build(
             (false, false, _) => color::muted(),
         };
         let [x, y] = entry_point(index, entries.len());
+        // A clicked entry sinks and springs back about its words' start.
+        let press = (effects::enabled() && canvas.flourish.kit_moves())
+            .then(|| canvas.flourish.press_of(ENTRY_TOKEN + index as u16))
+            .flatten();
+        let pressed = effects::elements::push_press(
+            canvas,
+            frame.rect(x - 40.0, y - size * 0.62, 80.0, size * 1.2),
+            effects::elements::press_scale(press.map(|(_, since)| since)),
+        );
         text(
             canvas,
             TextFamily::Display,
@@ -681,6 +691,7 @@ pub(crate) fn build(
             FontWeight::Regular,
             TextAlign::Start,
         );
+        effects::pop_tilt(canvas, pressed);
         if chosen && !entry.hint.is_empty() {
             text(
                 canvas,
@@ -726,6 +737,15 @@ pub(crate) fn build(
             DOCK_TOKENS,
         );
     }
+    // The card lights as a tile does under the pointer, and stays lit for the keys.
+    kit::tile_light(
+        canvas,
+        &frame,
+        crate::profile_card::AREA,
+        18.0,
+        CARD_TOKEN,
+        home.focus == Focus::Card,
+    );
     crate::profile_card::draw(
         canvas,
         &frame,
@@ -824,18 +844,18 @@ fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<
             COLUMN_WIDTH + 24.0,
             SERVER_HEIGHT - 8.0,
         );
-        if focused {
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: target,
-                radius: 10.0 * s,
-                color: color::alpha(color::holo(), 0.1),
-            });
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(COLUMN_X - 14.0, top - 2.0, 3.0, SERVER_HEIGHT - 20.0),
-                radius: 1.5 * s,
-                color: color::gold_bright(),
-            });
-        }
+        kit::band_eased(
+            canvas,
+            frame,
+            [
+                COLUMN_X - 14.0,
+                top - 8.0,
+                COLUMN_WIDTH + 24.0,
+                SERVER_HEIGHT - 8.0,
+            ],
+            token,
+            focused,
+        );
         text(
             canvas,
             TextFamily::Display,

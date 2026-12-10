@@ -146,8 +146,13 @@ impl Browser {
     fn sjk_filters(&mut self, frame: &Frame) {
         let s = frame.s;
         let bottom = RAIL_TOP + FILTERS.len() as f32 * FILTER_STEP;
-        let lit = RAIL_TOP + self.tab as f32 * FILTER_STEP + FILTER_HEIGHT * 0.5;
-        kit::rail(
+        let lit = [
+            RAIL_X + 14.0,
+            RAIL_TOP + self.tab as f32 * FILTER_STEP - 4.0,
+            RAIL_WIDTH - 14.0,
+            FILTER_HEIGHT,
+        ];
+        kit::rail_lit(
             &mut self.ui,
             frame,
             RAIL_X,

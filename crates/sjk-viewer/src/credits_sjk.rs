@@ -1076,13 +1076,18 @@ impl Panel {
         self.rail_first = rows.first;
         let bottom = RAIL_TOP + rows.shown.saturating_sub(1) as f32 * rows.step + rows.height;
         if rows.shown > 0 {
-            kit::rail(
+            kit::rail_lit(
                 &mut self.ui,
                 frame,
                 RAIL_X,
                 RAIL_TOP - 14.0,
                 bottom + 14.0,
-                Some(RAIL_TOP + (current - rows.first) as f32 * rows.step + rows.height * 0.5),
+                Some([
+                    RAIL_X + 14.0,
+                    RAIL_TOP + (current - rows.first) as f32 * rows.step,
+                    RAIL_WIDTH - 14.0,
+                    rows.height,
+                ]),
             );
             let shown = rows.first..rows.first + rows.shown;
             for (row, index) in shown.enumerate() {

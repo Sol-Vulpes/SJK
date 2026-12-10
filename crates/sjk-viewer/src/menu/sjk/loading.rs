@@ -868,8 +868,20 @@ fn line(ui: &mut MenuCanvas, frame: &Frame, at: [f32; 3], progress: f32) {
                 color: color::gold(),
             },
         );
+        // A light sweeps along the gold while it loads (the kit's shimmer).
+        let into = super::effects::live::seconds() % SWEEP_EVERY;
+        super::effects::elements::shimmer(
+            ui,
+            frame,
+            [x, y - 5.0, lit, BAR_HEIGHT + 10.0],
+            (BAR_HEIGHT + 10.0) * 0.5,
+            into,
+        );
     }
 }
+
+/// Seconds between two lights sweeping along the load line.
+const SWEEP_EVERY: f32 = 1.6;
 
 /// The bottom row: the turning mark and the step in words (or what went
 /// wrong) on the left, the way out on the right.

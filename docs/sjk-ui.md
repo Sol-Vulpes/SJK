@@ -346,7 +346,16 @@ each inside an area the screen already had (nothing laid out anew for them):
 
 | Where | Effects | How |
 | --- | --- | --- |
-| Every kit button (`kit::look_button`) | Press (16), ripple on the main (gold) button, shimmer (10) on the main button the pointer rests on, moving border (4) on the keyboard's button | A click sinks the button and springs it back; the gold one ripples from the click (from its middle when the keys activate it through the canvas). The shimmer sweeps once on arrival and every 2.4 s while the pointer stays. The moving border shows only once a key was pressed last (the pointer moving hides it again), so a pointer player never sees a light running round a button the screen merely selected |
+| Every kit button (`kit::look_button`) | Press (16), glowing edge (9), ripple on the main (gold) button, shimmer (10) on the main button the pointer rests on, moving border (4) on the keyboard's button | A click sinks the button and springs it back; the gold one ripples from the click (from its middle when the keys activate it through the canvas). The edge of any button the pointer rests on lights nearest it, eased in and out. The shimmer sweeps once on arrival and every 2.4 s while the pointer stays. The moving border shows only once a key was pressed last (the pointer moving hides it again), so a pointer player never sees a light running round a button the screen merely selected |
+| Every lit row or entry (`kit::band`, `kit::band_eased`, `kit::lit_band`, the lit entry of `kit::rail` and `kit::rail_lit`, `kit::list_marked`'s rows) | Glowing edge (9) + spotlight (3) | Since `personal/fx-kit` (10/12/2026) a lit row has no bar at its side (Sol: side stripes read as "AI design"). It is a soft wash of the line-work and the theme's gold under a faint gold edge; with the effects on, its edge glows brightest nearest the pointer (felt from 40 px off it) or round its middle when the keys lit it, and a soft light sits under the pointer while it is on the row. `band_eased` eases the band in and out (about a third of a second) with the row's token, so it follows the pointer or the keys down a list, the row left fading behind it. The rail keeps its thin line; its chosen entry is told by its brighter words on such a band. Off: the wash and the faint edge |
+| Segments, switches, fields, cyclers, colour chips (`kit::segments`, `kit::switch_for`, `kit::field`, `kit::cycler`, `kit::chips`) | Press (16), ripple, glowing edge (9) | A segment sinks when clicked and the one it lights ripples from the click; the segment under the pointer lights its edge. A switch given its token (`switch_for`, Settings' rows) sinks when pressed, its knob slides across when it flips (180 ms, ease-out; only the switch the player is on is followed, four at most a canvas) and its edge glows while focused or hovered. A field or cycler glows round its edge under the pointer, softer while the keys focus it; the colour chip under the pointer glows round its ring |
+| Tiles (`kit::tile_light`) | Spotlight (3) + glowing edge (9) | For any tile or card the pointer rests on: the Collection hall's light, eased with the tile's token; a selected tile keeps its edge lit round its middle. The main page's profile card takes it |
+| Pop-up cards (`kit::card`) | Spotlight (3) + glowing edge (9) | The pointer over the card: a soft light under it and the card's edge lit nearest it |
+| Sub-headings (`kit::heading_revealed`) | Text reveal (5) | A heading appearing word by word, its rule drawing out after it. Settings' headings do when a page shows (one after another, 140 ms apart; not while a search is typed) |
+| Main page's entries and servers | Press (16), lit band | An entry clicked sinks and springs back; a server row under the pointer or the keys is on an eased lit band (its old gold bar is gone) |
+| Settings | Lit band, glowing edge, reveal | The chosen category and the one under the pointer on lit bands (no gold pill by the rail); the chosen and hovered rows on eased bands; switches slide; headings appear as a page shows |
+| Chat dock's field (main page) | | Lit, its line glows softly under the words; the gold bar at its left is gone |
+| Loading screen | Shimmer (10) | A light sweeps along the gold of the load line every 1.6 s while it loads |
 | Main page, servers' column | Lamp (1) + text reveal (5) | A lamp over the column's top (its area fixed from the column's rule to the right margin, over the heading and the first server's name), and the heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still under the lamp's gentle breathing |
 | Collection hall tiles | Spotlight (3) + glowing edge (9) | The tile under the pointer takes the soft light under it and its edge lit nearest it, eased in and out (`tile_shine::HoverEase`); they ease away when the keys move. The chosen tile keeps its gold frame |
 | Profile screen's row of tabs (and the player screen's, both `profile_hub::counted_tabs`) | Focus (14) | The tabs the pointer is not on dim while it rests on one, eased; no lift (they are words, not cards) |
@@ -1228,7 +1237,8 @@ that mode for the visit and leaves the player's choice as it was.
   (`menu::sjk::settings::MODE_SLOT`) on the rows and on Key bindings alike; F2
   (slot 29) switches to the other mode, on the category of the same name.
 - **Rail:** the mode's categories down a lit holo line on the left, each with its
-  settings icon. The one on show is gold with a gold bar on the line; none is lit
+  settings icon. The one on show has gold words on a lit band (`kit::rail_lit`, no gold
+  bar on the line since 10/12/2026), the one under the pointer a lit band too; none is lit
   while a search shows its results.
   - Simple: Display (resolution, render scale since 25/10/2026, display mode, vertical sync, FPS cap, field of
     view, brightness), Graphics (under Preset: the graphics preset dropdown;
@@ -1344,7 +1354,8 @@ that mode for the visit and leaves the player's choice as it was.
     once, as does the console opening, a card coming up over Settings or the window
     losing the focus (each takes the release away from Settings). A quick click never fades it, nor does it happen over the main menu's map
     or in First setup's pop-up ([slider_peek.rs](../crates/sjk-viewer/src/settings/slider_peek.rs)).
-  - The focused row has a soft band and a gold bar at its left; a row changed
+  - The focused row (and the one under the pointer) has a lit band whose edge glows
+    nearest the pointer, eased in and out (`kit::band_eased`); a row changed
     from its default a gold dot after its name, and when focused the reset arrow.
     The dot is placed from the name's width as the body font draws it (the
     player's `ui_textScale` and `ui_letterSpacing` included), 8 pixels after
@@ -1689,8 +1700,8 @@ detail's columns:
 
 - **Pages** (x 470, 360 wide, in the wheel's order: Force, General, Toys, Weather
   by default), under a sub-heading: a row each (56 tall), its
-  name and how many choices it has, the page whose choices show in gold (a gold
-  bar at its left while the focus is elsewhere); the focused row has the band
+  name and how many choices it has, the page whose choices show in gold (on a faint lit
+  band while the focus is elsewhere); the focused row has the band
   and, at its end, Rename, up, down and remove as small round controls (remove
   turns ember while it waits for a second Delete); the Force page's count reads
   "Your powers". Then "+ Add a page" in gold, "+ Add the Force page" in gold
@@ -1999,7 +2010,7 @@ and out as the classic board does, settling into place as it opens.
   player the hub knows (gold when vouched for, as elsewhere), at intermission a
   gold "Ready", then the score (as `score/deaths` when `cg_scoreDeaths` provides
   deaths), the minutes played, and the ping as the browser's signal bars and the number.
-  Your row has the UI's band with its gold bar, and its place, score, bars and
+  Your row has the UI's lit band, and its place, score, bars and
   ping in gold. Bots and players still joining are muted, with "Bot", "Joining"
   or "Connecting" for their ping.
 - **Compact** (`cg_compactScoreboard`, Settings > HUD > Scoreboard > "Compact SJK
