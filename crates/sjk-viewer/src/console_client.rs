@@ -349,6 +349,10 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ),
     (crate::map_edits::SYNC_COMMAND, crate::map_edits::SYNC_HELP),
     (crate::emote_help::COMMAND, crate::emote_help::HELP),
+    (
+        crate::ui_effects_gallery::COMMAND,
+        crate::ui_effects_gallery::HELP,
+    ),
     (crate::emote_picker::COMMAND, crate::emote_picker::HELP),
     (crate::news_panel::COMMAND, crate::news_panel::HELP),
     (
@@ -1502,6 +1506,7 @@ impl crate::GpuState {
             }
             crate::map_edits::SYNC_COMMAND => return self.map_edits_sync_command(),
             crate::emote_help::COMMAND => return self.emote_help_command(),
+            crate::ui_effects_gallery::COMMAND => return self.ui_effects_gallery_command(),
             crate::emote_picker::COMMAND => return self.emote_picker_command(),
             crate::news_panel::COMMAND => {
                 self.preview_whats_new();

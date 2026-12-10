@@ -473,6 +473,22 @@ fn raster(
                 let plain = sjk_ui::acrylic::fallback(*tint);
                 fill_rounded(image, *rect, *radius, clip, color(plain, o));
             }
+            DrawCommand::Effect { rect, effect } => {
+                let (pieces, count) = sjk_ui::effect_pieces(effect, *rect);
+                let size = [rect.width, rect.height];
+                for piece in &pieces[..count] {
+                    let (xs, ys) = span(*piece, clip);
+                    for y in ys {
+                        for x in xs.clone() {
+                            let point = [x as f32 + 0.5 - rect.x, y as f32 + 0.5 - rect.y];
+                            let [r, g, b, a] = sjk_ui::effect_shade(point, size, effect);
+                            if a > 0.0 {
+                                blend(image, x, y, [r, g, b, a * o]);
+                            }
+                        }
+                    }
+                }
+            }
             DrawCommand::CardShine { rect, shine } => {
                 let (xs, ys) = span(*rect, clip);
                 for y in ys {

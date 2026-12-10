@@ -11515,3 +11515,12 @@ test: Settings search "size nameplate": results with a place line under each nam
 test: Click Changed N: every moved setting, grouped; reset arrow puts one back.
 test: Search "lowjump": gold count on Key bindings; Enter opens them with the search.
 test: Network > Connection shows Packets per second and Download server files.
+
+[ui-effects-gallery]
+area: Menus & settings
+title: Effects gallery: lamp, meteors, spotlight, moving border, reveal, sparkles, tilt
+change: ui_effectsGallery opens 8 numbered areas to pick from; no real menu uses them yet.
+change: ui_effects (Settings > Interface > Menus) off shows the still fallbacks.
+test: ui_effectsGallery: lamp opens, meteors cross, light runs round Play, sparkles twinkle.
+test: The title fades in word by word; spotlight and tilt follow the pointer.
+test: Space holds them still; Esc closes; ui_effects 0: still fallbacks.

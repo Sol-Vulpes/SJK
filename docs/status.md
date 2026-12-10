@@ -1,3 +1,15 @@
+## SJK UI effects gallery (10/12/2026)
+
+`personal/ui-effects-gallery`, based on `main` `345362cc6`. Sol likes Aceternity UI's effects
+and asked for a few recreated natively, only cheap ones, as a gallery to choose from: a
+lamp over a title, meteors, a spotlight under the pointer, a light running round a
+button's edge, a word-by-word text reveal, sparkles and a tile's tilt, numbered in
+`ui_effectsGallery` ([sjk-ui.md](sjk-ui.md#effects)). One new shape command
+(`DrawCommand::Effect`, mode 9 of `ui_shapes.wgsl`) with a CPU reference and tests; the
+reveal and tilt are kit pieces over existing commands. `ui_effects` (on) turns them off. No
+real menu uses them yet. Verified by unit tests, the off-screen `ui_effects_gallery_shots`
+world shots and the `ui_effects_gpu_cost` timing; not seen in a game window.
+
 ## Pre-release sweep: shader parity, quieter logs (10/12/2026)
 
 `personal/release-sweep`, based on `main` `f687fc1c0`. From Sol's session logs
