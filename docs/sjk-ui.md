@@ -290,6 +290,87 @@ says) and the model on the stage holds the chosen blade; the chosen Mythical thi
 a new medal arrives in its ceremony and, the screen's one memorable thing, breathes
 gently while it waits ([New medal](#new-medal)). Nothing else moves on its own.
 
+### Effects
+
+Small flourishes a screen may lay over one of its fixed areas (Sol, 10/12/2026: a few
+effects like Aceternity UI's, recreated natively, only the cheap ones, "to make menus a
+little cooler"). Our own expressions, not a port of that library's code. **No real menu
+uses them yet:** the effects gallery below is where Sol picks which go where.
+
+| # | Effect | Kit piece | What it draws | Off (`ui_effects 0`) |
+| --- | --- | --- | --- | --- |
+| 1 | Lamp | `effects::lamp` | A white-hot line over a title with a soft halo, and a cone of the theme's gold widening as it falls from it, brightest under the middle; it opens out from a third of its width over its first second, then breathes gently | The line alone, still |
+| 2 | Meteors | `effects::meteors` | Six thin streaks falling to the lower left across the area, each on its own clock (no state: hashed from its number and the time), white heads and gold tails, over faint still stars | Nothing |
+| 3 | Spotlight | `effects::spotlight` | A soft round gold light under the pointer over a tile, the inside of the tile's rounded edge lit near it, as strong as the pointer's eased hold (`tile_shine::HoverEase`) | Nothing |
+| 4 | Moving border | `effects::moving_border` | A light running round a button's rounded edge once every 3.2 s (`BORDER_LAP`), white at its head and fading gold behind along a quarter of the edge, glowing a little either side; drawn as four strips along the edge, its middle left out | The edge in gold, still |
+| 5 | Text reveal | `effects::reveal` | A title appearing word by word, each fading in (420 ms, ease-out) as it rises a fifth of its size into place, 160 ms apart; text runs whose colour a `Tween` fades, no shader | Plain text at once |
+| 6 | Sparkles | `effects::sparkles` | Small four-pointed stars twinkling in and out, at most one in each 28-pixel cell, about a quarter of the cells, each at its own place and pace | Nothing |
+| 7 | Tilt | `effects::push_tilt`, `pop_tilt` | A tile leaning towards the pointer in perspective, the Collection cards' tilt (`cards::look::tilt_matrix` through `DrawCommand::PushTransform`): its corners are mapped, nothing else is drawn | Flat |
+
+Effects 1 to 4 and 6 are one `DrawCommand::Effect { rect, effect }` each
+([sjk-ui's effects.rs](../crates/sjk-ui/src/effects.rs)), shaded per pixel by
+`ui_shapes.wgsl` (`menu_effect`, the shapes' mode 9) from the effect packed in the
+vertex's colours, as the card finishes are: no texture, no pass or render target of its
+own, no blur. The CPU reference `sjk_ui::effect_shade` holds the same expressions (the
+off-screen menu snapshots draw with it) and its tests keep them honest; the loops are
+fixed and short (the meteors' six), and each returns early where it shows nothing (above
+the lamp's line, off the moving border's edge band, in a sparkle-less cell). All take the
+theme's colours (gold, gold bright), so they follow Solar, Sith, Jedi and custom themes.
+
+`ui_effects` (Settings > Interface > Menus, "Menu effects", on by default, live) turns
+them all off; each then shows the still fallback in the table. It is on by default like
+`ui_rarityEffects`: the SJK UI is SJK's own look, not a change to stock JKA, and nothing
+uses the effects yet. Whether a real menu's effect starts on stays Sol's call when one
+goes in.
+
+What each costs the GPU, measured by `ui_effects_gpu_cost` (`ui_effects_cost_test.rs`,
+timestamp queries around the UI shape renderer offscreen at 1920x1080, the median of 21
+passes of ten draws), in microseconds a frame, over a plain translucent rectangle of the
+same size:
+
+Measured 10/12/2026 on an RTX 5080 (Vulkan); the plain rectangle itself costs 9.6 us over the
+whole frame. A low-end or integrated GPU is roughly ten to twenty times slower, which still
+keeps each effect at a menu's size well under 50 us.
+
+| Effect | Whole 1920x1080 frame | Over plain | At a menu's size | Over plain |
+| --- | --- | --- | --- | --- |
+| Lamp | 11.3 | 1.6 | 800x360: 1.9 | 0.2 |
+| Meteors | 16.7 | 7.0 | 800x500: 3.7 | 1.5 |
+| Spotlight | 9.6 | 0.0 | 360x480: 1.1 | 0.0 |
+| Moving border | 0.7 | less (only its edge strips are drawn) | 280x56: 0.4 | 0.0 |
+| Sparkles | 9.9 | 0.2 | 800x360: 1.7 | 0.0 |
+
+The meteors are the dearest (their loop of six runs on every pixel of their area); none
+needed simplifying.
+
+The text reveal and the tilt add no shader work (a few text runs; four corners mapped).
+
+#### Effects gallery
+
+`ui_effectsGallery` (console) opens the gallery
+([ui_effects_gallery.rs](../crates/sjk-viewer/src/ui_effects_gallery.rs)) over the
+darkened menus or game menu, as the emote help card opens: eight areas laid out by hand
+on the 16:9 frame, four across and two down (400 by 380 from x 100, y 170, 40 apart),
+each with its number and name at its top left and a line on what it is at its foot, so
+Sol can answer "1, 4 and 6":
+
+1. Lamp over "Solar JK" and a line of menu words.
+2. Meteors over an area, "Servers" in it.
+3. Spotlight over a "Collection" tile.
+4. Moving border round an outlined "Play" button.
+5. Text reveal of "Welcome back to the Sun", replaying every 4 s.
+6. Sparkles over an area, "Mythical" in it.
+7. Tilt of a "Kyber" tile.
+8. Together (1+4+5+6): a title spot with sparkles, the lamp, the reveal and a Play button
+   with the moving border.
+
+The spotlight and the tilt follow the pointer over their tiles and drift by themselves
+while it is elsewhere, so a still picture shows them too. Space holds every effect still
+(its fallback, as `ui_effects 0` shows, without changing the setting) or lets them move
+again; Escape, Enter, Backspace or Close end it. Off-screen pictures:
+`ui_effects_gallery_shots` (`world_shot_ui_effects.rs`) renders it over duel6 at 0.3, 1
+and 2.5 s in the Solar and Sith themes, once held still, and a contact sheet of them.
+
 ## The map behind
 
 With Menu pictures on (Settings > Interface, `ui_menuPictures`, to save video

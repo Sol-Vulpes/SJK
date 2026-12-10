@@ -1559,6 +1559,10 @@ const HELP: &[(&str, &str)] = &[
         "Animates rarity: Rare frames breathe, Legendary ones catch a sheen, Mythical ones a running spark. Off keeps the tier frames still.",
     ),
     (
+        crate::menu::sjk::effects::CVAR,
+        "SJK UI flourishes: a lamp over titles, meteors, a light round the focused button, sparkles. Off keeps the menus still.",
+    ),
+    (
         crate::console::collection_panel::hall::CVAR,
         "The Collection opens on its hall, a tile to each kind with what is new in it. Off: your kybers, then the kind you used last.",
     ),

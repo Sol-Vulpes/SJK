@@ -415,6 +415,8 @@ mod status_bar_shots;
 mod emote_help_shots;
 #[path = "world_shot_emote_picker.rs"]
 mod emote_picker_shots;
+#[path = "world_shot_ui_effects.rs"]
+mod ui_effects_shots;
 
 #[path = "world_shot_alpha_notice.rs"]
 mod alpha_notice_shots;

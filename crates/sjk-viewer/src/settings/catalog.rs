@@ -1871,6 +1871,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Menu effects",
+        cvar: crate::menu::sjk::effects::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Collection hall",
         cvar: crate::console::collection_panel::hall::CVAR,
         kind: ValueKind::Bool,

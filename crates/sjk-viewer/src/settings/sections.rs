@@ -251,6 +251,7 @@ const INTERFACE: &[Section] = &[
             "ui_menuPictures",
             "ui_sliderPeek",
             "ui_rarityEffects",
+            "ui_effects",
             "ui_collectionHall",
             "cl_tradeWindowSize",
             "ui_launcherNotice",
