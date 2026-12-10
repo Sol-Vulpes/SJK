@@ -6323,7 +6323,10 @@ water as a dark see-through plane that a saber did not light (Sol's hub reports,
 Existing source-authority and downloaded-content restrictions remain in force:
 retail-authority protection wins when enabled (`fs_protectShaders`, on by
 default; changing it requires restart), and downloaded scripts may add new
-shaders but cannot replace installed definitions. This is format support in
+shaders but cannot replace installed definitions. Each catalogue load logs one line
+per archive that lost retail definitions (`shader authority: <pak> may not redefine
+N retail shaders (first four names, ...)`); until 10/12/2026 it logged a line per
+shader, three quarters of a session log with a few community packs installed. This is format support in
 the shared renderer, independent of menu style; no new setting is required.
 Rend2's separate `.omtr` companion selection is not implemented. Installed-map/GPU
 appearance with community override packs remains unverified.
