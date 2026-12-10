@@ -58,7 +58,9 @@ struct Uniforms {
 pub(crate) enum Framing {
     /// The whole medal on its ribbon, as `assets/medals/<id>.png`.
     Whole,
-    /// The medallion alone, filling the square, as `<id>_small.png`.
+    /// The medallion alone, filling the square, as `<id>_small.png` (only the
+    /// pictures' world shot draws it).
+    #[cfg_attr(not(test), allow(dead_code))]
     Medallion,
 }
 
@@ -153,6 +155,8 @@ struct Scratch {
 /// A medal's own texture and its UI binding.
 struct Display {
     side: u32,
+    /// Read back by the tests; the view keeps it alive in the game.
+    #[cfg_attr(not(test), allow(dead_code))]
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     group: wgpu::BindGroup,

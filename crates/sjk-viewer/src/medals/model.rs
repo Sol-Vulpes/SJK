@@ -58,6 +58,8 @@ pub(crate) struct Mesh<'a> {
     pub(crate) vertices: &'a [u8],
     /// Three `u16` indices (little-endian) per triangle.
     pub(crate) indices: &'a [u8],
+    /// How many vertices (the tests check the indices against it).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) vertex_count: u32,
     pub(crate) index_count: u32,
 }
