@@ -14,11 +14,16 @@
 //! [`DrawCommand::Effect`] each, shaded per pixel by the renderer (`ui_shapes.wgsl`); the
 //! reveal is text runs whose colour a [`Tween`] fades; the tilt maps the tile's corners
 //! ([`DrawCommand::PushTransform`]). None draws a pass, a texture or a blur of its own.
+//!
+//! The gallery's second page's elements (a glowing edge, a shimmer, a decrypt, a ticker,
+//! flip words, focus cards, a dock and a press with its ripple) are in [`elements`].
 
 use super::{Frame, color, text};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
 use sjk_ui::{Color, DrawCommand, Easing, Effect, EffectKind, FontWeight, Rect, TextAlign, Tween};
 use std::sync::atomic::{AtomicBool, Ordering};
+
+pub(crate) mod elements;
 
 /// The setting that turns the flourishes on or off.
 pub(crate) const CVAR: &str = "ui_effects";
@@ -42,9 +47,10 @@ pub(crate) fn register(cvars: &mut sjk_shell::CvarRegistry) -> Result<(), sjk_sh
         CVAR,
         1_i64,
         sjk_shell::CvarFlags::ARCHIVE,
-        "SJK UI flourishes: a lamp over titles, meteors, a spotlight under the pointer, \
-         a light round the focused button, titles fading in word by word, sparkles and \
-         tiles leaning to the pointer; 0 keeps them still",
+        "SJK UI flourishes: a lamp over titles, a spotlight and glowing edges under the \
+         pointer, a light round the focused button, shimmers, titles fading in or \
+         resolving, counting numbers, tiles leaning to the pointer and other touches; \
+         0 keeps them still",
     ))?;
     let on = |value: &sjk_shell::CvarValue| !matches!(value, sjk_shell::CvarValue::Integer(0));
     ENABLED.store(

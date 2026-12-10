@@ -1,3 +1,18 @@
+## SJK UI effects gallery, page 2 (10/12/2026)
+
+`personal/ui-effects-gallery-2`, based on `main` `4e5398adb`. Sol liked the lamp, spotlight,
+moving border, reveal and tilt of the first page, not the meteors and sparkles, and asked
+for more UI elements: a second page of `ui_effectsGallery` (Tab, Q/E or the page buttons)
+with 9 a glowing edge near the pointer, 10 a shimmer over a button, 11 a decrypting
+title, 12 a number ticker, 13 flip words, 14 focus cards, 15 a dock with a springing
+label and 16 a press with a ripple ([sjk-ui.md](sjk-ui.md#effects)). Three new kinds of
+`DrawCommand::Effect` (glowing edge, shimmer, ripple), each costing no more than a plain
+rectangle; the rest are CPU tweens. The pointer now drives the spotlight and tilt live
+(they drift only in the off-screen shots). No real menu uses any of them yet. Verified by
+unit tests, the off-screen `ui_effects_gallery_page_two_shots` world shots and the
+`ui_effects_gpu_cost` timing; not seen in a game window, so the live pointer, click and
+page switching are untested by hand.
+
 ## SJK UI effects gallery (10/12/2026)
 
 `personal/ui-effects-gallery`, based on `main` `345362cc6`. Sol likes Aceternity UI's effects
