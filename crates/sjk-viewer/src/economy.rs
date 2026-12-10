@@ -509,6 +509,7 @@ mod tests {
             count: 1,
             first: 0,
             last: 0,
+            crafted: 0,
         };
         let cards = [
             copy(Some("sun"), "normal"),

@@ -66,6 +66,9 @@ struct State {
     serial: u64,
     /// A level to build, its key.
     pending: Option<(usize, Arc<sjk_bsp::Bsp>)>,
+    /// The level the direct thread is building now, its key: still the level asked
+    /// for, so the next frame's same level does not ask for it again.
+    building: Option<usize>,
     level: Option<(usize, Arc<LevelGeometry>)>,
     /// Bumped when the level changes: the threads drop what they kept.
     level_serial: u64,
@@ -118,16 +121,12 @@ impl Acoustics {
     pub fn set_level(&self, bsp: Option<&Arc<sjk_bsp::Bsp>>) {
         let key = bsp.map_or(0, |bsp| Arc::as_ptr(bsp) as usize);
         let mut state = self.lock();
-        let current = state
-            .pending
-            .as_ref()
-            .map(|(key, _)| *key)
-            .or(state.level.as_ref().map(|(key, _)| *key))
-            .unwrap_or(0);
-        if current == key {
+        if state.asked_key() == key {
             return;
         }
         state.level = None;
+        // A build under way is of the level left: it is not kept.
+        state.building = None;
         state.pending = bsp.map(|bsp| (key, Arc::clone(bsp)));
         state.level_serial += 1;
         drop(state);
@@ -185,6 +184,27 @@ fn rest(shared: &Shared, timeout: Duration) -> bool {
     state.stop
 }
 
+impl State {
+    /// The key of the level last asked for: waiting, being built or built (0: none).
+    fn asked_key(&self) -> usize {
+        self.pending
+            .as_ref()
+            .map(|(key, _)| *key)
+            .or(self.building)
+            .or(self.level.as_ref().map(|(key, _)| *key))
+            .unwrap_or(0)
+    }
+
+    /// The level `key`, taken when the level serial was `asked`, is built: keep it
+    /// unless another level (or none) was asked for meanwhile.
+    fn finish_building(&mut self, key: usize, asked: u64, geometry: LevelGeometry) {
+        self.building = None;
+        if self.level_serial == asked {
+            self.level = Some((key, Arc::new(geometry)));
+        }
+    }
+}
+
 /// The level and a copy of the snapshot, when there is a level.
 fn take(shared: &Shared, into: &mut Snapshot) -> Option<(Arc<LevelGeometry>, u64)> {
     let state = lock(shared);
@@ -221,8 +241,13 @@ fn direct_thread(shared: &Shared, sender: &Sender<Output>) {
     let period = Duration::from_secs(1) / DIRECT_HZ;
     loop {
         let started = Instant::now();
-        let pending = lock(shared).pending.take();
-        if let Some((key, bsp)) = pending {
+        let pending = {
+            let mut state = lock(shared);
+            let pending = state.pending.take();
+            state.building = pending.as_ref().map(|(key, _)| *key);
+            pending.map(|pending| (pending, state.level_serial))
+        };
+        if let Some(((key, bsp), asked)) = pending {
             let geometry = LevelGeometry::from_bsp(&bsp, &materials);
             let _ = sender.send(Output::Level {
                 triangles: geometry.triangle_count(),
@@ -230,10 +255,7 @@ fn direct_thread(shared: &Shared, sender: &Sender<Output>) {
                 millis: started.elapsed().as_millis() as u64,
             });
             let mut state = lock(shared);
-            // Unless another level was asked for meanwhile.
-            if state.pending.is_none() {
-                state.level = Some((key, Arc::new(geometry)));
-            }
+            state.finish_building(key, asked, geometry);
             drop(state);
             shared.wake.notify_all();
         }
@@ -354,5 +376,43 @@ fn room_thread(shared: &Shared, sender: &Sender<Output>) {
         if rest(shared, ROOM_INTERVAL.max(took)) {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LevelGeometry, State};
+
+    #[test]
+    fn a_level_being_built_is_not_asked_for_again() {
+        // The direct thread took level 7 (serial 1) and builds it: the frames that
+        // ask for level 7 meanwhile must not queue it again. They did, so on a big map
+        // the walls were built over and over (hub #982's trail: every 0.75 s) and
+        // never kept.
+        let mut state = State {
+            building: Some(7),
+            level_serial: 1,
+            ..State::default()
+        };
+        assert_eq!(state.asked_key(), 7);
+        state.finish_building(7, 1, LevelGeometry::default());
+        assert!(state.building.is_none());
+        assert_eq!(state.level.as_ref().map(|(key, _)| *key), Some(7));
+        assert_eq!(state.asked_key(), 7);
+    }
+
+    #[test]
+    fn a_level_left_while_it_builds_is_not_kept() {
+        let mut state = State {
+            building: Some(7),
+            level_serial: 1,
+            ..State::default()
+        };
+        // Out of the level meanwhile (set_level(None) bumps the serial).
+        state.building = None;
+        state.level_serial = 2;
+        state.finish_building(7, 1, LevelGeometry::default());
+        assert!(state.level.is_none());
+        assert_eq!(state.asked_key(), 0);
     }
 }

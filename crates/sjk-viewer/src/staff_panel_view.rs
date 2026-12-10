@@ -3559,6 +3559,7 @@ mod tests {
                     name: None,
                     description: None,
                     group: None,
+                    retired: false,
                 })
                 .collect(),
             unlocks: crate::unlockables::ALL

@@ -225,6 +225,11 @@ pub(super) const VIDEO: &[Setting] = &[
         },
     },
     Setting {
+        label: "Widescreen FOV",
+        cvar: "cg_fovAspectAdjust",
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Impact marks",
         cvar: "cg_marks",
         kind: ValueKind::Bool,
@@ -404,6 +409,16 @@ pub(super) const AUDIO: &[Setting] = &[
         label: "Typing keeps emote",
         cvar: crate::emotes::TYPING_KEEP_CVAR,
         kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "JA+ typing emotes",
+        cvar: crate::typing_emotes::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "JA+ typing emote list",
+        cvar: crate::typing_emotes::LIST_CVAR,
+        kind: ValueKind::Text,
     },
     Setting {
         label: "Away emote",
@@ -590,6 +605,21 @@ pub(super) const HUD_OPTIONS: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Bar: toys side",
+        cvar: crate::status_bar::TOYS_SIDE_CVAR,
+        kind: ValueKind::Choice(&["0", "1"]),
+    },
+    Setting {
+        label: "Bar: size",
+        cvar: crate::status_bar::SIZE_CVAR,
+        kind: ValueKind::Choice(&["80", "100", "125"]),
+    },
+    Setting {
+        label: "Bar: background",
+        cvar: crate::status_bar::GLASS_CVAR,
+        kind: ValueKind::Choice(&["0", "1", "2"]),
+    },
+    Setting {
         label: "Bar: credits",
         cvar: crate::status_bar::Part::Credits.cvar(),
         kind: ValueKind::Bool,
@@ -687,6 +717,11 @@ pub(super) const HUD_OPTIONS: &[Setting] = &[
     Setting {
         label: "Aura on the ground",
         cvar: crate::hud::movement::AURA_GROUND_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Strafe trail",
+        cvar: crate::strafe_trail::CVAR,
         kind: ValueKind::Bool,
     },
     Setting {
@@ -1372,6 +1407,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Idle animations",
+        cvar: sjk_client::idle_animations::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Tactical mode",
         cvar: crate::tactical::CVAR,
         kind: ValueKind::Choice(&["0", "1", "2", "3"]),
@@ -1380,6 +1420,11 @@ pub(super) const GAME: &[Setting] = &[
         label: "Tactical in duels",
         cvar: crate::tactical::DUEL_CVAR,
         kind: ValueKind::Choice(&["0", "1", "2", "3"]),
+    },
+    Setting {
+        label: "Tactical hides remaps",
+        cvar: crate::tactical::REMAPS_CVAR,
+        kind: ValueKind::Choice(&["1", "2", "3", "0"]),
     },
     Setting {
         label: "Tactical model",
@@ -1692,6 +1737,16 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Choice(&crate::remap_blocked_maps::Choice::NAMES),
     },
     Setting {
+        label: "Maps without remaps",
+        cvar: crate::remap_blocked_maps::CVAR,
+        kind: ValueKind::Text,
+    },
+    Setting {
+        label: "Maps with remaps",
+        cvar: crate::remap_blocked_maps::ALLOWED_CVAR,
+        kind: ValueKind::Text,
+    },
+    Setting {
         // SJK defaults to 2 (EternalJK); 1 excludes player-texture configstring remaps.
         label: "Shader remaps",
         cvar: "cg_remaps",
@@ -1813,6 +1868,11 @@ pub(super) const GAME: &[Setting] = &[
     Setting {
         label: "Rarity effects",
         cvar: crate::rarity_fx::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Menu effects",
+        cvar: crate::menu::sjk::effects::CVAR,
         kind: ValueKind::Bool,
     },
     Setting {
@@ -2100,6 +2160,11 @@ pub(super) const NETWORK: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Mentions",
+        cvar: crate::mentions::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Holocron notifications",
         cvar: crate::holocron_banners::NOTIFICATIONS_CVAR,
         kind: ValueKind::Choice(&["0", "1", "2"]),
@@ -2191,6 +2256,20 @@ pub(super) const NETWORK: &[Setting] = &[
             max: 125,
             step: 5,
         },
+    },
+    Setting {
+        label: "Packets per second",
+        cvar: "cl_maxpackets",
+        kind: ValueKind::Integer {
+            min: 15,
+            max: 1000,
+            step: 5,
+        },
+    },
+    Setting {
+        label: "Download server files",
+        cvar: "cl_allowDownload",
+        kind: ValueKind::Bool,
     },
 ];
 /// Text size and spacing, and the console's style and feed. Menu rows keep their layout.

@@ -329,7 +329,12 @@ impl SettingsMenu {
         let Some(classic) = &mut self.classic else {
             return;
         };
-        classic.lines = search::lines(&self.search);
+        // "changed" lists the settings moved from their defaults ([`search::CHANGED`]).
+        classic.lines = if search::asks_changed(&self.search) {
+            search::changed_lines(console)
+        } else {
+            search::lines(&self.search)
+        };
         classic.first = 0;
         // The results from the top, the first one selected.
         self.selected = classic.rows().next().unwrap_or(0);
@@ -908,9 +913,12 @@ impl SettingsMenu {
             part(facts, format_args!("SJK renderer: alpha"));
         }
         if self.section == Section::Search
-            && let Some(group) = search::group(self.selected)
+            && let Some((group, section)) = search::place(self.selected)
         {
-            part(facts, format_args!("In {group}"));
+            match section {
+                Some(section) => part(facts, format_args!("In {group} > {section}")),
+                None => part(facts, format_args!("In {group}")),
+            }
         }
         if self.section == Section::Group(Group::Quick) {
             part(

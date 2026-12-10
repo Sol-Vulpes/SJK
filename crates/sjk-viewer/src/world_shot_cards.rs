@@ -66,6 +66,7 @@ fn every_kind() -> Vec<sjk_identity::CardStack> {
                 count: (list.len() as u32 % 4) + 1,
                 first: 1_791_641_100,
                 last: 1_791_641_100,
+                crafted: 0,
             });
         }
     }
@@ -271,6 +272,7 @@ fn with_face(finish: &str) -> Vec<sjk_identity::CardStack> {
         count: 1,
         first: 1_791_830_000,
         last: 1_791_830_000,
+        crafted: 0,
     }];
     list.extend(every_kind().into_iter().take(5));
     list
@@ -296,6 +298,7 @@ fn alpha(number: u16, rarity: &str, finish: &str, count: u32) -> sjk_identity::C
         count,
         first: 1_791_830_000 + i64::from(number) * 3_600,
         last: 1_791_830_000,
+        crafted: 0,
     }
 }
 
@@ -309,6 +312,7 @@ fn sealed(rarity: &str, finish: &str, count: u32) -> sjk_identity::CardStack {
         count,
         first: 1_791_641_100,
         last: 1_791_641_100,
+        crafted: 0,
     }
 }
 
@@ -693,6 +697,7 @@ fn copy_of(id: &str, rarity: &str, finish: &str, count: u32) -> sjk_identity::Ca
         count,
         first: 1_791_830_000,
         last: 1_791_830_000,
+        crafted: 0,
     }
 }
 

@@ -74,6 +74,9 @@ const PERSON_BASE: u16 = 1_420;
 const LIST_TOKEN: u16 = 1_480;
 /// Unblock beside each blocked player the side lists while no message is chosen.
 const UNBLOCK_BASE: u16 = 1_470;
+/// The list under `@`'s first row (`mentions.rs`); the others follow, up to
+/// [`crate::mentions::LIST_MAX`].
+const MENTION_BASE: u16 = 1_490;
 const UNBLOCK_SHOWN: usize = 6;
 const PEOPLE_SHOWN: usize = people::ONLINE_FACES + people::RECENT_FACES;
 /// Pictures' versions the page keeps for faces whose row does not carry one.
@@ -246,6 +249,11 @@ pub(crate) struct Panel {
     gifs: gif_picker::Picker,
     /// `cl_giphyKey` as the last frame had it, for the key card's Change GIPHY key.
     giphy_key: String,
+    /// The people the list under `@` offers ([`crate::mentions::people_names`]), the
+    /// chat's revision they were read at, and the list's state.
+    mention_people: Vec<String>,
+    mention_from: Option<u64>,
+    mention_picker: crate::mentions::Picker,
     /// The translations the page asked for, the newest last ([`Panel::translation_sent`]).
     translations: Vec<Translated>,
     /// The language guess of the chosen message: its id, the skip list it was made
@@ -317,6 +325,9 @@ impl Panel {
             reaction_notice: reactions::Notice::default(),
             gifs: gif_picker::Picker::new(),
             giphy_key: String::new(),
+            mention_people: Vec::new(),
+            mention_from: None,
+            mention_picker: crate::mentions::Picker::default(),
             translations: Vec::new(),
             translate_guess: None,
             #[cfg(test)]
@@ -762,6 +773,20 @@ impl Panel {
         if token == CARD_TOKEN {
             return PanelAction::None;
         }
+        if (MENTION_BASE..MENTION_BASE + crate::mentions::LIST_MAX as u16).contains(&token) {
+            if let Some(shown) = self.mention_list() {
+                let row = usize::from(token - MENTION_BASE);
+                if row < shown.count {
+                    let shown = crate::mentions::Shown {
+                        chosen: row,
+                        ..shown
+                    };
+                    self.mention_choose(crate::mentions::PickKey::Accept, shown);
+                }
+            }
+            self.focus = FIELD_TOKEN;
+            return PanelAction::None;
+        }
         if let Some(action) = self.activate_gifs(token) {
             return action;
         }
@@ -1044,6 +1069,66 @@ impl Panel {
             return action;
         }
         let typing = self.focus == FIELD_TOKEN;
+        // The list under `@` takes its keys while it shows (`mentions.rs`).
+        if typing && self.mention_key(key) {
+            return PanelAction::None;
+        }
+        let action = self.edit_field(key, text, shift, control, typing);
+        if typing {
+            let caret = self.caret.cursor(&self.draft);
+            self.mention_picker.follow(&self.draft, caret);
+        }
+        action
+    }
+
+    /// The list under `@` in the field, while an `@` is typed that some people fit.
+    fn mention_list(&self) -> Option<crate::mentions::Shown> {
+        if !crate::mentions::on() {
+            return None;
+        }
+        let caret = self.caret.cursor(&self.draft);
+        self.mention_picker
+            .shown(&self.draft, caret, &self.mention_people)
+    }
+
+    /// `key` for the list under `@`: Up, Down, Tab, Enter and Escape while it shows.
+    /// Whether it took it.
+    fn mention_key(&mut self, key: KeyCode) -> bool {
+        use crate::mentions::PickKey;
+        let Some(shown) = self.mention_list() else {
+            return false;
+        };
+        let pick = match key {
+            KeyCode::ArrowUp => PickKey::Up,
+            KeyCode::ArrowDown => PickKey::Down,
+            KeyCode::Tab | KeyCode::Enter | KeyCode::NumpadEnter => PickKey::Accept,
+            KeyCode::Escape => PickKey::Close,
+            _ => return false,
+        };
+        self.mention_choose(pick, shown);
+        true
+    }
+
+    /// `pick` on the list under `@` showing `shown`.
+    fn mention_choose(&mut self, pick: crate::mentions::PickKey, shown: crate::mentions::Shown) {
+        let caret = self.caret.cursor(&self.draft);
+        if let Some(caret) =
+            self.mention_picker
+                .key(pick, shown, &mut self.draft, caret, &self.mention_people)
+        {
+            self.caret.place(&self.draft, caret, false);
+        }
+    }
+
+    /// [`Self::edit`] past the GIF picker and the list under `@`.
+    fn edit_field(
+        &mut self,
+        key: KeyCode,
+        text: Option<&str>,
+        shift: bool,
+        control: bool,
+        typing: bool,
+    ) -> PanelAction {
         if typing && crate::text_entry::before_edit(&mut self.draft, key, text, shift, control) {
             return PanelAction::None;
         }

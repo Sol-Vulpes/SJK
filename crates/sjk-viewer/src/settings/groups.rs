@@ -118,6 +118,7 @@ const CHAT_ROWS: &[&str] = &[
     "cl_sjkChat",
     crate::sjk_chat_frame::FEED_CVAR,
     crate::sjk_chat_frame::CONSOLE_CVAR,
+    crate::mentions::CVAR,
     crate::chat_gifs::CVAR,
     crate::chat_gifs::VIDEO_CVAR,
     crate::chat::translate::CVAR,
@@ -428,8 +429,10 @@ impl Group {
             Self::GameOptions => &[
                 "assetbrowser",
                 "cg_simpleItems",
+                sjk_client::idle_animations::CVAR,
                 crate::tactical::CVAR,
                 crate::tactical::DUEL_CVAR,
+                crate::tactical::REMAPS_CVAR,
                 crate::tactical::MODEL_CVAR,
                 crate::flat_world::CVAR,
                 "cg_forceModel",
@@ -472,6 +475,8 @@ impl Group {
                 crate::remap_blocked_maps::SERVER_CVAR,
                 crate::remap_blocked_maps::SHARED_CVAR,
                 crate::remap_blocked_maps::MAP_CVAR,
+                crate::remap_blocked_maps::CVAR,
+                crate::remap_blocked_maps::ALLOWED_CVAR,
                 "cg_remaps",
                 crate::monitor::SHOW_CVAR,
                 crate::tags::SHOW_CVAR,
@@ -559,6 +564,7 @@ impl Group {
                 crate::menu_pictures::CVAR,
                 super::slider_peek::CVAR,
                 crate::rarity_fx::CVAR,
+                crate::menu::sjk::effects::CVAR,
                 crate::console::collection_panel::hall::CVAR,
                 crate::game_font::CVAR,
                 crate::text::style::SCALE_CVAR,
@@ -648,6 +654,7 @@ impl Group {
                 crate::hud::movement::LINES_ROW,
                 crate::hud::movement::AURA_CVAR,
                 crate::hud::movement::AURA_GROUND_CVAR,
+                crate::strafe_trail::CVAR,
                 crate::hud::lagometer::CVAR,
                 "cg_lagometerScale",
                 "cg_killfeed",
@@ -657,6 +664,9 @@ impl Group {
                 crate::feats::announcer::CVAR,
                 crate::ground_hud::CVAR,
                 crate::status_bar::CVAR,
+                crate::status_bar::TOYS_SIDE_CVAR,
+                crate::status_bar::SIZE_CVAR,
+                crate::status_bar::GLASS_CVAR,
                 const { crate::status_bar::Part::Credits.cvar() },
                 const { crate::status_bar::Part::Coins.cvar() },
                 const { crate::status_bar::Part::Weapons.cvar() },
@@ -729,6 +739,7 @@ impl Group {
                 crate::server_caps::FRESH_STAMPS_CVAR,
                 crate::runtime_settings::MONITOR_CAP_CVAR,
                 "cg_fov",
+                "cg_fovAspectAdjust",
                 "r_gamma",
             ],
             Self::Network => &[
@@ -743,6 +754,8 @@ impl Group {
                 crate::discord_presence::CVAR,
                 "rate",
                 "snaps",
+                "cl_maxpackets",
+                "cl_allowDownload",
                 "cl_master",
                 "cl_master2",
             ],
@@ -1010,8 +1023,8 @@ impl Group {
             .chain(Advanced::ALL.map(Self::Advanced))
     }
 
-    /// The groups of rows Advanced's rail shows, First setup's aside.
-    #[cfg(test)]
+    /// The groups of rows Advanced's rail shows, First setup's aside: the search
+    /// reads its results' sections from them ([`super::search::place`]).
     pub(super) fn advanced_rail() -> [Self; 9] {
         [
             Self::Display,

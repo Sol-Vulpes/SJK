@@ -2140,8 +2140,9 @@ tier's colour and the kyber worn glows gold from its foot
   open, so a scroll finds them on disk; only those whose signature pipelines are already
   built: since 04/12/2026 that background baking never asks for a build (it asked for every
   signature in turn, and on Foshin's RTX 3060 each first build took 3.5 to 9 s, his CPU
-  pegged and the game frozen for 10 s, hub #354); the menus' blade warm-up
-  ([rendering.md](rendering.md#pipeline-cache-on-disk)) or a still on screen builds them. While that first baking runs (a bake in the last
+  pegged and the game frozen for 10 s, hub #354); a blade worn, in the
+  preview or in a still on screen builds them (the menus' warm-up that built the rest in
+  2026.1206.1 is gone, [rendering.md](rendering.md#pipeline-cache-on-disk)). While that first baking runs (a bake in the last
   1.5 s, a loaded kyber not on disk), the hall and every page show a slim glass line at
   the bottom left, "Preparing kyber pictures · N / M" (the loaded kybers kept on disk, of
   how many), with "Once only: the Collection may be slow until they are done"
@@ -2306,6 +2307,16 @@ chosen writes nothing, so a skin chosen before the hub answered stays chosen. Th
 stage model (or the live preview, opened from a game) wears the skin once the looks
 read the setting again, within half a second, as after Equip. The classic menus are
 unchanged.
+
+With two blades (Staff or Dual; 09/12/2026, headshots' request: the second blade's shader
+was chosen only on the Collection's Kybers page) the row's name is followed by a switch, two
+round chips "1" and "2": "2" makes the row dress the second saber's blade (the staff's
+other half's), `cg_saberSkin2` ([looks.rs](../crates/sjk-viewer/src/looks.rs)
+`SECOND_CVAR`), the setting the Kybers page's target switch writes, by its rules (a skin
+not held is no choice; the stock blade is `stock`); with no choice of its own the second
+shows the first's skin chosen, as it wears it. Enter on the row, or a click on a chip,
+switches; the keys line says which ("Enter blade 2"). Dual's stock swatch then takes the
+second blade's colour. Back to Single, the row dresses the first again.
 
 Verified: unit tests (the stock blade and the owned skins offered in catalogue order,
 locked and unknown ids left out, picking and stepping writing the setting, a pending

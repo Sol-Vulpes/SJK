@@ -57,9 +57,13 @@ impl GpuState {
             crate::log::progress(format_args!("{line}"));
             // Once a minute in play too: a report of memory growing in a long session
             // (#348) then shows when it grew.
+            let sounds = game_audio
+                .as_ref()
+                .map(|audio| format!(", decoded sounds {} MiB", audio.decoded_sound_bytes() >> 20))
+                .unwrap_or_default();
             crate::vfs_lifetime::log_host_memory(
                 "the minute's end",
-                format_args!(", {} actor meshes", self.actor_meshes.len()),
+                format_args!(", {} actor meshes{sounds}", self.actor_meshes.len()),
             );
         }
         let caught_up = drain_snapshots(|| {

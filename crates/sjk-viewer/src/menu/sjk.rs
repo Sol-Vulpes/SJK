@@ -20,6 +20,7 @@
 
 pub(crate) mod browser;
 pub(crate) mod chat_dock;
+pub(crate) mod effects;
 pub(crate) mod home;
 pub(crate) mod hover;
 pub(crate) mod kit;
