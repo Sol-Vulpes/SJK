@@ -310,7 +310,7 @@ fn achievement_card(
     let done = standing.is_some_and(|standing| standing.unlocked.is_some());
     let secret = kind.hidden && !done;
     let counted = match kind.source {
-        _ if kind.retired => crate::achievements::RETIRED_NOTE,
+        _ if kind.retired => crate::achievements::LEGACY_NOTE,
         Source::Client(_) => "Counted by SJK in your matches on servers.",
         Source::Hub => "Counted by the SJK hub.",
     };
@@ -666,7 +666,11 @@ mod tests {
         };
         let card = achievement_card(surveyor, Some(&held));
         assert_eq!(card.title, "Surveyor");
-        assert!(card.lines[1].words.starts_with("No longer obtainable."));
+        assert!(
+            card.lines[1]
+                .words
+                .starts_with("Legacy: no longer obtainable.")
+        );
         assert_eq!(card.lines[2].words, "Unlocked 10/10/2026");
     }
 

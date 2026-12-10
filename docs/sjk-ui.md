@@ -692,7 +692,8 @@ open it). Bottom left on the 16:9 frame, from (84, 932), 474 by 96:
 - their name with its colours (Exo 2 at 27);
 - a line of what the SJK hub says: "Verified" (gold) or "SJK player", the medals
   given ("2 medals", left out with none) and the achievements unlocked ("12/34
-  achievements", of the obtainable ones and the retired ones held); without the hub it says "SJK identity off", "Connecting to the hub"
+  achievements", of the obtainable ones: Legacy, the retired ones held, is outside it
+  since 10/12/2026); without the hub it says "SJK identity off", "Connecting to the hub"
   or "SJK hub out of reach", still with this PC's achievements;
 - their model and blade ("Kyle, blue saber", or "Kyle, Sun blade" while they wear a
   blade skin their profile holds, [unlockables.md](unlockables.md)); when the card is
@@ -2569,7 +2570,13 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   "Unlocked dd/mm/yyyy"; under it "Next up", the three locked ones nearest to
   unlocking with their medallion, bar and count; and how the counts are kept. It opens
   on the locked one nearest to unlocking. The arrows choose (Up and Down to the next
-  category's, near the column).
+  category's, near the column). **Legacy** (10/12/2026): the retired achievements the
+  player holds (the removed toys', Surveyor, the Toy Master's cat) leave their pages for
+  a fourth, Legacy, at the end of the page switch (shown only to a holder), all under one
+  Legacy heading in old gold with "n kept", each medallion in its own category's colour;
+  up close the category line reads "LEGACY · Order 66 · No longer obtainable", the hover
+  card "Legacy: no longer obtainable.", and the "n of total" counts only what can still
+  be earned ([identity.md](identity.md#achievements)).
 - **Kybers** (the wall and the list since 25/10/2026,
   [collection_shaders.rs](../crates/sjk-viewer/src/collection_shaders.rs)): "14 of 166
   owned" (or why that is not known) over a line, beside the view switches (three bars:

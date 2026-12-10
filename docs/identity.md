@@ -1113,6 +1113,7 @@ and in the hub (same ids):
 | Reach of the Force (Long Distance Call before 21/11/2026) | `monitor_far` | a player struck with Force-thrown junk 1575 units (40 metres, as the world ping measures) or more from where it was thrown, measured where it met the body (`achievements::MONITOR_FAR`) | client |
 | Bounty Hunter, Big Game Hunter | `box_hunt_mark`, `box_hunt_marks_10` | 1, 10 box hunt marks killed (a free roll won or not) | hub |
 | Still Standing, Most Wanted | `box_hunt_survive`, `box_hunt_survive_5` | 1, 5 marks stayed to the end without a hunter's kill, still in the hunt | hub |
+| Kiss of Death (since 10/12/2026) | `box_hunt_kiss` | a box hunt kiss between the mark and a hunter, which takes the hunter out ([mystery-boxes.md](mystery-boxes.md)); for both of them | hub |
 | First Bite, Angler (retired 20/11/2026) | `fish_first`, `fish_50` | 1, 50 fish landed with the Fishing toy ([client.md](client.md#fishing-and-mining-removed)) | client |
 | Every Fish in the Pond (retired 20/11/2026) | `fish_kinds` | every kind of fish landed (12, `achievements::FISH_KINDS`) | client |
 | Echo Angler (retired 20/11/2026) | `echo_angler` | 5 Echoes landed on the line (10 until 04/11/2026) | client |
@@ -1157,21 +1158,30 @@ Since 20/11/2026 the removed toys' achievements are retired the same way (Sol: t
 earned them keep them, kybers and medals included): Order 66, the cardboard box, the
 Monitor, the Hax, Fishing and Mining, and the Drone's Special Delivery (a monitor
 strike). Their counts stay in the record file; they never unlock again. A board page
-with nothing listed leaves the switch (`collection_achievements::pages`): Hobbies, which
-held only Fishing and Mining, shows only to a player who holds one of theirs, and F turns
+with nothing listed leaves the switch (`collection_achievements::pages`), and F turns
 through the pages the switch shows.
-Totals ("12 of 39 unlocked", the player card's "Achievements 12 / 39", the profile
-card) count every obtainable achievement and the retired ones the player holds, so a
-holder of Surveyor reads "of 40".
+
+**Legacy** (Sol, 10/12/2026: "older achievements that don't exist anymore but have been
+unlocked and kept move into a legacy category"): every retired achievement a player holds
+shows on the board's fourth page, Legacy, under one Legacy heading whatever its own
+category (`Standing::board_category`, `Category::Legacy`), the heading counting them
+("3 kept"), each medallion still in its own category's colour. Up close it reads
+"LEGACY · Fishing · No longer obtainable", and its hover card "Legacy: no longer
+obtainable." The page shows only to a player who holds one; Hobbies, which held only
+Fishing and Mining, now lists nothing. Legacy is kept outside the totals ("12 of 39
+unlocked", the player card's "Achievements 12 / 39", the profile card): they count the
+obtainable achievements alone, so a holder of Surveyor reads "of 39" like everyone (Sol's
+call that they are not part of the "n of total"; before, they counted in both numbers).
+The profile's rarest ones still show them.
 
 The Toy Master's achievements (since 30/10/2026, [toy-master.md](toy-master.md)) are not
 in the client's catalogue: the hub sends one only once it is unlocked, with its `name`,
 `description` and `group` (`toy_master`), fields no other achievement carries. The board
-shows them in a "Toy Master" category, and totals count them like retired ones held:
-in both numbers, only for whoever holds them. A toy taken away (the cat, 24/11/2026)
-leaves its achievement to those who found it: the hub sends it with `retired`, as it does
-Surveyor, and the board marks it "No longer obtainable" like the catalogue's retired ones
-(09/12/2026, hub report #358).
+shows them in a "Toy Master" category, and totals count them in both numbers, only for
+whoever holds them. A toy taken away (the cat, 24/11/2026) leaves its achievement to those
+who found it: the hub sends it with `retired`, as it does Surveyor, and the board shows it
+under Legacy like the catalogue's retired ones, outside the totals (09/12/2026, hub report
+#358; Legacy since 10/12/2026).
 
 What the client counts comes from its live matches on servers, never a demo, a game
 it hosts or a server on the player's own machine (a loopback address: Create game and
