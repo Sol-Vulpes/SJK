@@ -9,8 +9,9 @@
 //!
 //! Positions are pixels of the SJK UI's 16:9 frame ([`Frame`]).
 
+use super::effects::{self, live};
 use super::{
-    Frame, SearchPill, TextTarget, color, key_hint, key_hint_width, kit, text, top_bar, wrap,
+    Frame, SearchPill, TextTarget, color, key_hint, key_hint_width, kit, lit, text, top_bar, wrap,
 };
 use crate::console::ViewerConsole;
 use crate::menu::browser_filters::{BASE as FILTER_BASE, MOD_TOKEN, MODE_TOKEN, PING_TOKEN};
@@ -221,6 +222,64 @@ impl Side {
 pub(crate) struct BrowserPage {
     /// The left column's item with the keyboard; none while the list has it.
     side: Option<usize>,
+    /// What the flourishes remember.
+    fx: Flourishes,
+}
+
+/// What the browser's flourishes remember (`docs/sjk-ui.md`, "Where the menus use
+/// them"): the chosen server and when it was chosen (its name resolves), its numbers
+/// (they tick when they change), the pointer's light on its map's picture, and the
+/// counts of the rows in view, each by its server's address so a sort or a scroll does
+/// not count.
+#[derive(Debug, Default)]
+struct Flourishes {
+    chosen: Option<std::net::SocketAddr>,
+    chosen_at: u64,
+    players: lit::Follow,
+    ping: lit::Follow,
+    picture: crate::tile_shine::HoverEase,
+    rows: [RowCounts; VISIBLE],
+}
+
+/// A row's counts as they tick, and whose they are.
+#[derive(Clone, Copy, Debug, Default)]
+struct RowCounts {
+    address: Option<std::net::SocketAddr>,
+    players: lit::Follow,
+    ping: lit::Follow,
+}
+
+impl Flourishes {
+    /// The slot of each row in view (`entries`), keeping each server's own and giving a
+    /// server new to the view a slot no row in view holds.
+    fn slots(&mut self, entries: &[Option<std::net::SocketAddr>; VISIBLE]) -> [usize; VISIBLE] {
+        let mut slots = [usize::MAX; VISIBLE];
+        let mut taken = [false; VISIBLE];
+        for (row, address) in entries.iter().enumerate() {
+            if let Some(slot) = address.and_then(|address| {
+                self.rows
+                    .iter()
+                    .position(|counts| counts.address == Some(address))
+            }) {
+                slots[row] = slot;
+                taken[slot] = true;
+            }
+        }
+        for (row, address) in entries.iter().enumerate() {
+            if address.is_none() || slots[row] != usize::MAX {
+                continue;
+            }
+            if let Some(slot) = taken.iter().position(|taken| !taken) {
+                taken[slot] = true;
+                slots[row] = slot;
+                self.rows[slot] = RowCounts {
+                    address: *address,
+                    ..RowCounts::default()
+                };
+            }
+        }
+        slots
+    }
 }
 
 /// A prompt over the browser.
@@ -309,14 +368,28 @@ impl ClientMenu {
             Some(dialog) => draw_dialog(ui, &frame, viewport, dialog),
             None => {
                 draw_side(ui, &frame, &self.browser, self.sjk_browser.side);
-                draw_list(ui, &frame, &self.browser);
+                let list_focused = self.sjk_browser.side.is_none() && !self.filter_editing;
+                draw_list(
+                    ui,
+                    &frame,
+                    &self.browser,
+                    &mut self.sjk_browser.fx,
+                    list_focused,
+                );
                 if let Some(entry) = self.browser.visible_entry(self.browser.selected()) {
                     let map = crate::menu::classic::loading::levelshot_key(&entry.map);
                     let picture = Picture {
                         preview: self.create_game.levelshot_preview(&map),
                         size: self.create_game.levelshot_size(&map),
                     };
-                    draw_detail(ui, &frame, &self.browser, entry, picture);
+                    draw_detail(
+                        ui,
+                        &frame,
+                        &self.browser,
+                        entry,
+                        picture,
+                        &mut self.sjk_browser.fx,
+                    );
                 }
                 draw_status(ui, &frame, &status_line(&self.browser, self.state.status()));
             }
@@ -649,6 +722,40 @@ impl ClientMenu {
         self.sjk_browser.side = Some(side);
     }
 
+    /// Choose row `row` of the list, as Up and Down would, the keyboard back on the list.
+    pub(crate) fn browser_select_for_shot(&mut self, row: usize) {
+        self.sjk_browser.side = None;
+        self.browser.set_selection(row);
+        self.browser.reveal_selection();
+    }
+
+    /// The servers answer again with a few more players and other pings, as a refresh
+    /// brings: the selection, favourites and the chosen server's answer stay.
+    pub(crate) fn browser_bump_for_shot(&mut self) {
+        let favourites: Vec<_> = self
+            .browser
+            .entries()
+            .iter()
+            .filter(|entry| self.browser.is_favorite(entry.address))
+            .map(|entry| entry.address)
+            .collect();
+        let selected = self.browser.selected();
+        let entries = self
+            .browser
+            .entries()
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let mut entry = entry.clone();
+                entry.players = (entry.players + 1 + index as u16 % 3).min(entry.capacity);
+                entry.ping_millis = entry.ping_millis + 7 * (index as u32 % 4) + 3;
+                entry
+            })
+            .collect();
+        self.browser.list_for_test(entries, &favourites);
+        self.browser.set_selection(selected);
+    }
+
     /// Open the password prompt for the selected server.
     pub(crate) fn browser_password_for_shot(&mut self, typed: &str) {
         self.sjk_browser.side = None;
@@ -707,14 +814,6 @@ fn push(canvas: &mut MenuCanvas, command: DrawCommand) {
 fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus: Option<usize>) {
     let s = frame.s;
     let current = usize::from(browser.favorites_only());
-    kit::rail(
-        ui,
-        frame,
-        SIDE_X,
-        SOURCES_TOP - 20.0,
-        SOURCES_TOP + 2.0 * SOURCE_STEP + 12.0,
-        Some(SOURCES_TOP + current as f32 * SOURCE_STEP + SOURCE_HEIGHT * 0.5),
-    );
     let counts = [browser.entries().len(), browser.favorites_listed()];
     for (index, (label, count)) in ["All servers", "Favourites"]
         .into_iter()
@@ -724,12 +823,16 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
         let top = SOURCES_TOP + index as f32 * SOURCE_STEP;
         let token = SIDE[index].token();
         let hovered = ui.token_hovered(token);
+        // The source on show lit as a whole (no rail, no bar beside it), the keyboard's
+        // with a light running round it, the pointer's lit where it rests.
+        let area = [SIDE_X, top, SIDE_WIDTH, SOURCE_HEIGHT];
+        if index == current || focus == Some(index) {
+            lit::band(ui, frame, area);
+        } else {
+            lit::hover(ui, frame, area, token, hovered);
+        }
         if focus == Some(index) {
-            kit::band(
-                ui,
-                frame,
-                [SIDE_X + 14.0, top, SIDE_WIDTH - 14.0, SOURCE_HEIGHT],
-            );
+            lit::keys_border(ui, frame, area, 10.0);
         }
         text(
             ui,
@@ -772,8 +875,13 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
         let top = FILTERS_TOP + row as f32 * FILTER_STEP;
         let middle = top + FILTER_HEIGHT * 0.5;
         let focused = focus == Some(index);
+        let area = [SIDE_X, top, SIDE_WIDTH, FILTER_HEIGHT];
         if focused {
-            kit::band(ui, frame, [SIDE_X, top, SIDE_WIDTH, FILTER_HEIGHT]);
+            lit::band(ui, frame, area);
+            lit::keys_border(ui, frame, area, 10.0);
+        } else if !side.cycles() {
+            let hovered = ui.token_hovered(side.token());
+            lit::hover(ui, frame, area, side.token(), hovered);
         }
         text(
             ui,
@@ -791,6 +899,9 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
         );
         if side.cycles() {
             let cycler = [SIDE_X + 136.0, middle - 19.0, SIDE_WIDTH - 148.0, 38.0];
+            // A click sinks the cycler and lights its edge where it landed; the pointer
+            // on it lights its edge nearest it.
+            let pressed = lit::begin_press(ui, frame, cycler, side.token());
             let ping = filters.max_ping;
             match side {
                 Side::Mode if filters.mode >= 0 => {
@@ -815,6 +926,9 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
                 }
                 _ => kit::cycler(ui, frame, cycler, format_args!("All"), None, focused),
             }
+            let hovered = ui.token_hovered(side.token());
+            lit::edge(ui, frame, cycler, 19.0, side.token(), hovered);
+            lit::end_press(ui, frame, cycler, 19.0, pressed);
             let [x, y, width, height] = cycler;
             ui.hit_region(side.token(), frame.rect(x, y, width, height));
         } else {
@@ -874,7 +988,13 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
 
 /// The list: its sortable header, the servers on show and its scrollbar, or
 /// a line saying why it is empty.
-fn draw_list(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser) {
+fn draw_list(
+    ui: &mut MenuCanvas,
+    frame: &Frame,
+    browser: &ServerBrowser,
+    fx: &mut Flourishes,
+    focused: bool,
+) {
     let s = frame.s;
     let (sort, descending) = browser.sort_state();
     for column in COLUMNS {
@@ -936,12 +1056,30 @@ fn draw_list(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser) {
         );
     }
     let first = browser.scroll();
+    let in_view: [Option<std::net::SocketAddr>; VISIBLE] = std::array::from_fn(|slot| {
+        browser
+            .visible_entry(first + slot)
+            .map(|entry| entry.address)
+    });
+    let slots = fx.slots(&in_view);
+    let millis = live::millis();
     for slot in 0..VISIBLE {
         let row = first + slot;
         let Some(entry) = browser.visible_entry(row) else {
             break;
         };
         let top = ROWS_TOP + slot as f32 * ROW;
+        let counts = fx.rows.get_mut(slots[slot]).map_or(
+            Counts {
+                players: (i64::from(entry.players), 0.0),
+                ping: (i64::from(entry.ping_millis), 0.0),
+            },
+            |counts| Counts {
+                players: counts.players.follow(i64::from(entry.players), millis),
+                ping: counts.ping.follow(i64::from(entry.ping_millis), millis),
+            },
+        );
+        let selected = row == browser.selected();
         draw_row(
             ui,
             frame,
@@ -949,11 +1087,15 @@ fn draw_list(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser) {
             top,
             row,
             RowMarks {
-                selected: row == browser.selected(),
+                selected,
                 favourite: browser.is_favorite(entry.address),
                 found: browser.found_player(entry.address),
+                counts,
             },
         );
+        if selected && focused {
+            lit::keys_border(ui, frame, [LIST_X, top, LIST_WIDTH, ROW], 10.0);
+        }
     }
     if browser.visible_len() > VISIBLE {
         ui.sjk_scrollbar(
@@ -999,11 +1141,21 @@ impl std::fmt::Display for EmptyNote<'_> {
     }
 }
 
-/// What sets a row apart: chosen, a favourite, a player the search found there.
+/// What sets a row apart: chosen, a favourite, a player the search found there, and its
+/// counts as they tick.
 struct RowMarks<'a> {
     selected: bool,
     favourite: bool,
     found: Option<&'a RosterPlayer>,
+    counts: Counts,
+}
+
+/// A row's player count and ping as they show, each with how lit it is after a change
+/// ([`lit::Follow`]).
+#[derive(Clone, Copy)]
+struct Counts {
+    players: (i64, f32),
+    ping: (i64, f32),
 }
 
 /// Server `entry`, row `row` of the list, on the line whose top is `top`.
@@ -1019,21 +1171,18 @@ fn draw_row(
         selected,
         favourite,
         found,
+        counts,
     } = marks;
     let s = frame.s;
     let token = ROW_TOKEN + row as u16;
     let middle = top + ROW * 0.5;
+    // The chosen row lit as a whole, the pointer's row lit where it rests: no bar.
+    let area = [LIST_X, top, LIST_WIDTH, ROW];
     if selected {
-        kit::band(ui, frame, [LIST_X, top, LIST_WIDTH, ROW]);
-    } else if ui.token_hovered(token) {
-        push(
-            ui,
-            DrawCommand::RoundedRect {
-                rect: frame.rect(LIST_X, top, LIST_WIDTH, ROW),
-                radius: 10.0 * s,
-                color: color::alpha(color::holo(), 0.05),
-            },
-        );
+        lit::band(ui, frame, area);
+    } else {
+        let hovered = ui.token_hovered(token);
+        lit::hover(ui, frame, area, token, hovered);
     }
     if favourite {
         kit::changed_dot(ui, frame, MARK_X, middle);
@@ -1135,25 +1284,29 @@ fn draw_row(
     text(
         ui,
         TextFamily::Display,
-        format_args!("{}/{}", entry.players, entry.capacity),
+        format_args!("{}/{}", counts.players.0, entry.capacity),
         frame.rect(PLAYERS.x, top, PLAYERS.width, ROW),
         20.0 * s,
-        if humans > 0 {
-            color::text()
-        } else {
-            color::quiet()
-        },
+        lit::lit_colour(
+            if humans > 0 {
+                color::text()
+            } else {
+                color::quiet()
+            },
+            counts.players.1,
+        ),
         FontWeight::Regular,
         PLAYERS.align,
     );
-    signal(ui, frame, PING.x + 2.0, middle, entry.ping_millis, selected);
+    let ping = u32::try_from(counts.ping.0).unwrap_or(entry.ping_millis);
+    signal(ui, frame, PING.x + 2.0, middle, ping, selected);
     text(
         ui,
         TextFamily::Display,
-        format_args!("{}", entry.ping_millis),
+        format_args!("{ping}"),
         frame.rect(PING.x + 30.0, top, PING.width - 30.0, ROW),
         19.0 * s,
-        quiet,
+        lit::lit_colour(quiet, counts.ping.1),
         FontWeight::Regular,
         PING.align,
     );
@@ -1266,10 +1419,29 @@ fn draw_detail(
     browser: &ServerBrowser,
     entry: &ServerEntry,
     picture: Picture,
+    fx: &mut Flourishes,
 ) {
     let s = frame.s;
+    let millis = live::millis();
+    if fx.chosen != Some(entry.address) {
+        // Another server chosen: its name resolves, its numbers show at once.
+        fx.chosen = Some(entry.address);
+        fx.chosen_at = millis;
+        fx.players.reset();
+        fx.ping.reset();
+    }
     let [x, y, width, height] = PICTURE;
     let rect = frame.rect(x, y, width, height);
+    // The pointer on the map's picture: it leans towards it under a soft light, its
+    // edge lit nearest it.
+    let seconds = live::seconds();
+    let hover = if effects::enabled() {
+        let pointer = live::pointer().filter(|_| !live::keys());
+        fx.picture.update(0, rect, pointer, seconds)
+    } else {
+        None
+    };
+    let tilted = effects::push_tilt(ui, rect, hover);
     push(
         ui,
         DrawCommand::SolidRect {
@@ -1324,21 +1496,34 @@ fn draw_detail(
         FontWeight::Semibold,
         TextAlign::Start,
     );
+    if let Some(hover) = hover {
+        let [across, down] = hover.light();
+        let at = [rect.x + across * rect.width, rect.y + down * rect.height];
+        effects::spotlight(ui, frame, PICTURE, 0.0, at, hover.hold, seconds);
+        effects::elements::glow_edge(ui, frame, PICTURE, 0.0, at, hover.hold);
+    }
+    effects::pop_tilt(ui, tilted);
 
-    // The name in its colours, the second line going on in the colour the
-    // first ended in.
+    // The name in its colours, the second line going on in the colour the first ended
+    // in, resolving letter by letter when the server is chosen.
+    let since = millis.saturating_sub(fx.chosen_at);
     let mut carried = "";
+    let mut skip = 0;
     for (line, part) in wrap(&entry.name, 30).take(2).enumerate() {
-        text(
+        lit::decrypt(
             ui,
-            TextFamily::Display,
-            format_args!("{carried}{part}"),
-            frame.rect(DETAIL_X, NAME_TOP + line as f32 * 36.0, DETAIL_WIDTH, 36.0),
-            30.0 * s,
-            color::text(),
-            FontWeight::Semibold,
-            TextAlign::Start,
+            frame,
+            part,
+            [DETAIL_X, NAME_TOP + line as f32 * 36.0, DETAIL_WIDTH, 36.0],
+            &lit::Look {
+                size: 30.0,
+                colour: color::text(),
+                carried,
+            },
+            skip,
+            since,
         );
+        skip += lit::letter_count(part);
         carried = crate::text::last_colour(part).unwrap_or(carried);
     }
 
@@ -1358,16 +1543,20 @@ fn draw_detail(
     let mod_name = view
         .and_then(|view| view.facts.iter().find(|fact| fact.label == "Mod"))
         .map_or(profile_name(&entry.profile), |fact| fact.value.as_str());
+    // The player count and the ping tick to a new value when the server answers again.
+    let (players, players_lit) = fx.players.follow(i64::from(entry.players), millis);
+    let (ping, ping_lit) = fx.ping.follow(i64::from(entry.ping_millis), millis);
     let stats = [
-        ("Mode", entry.gametype.clone()),
+        ("Mode", entry.gametype.clone(), 0.0),
         (
             players_label.as_str(),
-            format!("{} of {}", entry.players, entry.capacity),
+            format!("{players} of {}", entry.capacity),
+            players_lit,
         ),
-        ("Ping", format!("{} ms", entry.ping_millis)),
-        ("Mod", mod_name.to_owned()),
+        ("Ping", format!("{ping} ms"), ping_lit),
+        ("Mod", mod_name.to_owned(), 0.0),
     ];
-    for (index, (label, value)) in stats.iter().enumerate() {
+    for (index, (label, value, lit_by)) in stats.iter().enumerate() {
         let left = DETAIL_X + (index % 2) as f32 * 220.0;
         let top = STATS_TOP + (index / 2) as f32 * 56.0;
         text(
@@ -1386,7 +1575,7 @@ fn draw_detail(
             format_args!("{value}"),
             frame.rect(left, top + 20.0, 210.0, 30.0),
             22.0 * s,
-            color::text(),
+            lit::lit_colour(color::text(), *lit_by),
             FontWeight::Regular,
             TextAlign::Start,
         );
@@ -1479,8 +1668,8 @@ fn draw_detail(
             if view.players.is_empty() {
                 note(ui, "Nobody is playing.");
             }
-            // The wheel scrolls the list (`PLAYERS_TOKEN`); a thin bar on the right
-            // shows where the rows in view are.
+            // The wheel scrolls the list (`PLAYERS_TOKEN`); a slim neutral bar on the
+            // right shows where the rows in view are.
             let scrolls = view.players.len() > PLAYER_LINES;
             let first = browser
                 .player_scroll()
@@ -1538,21 +1727,23 @@ fn draw_detail(
                 let top = PLAYERS_Y + 22.0;
                 push(
                     ui,
-                    DrawCommand::SolidRect {
-                        rect: frame.rect(DETAIL_X + DETAIL_WIDTH - 4.0, top, 3.0, track),
-                        color: color::alpha(color::holo(), 0.15),
+                    DrawCommand::RoundedRect {
+                        rect: frame.rect(DETAIL_X + DETAIL_WIDTH - 3.0, top, 2.0, track),
+                        radius: s,
+                        color: Color::new(1.0, 1.0, 1.0, 0.08),
                     },
                 );
                 push(
                     ui,
-                    DrawCommand::SolidRect {
+                    DrawCommand::RoundedRect {
                         rect: frame.rect(
-                            DETAIL_X + DETAIL_WIDTH - 4.0,
+                            DETAIL_X + DETAIL_WIDTH - 3.0,
                             top + track * first as f32 / total,
-                            3.0,
+                            2.0,
                             track * PLAYER_LINES as f32 / total,
                         ),
-                        color: color::alpha(color::holo(), 0.7),
+                        radius: s,
+                        color: Color::new(1.0, 1.0, 1.0, 0.32),
                     },
                 );
             }
