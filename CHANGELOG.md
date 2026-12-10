@@ -41,6 +41,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_
 - Settings > Maps and remaps lists the maps you set without or with remaps; delete a name there to unblock it, no console needed _(Sol)_
 - Server browser: the search finds players too: type a friend's name and the servers they play on show, with their name under the server's _(Sol, after base JA's Find Player)_
+- Rig models: a `dynamic` line can say `taper`, so a lock of hair holds near its root and flows at its tip _(Kushina)_
 - Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
 - Server browser: the list opens sorted as you left it, and server names sort without their colour codes _(Sol)_
 - Settings: each search result says where it lives (for example "HUD > Nameplates"), and searches of several words work in any order ("size nameplate") _(Sol)_
@@ -49,7 +50,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Settings: the search understands more of the words players use: American spellings (color), zoom, third person, ssao, dlss, lag, nametag, toys and more _(Sol)_
 - New Settings rows: Widescreen FOV (Display), Packets per second and Download server files (Network) _(Sol)_
 - Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
-- Rig models: a `dynamic` line can say `taper`, so a lock of hair holds near its root and flows at its tip _(Kushina)_
+- Effects gallery, page 2: `ui_effectsGallery` gets a second page (Tab, Q/E or its buttons) with eight more SJK UI elements to choose from: a tile edge glowing near the pointer, a shimmer over a button, a decrypting title, a counting number, flip words, focus cards, a dock with springing labels and a press with a ripple; the spotlight and tilt now follow only the real pointer _(Sol, after Aceternity UI's ideas)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 
