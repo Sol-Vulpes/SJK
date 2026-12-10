@@ -5215,9 +5215,10 @@ dark outline (`TwoTone`). Off keeps the shadow only. It applies to the chat too 
 had): `cg_nameplateStyle` (Settings > HUD "Nameplate style"; the Collection's
 Nameplates tab offered it too until 15/11/2026) picks the plates' look,
 `hud::nameplate::Style`: 0 Holo, the holo frame below (the default, the look since
-28/10/2026); 1 Capsule; 2 Classic. What a plate says is the same in all three (the
-name and its mark, the power icons, the duel badge, the bars and the sharing and duel
-rules below); only its shape differs, and the classic plate has no picture.
+28/10/2026); 1 Capsule; 2 Classic; 3 Glow (10/12/2026). What a plate says is the same
+in all four (the name and its mark, the power icons, the duel badge, the bars and the
+sharing and duel rules below); only its shape differs, and the classic plate has no
+picture.
 
 - **Capsule** (design E of 28/10/2026, the look that morning,
   [capsule.rs](../crates/sjk-viewer/src/hud/nameplate/capsule.rs)): every plate is a pill
@@ -5232,6 +5233,33 @@ rules below); only its shape differs, and the classic plate has no picture.
   a duellist, have the pill alone. Far away the pill fades, leaving the picture and the
   name centred over the player. The power icons stand over the pill's middle in square
   cells (22.5 design pixels).
+- **Glow** (10/12/2026, Sol's request for "a nameplate version too" of the SJK UI's
+  effects, [glow.rs](../crates/sjk-viewer/src/hud/nameplate/glow.rs)): the menus' look
+  over a match, on the capsule's layout (the picture, the name with its mark, the duel
+  badge, the power icons and a sharer's bars stand where the capsule has them). One
+  plate of dark glass (the theme's glass at 62%, or the team's colour made deep in team
+  games, `capsule::team_fill`) with soft corners (7 design pixels, not a pill) and a
+  faint white sheen over its top half covers the name and, as they fade in, the bars:
+  no tray and no bar at its side. Its thin edge is the theme's gold for an SJK player,
+  grey for a player without SJK, the team's colour in team games, the duel's in a duel
+  and a paler gold on NPCs. With the effects on, the edge glows on the side facing the
+  crosshair (the menus' glowing edge, `EffectKind::GlowEdge`, lit at the plate's point
+  nearest the screen's middle, 85% strong, 45% for a grey edge), in full on the player
+  the crosshair is on, whose edge is drawn whole; a player the hub vouches for (a mark after the
+  name) has the menus' shimmer sweeping across the plate once every 5 seconds, each
+  plate on its own phase; and when a plate comes into view (drawn again after it was
+  not) its name resolves left to right from flickering gold capitals and digits (the
+  menus' decrypt: the first letter after 80 ms, then one every 45 ms, a long name
+  within about 0.6 s). The glyphs are runs of one fixed string named by their text id
+  (`glow::scramble_id`), so nothing is written per frame. With `ui_effects 0`, or
+  Tactical mode on at any level in a match (`effects::enabled`), nothing moves: the
+  edge is drawn stronger (80% instead of 55%), the aimed player's in full, and names
+  show at once.
+  Each plate adds one effect command (two while a shimmer runs), shaded only along its
+  edge or over its own small area: about what a menu tile's glowing edge costs (0.4 us
+  on an RTX 5080, [the effects' costs](sjk-ui.md#effects)), so a full 32-player FFA adds
+  around 13 us there at most. Pictures: `nameplate_snapshot` (`nameplates-glow`, `-glow-reveal`,
+  `-glow-still`).
 - **Classic** (the plates until 28/10/2026,
   [classic.rs](../crates/sjk-viewer/src/hud/nameplate/classic.rs)): no picture. The
   name is centred over the player, the duel badge before it and the mark after it,

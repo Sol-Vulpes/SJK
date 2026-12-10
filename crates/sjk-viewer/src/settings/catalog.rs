@@ -920,7 +920,7 @@ pub(super) const HUD: &[Setting] = &[
     Setting {
         label: "Nameplate style",
         cvar: crate::hud::nameplate::STYLE_CVAR,
-        kind: ValueKind::Choice(&["0", "1", "2"]),
+        kind: ValueKind::Choice(&["0", "1", "2", "3"]),
     },
     Setting {
         label: "Nameplate range",

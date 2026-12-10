@@ -1256,14 +1256,20 @@ fn nameplates(shots: &mut Snapshot, vfs: &sjk_vfs::VirtualFileSystem) {
     // The plates draw with the HUD font in game (`hud_runtime::append`).
     let hud = crate::text::load_classic().expect("build the HUD font");
     let menu = std::mem::replace(&mut shots.font, hud);
-    // Each style (`cg_nameplateStyle`): the holo frame, the capsule, the classic plate.
-    for (name, style) in [
-        ("nameplates", Style::Holo),
-        ("nameplates-capsule", Style::Capsule),
-        ("nameplates-classic", Style::Classic),
+    // Each style (`cg_nameplateStyle`): the holo frame, the capsule, the classic plate,
+    // and the glow plate settled (the crosshair on Bounty), its names resolving 200 ms after
+    // the plates came into view, and still (`ui_effects 0`).
+    for (name, style, clock, still) in [
+        ("nameplates", Style::Holo, None, false),
+        ("nameplates-capsule", Style::Capsule, None, false),
+        ("nameplates-classic", Style::Classic, None, false),
+        ("nameplates-glow", Style::Glow, Some(10_000), false),
+        ("nameplates-glow-reveal", Style::Glow, Some(200), false),
+        ("nameplates-glow-still", Style::Glow, Some(10_000), true),
     ] {
         let mut state = State::default();
         state.set_style(style);
+        crate::menu::sjk::effects::hold_still(still);
         // Playstyle badges (`playstyle.rs`): Kit's say their words, the crosshair on him.
         {
             use crate::playstyle::{Picks, Playstyle};
@@ -1284,6 +1290,9 @@ fn nameplates(shots: &mut Snapshot, vfs: &sjk_vfs::VirtualFileSystem) {
             state.set_playstyles(slots);
             state.set_focus(Some(2), 0);
         }
+        if let Some(clock) = clock {
+            state.set_preview_clock(clock, Some(2));
+        }
         let mut vertices = Vec::new();
         state.preview(
             &plates,
@@ -1294,6 +1303,7 @@ fn nameplates(shots: &mut Snapshot, vfs: &sjk_vfs::VirtualFileSystem) {
             VIEWPORT,
         );
         shots.save(name, &state.list, &vertices, true);
+        crate::menu::sjk::effects::hold_still(false);
     }
     shots.font = menu;
 }
