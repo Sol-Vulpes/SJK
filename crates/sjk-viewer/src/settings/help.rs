@@ -305,6 +305,18 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     (crate::tactical::DUEL_CVAR, "1", "Minimal"),
     (crate::tactical::DUEL_CVAR, "2", "Medium"),
     (crate::tactical::DUEL_CVAR, "3", "Max"),
+    (crate::tactical::REMAPS_CVAR, "1", "From minimal"),
+    (crate::tactical::REMAPS_CVAR, "2", "From medium"),
+    (crate::tactical::REMAPS_CVAR, "3", "At max"),
+    (crate::tactical::REMAPS_CVAR, "0", "Never"),
+    (crate::status_bar::TOYS_SIDE_CVAR, "0", "Left"),
+    (crate::status_bar::TOYS_SIDE_CVAR, "1", "Right"),
+    (crate::status_bar::SIZE_CVAR, "80", "Small"),
+    (crate::status_bar::SIZE_CVAR, "100", "Normal"),
+    (crate::status_bar::SIZE_CVAR, "125", "Large"),
+    (crate::status_bar::GLASS_CVAR, "0", "Clear"),
+    (crate::status_bar::GLASS_CVAR, "1", "Glass"),
+    (crate::status_bar::GLASS_CVAR, "2", "Dark glass"),
     (crate::stock_blades::CVAR, "0", "Off"),
     (crate::stock_blades::CVAR, "1", "Others"),
     (crate::stock_blades::CVAR, "2", "All"),
@@ -1289,6 +1301,10 @@ const HELP: &[(&str, &str)] = &[
         "Tactical rises to this level while you duel, back to yours when the duel ends.",
     ),
     (
+        crate::tactical::REMAPS_CVAR,
+        "From which Tactical level servers' texture swaps go, live, duels too. Your remap settings stay as they are.",
+    ),
+    (
         crate::chat::quiet::DUEL_CVAR,
         "Do not disturb turns on as each duel starts and off as it ends.",
     ),
@@ -1412,6 +1428,14 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::remap_blocked_maps::MAP_CVAR,
         "This map only: default follows Server remaps, on lets the server swap its textures anyway, off never.",
+    ),
+    (
+        crate::remap_blocked_maps::CVAR,
+        "The maps you set off in Remaps on this map, like mp/ffa4 mp/duel6. Delete a name to unblock it.",
+    ),
+    (
+        crate::remap_blocked_maps::ALLOWED_CVAR,
+        "The maps you set on in Remaps on this map: servers swap their textures even with Server remaps off.",
     ),
     (
         "cg_remaps",
@@ -1770,6 +1794,18 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::status_bar::CVAR,
         "A thin bar on the screen's bottom edge: your credits and DOOM coins, weapons, toys, match and time. The HUD moves above it.",
+    ),
+    (
+        crate::status_bar::TOYS_SIDE_CVAR,
+        "Which end of the status bar your toys stand at: the left, before your credits, or the right, before the map.",
+    ),
+    (
+        crate::status_bar::SIZE_CVAR,
+        "Makes the whole status bar smaller or larger, its pictures and words together. The HUD follows its edge.",
+    ),
+    (
+        crate::status_bar::GLASS_CVAR,
+        "The status bar's background: clear (no background), the frosted glass, or a darker glass for bright maps.",
     ),
     (
         crate::status_bar::Part::Credits.cvar(),

@@ -11483,3 +11483,14 @@ change: rgbGen vertex brings vertex alpha; shader authority logged once per arch
 test: JoFTempleNight or Qira's Lounge: holosigns glow and scroll, not flat opaque pictures.
 test: session.log: no "wave generator requires four numeric arguments" lines.
 test: session.log: "shader authority:" is a few lines per load, not thousands.
+
+[tactical-remaps-bar]
+area: HUD
+title: Status bar toys on the left, bar size/background; Tactical hides remaps from a level
+change: Toys at the bar's left (cg_statusBarToysSide 1 = right); cg_statusBarSize; cg_statusBarGlass.
+change: cg_tacticalRemaps 0-3: from which Tactical level remaps go (3 = Max, as before), live.
+change: Tactical Minimal hides playstyle badges, Medium hides feats; remap map lists in Settings.
+test: In game: toys at the bar's far left. Settings > HUD > Status bar: Right, Small/Large, Clear/Dark.
+test: Tactical hides remaps = From minimal; tactical minimal on a remapped map: remaps go at once.
+test: listRemaps says Tactical is why; tactical off: remaps come back without a map change.
+test: Settings > Maps and remaps > Maps without remaps: delete a map name: it gets remaps again.

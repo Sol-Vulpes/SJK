@@ -600,6 +600,21 @@ pub(super) const HUD_OPTIONS: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Bar: toys side",
+        cvar: crate::status_bar::TOYS_SIDE_CVAR,
+        kind: ValueKind::Choice(&["0", "1"]),
+    },
+    Setting {
+        label: "Bar: size",
+        cvar: crate::status_bar::SIZE_CVAR,
+        kind: ValueKind::Choice(&["80", "100", "125"]),
+    },
+    Setting {
+        label: "Bar: background",
+        cvar: crate::status_bar::GLASS_CVAR,
+        kind: ValueKind::Choice(&["0", "1", "2"]),
+    },
+    Setting {
         label: "Bar: credits",
         cvar: crate::status_bar::Part::Credits.cvar(),
         kind: ValueKind::Bool,
@@ -1402,6 +1417,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Choice(&["0", "1", "2", "3"]),
     },
     Setting {
+        label: "Tactical hides remaps",
+        cvar: crate::tactical::REMAPS_CVAR,
+        kind: ValueKind::Choice(&["1", "2", "3", "0"]),
+    },
+    Setting {
         label: "Tactical model",
         cvar: crate::tactical::MODEL_CVAR,
         kind: ValueKind::Text,
@@ -1710,6 +1730,16 @@ pub(super) const GAME: &[Setting] = &[
         label: "Remaps on this map",
         cvar: crate::remap_blocked_maps::MAP_CVAR,
         kind: ValueKind::Choice(&crate::remap_blocked_maps::Choice::NAMES),
+    },
+    Setting {
+        label: "Maps without remaps",
+        cvar: crate::remap_blocked_maps::CVAR,
+        kind: ValueKind::Text,
+    },
+    Setting {
+        label: "Maps with remaps",
+        cvar: crate::remap_blocked_maps::ALLOWED_CVAR,
+        kind: ValueKind::Text,
     },
     Setting {
         // SJK defaults to 2 (EternalJK); 1 excludes player-texture configstring remaps.

@@ -15,6 +15,20 @@ surface whose vertex alpha now shows are unchecked. Left: the twice-seen panic
 two hours, as a player joined): no cause found in the logs, no leak in the minute
 memory lines.
 
+## Tactical hides remaps from a chosen level; remap lists and the bar's look in Settings (10/12/2026)
+
+`personal/tactical-remaps-bar`, based on `main` `f687fc1c0`, polish night for the release.
+Tactical's server remaps follow `cg_tacticalRemaps` (Max by default, as before; Creo asked for
+lower levels), read live through `tactical::hides_remaps` rather than put aside, so the
+player's remap settings stay theirs and remaps go and come back without a map change;
+Minimal also hides the playstyle badges, Medium the feats. The remap lists
+(`cg_remapsBlockedMaps`, `cg_remapsAllowedMaps`) are Settings text rows. The status bar's
+toys moved to the left (`cg_statusBarToysSide` puts them back), with a size and a background
+row ([client.md](client.md#status-bars), [tactical mode](client.md#tactical-mode)). Verified
+by unit tests (`tactical.rs`, `status_bar.rs`, the settings catalogue's) and the off-screen
+`status_bar_looks` world shots; not tried in a game: the live remap switch under Tactical and
+a duel's level, and the Settings rows' look in both menu styles, are unseen.
+
 ## @mentions, phase 1 (09/12/2026)
 
 `personal/mentions`, based on `main` `3c0afc00f`, headshots' idea approved by Sol. A chat line

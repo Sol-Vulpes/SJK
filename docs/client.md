@@ -1074,9 +1074,26 @@ or off from it) set it. Each level holds the ones below it:
 
 | Level | What goes |
 | --- | --- |
-| Minimal (1) | Other players' emotes (playing ones end) and toys, as for a muted player but seen and heard otherwise; the toys' own "See ..." switches, tags and GIF tags off; status balloon pictures return to stock; every notification banner in a game, holocrons' included, waits until Tactical is off (holocron notifications went off until 16/11/2026, when the game menu's pop-up still showed the holocron) |
-| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers, Force Speed afterimages or toon shading |
-| Max (3) | Also the flat world (`r_flatWorld`), no server or shared remaps, and every other player drawn plain: in `cg_tacticalModel` (`kyle` by default, `model` or `model/skin`; a team game's red or blue kept), the default saber (the stock staff for a staff) in the default blue, without hat, cape or blade skin, as a [blocked player](hub-chat.md#blocking-a-player) is drawn, their names, chat and sounds untouched |
+| Minimal (1) | Other players' emotes (playing ones end) and toys, as for a muted player but seen and heard otherwise; the toys' own "See ..." switches, tags and GIF tags off; status balloon pictures return to stock; the playstyle badges over nameplates off (`cg_nameplatePlaystyle 0`, since 10/12/2026); every notification banner in a game, holocrons' included, waits until Tactical is off (holocron notifications went off until 16/11/2026, when the game menu's pop-up still showed the holocron) |
+| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
+| Max (3) | Also the flat world (`r_flatWorld`), no server remaps (by default, below), and every other player drawn plain: in `cg_tacticalModel` (`kyle` by default, `model` or `model/skin`; a team game's red or blue kept), the default saber (the stock staff for a staff) in the default blue, without hat, cape or blade skin, as a [blocked player](hub-chat.md#blocking-a-player) is drawn, their names, chat and sounds untouched |
+
+**Server remaps under Tactical** (`cg_tacticalRemaps`, archived, default 3; Settings > Game
+options "Tactical hides remaps"; Creo, 10/12/2026: "could tactical mode not show remaps?")
+names the lowest level that leaves every server shader remap out: 1 from Minimal, 2 from
+Medium, 3 at Max (the default, as before), 0 never. The level in force counts, so a duel's
+(`cg_tacticalDuel`) does too. The remaps are not a setting put aside: `remap_mode` reads
+`tactical::hides_remaps` each frame and answers 0 (as `cg_remaps 0`), so `cg_serverRemaps`,
+`cg_remapsShared` and the per-map lists keep the player's values, a map set "on" gives way
+as well, and the world takes the server's remaps off and puts them back live (the materials
+they touch are rebuilt once, a few milliseconds). `listRemaps` says when Tactical holds them.
+Until 10/12/2026 Max put `cg_serverRemaps` and `cg_remapsShared` aside at 0 instead; a
+profile saved at Max then gets both back when Tactical drops.
+
+What Tactical leaves alone on purpose: the HUD and its own readouts (the player chose
+them), movement aids (strafe lines, aura, trail: training tools), world pings and chat
+(communication), the map's own worldspawn remaps and SJK's map edits (part of the map as
+the server and the SJK team fixed it; the seasonal decorations excepted, above).
 
 **Tactical in duels** (`cg_tacticalDuel`, archived, 0 by default) is the level Tactical
 rises to while the player is in a duel (a private duel, or a Duel or Power Duel server, as
@@ -1098,7 +1115,8 @@ leaves the player's settings as they were, and a profile saved at a level comes 
 with the originals still put aside. A setting changed by hand while Tactical holds it goes
 back when Tactical lets go. EJK mode and `renderer vanilla` hold some of the same settings;
 [the three are told of one another](#modes-that-hold-settings). Some graphics settings
-take a graphics reload (`vid_restart`), remaps the next map; the rest is live.
+take a graphics reload (`vid_restart`), the flat world the next map; the rest is live,
+server remaps included.
 
 `r_flatWorld` ([flat_world.rs](../crates/sjk-viewer/src/flat_world.rs), also a switch of its
 own) draws each world surface in its texture's smallest mip, its average colour, under the
@@ -4236,6 +4254,21 @@ PC's clock is read at most once a second into retained text
 
 ## Status bars
 
+**Since 10/12/2026 the toys stand on the left** (Sol: "put the toys on the left instead of
+the right"): first from the screen's left end, before the credits, and the bar's look is
+the player's (Settings > HUD > Status bar, three rows after the bar's switch):
+
+| Row | Cvar (archived) | Values |
+| --- | --- | --- |
+| Bar: toys side | `cg_statusBarToysSide` | 0 left (default), 1 right, first in the right group where they stood until then |
+| Bar: size | `cg_statusBarSize` | percent, 70 to 150; the row offers 80 (small), 100 (normal, default) and 125 (large). Every piece, the gaps and the room the bar keeps scale together, so the HUD still moves above it |
+| Bar: background | `cg_statusBarGlass` | 0 clear (no ground, the hairline kept), 1 glass (default, the acrylic below), 2 dark glass (a panel's ground, `color::acrylic::PANEL`, for bright maps) |
+
+`Part::ALL` lists the toys first; which group they join is the side's (`Part::group`), and
+the rule between two parts is drawn per group. The look is read with the switches, only
+when an archived cvar changes, and a change lays the bar out again. Pictures:
+`world_shot_status_bar.rs` `status_bar_looks` (made up, as the shots below).
+
 **Since 25/11/2026 the left side holds only the credits and the DOOM coins** before the
 Force powers and the score (Sol: "we don't need to display most of what's on the left side
 of it, we can keep credits and doom coins"). The kyber shards, the dormant kybers to attune,
@@ -4282,7 +4315,7 @@ The bottom bar carries what the player has and wears:
 | Credits | `cg_statusBarCredits` | left | The credits' sign in gold and the hub's credits, digits grouped by three ("12 340") |
 | DOOM coins | `cg_statusBarCoins` | left | A red coin with the wheel's spokes and the DOOM coins, once the hub has said them (read with the Force boxes) |
 | Weapons | `cg_statusBarWeapons` | centre | The weapons held by their selection icons, in the selection wheel's order (empty ones by their `_na` icon, the saber by its style's), the one in hand lit on a holo ground and underlined in gold, then its ammunition (ember at five or fewer; the room stays while a weapon held takes ammunition, so the row does not shift); the followed player's while following, none while spectating freely |
-| Toys | `cg_statusBarToys` | right | Every toy with a switch, its quick wheel picture lit with a gold dot while on, faint while off |
+| Toys | `cg_statusBarToys` | left (right until 10/12/2026, `cg_statusBarToysSide`) | Every toy with a switch, its quick wheel picture lit with a gold dot while on, faint while off |
 | Time | `cg_statusBarTime` | right | The PC's local time on the 24-hour clock (`21:07`), read once a second |
 | Date | `cg_statusBarDate` | right | The date day first (`16/11/2026`) |
 
@@ -9043,6 +9076,11 @@ Settings > GAME > "Remaps on this map" (`cg_serverRemapsMap`, not saved) shows
 and sets the loaded map's choice: `default` (as `cg_serverRemaps`), `on` (in the
 allowed list) or `off` (in the blocked list). It is rewritten from the lists on each
 map, and setting it moves the map between the lists, so each map keeps its choice.
+Since 10/12/2026 the two lists are Settings rows of their own, under "Remaps on this map":
+"Maps without remaps" (`cg_remapsBlockedMaps`) and "Maps with remaps"
+(`cg_remapsAllowedMaps`), text fields that show every map set off or on and take a name
+deleted (unblocked) or typed, without the console. Tactical mode can leave every server
+remap out from a level of the player's choice ([`cg_tacticalRemaps`](#tactical-mode)).
 Settings > GAME > "SJK remap blocks" (`cg_remapsShared`, on by default) follows a
 list of maps the SJK team keeps on the hub (since 05/11/2026), where server remaps are
 ignored as with `cg_remaps 0`. The game keeps the list it last received in
