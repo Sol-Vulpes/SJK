@@ -89,9 +89,11 @@ pub(super) fn showing(inputs: &Inputs<'_>) -> ((String, &'static str), Vec<Showi
 }
 
 /// Whether `medal` stays out of the tab until given: Supporter, whose offer for
-/// donations is shelved (14/10/2026; docs/sjk.md "Donations").
+/// donations is shelved (14/10/2026; docs/sjk.md "Donations"), and Videographer, whose
+/// video bounties are not open (Sol, 09/12/2026: "this medal isn't even supposed to
+/// show").
 fn shelved(medal: Medal) -> bool {
-    medal == Medal::Supporter
+    matches!(medal, Medal::Supporter | Medal::Videographer)
 }
 
 /// The medals the tab lists: every one but the shelved ones not in `awards`.
@@ -498,9 +500,13 @@ mod tests {
                 (Medal::Tester, true),
                 (Medal::BugHunter, true),
                 (Medal::Contributor, false),
-                (Medal::Videographer, false),
             ]
         );
+        // Videographer is shelved as Supporter: out of the tab until given, then shown.
+        let filmed = holding(vec![medal("videographer", 2, "")]);
+        let (_, filmed_shown) = showing(&with(true, Some(&filmed)));
+        assert_eq!(filmed_shown[0].medal, Medal::Videographer);
+        assert!(filmed_shown[0].award.is_some());
         // Bug Hunter is held once since 21/10/2026: an old count of 3 reads as one.
         assert_eq!(
             given(shown[1].award.as_ref()),

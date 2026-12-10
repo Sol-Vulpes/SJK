@@ -387,6 +387,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Hide pickups only while you are in a private duel",
         ),
         CvarDefinition::new(
+            sjk_client::idle_animations::CVAR,
+            true,
+            archive,
+            "Play the stock idle animations (a still player looks around); off keeps everyone in their stance",
+        ),
+        CvarDefinition::new(
             "cg_wallGrabLock",
             false,
             archive,
@@ -855,6 +861,18 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Seconds without input before you count as away for emotes; 0 never (SJK)",
         ),
         CvarDefinition::new(
+            crate::typing_emotes::CVAR,
+            false,
+            archive,
+            "While your chat box is open on a JA+ server, play JA+ talking gestures in turn (SJK)",
+        ),
+        CvarDefinition::new(
+            crate::typing_emotes::LIST_CVAR,
+            crate::typing_emotes::DEFAULT_LIST,
+            archive,
+            "The JA+ gestures japlus.typingEmotes plays: amnod amshake amwon amhello amcomeon (SJK)",
+        ),
+        CvarDefinition::new(
             crate::unlock_toast::SOUND_CVAR,
             true,
             archive,
@@ -982,6 +1000,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             0_i64,
             CvarFlags::NONE,
             "Log each effect as it plays, with its shaders and sizes (diagnostics)",
+        ),
+        CvarDefinition::new(
+            crate::kill_debug::CVAR,
+            false,
+            CvarFlags::NONE,
+            "Say each kill's means of death, the killer's weapon and the grapple hook's part (diagnostics)",
         ),
         CvarDefinition::new(
             crate::emote_end_debug::CVAR,
@@ -1469,6 +1493,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Keep live SJK chat messages in console scrollback",
         ),
         CvarDefinition::new(
+            crate::mentions::CVAR,
+            true,
+            archive,
+            "A chat line with @ and your SJK or game name (SJK chat or the server's) is highlighted in gold, pings and shows who mentioned you; typing @ lists online people",
+        ),
+        CvarDefinition::new(
             crate::installed_models::CVAR,
             true,
             archive,
@@ -1703,6 +1733,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             0_i64,
             archive,
             "Tactical mode while you duel (a private duel, or a Duel server): 0 none, 1              minimal, 2 medium, 3 max; back to cg_tactical when the duel ends",
+        ),
+        CvarDefinition::new(
+            crate::tactical::REMAPS_CVAR,
+            crate::tactical::REMAPS_DEFAULT,
+            archive,
+            "The Tactical level from which server shader remaps are left out: 1 minimal, 2 medium, 3 max (default), 0 never; your remap settings stay as they are",
         ),
         CvarDefinition::new(
             crate::tactical::MODEL_CVAR,

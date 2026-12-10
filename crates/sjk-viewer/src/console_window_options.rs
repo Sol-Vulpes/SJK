@@ -208,6 +208,12 @@ impl ViewerConsole {
         self.window_options.attention |= private_flash(self.window_away(), setting);
     }
 
+    /// A chat line mentioned the player and notifies (`mentions_frame.rs`): flash the
+    /// taskbar while the window is away. Coming back stops it.
+    pub(crate) fn note_mention(&mut self) {
+        self.window_options.attention |= self.window_away();
+    }
+
     /// Update modifier state from the same native event used by console shortcuts.
     pub(crate) fn window_alt(&mut self, alt: bool) {
         self.window_options.alt = alt;

@@ -18,6 +18,8 @@
 //!
 //! Presentation additionally replaces the stock Tavion/Desann idle clips with
 //! JoF EJK #47's poses; [`crate::idle_stances`] never edits the simulation input.
+//! With `cg_idleAnimations` off, the stock idles are drawn as their stances first
+//! ([`crate::idle_animations`]).
 
 use sjk_protocol::{EntityState, PlayerState};
 use sjk_runtime::{AnimationState, AnimationTrackInput, EntityId, World};
@@ -48,6 +50,7 @@ impl LegacyAnimationSelection {
             state.saber_in_flight(),
             state.entity_type() == crate::npc_identity::ET_NPC,
         );
+        let (legs, torso) = crate::idle_animations::present(legs, torso);
         let (legs, torso) = crate::idle_stances::present(
             legs,
             torso,
@@ -94,6 +97,7 @@ impl LegacyAnimationSelection {
             state.saber_in_flight(),
             false,
         );
+        let (legs, torso) = crate::idle_animations::present(legs, torso);
         let (legs, torso) = crate::idle_stances::present(
             legs,
             torso,
@@ -140,6 +144,7 @@ impl LegacyAnimationSelection {
             state.saber_in_flight,
             false,
         );
+        let (legs, torso) = crate::idle_animations::present(legs, torso);
         let (legs, torso) = crate::idle_stances::present(
             legs,
             torso,

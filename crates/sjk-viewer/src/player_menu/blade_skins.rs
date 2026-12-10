@@ -5,6 +5,11 @@
 //! by the same rules ([`Holdings::can_wear`], [`Holdings::worn_blade_skin`]), and the
 //! stage model wears it once the looks read it again (twice a second).
 //!
+//! With two sabers or a staff the row dresses either blade (headshots, 09/12/2026): the
+//! first (`cg_saberSkin`) or the second saber's, the staff's other half's
+//! (`cg_saberSkin2`, [`crate::looks::SECOND_CVAR`]), as the Collection's Kybers switch does;
+//! a second blade with no choice of its own wears the first's.
+//!
 //! What the player owns is read from the identity service twice a second, and at
 //! once when the screen opens or a choice is made.
 
@@ -21,6 +26,11 @@ pub(super) struct BladeChoice {
     owned: Vec<&'static Unlockable>,
     /// The one worn; `None` for the stock blade.
     worn: Option<&'static Unlockable>,
+    /// What the second blade wears by its own choice: `None` while it follows the first,
+    /// `Some(None)` for the stock blade, else a skin the player may wear.
+    second: Option<Option<&'static Unlockable>>,
+    /// The row dresses the second blade (two sabers or a staff), not the first.
+    second_target: bool,
     /// Why only the stock blade is offered when no skin is, in a few words.
     hint: &'static str,
     /// When the identity is read again (menu clock seconds).
@@ -40,6 +50,8 @@ impl BladeChoice {
         Self {
             owned: Vec::with_capacity(unlockables::ALL.len()),
             worn: None,
+            second: None,
+            second_target: false,
             hint: hint(&Holdings::IdentityOff),
             next_read: 0.0,
             browsed: None,
@@ -64,15 +76,19 @@ impl BladeChoice {
     /// Read what the player owns and wears now.
     pub(super) fn read(&mut self, console: &ViewerConsole) {
         let setting = console.text_value(SABER_SKIN_CVAR).unwrap_or_default();
+        let second = console
+            .text_value(crate::looks::SECOND_CVAR)
+            .unwrap_or_default();
         #[cfg(test)]
         if let Some(unlocks) = &self.preview {
             let holdings = Holdings::Known(unlocks);
             Self::take(
                 &mut self.owned,
                 &mut self.worn,
+                &mut self.second,
                 &mut self.hint,
                 &holdings,
-                setting,
+                [setting, second],
             );
             return;
         }
@@ -86,29 +102,32 @@ impl BladeChoice {
             Self::take(
                 &mut self.owned,
                 &mut self.worn,
+                &mut self.second,
                 &mut self.hint,
                 &holdings,
-                setting,
+                [setting, second],
             );
         });
         if read.is_none() {
             Self::take(
                 &mut self.owned,
                 &mut self.worn,
+                &mut self.second,
                 &mut self.hint,
                 &Holdings::IdentityOff,
-                setting,
+                [setting, second],
             );
         }
     }
 
-    /// Keep what `holdings` and `setting` say.
+    /// Keep what `holdings` and the first's and second's settings say.
     fn take(
         owned: &mut Vec<&'static Unlockable>,
         worn: &mut Option<&'static Unlockable>,
+        second: &mut Option<Option<&'static Unlockable>>,
         hint: &mut &'static str,
         holdings: &Holdings<'_>,
-        setting: &str,
+        [setting, second_setting]: [&str; 2],
     ) {
         owned.clear();
         owned.extend(
@@ -117,6 +136,14 @@ impl BladeChoice {
                 .filter(|unlockable| holdings.can_wear(unlockable)),
         );
         *worn = holdings.worn_blade_skin(setting);
+        // As `looks::SecondSkin` reads it: a skin not held is no choice of its own.
+        *second = match second_setting.trim() {
+            "" => None,
+            crate::looks::STOCK_SECOND => Some(None),
+            id => unlockables::blade_skin(id)
+                .filter(|skin| holdings.can_wear(skin))
+                .map(Some),
+        };
         *hint = self::hint(holdings);
     }
 
@@ -134,11 +161,36 @@ impl BladeChoice {
         }
     }
 
-    /// The choice shown chosen: the skin worn, else the stock blade.
+    /// The choice shown chosen: the skin the blade the row dresses wears, else the stock
+    /// blade.
     pub(super) fn chosen(&self) -> usize {
-        self.worn
+        self.target_worn()
             .and_then(|worn| self.owned.iter().position(|skin| skin.id == worn.id))
             .map_or(0, |at| at + 1)
+    }
+
+    /// What the blade the row dresses wears: the first's skin, or the second's own choice
+    /// (the first's while it has none); `None` for the stock blade.
+    pub(super) fn target_worn(&self) -> Option<&'static Unlockable> {
+        if self.second_target {
+            self.second.unwrap_or(self.worn)
+        } else {
+            self.worn
+        }
+    }
+
+    /// Whether the row dresses the second blade.
+    pub(super) fn second_target(&self) -> bool {
+        self.second_target
+    }
+
+    /// Dress the second blade (`true`) or the first with the row; the row then shows
+    /// that blade's choice.
+    pub(super) fn set_target(&mut self, second: bool) {
+        if self.second_target != second {
+            self.second_target = second;
+            self.browsed = None;
+        }
     }
 
     /// The blade skins the player owns, the rarest tier first (the Sounds row offers
@@ -178,6 +230,12 @@ impl BladeChoice {
         };
         self.browsed = None;
         if index == self.chosen() {
+            return;
+        }
+        if self.second_target {
+            let value = choice.map_or(crate::looks::STOCK_SECOND, |skin| skin.id);
+            let _ = console.set_cvar(crate::looks::SECOND_CVAR, value);
+            self.second = Some(choice);
             return;
         }
         unlockables::wear(console, choice.map_or("", |skin| skin.id));
@@ -273,6 +331,45 @@ mod tests {
         assert_eq!(console.text_value(SABER_SKIN_CVAR), Some(""));
         choice.step(&mut console, -1);
         assert_eq!(console.text_value(SABER_SKIN_CVAR), Some("saber_void"));
+    }
+
+    /// With the second blade the row's target (headshots, 09/12/2026): it shows the first's
+    /// skin while the second has none of its own, and a pick writes `cg_saberSkin2` (the
+    /// stock blade as `stock`), leaving `cg_saberSkin` alone.
+    #[test]
+    fn the_second_blade_is_dressed_apart() {
+        let (_directory, mut console) = console();
+        console.set_cvar(SABER_SKIN_CVAR, "saber_sun");
+        let mut choice = BladeChoice::new();
+        choice.preview = Some(vec![unlock("saber_sun"), unlock("saber_void")]);
+        choice.read(&console);
+        choice.set_target(true);
+        assert!(choice.second_target());
+        assert_eq!(choice.chosen(), 1, "the second follows the first's Sun");
+        choice.pick(&mut console, 2);
+        assert_eq!(
+            console.text_value(crate::looks::SECOND_CVAR),
+            Some("saber_void")
+        );
+        assert_eq!(console.text_value(SABER_SKIN_CVAR), Some("saber_sun"));
+        choice.read(&console);
+        assert_eq!(choice.chosen(), 2, "read back from the setting");
+        choice.pick(&mut console, 0);
+        assert_eq!(
+            console.text_value(crate::looks::SECOND_CVAR),
+            Some(crate::looks::STOCK_SECOND)
+        );
+        choice.read(&console);
+        assert_eq!(choice.chosen(), 0);
+        assert_eq!(choice.target_worn(), None);
+        // The first blade's choice is untouched and shows again.
+        choice.set_target(false);
+        assert_eq!(choice.chosen(), 1);
+        // A second skin not held is no choice: it follows the first.
+        console.set_cvar(crate::looks::SECOND_CVAR, "saber_storm");
+        choice.read(&console);
+        choice.set_target(true);
+        assert_eq!(choice.chosen(), 1);
     }
 
     /// A Secret shader held (Sol's thank-you gifts, 25/10/2026) is offered first, the

@@ -124,6 +124,7 @@ works with `mod_japlus 0` ([What stays in the core](#rules)).
 | Passwords the console masks | [secrets.rs](../crates/sjk-mod-japlus/src/secrets.rs) | |
 | Server command completion | [server_commands.rs](../crates/sjk-mod-japlus/src/server_commands.rs) | |
 | Away emote on JA+ servers | [away_emote.rs](../crates/sjk-viewer/src/away_emote.rs) (core) | `japlus.awayEmote` |
+| Talking gestures while typing on JA+ servers | [typing_emotes.rs](../crates/sjk-viewer/src/typing_emotes.rs) (core) | `japlus.typingEmotes`, `japlus.typingEmoteList` |
 | Plugin identity and userinfo (`cjp_client`, `cp_pluginDisable`, `cp_clanPwd`) | [compat_profile.rs](../crates/sjk-client/src/compat_profile.rs) (core) | server keys |
 | Movement and saber prediction | [networking.md](networking.md) (core) | |
 | Flamethrower presentation | [japlus_flame.rs](../crates/sjk-viewer/src/japlus_flame.rs) (core, contract table) | `cg_flameThrower` |
