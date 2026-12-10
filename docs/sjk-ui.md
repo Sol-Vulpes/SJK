@@ -204,17 +204,19 @@ snapshots, the HUD picker's picture), a backdrop draws its tint alone, opaquer
 One frame tells a thing's tier on every page that lists things (15/11/2026, idea 2 of the
 Collection's ideas round, Sol's pick): `kit::tier_frame(rect, tier, size)`
 ([tier_frame.rs](../crates/sjk-viewer/src/menu/sjk/tier_frame.rs)) at three sizes, a tile
-(the bar along its top), a list's row (the bar down its start) and a short line, each step
-up the tiers adding one touch to the one under it so the tier reads at a glance, for a
-colour-blind player too:
+a list's row and a short line, each step up the tiers adding one touch to the one under it
+so the tier reads at a glance, for a colour-blind player too. No bar along a side or the top
+(Sol, 10/12/2026: the coloured side bar read as "AI design"; until then Uncommon on drew one
+along a tile's top and down a row's start): the tier is in the whole frame, its edge and its
+mark.
 
 | Tier | Frame |
 | --- | --- |
 | Common | Plain dark glass, a holo hairline |
-| Uncommon | + the tier's bar |
-| Rare | + the edge tinted the tier's colour and a soft glow from the bar |
+| Uncommon | + the glass and its edge tinted the tier's colour |
+| Rare | + the edge stronger and a soft glow falling from the top |
 | Legendary | + corner brackets and a faint halo round the frame |
-| Mythical | + the full edge, lit inside too, the bar along the whole top, and a slow sheen crossing it now and then on the thing chosen alone (off with `ui_rarityEffects 0`) |
+| Mythical | + the full edge, lit inside too, and a slow sheen crossing it now and then on the thing chosen alone (off with `ui_rarityEffects 0`) |
 | Secret | Outside the ladder (hand-given): its red edge, an inner line of its own and its own mark |
 
 The thing chosen takes a gold wash over the glass (its page rings it gold), so a Mythical
@@ -348,12 +350,13 @@ each inside an area the screen already had (nothing laid out anew for them):
 | --- | --- | --- |
 | Every kit button (`kit::look_button`) | Press (16), ripple on the main (gold) button, shimmer (10) on the main button the pointer rests on, moving border (4) on the keyboard's button | A click sinks the button and springs it back; the gold one ripples from the click (from its middle when the keys activate it through the canvas). The shimmer sweeps once on arrival and every 2.4 s while the pointer stays. The moving border shows only once a key was pressed last (the pointer moving hides it again), so a pointer player never sees a light running round a button the screen merely selected |
 | Main page, servers' column | Lamp (1) + text reveal (5) | A lamp over the column's top (its area fixed from the column's rule to the right margin, over the heading and the first server's name), and the heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still under the lamp's gentle breathing |
-| Collection hall tiles | Spotlight (3) + glowing edge (9) | The tile under the pointer takes the soft light under it and its edge lit nearest it, eased in and out (`tile_shine::HoverEase`); they ease away when the keys move. The chosen tile keeps its gold frame |
+| Collection hall (since `personal/fx-collection`) | Rise, reveal (5), number ticker (12), spotlight (3), glowing edge (9), tilt (7), focus (14), moving border (4) | When the hall shows (opened, or back after a second away) its tiles rise in one after another (45 ms apart, 420 ms each, from 22 px below, fading in), each tile's name coming in word by word as it rises, and the counts tick up from nothing over 1.1 s: "7 of 389 collected" and the bars under it, each tile's count ("7/7", "0/61"), the Kybers tile's tier counts and bars, the Achievements tile's figure. The tile under the pointer leans gently towards it (a little under half a card's tilt), takes a spotlight under it and its edge lit nearest it; the other tiles are veiled in dark glass (up to 55 %), all eased (`tile_shine::HoverEase`). The chosen tile keeps its gold frame, which steps back while the pointer lights it; with the keys moving last, a light runs round the chosen tile's edge |
+| Collection pages (since `personal/fx-collection`) | Rise, spotlight (3), glowing edge (9), tilt (7), focus (14), number ticker (12) | Every grid and list the hall opens answers alike ([collection_fx.rs](../crates/sjk-viewer/src/collection_fx.rs), `fx::Lights`): its things rise in one after another as the page shows (a wall's tiles in a diagonal sweep from its top left), the one under the pointer lit (spotlight and glowing edge) and the others veiled. Tiles lean towards the pointer: the Kybers wall's, the Tags wall's, the Forge's grid and its shop offers (gentler); rows stay flat: Toys, Inventory, History, the Forge's list, the Holocrons page's tiers and dormant kybers (whose counts tick up). The cards keep their own tilt and glare and take the glowing edge; the medals and the achievements' medallions, not tiles, fade back (to 45 %) instead of a veil, the medallion under the pointer glowing gold. Counts tick up as the page shows: the Kybers tier strip's held counts and bars, the Achievements' "n of 61 unlocked" and its bar, the Inventory's wallet. A list's chosen or hovered row (`fx::lit_row`: the Kybers list, Loadouts, the Saber Lab's editor) is a soft band over the whole row, gold-washed and ringed when chosen, its edge glowing under the pointer, never a mark down its side; the Kybers card's name rises into place on each new choice. The buttons are the kit's (press, ripple and shimmer on the gold one) |
 | Profile screen's row of tabs (and the player screen's, both `profile_hub::counted_tabs`) | Focus (14) | The tabs the pointer is not on dim while it rests on one, eased; no lift (they are words, not cards) |
 | Holocrons page and the Forge: credits and kyber shards; the status bar's credits | Number ticker (12) | After a gain (a find, a refund, a reward) the sum counts up to its new value in 1.1 s, laid out on the new sum's width so nothing beside it moves; on the Holocrons page and the Forge the gain (`+1,375`) stands in place of the word under the sum while it shows. A spend shows at once. The bar shows the count without the gain (no room) |
 | Holocron opening (a card's, a kyber's or a tag's name) and the new medal pop-up's name | Decrypt (11) | The name resolves letter by letter as it fades or rises in, on its own line |
 
-Left out, and why: tilt (7) is already the Collection cards' own tilt; flip words (13)
+Left out, and why: tilt (7) beyond the Collection's tiles (the cards have their own); flip words (13)
 has no tagline to roll on any page, and adding one would lay out a new area; the dock (15)
 does not fit the Esc menu's tool strip, whose tools carry their names already and whose
 spreading would push the server and clock line; the unlock banners are drawn in window
@@ -2540,7 +2543,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
     ring of its tier's light round them (`shaders::Lift`; at once with `ui_rarityEffects
     0`); the one under the pointer lifts 2 pixels at once, lit holo and ringed in its tier's
     colour (the pointer still answers to its place on the wall, so the lift never flickers
-    at its edge); the kyber worn glows gold from its foot with a gold bar under its state,
+    at its edge); the kyber worn glows gold from its foot (a gold bar under its state until 10/12/2026),
     a second saber's own in the line-work's colour, so what is equipped reads without its
     words.
   - **The list** (from y 400): column heads (Kyber, Tier and Yours sort it; "#", the
@@ -2951,7 +2954,7 @@ kyber the Kybers tab, the Forge and the trade window list carries its marks:
   is, so against an older hub nothing of them shows and nothing is asked.
 - **New:** a kyber the player holds and has not looked at since they got it
   (holocrons, gifts, trades, crafts): a gold "New" sticker, outlined in gold on the wall
-  (a gold edge down its row in the list) while it is not the one chosen (Creyon,
+  (a gold ring round its row in the list, since 10/12/2026; a gold edge down its left before) while it is not the one chosen (Creyon,
   31/10/2026), and the Kybers tab's "2 new"
   after the headline. Local, on this PC: the Collection's seen-list (below, "New on every
   kind"), its `kyber:` lines, read at start and written at each change. With no list

@@ -34,8 +34,7 @@ fn point(gpu: &mut GpuState, [x, y]: [f64; 2]) {
 /// Settle `frames` frames at `seconds` on the menu clock (eases run on it).
 fn settle(gpu: &mut GpuState, seconds: f64, frames: u32) {
     for step in 0..frames {
-        gpu.ui_epoch =
-            Instant::now() - Duration::from_secs_f64(seconds + f64::from(step) * 0.016);
+        gpu.ui_epoch = Instant::now() - Duration::from_secs_f64(seconds + f64::from(step) * 0.016);
         let _ = frame(gpu, 1);
     }
 }
@@ -67,6 +66,32 @@ fn unlocks() -> Vec<sjk_identity::Unlock> {
         });
     }
     unlocks
+}
+
+/// A made-up History: things that came, opened and traded.
+fn history() -> sjk_identity::HistoryState {
+    use crate::console::collection_panel::history::tests::{came, ledger};
+    let now = 1_793_440_000;
+    sjk_identity::HistoryState {
+        serial: 1,
+        lines: vec![
+            came(now - 60, "rare", "bought"),
+            came(now - 90_000, "kyber_rare", "achievement"),
+            came(now - 100_000, "rare", "play"),
+            came(now - 100_000, "uncommon", "play"),
+            sjk_identity::history::HistoryLine::Credits(ledger(
+                now - 120_000,
+                500,
+                "reward",
+                "Bug hunting week",
+            )),
+            came(now - 130_000, "mythical", "staff"),
+            came(now - 140_000, "legendary", "play"),
+        ],
+        more: false,
+        before: now - 140_000,
+        message: String::new(),
+    }
 }
 
 #[test]
@@ -112,6 +137,14 @@ fn fx_collection_shots() {
             console.preview_profile(preview);
             console.preview_collection(Some(unlocks()), 0.8);
             console.preview_cards(cards, 12_340, 865);
+            console.preview_forge(Some(crate::console::collection_panel::forge::sample_data(
+                865,
+                12_340,
+                5 * 3_600,
+                true,
+            )));
+            console.preview_holocrons(super::holocrons_tab::holdings(), 0);
+            console.preview_history(Some(std::sync::Arc::new(history())));
             let landing = console.collection_landing();
             console.open_profile_hub_page(landing, ReturnTarget::MainMenu);
         }
@@ -131,9 +164,10 @@ fn fx_collection_shots() {
             at(&mut gpu, BASE + since, &name, &mut pictures);
         }
         // The pointer on the Kybers tile (the big one), then on Toys.
+        // (The menu clock runs on without a gap of a second, so the hall stays open.)
         for (spot, place, name) in [
-            (20.0, [520.0, 250.0], "fx-collection-hall-pointer-kybers"),
-            (30.0, [300.0, 600.0], "fx-collection-hall-pointer-toys"),
+            (2.0, [520.0, 250.0], "fx-collection-hall-pointer-kybers"),
+            (3.0, [300.0, 600.0], "fx-collection-hall-pointer-toys"),
         ] {
             point(&mut gpu, place);
             settle(&mut gpu, BASE + spot, 30);
@@ -142,26 +176,26 @@ fn fx_collection_shots() {
         // The keys on a tile: the light runs round it.
         point(&mut gpu, [4.0, 1076.0]);
         crate::menu::sjk::effects::live::note_keys();
-        settle(&mut gpu, BASE + 40.0, 20);
+        settle(&mut gpu, BASE + 4.0, 20);
         at(
             &mut gpu,
-            BASE + 41.0,
+            BASE + 4.5,
             "fx-collection-hall-keys",
             &mut pictures,
         );
 
         // Every page the hall opens, the pointer on one of its things.
         for (index, (tab, place)) in [
-            (Tab::Shaders, [700.0, 420.0]),
+            (Tab::Shaders, [440.0, 740.0]),
             (Tab::Toys, [500.0, 420.0]),
             (Tab::Tags, [500.0, 420.0]),
             (Tab::Medals, [500.0, 420.0]),
             (Tab::Achievements, [500.0, 420.0]),
             (Tab::Cards, [500.0, 420.0]),
-            (Tab::Holocrons, [500.0, 420.0]),
-            (Tab::Forge, [500.0, 420.0]),
-            (Tab::Inventory, [500.0, 420.0]),
-            (Tab::History, [500.0, 420.0]),
+            (Tab::Holocrons, [1300.0, 350.0]),
+            (Tab::Forge, [700.0, 560.0]),
+            (Tab::Inventory, [600.0, 560.0]),
+            (Tab::History, [600.0, 420.0]),
         ]
         .into_iter()
         .enumerate()
@@ -180,7 +214,7 @@ fn fx_collection_shots() {
         if let Some(console) = gpu.console.as_mut() {
             let _ = console.set_cvar(crate::console::collection_panel::SHADER_VIEW_CVAR, "1");
         }
-        point(&mut gpu, [700.0, 420.0]);
+        point(&mut gpu, [500.0, 700.0]);
         settle(&mut gpu, BASE + 200.0, 30);
         at(
             &mut gpu,
