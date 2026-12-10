@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina)_
 - Community holosigns (TempleNight, Qira's Lounge, The Council, Kinter) are drawn as their maps intend again, glowing signs instead of flat opaque pictures: a shortened `rgbGen wave` keeps its shader, as in base JA _(Sol)_
 - Shaders with a `random` wave flicker randomly as in base JA, instead of pulsing like a sine wave _(Sol, after base JA)_
 - Surfaces whose shader uses vertex colours (`rgbGen vertex`) take their vertex transparency, as in base JA _(Sol, after base JA)_
@@ -49,7 +50,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Settings: the search understands more of the words players use: American spellings (color), zoom, third person, ssao, dlss, lag, nametag, toys and more _(Sol)_
 - New Settings rows: Widescreen FOV (Display), Packets per second and Download server files (Network) _(Sol)_
 - Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
-- Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina)_
+- Effects gallery, page 2: `ui_effectsGallery` gets a second page (Tab, Q/E or its buttons) with eight more SJK UI elements to choose from: a tile edge glowing near the pointer, a shimmer over a button, a decrypting title, a counting number, flip words, focus cards, a dock with springing labels and a press with a ripple; the spotlight and tilt now follow only the real pointer _(Sol, after Aceternity UI's ideas)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 
