@@ -114,6 +114,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Draw SJK's map edits: props hidden, models placed and textures swapped by the SJK team (on by default)",
         ),
         CvarDefinition::new(
+            crate::map_edits::SEASONAL_CVAR,
+            true,
+            archive,
+            "Draw the seasonal ones among SJK's map edits, such as the Christmas decorations (on by default)",
+        ),
+        CvarDefinition::new(
             "cg_remaps",
             2_i64,
             archive,

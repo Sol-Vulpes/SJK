@@ -1717,6 +1717,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Seasonal decorations",
+        cvar: crate::map_edits::SEASONAL_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Sync map edits",
         cvar: crate::map_edits::SYNC_COMMAND,
         kind: ValueKind::Run,

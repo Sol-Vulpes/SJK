@@ -168,7 +168,8 @@ fn loaded(bsp: &sjk_bsp::Bsp) -> Option<(String, i32)> {
 
 /// The lamp edits a world being built for `bsp` applies: those of the map's document in
 /// the SJK config folder of `console` for `server` (`None` off a server), none with SJK
-/// map edits off or without a document.
+/// map edits off or without a document, the seasonal ones left out while seasonal
+/// decorations are off.
 pub(crate) fn lamp_edits_at_build(
     bsp: &sjk_bsp::Bsp,
     console: Option<&crate::console::ViewerConsole>,
@@ -185,7 +186,13 @@ pub(crate) fn lamp_edits_at_build(
         return LampEdits::default();
     }
     super::load(&directory, &map, checksum)
-        .map(|document| lamp_edits(&document, server))
+        .map(|document| {
+            if console.map_edits_seasonal_on() {
+                lamp_edits(&document, server)
+            } else {
+                lamp_edits(&super::seasons::out_of_season(&document), server)
+            }
+        })
         .unwrap_or_default()
 }
 
