@@ -40,6 +40,9 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Tactical mode: choose from which level servers' texture swaps (remaps) go: Minimal, Medium, Max or never (`cg_tacticalRemaps`, Settings > Game options > Tactical hides remaps). They go and come back at once, in duels too, without touching your own remap settings _(Sol, after Creo's idea)_
 - Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_
 - Settings > Maps and remaps lists the maps you set without or with remaps; delete a name there to unblock it, no console needed _(Sol)_
+- Server browser: the search finds players too: type a friend's name and the servers they play on show, with their name under the server's _(Sol, after base JA's Find Player)_
+- Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
+- Server browser: the list opens sorted as you left it, and server names sort without their colour codes _(Sol)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 

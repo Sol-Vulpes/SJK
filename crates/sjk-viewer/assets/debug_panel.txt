@@ -11494,3 +11494,13 @@ test: In game: toys at the bar's far left. Settings > HUD > Status bar: Right, S
 test: Tactical hides remaps = From minimal; tactical minimal on a remapped map: remaps go at once.
 test: listRemaps says Tactical is why; tactical off: remaps come back without a map change.
 test: Settings > Maps and remaps > Maps without remaps: delete a map name: it gets remaps again.
+
+[server-browser-search]
+area: Menus & settings
+title: Server browser: find players, Mod and Ping filters, remembered sort
+change: Search matches names, maps, game types, mods, addresses and players (status asked once).
+change: Show > Mod (ui_browserMod) and Ping (ui_browserMaxPing); ui_browserSort remembered.
+test: Join a server (SJK UI): type part of a player's name: their server shows "Playing: name".
+test: The player gets a gold dot in Playing now; status line counts servers that answered.
+test: Show > Mod JA+ and Ping 110: only those servers; Left/Right and click halves step.
+test: Sort by Players, restart the game: still sorted by Players. Classic+ FILTER finds players.

@@ -17,8 +17,9 @@
 //! - SERVER INFO opens a pop-up of the selected server's status;
 //! - CONNECT IP stands where retail's NEW FAVORITE was and opens SJK's
 //!   direct connect;
-//! - PASSWORD and FIND PLAYER are shown dimmed: SJK asks for the password
-//!   when a locked server is joined and has no player search yet.
+//! - PASSWORD is shown dimmed: SJK asks for the password when a locked server
+//!   is joined. FILTER finds players too (the servers are asked who plays there,
+//!   as retail's FIND PLAYER did).
 
 use super::layout::{CANVAS, Placement};
 use super::view::{self, DISABLED, FOCUS, GOLD, HINT};
@@ -532,7 +533,7 @@ fn selectors(
         ),
         (
             FILTER_TOKEN,
-            "Type to filter servers by name or map; Escape ends the filter.",
+            "Type to find a server by name, map, mode, mod, address or player; Escape ends.",
             [250.0, 44.0, 180.0, 18.0],
             [243.0, 42.0, 200.0, 20.0],
         ),
