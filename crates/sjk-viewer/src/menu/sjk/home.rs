@@ -23,6 +23,7 @@
 //! the frame down to fit its width.
 
 use super::chat_dock::{self, Dock, DockAction};
+use super::effects;
 use super::recent::Ago;
 use super::{Frame, color, fade, key_hint, key_hint_width, text};
 use crate::menu::MainDestination;
@@ -286,6 +287,10 @@ pub(crate) struct Home {
     dock: bool,
     /// The docked chat's field and sender card.
     chat: Dock,
+    /// When the page first showed this session (milliseconds on the effects' clock,
+    /// `effects::live`): the servers' heading appears under its lamp then, once
+    /// ([`servers`]). [`SETTLED`] for a page long open.
+    opened: Option<u64>,
 }
 
 impl Default for Home {
@@ -298,6 +303,7 @@ impl Default for Home {
             last: 0.0,
             dock: false,
             chat: Dock::default(),
+            opened: None,
         }
     }
 }
@@ -311,8 +317,16 @@ impl Home {
             page,
             entry,
             focus: server.map_or(Focus::Arc, Focus::Server),
+            // Long open: the heading stands still, as a snapshot compares it.
+            opened: Some(SETTLED),
             ..Self::default()
         }
+    }
+
+    /// The page shows as for the first time this session at its next frame (world shots).
+    #[cfg(test)]
+    pub(crate) fn open_again_for_shot(&mut self) {
+        self.opened = None;
     }
 
     /// `draft` typed in the dock's field, the keyboard there; without one, the keyboard
@@ -526,6 +540,9 @@ impl Home {
     }
 }
 
+/// [`Home::opened`] of a page long open, whose heading stands still.
+const SETTLED: u64 = u64::MAX;
+
 /// The ring's centre, its radius and the arc's radius, in frame pixels. Since
 /// 04/12/2026 the ring stands left (Sol: "too much centered"), 88 from the frame's edge
 /// as the Esc menu's dial stands near it, its entries over the left fade's darker part
@@ -688,7 +705,12 @@ pub(crate) fn build(
         );
     }
 
-    servers(canvas, &frame, home, view);
+    let now = effects::live::millis();
+    let since = match *home.opened.get_or_insert(now) {
+        SETTLED => 1.0e6,
+        opened => now.saturating_sub(opened) as f64 / 1_000.0,
+    };
+    servers(canvas, &frame, home, view, since);
     if view.launcher {
         launcher(canvas, &frame);
     }
@@ -739,7 +761,17 @@ pub(crate) fn build(
 }
 
 /// The servers' column: the ones joined last, or the suggested JoF server.
-fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<'_>) {
+/// The lamp over the servers' heading, in frame pixels: its area (centred over where the
+/// longer heading, "Recent servers", stands, down over the first server's name), its
+/// line under the area's top and its half width. Fixed, whichever heading shows.
+const LAMP: [f32; 4] = [COLUMN_X - 90.0, COLUMN_TOP - 56.0, 360.0, 150.0];
+const LAMP_LINE: f32 = 36.0;
+const LAMP_HALF: f32 = 105.0;
+
+/// The servers' column: the ones joined last, or the suggested JoF server. Its heading
+/// stands under a lamp and, the first time the page shows in a session (`since`
+/// seconds ago), appears word by word.
+fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<'_>, since: f64) {
     let s = frame.s;
     let count = view.servers.len();
     let suggested = view
@@ -767,22 +799,20 @@ fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<
         rule,
         clear,
     );
-    text(
+    effects::lamp(canvas, frame, LAMP, LAMP_LINE, LAMP_HALF, since as f32);
+    let heading = if suggested {
+        "Start here"
+    } else {
+        "Recent servers"
+    };
+    effects::reveal_in(
         canvas,
-        TextFamily::Display,
-        format_args!(
-            "{}",
-            if suggested {
-                "Start here"
-            } else {
-                "Recent servers"
-            }
-        ),
-        frame.rect(COLUMN_X, COLUMN_TOP, COLUMN_WIDTH, 34.0),
-        28.0 * s,
+        frame,
+        heading,
+        [COLUMN_X, COLUMN_TOP, COLUMN_WIDTH, 34.0],
+        (28.0, FontWeight::Regular, TextAlign::Start),
         color::text(),
-        FontWeight::Regular,
-        TextAlign::Start,
+        (since * 1_000.0) as u64,
     );
     for (index, server) in view.servers.iter().enumerate() {
         let top = COLUMN_TOP + 64.0 + index as f32 * SERVER_HEIGHT;

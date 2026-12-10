@@ -169,6 +169,11 @@ impl Moment {
     }
 }
 
+/// When `words` start to come in, seconds into the medal's arrival.
+pub(crate) fn words_start(words: Words) -> f32 {
+    WORD_TIMES[words as usize].0
+}
+
 /// How far the words still have to rise into place, as a share of their line, at
 /// `opacity`.
 pub(crate) fn rise(opacity: f32) -> f32 {
