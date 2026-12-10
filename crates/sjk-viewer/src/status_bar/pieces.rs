@@ -100,7 +100,13 @@ pub(crate) mod toys {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Piece {
     /// A number after the icon of what it counts.
-    Amount { value: u64, money: Money },
+    /// `value` laid out (its room), `shown` drawn: the credits count up to a gain within
+    /// the room of their new sum (`docs/sjk-ui.md`, "Effects").
+    Amount {
+        value: u64,
+        money: Money,
+        shown: u64,
+    },
     /// A toy's picture, lit while on.
     Toy { index: usize, on: bool },
     /// A weapon held, by its selection icon; the one in hand lit and underlined.
@@ -192,7 +198,7 @@ pub(crate) fn width(
 ) -> f32 {
     let k = measures.body.scale().max(0.5);
     match *piece {
-        Piece::Amount { value, money } => {
+        Piece::Amount { value, money, .. } => {
             icon_width(money, k)
                 + ICON_GAP * k
                 + measures.number(scratch, format_args!("{}", Grouped(value)), s)
@@ -595,7 +601,7 @@ pub(crate) fn draw(
 ) {
     let (s, k, middle) = (pen.s, pen.k, pen.middle);
     match piece {
-        Piece::Amount { value, money } => {
+        Piece::Amount { money, shown, .. } => {
             let icon = ICON * k * s;
             let at = [x, middle - icon * 0.5];
             let list = pen.canvas.draw_list_mut();
@@ -607,7 +613,7 @@ pub(crate) fn draw(
             }
             let lead = (icon_width(money, k) + ICON_GAP * k) * s;
             pen.number(
-                format_args!("{}", Grouped(value)),
+                format_args!("{}", Grouped(shown)),
                 x + lead,
                 width - lead,
                 color::text(),

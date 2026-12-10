@@ -1123,20 +1123,23 @@ impl Panel {
         };
         let title = stack.name_in(&faces);
         let tone = stack.tone_in(&faces);
-        text(
+        // The name resolves out of changing glyphs as it fades up (`docs/sjk-ui.md`,
+        // "Effects": decrypt).
+        self.ui.push_opacity(alpha);
+        crate::menu::sjk::effects::elements::decrypt(
             &mut self.ui,
-            TextFamily::Display,
-            format_args!("{title}"),
-            frame.rect(CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0),
-            42.0 * s,
-            fade(if card.finish.index == 2 {
+            frame,
+            &title,
+            [CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0],
+            42.0,
+            if card.finish.index == 2 {
                 color::gold_bright()
             } else {
                 tone.colour
-            }),
-            FontWeight::Semibold,
-            TextAlign::Center,
+            },
+            ((elapsed - CARD_WORDS).max(0.0) * 1_000.0) as u64,
         );
+        self.ui.pop_opacity();
         let tier = holocrons::slot(card.tier);
         text(
             &mut self.ui,
@@ -1974,16 +1977,19 @@ impl Panel {
         let alpha = ((entered - WORDS) / 0.4).clamp(0.0, 1.0);
         let fade = |colour: Color| Color::new(colour.r, colour.g, colour.b, colour.a * alpha);
         let tier = holocrons::slot(found.tier);
-        text(
+        // The kyber's (or tag's) name resolves out of changing glyphs as it fades up
+        // (`docs/sjk-ui.md`, "Effects": decrypt).
+        self.ui.push_opacity(alpha);
+        crate::menu::sjk::effects::elements::decrypt(
             &mut self.ui,
-            TextFamily::Display,
-            format_args!("{}", found.name),
-            frame.rect(CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0),
-            42.0 * s,
-            fade(found.colour()),
-            FontWeight::Semibold,
-            TextAlign::Center,
+            frame,
+            &found.name,
+            [CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0],
+            42.0,
+            found.colour(),
+            ((entered - WORDS).max(0.0) * 1_000.0) as u64,
         );
+        self.ui.pop_opacity();
         let kind = match (found.skin, found.tag) {
             (Some(skin), _) => {
                 format!("{} {} kyber", skin.tier.symbol(), skin.tier.label())

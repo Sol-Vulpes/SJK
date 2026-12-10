@@ -818,10 +818,22 @@ impl Panel {
         let size = 40.0;
         let mark_height = 34.0;
         let mut right = RIGHT_X;
+        // Each sum counts up after a gain (`docs/sjk-ui.md`, "Effects"), laid out on its
+        // final width; the gain stands in its word's place while it shows.
+        let now = crate::menu::sjk::effects::live::millis();
+        let (credits_shown, credits_gain) = self.forge.balances[0].follow(credits as i64, now);
+        let (shards_shown, shards_gain) = self.forge.balances[1].follow(shards as i64, now);
         let columns = [
             (
                 CREDITS_TOKEN,
                 crate::cards::credits_text(credits),
+                crate::cards::credits_text(credits_shown.max(0) as u64),
+                credits_gain.map(|(gain, shown)| {
+                    (
+                        format!("+{}", crate::cards::credits_text(gain.max(0) as u64)),
+                        shown,
+                    )
+                }),
                 "credits",
                 color::gold_bright(),
                 false,
@@ -829,12 +841,19 @@ impl Panel {
             (
                 SHARDS_TOKEN,
                 crate::economy::shards_text(shards),
+                crate::economy::shards_text(shards_shown.max(0) as u64),
+                shards_gain.map(|(gain, shown)| {
+                    (
+                        format!("+{}", crate::economy::shards_text(gain.max(0) as u64)),
+                        shown,
+                    )
+                }),
                 "kyber shards",
                 crate::cards::shard::KYBER,
                 true,
             ),
         ];
-        for (token, words, label, colour, shard) in columns {
+        for (token, words, shown_words, gain, label, colour, shard) in columns {
             // Measured as drawn (letter spacing too), so a sum is never cut ("5...").
             let width = label_width(&words, size, self.widen);
             let mark_width = if shard {
@@ -870,7 +889,7 @@ impl Panel {
             text(
                 &mut self.ui,
                 TextFamily::Display,
-                format_args!("{words}"),
+                format_args!("{shown_words}"),
                 frame.rect(right - width - 8.0, BALANCE_Y - 2.0, width + 8.0, 50.0),
                 size * s,
                 colour,
@@ -883,10 +902,25 @@ impl Panel {
                 format_args!("{label}"),
                 frame.rect(right - 220.0, BALANCE_Y + 50.0, 220.0, 22.0),
                 15.0 * s,
-                color::quiet(),
+                color::alpha(
+                    color::quiet(),
+                    color::quiet().a * (1.0 - gain.as_ref().map_or(0.0, |(_, shown)| *shown)),
+                ),
                 FontWeight::Regular,
                 TextAlign::End,
             );
+            if let Some((gain, shown)) = &gain {
+                text(
+                    &mut self.ui,
+                    TextFamily::Display,
+                    format_args!("{gain}"),
+                    frame.rect(right - 220.0, BALANCE_Y + 46.0, 220.0, 26.0),
+                    18.0 * s,
+                    color::alpha(color::gold_bright(), *shown),
+                    FontWeight::Semibold,
+                    TextAlign::End,
+                );
+            }
             self.ui.hit_region(
                 token,
                 frame.rect(left - 14.0, BALANCE_Y - 6.0, right - left + 28.0, 82.0),
