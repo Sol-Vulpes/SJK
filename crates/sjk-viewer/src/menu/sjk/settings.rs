@@ -328,8 +328,13 @@ impl ClientMenu {
             // The editor shows over Interface's rows, which hold its row.
             Shows::Wheel => Panel::Group(Group::Interface),
             Shows::Keys => {
+                // A search of the rows that found key bindings goes with them.
+                let carried = self.settings.search_for_keys().map(str::to_owned);
                 self.settings.leave_classic();
                 self.keybinds.open_classic(console, 0, Span::ALL);
+                if let Some(query) = carried {
+                    self.keybinds.carry_search(&query);
+                }
                 self.keybinds.set_elsewhere(0);
                 // Escape leaves the screen, as it does from Settings' rows.
                 self.settings_return = target;
@@ -561,7 +566,20 @@ impl ClientMenu {
             },
             back: self.sjk_settings_back(),
             mode: self.sjk_settings.mode,
+            keys_found: None,
         }
+    }
+
+    /// The key bindings the rows' search matches, counted once each time its text
+    /// changes: the empty search's line and the rail's Key bindings say how many,
+    /// and take the search there ([`SettingsResult::FindKeys`]).
+    fn sync_keys_found(&mut self) {
+        let text = self.settings.search_text().trim();
+        if text != self.sjk_keys_found.0 {
+            let count = self.keybinds.count_matches(text);
+            self.sjk_keys_found = (text.to_owned(), count);
+        }
+        self.settings.set_elsewhere(self.sjk_keys_found.1);
     }
 
     /// Draw the SJK UI's Key bindings.
@@ -605,6 +623,11 @@ impl ClientMenu {
                 self.open_sjk_settings(console, next, target);
                 Some(MenuAction::None)
             }
+            // The search found key bindings: show them, the search with them.
+            SettingsResult::FindKeys => {
+                self.open_sjk_settings(console, KEYS, target);
+                Some(MenuAction::None)
+            }
             // The pop-up's All settings: its rows on the whole screen, among
             // every setting (Advanced, for the visit). Under the classic style
             // (a look picked on the pop-up turned it on) that screen is the
@@ -646,7 +669,14 @@ impl ClientMenu {
             self.settings.append_sjk_popup(target, viewport, reveal);
             return;
         }
-        let rail = self.sjk_rail(self.settings.searching_results());
+        self.sync_keys_found();
+        let mut rail = self.sjk_rail(self.settings.searching_results());
+        if self.settings.search_for_keys().is_some() {
+            rail.keys_found = rail_of(self.sjk_settings.mode)
+                .iter()
+                .position(|category| *category == KEYS)
+                .map(|keys| (keys, self.sjk_keys_found.1));
+        }
         self.settings.append_sjk(target, viewport, reveal, &rail);
     }
 }
@@ -1004,6 +1034,31 @@ mod tests {
         );
         assert_eq!(SettingsMode::of(&console), SettingsMode::Advanced);
         assert_eq!(menu.sjk_settings.category, KEYS);
+    }
+
+    /// "lowjump" names no setting but a key binding (hub settings usage): the search
+    /// counts it, and Enter or the line's click shows Key bindings with the search.
+    #[test]
+    fn a_search_that_finds_key_bindings_takes_them_there() {
+        let (_directory, mut console) = console();
+        let mut menu = menu();
+        menu.open_sjk_settings(&console, 1, ReturnTarget::MainMenu);
+        menu.settings.carry_search(&console, "lowjump");
+        menu.sync_keys_found();
+        assert!(
+            menu.settings.search_for_keys().is_some(),
+            "a key binding matches"
+        );
+        menu.settings_result(SettingsResult::FindKeys, &mut console);
+        assert_eq!(menu.sjk_settings.category, KEYS);
+        assert_eq!(menu.keybinds.search_text(), "lowjump");
+        // A search no key binding answers stays behind.
+        menu.open_sjk_settings(&console, 1, ReturnTarget::MainMenu);
+        menu.settings.carry_search(&console, "brightness");
+        menu.sync_keys_found();
+        assert_eq!(menu.settings.search_for_keys(), None);
+        menu.open_sjk_settings(&console, KEYS, ReturnTarget::MainMenu);
+        assert_eq!(menu.keybinds.search_text(), "");
     }
 
     #[test]

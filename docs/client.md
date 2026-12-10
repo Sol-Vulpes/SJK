@@ -7924,7 +7924,8 @@ Paired checksums, download paths and file contents remain validated; advertised
 BSP checksums are still enforced. This does not change pure-server proofs.
 
 References are not a mandatory client install manifest. When the server sets
-`sv_allowDownload 0`, or the client sets `cl_allowDownload 0`, UDP transfers are
+`sv_allowDownload 0`, or the client sets `cl_allowDownload 0` (Settings > Network >
+Download server files, since 10/12/2026), UDP transfers are
 skipped and joining proceeds with available content. Missing directory names,
 unsafe download names and retail packs never produce a download request.
 Pak names may hold spaces, braces, brackets, apostrophes and `!,&~` (JoF's

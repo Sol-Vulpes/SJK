@@ -2290,7 +2290,42 @@ fn sjk_settings_snapshot() {
         bool,
         Option<&'a str>,
     );
-    let cases: [Case; 15] = [
+    let cases: [Case; 19] = [
+        // Findability (10/12/2026): a search that only key bindings answer, the
+        // settings changed from their defaults, two words in any order, and a wide
+        // search whose best matches say where each lives.
+        (
+            "sjk-settings-search-keys",
+            VIEWPORT_WIDE,
+            1,
+            None,
+            false,
+            Some("lowjump"),
+        ),
+        (
+            "sjk-settings-changed",
+            VIEWPORT_WIDE,
+            1,
+            None,
+            false,
+            Some("changed"),
+        ),
+        (
+            "sjk-settings-search-words",
+            VIEWPORT_WIDE,
+            1,
+            None,
+            false,
+            Some("size nameplate"),
+        ),
+        (
+            "sjk-settings-search-places",
+            VIEWPORT_WIDE,
+            1,
+            None,
+            false,
+            Some("sound"),
+        ),
         (
             "sjk-settings",
             VIEWPORT_WIDE,

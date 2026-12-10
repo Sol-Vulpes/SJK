@@ -225,6 +225,11 @@ pub(super) const VIDEO: &[Setting] = &[
         },
     },
     Setting {
+        label: "Widescreen FOV",
+        cvar: "cg_fovAspectAdjust",
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Impact marks",
         cvar: "cg_marks",
         kind: ValueKind::Bool,
@@ -2216,6 +2221,20 @@ pub(super) const NETWORK: &[Setting] = &[
             max: 125,
             step: 5,
         },
+    },
+    Setting {
+        label: "Packets per second",
+        cvar: "cl_maxpackets",
+        kind: ValueKind::Integer {
+            min: 15,
+            max: 1000,
+            step: 5,
+        },
+    },
+    Setting {
+        label: "Download server files",
+        cvar: "cl_allowDownload",
+        kind: ValueKind::Bool,
     },
 ];
 /// Text size and spacing, and the console's style and feed. Menu rows keep their layout.
