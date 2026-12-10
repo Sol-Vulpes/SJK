@@ -39,6 +39,8 @@ pub(crate) const CVAR: &str = "ui_collectionHall";
 
 /// The tiles' tokens, by their place in [`tiles`]; clear of the breadcrumb's.
 pub(super) const TILE_BASE: u16 = 2_100;
+/// The hall's hover backdrop's group on its canvas ([`crate::menu::sjk::kit::Backdrop`]).
+const HALL_BACKDROP: u16 = 1;
 const TILES_MAX: usize = 16;
 const _: () = assert!(TILE_BASE > crate::profile_hub::HALL_TOKEN);
 const _: () = assert!(TILE_BASE as usize + TILES_MAX <= 2_400);
@@ -926,10 +928,15 @@ impl Panel {
         // Taken while the tiles draw, so none is copied a frame.
         let summaries = std::mem::take(&mut self.hall_state.summaries);
         let blank = Summary::default();
+        // The tile under the pointer stands on the hover backdrop, a glass halo round it
+        // that slides from tile to tile.
+        let mut backdrop =
+            crate::menu::sjk::kit::Backdrop::begin(&self.ui, HALL_BACKDROP, 22.0).padded(8.0, 8.0);
         for (index, tile) in tiles().iter().enumerate() {
             let Some(rect) = layout.rect(index, first) else {
                 continue;
             };
+            backdrop.item(&self.ui, rect, TILE_BASE + index as u16);
             if index == self.hall_state.chosen {
                 // Where an opening grows from and a closing lands.
                 self.transition.tile = Some(frame.rect(rect[0], rect[1], rect[2], rect[3]));
@@ -938,6 +945,7 @@ impl Panel {
             let looks = (style.scale, seconds, inputs.stock);
             self.tile(&frame, *tile, index, rect, summary, looks);
         }
+        backdrop.finish(&mut self.ui, &frame);
         self.hall_state.summaries = summaries;
         if fading.is_some() {
             let _ = self.ui.draw_list_mut().push(DrawCommand::PopOpacity);

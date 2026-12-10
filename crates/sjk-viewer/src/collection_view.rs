@@ -703,6 +703,8 @@ impl Panel {
             Tab::SaberLab => self.saber_lab(&frame, inputs),
             _ => {}
         }
+        // The page's tile or row under the pointer on the hover backdrop, behind them.
+        self.lights.backdrop(&mut self.ui, &frame);
         if self.offers_loadouts() {
             // Under the tally, clear of each tab's lead line and card.
             crate::menu::sjk::kit::button(
