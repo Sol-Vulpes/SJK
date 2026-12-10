@@ -4,6 +4,8 @@
 //! catalogue has one. When a setting takes effect comes from its label's
 //! "(restart)", "(reload)" or "(next map)", which the classic+ rows show as a mark.
 
+use crate::frame_target::aa::color::grade::{MOOD_CVAR, MOODS, STRENGTH_CVAR};
+
 /// Lines the detail box gives a description, and characters per line.
 pub(super) const HELP_LINES: usize = 2;
 pub(super) const HELP_LINE_CHARS: usize = 68;
@@ -341,6 +343,20 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     ("r_DynamicGlow", "0", "Off"),
     ("r_DynamicGlow", "1", "On"),
     ("r_DynamicGlow", "2", "Sabers"),
+    ("r_toneCurve", "0", "Off"),
+    ("r_toneCurve", "1", "Filmic"),
+    ("r_toneCurve", "2", "Soft"),
+    (MOOD_CVAR, "0", "Off"),
+    (MOOD_CVAR, "1", MOODS[0].name),
+    (MOOD_CVAR, "2", MOODS[1].name),
+    (MOOD_CVAR, "3", MOODS[2].name),
+    (MOOD_CVAR, "4", MOODS[3].name),
+    (MOOD_CVAR, "5", MOODS[4].name),
+    (MOOD_CVAR, "6", MOODS[5].name),
+    (MOOD_CVAR, "7", MOODS[6].name),
+    (MOOD_CVAR, "8", MOODS[7].name),
+    (MOOD_CVAR, "9", MOODS[8].name),
+    (MOOD_CVAR, "10", MOODS[9].name),
     ("r_dynamicGlowStyle", "0", "Original"),
     ("r_dynamicGlowStyle", "1", "Vulkan"),
     ("r_superSample", "1", "Off"),
@@ -2009,7 +2025,15 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "r_toneCurve",
-        "A filmic curve that softens the brightest parts of the picture.",
+        "Filmic adds contrast but darkens shadows and dims white; Soft is half of it, with white kept.",
+    ),
+    (
+        MOOD_CVAR,
+        "Turns the game's colours towards a ready-made look, at no cost you will notice; the HUD keeps its own.",
+    ),
+    (
+        STRENGTH_CVAR,
+        "How much of the colour mood shows: lower is subtler.",
     ),
     (
         "r_sceneBloom",

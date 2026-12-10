@@ -247,6 +247,11 @@ pub(crate) const TABLE: &[Entry] = &[
     // since 24/11/2026.
     entry("r_toneCurve", "0", "No filmic curve over the image"),
     entry(
+        crate::frame_target::aa::color::grade::MOOD_CVAR,
+        "0",
+        "The map's own colours",
+    ),
+    entry(
         crate::weather::FORCE_CVAR,
         "0",
         "The map's own weather, none forced on it",

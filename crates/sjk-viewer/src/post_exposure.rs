@@ -794,9 +794,19 @@ mod tests {
         };
         translate(
             "post_aa",
-            concat!(include_str!("post_aa.wgsl"), include_str!("post_hdr.wgsl")),
+            concat!(
+                include_str!("post_aa.wgsl"),
+                include_str!("post_hdr.wgsl"),
+                include_str!("post_grade.wgsl")
+            ),
             &[(Fragment, "fs_main")],
-            &[&resolve(1.0, 1.0), &resolve(0.0, 1.0), &resolve(0.0, 0.0)],
+            &[
+                &resolve(1.0, 1.0),
+                &resolve(0.0, 1.0),
+                &resolve(0.0, 0.0),
+                &[("SRGB_OUTPUT", 1.0), ("MOOD", 1.0)],
+                &[("SRGB_OUTPUT", 0.0), ("MOOD", 1.0)],
+            ],
         );
         translate(
             "effect_layer",
