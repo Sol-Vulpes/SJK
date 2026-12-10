@@ -1065,18 +1065,15 @@ fn players_table(
         let y = TABLE_TOP + row as f32 * TABLE_PITCH;
         let chosen = row == view.selected_row;
         let band = frame.rect(TABLE_X, y, TABLE_WIDTH, TABLE_PITCH - 3.0);
+        // The chosen row on a lit band (no bar at its side since 10/12/2026).
         if chosen {
-            fade_across(
+            kit::lit_band(
                 canvas,
-                band,
-                color::alpha(color::gold(), 0.2),
-                color::alpha(color::gold(), 0.03),
+                frame,
+                [TABLE_X, y, TABLE_WIDTH, TABLE_PITCH - 3.0],
+                6.0,
+                1.0,
             );
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(TABLE_X, y + 4.0, 4.0, TABLE_PITCH - 11.0),
-                radius: 2.0 * s,
-                color: color::gold_bright(),
-            });
         }
         let cell = |x: f32, width: f32| frame.rect(TABLE_X + x, y + 2.0, width, TABLE_PITCH - 6.0);
         match shown.get(row) {

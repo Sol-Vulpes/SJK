@@ -485,14 +485,15 @@ impl SettingsMenu {
         };
         let focused = row == self.selected;
         let middle = top + LINE * 0.5;
-        // The chosen row's band, and the one under the pointer, eased in and out.
+        // The chosen row's band, and a fainter one under the pointer, eased in and out.
         let hovered = self.ui.token_hovered(row as u16);
-        kit::band_eased(
+        kit::band_eased_by(
             &mut self.ui,
             frame,
             [ROWS_X, top, ROWS_WIDTH, LINE],
             row as u16,
             focused || hovered,
+            if focused { 1.0 } else { 0.55 },
         );
         let (label, _) = help::classic_label(setting.cvar, crate::terms::say_static(setting.label));
         let changed = self
@@ -1359,7 +1360,7 @@ pub(crate) fn draw_rail(
         let current = rail.current == Some(index);
         let hovered = canvas.token_hovered(token);
         // The one under the pointer lights too, eased, fainter than the chosen one's.
-        kit::band_eased(canvas, frame, entry(index), token, hovered && !current);
+        kit::band_eased_by(canvas, frame, entry(index), token, hovered && !current, 0.5);
         if let Some(texture) = crate::settings_icons::texture(icon) {
             let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuad {
                 rect: frame.rect(

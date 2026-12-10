@@ -843,14 +843,14 @@ fn list_row_from(
             },
         );
     }
+    // The chosen row on a lit band (no bar at its side since 10/12/2026).
     if chosen {
-        push(
+        kit::lit_band(
             ui,
-            DrawCommand::RoundedRect {
-                rect: frame.rect(COLUMN_X + 6.0, top + 6.0, 3.0, LIST_ROW - 12.0),
-                radius: 1.5 * s,
-                color: color::gold_bright(),
-            },
+            frame,
+            [COLUMN_X + 6.0, top, COLUMN_WIDTH - 12.0, LIST_ROW],
+            8.0,
+            1.0,
         );
     }
     text(

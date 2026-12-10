@@ -169,14 +169,27 @@ pub(crate) fn band_eased(
     token: u16,
     lit: bool,
 ) {
-    let strength = if moves(canvas) {
+    band_eased_by(canvas, frame, rect, token, lit, 1.0);
+}
+
+/// [`band_eased`] at most as strong as `strength` (0 to 1): a fainter band for what the
+/// pointer merely rests on beside a chosen entry.
+pub(crate) fn band_eased_by(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    rect: [f32; 4],
+    token: u16,
+    lit: bool,
+    strength: f32,
+) {
+    let hold = if moves(canvas) {
         canvas.flourish.hold(token, lit)
     } else if lit {
         1.0
     } else {
         0.0
     };
-    lit_band(canvas, frame, rect, 10.0, strength);
+    lit_band(canvas, frame, rect, 10.0, hold * strength);
 }
 
 /// A tile's light, for any tile or card the pointer can rest on (the Collection hall's

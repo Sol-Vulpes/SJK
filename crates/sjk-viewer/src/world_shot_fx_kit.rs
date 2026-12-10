@@ -1,6 +1,7 @@
 //! World shots of the kit's flourishes on the shared pieces (`docs/sjk-ui.md`, "Where the
 //! menus use them"): the main page with the pointer on a server, Settings with the
-//! pointer on a row, on the rail and with the keys on a row, and the What's new page's
+//! pointer on a row, on the rail, on a segment and a switch, then the HUD page with the
+//! keys on a row, and the What's new page's
 //! rail. Off-screen renders (no game window), ignored like the other world shots: they
 //! need a GPU adapter and the installed game data named by `JKA_GAME_DATA`.
 //!
@@ -65,11 +66,20 @@ fn fx_kit_shots() {
         keep(&mut gpu, "fxkit-settings-row", &mut pictures);
         point(&mut gpu, [240.0, 210.0 + 60.0 * 2.0 + 26.0]);
         keep(&mut gpu, "fxkit-settings-rail", &mut pictures);
-        // The keys on a row, the pointer gone.
+        // The pointer on a segment, then on a switch's row.
+        point(&mut gpu, [1168.0, 651.0]);
+        keep(&mut gpu, "fxkit-settings-segment", &mut pictures);
+        point(&mut gpu, [1150.0, 596.0]);
+        keep(&mut gpu, "fxkit-settings-switch", &mut pictures);
+        // HUD, its headings appearing, the keys on its first row, the pointer gone.
         point(&mut gpu, [1900.0, 1070.0]);
+        if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
+            menu.open_sjk_settings(console, 8, crate::player_menu::ReturnTarget::MainMenu);
+        }
+        let _ = frame(&mut gpu, 4);
         crate::menu::sjk::effects::live::note_keys();
         if let Some(menu) = gpu.client_menu.as_mut() {
-            menu.select_setting_for_shot(crate::menu::sjk::effects::CVAR);
+            menu.select_setting_for_shot("cg_drawHud");
         }
         keep(&mut gpu, "fxkit-settings-keys", &mut pictures);
 

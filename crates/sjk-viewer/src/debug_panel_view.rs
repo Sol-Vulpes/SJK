@@ -378,7 +378,7 @@ impl Panel {
             let room = (((DETAIL_BOTTOM - y - 30.0) / line).floor().max(0.0)) as usize;
             let shown = in_section.min(room);
             if note {
-                // The notes on a soft gold band with a gold bar, so they stand out.
+                // The notes on a soft gold band with a gold edge, so they stand out.
                 let height = 30.0 + shown as f32 * line + 12.0;
                 let band = frame.rect(DETAIL_X - 16.0, y - 20.0, DETAIL_WIDTH + 32.0, height);
                 let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
@@ -386,10 +386,11 @@ impl Panel {
                     radius: 12.0 * s,
                     color: color::alpha(color::gold(), 0.08),
                 });
-                let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                    rect: frame.rect(DETAIL_X - 16.0, y - 8.0, 4.0, height - 24.0),
-                    radius: 2.0 * s,
-                    color: color::gold_bright(),
+                let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+                    rect: band,
+                    radius: 12.0 * s,
+                    width: s,
+                    color: color::alpha(color::gold(), 0.4),
                 });
                 kit::heading_in(
                     &mut self.ui,

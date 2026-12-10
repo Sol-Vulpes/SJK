@@ -493,8 +493,8 @@ impl Panel {
             if self.focus == token || self.selected == Some(message.id) {
                 kit::band(&mut self.ui, frame, row);
             }
-            // A line that mentions the player (`mentions.rs`) on a gold band, a gold bar
-            // at its left.
+            // A line that mentions the player (`mentions.rs`) on a gold band in a gold edge
+            // (no bar at its side since 10/12/2026).
             if !laid.muted
                 && !laid.drop
                 && laid.official.is_none()
@@ -505,10 +505,12 @@ impl Panel {
                     frame.rect(row[0], row[1], row[2], row[3]),
                     sjk_chat_look::gold(0.12),
                 );
-                self.ui.accent_bar(
-                    frame.rect(row[0], row[1], 3.0, row[3]),
-                    sjk_chat_look::gold(0.95),
-                );
+                let _ = self.ui.draw_list_mut().push(sjk_ui::DrawCommand::Border {
+                    rect: frame.rect(row[0], row[1], row[2], row[3]),
+                    radius: 0.0,
+                    width: frame.s,
+                    color: sjk_chat_look::gold(0.5),
+                });
             }
             self.message(frame, laid, y, measure);
             self.ui
