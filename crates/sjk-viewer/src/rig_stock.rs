@@ -162,7 +162,9 @@ impl StockEmotes {
         let catalogue = catalogue.unwrap_or_else(|| crate::emotes::load(vfs));
         let mut clips: Vec<StockClip> = Vec::new();
         let mut body: Option<Body> = None;
-        let mut reverses: Vec<(String, Arc<Reverse>)> = Vec::new();
+        // Each rig's fit, tried once: a rig that does not fit is remembered as `None`,
+        // so its other clips neither fit it again nor log it again.
+        let mut reverses: Vec<(String, Option<Arc<Reverse>>)> = Vec::new();
         for emote in catalogue {
             if emote.clip.is_empty()
                 || emote.rig.is_empty()
@@ -182,17 +184,19 @@ impl StockEmotes {
                 Some((_, reverse)) => reverse.clone(),
                 None => {
                     let body = body.get_or_insert_with(|| Body::of_glm(gla, mesh));
-                    let Some(reverse) = Reverse::of(&source, gla, Some(body)) else {
+                    let reverse = Reverse::of(&source, gla, Some(body)).map(Arc::new);
+                    if reverse.is_none() {
                         crate::log::progress(format_args!(
                             "stock emotes: {directory} does not fit the {} skeleton",
                             gla.name
                         ));
-                        continue;
-                    };
-                    let reverse = Arc::new(reverse);
+                    }
                     reverses.push((key, reverse.clone()));
                     reverse
                 }
+            };
+            let Some(reverse) = reverse else {
+                continue;
             };
             clips.push(StockClip {
                 name: emote.clip.clone(),

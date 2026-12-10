@@ -133,11 +133,12 @@ fn spectrum(
     for source in &definition.stages {
         let mut stage = source.clone();
         // Particle vertex/entity colour is supplied by the EFX envelope above.
-        if stage
-            .rgb_generator
-            .as_deref()
-            .is_some_and(|s| matches!(s, "vertex" | "entity" | "exactVertex"))
-        {
+        if stage.rgb_generator.as_deref().is_some_and(|s| {
+            // `sjk-shader` lowercases generators: `exactVertex` arrives as `exactvertex` (#75).
+            ["vertex", "entity", "exactvertex"]
+                .iter()
+                .any(|name| s.eq_ignore_ascii_case(name))
+        }) {
             stage.rgb_generator = Some("identity".into());
         }
         let (images, resolved, key) = load_stage_images(vfs, shaders, &stage, name, cache)?;

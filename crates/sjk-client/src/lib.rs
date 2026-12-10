@@ -18,6 +18,7 @@ pub mod body_fade_assets {
         EV_BODYFADE, HUM_PERIOD_MILLIS, HUM_SOUND, LIGHT_SHADER, LIGHT_START_SOUND,
     };
 }
+pub mod idle_animations;
 mod idle_stances;
 mod shader_remaps;
 mod siege_result;
@@ -86,9 +87,11 @@ mod match_info;
 mod mind_trick;
 mod npc_health;
 pub use npc_health::LegacyNpcHealthView;
+mod hook_watch;
 mod missile_effects;
 mod muzzle_effects;
 mod npc_identity;
+pub use hook_watch::{HOOK_GRACE_MS, HookWatch};
 mod obituary;
 mod permanent_entities;
 mod player_angle_rules;

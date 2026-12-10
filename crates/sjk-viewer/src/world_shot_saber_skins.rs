@@ -221,6 +221,68 @@ fn duel6_sjk_saber_page() {
     });
 }
 
+/// The Saber page in Dual with the second saber's own blade (`cg_saberSkin2`; headshots,
+/// 09/12/2026: choose blade 2's shader in Profile > Saber too), on its Blade row.
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_sjk_saber_blade_2() {
+    on_big_stack(|| {
+        mount_test_packs();
+        let unlocks = || {
+            ["saber_storm", "saber_void", "saber_sun", "saber_frost"]
+                .iter()
+                .map(|id| sjk_identity::Unlock {
+                    holo: 0,
+                    solar: 0,
+                    id: (*id).to_owned(),
+                    granted: 1_791_336_225,
+                    note: String::new(),
+                    count: 1,
+                    medal: None,
+                    card: None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let cvars = vec![
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            (crate::unlockables::SABER_SKIN_CVAR, "saber_storm"),
+            (crate::looks::SECOND_CVAR, "saber_void"),
+            ("name", "^1Sol^7Vulpes"),
+        ];
+        let menu = menu::ClientMenu::new(true, String::new());
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1920, 1080], Some(menu), &cvars)
+        else {
+            return;
+        };
+        gpu.looks.shot_owns_unlocks = true;
+        let _ = frame(&mut gpu, 4);
+        if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
+            menu.open_player_hub(console, crate::player_menu::ReturnTarget::MainMenu);
+            menu.player_dual_for_shot();
+            menu.player_page_for_shot(1, 3);
+            menu.player_saber_for_shot(console, "", false, unlocks());
+        }
+        let _ = frame(&mut gpu, 2);
+        gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
+        let name = "duel6-saber-blade-1";
+        println!("{}", shoot(&mut gpu, 30, name).display());
+        // The switch on "2": the Void the second saber wears, its stock in the second colour.
+        if let Some(menu) = gpu.client_menu.as_mut() {
+            menu.player_blade_target_for_shot(true);
+        }
+        let _ = frame(&mut gpu, 2);
+        let name = "duel6-saber-blade-2";
+        println!("{}", shoot(&mut gpu, 30, name).display());
+        assert!(
+            !gpu.client_menu
+                .as_ref()
+                .is_some_and(menu::ClientMenu::player_overflowed),
+            "{name}"
+        );
+    });
+}
+
 /// The second set of saber shaders (10/10/2026), each id with what its close-up shows.
 const SECOND_SET: [&str; 9] = [
     "saber_unstable",

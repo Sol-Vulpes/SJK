@@ -440,7 +440,8 @@ carry over between styles. Labels and buttons are in capitals:
 - GET NEW LIST and REFRESH LIST both fetch the master list again, as retail's
   `RefreshServers` behind both did.
 - The selectors box: SOURCE (INTERNET or FAVORITES; Tab also switches),
-  FILTER (retail's mod filter row is the client's text filter over names and maps;
+  FILTER (retail's mod filter row is the client's search, the SJK UI's: names, maps,
+  game types, mods, addresses and the players on each server ([sjk-ui.md](sjk-ui.md#servers));
   `/` or a click starts typing, Escape ends), TYPE (game-type filter), and the
   VIEW EMPTY, VIEW FULL and VIEW LOCKED toggles (the archived
   `ui_browserShow*` cvars; VIEW LOCKED stands where retail's data rate was).
@@ -453,9 +454,9 @@ carry over between styles. Labels and buttons are in capitals:
 - The secondary row: CONNECT IP (where retail had NEW FAVORITE; the client's
   direct connect), ADD FAVORITE or DEL. FAVORITE for the selected server, and SERVER
   INFO, a pop-up of the server's published settings and players (Escape or a
-  click closes it). PASSWORD and FIND PLAYER are dimmed: the client asks for the
-  password when a locked server is joined, in a retail-style prompt, and has
-  no player search yet.
+  click closes it), and COPY IP. PASSWORD is dimmed: the client asks for the
+  password when a locked server is joined, in a retail-style prompt. Retail's FIND
+  PLAYER is the FILTER's player search.
 - BACK returns to the Play page, EXIT to the quit page (not shown when the
   browser was opened from the game menu), JOIN joins the selected server (a
   double-click on a row too).
@@ -1074,9 +1075,26 @@ or off from it) set it. Each level holds the ones below it:
 
 | Level | What goes |
 | --- | --- |
-| Minimal (1) | Other players' emotes (playing ones end) and toys, as for a muted player but seen and heard otherwise; the toys' own "See ..." switches, tags and GIF tags off; status balloon pictures return to stock; every notification banner in a game, holocrons' included, waits until Tactical is off (holocron notifications went off until 16/11/2026, when the game menu's pop-up still showed the holocron) |
-| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers, Force Speed afterimages or toon shading |
-| Max (3) | Also the flat world (`r_flatWorld`), no server or shared remaps, and every other player drawn plain: in `cg_tacticalModel` (`kyle` by default, `model` or `model/skin`; a team game's red or blue kept), the default saber (the stock staff for a staff) in the default blue, without hat, cape or blade skin, as a [blocked player](hub-chat.md#blocking-a-player) is drawn, their names, chat and sounds untouched |
+| Minimal (1) | Other players' emotes (playing ones end) and toys, as for a muted player but seen and heard otherwise; the toys' own "See ..." switches, tags and GIF tags off; status balloon pictures return to stock; the playstyle badges over nameplates off (`cg_nameplatePlaystyle 0`, since 10/12/2026); every notification banner in a game, holocrons' included, waits until Tactical is off (holocron notifications went off until 16/11/2026, when the game menu's pop-up still showed the holocron) |
+| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
+| Max (3) | Also the flat world (`r_flatWorld`), no server remaps (by default, below), and every other player drawn plain: in `cg_tacticalModel` (`kyle` by default, `model` or `model/skin`; a team game's red or blue kept), the default saber (the stock staff for a staff) in the default blue, without hat, cape or blade skin, as a [blocked player](hub-chat.md#blocking-a-player) is drawn, their names, chat and sounds untouched |
+
+**Server remaps under Tactical** (`cg_tacticalRemaps`, archived, default 3; Settings > Game
+options "Tactical hides remaps"; Creo, 10/12/2026: "could tactical mode not show remaps?")
+names the lowest level that leaves every server shader remap out: 1 from Minimal, 2 from
+Medium, 3 at Max (the default, as before), 0 never. The level in force counts, so a duel's
+(`cg_tacticalDuel`) does too. The remaps are not a setting put aside: `remap_mode` reads
+`tactical::hides_remaps` each frame and answers 0 (as `cg_remaps 0`), so `cg_serverRemaps`,
+`cg_remapsShared` and the per-map lists keep the player's values, a map set "on" gives way
+as well, and the world takes the server's remaps off and puts them back live (the materials
+they touch are rebuilt once, a few milliseconds). `listRemaps` says when Tactical holds them.
+Until 10/12/2026 Max put `cg_serverRemaps` and `cg_remapsShared` aside at 0 instead; a
+profile saved at Max then gets both back when Tactical drops.
+
+What Tactical leaves alone on purpose: the HUD and its own readouts (the player chose
+them), movement aids (strafe lines, aura, trail: training tools), world pings and chat
+(communication), the map's own worldspawn remaps and SJK's map edits (part of the map as
+the server and the SJK team fixed it; the seasonal decorations excepted, above).
 
 **Tactical in duels** (`cg_tacticalDuel`, archived, 0 by default) is the level Tactical
 rises to while the player is in a duel (a private duel, or a Duel or Power Duel server, as
@@ -1087,13 +1105,19 @@ only at the graphics' start wait for a reload, so in a duel they stay as they we
 reload card offers it in the game menu); the rest switches live, and Max loads the others'
 Tactical model as the duel starts.
 
+At every level, and while Do not disturb is on in a duel (`cg_doNotDisturb`, which
+`cg_doNotDisturbDuel` turns on), the map edits' seasonal decorations are not drawn (Creo,
+09/12/2026: the Christmas props blocked part of a duel area and his camera;
+[map-edits.md](map-edits.md#seasonal-decorations)).
+
 The settings a level changes are put aside first, as `cvar=value` pairs in
 `cg_tacticalRestore`, and given back when the level drops, as `renderer vanilla` does: off
 leaves the player's settings as they were, and a profile saved at a level comes back at it
 with the originals still put aside. A setting changed by hand while Tactical holds it goes
 back when Tactical lets go. EJK mode and `renderer vanilla` hold some of the same settings;
 [the three are told of one another](#modes-that-hold-settings). Some graphics settings
-take a graphics reload (`vid_restart`), remaps the next map; the rest is live.
+take a graphics reload (`vid_restart`), the flat world the next map; the rest is live,
+server remaps included.
 
 `r_flatWorld` ([flat_world.rs](../crates/sjk-viewer/src/flat_world.rs), also a switch of its
 own) draws each world surface in its texture's smallest mip, its average colour, under the
@@ -1443,6 +1467,22 @@ The change is visual: simulation, prediction inputs, attack timers and protocol
 26 remain unchanged. Source choices follow [JoF EJK #47](https://github.com/JediofFreedom/JoF_EJK/pull/47).
 Live appearance with installed animations remains unverified; see
 [status](status.md#tavion-and-desann-idle-poses).
+
+## Idle animations
+
+A player who stands still, presses nothing and keeps their view for five seconds plays
+their stance's idle animation: the stock server's `G_CheckClientIdle`
+(`codemp/game/g_active.c`; SJK's server: `sjk_game_jka::client_idle`) sets
+`BOTH_STAND1IDLE1`, `BOTH_STAND2IDLE1` or `IDLE2`, `BOTH_STAND3IDLE1` or
+`BOTH_STAND5IDLE1` on both tracks, and the character looks around and shifts its weight.
+It is a server animation, so every client shows it on every player. Idle animations
+(`cg_idleAnimations`, Settings > Game options, on by default; MicroPCS's idea,
+09/12/2026) off draws each of those clips as the stance it came from (`BOTH_STAND1`,
+`BOTH_STAND2`, ...), for the player's own character and every other one, as JK2 did not
+have them. It runs before the Tavion and Desann poses above, so a Desann idle shows
+`BOTH_STAND9`. Only presentation changes: prediction, timers and the wire keep the
+server's animation, and other players still see the idle on their screens. See
+[idle_animations.rs](../crates/sjk-client/src/idle_animations.rs).
 
 ## Wall grab facing
 
@@ -2156,7 +2196,9 @@ a few times more than bare ones (a level is furnished, not a sealed concrete box
 for seconds), and walls let more through than real ones (concrete 0.18, 0.06 and 0.02 of
 the amplitude in the three bands).
 
-**Threads.** `sjk-acoustics-direct` builds a level's walls and then traces the sounds;
+**Threads.** `sjk-acoustics-direct` builds a level's walls (once: the level it is
+building counts as asked for, so the frames asking for it meanwhile do not queue it
+again) and then traces the sounds;
 `sjk-acoustics-room` traces the room, with 2 threads of its own for a pass. The render
 thread fills their snapshot in place each frame (no allocation once its lists have
 grown) and forwards what comes back on the usual command queue
@@ -4213,6 +4255,21 @@ PC's clock is read at most once a second into retained text
 
 ## Status bars
 
+**Since 10/12/2026 the toys stand on the left** (Sol: "put the toys on the left instead of
+the right"): first from the screen's left end, before the credits, and the bar's look is
+the player's (Settings > HUD > Status bar, three rows after the bar's switch):
+
+| Row | Cvar (archived) | Values |
+| --- | --- | --- |
+| Bar: toys side | `cg_statusBarToysSide` | 0 left (default), 1 right, first in the right group where they stood until then |
+| Bar: size | `cg_statusBarSize` | percent, 70 to 150; the row offers 80 (small), 100 (normal, default) and 125 (large). Every piece, the gaps and the room the bar keeps scale together, so the HUD still moves above it |
+| Bar: background | `cg_statusBarGlass` | 0 clear (no ground, the hairline kept), 1 glass (default, the acrylic below), 2 dark glass (a panel's ground, `color::acrylic::PANEL`, for bright maps) |
+
+`Part::ALL` lists the toys first; which group they join is the side's (`Part::group`), and
+the rule between two parts is drawn per group. The look is read with the switches, only
+when an archived cvar changes, and a change lays the bar out again. Pictures:
+`world_shot_status_bar.rs` `status_bar_looks` (made up, as the shots below).
+
 **Since 25/11/2026 the left side holds only the credits and the DOOM coins** before the
 Force powers and the score (Sol: "we don't need to display most of what's on the left side
 of it, we can keep credits and doom coins"). The kyber shards, the dormant kybers to attune,
@@ -4224,8 +4281,9 @@ below list the 16 parts left.
 
 **Since 21/11/2026 one bar, at the bottom** (Sol: "merge the new top bar we did with the
 bottom bar, so we only have a bottom bar"; one row, trimmed). The top bar's parts moved
-into it: on the left after the money the Force powers and the place and score, in the
-centre after the weapons the time left, on the right after the toys the feed, the server's
+into it: on the left after the money the Force powers, the place and score and the time
+left (in the centre after the weapons until 10/12/2026, when Sol asked for it on the left),
+on the right after the toys the feed, the server's
 name, the map, the game type, the players, the ping and the frame rate, then the time and
 the date (`Part::ALL` is the bar's order). The server's name, the game type and the date
 start off (`Part::on_by_default`; a value saved earlier stays). When room runs out, one
@@ -4259,7 +4317,7 @@ The bottom bar carries what the player has and wears:
 | Credits | `cg_statusBarCredits` | left | The credits' sign in gold and the hub's credits, digits grouped by three ("12 340") |
 | DOOM coins | `cg_statusBarCoins` | left | A red coin with the wheel's spokes and the DOOM coins, once the hub has said them (read with the Force boxes) |
 | Weapons | `cg_statusBarWeapons` | centre | The weapons held by their selection icons, in the selection wheel's order (empty ones by their `_na` icon, the saber by its style's), the one in hand lit on a holo ground and underlined in gold, then its ammunition (ember at five or fewer; the room stays while a weapon held takes ammunition, so the row does not shift); the followed player's while following, none while spectating freely |
-| Toys | `cg_statusBarToys` | right | Every toy with a switch, its quick wheel picture lit with a gold dot while on, faint while off |
+| Toys | `cg_statusBarToys` | left (right until 10/12/2026, `cg_statusBarToysSide`) | Every toy with a switch, its quick wheel picture lit with a gold dot while on, faint while off |
 | Time | `cg_statusBarTime` | right | The PC's local time on the 24-hour clock (`21:07`), read once a second |
 | Date | `cg_statusBarDate` | right | The date day first (`16/11/2026`) |
 
@@ -4526,6 +4584,32 @@ profile value `2242` (lines, WA, WD, centre) draws the same two lines here. Noth
 is drawn on JAPRO servers (their serverinfo names `japro`), whose movement styles
 change the physics, while in a vehicle, zoomed or in a special movement type. The
 helper's sound, accel bar, Weze, Warsow and original styles are not drawn.
+
+## Strafe trail
+
+A player's path drawn as a thin line through the air (Creo's request, 09/12/2026: "run
+forward, make a swing, then look back and see my running path"), after jaPRO's and JoF
+EternalJK's strafe trail (`CG_AddStrafeTrails`, `cg_snapshot.c`). Every 25 ms (their
+`cg_strafeTrailFPS` 40) a trailed player who moved gains a segment from the last point
+to their origin; each segment stays `cg_strafeTrailLife` seconds (5) and is
+`cg_strafeTrailRadius` units wide (2), coloured by slot from EternalJK's table for
+players outside the teams (slot 0 cyan, 6 white, past 19 blue). A step longer than 192
+units (a teleport, a respawn) starts the line over. The segments are effect particles
+(white streaks, as a JA+ hook's rope), depth tested in the world; none is added while
+the effect pool is full.
+
+- Settings > HUD > Movement > "Strafe trail" (`cg_strafeTrail`, off) draws your own.
+- `strafetrail` alone switches your own; `strafetrail <slot>` adds or stops another
+  player's (`cg_strafeTrailPlayers`, a bit per slot, not saved, as EternalJK's);
+  `strafetrail -1` adds every player's, or stops them all when some are on;
+  `strafetrail list` lists the players with an X on those trailed.
+
+A mind-tricked player leaves no trail. A server whose serverinfo `restricts` has bit 8
+(jaPRO's `RESTRICT_STRAFETRAIL`) shows none. The trail belongs to the core client, as
+the strafe helper does, not to jaPRO tools ([mods.md](mods.md)): it draws on every
+server and touches no jaPRO movement. EternalJK's team colours, trail files
+(`loadTrail`), `clearTrail` and race-only trails are not ported. See
+[strafe_trail.rs](../crates/sjk-viewer/src/strafe_trail.rs).
 
 ## Followed player's name
 
@@ -5038,14 +5122,36 @@ hears the player followed.
 | First Blood | the level's first kill, only when the client saw the level start: `CS_LEVEL_START_TIME` changed while connected, or it was less than 10 s old at the first look, so joining a match never claims it |
 | Revenge | killing the player who last killed you |
 | Spree Ended | killing a player on a spree of 5 or more |
-| HOOKED! | a kill by JA+'s grapple hook: a `MOD_STUN_BATON` kill whose killer did not hold the stun baton |
+| HOOKED! | a hook kill on a JA+ server: a kill of the player the killer's grapple hook holds (any means: the saber, a fall), or the hook's own blow, a `MOD_STUN_BATON` kill whose killer did not hold the stun baton |
 
 HOOKED!'s evidence: JA+ fires the hook as a stun baton missile with `damage = 1` and
 `methodOfDeath = MOD_STUN_BATON` (Blackwolf's VisionJK rebuild of JA+ 2.4 B7,
-`codemp/game/japlus/g_japlus_hook.c:146-147`), whatever weapon its owner holds. The
-obituary carries the killer's held weapon from the snapshot of the kill
-(`ObituaryEvent::attacker_weapon`), so a real stun baton kill is not taken for the hook.
-No server is checked by name.
+`codemp/game/japlus/g_japlus_hook.c:146-147`; JoF JA+ `g_missile.c`, `fire_grapple`),
+whatever weapon its owner holds. The obituary carries the killer's held weapon from the
+snapshot of the kill (`ObituaryEvent::attacker_weapon`), so a real stun baton kill is not
+taken for the hook. No server is checked by name. That blow is one point without
+`DAMAGE_HALF_ABSORB`, so any shield takes all of it (`CheckArmor`): alone it finishes
+only a player left with 1 health and no shield. Until 09/12/2026 HOOKED! counted only
+that blow, and Sol's first hook kill (16/11/2026) showed nothing; the cause was not seen
+in a log, but a kill "with the hook" is nearly always the saber or a fall while the hook
+holds its victim. Since then the kill of the player the viewed player's hook holds counts
+too ([hook_watch.rs](../crates/sjk-client/src/hook_watch.rs),
+`ObituaryEvent::attacker_hook_held`): a hook striking a player spawns an `EV_MISSILE_HIT`
+entity naming that player (`otherEntityNum`, no weapon) at the point the game also copies
+to the shooter's anchor (`ps.lastHitLoc`); the hit nearest the anchor (within 64 units)
+while the hook is out (bit 9 of `ps.eFlags2`) names the player held, until the hook is
+let go and half a second after. Only the viewed player's hook is known (no other player's
+`eFlags2` or anchor is sent), so HOOKED! by another player is the blow alone. The same
+reading gives `ObituaryEvent::attacker_pulled` (`PMF_GRAPPLE` in the kill's snapshot or
+half a second before), which the grapple achievements read
+([identity.md](identity.md#achievements)).
+
+`cg_debugKills 1` (off, not archived; [kill_debug.rs](../crates/sjk-viewer/src/kill_debug.rs))
+writes a console line for every kill the client decodes: victim and killer with their
+client numbers, the means of death and its kill message's key, the killer's held weapon,
+whether the hook held the victim and the killer was pulled, and whether the kill is
+HOOKED! and the hook's own blow. Turn it on before trying a hook kill; the line lands in
+the session log too.
 
 All of one kill's feats show at once, in the order of the table's families (HOOKED!,
 First Blood, the chain, the spree, Spree Ended, Revenge). A medal pops in, holds 2.5 s of
@@ -7650,6 +7756,15 @@ no name for are dropped. Any other line still stops the load (and saving, so the
 file is not overwritten). The [Import page](#importing-from-another-client) is the
 way that takes only the name, model, field of view and bindings.
 
+`exec` says one line, `execing <file>: <n> lines`, and the file's `set`, `seta`,
+`setu`, `sets`, `reset`, `bind`, `unbind`, `unbindall`, `alias`, `unalias` and
+`unaliasall` lines (and those of an alias or `vstr` it runs) make their change without
+the line each says when typed, so a cfg of hundreds of binds no longer pushes chat out
+of the console (09/12/2026; retail Jedi Academy's `set` and `bind` say nothing,
+typed or not). Errors and `echo` still show; with `developer 1` every line says what
+it set (`QUIET_IN_CFG`, [shell.rs](../crates/sjk-shell/src/shell.rs)). `execq` leaves
+out the `execing` line too.
+
 If `GameData/SJK/` cannot be written, the client uses its per-user folder:
 `%APPDATA%\SJK\` on Windows, `~/Library/Application Support/SJK/` on macOS, or
 `$XDG_CONFIG_HOME/SJK/` (otherwise `~/.config/SJK/`) elsewhere. The chosen folder
@@ -7846,7 +7961,8 @@ Paired checksums, download paths and file contents remain validated; advertised
 BSP checksums are still enforced. This does not change pure-server proofs.
 
 References are not a mandatory client install manifest. When the server sets
-`sv_allowDownload 0`, or the client sets `cl_allowDownload 0`, UDP transfers are
+`sv_allowDownload 0`, or the client sets `cl_allowDownload 0` (Settings > Network >
+Download server files, since 10/12/2026), UDP transfers are
 skipped and joining proceeds with available content. Missing directory names,
 unsafe download names and retail packs never produce a download request.
 Pak names may hold spaces, braces, brackets, apostrophes and `!,&~` (JoF's
@@ -8532,6 +8648,14 @@ ioquake3 alike. SJK moves the whole next user command for a press let go in the 
 millisecond, and only for that: a key held even 1 ms keeps its share of the command.
 See `KeyState::tapped` in [state.rs](../crates/sjk-viewer/src/input/state.rs).
 
+A notch is a whole one, however the mouse reports it (hub report #360). High-resolution
+and free-spinning wheels and touchpads send a notch as several small turns; stock's SDL 2
+adds them up and EternalJK presses the wheel key once per whole step, so SJK adds them up
+too and presses `MWHEELUP` or `MWHEELDOWN` once a notch is made (at most once per event, as
+EternalJK), carrying the rest over. Before, each small turn pressed the key, and one notch
+bound to `forcenext` raced the Force selector through several powers. See `WheelNotches`
+in [pointer_input.rs](../crates/sjk-viewer/src/pointer_input.rs).
+
 `cg_gripVictimFX` (archived, default **on**) shows red puffs near choking players'
 necks, following JoF EJK's Grip victim effect. Turn **Grip victim effects** off in
 classic Settings > Game options or SJK Settings > Advanced > Gameplay to hide
@@ -8957,6 +9081,11 @@ Settings > GAME > "Remaps on this map" (`cg_serverRemapsMap`, not saved) shows
 and sets the loaded map's choice: `default` (as `cg_serverRemaps`), `on` (in the
 allowed list) or `off` (in the blocked list). It is rewritten from the lists on each
 map, and setting it moves the map between the lists, so each map keeps its choice.
+Since 10/12/2026 the two lists are Settings rows of their own, under "Remaps on this map":
+"Maps without remaps" (`cg_remapsBlockedMaps`) and "Maps with remaps"
+(`cg_remapsAllowedMaps`), text fields that show every map set off or on and take a name
+deleted (unblocked) or typed, without the console. Tactical mode can leave every server
+remap out from a level of the player's choice ([`cg_tacticalRemaps`](#tactical-mode)).
 Settings > GAME > "SJK remap blocks" (`cg_remapsShared`, on by default) follows a
 list of maps the SJK team keeps on the hub (since 05/11/2026), where server remaps are
 ignored as with `cg_remaps 0`. The game keeps the list it last received in
