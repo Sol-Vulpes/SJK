@@ -352,6 +352,11 @@ each inside an area the screen already had (nothing laid out anew for them):
 | Profile screen's row of tabs (and the player screen's, both `profile_hub::counted_tabs`) | Focus (14) | The tabs the pointer is not on dim while it rests on one, eased; no lift (they are words, not cards) |
 | Holocrons page and the Forge: credits and kyber shards; the status bar's credits | Number ticker (12) | After a gain (a find, a refund, a reward) the sum counts up to its new value in 1.1 s, laid out on the new sum's width so nothing beside it moves; on the Holocrons page and the Forge the gain (`+1,375`) stands in place of the word under the sum while it shows. A spend shows at once. The bar shows the count without the gain (no room) |
 | Holocron opening (a card's, a kyber's or a tag's name) and the new medal pop-up's name | Decrypt (11) | The name resolves letter by letter as it fades or rises in, on its own line |
+| Lit rows on the other pages (`lit::band`, `lit::focus_band`, `lit::hover` in [lit.rs](../crates/sjk-viewer/src/menu/sjk/lit.rs)): the server browser, Create game and its map list, the Esc menu's Players, the player menu's pages, the SJK chat panel, the scoreboard's own row and the smaller pages (debug panel, spawn panel, staff panel, keys, model sync, identity, credits...) | Glowing edge (9), spotlight (3), moving border (4) | Since `personal/fx-browser` (10/12/2026, Sol: "avoid that coloured bar on the side"), the chosen or focused row is lit as a whole instead of carrying a gold bar on its left: a warm band in a thin gold edge, the edge glowing round the pointer when it is near, else round the row's middle; the keyboard's row also takes the moving border once the keys moved last. The row under the pointer takes a faint wash, a soft spotlight and its edge lit nearest the pointer, eased in and out. Team colours (the Esc menu's Players) are a dot before the name, not a bar. A chat name's card (`sender_card.rs`) marks an SJK player by a gold edge all round, not a bar along its top; a line that mentions the player is a gold band in a thin gold edge, not a bar at its side. Off: the band and its thin edge |
+| Server browser: the chosen server | Decrypt (11), tilt (7), spotlight (3), glowing edge (9), number ticker (12) | Choosing a server resolves its name letter by letter in its colours (`lit::decrypt`, left-aligned, a second line going on after the first); the pointer on the map's picture leans it towards the pointer under a soft light with its edge lit; Players and Ping in the details, and each row's players and ping, count to a new value up or down when the servers answer again and stay lit in gold a moment (`lit::Follow`) |
+| Server browser's left column and Create game's controls | Press (16), glowing edge (9) | A click on a cycler (or another control of Create game's rows) sinks it and springs it back, its edge lit round the click and fading; the pointer on a cycler lights its edge nearest it |
+| Create game's map picture, the SJK chat panel's people card | Spotlight (3) + glowing edge (9) | The pointer on them takes the soft light and their edge lit nearest it, eased (`lit::picture`) |
+| New medal pop-up | Lamp (1) | A lamp over the medal: its white line just above it, its gold cone falling on it, opening as the medal arrives, fading as it leaves |
 
 Left out, and why: tilt (7) is already the Collection cards' own tilt; flip words (13)
 has no tagline to roll on any page, and adding one would lay out a new area; the dock (15)
@@ -1748,8 +1753,8 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   server found by a player shows "Playing: " and the player's name in gold under its
   name, and the player has a gold dot in "Playing now" (Sol's request, 10/12/2026,
   "find my friend").
-- **Left:** where the servers come from down a lit rail, All servers and
-  Favourites with how many of each answered; under "Show", switches for empty,
+- **Left:** where the servers come from, All servers and Favourites with how many
+  of each answered, the one on show lit as a whole (no rail beside them); under "Show", switches for empty,
   full and locked servers and the game type as a cycler (All, then each type);
   at its foot Refresh the list, Join by address and Add a favourite (Sol's
   request, 11/10/2026): its prompt takes an address and keeps it as a favourite,
@@ -1773,8 +1778,12 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   can take: a server whose `getinfo` counts its `sv_privateClients` slots, which
   stock's does not, shows them off once the row is chosen and its `getstatus` names
   both; Kushina's and Blep's 30/32 servers that said full), four signal bars lit by the ping (four to 60 ms,
-  three to 110, two to 180, one to 400) and the ping. The chosen row has the
-  band and gold bar; favourites sort first. An empty list says why (the search,
+  three to 110, two to 180, one to 400) and the ping. The chosen row is lit as a
+  whole ([lit.rs](../crates/sjk-viewer/src/menu/sjk/lit.rs): a warm band in a thin gold
+  edge glowing round the pointer, or round its middle; no bar at its side), the
+  pointer's row takes a soft light and its edge lit near the pointer, and the
+  players and ping tick to their new values when the servers answer again; favourites
+  sort first. An empty list says why (the search,
   no favourite answered, the master server being asked, nothing answered, or
   the Show choices hiding everything).
 - **Right:** the chosen server: its map's levelshot (cropped, never stretched:
@@ -1786,8 +1795,8 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   minutes"); Join (gold) and Add to favourites or Remove favourite; then
   "Playing now", its players with their colours and scores, bots muted, six
   at a time: past six the wheel over the list scrolls it two rows a notch (the
-  server table stays put) and a thin bar on its right shows where the rows in view
-  are; it starts at the top for each server (Creyon's request, 12/10/2026; it ended
+  server table stays put) and a slim neutral bar on its right shows where the rows in
+  view are; it starts at the top for each server (Creyon's request, 12/10/2026; it ended
   in "and n more").
 - **Keys:** bottom right, what has the keyboard's; bottom left, how the list
   stands ("12 servers answered", "Asking the master server...", "Looking for
@@ -1999,7 +2008,7 @@ and out as the classic board does, settling into place as it opens.
   player the hub knows (gold when vouched for, as elsewhere), at intermission a
   gold "Ready", then the score (as `score/deaths` when `cg_scoreDeaths` provides
   deaths), the minutes played, and the ping as the browser's signal bars and the number.
-  Your row has the UI's band with its gold bar, and its place, score, bars and
+  Your row has the UI's lit band (a warm band in a thin gold edge, no bar), and its place, score, bars and
   ping in gold. Bots and players still joining are muted, with "Bot", "Joining"
   or "Connecting" for their ping.
 - **Compact** (`cg_compactScoreboard`, Settings > HUD > Scoreboard > "Compact SJK

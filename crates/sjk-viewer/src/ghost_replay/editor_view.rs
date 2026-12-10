@@ -547,7 +547,7 @@ fn handle_row(
 ) -> Rect {
     let s = frame.s;
     if focused {
-        kit::band(
+        crate::menu::sjk::lit::focus_band(
             ui,
             frame,
             [COLUMN_X - 16.0, y - 2.0, COLUMN_WIDTH + 32.0, ROW],
@@ -597,7 +597,7 @@ fn foot(ui: &mut MenuCanvas, frame: &Frame, editor: &Editor) {
     let loaded = editor.loaded.as_ref();
     let focused = editor.focus == BUBBLES;
     if focused {
-        kit::band(
+        crate::menu::sjk::lit::focus_band(
             ui,
             frame,
             [COLUMN_X - 16.0, BUBBLES_Y - 22.0, COLUMN_WIDTH + 32.0, 44.0],

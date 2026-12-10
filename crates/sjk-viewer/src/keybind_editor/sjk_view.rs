@@ -136,7 +136,11 @@ impl KeybindEditor {
             let focused = action == self.selected;
             let middle = top + LINE * 0.5;
             if focused {
-                kit::band(&mut self.ui, frame, [ROWS_X, top, ROWS_WIDTH, LINE]);
+                crate::menu::sjk::lit::focus_band(
+                    &mut self.ui,
+                    frame,
+                    [ROWS_X, top, ROWS_WIDTH, LINE],
+                );
             }
             self.ui
                 .hit_region(action as u16, frame.rect(ROWS_X, top, ROWS_WIDTH, LINE));

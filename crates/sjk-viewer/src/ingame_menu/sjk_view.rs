@@ -875,10 +875,10 @@ fn entries(canvas: &mut MenuCanvas, frame: &Frame, view: &View<'_>, rows: &Rows<
             );
         }
         if let Some(team) = rows.marks.get(row).copied().flatten() {
-            let height = size * 0.62;
+            // The team's colour as a dot before the entry, not a bar at its side.
             let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(x - 14.0, y - height * 0.5, 5.0, height),
-                radius: 2.5 * s,
+                rect: frame.rect(x - 17.0, y - 4.0, 8.0, 8.0),
+                radius: 4.0 * s,
                 color: team_colour(team),
             });
         }
@@ -1064,19 +1064,15 @@ fn players_table(
     for (row, label) in rows.labels.iter().enumerate() {
         let y = TABLE_TOP + row as f32 * TABLE_PITCH;
         let chosen = row == view.selected_row;
+        let area = [TABLE_X, y, TABLE_WIDTH, TABLE_PITCH - 3.0];
         let band = frame.rect(TABLE_X, y, TABLE_WIDTH, TABLE_PITCH - 3.0);
+        // The chosen row lit as a whole (no bar at its side), the pointer's lit where it
+        // rests.
         if chosen {
-            fade_across(
-                canvas,
-                band,
-                color::alpha(color::gold(), 0.2),
-                color::alpha(color::gold(), 0.03),
-            );
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(TABLE_X, y + 4.0, 4.0, TABLE_PITCH - 11.0),
-                radius: 2.0 * s,
-                color: color::gold_bright(),
-            });
+            crate::menu::sjk::lit::focus_band(canvas, frame, area);
+        } else {
+            let hovered = canvas.token_hovered(row as u16);
+            crate::menu::sjk::lit::hover(canvas, frame, area, row as u16, hovered);
         }
         let cell = |x: f32, width: f32| frame.rect(TABLE_X + x, y + 2.0, width, TABLE_PITCH - 6.0);
         match shown.get(row) {
@@ -1118,9 +1114,11 @@ fn table_row(
     let s = frame.s;
     let watching = player.team == 3;
     if team_game && matches!(player.team, 1 | 2) {
+        // The team's colour as a dot before the name, not a bar at the row's side.
+        let middle = y + (TABLE_PITCH - 3.0) * 0.5;
         let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-            rect: frame.rect(TABLE_X + 14.0, y + 9.0, 4.0, TABLE_PITCH - 21.0),
-            radius: 2.0 * s,
+            rect: frame.rect(TABLE_X + 7.0, middle - 4.0, 8.0, 8.0),
+            radius: 4.0 * s,
             color: team_colour(player.team),
         });
     }

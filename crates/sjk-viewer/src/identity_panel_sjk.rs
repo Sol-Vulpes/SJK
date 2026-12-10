@@ -75,7 +75,7 @@ impl Panel {
         let row = [COLUMN_X, y, COLUMN_WIDTH, 56.0];
         let focused = self.focus == Focus::Toggle;
         if focused {
-            kit::band(&mut self.ui, &frame, row);
+            crate::menu::sjk::lit::focus_band(&mut self.ui, &frame, row);
         }
         text(
             &mut self.ui,
