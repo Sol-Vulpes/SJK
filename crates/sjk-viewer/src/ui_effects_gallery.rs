@@ -297,7 +297,7 @@ impl Card {
         // 1: the lamp over a title.
         let [x, y, width, height] = stage(0);
         effects::lamp(ui, &frame, [x, y, width, height], 58.0, 130.0, seconds);
-        title(ui, &frame, [x, y + 80.0, width, 50.0], "Solar JK", 40.0);
+        title(ui, &frame, [x, y + 80.0, width, 50.0], "Sun JK", 40.0);
         caption(
             ui,
             &frame,
@@ -381,7 +381,7 @@ impl Card {
         effects::reveal(
             ui,
             &frame,
-            "Solar JK",
+            "Sun JK",
             [x, y + 62.0, width, 50.0],
             40.0,
             color::text(),

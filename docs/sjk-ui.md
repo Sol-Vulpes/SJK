@@ -354,7 +354,7 @@ on the 16:9 frame, four across and two down (400 by 380 from x 100, y 170, 40 ap
 each with its number and name at its top left and a line on what it is at its foot, so
 Sol can answer "1, 4 and 6":
 
-1. Lamp over "Solar JK" and a line of menu words.
+1. Lamp over "Sun JK" and a line of menu words.
 2. Meteors over an area, "Servers" in it.
 3. Spotlight over a "Collection" tile.
 4. Moving border round an outlined "Play" button.
