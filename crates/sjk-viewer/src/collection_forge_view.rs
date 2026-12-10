@@ -21,6 +21,13 @@ use crate::symbols;
 use crate::unlockables::{Rarity, Unlockable};
 use sjk_ui::{Color, DrawCommand, FontWeight, TextAlign};
 
+/// The most sections the Forge has (Shop, Craft, Break down, Fuse, Refine).
+const SECTIONS_MAX: usize = 6;
+/// The hover backdrop's group of the section chips, and their chosen one's slide, on the
+/// Collection's canvas ([`kit::Backdrop`], [`kit::slid`]).
+const SECTIONS_BACKDROP: u16 = 41;
+const SECTIONS_SLIDE: u16 = 42;
+
 /// The section chips' line (the search field stands at its right).
 const SECTION_Y: f32 = 206.0;
 const SECTION_HEIGHT: f32 = 48.0;
@@ -146,6 +153,37 @@ impl Panel {
             Section::Refine => self.forge_refine(frame),
         }
         self.forge_info(frame, info_x);
+        self.forge_moment(frame);
+    }
+
+    /// The moment a trade comes back done (`docs/sjk-ui.md`, "Forge"): over what it made
+    /// (the offer bought, or the card on the right), a lamp opening over its top, a flash,
+    /// a ring spreading and sparks flying out and fading. Its name resolves meanwhile
+    /// where it is written ([`Self::moment_millis`]).
+    fn forge_moment(&mut self, frame: &Frame) {
+        let Some((press, since)) = self.forge.moment() else {
+            return;
+        };
+        let rect = match press {
+            Some(Press::Offer(index)) => {
+                let count = self.forge.offers().len().min(4) as f32;
+                let total = count * OFFER[0] + (count - 1.0) * OFFER_GAP;
+                let x = 960.0 - total * 0.5 + index as f32 * (OFFER[0] + OFFER_GAP);
+                [x, OFFERS_Y, OFFER[0], OFFER[1]]
+            }
+            Some(Press::Holocron(_)) => return,
+            _ => DETAIL,
+        };
+        crate::menu::sjk::kit::burst(&mut self.ui, frame, rect, RADIUS, since);
+    }
+
+    /// Milliseconds into the moment of the trade `press` asked for, while it shows.
+    fn moment_millis(&self, press: Press) -> Option<u64> {
+        let (seen, at) = self.forge.moment?;
+        let (outcome, asked) = self.forge.answer()?;
+        (outcome.serial == seen && asked == Some(press))
+            .then(|| crate::menu::sjk::effects::live::millis().saturating_sub(at))
+            .filter(|since| *since < MOMENT_MS)
     }
 
     /// Read the sections' lists for this frame from what the player holds and the filters;
@@ -669,12 +707,16 @@ impl Panel {
     /// may start.
     fn forge_sections(&mut self, frame: &Frame) -> f32 {
         let s = frame.s;
-        let mut x = LEFT_X;
         let shop_waits = self.forge_shop_waits();
-        for (index, section) in self.forge.sections().iter().copied().enumerate() {
-            let token = SECTION_BASE + index as u16;
-            let lit = section == self.forge.section;
-            let hovered = self.ui.token_hovered(token);
+        let sections = self.forge.sections();
+        let mut x = LEFT_X;
+        // A segmented control (`docs/sjk-ui.md`, "Forge"): the chips laid out first, on
+        // one glass track; the chosen one's gold slides from chip to chip as the section
+        // changes, the one under the pointer stands on the hover backdrop.
+        let mut chips: [([f32; 4], f32, Option<String>, bool); SECTIONS_MAX] =
+            std::array::from_fn(|_| ([0.0; 4], 0.0, None, false));
+        let mut chosen = None;
+        for (index, section) in sections.iter().copied().enumerate().take(SECTIONS_MAX) {
             let badge = match section {
                 Section::Break if self.forge.spare.0 > 0 => Some(self.forge.spare.0.to_string()),
                 _ => None,
@@ -694,51 +736,108 @@ impl Panel {
                 .as_ref()
                 .map_or(0.0, |badge| label_width(badge, 15.0, self.widen) + 22.0);
             let width = label_room + badge_width + 56.0;
-            let rect = frame.rect(x, SECTION_Y, width, SECTION_HEIGHT);
-            let radius = SECTION_HEIGHT * 0.5 * s;
-            if lit {
-                let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                    rect,
-                    radius,
-                    color: color::gold(),
-                });
-            } else {
-                let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                    rect,
-                    radius,
-                    color: color::alpha(color::holo(), if hovered { 0.14 } else { 0.05 }),
-                });
-                let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
-                    rect,
-                    radius,
-                    width: 1.4 * s,
-                    color: color::alpha(color::holo(), if hovered { 0.7 } else { 0.35 }),
-                });
+            chips[index] = (
+                [x, SECTION_Y, width, SECTION_HEIGHT],
+                label_room,
+                badge,
+                dot,
+            );
+            if section == self.forge.section {
+                chosen = Some(index);
             }
-            let ink = if lit {
-                Color::new(0.078, 0.063, 0.02, 1.0)
-            } else if hovered {
+            x += width + 12.0;
+        }
+        let count = sections.len().min(SECTIONS_MAX);
+        let track = [
+            LEFT_X - 5.0,
+            SECTION_Y - 5.0,
+            x - 12.0 - LEFT_X + 10.0,
+            SECTION_HEIGHT + 10.0,
+        ];
+        let radius = (SECTION_HEIGHT * 0.5 + 5.0) * s;
+        let area = frame.rect(track[0], track[1], track[2], track[3]);
+        let _ = self.ui.draw_list_mut().push(DrawCommand::GradientRect {
+            rect: area,
+            radius,
+            gradient: sjk_ui::Gradient {
+                start: color::alpha(color::holo(), 0.07),
+                end: color::alpha(color::holo(), 0.03),
+                vertical: true,
+            },
+        });
+        let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+            rect: area,
+            radius,
+            width: 1.2 * s,
+            color: color::alpha(color::holo(), 0.3),
+        });
+        let mut backdrop = kit::Backdrop::begin(&self.ui, SECTIONS_BACKDROP, SECTION_HEIGHT * 0.5);
+        for (index, (rect, _, _, _)) in chips.iter().enumerate().take(count) {
+            backdrop.item_chosen(
+                &self.ui,
+                *rect,
+                SECTION_BASE + index as u16,
+                chosen == Some(index),
+            );
+        }
+        backdrop.finish(&mut self.ui, frame);
+        // The chosen one's gold, sliding.
+        let gold = chosen.map(|index| kit::slid(&mut self.ui, SECTIONS_SLIDE, chips[index].0));
+        if let Some([gx, gy, gw, gh]) = gold {
+            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
+                rect: frame.rect(gx - 3.0, gy - 3.0, gw + 6.0, gh + 6.0),
+                radius: (gh * 0.5 + 3.0) * s,
+                color: color::alpha(color::gold(), 0.18),
+            });
+            let _ = self.ui.draw_list_mut().push(DrawCommand::GradientRect {
+                rect: frame.rect(gx, gy, gw, gh),
+                radius: gh * 0.5 * s,
+                gradient: sjk_ui::Gradient {
+                    start: color::gold_bright(),
+                    end: color::gold(),
+                    vertical: true,
+                },
+            });
+        }
+        for (index, (rect, label_room, badge, dot)) in chips.iter().enumerate().take(count) {
+            let section = sections[index];
+            let token = SECTION_BASE + index as u16;
+            let [cx, _, width, _] = *rect;
+            // How much of the chip the sliding gold covers: its words turn dark under it.
+            let under = gold.map_or(0.0, |[gx, _, gw, _]| {
+                ((gx + gw).min(cx + width) - gx.max(cx)).max(0.0) / width
+            });
+            let hovered = self.ui.token_hovered(token);
+            let light = if hovered {
                 color::text()
             } else {
                 color::muted()
             };
+            let dark = Color::new(0.078, 0.063, 0.02, 1.0);
+            let ink = Color::new(
+                light.r + (dark.r - light.r) * under,
+                light.g + (dark.g - light.g) * under,
+                light.b + (dark.b - light.b) * under,
+                1.0,
+            );
             text(
                 &mut self.ui,
                 TextFamily::Display,
                 format_args!("{}", section.label()),
-                frame.rect(x + 28.0, SECTION_Y + 10.0, label_room + 8.0, 28.0),
+                frame.rect(cx + 28.0, SECTION_Y + 10.0, label_room + 8.0, 28.0),
                 24.0 * s,
                 ink,
                 FontWeight::Semibold,
                 TextAlign::Start,
             );
             if let Some(badge) = badge {
-                let bx = x + 28.0 + label_room + 10.0;
+                let badge_width = label_width(badge, 15.0, self.widen) + 22.0;
+                let bx = cx + 28.0 + label_room + 10.0;
                 let bw = badge_width - 10.0;
                 let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                     rect: frame.rect(bx, SECTION_Y + 13.0, bw, 22.0),
                     radius: 11.0 * s,
-                    color: if lit {
+                    color: if under > 0.5 {
                         color::alpha(color::space(), 0.85)
                     } else {
                         color::alpha(crate::cards::shard::KYBER, 0.22)
@@ -755,11 +854,11 @@ impl Panel {
                     TextAlign::Center,
                 );
             }
-            if dot {
-                kit::attention_dot(&mut self.ui, frame, [x + width - 8.0, SECTION_Y + 8.0]);
+            if *dot {
+                kit::attention_dot(&mut self.ui, frame, [cx + width - 8.0, SECTION_Y + 8.0]);
             }
-            self.ui.hit_region(token, rect);
-            x += width + 12.0;
+            let [x, y, width, height] = *rect;
+            self.ui.hit_region(token, frame.rect(x, y, width, height));
         }
         x
     }
@@ -857,13 +956,51 @@ impl Panel {
                 crate::cards::mark::width(mark_height)
             };
             let left = right - width - 12.0 - mark_width;
+            // Each balance on its own glass, in its colour (`docs/sjk-ui.md`, "Forge"): a
+            // light sweeps across it while a gain shows, its edge glows under the pointer.
+            let capsule = [left - 14.0, BALANCE_Y - 6.0, right - left + 28.0, 82.0];
             let hovered = self.ui.token_hovered(token);
-            if hovered {
-                let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                    rect: frame.rect(left - 14.0, BALANCE_Y - 6.0, right - left + 28.0, 82.0),
-                    radius: 12.0 * s,
-                    color: color::alpha(colour, 0.08),
-                });
+            let glass = frame.rect(capsule[0], capsule[1], capsule[2], capsule[3]);
+            let _ = self.ui.draw_list_mut().push(DrawCommand::GradientRect {
+                rect: glass,
+                radius: 14.0 * s,
+                gradient: sjk_ui::Gradient {
+                    start: color::alpha(colour, if hovered { 0.14 } else { 0.09 }),
+                    end: color::alpha(colour, 0.02),
+                    vertical: true,
+                },
+            });
+            let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+                rect: glass,
+                radius: 14.0 * s,
+                width: 1.2 * s,
+                color: color::alpha(colour, 0.35),
+            });
+            let _ = self.ui.draw_list_mut().push(DrawCommand::Line {
+                from: [glass.x + 16.0 * s, glass.y + 1.5 * s],
+                to: [glass.right() - 16.0 * s, glass.y + 1.5 * s],
+                width: s,
+                color: Color::new(1.0, 1.0, 1.0, 0.14),
+            });
+            if gain.is_some() {
+                let into = crate::menu::sjk::effects::live::seconds() % 1.3;
+                crate::menu::sjk::effects::elements::shimmer(
+                    &mut self.ui,
+                    frame,
+                    capsule,
+                    14.0,
+                    into,
+                );
+            }
+            if hovered && let Some(at) = crate::menu::sjk::effects::live::pointer() {
+                crate::menu::sjk::effects::elements::glow_edge(
+                    &mut self.ui,
+                    frame,
+                    capsule,
+                    14.0,
+                    at,
+                    1.0,
+                );
             }
             let [mx, my] = frame.point(left, BALANCE_Y + 6.0);
             if shard {
@@ -1009,8 +1146,16 @@ impl Panel {
             _ => ("Your offers today".to_owned(), String::new()),
         };
         kit::heading(&mut self.ui, frame, LEFT_X, DAY_Y, 1_040.0, &day);
-        if !countdown.is_empty() {
-            text(
+        let left = self
+            .forge
+            .data
+            .shop
+            .as_ref()
+            .filter(|state| state.message.is_empty())
+            .map(|state| state.seconds_left(now));
+        match left {
+            Some(left) if left > 0 => self.forge_countdown(frame, left),
+            _ if !countdown.is_empty() => text(
                 &mut self.ui,
                 TextFamily::Body,
                 format_args!("{countdown}"),
@@ -1019,7 +1164,8 @@ impl Panel {
                 color::muted(),
                 FontWeight::Regular,
                 TextAlign::End,
-            );
+            ),
+            _ => {}
         }
         let message = match &self.forge.data.shop {
             None if self.forge.data.can_trade => Some("Reading the shop...".to_owned()),
@@ -1049,6 +1195,93 @@ impl Panel {
             self.forge_offer(frame, index, now, seconds);
         }
         self.forge_holocrons(frame, now);
+    }
+
+    /// The countdown to the next offers, `left` seconds, at the right of the day's
+    /// heading: a glass pill, "New offers in" and the time in gold, and along its foot a
+    /// thin line of the day gone by, its end glowing.
+    fn forge_countdown(&mut self, frame: &Frame, left: u64) {
+        let s = frame.s;
+        let time = countdown_text(left);
+        let lead = "New offers in";
+        let k = self.widen;
+        let time_width = crate::text::display_width(&time, 22.0) * k;
+        let lead_width = body_width(lead, 16.0) * k;
+        let width = 26.0 + lead_width + 10.0 + time_width + 26.0;
+        let height = 36.0;
+        let [x, y] = [RIGHT_X - width, DAY_Y - height * 0.5];
+        let area = frame.rect(x, y, width, height);
+        let radius = height * 0.5 * s;
+        let list = self.ui.draw_list_mut();
+        let _ = list.push(DrawCommand::GradientRect {
+            rect: area,
+            radius,
+            gradient: sjk_ui::Gradient {
+                start: Color::new(1.0, 1.0, 1.0, 0.07),
+                end: color::alpha(color::holo(), 0.03),
+                vertical: true,
+            },
+        });
+        let _ = list.push(DrawCommand::Border {
+            rect: area,
+            radius,
+            width: s,
+            color: color::alpha(color::gold(), 0.35),
+        });
+        // The day gone by, along the pill's foot.
+        let gone = 1.0 - (left as f32 / 86_400.0).clamp(0.0, 1.0);
+        let track = [x + 18.0, y + height - 6.0, width - 36.0];
+        let _ = list.push(DrawCommand::RoundedRect {
+            rect: frame.rect(track[0], track[1], track[2], 2.0),
+            radius: s,
+            color: color::alpha(color::holo(), 0.18),
+        });
+        let _ = list.push(DrawCommand::RoundedRect {
+            rect: frame.rect(track[0], track[1], track[2] * gone, 2.0),
+            radius: s,
+            color: color::alpha(color::gold(), 0.8),
+        });
+        let _ = list.push(DrawCommand::RoundedRect {
+            rect: frame.rect(track[0] + track[2] * gone - 4.0, track[1] - 2.0, 8.0, 6.0),
+            radius: 3.0 * s,
+            color: color::alpha(color::gold_bright(), 0.55),
+        });
+        text(
+            &mut self.ui,
+            TextFamily::Body,
+            format_args!("{lead}"),
+            frame.rect(x + 26.0, y + 4.0, lead_width + 8.0, 24.0),
+            16.0 * s,
+            color::muted(),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+        text(
+            &mut self.ui,
+            TextFamily::Display,
+            format_args!("{time}"),
+            frame.rect(
+                x + 26.0 + lead_width + 10.0,
+                y + 2.0,
+                time_width + 12.0,
+                28.0,
+            ),
+            22.0 * s,
+            color::gold_bright(),
+            FontWeight::Semibold,
+            TextAlign::Start,
+        );
+        // When the day turns, beside the pill.
+        text(
+            &mut self.ui,
+            TextFamily::Body,
+            format_args!("Midnight, Paris time"),
+            frame.rect(x - 320.0, y + 6.0, 306.0, 24.0),
+            15.0 * s,
+            color::muted(),
+            FontWeight::Regular,
+            TextAlign::End,
+        );
     }
 
     /// Offer `index`'s card: its tier's frame, wash and effects, the tier, its live blade,
@@ -1142,16 +1375,27 @@ impl Panel {
         } else {
             offer.name.trim()
         };
-        text(
-            &mut self.ui,
-            TextFamily::Display,
-            format_args!("{name}"),
-            frame.rect(x + 14.0, y + 230.0, width - 28.0, 38.0),
-            30.0 * s,
-            color::text(),
-            FontWeight::Semibold,
-            TextAlign::Center,
-        );
+        match self.moment_millis(Press::Offer(index)) {
+            Some(since) => crate::menu::sjk::effects::elements::decrypt(
+                &mut self.ui,
+                frame,
+                name,
+                [x + 14.0, y + 230.0, width - 28.0, 38.0],
+                30.0,
+                color::text(),
+                since,
+            ),
+            None => text(
+                &mut self.ui,
+                TextFamily::Display,
+                format_args!("{name}"),
+                frame.rect(x + 14.0, y + 230.0, width - 28.0, 38.0),
+                30.0 * s,
+                color::text(),
+                FontWeight::Semibold,
+                TextAlign::Center,
+            ),
+        }
         // The deal of the day says what it cost before, struck through (10/11/2026).
         let was = offer.deal.then(|| {
             let table = crate::economy::table_price(tier);
@@ -1183,13 +1427,15 @@ impl Panel {
             });
         }
         self.forge_offer_marks(frame, &offer, [x, y, width]);
+        // The price ticks up from nothing as the shop shows, as the hall's counts do.
+        let price = super::fx::counted(offer.price, super::fx::count_share(self.page_since));
         if crate::economy::shop_in_shards() {
             crate::console::holocrons_panel::opening::shards_line(
                 &mut self.ui,
                 frame,
                 x + width * 0.5,
                 y + 304.0,
-                &crate::economy::shards_text(offer.price),
+                &crate::economy::shards_text(price),
                 34.0,
                 if held { 0.5 } else { 1.0 },
             );
@@ -1199,7 +1445,7 @@ impl Panel {
                 frame,
                 x + width * 0.5,
                 y + 304.0,
-                &crate::cards::credits_text(offer.price),
+                &crate::cards::credits_text(price),
                 34.0,
                 if held { 0.5 } else { 1.0 },
             );
@@ -3336,6 +3582,7 @@ impl Panel {
     /// button.
     fn forge_answer_line(&mut self, frame: &Frame, press: Press, [x, y, width]: [f32; 3]) {
         let s = frame.s;
+        let moment = self.moment_millis(press);
         let (words, colour) = match self.forge.answer() {
             Some((outcome, asked)) if asked.is_none() || asked == Some(press) => {
                 let name = match press {
@@ -3359,6 +3606,24 @@ impl Panel {
                 None => (String::new(), color::muted()),
             },
         };
+        // A trade just done: its words resolve letter by letter, in gold.
+        let fits = body_width(&words, 15.0) * self.widen <= width;
+        if let (Some(since), true) = (moment, fits) {
+            crate::menu::sjk::lit::decrypt(
+                &mut self.ui,
+                frame,
+                &words,
+                [x, y + 6.0, width, 24.0],
+                &crate::menu::sjk::lit::Look {
+                    size: 17.0,
+                    colour,
+                    carried: "",
+                },
+                0,
+                since,
+            );
+            return;
+        }
         let _ = left_lines(
             &mut self.ui,
             frame,
