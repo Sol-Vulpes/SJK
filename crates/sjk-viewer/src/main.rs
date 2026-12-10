@@ -2032,6 +2032,10 @@ impl GpuState {
         let delta_seconds = now.duration_since(self.last_frame).as_secs_f32().min(0.05);
         self.last_frame = now;
         let visual_now = now;
+        menu::sjk::effects::live::tick(
+            now.duration_since(self.ui_epoch),
+            self.live_session.is_some(),
+        );
         self.local_prediction
             .begin_frame(visual_now.duration_since(self.ui_epoch).as_millis() as i32);
         self.update_live_session(game_audio, visual_now, timing);
