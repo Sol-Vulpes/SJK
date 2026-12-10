@@ -103,11 +103,10 @@ impl Slide {
                 while left > 0.0 {
                     let dt = left.min(STEP);
                     left -= dt;
-                    for axis in 0..4 {
-                        let pull =
-                            STIFFNESS * (rect[axis] - self.rect[axis]) - damping * self.speed[axis];
-                        self.speed[axis] += pull * dt;
-                        self.rect[axis] += self.speed[axis] * dt;
+                    for ((at, speed), goal) in self.rect.iter_mut().zip(&mut self.speed).zip(rect) {
+                        let pull = STIFFNESS * (goal - *at) - damping * *speed;
+                        *speed += pull * dt;
+                        *at += *speed * dt;
                     }
                 }
                 self.shown += (1.0 - self.shown) * (1.0 - (-elapsed * SHOW_RATE).exp());
