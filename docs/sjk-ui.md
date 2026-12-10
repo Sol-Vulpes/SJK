@@ -290,6 +290,87 @@ says) and the model on the stage holds the chosen blade; the chosen Mythical thi
 a new medal arrives in its ceremony and, the screen's one memorable thing, breathes
 gently while it waits ([New medal](#new-medal)). Nothing else moves on its own.
 
+### Effects
+
+Small flourishes a screen may lay over one of its fixed areas (Sol, 10/12/2026: a few
+effects like Aceternity UI's, recreated natively, only the cheap ones, "to make menus a
+little cooler"). Our own expressions, not a port of that library's code. **No real menu
+uses them yet:** the effects gallery below is where Sol picks which go where.
+
+| # | Effect | Kit piece | What it draws | Off (`ui_effects 0`) |
+| --- | --- | --- | --- | --- |
+| 1 | Lamp | `effects::lamp` | A white-hot line over a title with a soft halo, and a cone of the theme's gold widening as it falls from it, brightest under the middle; it opens out from a third of its width over its first second, then breathes gently | The line alone, still |
+| 2 | Meteors | `effects::meteors` | Six thin streaks falling to the lower left across the area, each on its own clock (no state: hashed from its number and the time), white heads and gold tails, over faint still stars | Nothing |
+| 3 | Spotlight | `effects::spotlight` | A soft round gold light under the pointer over a tile, the inside of the tile's rounded edge lit near it, as strong as the pointer's eased hold (`tile_shine::HoverEase`) | Nothing |
+| 4 | Moving border | `effects::moving_border` | A light running round a button's rounded edge once every 3.2 s (`BORDER_LAP`), white at its head and fading gold behind along a quarter of the edge, glowing a little either side; drawn as four strips along the edge, its middle left out | The edge in gold, still |
+| 5 | Text reveal | `effects::reveal` | A title appearing word by word, each fading in (420 ms, ease-out) as it rises a fifth of its size into place, 160 ms apart; text runs whose colour a `Tween` fades, no shader | Plain text at once |
+| 6 | Sparkles | `effects::sparkles` | Small four-pointed stars twinkling in and out, at most one in each 28-pixel cell, about a quarter of the cells, each at its own place and pace | Nothing |
+| 7 | Tilt | `effects::push_tilt`, `pop_tilt` | A tile leaning towards the pointer in perspective, the Collection cards' tilt (`cards::look::tilt_matrix` through `DrawCommand::PushTransform`): its corners are mapped, nothing else is drawn | Flat |
+
+Effects 1 to 4 and 6 are one `DrawCommand::Effect { rect, effect }` each
+([sjk-ui's effects.rs](../crates/sjk-ui/src/effects.rs)), shaded per pixel by
+`ui_shapes.wgsl` (`menu_effect`, the shapes' mode 9) from the effect packed in the
+vertex's colours, as the card finishes are: no texture, no pass or render target of its
+own, no blur. The CPU reference `sjk_ui::effect_shade` holds the same expressions (the
+off-screen menu snapshots draw with it) and its tests keep them honest; the loops are
+fixed and short (the meteors' six), and each returns early where it shows nothing (above
+the lamp's line, off the moving border's edge band, in a sparkle-less cell). All take the
+theme's colours (gold, gold bright), so they follow Solar, Sith, Jedi and custom themes.
+
+`ui_effects` (Settings > Interface > Menus, "Menu effects", on by default, live) turns
+them all off; each then shows the still fallback in the table. It is on by default like
+`ui_rarityEffects`: the SJK UI is SJK's own look, not a change to stock JKA, and nothing
+uses the effects yet. Whether a real menu's effect starts on stays Sol's call when one
+goes in.
+
+What each costs the GPU, measured by `ui_effects_gpu_cost` (`ui_effects_cost_test.rs`,
+timestamp queries around the UI shape renderer offscreen at 1920x1080, the median of 21
+passes of ten draws), in microseconds a frame, over a plain translucent rectangle of the
+same size:
+
+Measured 10/12/2026 on an RTX 5080 (Vulkan); the plain rectangle itself costs 9.6 us over the
+whole frame. A low-end or integrated GPU is roughly ten to twenty times slower, which still
+keeps each effect at a menu's size well under 50 us.
+
+| Effect | Whole 1920x1080 frame | Over plain | At a menu's size | Over plain |
+| --- | --- | --- | --- | --- |
+| Lamp | 11.3 | 1.6 | 800x360: 1.9 | 0.2 |
+| Meteors | 16.7 | 7.0 | 800x500: 3.7 | 1.5 |
+| Spotlight | 9.6 | 0.0 | 360x480: 1.1 | 0.0 |
+| Moving border | 0.7 | less (only its edge strips are drawn) | 280x56: 0.4 | 0.0 |
+| Sparkles | 9.9 | 0.2 | 800x360: 1.7 | 0.0 |
+
+The meteors are the dearest (their loop of six runs on every pixel of their area); none
+needed simplifying.
+
+The text reveal and the tilt add no shader work (a few text runs; four corners mapped).
+
+#### Effects gallery
+
+`ui_effectsGallery` (console) opens the gallery
+([ui_effects_gallery.rs](../crates/sjk-viewer/src/ui_effects_gallery.rs)) over the
+darkened menus or game menu, as the emote help card opens: eight areas laid out by hand
+on the 16:9 frame, four across and two down (400 by 380 from x 100, y 170, 40 apart),
+each with its number and name at its top left and a line on what it is at its foot, so
+Sol can answer "1, 4 and 6":
+
+1. Lamp over "Sun JK" and a line of menu words.
+2. Meteors over an area, "Servers" in it.
+3. Spotlight over a "Collection" tile.
+4. Moving border round an outlined "Play" button.
+5. Text reveal of "Welcome back to the Sun", replaying every 4 s.
+6. Sparkles over an area, "Mythical" in it.
+7. Tilt of a "Kyber" tile.
+8. Together (1+4+5+6): a title spot with sparkles, the lamp, the reveal and a Play button
+   with the moving border.
+
+The spotlight and the tilt follow the pointer over their tiles and drift by themselves
+while it is elsewhere, so a still picture shows them too. Space holds every effect still
+(its fallback, as `ui_effects 0` shows, without changing the setting) or lets them move
+again; Escape, Enter, Backspace or Close end it. Off-screen pictures:
+`ui_effects_gallery_shots` (`world_shot_ui_effects.rs`) renders it over duel6 at 0.3, 1
+and 2.5 s in the Solar and Sith themes, once held still, and a contact sheet of them.
+
 ## The map behind
 
 With Menu pictures on (Settings > Interface, `ui_menuPictures`, to save video
@@ -581,7 +662,10 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
   a chroma in the first blade's colour, with its colour wheel in the swatch's top
   right corner, [unlockables.md](unlockables.md#chromas)),
   the one worn ringed gold, and under the row's name the name of the one under
-  the pointer or worn; six show at a time (10/10/2026), scrolled so the worn one
+  the pointer or worn; for Staff and Dual a switch after the row's name, round chips "1"
+  and "2" (09/12/2026), says which blade the row dresses, the second's `cg_saberSkin2` as
+  the Kybers page's switch writes it (Enter on the row switches too,
+  [unlockables.md](unlockables.md#saber-tabs-blade-choice)); six show at a time (10/10/2026), scrolled so the worn one
   stands third where it can, with a gold chevron at a side that has more; with no skin owned, or the identity off, only the stock
   blade and a line saying why. Under it the Sounds row (23/10/2026, after Nib's idea): a
   Preview button, then a ‹ › control with the saber sounds chosen apart from the blade,
@@ -597,7 +681,8 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
   The camera cuts to the saber shot, where the model throws the saber to float
   and turn before it. World shot: `world_shot::saber_skins::duel6_sjk_saber_page`
   (the search typed, a search finding nothing with no skin owned, the Sounds row, Dual; at 1080p,
-  with `ui_textScale` 1.2, and at 4K with it).
+  with `ui_textScale` 1.2, and at 4K with it); `duel6_sjk_saber_blade_2` Dual's Blade row on
+  "1" and on "2".
 - **Force:** the **Force templates** panel at the right offers separate
   **Jedi Academy** and **Community** selectors, retail first. Left/Right or
   either half of a selector loads that group's previous/next preset into the
@@ -1051,7 +1136,11 @@ that mode for the visit and leaves the player's choice as it was.
   the screen's name, top left; the Simple and Advanced segments (the mode on
   show gold), ending 28 pixels left of the search pill, which a click switches
   and stores; the search pill, top right ("Find a setting", its `/` key, then
-  the number found). The segments answer to chrome slots 30 and 31
+  the number found). Left of the segments, the **Changed** chip (since 10/12/2026,
+  `settings::sjk_view::CHANGED_TOKEN`) counts the settings that differ from their
+  defaults ("Changed 12"; none when nothing changed): a click lists them, as the
+  search "changed" does, and lights it; a second click, or Escape, returns to the
+  rows shown before. The segments answer to chrome slots 30 and 31
   (`menu::sjk::settings::MODE_SLOT`) on the rows and on Key bindings alike; F2
   (slot 29) switches to the other mode, on the category of the same name.
 - **Rail:** the mode's categories down a lit holo line on the left, each with its
@@ -1247,6 +1336,40 @@ that mode for the visit and leaves the player's choice as it was.
       many key bindings match.
     - Simple gained Emote volume (Sound), Prediction and Server remaps (Gameplay), the
       settings players changed and searched for most without finding them there.
+  - Findability (since 10/12/2026, Sol: "make it easier to find them, help the search"),
+    in [search.rs](../crates/sjk-viewer/src/settings/search.rs), both menu styles unless
+    said:
+    - **Several words** find the settings whose name, console name or category holds
+      each of them, in any order ("size nameplate", "colour saber"); a word stands for
+      its synonyms too ("saber color"). A description must hold the whole search, as
+      before, so long searches are not padded with loose matches.
+    - **More words players use**: American spellings of the catalogue's British ones
+      (color, center, armor) and what a setting does in other words (zoom and
+      widescreen for the field of view, third person, ssao, dlss and fsr for render
+      scale, lag and ping for the lagometer and the connection, nametag, toys,
+      bigger and smaller for the text sizes...). A test checks that every synonym
+      names a real setting.
+    - **Where a result lives**: in the SJK UI a search's result carries a small holo
+      line under its name, its section under a category heading ("Nameplates" under
+      HUD) and its whole place under Best matches ("HUD › Nameplates",
+      `search::place`, read from the sections of Advanced's rail); the detail
+      column's In says the same, and the classic+ facts line "In HUD > Nameplates".
+    - **Changed from default**: the search "changed" (also "modified", "not default",
+      "my changes"; `search::CHANGED`) lists every setting moved from its default
+      under its category, each with its gold dot; Backspace, the right button or the
+      reset arrow returns one to its default. The SJK UI's top bar has the Changed
+      chip for it (above).
+    - **Key bindings from the rows' search** (SJK UI; the classic+ panel's tabs
+      already carried the search): players typed "lowjump" or an action's name here and
+      found nothing. The search now counts the key bindings it matches: a gold count
+      after Key bindings on the rail, and when no setting matches, the gold line
+      "2 key bindings match: Enter or click to see them in Key bindings" (Enter in the
+      search field does the same). Opening Key bindings from either, or from the
+      rail while some match, carries the search there.
+    - **New rows** for settings players set in the console: Display > View's
+      Widescreen FOV (`cg_fovAspectAdjust`, on), Network > Connection's
+      Packets per second (`cl_maxpackets`, named stops from 30, the original game's,
+      to 1000; SJK's 125) and Download server files (`cl_allowDownload`, on).
 - **Detail:** on the right (x 1360, 464 wide), the focused setting: its
   category's icon (a search result's own group's) and its name, what it does,
   then its default, range or choices, when a change applies (gold), where a
@@ -1530,9 +1653,17 @@ opened by Play's Join a server (and by the in-game menu's), over the map darkene
 as Settings is, on the main page's 16:9 frame. The camera keeps touring behind it.
 
 - **Top:** the way back (Esc, "Main menu", or "Game menu" from a game), the
-  screen's name ("Servers") and the search pill ("Find a server or map", `/`,
-  then the number found). The search matches names without their colour codes,
-  and map names.
+  screen's name ("Servers") and the search pill ("Find a server, map or player",
+  `/`, then the number found). The search matches names without their colour codes
+  or case, maps, game types ("ctf", "duel"), mods ("ja+", "japro", "base") and
+  addresses ("198.51", ":29071"), and the players on each server: the first time a
+  search is typed, every listed server with people on it is asked who plays there
+  (one `getstatus` each, in the background, as retail's Find Player did;
+  [roster.rs](../crates/sjk-viewer/src/server_browser/roster.rs)), again once the list
+  is refreshed or the answers are a minute old, and never while nobody searches. A
+  server found by a player shows "Playing: " and the player's name in gold under its
+  name, and the player has a gold dot in "Playing now" (Sol's request, 10/12/2026,
+  "find my friend").
 - **Left:** where the servers come from down a lit rail, All servers and
   Favourites with how many of each answered; under "Show", switches for empty,
   full and locked servers and the game type as a cycler (All, then each type);
@@ -1540,11 +1671,17 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   request, 11/10/2026): its prompt takes an address and keeps it as a favourite,
   then shows the favourites and asks the servers again. Favourites are asked for
   their info directly, so one no master server lists (a private server) still
-  answers in the list.
+  answers in the list. Under "Show" after the game type, two more cyclers: Mod
+  (All, Base, JA+, JAPRO, Other; `ui_browserMod`) and Ping (All, then up to 60, 110,
+  180 or 400 ms, the signal bars' steps; `ui_browserMaxPing`), both kept between
+  sessions. The classic+ browser has no control for them but keeps their choice.
 - **List:** a header line of sortable columns (Server, Mode, Map, Players,
   Ping; the sorted one gold with a sort mark just after it, three stacked bars
   longest at the top when descending, at the bottom when ascending; a click
-  sorts or flips it), then fourteen rows of 52 that scroll (wheel, scrollbar).
+  sorts or flips it, and the sort is kept between sessions in `ui_browserSort` and
+  `ui_browserSortDescending`), then fourteen rows of 52 that scroll (wheel,
+  scrollbar). Names sort without their colour codes and maps without `mp/` or case;
+  equal rows put the fuller server first, then the nearer one.
   A row: a gold dot for a favourite, the name in its colours (faded when
   nobody but bots plays), a gold padlock when it needs a password, the game type with
   the mod as a small tag (JA+, JAPRO, Mod; none for base), the map without
@@ -1569,7 +1706,8 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   are; it starts at the top for each server (Creyon's request, 12/10/2026; it ended
   in "and n more").
 - **Keys:** bottom right, what has the keyboard's; bottom left, how the list
-  stands ("12 servers answered", "Asking the master server...").
+  stands ("12 servers answered", "Asking the master server...", "Looking for
+  players: 40 of 63 servers said who plays there...").
 - **Remembered passwords** (Sol's request, 11/10/2026): the password card has a
   "Remember on this PC" switch (on by default); joining with it on keeps the
   password for that server ([server_passwords.rs](../crates/sjk-viewer/src/server_passwords.rs),
@@ -1586,12 +1724,12 @@ Keys: the list has the shared browser keys (Up and Down, Page Up and Down, Home
 and End, Enter joins, F favourite, A add a favourite by its address, Tab between
 all servers and favourites, R refresh, C an address, `/` search, 1 to 5 sort); Left moves to the left column,
 where Up and Down choose, Enter shows a source or flips a switch, Left and Right
-step the game type, and Right or Escape return to the list. While the search is
+step the game type, mod and ping, and Right or Escape return to the list. While the search is
 typed, Enter, Down or Tab return to the list (keeping it); Escape clears it.
 Escape on the list clears a search first, then returns to the main page. The
 pointer: a click on a row chooses it and a second within 0.4 s joins it; a
 header sorts; a switch's row flips it; the game type steps back on its left
-half and on on its right half.
+half and on on its right half, as do the mod and the ping.
 
 Joining shows the SJK UI's loading screen (Loading).
 
@@ -2203,7 +2341,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   opens, P shows the Loadouts card, Escape leaves the Collection; resting the pointer
   chooses a tile, a click opens it. Ctrl+Tab from the hall opens the first kind
   (Ctrl+Shift+Tab the last). `ui_collectionHall` (Settings > Interface "Collection
-  hall", on by default) opens the Collection on the hall; off, on the kind used last.
+  hall", on by default) opens the Collection on the hall; off, on the kind used last, Kybers
+  before any in the run (09/12/2026, Creo: it opened on Medals, "Collection › Honors"
+  with JoF names, so the Kybers were a second click on "Collection" away).
   Discord says "Looking at their collection" there. The way in and out moves
   ([collection_transition.rs](../crates/sjk-viewer/src/collection_transition.rs), 15/11/2026,
   idea 9 of the ideas round): Enter on a tile grows its card into the page over 180 ms,
@@ -2252,7 +2392,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the client knows hangs by its ribbon from a lit holo rail (x 96 to 1000, y 336, a
   bead at each end), up to 226 apart, the ones given first in colour on a soft gold
   glow, the others dark; under each its name (with the count for one given again) and
-  "Given dd/mm/yyyy", "Given 2 times" or "Not given yet". The one chosen has a gold
+  "Given dd/mm/yyyy", "Given 2 times" or "Not given yet". Supporter and Videographer (its
+  video bounties not open; Sol, 09/12/2026) hang there only once given
+  (`collection_medals::shelved`). The one chosen has a gold
   mark on the rail at its clasp and a brighter glow; up close on the right (x 1120 to
   1824) the whole medal at 400 on its glow, its name at 54 (gold when given), when it
   was given, what it is for with the kyber it brings ("Comes with the Glitch
@@ -2289,7 +2431,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   own on the wall and in the list by tier (simply first in the list's other orders), a
   Favourites chip (Shift+F, after Chroma, only on a hub that keeps marks) shows them alone,
   and the headline is followed by the New count ("2 new" after a New sticker) and Mark all
-  seen (N) while a kyber is New ([Marks](#marks)). Two views, V or the switches, kept
+  seen (N) while a kyber is New, and a New chip (Shift+N, after Chroma, since 09/12/2026)
+  lists the New ones alone ([Marks](#marks)). Two views, V or the switches, kept
   in `ui_shaderList` (0 the wall, everyone's start; 1 the list; it replaced
   `ui_shaderView`, whose 0 was the old rack, dropped from saved profiles):
   - **The wall** (from y 400): a heading to each tier ("Mythical" in its colour, "2 of
@@ -2571,6 +2714,19 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
     (`forge_alert.rs`), and once a shop day a card says "ON YOUR WISHLIST" with the
     kyber's name when one is on offer (`wishlist.rs`). A hub without these sends none of
     them, and nothing of them shows.
+  - **Refine** (09/12/2026, Blep's craft-up, Sol's decision; [cards.md](cards.md#refine-and-card-copies)).
+    On a hub whose economy says `tag_refine` or `card_copies` a chip **Refine** (5) shows
+    after Fuse: rows down the left (86 apart, 76 high, seven shown, the wheel scrolls),
+    one per kind, tier and finish with copies to spare ("Uncommon tags, Normal", "6 to
+    spare · 5 make 1 Holo", "1 refine" in gold at the right or "3 / 5"), the readiest and
+    biggest first (`forge_refine.rs`); a free tag, the blank tag and anything locked or
+    starred never take part, a tag keeps a copy and a card a copy and its best finish.
+    The card on the right reads "Normal to Holo", "Refine copies", what one refine does
+    and the copies the Forge takes (the fullest source first, six named); over the button
+    "Ready: the SJK hub gives you a Holo tag." (a card: sealed, to reveal on the Cards
+    tab, no blade) or how many more are needed, then the hub's answer; **Refine 5 / 5**
+    asks twice ("Confirm: refine 5 copies"). Up and Down choose, Enter refines. The
+    Forge's dot shows on Refine when a pile is ready.
   - The Holocrons tab's Shop (or S) shows the Forge on its Shop, and the Kybers tab's card
     leads to it: "Craft in the Forge" for a kyber of the trade not held, "Break down in the
     Forge" for one of the player's own copies, the kyber chosen there. A held blade card's
@@ -2588,7 +2744,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   right, each naming its card under its picture with its rarity at its foot): sealed
   copies first, a tile per rarity, then the cards by set and number in their best
   finish's light with an "x3" pill, the ones not found yet greyed; Reveal under the grid
-  at y 958 with its outcome beside it; and the tile chosen up close on the right (470
+  at y 958 with its outcome beside it, then, on a hub that says `card_copies`, **Break down
+  N duplicates** for the chosen card's spare copies (one copy and its best finish kept;
+  pressed twice, the second reading "Confirm: +N kyber shards"; 09/12/2026); and the tile chosen up close on the right (470
   wide from y 150) with its name, the copies by finish and edition (or "Not found yet"),
   its rarity, kind and set (no card shows its number), and when the first was found (or
   its odds). The arrows (Up and Down a line), Tab and the pointer choose; Ctrl+Tab goes
@@ -2727,7 +2885,13 @@ kyber the Kybers tab, the Forge and the trade window list carries its marks:
   seen" when the full label would reach the view switches). A click on "?" opens the New
   note over the page, on a darker fill than a hover card: how many kybers are New and
   what New means; another click anywhere, Escape or another tab closes it. Nothing is New
-  while the debug collectibles show.
+  while the debug collectibles show. The toolbar's New chip (09/12/2026, Blep: "when you
+  press New the list only shows the new shaders you got"), after Chroma, or Shift+N, lists
+  the New kybers alone (`ShaderFilter::new`), under the stock blade as every filter does;
+  the ones New when it was switched on stay listed once seen (`was_new`), so looking at
+  them does not empty the list, until the chip goes off. With none New it lists none.
+  Its hover card says what it does and how many are New. World shot:
+  `world_shot_collection::new_shots::duel6_sjk_kybers_new_filter` (off, then on).
 
 #### New on every kind
 

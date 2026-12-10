@@ -123,6 +123,21 @@ const TABLE: &[Stops] = &[
             stop(125.0, "125 a second"),
         ],
     },
+    // 30 is the original game's, 125 SJK's default.
+    Stops {
+        cvar: "cl_maxpackets",
+        suffix: " a second",
+        stops: &[
+            stop(30.0, "30 a second (original)"),
+            stop(60.0, "60 a second"),
+            stop(100.0, "100 a second"),
+            stop(125.0, "125 a second"),
+            stop(250.0, "250 a second"),
+            stop(333.0, "333 a second"),
+            stop(500.0, "500 a second"),
+            stop(1000.0, "1000 a second"),
+        ],
+    },
 ];
 
 /// The stops of setting `cvar`, when its row is a list of them.

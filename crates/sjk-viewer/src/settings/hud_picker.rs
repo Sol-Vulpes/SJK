@@ -874,6 +874,7 @@ fn moved(command: DrawCommand, offset: [f32; 2]) -> Option<DrawCommand> {
         | DrawCommand::Polygon { .. }
         | DrawCommand::StrafeAura { .. }
         | DrawCommand::CardShine { .. }
+        | DrawCommand::Effect { .. }
         | DrawCommand::PushTransform(_)
         | DrawCommand::PopTransform => return None,
     })

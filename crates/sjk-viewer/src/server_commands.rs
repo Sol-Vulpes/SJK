@@ -188,12 +188,15 @@ pub(crate) fn consume_messages(
         }
         // stderr, not stdout: the launcher captures only stderr, so anything
         // the server tells us -- a drop reason above all -- was being written
-        // where nobody would ever read it.
-        crate::log::progress(format_args!(
-            "server {:?}: {}",
-            event.kind,
-            text.replace('\n', " "),
-        ));
+        // where nobody would ever read it. A blank one (a server clearing its centre
+        // print, every few seconds on JA+) says nothing.
+        if !text.trim().is_empty() {
+            crate::log::progress(format_args!(
+                "server {:?}: {}",
+                event.kind,
+                text.replace('\n', " "),
+            ));
+        }
         match event.kind {
             // CG_Print_f: console scrollback and its notify lines, never the chat
             // box. Servers end a print with a newline; one row per line keeps it

@@ -24,6 +24,69 @@
 
 # ---- Console & chat ----
 
+[mentions]
+area: Console & chat
+title: @mentions: gold line, ping, flash and banner; @ lists people (headshots, 09/12/2026)
+change: cl_sjkChatMentions (Settings > Chat > SJK chat, on): @ + your hub or worn name notifies.
+change: SJK chat and the server's chat; typing @ on SJK or the page lists online/recent people.
+test: A second client says "@YourName hi" on SJK: gold band, ping, "X mentioned you" banner.
+test: Alt-tab first: the taskbar flashes. Same sender again within 30 s: band, no ping/banner.
+test: Same on the server's chat with your worn name (JoF EJK typing it by hand works too).
+test: Block the sender, or dnd on: nothing notifies. Reconnect: old mentions stay silent.
+test: Type "@" then a letter on SJK (or the page): list; Up/Down, Tab or Enter puts the name.
+test: Ctrl+A, Ctrl+C, Ctrl+V and held Backspace still work in both fields.
+
+[achievements-1209]
+area: Gameplay
+title: Style grandmasters, grapple achievements, HOOKED! on a held victim (09/12/2026)
+change: style_<x>_100: 100 duel wins in a style vs 10 different players (stops at 99 before).
+change: Fun page Grapple band: Get Over Here, Zipline, Zip Master, hidden Reeled In.
+change: HOOKED! also counts a kill of the player your hook holds; cg_debugKills logs kills.
+test: cg_debugKills 1, JA+ server: hook a player, kill them with the saber while held.
+test: The kill line says hook held the victim yes, HOOKED! yes; the medal shows (cg_feats 1).
+test: Saber kill while pulled: line says pulled yes; Zipline unlocks (hub on: after the hub).
+test: Collection > Achievements > Fun: Grapple band; General: the five grandmasters in Duels.
+note: If HOOKED! stays silent, keep the session.log kill lines: they show what the server sent.
+
+[forge-refine]
+area: Menus & settings
+title: Forge Refine + Cards Break down duplicates (Blep's craft-up, 09/12/2026)
+change: Forge > Refine (5): 5 Normal tag/card copies of a tier -> 1 Holo, 10 Holo -> 1 Solar.
+change: Collection > Cards: Break down N duplicates for the chosen card (keeps one + best).
+test: Needs the hub craft-up deployed. Forge shows a fifth chip Refine; rows readiest first.
+test: Lock or star a tag: it leaves its pile. Refine asks twice, then a Holo tag arrives.
+test: Refine 5 Normal cards: a sealed card appears on Cards; Reveal it; no blade unlocks.
+test: Cards: pick a card held x3: Break down 2 duplicates, confirm, shards go up.
+note: Against a hub without it, neither Refine nor Break down shows.
+
+[spatial-walls-once]
+area: Audio
+title: 3D sound builds the level's walls once per map (09/12/2026)
+change: With s_spatial on, the walls were built again every 0.75 s on big maps, never kept.
+test: s_spatial 1, join JoF Temple Night: session.log has ONE "the level's walls" line.
+test: Walls and rooms are heard (muffled behind a door, echo in a hall).
+test: Change map: one new walls line for the new map, none repeating.
+note: Whispers on JoF public (hub #363, #361): cause not found; whisper there and report.
+
+[typing-emotes]
+area: Console & chat
+title: JA+ typing emotes: talking gestures while the chat box is open (Neffie, 09/12/2026)
+change: Settings > Sound > Emotes: JA+ typing emotes (japlus.typingEmotes, off by default).
+change: Open chat on a JA+ server: amnod, amwon, amshake in turn, one per 2.5 s at most.
+test: JA+ server, japlus.typingEmotes 1, open chat: after 0.5 s a nod, then the others, looping.
+test: Send or close the chat: no more gestures; a second client saw them too.
+test: Dead, spectating, in a duel, on a vehicle, or sitting (amsit): nothing is sent.
+test: japlus.typingEmoteList "amhello amsit": only amhello plays. Off JA+: nothing sent.
+
+[quiet-exec]
+area: Console & chat
+title: exec says one line, not one per setting and bind (headshots, 09/12/2026)
+change: A cfg's set/seta/bind/alias lines set quietly; exec prints "execing x.cfg: N lines".
+change: echo and errors still show; developer 1 brings the per-line output back.
+test: Say something in chat, then exec a big cfg: one execing line, chat still in view.
+test: Typed "bind f5 kill" and "set cg_fov 90" still answer with the value.
+test: developer 1, exec the cfg again: every setting and bind line shows.
+
 [sjk-chat-not-in-all]
 area: Console & chat
 title: SJK chat stays in SJK chat: never said in All chat, JoF servers included (04/12/2026)
@@ -3390,6 +3453,48 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[videographer-medal-shelved]
+area: Menus & settings
+title: Videographer medal hidden until given, as Supporter (Blep, 09/12/2026)
+change: Collection > Medals lists Videographer only for a key that was given it.
+test: Key without it: the headline reads "N of 3 medals", no Videographer on the rail.
+test: debug_collectibles 1 (or a key given it): Videographer hangs first, lit.
+
+[retired-toy-master-achievement]
+area: Menus & settings
+title: A taken-away Toy Master toy's achievement reads No longer obtainable (hub #358)
+change: The hub's `retired` flag on a Toy Master achievement now reaches the board.
+change: Hax, cardboard box and Order 66 ones already show only to their holders.
+test: Key without the removed toys' achievements: Collection > Achievements > Fun lacks them.
+test: Key holding the cat's (once the hub retires secret_cat): Toy Master, No longer obtainable.
+note: Needs the hub to mark secret_cat retired; until then nothing changes in game.
+
+[kybers-new-filter]
+area: Menus & settings
+title: Collection > Kybers: a New chip lists the new kybers alone (Blep, 09/12/2026)
+change: Toolbar chip New after Chroma, or Shift+N; N alone still marks all seen.
+change: Kybers New when switched on stay listed once looked at, until the chip goes off.
+test: Get a kyber (or a fresh seen-list), Kybers: New chip lists it alone, under Stock.
+test: Choose it a second (sticker goes): still listed. Chip off: every kyber again.
+test: Hover the chip: card with the count. With nothing new: only the stock blade.
+
+[saber-page-blade-2]
+area: Menus & settings
+title: Profile > Saber: the second blade's shader too (headshots, 09/12/2026)
+change: Staff or Dual: chips 1 and 2 after Blade; 2 picks cg_saberSkin2, as Collection's switch.
+test: Profile > Saber, Dual: click 2, pick a kyber: the left saber wears it, the right keeps its.
+test: Enter on the Blade row switches 1/2 (keys line says so); stock on 2 = the stock blade.
+test: Collection > Kybers, 2nd saber: shows the same choice. Single: no chips, row dresses 1.
+
+[collection-lands-on-kybers]
+area: Menus & settings
+title: Collection hall off: Collection opens on Kybers, not Honors (Creo, 09/12/2026)
+change: With ui_collectionHall 0 the first Collection of a run shows Kybers, then the kind
+change: used last. With the hall on (default) nothing changes. Honors: hall tile or Ctrl+Tab.
+test: Settings > Interface > Collection hall off; restart; Esc > Collection: Kybers page.
+test: Collection > Honors, leave, Collection again: Honors (the kind used last).
+test: Hall on: Collection opens on the hall as before.
+
 [force-throw-names]
 area: Menus & settings
 title: Force Throw: no Monitor name left (hub #337)
@@ -4759,6 +4864,25 @@ test: Menu and Force icons look as before, edges not cut.
 
 
 # ---- Rendering & effects ----
+
+[memory-line-system]
+area: Rendering & effects
+title: Memory lines add free RAM, commit room, card memory and decoded sounds (07/12/2026)
+change: Each "host memory at" line in session.log adds system free RAM and commit room,
+change: the card's memory in use of its budget and what spilled to shared memory.
+change: The minute's line also gives the decoded sounds the mixer holds.
+test: Play a few minutes on a server; session.log's minute lines show the new numbers.
+test: Video memory stays under the budget; shared memory near 0 on your 16 GB card.
+note: For Emi's crashes with no error (hub #973, #979): tells growth, full RAM, full card.
+
+[blade-warmup-removed]
+area: Rendering & effects
+title: Blade warm-up removed: crashes with no error since 2026.1206.1 (09/12/2026)
+change: The menus no longer build every blade shader; only blades worn or on screen build.
+change: Collection still never asks for every blade; cache still saved every 2 min.
+test: Sit on the main menu 2 min: session.log shows no "wanted warm-up" line.
+test: Open the Collection and Profile > Lightsaber, pick colours: no crash.
+note: Senkyr's hub #365 (GTX 1060). Replaces the blade-warmup entry below.
 
 [blade-warmup]
 area: Rendering & effects
@@ -11302,3 +11426,101 @@ test: On JoF FFA1, walk into the academy with r_drawTimings 2: which row grows t
 test: Type /viewpos in the academy and note the position (for SJK_VIEWPOS).
 test: Same spot with r_logTimings 1: keep GameData\SJK\logs\timings.log and session.log.
 note: Compare with EJK at the same spot: if EJK slows too, it is the server (academy NPCs).
+
+[wheel-whole-notches]
+area: Input
+title: A wheel notch presses its bind once, on any mouse (hub #360, forcenext racing)
+change: Small wheel turns (hi-res, free-spin, touchpad) add up; one press per whole notch.
+change: Before, each small turn ran the bind: one notch on forcenext raced the Force selector.
+test: Bind MWHEELDOWN forcenext; in a match, turn one notch: the selector moves one power.
+test: Spin the wheel (free-spin if yours has it): steps, never a race; it stops when you stop.
+test: weapnext on the wheel: one weapon a notch. Menus and the console still scroll as before.
+
+[tag-lift]
+area: Rendering & effects
+title: Tags stand half a unit off the wall: no z-fighting from afar (hub #362)
+change: Each piece of a tag is lifted 0.5 units off its own face (walls, floors, corners).
+test: Stick a tag (toy_tag) on a wall, back off across a big map: no flicker through the wall.
+test: Up close and along the wall: the tag looks painted on, no visible gap or float.
+test: A tag over an outer corner: both pieces sit on their faces, no seam or overlap.
+
+[idle-animations]
+area: Gameplay
+title: Idle animations off: a still player keeps their stance, as JK2 (MicroPCS's idea)
+change: cg_idleAnimations (Settings > Game options, on by default): off draws the idles as stances.
+change: For every player you see, you too; others still see your idle on their own screens.
+test: Stand still 5 s, third person (cg_thirdPerson 1): you look around, as before.
+test: Game options > Idle animations off, stand still 5 s: you stay in your stance.
+test: Another player idling in front of you stays in their stance too.
+test: Desann style idle, setting off: still Desann's pose (BOTH_STAND9), no look-around.
+
+[strafe-trail]
+area: HUD
+title: Strafe trail: your path as a line in the air (Creo's idea, after jaPRO and JoF EJK)
+change: strafetrail: your own on/off (cg_strafeTrail, Settings > HUD > Movement > Strafe trail).
+change: strafetrail <slot> another player, -1 everyone, list; cg_strafeTrailLife 5, Radius 2.
+test: strafetrail, run forward, swing, look back: a cyan-ish line where you ran, gone in 5 s.
+test: Jump around: the line follows the arcs; teleport: no line across the map.
+test: strafetrail list, then strafetrail <their slot>: their path drawn in their colour.
+test: cg_strafeTrailLife 20, cg_strafeTrailRadius 6: longer, thicker line.
+test: The line hides behind walls (depth tested); effects still play around it.
+
+[decorations-off-in-duels]
+area: Gameplay
+title: Christmas decorations hidden under Tactical and Do not disturb in duels (Creo's idea)
+change: Placed models of the season's pack (sjk_xmas) are not drawn at any Tactical level.
+change: Nor while dnd is on in a duel (cg_doNotDisturbDuel 1 turns it on as the duel starts).
+test: On a map with Christmas props: tactical minimal: the props are gone; tactical off: back.
+test: cg_doNotDisturbDuel 1, start a private duel: props gone; duel ends: back.
+test: dnd on outside a duel: props stay. cg_tacticalDuel 1 in a duel: gone.
+test: Staff: mapedit panel open under Tactical: the props show, and can be selected.
+
+[release-sweep]
+area: Rendering & effects
+title: Pre-release sweep: holosigns, random waves, vertex alpha, quieter logs
+change: Short rgbGen wave (no phase/freq) keeps its shader as rd-vanilla; wave random is random.
+change: rgbGen vertex brings vertex alpha; shader authority logged once per archive.
+test: JoFTempleNight or Qira's Lounge: holosigns glow and scroll, not flat opaque pictures.
+test: session.log: no "wave generator requires four numeric arguments" lines.
+test: session.log: "shader authority:" is a few lines per load, not thousands.
+
+[tactical-remaps-bar]
+area: HUD
+title: Status bar toys on the left, bar size/background; Tactical hides remaps from a level
+change: Toys, then time left after the score, at the bar's left; cg_statusBarToysSide 1 = right.
+change: cg_tacticalRemaps 0-3: from which Tactical level remaps go (3 = Max, as before), live.
+change: Tactical Minimal hides playstyle badges, Medium feats; remap map lists in Settings.
+test: Toys at the bar's far left. Settings > HUD > Status bar: Right, Small/Large, Clear/Dark.
+test: Tactical hides remaps = From minimal; tactical minimal, remapped map: remaps go at once.
+test: listRemaps says Tactical is why; tactical off: remaps come back without a map change.
+test: Settings > Maps and remaps > Maps without remaps: delete a map name: it gets remaps again.
+
+[server-browser-search]
+area: Menus & settings
+title: Server browser: find players, Mod and Ping filters, remembered sort
+change: Search matches names, maps, game types, mods, addresses and players (status asked once).
+change: Show > Mod (ui_browserMod) and Ping (ui_browserMaxPing); ui_browserSort remembered.
+test: Join a server (SJK UI): type part of a player's name: their server shows "Playing: name".
+test: The player gets a gold dot in Playing now; status line counts servers that answered.
+test: Show > Mod JA+ and Ping 110: only those servers; Left/Right and click halves step.
+test: Sort by Players, restart the game: still sorted by Players. Classic+ FILTER finds players.
+
+[settings-findability]
+area: Menus & settings
+title: Settings: where each result lives, Changed list, key bindings found by search
+change: Results show their place (HUD > Nameplates); several words match in any order.
+change: Changed N chip lists settings off their default; search finds key bindings too.
+change: New rows: Widescreen FOV, Packets per second, Download server files.
+test: Settings search "size nameplate": results with a place line under each name.
+test: Click Changed N: every moved setting, grouped; reset arrow puts one back.
+test: Search "lowjump": gold count on Key bindings; Enter opens them with the search.
+test: Network > Connection shows Packets per second and Download server files.
+
+[ui-effects-gallery]
+area: Menus & settings
+title: Effects gallery: lamp, meteors, spotlight, moving border, reveal, sparkles, tilt
+change: ui_effectsGallery opens 8 numbered areas to pick from; no real menu uses them yet.
+change: ui_effects (Settings > Interface > Menus) off shows the still fallbacks.
+test: ui_effectsGallery: lamp opens, meteors cross, light runs round Play, sparkles twinkle.
+test: The title fades in word by word; spotlight and tilt follow the pointer.
+test: Space holds them still; Esc closes; ui_effects 0: still fallbacks.

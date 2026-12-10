@@ -127,6 +127,14 @@ const SOUND_PREVIEW: u16 = 7_790;
 const PREVIEW_WIDTH: f32 = 118.0;
 const SKIN_PREV: u16 = 7_798;
 const SKIN_NEXT: u16 = 7_799;
+/// The blade row's switch between the first blade and the second (two sabers or a
+/// staff): "1" answers to `SKIN_TARGET`, "2" to the next.
+const SKIN_TARGET: u16 = 7_791;
+/// The switch's two chips: their side, the gap between them, and the room left of the
+/// swatches' first chevron.
+const TARGET_CHIP: f32 = 24.0;
+const TARGET_GAP: f32 = 4.0;
+const TARGET_RIGHT: f32 = SKIN_X - 18.0;
 
 /// The first of the blade choices the row shows: the chosen one kept third from
 /// the left where it can be, the window never past either end.
@@ -473,6 +481,20 @@ impl PlayerMenu {
                     return Some(PlayerMenuResult::None);
                 }
                 let skin_row = self.saber_row(SaberRow::Skin);
+                if let Some(target) = token
+                    .checked_sub(SKIN_TARGET)
+                    .filter(|index| *index < 2 && self.two_blades())
+                {
+                    if hover {
+                        self.selected = skin_row?;
+                    } else if activate {
+                        self.selected = skin_row?;
+                        self.blade_choice.set_target(target == 1);
+                    } else {
+                        return None;
+                    }
+                    return Some(PlayerMenuResult::None);
+                }
                 let browse = match token {
                     SKIN_PREV if activate => -(SKIN_SHOWN as isize),
                     SKIN_NEXT if activate => SKIN_SHOWN as isize,
@@ -1401,7 +1423,18 @@ impl PlayerMenu {
             .scroll_region(SKIN_SCROLL, frame.rect(SKIN_X, y, span, SKIN_HEIGHT));
         self.blade_first = first;
         let seconds = crate::menu::art::motion::seconds() as f32;
-        let colour = saber_color(self.saber.color(false), self.saber.custom_rgb(false));
+        // Two sabers or a staff: the row dresses the blade its switch names; Dual's second
+        // stock blade in the second's colour.
+        let two = self.two_blades();
+        if !two {
+            self.blade_choice.set_target(false);
+        }
+        let second = two && self.blade_choice.second_target();
+        let dual_second = second && self.saber.style() == SaberStyle::Dual;
+        let colour = saber_color(
+            self.saber.color(dual_second),
+            self.saber.custom_rgb(dual_second),
+        );
         let mut named = chosen;
         // More blades on either side than the row shows: a chevron there.
         for (more, x, mark, token) in [
@@ -1495,12 +1528,19 @@ impl PlayerMenu {
             self.canvas
                 .hit_region(token, frame.rect(x, y, SKIN_WIDTH, SKIN_HEIGHT));
         }
-        // The row's name, and under it the blade's.
+        // The row's name, and under it the blade's; with two blades, the switch "1" "2"
+        // after the name (the blade it dresses lit gold, as the Kybers page's switch).
+        let label_right = if two {
+            self.sjk_blade_target(frame, top + 5.0, second);
+            TARGET_RIGHT - 2.0 * TARGET_CHIP - TARGET_GAP - 6.0
+        } else {
+            SKIN_X - 16.0
+        };
         text(
             &mut self.canvas,
             TextFamily::Body,
             format_args!("{}", SaberRow::Skin.label()),
-            frame.rect(LABEL_X, top + 4.0, SKIN_X - LABEL_X - 16.0, 24.0),
+            frame.rect(LABEL_X, top + 4.0, label_right - LABEL_X, 24.0),
             19.0 * s,
             if focused {
                 Color::new(1.0, 1.0, 1.0, 1.0)
@@ -1537,6 +1577,57 @@ impl PlayerMenu {
                 FontWeight::Regular,
                 TextAlign::Start,
             );
+        }
+    }
+
+    /// The blade row's switch at `y`: two round chips, "1" for the first blade and "2"
+    /// for the second saber's (the staff's other half's), the one the row dresses
+    /// (`second`) lit gold.
+    fn sjk_blade_target(&mut self, frame: &Frame, y: f32, second: bool) {
+        let s = frame.s;
+        for (index, digit) in ["1", "2"].into_iter().enumerate() {
+            let x =
+                TARGET_RIGHT - (2 - index) as f32 * TARGET_CHIP - (1 - index) as f32 * TARGET_GAP;
+            let token = SKIN_TARGET + index as u16;
+            let lit = second == (index == 1);
+            let hovered = self.canvas.token_hovered(token);
+            let rect = frame.rect(x, y, TARGET_CHIP, TARGET_CHIP);
+            let _ = self.canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+                rect,
+                radius: TARGET_CHIP * 0.5 * s,
+                color: if lit {
+                    color::alpha(color::gold(), 0.2)
+                } else {
+                    color::alpha(color::holo(), if hovered { 0.16 } else { 0.05 })
+                },
+            });
+            let _ = self.canvas.draw_list_mut().push(DrawCommand::Border {
+                rect,
+                radius: TARGET_CHIP * 0.5 * s,
+                width: 1.2 * s,
+                color: if lit {
+                    color::gold()
+                } else {
+                    color::alpha(color::holo(), if hovered { 0.7 } else { 0.35 })
+                },
+            });
+            text(
+                &mut self.canvas,
+                TextFamily::Display,
+                format_args!("{digit}"),
+                frame.rect(x, y + 2.0, TARGET_CHIP, TARGET_CHIP - 4.0),
+                15.0 * s,
+                if lit {
+                    color::gold_bright()
+                } else if hovered {
+                    color::text()
+                } else {
+                    color::muted()
+                },
+                FontWeight::Semibold,
+                TextAlign::Center,
+            );
+            self.canvas.hit_region(token, rect);
         }
     }
 
@@ -2444,6 +2535,19 @@ impl PlayerMenu {
             {
                 keys.push((&["Enter"][..], "preview"));
             }
+            if self.page == ProfilePage::Saber
+                && self.saber_rows().get(self.selected) == Some(&SaberRow::Skin)
+                && self.two_blades()
+            {
+                keys.push((
+                    &["Enter"][..],
+                    if self.blade_choice.second_target() {
+                        "blade 1"
+                    } else {
+                        "blade 2"
+                    },
+                ));
+            }
             keys.push((&["Tab"][..], next));
         }
         let gap = 30.0 * s;
@@ -2601,6 +2705,8 @@ mod tests {
     );
     // The blade choice's swatches leave the row's name room.
     const _: () = assert!(SKIN_X - LABEL_X > 110.0);
+    // The switch "1" "2" leaves "Blade" its room (Inter at 19 is about 47 wide).
+    const _: () = assert!(TARGET_RIGHT - 2.0 * TARGET_CHIP - TARGET_GAP - 6.0 - LABEL_X > 48.0);
 
     #[test]
     fn the_blade_choice_scrolls_to_keep_the_chosen_one_shown() {

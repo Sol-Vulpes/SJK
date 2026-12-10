@@ -1,3 +1,246 @@
+## SJK UI effects gallery (10/12/2026)
+
+`personal/ui-effects-gallery`, based on `main` `345362cc6`. Sol likes Aceternity UI's effects
+and asked for a few recreated natively, only cheap ones, as a gallery to choose from: a
+lamp over a title, meteors, a spotlight under the pointer, a light running round a
+button's edge, a word-by-word text reveal, sparkles and a tile's tilt, numbered in
+`ui_effectsGallery` ([sjk-ui.md](sjk-ui.md#effects)). One new shape command
+(`DrawCommand::Effect`, mode 9 of `ui_shapes.wgsl`) with a CPU reference and tests; the
+reveal and tilt are kit pieces over existing commands. `ui_effects` (on) turns them off. No
+real menu uses them yet. Verified by unit tests, the off-screen `ui_effects_gallery_shots`
+world shots and the `ui_effects_gpu_cost` timing; not seen in a game window.
+
+## Pre-release sweep: shader parity, quieter logs (10/12/2026)
+
+`personal/release-sweep`, based on `main` `f687fc1c0`. From Sol's session logs
+(GameData\SJK\logs, 08-10/12) and the old JKR parity issues: a short `rgbGen wave`
+(`sin 1 0.6`, community holosigns on TempleNight, Qira's Lounge, The Council, Kinter)
+keeps its shader as in rd-vanilla instead of the whole shader being skipped; the
+`random` waveform is named `random` (JKR #76); `rgbGen vertex` brings vertex alpha
+(JKR #77); effect lamps read `exactVertex` in any case (JKR #75). Logs: one
+shader-authority line per archive (19,000 of a session's 26,000 lines were per-shader
+ones), a rig that does not fit a stock skeleton is tried once, blank centre prints are
+not logged. Verified by unit tests only (`sjk-shader` short wave, `world_stage` wave
+codes and implicit vertex alpha); not seen in a game: the holosigns' look and any
+surface whose vertex alpha now shows are unchecked. Left: the twice-seen panic
+"SJK immutable Q3 material stage table is invalid" (17/10 and 29/11, both after about
+two hours, as a player joined): no cause found in the logs, no leak in the minute
+memory lines.
+
+## Tactical hides remaps from a chosen level; remap lists and the bar's look in Settings (10/12/2026)
+
+`personal/tactical-remaps-bar`, based on `main` `f687fc1c0`, polish night for the release.
+Tactical's server remaps follow `cg_tacticalRemaps` (Max by default, as before; Creo asked for
+lower levels), read live through `tactical::hides_remaps` rather than put aside, so the
+player's remap settings stay theirs and remaps go and come back without a map change;
+Minimal also hides the playstyle badges, Medium the feats. The remap lists
+(`cg_remapsBlockedMaps`, `cg_remapsAllowedMaps`) are Settings text rows. The status bar's
+toys moved to the left (`cg_statusBarToysSide` puts them back), with a size and a background
+row ([client.md](client.md#status-bars), [tactical mode](client.md#tactical-mode)). Verified
+by unit tests (`tactical.rs`, `status_bar.rs`, the settings catalogue's) and the off-screen
+`status_bar_looks` world shots; not tried in a game: the live remap switch under Tactical and
+a duel's level, and the Settings rows' look in both menu styles, are unseen.
+
+## @mentions, phase 1 (09/12/2026)
+
+`personal/mentions`, based on `main` `3c0afc00f`, headshots' idea approved by Sol. A chat line
+with `@` and the player's hub or worn name (normal form) is banded in gold in the game's feed
+and on the SJK chat page, and, once per sender in 30 s, pings, flashes the taskbar and shows
+an "X mentioned you" banner; typing `@` on the SJK channel or the SJK chat page lists the
+feed's online and recent people. `cl_sjkChatMentions`, on by default, also covers the game
+server's chat. Client only ([hub-chat.md](hub-chat.md#mentions)). Verified on Windows 11 by
+unit tests only (`mentions.rs`: matching, limiter, list and insertion; `chat/mention.rs`:
+backlog silent, own/blocked/DND/off silent, one per sender, game lines, the composer's
+list). Not tried in a game: the band's and list's look, the ping's sound and the banner are
+unseen; the docks have no list.
+
+## Style grandmasters, grapple achievements and HOOKED! for a held victim (09/12/2026)
+
+`personal/achievements-1209`, based on `main` `3c0afc00f`, hub branch `achievements-1209`
+(Sol's approval of 09/12/2026; Dante's and SimpleSmokie's ideas). Nine achievements, in the
+client's catalogue and the hub's with the same ids
+([identity.md](identity.md#achievements)): `style_<x>_100` for the five styles (Legendary,
+60 an hour, held at 99 until 10 different players were beaten in the style), and on a new
+Grapple band of the Fun page `hook_kill` Get Over Here (Uncommon), `zipline` Zipline (Rare),
+`zipline_25` Zip Master (Legendary, 10 an hour) and the hidden `reeled_in` Reeled In (Rare).
+
+- **HOOKED! (16/11/2026, silent on Sol's first hook kill).** Proven from the sources, not
+  from a log (no kill line of that day was kept): the JA+ hook kills with `MOD_STUN_BATON`
+  and its owner as the killer (JoF JA+ `g_missile.c` `fire_grapple`, `G_MissileImpact`;
+  VisionJK `g_japlus_hook.c`), as the feat read, but its blow is one point that any shield
+  takes in full (`CheckArmor` without `DAMAGE_HALF_ABSORB`), so it kills only a player left
+  with 1 health and no shield. The likely cause is that Sol's kill was the saber or a fall
+  while the hook held the victim, which never counted. HOOKED! now also counts the kill of
+  the player the viewed player's hook holds ([client.md](client.md#feats),
+  [hook_watch.rs](../crates/sjk-client/src/hook_watch.rs)), and `cg_debugKills 1` logs every
+  kill's means of death, the killer's weapon and the hook's part so a real hook kill can be
+  checked. The proposal's Reeled In ("kill the player your hook is holding") became that
+  wider HOOKED! rule (Get Over Here); Reeled In is the hook's own blow, the rare one.
+- **Hub sending.** The client no longer sends retired achievements' counts: with the new
+  ones, 73 ids could have gone to a hub that takes 64 at most a sending.
+- **Unverified.** The hook's hit entity matched to the anchor (`EV_MISSILE_HIT` with no
+  weapon, within 64 units of `ps.lastHitLoc`) is read from the module's sources and unit
+  tests, not from a JA+ server's snapshots. Seen in passing: the HUD's vitals estimate
+  takes a hook hit as one point only when the hit entity carries `WP_STUN_BATON`, which
+  the sources never set on it; left as is.
+
+Verified on Windows 11: unit tests (`hook_watch`, the obituary's held victim, feats,
+tracker rivals and grapple counts, the grandmasters' rival gate and the hub sending under
+64, the board's bands, the crystals), the hub's achievement tests, fmt, build, Clippy and
+both repositories' tests. Not tried on a server.
+
+## JA+ typing emotes (09/12/2026)
+
+`personal/emote-ideas-1209`, based on `main` `55edcd57`, Neffie's idea. Settings > Sound >
+Emotes: JA+ typing emotes (`japlus.typingEmotes`, off by default) plays JA+'s talking
+gestures (`japlus.typingEmoteList`, `amnod amwon amshake`) in turn while the chat box is
+open on a JA+ server, at most one every 2.5 s and only when JA+ would take it
+([hub-chat.md](hub-chat.md#emotes-in-the-client)). The second half of the idea, an away
+emote of tapping a console or talking into a comlink, has nothing to offer: JA+ has no such
+emote, and SJK's own emotes do not play `torso` animations. Verified on Windows 11: unit
+tests in `typing_emotes.rs` (the list keeps talking gestures only, the loop's gap and order,
+a closed box stops it and the next starts over). Not tried on a JA+ server: whether a
+gesture plays over a typing player's talk balloon on every JA+ build is unverified.
+
+## Menu ideas: Collection on Kybers, second blade in Profile, New kybers (09/12/2026)
+
+Branch `personal/menu-ideas-1209`, based on `main` `0f3f247b9`, Sol's pick of players' menu
+ideas.
+
+- **Collection in one click** (Creo: "why do I have to click Collection 2 times"): with the
+  hall switched off (`ui_collectionHall 0`) the Collection opened on Medals the first time in a
+  run ("Collection › Honors" with JoF names), the Kybers a click on the breadcrumb and another
+  on a tile away. It now opens on Kybers, then on the kind used last; Honors stay a hall tile
+  and a Ctrl+Tab away. With the hall on (the default) nothing changes. Verified: the
+  `ui_collectionHall` unit test and the `duel6_sjk_collection_landing` world shot (before: the
+  Honors page; after: Kybers). Not tried in a game.
+- **The second blade in Profile > Saber** (headshots): with Staff or Dual the Blade row has
+  a "1" / "2" switch after its name; "2" picks `cg_saberSkin2`, the setting the Kybers page's
+  target switch writes. Verified: `blade_skins` unit tests and the `duel6_sjk_saber_blade_2`
+  world shot (before: no switch; after: on "1" and on "2"). Not tried in a game: the stage
+  model taking the second skin live.
+- **A New chip on Kybers** (Blep): the toolbar's New chip, or Shift+N, lists the New kybers
+  alone (the local seen-list's, `collection_seen`); those New when it was switched on stay
+  listed once seen. Verified: the collection panel unit test and the
+  `duel6_sjk_kybers_new_filter` world shot (before: no chip; after: off and on). Not tried in
+  a game.
+
+## Blade warm-up removed: games stopping with no error since 2026.1206.1 (09/12/2026)
+
+Branch `personal/blade-preview-crash`, based on `main` `872713b9d`. Senkyr (hub #365, GTX 1060
+6 GB, driver 582.66): the game closes when he opens his Kybers or picks a colour on Profile >
+Lightsaber; five crash reports in a row on 2026.1206.1 (#1013, #1020, #1021, #1024, #1025),
+all "stopped without reporting an error", none from him on 2026.1204.1 or 2026.1202.1.
+
+- **Evidence.** 2026.1206.1 differs from 2026.1204.1 only by the menus' blade warm-up
+  (`828236bf6`, every loaded signature built one at a time while in the menus) and its two
+  companions. The hub holds 42 unclean reports from 2026.1206.1 in three days against 9 from
+  2026.1204.1 and 14 from 2026.1202.1. Six end in the main menu with the trail at
+  "identity: off" (#1001 AMD RX 9060 XT, #1003 and #1004 RTX 5060, #1015 RTX 3050, #1021
+  Senkyr, #1023 RTX 5070): the marker that becomes an unclean report is written every 30 s,
+  so each died within half a minute of reaching the menus, where the warm-up starts.
+  Senkyr's cache file stayed at exactly 161 602 463 bytes over four runs: no new pipeline
+  ever survived to a save. Krovos (group `71df246d12040973`, #974/#975, GT 730, access
+  violation 15 and 23 s after start, in the menus) fits the same: his cache was refused by
+  the driver (100 of 5.6 MB kept), so the warm-up compiled from nothing at once. Foshin's
+  2026.1204.1 game (#959) stopped the same way while the Collection asked for every signature.
+- **Fix.** The warm-up is removed (`SaberGpu::warm_up`, `WANTED_WARM`,
+  `pipeline_cache::room_to_warm`); signatures are built only for a blade worn, in the preview
+  or in a still on screen, as before 2026.1206.1. Kept from that release: the Collection's
+  background baking never asks for builds, and the cache is saved 120 s after its first
+  unsaved pipeline.
+- **Not proven.** Which call fails is unknown: no backtrace (the process dies outside Rust),
+  and it was not reproduced on Sol's RTX 5080. The link is the timing and the release
+  diff, not a trace. If Senkyr still crashes on the next release, his `session.log` (log
+  request) and whether it happens in the Collection without the menus first are needed.
+
+## Wheel notches and tags off the wall (09/12/2026)
+
+Branch `personal/forcenext-tags`, based on `main` `872713b9d`.
+
+- **Hub #360, forcenext racing** (2026.1202.1, JoF JA+, Vjun3; headshots on Discord: "I
+  hit forcenext one time, the selection goes haywire and just keeps cycling"): winit hands
+  Windows' wheel delta over 120, so a high-resolution or free-spinning wheel (or a
+  touchpad) gives a notch as several fractional turns, and SJK pressed `MWHEELUP` or
+  `MWHEELDOWN` on every one; stock's SDL 2 adds them up and EternalJK presses once per
+  whole step. Gameplay wheel presses now wait for a whole notch, at most one an event
+  ([client.md](client.md#useful-console-commands), `WheelNotches`). Read and ruled out: the local
+  selection never fights the snapshot (it is sent in every command, held 1.4 s after the
+  last press, then the server's value, which by then is the one sent, as JoF EJK does),
+  the wheel order matches the HUD bar's (`force_wheel::build_with`), a held key's repeat
+  is stock's (#309), and a bound `+forcenext` is an unknown command in SJK and EJK alike.
+  The "resets to Sense or Rage" part is not explained by code read: those are the
+  server's spawn selection (`lastFPKnown`, `w_force.c`), and nothing found keeps the
+  server from taking the sent one. If it persists on a plain notched wheel or a key, a
+  session log with the bind and HUD style is needed.
+- **Hub #362, tag z-fighting** (Hormorn, 2026.1206.1, FFA4): tags lay on the surface
+  with the marks' polygon offset only, less than a 32-bit float depth step far away
+  (about `d * d / 67e6` units at distance `d` with a 4-unit near plane). Each fragment
+  now stands 0.5 units off its own face, toward the sprayer
+  ([rendering.md](rendering.md#tags), `tag_render::lift`).
+
+Verified: unit tests (`a_notch_presses_the_wheel_key_once_however_it_is_reported`,
+`a_fragment_stands_off_its_own_face_toward_the_sprayer`), the workspace's tests. Not run in
+the client: no game started, no hi-res wheel tried, no tag looked at from afar.
+
+## Whisper crash and freeze on JoF public: not found; 3D sound wall loop fixed (09/12/2026)
+
+Branch `personal/whisper-freeze`, based on `main` `872713b9d`. Hub #363 (cyberZzz,
+2026.1206.1, "instant crash" whispering on JoF public) and #361 (Jaykmeit, 2026.1204.1,
+private messages freeze the game a few seconds). cyberZzz's three reports (#978, #980,
+#981) are unclean with no panic: the game stopped (killed, an abort, a stack overflow or
+the driver), #981 nine seconds after joining, the trail running normally to its last line
+with no hitch and no whisper echoed, so it died opening, typing or sending one. Jaykmeit
+has no report. Not reproduced: on JoF only plain `tell` runs (encrypted whispers are off
+there and need a verified sender), and the whisper path read end to end (composer, name
+completion, reply and PM tabs, split and send, the echo, chat sound, taskbar flash, crash
+trail) holds no blocking work, unbounded loop or panic found. A new test
+(`chat::reply::tests::whispers_to_odd_names_neither_panic_nor_hang`) drives that path in
+both chat styles over JoF's names and odd ones (colour codes, brackets, backslashes,
+quotes, empty, duplicates): no panic, no hang. The cause stays open.
+
+Found on the way, in Foshin's unclean report #982 (JoF Temple Night, during whispers):
+`3D sound: the level's walls are 342668 triangles ... ready in 730 ms` every 0.75 s.
+With `s_spatial` on, the frame asked for the level every frame; while the direct thread
+built it, nothing said so, so each frame queued the same level again and the finished
+build was dropped for the queued one: the walls were built forever, a core busy and the
+level never kept. The thread now marks the level it builds and keeps it unless another
+was asked for meanwhile (`sjk-acoustics` worker tests). Not shown to cause the whisper
+crash. Verified: fmt, clippy, sjk-acoustics and sjk-viewer tests, the workspace tests.
+Not run in the client.
+
+## Player ideas: idle animations, strafe trail, decorations in duels (09/12/2026)
+
+Branch `personal/ideas-1209`, based on `main` `872713b9d`, one commit per idea.
+
+- **Idle animations** (MicroPCS; [client.md](client.md#idle-animations)): `cg_idleAnimations`
+  off draws the stock server idles (`BOTH_STAND1IDLE1` and the rest) as their stances, for
+  every player shown. Verified: sjk-client's unit tests (the clip table against the
+  animation names). Not run in the client.
+- **Strafe trail** (Creo; [client.md](client.md#strafe-trail)): `strafetrail`, `cg_strafeTrail`
+  (Settings > HUD > Movement), `cg_strafeTrailPlayers`, `cg_strafeTrailLife`,
+  `cg_strafeTrailRadius`, after jaPRO's and JoF EJK's; segments are effect particles.
+  Verified: unit tests of the segment steps, slot gating and colours. Not run in the
+  client: the line's look and its particle cost with many trails are unseen.
+- **Decorations off in duels** (Creo; [map-edits.md](map-edits.md#seasonal-decorations)):
+  placed models from `models/map_objects/sjk_xmas/` (a table) are not drawn under Tactical
+  at any level, or with Do not disturb on in a duel; the editor's panel still shows them.
+  Verified: unit tests of the folder table and of when they hide. Not run in the client.
+
+## Memory lines say whether the machine or the card ran out (07/12/2026)
+
+Branch `personal/memory-line`, based on `main` `d297a471d`. Emi's two crashes with no
+error (hub #973, #979; GTX 1060 3 GB, 2026.1202.1, JoF public) ended at 5.5 GB private
+after 53 minutes and 10.6 GB after 16 hours. Across the 30 hub crash reports that carry
+memory lines, players sit at 7 to 10 GB minutes after joining and stay flat (within
+0.5 GB) inside each report's trail; no runaway leak shows, but no report covers a long
+session from its start. The `host memory at ...` lines now add the machine's free RAM
+and commit room, the card's memory in use against its budget with what spilled into
+shared memory, and (once a minute) the decoded sounds, so the next such report tells a
+growing process, a machine out of commit and a full card apart
+([rendering.md](rendering.md#host-memory)). Verified: clippy, sjk-gpu-memory's tests.
+Not run in the client.
+
 ## Rig model chains: `hands` (07/12/2026)
 
 `feat/rig-chain-hands`, based on `main` `d297a471d`. Chains could be kept out of the trunk,
