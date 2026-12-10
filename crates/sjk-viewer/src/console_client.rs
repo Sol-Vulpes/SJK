@@ -1506,7 +1506,7 @@ impl crate::GpuState {
             }
             crate::map_edits::SYNC_COMMAND => return self.map_edits_sync_command(),
             crate::emote_help::COMMAND => return self.emote_help_command(),
-            crate::ui_effects_gallery::COMMAND => return self.ui_effects_gallery_command(),
+            crate::ui_effects_gallery::COMMAND_MATCH => return self.ui_effects_gallery_command(),
             crate::emote_picker::COMMAND => return self.emote_picker_command(),
             crate::news_panel::COMMAND => {
                 self.preview_whats_new();

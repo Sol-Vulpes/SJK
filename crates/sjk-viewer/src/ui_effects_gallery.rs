@@ -15,6 +15,8 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 
 /// Console command that opens the gallery.
 pub(crate) const COMMAND: &str = "ui_effectsGallery";
+/// [`COMMAND`] as the console matches it: commands reach the client lowercased.
+pub(crate) const COMMAND_MATCH: &str = "ui_effectsgallery";
 pub(crate) const HELP: &str =
     "Show the SJK UI's effects side by side, numbered, to pick the ones menus get";
 
@@ -618,6 +620,11 @@ mod cost_test;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_console_finds_the_command_lowercased() {
+        assert_eq!(super::COMMAND.to_ascii_lowercase(), super::COMMAND_MATCH);
+    }
+
     use super::*;
 
     #[test]
