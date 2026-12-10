@@ -1353,13 +1353,29 @@ impl Panel {
                 FontWeight::Semibold,
                 TextAlign::Start,
             );
+            if hovered {
+                super::fx::edge_under_pointer(
+                    &mut self.ui,
+                    frame,
+                    [x, STRIP_Y, width, STRIP_HEIGHT],
+                    10.0,
+                );
+            }
             let (held, total) = tier_count(inputs, tier, self.shader_filter.edition);
+            // The held count ticks up from nothing as the page opens.
+            let ticked = super::fx::count_share(self.page_since);
             let words = if known {
+                format!("{}/{total}", super::fx::counted(held as u64, ticked))
+            } else {
+                total.to_string()
+            };
+            // Measured on the final count, so the bar beside it never moves.
+            let full = if known {
                 format!("{held}/{total}")
             } else {
                 total.to_string()
             };
-            let words_width = crate::text::display_width(&words, 14.0) * text_scale() + 6.0;
+            let words_width = crate::text::display_width(&full, 14.0) * text_scale() + 6.0;
             text(
                 &mut self.ui,
                 TextFamily::Display,
@@ -1383,7 +1399,7 @@ impl Panel {
                 });
                 if known && held > 0 && total > 0 {
                     let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                        rect: bar(held as f32 / total as f32),
+                        rect: bar(held as f32 / total as f32 * ticked),
                         radius: 2.0 * s,
                         color: colour,
                     });
@@ -1570,6 +1586,18 @@ impl Panel {
         let chosen = index == self.shader;
         let token = SHADER_BASE + index as u16;
         let hovered = self.ui.token_hovered(token);
+        // The flourishes: the wall comes in from its top left as the page opens, the tile
+        // under the pointer leans to it under a spotlight, its edge lit, the rest veiled.
+        let order = ((x - LIST_X) / width.max(1.0) + (y - LIST_TOP) / height.max(1.0)).max(0.0);
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            index,
+            rect,
+            10.0,
+            (order as usize, self.page_since),
+            0.5,
+        );
         // The chosen tile rises over a moment ([`Lift`]); the one under the pointer a
         // little, at once.
         let risen = if chosen { self.shader_lift } else { 0.0 };
@@ -1635,8 +1663,10 @@ impl Panel {
                 });
             }
         }
-        // Worn: lit from its foot in gold (the second saber's in the line-work), with a bar
-        // along it, so what is equipped reads on the wall without its words.
+        self.lights.shine(&mut self.ui, frame, &lit);
+        // Worn: lit from its foot in gold (the second saber's in the line-work), so what is
+        // equipped reads on the wall without its words (no bar along its foot since
+        // 10/12/2026: the glow and its state's words say it).
         if row.worn || row.second {
             let lit = if row.worn {
                 color::gold()
@@ -1644,18 +1674,13 @@ impl Panel {
                 color::holo()
             };
             let _ = self.ui.draw_list_mut().push(DrawCommand::GradientRect {
-                rect: frame.rect(x + 1.0, y + height * 0.55, width - 2.0, height * 0.45 - 1.0),
+                rect: frame.rect(x + 1.0, y + height * 0.5, width - 2.0, height * 0.5 - 1.0),
                 radius: 10.0 * s,
                 gradient: sjk_ui::Gradient {
                     start: color::alpha(lit, 0.0),
-                    end: color::alpha(lit, 0.22),
+                    end: color::alpha(lit, 0.3),
                     vertical: true,
                 },
-            });
-            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(x + 14.0, y + height - 5.0, width - 28.0, 2.5),
-                radius: 1.5 * s,
-                color: lit,
             });
         }
         if chosen {
@@ -1788,6 +1813,7 @@ impl Panel {
         if row.new {
             let _ = marks_view::new_sticker(&mut self.ui, frame, [x + 8.0, y - 8.0], 17.0);
         }
+        self.lights.end(&mut self.ui, frame, lit);
         self.ui.hit_region(token, place);
     }
 
@@ -1809,16 +1835,22 @@ impl Panel {
         let chosen = index == self.shader;
         let token = SHADER_BASE + index as u16;
         let hovered = self.ui.token_hovered(token);
-        if chosen || hovered {
-            kit::band(&mut self.ui, frame, [LIST_X, y, LIST_WIDTH, height]);
-        }
+        super::fx::lit_row(
+            &mut self.ui,
+            frame,
+            [LIST_X, y, LIST_WIDTH, height],
+            10.0,
+            chosen,
+            hovered,
+        );
         if row.new && !chosen {
-            // A New one not seen yet: a gold edge down the row's left, with its sticker
-            // (Creyon, 31/10/2026).
-            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(LIST_X, y + 4.0, 3.0, height - 8.0),
-                radius: 1.5 * s,
-                color: color::alpha(color::gold_bright(), 0.9),
+            // A New one not seen yet: a gold ring round the row, with its sticker
+            // (Creyon, 31/10/2026; a ring, not a side mark, since 10/12/2026).
+            let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+                rect: frame.rect(LIST_X, y + 1.0, LIST_WIDTH, height - 2.0),
+                radius: 10.0 * s,
+                width: 1.2 * s,
+                color: color::alpha(color::gold_bright(), 0.6),
             });
         }
         let middle = y + height * 0.5;
@@ -2129,12 +2161,7 @@ impl Panel {
             tint: color::alpha(color::glass(), color::acrylic::CARD),
         });
         if let Some(tier) = row.tier() {
-            // The tier's band along the top, and its glow under it, as on the wall's tiles.
-            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(card_x + 24.0, card_y, card_width - 48.0, 4.0),
-                radius: 2.0 * s,
-                color: color::alpha(tier.colour(), if row.owned { 1.0 } else { 0.5 }),
-            });
+            // The tier's glow along the top (no bar, 10/12/2026).
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect: frame.rect(card_x + 6.0, card_y + 6.0, card_width - 12.0, 56.0),
                 radius: (CARD_RADIUS - 4.0) * s,
@@ -2221,6 +2248,9 @@ impl Panel {
             }
             None => ([x, y, width, 62.0], None),
         };
+        // A new choice's name rises into place (`collection_fx.rs`).
+        let since = self.name_shown.update(self.shader as u32);
+        let risen = super::fx::push_rise(&mut self.ui, frame, super::fx::rise(0, since));
         text(
             &mut self.ui,
             TextFamily::Display,
@@ -2235,6 +2265,7 @@ impl Panel {
             FontWeight::Semibold,
             TextAlign::Start,
         );
+        super::fx::pop_rise(&mut self.ui, risen);
         if let (Some(tag), Some([tag_x, tag_y, tag_width, tag_height])) = (&tag, tag_rect) {
             let rect = frame.rect(tag_x, tag_y, tag_width, tag_height);
             let _ = self.ui.draw_list_mut().push(DrawCommand::Border {

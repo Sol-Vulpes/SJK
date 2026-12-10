@@ -916,6 +916,18 @@ impl Panel {
             Entry::Card(id) => self.first_look(crate::collection_seen::Kind::Card, id),
             Entry::Gif(_) => 0.0,
         };
+        // The flourishes: the wall comes in as the page opens, the tag under the pointer
+        // leans to it under a spotlight with its edge lit, the others veiled.
+        let order = (x / (TILE_WIDTH + TILE_GAP) + (y - WALL_Y) / TILE_HEIGHT).max(0.0) as usize;
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            index,
+            [x, y, TILE_WIDTH, TILE_HEIGHT],
+            12.0,
+            (order, self.page_since),
+            0.5,
+        );
         // The tier's frame, one look everywhere (15/11/2026), gold round the one chosen.
         crate::menu::sjk::kit::tier_frame(
             &mut self.ui,
@@ -940,6 +952,7 @@ impl Panel {
                 color: color::gold_bright(),
             });
         }
+        self.lights.shine(&mut self.ui, frame, &lit);
         let art = 120.0;
         let art_rect = [x + (TILE_WIDTH - art) * 0.5, y + 16.0, art, art];
         let alpha = if count > 0 { 1.0 } else { 0.32 };
@@ -998,6 +1011,7 @@ impl Panel {
             FontWeight::Regular,
             TextAlign::Center,
         );
+        self.lights.end(&mut self.ui, frame, lit);
         self.ui
             .hit_region(token, frame.rect(x, y, TILE_WIDTH, TILE_HEIGHT));
     }
