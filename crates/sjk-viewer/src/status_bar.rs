@@ -492,6 +492,8 @@ pub(crate) struct Weapons {
 pub(crate) struct Inputs {
     /// The hub's numbers; `None` while unknown (no hub, or not read yet).
     pub(crate) credits: Option<u64>,
+    /// The credits shown while they count up to `credits` after a gain.
+    pub(crate) counted: Option<u64>,
     pub(crate) coins: Option<u64>,
     /// Each toy's switch, in `pieces::TOYS`' order ([`toys`]).
     pub(crate) toys: [bool; TOY_COUNT],
@@ -505,6 +507,7 @@ impl Default for Inputs {
     fn default() -> Self {
         Self {
             credits: None,
+            counted: None,
             coins: None,
             toys: [false; TOY_COUNT],
             weapons: Weapons::default(),
@@ -611,7 +614,18 @@ fn bottom_pieces(inputs: &Inputs, parts: Parts, out: &mut [(Part, Piece); MAX_PI
     ];
     for (part, value, money) in amounts {
         if let Some(value) = value {
-            push(part, Piece::Amount { value, money });
+            let shown = match money {
+                Money::Credits => inputs.counted.unwrap_or(value),
+                Money::Doom => value,
+            };
+            push(
+                part,
+                Piece::Amount {
+                    value,
+                    money,
+                    shown,
+                },
+            );
         }
     }
     for (texture, current) in inputs.weapons.held.iter().flatten() {
@@ -909,6 +923,8 @@ pub(crate) struct State {
     showing: Parts,
     /// Text formatted to be measured.
     scratch: String,
+    /// The credits counting up after a gain.
+    credits_count: crate::menu::sjk::effects::elements::Counted,
     /// What a world shot shows, kept as set.
     #[cfg(test)]
     pub(crate) preview: Option<Inputs>,
@@ -933,6 +949,7 @@ impl Default for State {
             reserved: Reserved::NONE,
             showing: Parts(0),
             scratch: String::with_capacity(48),
+            credits_count: Default::default(),
             #[cfg(test)]
             preview: None,
             #[cfg(test)]
@@ -1249,6 +1266,14 @@ impl crate::GpuState {
             state.bar.drawn = false;
             return false;
         }
+        // The credits count up to a gain (`docs/sjk-ui.md`, "Effects"): the bar is laid
+        // out again each frame of the count, and keeps its layout otherwise.
+        state.inputs.counted = state.inputs.credits.and_then(|credits| {
+            let now = crate::menu::sjk::effects::live::millis();
+            let (shown, _) = state.credits_count.follow(credits as i64, now);
+            let shown = shown.max(0) as u64;
+            (shown != credits).then_some(shown)
+        });
         let target = crate::ingame_menu::sjk_view::text_target(
             &mut self.game_fonts,
             &mut self.text_vertices,
@@ -1306,6 +1331,7 @@ mod tests {
         Piece::Amount {
             value,
             money: Money::Credits,
+            shown: value,
         }
     }
 
@@ -1485,7 +1511,8 @@ mod tests {
                 Part::Coins,
                 Piece::Amount {
                     value: 1,
-                    money: Money::Doom
+                    money: Money::Doom,
+                    shown: 1,
                 }
             )
         );
