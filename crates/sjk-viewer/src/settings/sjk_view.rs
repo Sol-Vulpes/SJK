@@ -34,10 +34,20 @@ pub(crate) struct Rail<'a> {
     pub(crate) back: &'a str,
     /// The mode shown, whose segment the top bar lights.
     pub(crate) mode: super::mode::SettingsMode,
+    /// The category that is Key bindings and how many of them the search typed
+    /// matches, shown as a gold count after its name; `None` when none match.
+    pub(crate) keys_found: Option<(usize, usize)>,
 }
 
 /// The back key's target, as the settings form's back cap.
 const BACK_TOKEN: u16 = 900;
+/// The top bar's Changed chip, and the line under an empty search offering the
+/// key bindings it found: clear of the panel's own tokens (500 to 915; First setup's
+/// pop-up, which draws neither, has 914 and 920 on).
+pub(super) const CHANGED_TOKEN: u16 = 916;
+pub(super) const FIND_KEYS_TOKEN: u16 = 917;
+/// The gap between the Changed chip and the Simple and Advanced segments.
+const CHIP_GAP: f32 = 16.0;
 
 /// The search pill (`menu::sjk::top_bar`'s).
 const SEARCH: [f32; 4] = SEARCH_PILL;
@@ -91,6 +101,10 @@ const IDLE_OPACITY: f32 = 0.4;
 /// A sub-heading's picture, across.
 const HEADING_ICON: f32 = 32.0;
 const NAME_SIZE: f32 = 19.0;
+/// A search's result: how far its name rises to make room for where it lives
+/// under it, and that line's size.
+const PLACE_RISE: f32 = 9.0;
+const PLACE_SIZE: f32 = 14.0;
 /// How many characters of a sentence under a row fit a line of the rows' column.
 const NOTE_CHARS: usize = 104;
 const DOT_GAP: f32 = 8.0;
@@ -210,6 +224,23 @@ impl SettingsMenu {
             found,
             mode,
         );
+        // The Changed chip, left of the modes: every setting moved from its
+        // default, lit while that list shows; none when nothing changed.
+        let showing = search::asks_changed(&self.search);
+        if self.changed > 0 || showing {
+            let modes = super::mode::SettingsMode::ALL.map(super::mode::SettingsMode::label);
+            let label = format!("Changed {}", self.changed);
+            kit::segments(
+                &mut self.ui,
+                frame,
+                MODES_RIGHT - kit::segments_width(&modes) - CHIP_GAP,
+                SEARCH[1] + SEARCH[3] * 0.5,
+                &[label.as_str()],
+                if showing { 0 } else { usize::MAX },
+                false,
+                CHANGED_TOKEN,
+            );
+        }
     }
 
     /// The rows on show, at most `visible` lines of them, and their controls,
@@ -241,7 +272,18 @@ impl SettingsMenu {
                 frame.rect(ROWS_X, ROWS_TOP, ROWS_WIDTH, visible as f32 * LINE),
             );
         }
-        if lines.is_empty() && !self.search.trim().is_empty() {
+        if lines.is_empty() && search::asks_changed(&self.search) {
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!("Every setting is at its default."),
+                frame.rect(LABEL_X, ROWS_TOP + 14.0, ROWS_WIDTH - 44.0, 28.0),
+                19.0 * s,
+                color::muted(),
+                FontWeight::Regular,
+                TextAlign::Start,
+            );
+        } else if lines.is_empty() && !self.search.trim().is_empty() {
             text(
                 &mut self.ui,
                 TextFamily::Body,
@@ -252,12 +294,16 @@ impl SettingsMenu {
                 FontWeight::Regular,
                 TextAlign::Start,
             );
-            // Players look for keys here ("bind", an action's name): say where
-            // they are, and how many match when some do.
+            // Players look for keys here ("bind", "lowjump", an action's name): say
+            // where they are, and when some match, show them on Enter or a click.
             let keys = match self.elsewhere {
                 0 => "Looking for a key? Keys are set in Key bindings, on the left.".to_owned(),
-                1 => "1 key binding matches: see Key bindings, on the left.".to_owned(),
-                count => format!("{count} key bindings match: see Key bindings, on the left."),
+                1 => "1 key binding matches: Enter or click to see it in Key bindings.".to_owned(),
+                count => {
+                    format!(
+                        "{count} key bindings match: Enter or click to see them in Key bindings."
+                    )
+                }
             };
             text(
                 &mut self.ui,
@@ -273,12 +319,30 @@ impl SettingsMenu {
                 FontWeight::Regular,
                 TextAlign::Start,
             );
+            if self.elsewhere > 0 {
+                self.ui.hit_region(
+                    FIND_KEYS_TOKEN,
+                    frame.rect(ROWS_X, ROWS_TOP + 40.0, ROWS_WIDTH, 48.0),
+                );
+            }
         }
         // An open list hides the controls of the rows under it: text draws
         // over every shape, so the list could not.
         let covered = self.list_rect(&lines[shown.clone()], list_bottom);
         let mut slots = Vec::with_capacity(visible);
+        // The heading over the first line shown, scrolled out of view or not: a
+        // search's results under "Best matches" name their whole place.
+        let mut heading = lines[..shown.start]
+            .iter()
+            .rev()
+            .find_map(|line| match line {
+                Line::Heading(heading) => Some(*heading),
+                _ => None,
+            });
         for (index, line) in lines[shown.clone()].iter().enumerate() {
+            if let Line::Heading(name) = *line {
+                heading = Some(name);
+            }
             let top = ROWS_TOP + index as f32 * LINE;
             // While a slider peeks, every line but its row fades.
             let faded = self
@@ -334,7 +398,8 @@ impl SettingsMenu {
                     slots.push((row, top));
                     let open = self.dropdown.as_ref().is_some_and(|open| open.row == row);
                     let under_list = covered.is_some_and(|list| list_covers(list, top, open));
-                    self.sjk_row(frame, measure, row, top, under_list);
+                    let place = self.place_line(row, heading == Some(search::BEST));
+                    self.sjk_row(frame, measure, row, top, under_list, place.as_deref());
                 }
             }
             if faded.is_some() {
@@ -364,9 +429,24 @@ impl SettingsMenu {
         slots
     }
 
+    /// Where a search's result `row` lives, for the small line under its name
+    /// ([`search::place`]): its category and section when it is listed under
+    /// `best` matches, else its section alone (its category heads it), and nothing
+    /// outside a search or for a row whose category says it all.
+    fn place_line(&self, row: usize, best: bool) -> Option<String> {
+        if self.section != Section::Search {
+            return None;
+        }
+        match search::place(row)? {
+            (group, Some(section)) if best => Some(format!("{group} \u{203a} {section}")),
+            (group, None) if best => Some(group.to_owned()),
+            (_, section) => section.map(str::to_owned),
+        }
+    }
+
     /// Row `row` on the line whose top is `top`: its band when focused, its
-    /// name, the changed dot, its control (left out `under_list`) and the reset
-    /// arrow.
+    /// name (with `place` under it, small, for a search's result), the changed
+    /// dot, its control (left out `under_list`) and the reset arrow.
     fn sjk_row(
         &mut self,
         frame: &Frame,
@@ -374,6 +454,7 @@ impl SettingsMenu {
         row: usize,
         top: f32,
         under_list: bool,
+        place: Option<&str>,
     ) {
         let Some(setting) = self.rows().get(row).copied() else {
             return;
@@ -388,17 +469,35 @@ impl SettingsMenu {
             .defaults
             .get(row)
             .is_some_and(|default| default.changed);
+        // A search's result: its name a little higher, where it lives under it.
+        let name_middle = if place.is_some() {
+            middle - PLACE_RISE
+        } else {
+            middle
+        };
         row_name(
             &mut self.ui,
             frame,
             measure,
             label,
             LABEL_X,
-            middle,
+            name_middle,
             NAME_COLUMN,
             focused,
             changed,
         );
+        if let Some(place) = place {
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!("{place}"),
+                frame.rect(LABEL_X, name_middle + 10.0, NAME_COLUMN, 20.0),
+                PLACE_SIZE * frame.s,
+                color::alpha(color::holo(), if focused { 0.95 } else { 0.7 }),
+                FontWeight::Regular,
+                TextAlign::Start,
+            );
+        }
         self.ui
             .hit_region(row as u16, frame.rect(ROWS_X, top, ROWS_WIDTH, LINE));
         if !under_list {
@@ -924,8 +1023,19 @@ impl SettingsMenu {
                 color::gold_bright(),
             );
         }
-        if let Some(group) = found_in {
-            self.fact(frame, &mut y, "In", format_args!("{group}"), color::text());
+        if found_in.is_some()
+            && let Some((group, section)) = search::place(self.selected)
+        {
+            match section {
+                Some(section) => self.fact(
+                    frame,
+                    &mut y,
+                    "In",
+                    format_args!("{group} \u{203a} {section}"),
+                    color::text(),
+                ),
+                None => self.fact(frame, &mut y, "In", format_args!("{group}"), color::text()),
+            }
         }
         let source = match setting.kind() {
             ValueKind::WheelPages => "File",
@@ -1006,7 +1116,17 @@ impl SettingsMenu {
                 (&["Esc"][..], "keep"),
             ]);
         } else if self.searching {
-            keys.extend([(&["Enter"][..], "results"), (&["Esc"][..], "clear")]);
+            let enter = if self.keys_instead() {
+                "key bindings"
+            } else {
+                "results"
+            };
+            keys.extend([(&["Enter"][..], enter), (&["Esc"][..], "clear")]);
+        } else if self.keys_instead() {
+            keys.extend([
+                (&["Enter"][..], "key bindings"),
+                (&["Esc"][..], "clear the search"),
+            ]);
         } else {
             // First setup's pop-up with the keyboard in its field, or on a picture
             // button.
@@ -1221,6 +1341,21 @@ pub(crate) fn draw_rail(
             FontWeight::Regular,
             TextAlign::Start,
         );
+        // The key bindings a search on the rows found, counted on their category:
+        // a click there shows them, the search with it.
+        if let Some((_, count)) = rail.keys_found.filter(|(keys, _)| *keys == index) {
+            let label = format!("{count}");
+            kit::segments(
+                canvas,
+                frame,
+                RAIL_X + CATEGORY_WIDTH - 8.0,
+                top + CATEGORY_HEIGHT * 0.5,
+                &[label.as_str()],
+                0,
+                false,
+                token,
+            );
+        }
         canvas.hit_region(
             token,
             frame.rect(RAIL_X, top, CATEGORY_WIDTH, CATEGORY_HEIGHT),

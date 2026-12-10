@@ -15,7 +15,7 @@
 //!   start (`CS_LEVEL_START_TIME`), so joining a match never claims it;
 //! - [`Feat::Revenge`] kills the player who last killed you, [`Feat::SpreeEnded`] a
 //!   player on a spree;
-//! - [`Feat::Hooked`] is a kill by JA+'s grapple hook, see [`HOOK_MEANS`].
+//! - [`Feat::Hooked`] is a kill by JA+'s grapple hook, see [`hook_kill`].
 
 pub(crate) mod announcer;
 
@@ -71,13 +71,29 @@ const CLIENTS: usize = sjk_protocol::PLAYER_CAPACITY;
 /// JA+'s grapple hook kills as `MOD_STUN_BATON` (1) whatever weapon its owner holds: the
 /// hook is fired as a stun baton missile with `damage = 1` and `methodOfDeath =
 /// MOD_STUN_BATON` (Blackwolf's VisionJK rebuild of JA+ 2.4 B7,
-/// `codemp/game/japlus/g_japlus_hook.c:146-147`). A stun baton kill whose killer did
-/// not hold the baton (`WP_STUN_BATON`, [`BATON_WEAPON`]) was the hook. No server is
-/// checked by name: a mod that kills with the baton's means some other way gets the
-/// same feat.
+/// `codemp/game/japlus/g_japlus_hook.c:146-147`; JoF JA+ `g_missile.c` `fire_grapple`).
+/// A stun baton kill whose killer did not hold the baton (`WP_STUN_BATON`,
+/// [`BATON_WEAPON`]) was the hook's blow. No server is checked by name: a mod that kills
+/// with the baton's means some other way gets the same feat. That blow is one point, all
+/// of it taken by any shield, so it alone finishes only a player left with 1 health and
+/// no shield: see [`hook_kill`] for what players call a hook kill.
 pub(crate) const HOOK_MEANS: u8 = 1;
 /// `WP_STUN_BATON`.
 pub(crate) const BATON_WEAPON: u8 = 1;
+
+/// `kill` was made by the grapple hook's own blow ([`HOOK_MEANS`] without the baton in
+/// hand): Reeled In.
+pub(crate) fn hook_blow(kill: &ObituaryEvent) -> bool {
+    kill.means_of_death == HOOK_MEANS && kill.attacker_weapon != BATON_WEAPON
+}
+
+/// `kill` was a hook kill (HOOKED!, Get Over Here): the hook's own blow ([`hook_blow`]),
+/// or any kill of the player the killer's hook held ([`ObituaryEvent::attacker_hook_held`],
+/// a saber or a fall in most cases). Until 09/12/2026 only the blow counted, and Sol's
+/// first hook kill on 16/11/2026 showed nothing: the blow almost never kills.
+pub(crate) fn hook_kill(kill: &ObituaryEvent) -> bool {
+    hook_blow(kill) || kill.attacker_hook_held
+}
 
 /// One feat, in the order the HUD and the announcer give them for one kill.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -326,7 +342,7 @@ impl Rules {
         if victim_spree >= SPREE_STEP {
             earned.push(Feat::SpreeEnded);
         }
-        if kill.means_of_death == HOOK_MEANS && kill.attacker_weapon != BATON_WEAPON {
+        if hook_kill(kill) {
             earned.push(Feat::Hooked);
         }
         earned
@@ -419,6 +435,8 @@ mod tests {
             server_time: time,
             attacker_force: 0,
             attacker_weapon: 3,
+            attacker_hook_held: false,
+            attacker_pulled: false,
         }
     }
 
@@ -554,6 +572,12 @@ mod tests {
         baton.means_of_death = HOOK_MEANS;
         baton.attacker_weapon = BATON_WEAPON;
         assert!(feats(&mut rules, baton).is_empty());
+        // A saber kill of the player the hook holds is a hook kill too (16/11/2026: the
+        // blow alone almost never kills, and Sol's first hook kill showed nothing).
+        let mut held = kill(1, 4, 120_000);
+        held.attacker_hook_held = true;
+        assert!(hook_kill(&held) && !hook_blow(&held));
+        assert_eq!(feats(&mut rules, held), [Feat::Hooked]);
     }
 
     #[test]

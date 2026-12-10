@@ -2,7 +2,9 @@
 //! (`achievements.rs`): players defeated (and how, and in a duel), the player's own
 //! deaths for streaks, flags captured, the maps and servers played, the time played,
 //! duels won flawless or by a hair, the players duelled, long saber throws, thermal
-//! detonators sent back; and the toys' own, from what the toys tell it of the moment
+//! detonators sent back; the style grandmasters' rivals and the grapple hook's kills
+//! (held, pulled, its own blow, as the obituaries carry them); and the toys' own, from
+//! what the toys tell it of the moment
 //! ([`Toys`]): the player the Drone watched defeated after it landed, and the boombox's
 //! listeners. Only in a live
 //! match on a server: never in a demo, a game this client hosts, or while following
@@ -120,16 +122,23 @@ struct Kill {
     returned: bool,
     /// The saber style the player fought in (`fd.saberAnimLevel`) when it was made.
     style: u8,
+    /// A hook kill ([`crate::feats::hook_kill`]) and the hook's own blow
+    /// ([`crate::feats::hook_blow`]).
+    hooked: bool,
+    hook_blow: bool,
+    /// The player was being pulled by the hook (`ObituaryEvent::attacker_pulled`).
+    pulled: bool,
 }
 
-/// The count a duel won with the saber in `style` adds to.
-fn style_counter(style: u8) -> Option<Counter> {
+/// The count a duel won with the saber in `style` adds to, and the set of different
+/// players beaten in it (the grandmasters' rivals, [`super::STYLE_RIVALS`]).
+fn style_counter(style: u8) -> Option<(Counter, Counter)> {
     Some(match style {
-        SS_FAST => Counter::DuelStyleBlue,
-        SS_MEDIUM => Counter::DuelStyleYellow,
-        SS_STRONG => Counter::DuelStyleRed,
-        SS_DUAL => Counter::DuelStyleDual,
-        SS_STAFF => Counter::DuelStyleStaff,
+        SS_FAST => (Counter::DuelStyleBlue, Counter::StyleBlueRivals),
+        SS_MEDIUM => (Counter::DuelStyleYellow, Counter::StyleYellowRivals),
+        SS_STRONG => (Counter::DuelStyleRed, Counter::StyleRedRivals),
+        SS_DUAL => (Counter::DuelStyleDual, Counter::StyleDualRivals),
+        SS_STAFF => (Counter::DuelStyleStaff, Counter::StyleStaffRivals),
         _ => return None,
     })
 }
@@ -157,10 +166,20 @@ fn count_kill(record: &mut Record, means: u8, kill: Kill, streak: u64) {
         }
         // A duel, private (saber only or full Force) or a duel game's, won with the saber.
         if means == means::SABER
-            && let Some(counter) = style_counter(kill.style)
+            && let Some((counter, _)) = style_counter(kill.style)
         {
             record.add(counter, 1);
         }
+    }
+    if kill.hooked {
+        record.add(Counter::HookKills, 1);
+    }
+    if kill.hook_blow {
+        record.add(Counter::HookBlows, 1);
+    }
+    // Zipline: a saber kill while the hook pulled the player (or half a second before).
+    if kill.pulled && means == means::SABER {
+        record.add(Counter::ZiplineKills, 1);
     }
     if kill.long_throw {
         record.add(Counter::SaberThrowFar, 1);
@@ -393,6 +412,14 @@ impl Tracker {
             if duel.is_some() {
                 self.duel = self.duel.filter(|duel| duel.with != event.target);
                 remember_partner(record, game, event.target);
+                // The grandmasters' rivals: the players beaten with the saber in the style.
+                if event.means_of_death == means::SABER
+                    && let Some((_, rivals)) = style_counter(player.saber_style())
+                    && let Some(name) =
+                        crate::player_identity::shown_name(game, usize::from(event.target))
+                {
+                    record.name(rivals, &name);
+                }
             }
             let long_throw = event.means_of_death == means::SABER
                 && saber_flew
@@ -407,6 +434,9 @@ impl Tracker {
                 long_throw,
                 returned,
                 style: player.saber_style(),
+                hooked: crate::feats::hook_kill(event),
+                hook_blow: crate::feats::hook_blow(event),
+                pulled: event.attacker_pulled,
             };
             count_kill(record, event.means_of_death, kill, self.streak);
             changed = true;
@@ -715,6 +745,8 @@ mod tests {
             server_time: 0,
             attacker_force: 0,
             attacker_weapon: 0,
+            attacker_hook_held: false,
+            attacker_pulled: false,
         }
     }
 
@@ -808,6 +840,64 @@ mod tests {
         let mut duel = Bench::new(game("mp/duel6", GT_DUEL, 2, &[]));
         duel.step(&[kill(2, 4, means::SABER)]);
         assert_eq!(duel.record.count(Counter::DuelWins), 1);
+    }
+
+    /// The grandmasters' rivals (09/12/2026): the different players beaten with the saber
+    /// in a style, by name; a repeat, another style or another weapon adds none.
+    #[test]
+    fn the_players_beaten_in_a_style_are_its_rivals() {
+        let named: Vec<(usize, i32)> = (3..16).map(|client| (client, 0)).collect();
+        let mut duel = Bench::new(game("mp/duel6", GT_DUEL, 2, &named));
+        duel.snapshot.player.set_raw_field(23, u32::from(SS_FAST));
+        for target in [4, 4, 5, 6] {
+            duel.step(&[kill(2, target, means::SABER)]);
+        }
+        duel.step(&[kill(2, 7, 2)]); // MOD_MELEE
+        duel.snapshot.player.set_raw_field(23, u32::from(SS_STAFF));
+        duel.step(&[kill(2, 8, means::SABER)]);
+        assert_eq!(duel.record.count(Counter::DuelStyleBlue), 4);
+        assert_eq!(duel.record.count(Counter::StyleBlueRivals), 3);
+        assert_eq!(duel.record.count(Counter::StyleStaffRivals), 1);
+        // Out of a duel nobody is a rival.
+        let mut ffa = Bench::new(game("mp/ffa3", 0, 2, &named));
+        ffa.snapshot.player.set_raw_field(23, u32::from(SS_FAST));
+        ffa.step(&[kill(2, 5, means::SABER)]);
+        assert_eq!(ffa.record.count(Counter::StyleBlueRivals), 0);
+    }
+
+    /// The grapple's (09/12/2026): a kill of the player the hook holds or by its blow is a
+    /// hook kill, the blow alone Reeled In, and a saber kill while pulled a Zipline.
+    #[test]
+    fn hook_kills_blows_and_ziplines_count_apart() {
+        let mut bench = Bench::new(game("mp/ffa3", 0, 2, &[]));
+        let mut held = kill(2, 5, means::SABER);
+        held.attacker_hook_held = true;
+        bench.step(&[held]);
+        let count = |bench: &Bench| {
+            [
+                Counter::HookKills,
+                Counter::HookBlows,
+                Counter::ZiplineKills,
+            ]
+            .map(|counter| bench.record.count(counter))
+        };
+        assert_eq!(count(&bench), [1, 0, 0]);
+        let mut zip = kill(2, 6, means::SABER);
+        zip.attacker_pulled = true;
+        bench.step(&[zip]);
+        assert_eq!(count(&bench), [1, 0, 1]);
+        // The hook's blow: the stun baton's means without the baton in hand.
+        let mut blow = kill(2, 7, crate::feats::HOOK_MEANS);
+        blow.attacker_weapon = 3;
+        bench.step(&[blow]);
+        assert_eq!(count(&bench), [2, 1, 1]);
+        // A real baton kill, and a fall while pulled, are none of them.
+        let mut baton = kill(2, 8, crate::feats::HOOK_MEANS);
+        baton.attacker_weapon = crate::feats::BATON_WEAPON;
+        let mut fall = kill(2, 9, means::FALLING);
+        fall.attacker_pulled = true;
+        bench.step(&[baton, fall]);
+        assert_eq!(count(&bench), [2, 1, 1]);
     }
 
     /// Dante's idea (#ideas, 29/10/2026): duels won with the saber count towards the style

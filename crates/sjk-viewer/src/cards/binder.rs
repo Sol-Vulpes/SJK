@@ -426,6 +426,7 @@ mod tests {
             count,
             first: 1_791_641_100 + i64::from(count),
             last: 1_791_641_100,
+            crafted: 0,
         }
     }
 

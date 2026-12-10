@@ -19,6 +19,13 @@
 //! A search with many results ("hud" finds 69, "chat" 46) leads with the settings
 //! whose own name carries the word, under [`BEST`], before the groups that only
 //! mention it.
+//!
+//! Since 10/12/2026 (Sol: "make it easier to find them"): a search of several words
+//! finds the settings that hold every one of them, in any order ("size nameplate",
+//! "colour saber"); American spellings and the words players use for what a setting
+//! does join [`SYNONYMS`] ("color", "zoom", "ssao", "netgraph"); each result says
+//! where it lives ([`place`]: "HUD \u{203a} Nameplates"); and [`CHANGED`] ("changed")
+//! lists every setting the player moved from its default ([`changed_lines`]).
 
 use super::catalog::*;
 use super::{Advanced, Group, help, settings};
@@ -144,7 +151,131 @@ const SYNONYMS: &[(&str, &[&str])] = &[
     ("say", &["chat style"]),
     ("cel", &["toon"]),
     ("cartoon", &["toon"]),
+    // American spellings of the catalogue's British ones (10/12/2026).
+    ("color", &["colour", "theme hue"]),
+    ("colors", &["colour", "theme hue"]),
+    ("center", &["centre"]),
+    ("armor", &["armour"]),
+    // What a setting does, in the words players use for it (10/12/2026).
+    ("zoom", &["field of view"]),
+    ("widescreen", &["field of view"]),
+    ("third person", &["third-person", "camera style"]),
+    ("thirdperson", &["third-person", "camera style"]),
+    ("3rd person", &["third-person", "camera style"]),
+    ("first person", &["first-person"]),
+    ("firstperson", &["first-person"]),
+    ("gun", &["first-person weapon", "weapon bar"]),
+    ("hz", &["detect refresh rate", "fps cap", "vertical sync"]),
+    ("refresh", &["detect refresh rate", "vertical sync"]),
+    ("monitor", &["display mode", "resolution"]),
+    ("upscale", &["render scale"]),
+    ("downscale", &["render scale"]),
+    ("dlss", &["render scale"]),
+    ("fsr", &["render scale"]),
+    ("ssao", &["ambient occlusion"]),
+    ("ao", &["ambient occlusion"]),
+    ("aa", &["supersampling", "fxaa"]),
+    ("lens flare", &["light flares"]),
+    ("contrast", &["brightness"]),
+    ("audio", &["volume"]),
+    ("silence", &["volume"]),
+    (
+        "lag",
+        &["lagometer", "prediction", "rate", "snapshots", "packets"],
+    ),
+    ("ping", &["lagometer"]),
+    ("net", &["lagometer", "rate", "snapshots", "packets"]),
+    ("nametag", &["nameplate", "overhead names"]),
+    ("name tag", &["nameplate", "overhead names"]),
+    ("toys", &["toy", "boombox", "drone", "ragdoll", "holocron"]),
+    ("bigger", &["text size", "hud scale"]),
+    ("smaller", &["text size", "hud scale"]),
+    ("dpi", &["mouse sensitivity"]),
+    ("sens", &["mouse sensitivity"]),
+    ("download", &["download", "jof content", "sith cloud"]),
 ];
+
+/// What players type to list the settings they changed ([`changed_lines`]): the
+/// whole search, any case.
+pub(super) const CHANGED: &[&str] = &["changed", "modified", "not default", "my changes"];
+
+/// Whether `query` asks for the settings changed from their defaults ([`CHANGED`]).
+pub(super) fn asks_changed(query: &str) -> bool {
+    let query = query.trim();
+    CHANGED.iter().any(|word| query.eq_ignore_ascii_case(word))
+}
+
+/// The searchable rows whose value differs from their default, under their groups'
+/// headings, in the catalogue's order: the "changed" search.
+pub(super) fn changed_lines(console: &crate::console::ViewerConsole) -> Vec<super::Line> {
+    let searchable = searchable();
+    let mut lines = Vec::new();
+    let mut last_group = None;
+    for (row, setting) in searchable.rows.iter().enumerate() {
+        if !super::classic_view::row_default(console, setting).changed {
+            continue;
+        }
+        let group = searchable.groups[row];
+        if last_group != Some(group) {
+            lines.push(super::Line::Heading(group));
+            last_group = Some(group);
+        }
+        lines.push(super::Line::Row(row));
+    }
+    lines
+}
+
+/// How many settings differ from their defaults (the rows [`changed_lines`] lists).
+pub(super) fn changed_count(console: &crate::console::ViewerConsole) -> usize {
+    searchable()
+        .rows
+        .iter()
+        .filter(|setting| super::classic_view::row_default(console, setting).changed)
+        .count()
+}
+
+/// Where searchable row `row` lives: its category and, when the category is cut
+/// into sections, the heading of the one holding it; `None` for the section when
+/// there is none or it only repeats the category's name ("Graphics: shadows" over
+/// Shadows).
+pub(super) fn place(row: usize) -> Option<(&'static str, Option<&'static str>)> {
+    static SECTIONS: OnceLock<Vec<Option<&'static str>>> = OnceLock::new();
+    let sections = SECTIONS.get_or_init(|| {
+        // Each setting's sub-heading on Advanced's rail, its first one.
+        let mut under: Vec<(&'static str, &'static str)> = Vec::new();
+        for group in Group::advanced_rail() {
+            let rows = group.rows();
+            let mut heading = None;
+            for line in group.lines() {
+                match line {
+                    super::Line::Heading(name) => heading = Some(name),
+                    super::Line::Row(index) => {
+                        if let (Some(name), Some(setting)) = (heading, rows.get(index)) {
+                            under.push((setting.cvar, name));
+                        }
+                    }
+                    super::Line::Note(_) => {}
+                }
+            }
+        }
+        let searchable = searchable();
+        searchable
+            .rows
+            .iter()
+            .zip(&searchable.groups)
+            .map(|(setting, group)| {
+                let section = under
+                    .iter()
+                    .find(|(cvar, _)| cvar.eq_ignore_ascii_case(setting.cvar))
+                    .map(|(_, name)| *name)?;
+                let group = group.to_ascii_lowercase();
+                let lower = section.to_ascii_lowercase();
+                (section != super::sections::MORE && !group.contains(&lower)).then_some(section)
+            })
+            .collect()
+    });
+    Some((group(row)?, sections.get(row).copied().flatten()))
+}
 
 /// What a row is called and found by, lower case.
 struct Names {
@@ -173,6 +304,12 @@ impl Names {
             || self.cvar.contains(query)
             || self.group.contains(query)
             || self.help.contains(query)
+    }
+
+    /// The row's name, console name or group holds `word` (lower case): one word
+    /// of a longer search, which a description holds too easily to count.
+    fn names(&self, word: &str) -> bool {
+        self.label.contains(word) || self.cvar.contains(word) || self.group.contains(word)
     }
 
     /// The row's own name carries `query`: a word of its label begins with it.
@@ -280,10 +417,23 @@ fn near(label: &str, query: &str) -> bool {
 /// order: every row that holds it or that a synonym of it names.
 fn found(query: &str, names: &[Names]) -> Vec<usize> {
     let also: Vec<&str> = synonyms(query).collect();
+    // A search of several words also finds the rows whose name, console name or group
+    // holds each of them, in any order, a word standing for its synonyms too.
+    let each: Vec<(&str, Vec<&str>)> = words(query)
+        .map(|word| (word, synonyms(word).collect()))
+        .collect();
+    let several = each.len() > 1;
     names
         .iter()
         .enumerate()
-        .filter(|(_, row)| row.holds(query) || also.iter().any(|name| row.label.contains(name)))
+        .filter(|(_, row)| {
+            row.holds(query)
+                || also.iter().any(|name| row.label.contains(name))
+                || (several
+                    && each.iter().all(|(word, also)| {
+                        row.names(word) || also.iter().any(|name| row.label.contains(name))
+                    }))
+        })
         .map(|(row, _)| row)
         .collect()
 }
@@ -510,6 +660,107 @@ mod tests {
         }
         // A narrow one keeps its groups alone.
         assert!(!lines("fov").contains(&super::super::Line::Heading(BEST)));
+    }
+
+    /// Whether a search for `query` finds the row labelled `label`.
+    fn finds_label(query: &str, label: &str) -> bool {
+        lines(query).iter().any(|line| {
+            matches!(
+                line,
+                super::super::Line::Row(row) if rows()[*row].label == label
+            )
+        })
+    }
+
+    #[test]
+    fn every_synonym_names_a_setting() {
+        for (typed, names) in SYNONYMS {
+            for name in *names {
+                assert!(
+                    rows()
+                        .iter()
+                        .any(|row| row.label.to_ascii_lowercase().contains(name)),
+                    "{typed:?} stands for {name:?}, which no setting is called"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn several_words_find_a_setting_in_any_order() {
+        assert!(finds_label("size nameplate", "Nameplate size"));
+        assert!(finds_label("colour saber", "Team saber colours"));
+        assert!(finds_label("sound chat", "Chat sounds"));
+        // A word stands for its synonyms: "color" for colour.
+        assert!(finds_label("saber color", "Team saber colours"));
+        // Every word must be in the row's name: no padding from descriptions.
+        assert!(lines("nameplate xqzv").is_empty());
+    }
+
+    #[test]
+    fn the_words_players_use_find_what_they_mean() {
+        assert!(finds_label("color", "Theme hue"));
+        assert!(finds_label("zoom", "Field of view"));
+        assert!(finds_label("third person", "Third-person distance"));
+        assert!(finds_label("ssao", "Ambient occlusion"));
+        assert!(finds_label("lag", "Lagometer"));
+        assert!(finds_label("toys", "Boombox music"));
+        assert!(finds_label("center", "Shots from the centre (jaPRO)"));
+    }
+
+    #[test]
+    fn a_result_says_where_it_lives() {
+        let row_of = |cvar: &str| {
+            rows()
+                .iter()
+                .position(|row| row.cvar.eq_ignore_ascii_case(cvar))
+                .unwrap_or_else(|| panic!("{cvar} is searchable"))
+        };
+        assert_eq!(
+            place(row_of("cg_nameplate")),
+            Some(("HUD", Some("Nameplates")))
+        );
+        assert_eq!(
+            place(row_of("com_maxfps")),
+            Some(("Display", Some("Frame rate")))
+        );
+        // A section only repeating its category's name is left out.
+        assert_eq!(
+            place(row_of("r_lowFpsNight")).map(|(group, _)| group),
+            Some("Graphics: low FPS night")
+        );
+        assert_eq!(
+            place(row_of("r_lowFpsNight")).and_then(|(_, section)| section),
+            None
+        );
+    }
+
+    #[test]
+    fn changed_lists_the_settings_moved_from_their_defaults() {
+        assert!(asks_changed(" Changed "));
+        assert!(asks_changed("modified"));
+        assert!(!asks_changed("change"));
+        let directory = tempfile::tempdir().unwrap();
+        let mut console =
+            crate::console::ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        let before = changed_count(&console);
+        console.set_cvar("cg_fov", "110");
+        console.set_cvar("cg_drawFps", "1");
+        assert_eq!(changed_count(&console), before + 2);
+        let lines = changed_lines(&console);
+        let shown: Vec<&str> = lines
+            .iter()
+            .filter_map(|line| match line {
+                super::super::Line::Row(row) => Some(rows()[*row].cvar),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            shown.contains(&"cg_fov") && shown.contains(&"cg_drawFps"),
+            "{shown:?}"
+        );
+        assert_eq!(shown.len(), changed_count(&console));
+        assert!(lines.contains(&super::super::Line::Heading("Display")));
     }
 
     /// A search lists rows from every group at once, so each one's typed value

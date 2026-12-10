@@ -319,8 +319,220 @@ fn acrylic(input: VertexOutput) -> vec4<f32> {
     return vec4(clamp(rgb, vec3(0.0), vec3(1.0)), a);
 }
 
+// The menu effects, the same expressions as `sjk_ui::effect_shade` (effects.rs).
+// start_color = (r, g, b, time), end_color = (kind, corner radius, focus x, focus y):
+// kind 0 the lamp, 1 meteors, 2 the spotlight, 3 the moving border, 4 sparkles;
+// uv.x = amount; parameters.x = opacity; local = the pixel's place from the area's top
+// left and size = the area's size, pixels.
+const EFFECT_BORDER_LAP: f32 = 3.2;
+const EFFECT_BORDER_OUTSIDE: f32 = 10.0;
+const EFFECT_BORDER_INSIDE: f32 = 8.0;
+const EFFECT_SPARKLE_CELL: f32 = 28.0;
+
+fn effect_rounded(p: vec2<f32>, size: vec2<f32>, radius_in: f32) -> f32 {
+    let radius = clamp(radius_in, 0.0, min(size.x, size.y) * 0.5);
+    let q = abs(p - size * 0.5) - (size * 0.5 - vec2(radius));
+    return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+fn effect_lamp(p: vec2<f32>, size: vec2<f32>, colour: vec3<f32>, t: f32, focus: vec2<f32>) -> vec4<f32> {
+    let dx = p.x - size.x * 0.5;
+    let dy = p.y - focus.x;
+    if dy < -24.0 {
+        return vec4(0.0);
+    }
+    let half = focus.y * (0.35 + 0.65 * smoothstep(0.0, 0.9, t));
+    let breath = 1.0 + 0.06 * sin(t * 1.7);
+    let beyond = max(abs(dx) - half, 0.0) / (half * 0.15 + 4.0);
+    let ends = exp(-beyond * beyond);
+    let line = exp(-square(dy / 1.2)) * ends;
+    let halo = exp(-square(dy / 10.0)) * ends * 0.35;
+    var cone = 0.0;
+    if dy > 0.0 {
+        let spread = half + dy * 0.9;
+        let across = abs(dx) / spread;
+        let middle = dx / (half * 0.7);
+        let edges = smoothstep(0.0, size.x * 0.12, min(p.x, size.x - p.x))
+            * smoothstep(0.0, size.y * 0.25, size.y - p.y);
+        cone = ((1.0 - smoothstep(0.55, 1.0, across)) * exp(-dy / (size.y * 0.45)) * 0.3 * breath
+            + exp(-middle * middle) * exp(-dy / (size.y * 0.25)) * 0.14)
+            * edges;
+    }
+    return vec4(mix(colour, vec3(1.0), min(line * 0.75, 1.0)), min(line + halo + cone, 1.0));
+}
+
+fn effect_meteors(p: vec2<f32>, size: vec2<f32>, colour: vec3<f32>, t: f32) -> vec4<f32> {
+    let direction = vec2(-0.5, 0.866);
+    let travel = (size.x + size.y) * 1.3;
+    var streak = 0.0;
+    var head = 0.0;
+    for (var index = 0; index < 6; index++) {
+        let h1 = shine_hash(vec2(index, 1));
+        let h2 = shine_hash(vec2(index, 2));
+        let h3 = shine_hash(vec2(index, 3));
+        let period = 2.2 + 2.4 * h1;
+        let phase = fract(t / period + h2);
+        let start = vec2(size.x * (0.15 + 1.1 * h3), -0.1 * size.y);
+        let at = start + direction * phase * travel;
+        let rel = p - at;
+        let behind = -dot(rel, direction);
+        let tail = 60.0 + 80.0 * h2;
+        if behind < -3.0 || behind > tail {
+            continue;
+        }
+        let across = (rel.x * direction.y - rel.y * direction.x) / 0.9;
+        let life = sin(phase * 3.1415927);
+        let fade = clamp(1.0 - max(behind, 0.0) / tail, 0.0, 1.0);
+        streak = max(streak, fade * fade * exp(-across * across) * life);
+        head = max(head, exp(-dot(rel, rel) / (2.2 * 2.2)) * life);
+    }
+    let cell = 24.0;
+    let at = vec2<i32>(floor(p / cell));
+    let seed = shine_hash(at + vec2(1000, 0));
+    var star = 0.0;
+    if seed > 0.9 {
+        let s = (vec2<f32>(at) + vec2(
+            0.2 + 0.6 * shine_hash(at + vec2(2000, 0)),
+            0.2 + 0.6 * shine_hash(at + vec2(0, 2000)),
+        )) * cell;
+        let d = dot(p - s, p - s) / 0.8;
+        star = exp(-d) * (0.2 + 0.15 * sin(t * 1.3 + seed * 30.0));
+    }
+    let alpha = min(streak * 0.85 + head + star, 1.0);
+    return vec4(mix(colour, vec3(1.0), min(max(head, star * 2.0), 1.0)), alpha);
+}
+
+fn effect_spotlight(p: vec2<f32>, size: vec2<f32>, colour: vec3<f32>, radius: f32, focus: vec2<f32>, amount_in: f32) -> vec4<f32> {
+    let outside = effect_rounded(p, size, radius);
+    let coverage = clamp(0.5 - outside, 0.0, 1.0);
+    let amount = clamp(amount_in, 0.0, 1.0);
+    if coverage <= 0.0 || amount <= 0.0 {
+        return vec4(0.0);
+    }
+    let reach = max(size.x, size.y) * 0.45;
+    let delta = (p - focus) / reach;
+    let d = dot(delta, delta);
+    let fill = exp(-d * 2.2) * 0.22;
+    let rim = (outside + 0.75) / 0.9;
+    let edge = exp(-rim * rim) * exp(-d * 1.2) * 0.8;
+    let core = exp(-d * 9.0);
+    return vec4(mix(colour, vec3(1.0), core * 0.35), (fill + edge) * amount * coverage);
+}
+
+// `sjk_ui::perimeter_position`: where along the rounded edge `p` (from the middle) lies.
+fn effect_perimeter(p: vec2<f32>, a: f32, b: f32, r: f32) -> f32 {
+    let qx = abs(p.x) - a;
+    let qy = abs(p.y) - b;
+    let corner = qx > 0.0 && qy > 0.0;
+    let side = qx > qy;
+    let quarter = a + b + r * 1.5707964;
+    let bend = r * 1.5707964;
+    if p.x >= 0.0 && p.y < 0.0 {
+        if corner {
+            return a + r * atan2(qx, qy);
+        } else if side {
+            return a + bend + (p.y + b);
+        }
+        return min(p.x, a);
+    } else if p.x >= 0.0 {
+        if corner {
+            return quarter + b + r * atan2(qy, qx);
+        } else if side {
+            return quarter + min(p.y, b);
+        }
+        return quarter + b + bend + max(a - p.x, 0.0);
+    } else if p.y >= 0.0 {
+        if corner {
+            return 2.0 * quarter + a + r * atan2(qx, qy);
+        } else if side {
+            return 2.0 * quarter + a + bend + max(b - p.y, 0.0);
+        }
+        return 2.0 * quarter + min(-p.x, a);
+    } else if corner {
+        return 3.0 * quarter + b + r * atan2(qy, qx);
+    } else if side {
+        return 3.0 * quarter + min(-p.y, b);
+    }
+    return 3.0 * quarter + b + bend + max(p.x + a, 0.0);
+}
+
+fn effect_border(p: vec2<f32>, size: vec2<f32>, colour: vec3<f32>, t: f32, radius_in: f32) -> vec4<f32> {
+    let edge = effect_rounded(p, size, radius_in);
+    if edge > EFFECT_BORDER_OUTSIDE || edge < -EFFECT_BORDER_INSIDE {
+        return vec4(0.0);
+    }
+    let radius = clamp(radius_in, 0.0, min(size.x, size.y) * 0.5);
+    let a = size.x * 0.5 - radius;
+    let b = size.y * 0.5 - radius;
+    let total = 4.0 * (a + b) + 6.2831855 * radius;
+    let at = effect_perimeter(p - size * 0.5, a, b, radius);
+    let head = fract(t / EFFECT_BORDER_LAP) * total;
+    let behind_raw = head - at;
+    let behind = behind_raw - total * floor(behind_raw / total);
+    let tail = total * 0.28;
+    let trail = exp(-behind / (tail * 0.35));
+    let ahead = (total - behind) / 3.0;
+    let lead = exp(-ahead * ahead);
+    let light = max(trail, lead);
+    let line = exp(-edge * edge);
+    let glow = exp(-square(edge / 6.0)) * 0.45;
+    let white = max(exp(-behind / (tail * 0.08)), lead);
+    return vec4(mix(colour, vec3(1.0), white * 0.8), min(light * (line + glow) * 0.95, 1.0));
+}
+
+fn effect_sparkles(p: vec2<f32>, colour: vec3<f32>, t: f32) -> vec4<f32> {
+    let cell = EFFECT_SPARKLE_CELL;
+    let at = vec2<i32>(floor(p / cell));
+    let seed = shine_hash(at + vec2(3000, -3000));
+    if seed < 0.72 {
+        return vec4(0.0);
+    }
+    let c = (vec2<f32>(at) + vec2(
+        0.3 + 0.4 * shine_hash(at + vec2(4000, 0)),
+        0.3 + 0.4 * shine_hash(at + vec2(0, 4000)),
+    )) * cell;
+    let period = 1.6 + 1.8 * shine_hash(at + vec2(5000, 5000));
+    let phase = fract(t / period + seed * 7.0);
+    let life = square(sin(phase * 3.1415927));
+    let arm = 1.8 + 1.6 * shine_hash(at + vec2(-6000, 0));
+    let r = abs(p - c);
+    let room = cell * 0.3;
+    let window = max(1.0 - dot(r, r) / (room * room), 0.0);
+    let arms = (exp(-r.x / 0.9) * exp(-r.y / arm) + exp(-r.y / 0.9) * exp(-r.x / arm)) * window;
+    let core = exp(-dot(r, r) / 1.6);
+    return vec4(mix(colour, vec3(1.0), core), min((arms * 0.6 + core) * life, 1.0));
+}
+
+fn menu_effect(input: VertexOutput) -> vec4<f32> {
+    let size = input.size;
+    let p = input.local;
+    let colour = input.start_color.rgb;
+    let t = input.start_color.w;
+    let kind = input.end_color.x;
+    var out: vec4<f32>;
+    if kind > 3.5 {
+        out = effect_sparkles(p, colour, t);
+    } else if kind > 2.5 {
+        out = effect_border(p, size, colour, t, input.end_color.y);
+    } else if kind > 1.5 {
+        out = effect_spotlight(p, size, colour, input.end_color.y, input.end_color.zw, input.uv.x);
+    } else if kind > 0.5 {
+        out = effect_meteors(p, size, colour, t);
+    } else {
+        out = effect_lamp(p, size, colour, t, input.end_color.zw);
+    }
+    let a = clamp(out.a * input.parameters.x, 0.0, 1.0);
+    if a <= 0.0 || size.x <= 0.0 || size.y <= 0.0 {
+        discard;
+    }
+    return vec4(out.rgb, a);
+}
+
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
+    if input.parameters.y > 8.5 {
+        return menu_effect(input);
+    }
     if input.parameters.y > 7.5 {
         return acrylic(input);
     }

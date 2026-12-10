@@ -72,8 +72,11 @@ impl Shell {
                  stopped (does it run itself?)"
             )));
         }
-        self.command_buffer
-            .insert_after_current(command, exec_depth + 1)?;
+        self.command_buffer.insert_after_current(
+            command,
+            exec_depth + 1,
+            self.running_from_file,
+        )?;
         Ok(Vec::new())
     }
 
