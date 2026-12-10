@@ -211,10 +211,14 @@ impl Panel {
         let s = frame.s;
         let size = 30.0;
         let scale = crate::text::style::current().scale;
+        let now = crate::menu::sjk::effects::live::millis();
         let mut right = right;
+        // Each sum counts up after a find (`docs/sjk-ui.md`, "Effects"), laid out on its
+        // final width so nothing beside it moves; the gain stands in its word's place.
         let mut column = |ui: &mut MenuCanvas,
-                          words: String,
+                          (words, shown): (String, String),
                           label: &str,
+                          gain: Option<(String, f32)>,
                           colour: Color,
                           mark: &dyn Fn(&mut sjk_ui::DrawList, [f32; 2], f32) -> f32,
                           mark_width: f32| {
@@ -222,7 +226,7 @@ impl Panel {
             text(
                 ui,
                 TextFamily::Display,
-                format_args!("{words}"),
+                format_args!("{shown}"),
                 frame.rect(right - width - 8.0, y, width + 8.0, 38.0),
                 size * s,
                 colour,
@@ -232,32 +236,65 @@ impl Panel {
             let left = right - width - 8.0 - 10.0 - mark_width;
             let [mx, my] = frame.point(left, y + 5.0);
             let _ = mark(ui.draw_list_mut(), [mx, my], s);
+            let shown = gain.as_ref().map_or(0.0, |(_, shown)| *shown);
             text(
                 ui,
                 TextFamily::Body,
                 format_args!("{label}"),
                 frame.rect(right - 200.0, y + 50.0, 200.0, 24.0),
                 15.0 * s,
-                color::quiet(),
+                color::alpha(color::quiet(), color::quiet().a * (1.0 - shown)),
                 FontWeight::Regular,
                 TextAlign::End,
             );
+            if let Some((gain, shown)) = gain {
+                text(
+                    ui,
+                    TextFamily::Display,
+                    format_args!("{gain}"),
+                    frame.rect(right - 200.0, y + 46.0, 200.0, 26.0),
+                    18.0 * s,
+                    color::alpha(color::gold_bright(), shown),
+                    FontWeight::Semibold,
+                    TextAlign::End,
+                );
+            }
             right = left - 44.0;
         };
         let mark_height = 26.0;
+        let (credits_shown, credits_gain) = self.balances[0].follow(credits as i64, now);
         column(
             &mut self.ui,
-            crate::cards::credits_text(credits),
+            (
+                crate::cards::credits_text(credits),
+                crate::cards::credits_text(credits_shown.max(0) as u64),
+            ),
             "credits",
+            credits_gain.map(|(gain, shown)| {
+                (
+                    format!("+{}", crate::cards::credits_text(gain.max(0) as u64)),
+                    shown,
+                )
+            }),
             color::gold_bright(),
             &|list, at, s| crate::cards::mark::draw(list, at, mark_height * s, color::gold()),
             crate::cards::mark::width(mark_height),
         );
         if let Some(shards) = shards {
+            let (shards_shown, shards_gain) = self.balances[1].follow(shards as i64, now);
             column(
                 &mut self.ui,
-                crate::economy::shards_text(shards),
+                (
+                    crate::economy::shards_text(shards),
+                    crate::economy::shards_text(shards_shown.max(0) as u64),
+                ),
                 "kyber shards",
+                shards_gain.map(|(gain, shown)| {
+                    (
+                        format!("+{}", crate::economy::shards_text(gain.max(0) as u64)),
+                        shown,
+                    )
+                }),
                 crate::cards::shard::KYBER,
                 &|list, at, s| {
                     crate::cards::shard::draw(list, at, mark_height * s, crate::cards::shard::KYBER)

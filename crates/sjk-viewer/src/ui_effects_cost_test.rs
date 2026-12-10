@@ -111,9 +111,11 @@ fn ui_effects_gpu_cost() {
     let viewport = [WIDTH as f32, HEIGHT as f32];
 
     // Median GPU microseconds of drawing `command` once.
-    let mut measure = |command: DrawCommand| -> f64 {
-        let mut list = DrawList::new(1);
-        let _ = list.push(command);
+    let mut measure_all = |commands: &[DrawCommand]| -> f64 {
+        let mut list = DrawList::new(commands.len().max(1));
+        for command in commands {
+            let _ = list.push(*command);
+        }
         shapes.prepare_layers(queue, [&list], viewport);
         let frame = |encoder: &mut wgpu::CommandEncoder, sample: Option<u32>| {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -175,6 +177,7 @@ fn ui_effects_gpu_cost() {
         times[times.len() / 2]
     };
 
+    let mut measure = |command: DrawCommand| measure_all(&[command]);
     let full = Rect::new(0.0, 0.0, viewport[0], viewport[1]);
     let plain = |rect: Rect| DrawCommand::SolidRect {
         rect,
@@ -214,4 +217,33 @@ fn ui_effects_gpu_cost() {
             sized - sized_plain,
         );
     }
+    // The busiest real screen (`docs/sjk-ui.md`, "Where the menus use them"): the
+    // Collection hall's twelve tiles as plain glass, then with the pointer on one (its
+    // spotlight and glowing edge) and the main button shimmering and rippling after a
+    // click, the most effects a real screen draws at once.
+    let tiles: Vec<DrawCommand> = (0..12)
+        .map(|index| {
+            let (column, row) = ((index % 4) as f32, (index / 4) as f32);
+            plain(Rect::new(
+                120.0 + column * 300.0,
+                200.0 + row * 250.0,
+                280.0,
+                230.0,
+            ))
+        })
+        .collect();
+    let mut busy = tiles.clone();
+    let tile = Rect::new(420.0, 450.0, 280.0, 230.0);
+    busy.push(effect(EffectKind::Spotlight, tile));
+    busy.push(effect(EffectKind::GlowEdge, tile));
+    let button = Rect::new(120.0, 960.0, 220.0, 48.0);
+    busy.push(effect(EffectKind::Shimmer, button));
+    busy.push(effect(EffectKind::Ripple, button));
+    busy.push(effect(EffectKind::MovingBorder, button));
+    let without = measure_all(&tiles);
+    let with = measure_all(&busy);
+    println!(
+        "busiest screen (hall, 12 tiles): {without:8.1} us without effects, {with:8.1} us with, {:+.1} us",
+        with - without
+    );
 }

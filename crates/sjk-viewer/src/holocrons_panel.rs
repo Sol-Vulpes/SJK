@@ -463,6 +463,9 @@ pub(crate) struct Panel {
     /// The cues the holocron (or round) on show has played, and its strips' tiles under
     /// the marker last frame (one tick a tile).
     played: opening::Played,
+    /// The credits and kyber shards at the top right, counting up after a find
+    /// (`docs/sjk-ui.md`, "Effects").
+    balances: [crate::menu::sjk::effects::elements::Counted; 2],
     /// When the 3D holocron set off for the middle of the window (the opening was
     /// asked for), and how long the hub then took to answer, so its glide and turn
     /// carry on into the unseal.
@@ -511,6 +514,7 @@ impl Panel {
             pinned: false,
             skins: Default::default(),
             played: opening::Played::default(),
+            balances: Default::default(),
             glide_from: None,
             waited: 0.0,
             #[cfg(test)]
