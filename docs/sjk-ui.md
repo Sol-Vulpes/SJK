@@ -306,15 +306,29 @@ uses them yet:** the effects gallery below is where Sol picks which go where.
 | 5 | Text reveal | `effects::reveal` | A title appearing word by word, each fading in (420 ms, ease-out) as it rises a fifth of its size into place, 160 ms apart; text runs whose colour a `Tween` fades, no shader | Plain text at once |
 | 6 | Sparkles | `effects::sparkles` | Small four-pointed stars twinkling in and out, at most one in each 28-pixel cell, about a quarter of the cells, each at its own place and pace | Nothing |
 | 7 | Tilt | `effects::push_tilt`, `pop_tilt` | A tile leaning towards the pointer in perspective, the Collection cards' tilt (`cards::look::tilt_matrix` through `DrawCommand::PushTransform`): its corners are mapped, nothing else is drawn | Flat |
+| 9 | Glowing edge | `elements::glow_edge` | A tile's rounded edge lit where it is nearest the pointer (felt from 40 px outside the tile), white at the nearest point fading to the theme's bright gold along the edge, a soft glow either side; drawn as four strips along the edge like the moving border | Nothing (the tile's own edge) |
+| 10 | Shimmer | `elements::Shimmer`, `shimmer` | A slanted band of light (a bright core in a soft glow) sweeping once across a button in 0.9 s (`SHIMMER_SWEEP`) when the pointer arrives on it, again every 2.4 s while it stays; a sweep begun finishes after it leaves; cut to the pill | Nothing |
+| 11 | Decrypt | `elements::decrypt` | A title resolving letter by letter, left to right (the first after 250 ms, then one every 55 ms), the unsettled letters flickering through capitals, digits and signs every 55 ms in the theme's gold; laid where the whole title will stand, so only its unsettled end moves; text runs, no shader | Plain text at once |
+| 12 | Number ticker | `elements::Ticker`, `ticker` | A value counting to its new total in 1.1 s, easing out, thousands grouped, and the gain (`+1,375`) in bright gold over its end, fading out after the count; text runs | The new value at once, no gain |
+| 13 | Flip words | `elements::flip_words` | One word of a line rolling up to the next every 2 s (420 ms roll, ease-out): the old one leaving upwards as the new one rises from below, cut to the line (`PushClip`), the line centred on its widest word so it never shifts | The first word, still |
+| 14 | Focus cards | `elements::focus_dim` | A row of tiles: the one under the pointer lifts 4 % and its edge turns gold, the others dim to 40 % (`PushOpacity`), all eased by `tile_shine::HoverEase` | All alike, still |
+| 15 | Dock | `elements::dock` | A row of icons (settings icons on glass) growing up to 1.65 times near the pointer, their neighbours less (a bell curve 1.6 icons wide), spreading to make room; the label of the one most under the pointer springs up over it in a pill (ease-out-back) | All at rest, no label |
+| 16 | Press | `elements::press_scale`, `push_press`, `ripple` | A button sinking to 95 % in 90 ms when clicked and springing back past its size a little (a damped spring, settled in about half a second), and a ring spreading from the click point to the far corner in 650 ms with a faint wash inside, thinning and fading, cut to the pill | Nothing moves |
 
-Effects 1 to 4 and 6 are one `DrawCommand::Effect { rect, effect }` each
+Effects 1 to 4, 6, 9, 10 and 16's ripple are one `DrawCommand::Effect { rect, effect }` each
 ([sjk-ui's effects.rs](../crates/sjk-ui/src/effects.rs)), shaded per pixel by
 `ui_shapes.wgsl` (`menu_effect`, the shapes' mode 9) from the effect packed in the
 vertex's colours, as the card finishes are: no texture, no pass or render target of its
 own, no blur. The CPU reference `sjk_ui::effect_shade` holds the same expressions (the
 off-screen menu snapshots draw with it) and its tests keep them honest; the loops are
 fixed and short (the meteors' six), and each returns early where it shows nothing (above
-the lamp's line, off the moving border's edge band, in a sparkle-less cell). All take the
+the lamp's line, off the moving border's and the glowing edge's edge band, in a
+sparkle-less cell, away from the shimmer's band, before or after the shimmer's sweep and
+the ripple's spread). The second page's elements (9 to 16) are in
+[elements.rs](../crates/sjk-viewer/src/menu/sjk/effects/elements.rs); 11 to 15 and the
+press are CPU tweens over text runs, clips, opacity and transforms, with no shader work
+and nothing allocated per frame (the decrypt's glyphs and the grouped numbers are written
+straight into the canvas's text storage). All take the
 theme's colours (gold, gold bright), so they follow Solar, Sith, Jedi and custom themes.
 
 `ui_effects` (Settings > Interface > Menus, "Menu effects", on by default, live) turns
@@ -339,20 +353,29 @@ keeps each effect at a menu's size well under 50 us.
 | Spotlight | 9.6 | 0.0 | 360x480: 1.1 | 0.0 |
 | Moving border | 0.7 | less (only its edge strips are drawn) | 280x56: 0.4 | 0.0 |
 | Sparkles | 9.9 | 0.2 | 800x360: 1.7 | 0.0 |
+| Glowing edge | 0.7 | less (only its edge strips are drawn) | 320x256: 0.4 | 0.0 |
+| Shimmer | 9.6 | 0.0 | 240x56: 0.5 | 0.0 |
+| Ripple | 9.6 | 0.0 | 220x56: 0.5 | 0.0 |
 
 The meteors are the dearest (their loop of six runs on every pixel of their area); none
-needed simplifying.
+needed simplifying. The second page's three shaded ones were measured on 10/12/2026 on the
+same card in the same run (round 1's rows came out within 0.6 us of the figures above):
+each costs no more than a plain rectangle of its size.
 
-The text reveal and the tilt add no shader work (a few text runs; four corners mapped).
+The text reveal and the tilt add no shader work (a few text runs; four corners mapped),
+nor do the decrypt, ticker, flip words, focus cards, dock and press (text runs, a clip,
+opacity groups, a scale transform and a few rounded rectangles and icons).
 
 #### Effects gallery
 
 `ui_effectsGallery` (console) opens the gallery
 ([ui_effects_gallery.rs](../crates/sjk-viewer/src/ui_effects_gallery.rs)) over the
-darkened menus or game menu, as the emote help card opens: eight areas laid out by hand
-on the 16:9 frame, four across and two down (400 by 380 from x 100, y 170, 40 apart),
-each with its number and name at its top left and a line on what it is at its foot, so
-Sol can answer "1, 4 and 6":
+darkened menus or game menu, as the emote help card opens: two pages of eight areas laid
+out by hand on the 16:9 frame, four across and two down (400 by 380 from x 100, y 170, 40
+apart), each with its number and name at its top left and a line on what it is at its
+foot, so Sol can answer "1, 4 and 6". Tab switches the page, Q shows the first and E the
+second (PageUp and PageDown too), or the page buttons "1 to 8" and "9 to 16" left of
+Close. The first page:
 
 1. Lamp over "Sun JK" and a line of menu words.
 2. Meteors over an area, "Servers" in it.
@@ -364,12 +387,31 @@ Sol can answer "1, 4 and 6":
 8. Together (1+4+5+6): a title spot with sparkles, the lamp, the reveal and a Play button
    with the moving border.
 
-The spotlight and the tilt follow the pointer over their tiles and drift by themselves
-while it is elsewhere, so a still picture shows them too. Space holds every effect still
+The second page ([page_two.rs](../crates/sjk-viewer/src/ui_effects_gallery/page_two.rs)),
+whole elements after Sol's picks from the first (10/12/2026: yes to the lamp, spotlight,
+moving border, reveal and tilt, light that answers the pointer and refined motion; no to
+the meteors and sparkles):
+
+9. Glowing edge round an "Archive" tile.
+10. Shimmer over a main "Play" button.
+11. Decrypt of "HOLOCRON DECODED", replaying every 4 s.
+12. Number ticker of credits, a gain of 1,375 every 3 s.
+13. Flip words: "Ready to" duel, spar, train, explore.
+14. Focus cards: Sabers, Medals and Kyber tiles.
+15. Dock of six settings icons (Settings, Camera, Scores, Identity, Sound, News).
+16. Press: a "Join" button to click.
+
+The pointer drives every one that answers it (3, 7, 9, 10, 14, 15 and 16, whose ripple
+starts where the press was): the gallery keeps the pointer and the last press from the
+events it is given. Only the off-screen shots, which have no pointer, move a made-up one
+over them (it circles the glowing edge's tile, walks the dock, rests on each focus card
+in turn, clicks the press every 1.3 s). Space holds every effect still
 (its fallback, as `ui_effects 0` shows, without changing the setting) or lets them move
 again; Escape, Enter, Backspace or Close end it. Off-screen pictures:
-`ui_effects_gallery_shots` (`world_shot_ui_effects.rs`) renders it over duel6 at 0.3, 1
-and 2.5 s in the Solar and Sith themes, once held still, and a contact sheet of them.
+`ui_effects_gallery_shots` (`world_shot_ui_effects.rs`) renders the first page over duel6
+at 0.3, 1 and 2.5 s in the Solar and Sith themes, once held still, and a contact sheet of
+them; `ui_effects_gallery_page_two_shots` the second at 0.35, 0.9, 2.2 and 3.15 s the same
+way.
 
 ## The map behind
 
