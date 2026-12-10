@@ -11534,3 +11534,12 @@ test: Page 2: bring the pointer near the Archive tile; its edge lights nearest y
 test: Rest on Play: a light sweeps across it; leave: it finishes, then stops.
 test: Move along the dock: icons grow, one label springs up; click Join: sinks, springs, ripples.
 test: Hover a focus card: the others dim; Space or ui_effects 0: everything still.
+
+[colour-icons]
+area: Menus & settings
+title: Icons in gold and glow: settings, Esc menu, quick wheel, toys
+change: Gold symbols on dark glass with a ring in the section's colour (Display cyan, Sound violet).
+change: Quick wheel icons redrawn the same way; status bar and Collection toys follow.
+test: Settings (SJK UI, Advanced): rail, sub-heading and right panel icons in the new look.
+test: Hold the quick wheel: every page's icons new; toys' object pictures unchanged.
+test: Esc menu entries and dock match. Readable at 4K and at 1080p?
