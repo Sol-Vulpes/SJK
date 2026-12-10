@@ -415,6 +415,10 @@ mod status_bar_shots;
 mod emote_help_shots;
 #[path = "world_shot_emote_picker.rs"]
 mod emote_picker_shots;
+#[path = "world_shot_fx_browser.rs"]
+mod fx_browser_shots;
+#[path = "world_shot_fx_collection.rs"]
+mod fx_collection_shots;
 #[path = "world_shot_menu_effects.rs"]
 mod menu_effects_shots;
 #[path = "world_shot_ui_effects.rs"]
@@ -425,6 +429,9 @@ mod alpha_notice_shots;
 
 #[path = "world_shot_official.rs"]
 mod official_shots;
+
+#[path = "world_shot_fx_kit.rs"]
+mod fx_kit_shots;
 
 #[path = "world_shot_chat_gifs.rs"]
 mod chat_gifs_shots;

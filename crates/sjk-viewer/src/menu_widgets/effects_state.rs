@@ -16,6 +16,19 @@ const HOLDS: usize = 8;
 const RATE: f32 = 9.0;
 /// A free hover slot's token.
 const FREE: MenuToken = MenuToken::MAX;
+/// How many switches a canvas follows for their knob's slide, and how long it takes,
+/// milliseconds.
+const TOGGLES: usize = 4;
+const TOGGLE_MS: f32 = 180.0;
+
+/// A switch followed: its token, its state, when it last flipped and was last seen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Toggle {
+    token: MenuToken,
+    on: bool,
+    flipped: u64,
+    seen: u64,
+}
 
 /// A control pressed: its token, where (window pixels; `None` from the keys) and when.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,6 +52,7 @@ pub(crate) struct Flourish {
     press: Option<Press>,
     shimmer: Option<(MenuToken, Shimmer)>,
     holds: [Hold; HOLDS],
+    toggles: [Toggle; TOGGLES],
     /// Whether the kit's buttons on this canvas take their flourishes (the effects
     /// gallery draws its own and keeps the kit's still).
     kit: bool,
@@ -54,6 +68,12 @@ impl Default for Flourish {
                 hold: 0.0,
                 millis: 0,
             }; HOLDS],
+            toggles: [Toggle {
+                token: FREE,
+                on: false,
+                flipped: 0,
+                seen: 0,
+            }; TOGGLES],
             kit: true,
         }
     }
@@ -99,6 +119,38 @@ impl Flourish {
         }
         let (_, shimmer) = self.shimmer.as_mut()?;
         shimmer.update(over, live::seconds())
+    }
+
+    /// How far the knob of switch `token`, now `on`, has slid since it last flipped: 0
+    /// just flipped to 1 settled. Follow only the switch the player is on (focused or
+    /// hovered); one seen for the first time is settled.
+    pub(crate) fn toggle(&mut self, token: MenuToken, on: bool) -> f32 {
+        let now = live::millis();
+        let slot = match self.toggles.iter().position(|kept| kept.token == token) {
+            Some(slot) => slot,
+            None => {
+                let slot = self
+                    .toggles
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, kept)| kept.seen)
+                    .map_or(0, |(slot, _)| slot);
+                self.toggles[slot] = Toggle {
+                    token,
+                    on,
+                    flipped: 0,
+                    seen: now,
+                };
+                return 1.0;
+            }
+        };
+        let kept = &mut self.toggles[slot];
+        kept.seen = now;
+        if kept.on != on {
+            kept.on = on;
+            kept.flipped = now;
+        }
+        (now.saturating_sub(kept.flipped) as f32 / TOGGLE_MS).min(1.0)
     }
 
     /// How far `token`'s hover holds, eased in while the pointer is `over` it and out

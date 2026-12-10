@@ -291,6 +291,9 @@ enum Section {
 }
 
 pub(crate) struct SettingsMenu {
+    /// The page whose headings appeared last (its line count and first heading) and
+    /// when, menu milliseconds: a new page's headings appear one after another.
+    headings_shown: Option<((usize, Option<usize>), u64)>,
     section: Section,
     tab: usize,
     selected: usize,
@@ -408,6 +411,7 @@ impl SettingsMenu {
 
     pub(crate) fn new() -> Self {
         Self {
+            headings_shown: None,
             section: Section::General,
             tab: 0,
             selected: 0,

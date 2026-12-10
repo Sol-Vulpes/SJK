@@ -370,11 +370,6 @@ impl Panel {
                 width: if chosen { 2.0 } else { 1.2 } * s,
                 color: color::alpha(colour, if chosen { 1.0 } else { 0.35 }),
             });
-            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(LIST_LEFT + 14.0, y + 14.0, 6.0, REFINE_HEIGHT - 28.0),
-                radius: 3.0 * s,
-                color: colour,
-            });
             text(
                 &mut self.ui,
                 TextFamily::Display,
@@ -1075,6 +1070,18 @@ impl Panel {
         let token = OFFER_BASE + index as u16;
         let state = can(&offer, self.forge.purse());
         let held = matches!(state, Can::Owned | Can::Bought);
+        // The flourishes: the offers come in one after another as the Forge opens; the
+        // one under the pointer leans to it under a spotlight, its edge lit, the others
+        // veiled.
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            index,
+            [x, y, width, height],
+            RADIUS,
+            (index, self.page_since),
+            0.35,
+        );
         let list = self.ui.draw_list_mut();
         let _ = list.push(DrawCommand::Backdrop {
             rect,
@@ -1098,11 +1105,6 @@ impl Panel {
             s,
             seconds,
         );
-        let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-            rect: frame.rect(x + 28.0, y, width - 56.0, 4.0),
-            radius: 2.0 * s,
-            color: colour,
-        });
         let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
             rect,
             radius: RADIUS * s,
@@ -1113,6 +1115,7 @@ impl Panel {
                 color::alpha(colour, 0.7)
             },
         });
+        self.lights.shine(&mut self.ui, frame, &lit);
         self.ui.hit_region(token, rect);
         text(
             &mut self.ui,
@@ -1252,6 +1255,7 @@ impl Panel {
             chosen && armed,
             OFFER_BUY_BASE + index as u16,
         );
+        self.lights.end(&mut self.ui, frame, lit);
         // The hub's answer under the card it was asked from.
         if let Some((outcome, Some(Press::Offer(asked)))) = self.forge.answer()
             && asked == index
@@ -1949,6 +1953,18 @@ impl Panel {
         let tier = item.skin.tier;
         let flash = self.first_look(crate::collection_seen::Kind::Kyber, item.skin.id);
         let area = frame.rect(x, y, width, height);
+        // The flourishes: the tile under the pointer leans to it under a spotlight, its
+        // edge lit, the others veiled; the grid comes in as the Forge opens.
+        let order = ((x - LIST_LEFT) / width.max(1.0) + (y - LIST_TOP) / height.max(1.0)).max(0.0);
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            item.index,
+            [x, y, width, height],
+            12.0,
+            (order as usize, self.page_since),
+            0.5,
+        );
         if chosen {
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect: frame.rect(x + 2.0, y + 9.0, width - 4.0, height),
@@ -1981,6 +1997,7 @@ impl Panel {
                 color: color::alpha(CHOSEN, 0.95),
             });
         }
+        self.lights.shine(&mut self.ui, frame, &lit);
         if chosen || hovered {
             crate::blade_pictures::focus(item.skin.id);
         }
@@ -2101,6 +2118,7 @@ impl Panel {
             s,
             seconds,
         );
+        self.lights.end(&mut self.ui, frame, lit);
         self.ui.hit_region(token, area);
     }
 
@@ -2122,6 +2140,18 @@ impl Panel {
         let flash = self.first_look(crate::collection_seen::Kind::Kyber, item.skin.id);
         let width = LIST_RIGHT - LIST_LEFT;
         let area = frame.rect(LIST_LEFT, y, width, ROW_HEIGHT);
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            item.index,
+            [LIST_LEFT, y + 3.0, width, ROW_HEIGHT - 6.0],
+            kit::TierSize::Row.radius(),
+            (
+                ((y - LIST_TOP) / ROW_HEIGHT).max(0.0) as usize,
+                self.page_since,
+            ),
+            0.0,
+        );
         // The tier's frame, one look everywhere (15/11/2026).
         kit::tier_frame(
             &mut self.ui,
@@ -2137,13 +2167,7 @@ impl Panel {
                 ..kit::TierLook::at(seconds)
             },
         );
-        if chosen {
-            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(LIST_LEFT - 12.0, y + 14.0, 4.0, ROW_HEIGHT - 28.0),
-                radius: 2.0 * s,
-                color: color::gold(),
-            });
-        }
+        self.lights.shine(&mut self.ui, frame, &lit);
         let swatch_rect = [LIST_LEFT + 10.0, y + 9.0, 330.0, ROW_HEIGHT - 18.0];
         let [sx, sy, sw, sh] = swatch_rect;
         let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
@@ -2229,6 +2253,7 @@ impl Panel {
             );
         }
         self.forge_price(frame, item, [LIST_RIGHT - 150.0, y + 30.0], 28.0);
+        self.lights.end(&mut self.ui, frame, lit);
         self.ui.hit_region(token, area);
     }
 

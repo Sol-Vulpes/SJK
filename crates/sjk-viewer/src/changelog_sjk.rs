@@ -88,9 +88,14 @@ impl Panel {
         let shown = self.first..self.releases.len().min(self.first + self.rows);
         let bottom = RAIL_TOP + shown.len() as f32 * RELEASE_STEP;
         let lit = shown.contains(&self.selected).then(|| {
-            RAIL_TOP + (self.selected - self.first) as f32 * RELEASE_STEP + RELEASE_HEIGHT * 0.5
+            [
+                RAIL_X + 14.0,
+                RAIL_TOP + (self.selected - self.first) as f32 * RELEASE_STEP - 4.0,
+                RAIL_WIDTH - 14.0,
+                RELEASE_HEIGHT + 4.0,
+            ]
         });
-        kit::rail(
+        kit::rail_lit(
             &mut self.ui,
             frame,
             RAIL_X,

@@ -247,23 +247,16 @@ pub(crate) fn draw(
         ),
     );
     let _ = list.push(DrawCommand::PopClip);
+    // An SJK player's card has a gold edge all round (no bar along its top).
     let _ = list.push(DrawCommand::Border {
         rect: card,
         radius: 9.0 * u,
         width: 1.0 * u,
-        color: color::alpha(color::holo(), 0.28),
-    });
-    let _ = list.push(DrawCommand::RoundedRect {
-        rect: Rect::new(card.x + 14.0 * u, card.y, width - 28.0 * u, 2.0 * u),
-        radius: 1.0 * u,
-        color: color::alpha(
-            if person.key_id.is_some() {
-                color::gold()
-            } else {
-                color::holo()
-            },
-            0.7,
-        ),
+        color: if person.key_id.is_some() {
+            color::alpha(color::gold(), 0.5)
+        } else {
+            color::alpha(color::holo(), 0.28)
+        },
     });
     let x = card.x + PAD * u;
     let inner = width - 2.0 * PAD * u;

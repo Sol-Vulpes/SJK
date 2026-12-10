@@ -24,6 +24,7 @@ pub(crate) mod effects;
 pub(crate) mod home;
 pub(crate) mod hover;
 pub(crate) mod kit;
+pub(crate) mod lit;
 pub(crate) mod loading;
 pub(crate) mod recent;
 pub(crate) mod settings;

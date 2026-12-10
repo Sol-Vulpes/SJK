@@ -57,6 +57,11 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Shorter freezes when a player comes in with a new model, or dies with it the first time: the model is prepared off the render thread and goes in over several frames (one model held the picture for 0.24 seconds) _(Kushina)_
 - Credits and kyber shards count up after a gain (Holocrons, Forge, status bar), and holocron prizes and new medals' names resolve letter by letter _(Sol)_
 - Menu effects keep still over a match while Tactical mode is on; Settings > Interface > Menus > Menu effects (`ui_effects`) turns them all off _(Sol)_
+- SJK UI: chosen and focused rows no longer carry a gold bar at their side: they sit on a soft lit band whose gold edge glows nearest the pointer, easing in and out (Settings, main page, server browser, Create game, player pages, SJK chat, Esc menu, Collection and the smaller pages) _(Sol)_
+- SJK UI: buttons light their edge under the pointer, segments press and ripple, switches slide when flipped, fields, colour chips and pop-up cards glow under the pointer, Settings headings appear word by word, and a light sweeps the loading line _(Sol, after Aceternity UI's ideas)_
+- Server browser: the chosen server's name resolves letter by letter, its map picture leans towards the pointer under a soft light, and player counts and pings count to their new values _(Sol)_
+- Collection comes alive: the hall's tiles rise in one after another, names appear and counts tick up; the tile under the pointer lights, glows and leans while the others dim, on every Collection page and Holocrons too _(Sol, after Aceternity UI's ideas)_
+- Rarity no longer shows as a coloured bar on tiles or rows: Uncommon and up take a tinted glass and edge in their colour, Rare and up a soft glow from the top; a new medal arrives under a lamp _(Sol)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 

@@ -42,6 +42,8 @@ mod finishers;
 pub(crate) mod forge;
 #[path = "collection_forge_view.rs"]
 mod forge_view;
+#[path = "collection_fx.rs"]
+pub(crate) mod fx;
 #[path = "collection_hall.rs"]
 pub(crate) mod hall;
 #[path = "collection_history.rs"]
@@ -952,6 +954,14 @@ pub(crate) struct Panel {
     /// The blade skins the hub's packs brought, the swatches' looks (`sjk_packs.rs`);
     /// taken again only when they change ([`Panel::follow_skins`]).
     pub(super) skins: std::sync::Arc<crate::saber_skins::LoadedSkins>,
+    /// When the page on show (the hall or a kind) was shown ([`fx::Opening`]), and the
+    /// milliseconds since, this frame: its things rise in and its counts tick up.
+    page_opening: fx::Opening,
+    pub(super) page_since: u64,
+    /// The pointer's light over the page's tiles and rows ([`fx::Lights`]).
+    pub(super) lights: fx::Lights,
+    /// When the Kybers card's shader was chosen: its name rises in on a new choice.
+    pub(super) name_shown: fx::Opening,
     /// The History tab: its filter, rows and reads ([`history`]).
     history: history::History,
     /// The Inventory tab: its search, order and list ([`inventory`]).
@@ -1113,6 +1123,10 @@ impl Panel {
             widen: 1.0,
             epoch: Instant::now(),
             skins: Default::default(),
+            page_opening: Default::default(),
+            page_since: 0,
+            lights: Default::default(),
+            name_shown: Default::default(),
             history: Default::default(),
             inventory: Default::default(),
             #[cfg(test)]

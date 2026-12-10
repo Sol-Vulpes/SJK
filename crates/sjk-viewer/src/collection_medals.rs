@@ -209,6 +209,15 @@ impl Panel {
         let held = showing.award.is_some();
         let chosen = index == self.medal;
         let token = MEDAL_BASE + index as u16;
+        // The flourishes: the medals come in one after another as the page opens; the
+        // others fade back while the pointer rests on one (focus).
+        let (_, item) = self.lights.begin_item(
+            &mut self.ui,
+            frame,
+            index,
+            [centre - art * 0.5, RAIL_Y - 10.0, art, art + 70.0],
+            (index, self.page_since),
+        );
         if held {
             glow(
                 &mut self.ui,
@@ -222,9 +231,10 @@ impl Panel {
         let rect = frame.rect(centre - art * 0.5, RAIL_Y - art * 0.04, art, art);
         self.medal_art(showing, rect, LEAN_KEY + index, seconds, 0.4);
         if chosen {
+            // Its pin on the rail, a gold dot (no bar).
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(centre - 2.0, RAIL_Y - 9.0, 4.0, 18.0),
-                radius: 2.0 * s,
+                rect: frame.rect(centre - 4.0, RAIL_Y - 4.0, 8.0, 8.0),
+                radius: 4.0 * s,
                 color: color::gold_bright(),
             });
         }
@@ -262,6 +272,7 @@ impl Panel {
             FontWeight::Regular,
             TextAlign::Center,
         );
+        self.lights.end_item(&mut self.ui, item);
         self.ui.hit_region(
             token,
             frame.rect(centre - art * 0.5, RAIL_Y - 10.0, art, art + 70.0),

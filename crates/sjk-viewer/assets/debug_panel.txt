@@ -11555,3 +11555,30 @@ test: Main page after start: lamp over Recent servers, heading fades in word by 
 test: Collection hall: light and glowing edge under the pointer. Profile: other tabs dim.
 test: Open a holocron: credits/shards count up with +N, prize name decrypts.
 test: ui_effects 0: all still; cg_tactical 1 in a match: all still.
+
+[fx-kit]
+area: Menus & settings
+title: No side bars: lit bands that glow near the pointer; switches slide, segments ripple
+change: Lit rows and rail entries: soft band + gold edge glowing near the pointer, no side bar.
+change: Switches slide, segments sink and ripple, headings appear word by word on page open.
+change: Main page rows glow, entries sink on click, profile card lights; loading line shimmers.
+test: Settings: hover rows and the rail; flip a switch; click a segment; open another page.
+test: Main page: hover a server row, click an entry, hover the profile card.
+
+[fx-browser]
+area: Menus & settings
+title: Browser and pages: lit rows, name decrypt, ticking counts, lit picture
+change: Chosen/focused rows: warm band + glowing gold edge, no bar (browser, pages, chat, Esc).
+change: Browser: name decrypts on choose, picture tilts/lights, players and ping tick.
+change: Create game rows/controls light and press; medal pop-up has a lamp; team marks are dots.
+test: Servers: hover rows, sources, the picture; Up/Down: name decrypts, moving border on row.
+test: Refresh: counts tick. Create game, Esc > Players, SJK chat mention: no side bar anywhere.
+
+[fx-collection]
+area: Menus & settings
+title: Collection: rising tiles, spotlight, dim the rest, ticking counts, no side bars
+change: Hall tiles rise in, names appear, counts tick; pointed tile lights, glows, leans.
+change: Every Collection page lights the tile/row under the pointer and dims the others.
+change: No coloured bar on tiles/rows: tier shows as tinted glass, edge and top glow.
+test: Open the Collection: tiles rise one by one, counts tick. Point at a tile: others dim.
+test: Kybers wall/list, Forge shop, Tags, Toys, Holocrons: hovered item lit, the rest dimmed.

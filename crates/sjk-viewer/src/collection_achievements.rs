@@ -272,8 +272,11 @@ impl Panel {
         }
         let s = frame.s;
         let (unlocked, total) = crate::achievements::tally(standings);
-        self.lead(frame, &format!("{unlocked} of {total} unlocked"), "");
-        let fraction = unlocked as f32 / total.max(1) as f32;
+        // The count ticks up and the bar fills as the page opens.
+        let ticked = super::fx::count_share(self.page_since);
+        let shown = super::fx::counted(unlocked as u64, ticked);
+        self.lead(frame, &format!("{shown} of {total} unlocked"), "");
+        let fraction = unlocked as f32 / total.max(1) as f32 * ticked;
         bar(
             &mut self.ui,
             frame,
@@ -398,6 +401,23 @@ impl Panel {
         let chosen = index == self.achievement;
         let done = standing.unlocked.is_some();
         let centre = [x + CELL * 0.5 - 4.0, top + RADIUS + 4.0];
+        // The flourishes: the wall comes in as the page opens; the medallion under the
+        // pointer glows, the others fade back (focus).
+        let cell = [centre[0] - CELL * 0.5, top, CELL - 4.0, RADIUS * 2.0 + 52.0];
+        let order = (x / CELL + top / (RADIUS * 2.0 + 52.0)).max(0.0) as usize % 40;
+        let (hover, item) =
+            self.lights
+                .begin_item(&mut self.ui, frame, index, cell, (order, self.page_since));
+        if let Some(hover) = hover {
+            glow(
+                &mut self.ui,
+                frame,
+                centre,
+                RADIUS * 1.9,
+                color::gold_bright(),
+                0.32 * hover.hold,
+            );
+        }
         if done {
             glow(
                 &mut self.ui,
@@ -464,6 +484,7 @@ impl Panel {
             );
             y += 17.0;
         }
+        self.lights.end_item(&mut self.ui, item);
         self.ui.hit_region(
             ACHIEVEMENT_BASE + index as u16,
             frame.rect(centre[0] - CELL * 0.5, top, CELL - 4.0, RADIUS * 2.0 + 52.0),

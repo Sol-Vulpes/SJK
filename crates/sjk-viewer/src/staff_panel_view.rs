@@ -532,7 +532,7 @@ impl Panel {
             let y = PLAYERS_TOP + index as f32 * PLAYER_ROW;
             let row = [LEFT_X, y, LEFT_WIDTH, PLAYER_ROW - 4.0];
             if self.focus == token || selected.as_deref() == Some(player.key_id.as_str()) {
-                kit::band(&mut self.ui, frame, row);
+                crate::menu::sjk::lit::focus_band(&mut self.ui, frame, row);
             }
             let name = if player.name.is_empty() {
                 "(no name yet)".to_owned()
