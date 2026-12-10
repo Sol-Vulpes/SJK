@@ -4,7 +4,14 @@
 //! sub-headings, the search pill, the lit rail, and the pop-up card over its
 //! scrim. Every position is in frame pixels ([`Frame`]); text
 //! goes through [`text`] in the UI's families.
+//!
+//! The pieces carry the SJK UI's flourishes themselves (`docs/sjk-ui.md`, "Where the
+//! menus use them"), so every screen drawn with them gets them: a lit row or entry is a
+//! soft band with a glowing edge ([`lit_band`], never a bar at its side), buttons and
+//! segments sink when pressed and light their edge near the pointer, tiles take the
+//! spotlight ([`tile_light`]), headings can appear word by word ([`heading_revealed`]).
 
+use super::effects::{self, elements, live};
 pub(crate) use super::tier_frame::{
     TierLook, TierSize, card_tier, holocron_tier, tier_frame, tier_mark, tier_mark_width, tier_step,
 };
@@ -64,26 +71,139 @@ fn edge(focused: bool) -> Color {
     }
 }
 
-/// The focused row's band over `rect` (frame pixels), with its gold bar.
-pub(crate) fn band(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4]) {
+/// How far outside an area the pointer still lights its edge, frame pixels (the glowing
+/// edge's own reach, `docs/sjk-ui.md`, "Effects", 9).
+const LIGHT_REACH: f32 = 40.0;
+
+/// Where the light of the lit area `area` (window pixels) falls: the pointer while it is
+/// over the area or within `reach` (window pixels) of it, else the area's middle (the
+/// keys lit it); and whether the pointer is over the area itself.
+fn light_on(area: Rect, reach: f32) -> ([f32; 2], bool) {
+    let middle = [area.x + area.width * 0.5, area.y + area.height * 0.5];
+    match live::pointer() {
+        Some([px, py])
+            if px >= area.x - reach
+                && px <= area.right() + reach
+                && py >= area.y - reach
+                && py <= area.bottom() + reach =>
+        {
+            let inside = px >= area.x && px <= area.right() && py >= area.y && py <= area.bottom();
+            ([px, py], inside)
+        }
+        _ => (middle, false),
+    }
+}
+
+/// Whether this canvas's kit pieces move (`ui_effects` on, and not the gallery's canvas,
+/// which shows each flourish alone).
+fn moves(canvas: &MenuCanvas) -> bool {
+    effects::enabled() && canvas.flourish.kit_moves()
+}
+
+/// A lit row or entry over `rect` (frame pixels, corners of `radius`), as strong as
+/// `strength` (0 to 1): a soft wash of the line-work and the theme's gold under a faint
+/// gold edge, and with the effects on the edge glowing brightest nearest the pointer (or
+/// round the row's middle when the keys lit it) and a soft light under the pointer while
+/// it is on the row. Never a bar at its side (Sol, 10/12/2026: side stripes read as
+/// "AI design"). Off: the wash and the faint edge.
+pub(crate) fn lit_band(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    rect: [f32; 4],
+    radius: f32,
+    strength: f32,
+) {
+    let a = strength.clamp(0.0, 1.0);
+    if a <= 0.0 {
+        return;
+    }
     let [x, y, width, height] = rect;
     let s = frame.s;
+    let area = frame.rect(x, y, width, height);
     push(
         canvas,
         DrawCommand::RoundedRect {
-            rect: frame.rect(x, y, width, height),
-            radius: 10.0 * s,
-            color: color::alpha(color::holo(), 0.09),
+            rect: area,
+            radius: radius * s,
+            color: color::alpha(color::holo(), 0.08 * a),
         },
     );
     push(
         canvas,
         DrawCommand::RoundedRect {
-            rect: frame.rect(x, y + height * 0.2, 4.0, height * 0.6),
-            radius: 2.0 * s,
-            color: color::gold_bright(),
+            rect: area,
+            radius: radius * s,
+            color: color::alpha(color::gold(), 0.07 * a),
         },
     );
+    push(
+        canvas,
+        DrawCommand::Border {
+            rect: area,
+            radius: radius * s,
+            width: s,
+            color: color::alpha(color::gold(), 0.3 * a),
+        },
+    );
+    if effects::enabled() {
+        let (light, inside) = light_on(area, LIGHT_REACH * s);
+        if inside {
+            effects::spotlight(canvas, frame, rect, radius, light, 0.7 * a, live::seconds());
+        }
+        elements::glow_edge(canvas, frame, rect, radius, light, a);
+    }
+}
+
+/// The focused row's band over `rect` (frame pixels): a [`lit_band`].
+pub(crate) fn band(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4]) {
+    lit_band(canvas, frame, rect, 10.0, 1.0);
+}
+
+/// [`band`] for the row answering to `token`, `lit` or not, eased in and out (about a
+/// third of a second): the band follows the keys or the pointer down a list, the row
+/// left fading behind it. Draw it for every row, lit or not. Off: lit rows only, at once.
+pub(crate) fn band_eased(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    rect: [f32; 4],
+    token: u16,
+    lit: bool,
+) {
+    let strength = if moves(canvas) {
+        canvas.flourish.hold(token, lit)
+    } else if lit {
+        1.0
+    } else {
+        0.0
+    };
+    lit_band(canvas, frame, rect, 10.0, strength);
+}
+
+/// A tile's light, for any tile or card the pointer can rest on (the Collection hall's
+/// look): the spotlight under the pointer and the tile's edge glowing nearest it, eased in
+/// and out with the pointer on `token`, over the tile at `rect` (frame pixels, corners of
+/// `radius`). A `selected` tile keeps its edge lit round its middle while the pointer is
+/// elsewhere. Draw it after the tile's ground and before its pictures. Off: nothing (the
+/// tile keeps its own frame).
+pub(crate) fn tile_light(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    rect: [f32; 4],
+    radius: f32,
+    token: u16,
+    selected: bool,
+) {
+    if !moves(canvas) {
+        return;
+    }
+    let hovered = canvas.token_hovered(token);
+    let hold = canvas.flourish.hold(token, hovered);
+    let [x, y, width, height] = rect;
+    let area = frame.rect(x, y, width, height);
+    let (light, _) = light_on(area, LIGHT_REACH * frame.s);
+    effects::spotlight(canvas, frame, rect, radius, light, hold, live::seconds());
+    let edge = if selected { hold.max(0.75) } else { hold };
+    elements::glow_edge(canvas, frame, rect, radius, light, edge);
 }
 
 /// Darkness over the whole window under a pop-up card, deep enough that the
@@ -130,6 +250,14 @@ pub(crate) fn card(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4]) {
             color: color::alpha(color::holo(), 0.45),
         },
     );
+    // The pointer over the card: a soft light under it, the edge lit nearest it.
+    if effects::enabled() {
+        let area = frame.rect(x, y, width, height);
+        if let (light, true) = light_on(area, 0.0) {
+            effects::spotlight(canvas, frame, rect, 18.0, light, 0.55, live::seconds());
+            elements::glow_edge(canvas, frame, rect, 18.0, light, 0.8);
+        }
+    }
 }
 
 /// A tick box whose left edge is `x`, centred on `y`: an outlined square, gold
@@ -224,9 +352,39 @@ pub(crate) fn switch(
     on: bool,
     focused: bool,
 ) -> f32 {
+    switch_for(canvas, frame, right, y, on, focused, None)
+}
+
+/// [`switch`] for the control answering to `token` (its row's, when a click on the row
+/// flips it): it sinks when pressed, its knob slides across when it flips, and its edge
+/// glows near the pointer while focused or hovered.
+pub(crate) fn switch_for(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    right: f32,
+    y: f32,
+    on: bool,
+    focused: bool,
+    token: Option<u16>,
+) -> f32 {
     let label_width = 34.0;
     let x = right - label_width - 12.0 - SWITCH[0];
     let track = [x, y - SWITCH[1] * 0.5, SWITCH[0], SWITCH[1]];
+    let flourish = token.filter(|_| moves(canvas));
+    let lit = flourish.is_some_and(|token| focused || canvas.token_hovered(token));
+    let press = flourish.and_then(|token| canvas.flourish.press_of(token));
+    // Only the switch the player is on is followed, so its flip slides.
+    let slide = match flourish {
+        Some(token) if lit => canvas.flourish.toggle(token, on),
+        _ => 1.0,
+    };
+    let [tx, ty, tw, th] = track;
+    let window = frame.rect(tx, ty, tw, th);
+    let pressed = elements::push_press(
+        canvas,
+        window,
+        elements::press_scale(press.map(|(_, since)| since)),
+    );
     if on {
         pill(canvas, frame, track, color::gold());
     } else {
@@ -234,7 +392,6 @@ pub(crate) fn switch(
         outline(canvas, frame, track, color::alpha(color::holo(), 0.45));
     }
     if focused {
-        let [tx, ty, tw, th] = track;
         outline(
             canvas,
             frame,
@@ -242,10 +399,17 @@ pub(crate) fn switch(
             edge(true),
         );
     }
+    if lit {
+        let (light, _) = light_on(window, LIGHT_REACH * frame.s);
+        elements::glow_edge(canvas, frame, track, th * 0.5, light, 1.0);
+    }
+    let (right_knob, left_knob) = (x + SWITCH[0] - 4.0 - KNOB, x + 4.0);
+    // Eased out across from where it stood before the flip.
+    let eased = 1.0 - (1.0 - slide) * (1.0 - slide) * (1.0 - slide);
     let knob = if on {
-        x + SWITCH[0] - 4.0 - KNOB
+        left_knob + (right_knob - left_knob) * eased
     } else {
-        x + 4.0
+        right_knob + (left_knob - right_knob) * eased
     };
     pill(
         canvas,
@@ -271,6 +435,7 @@ pub(crate) fn switch(
         FontWeight::Regular,
         TextAlign::End,
     );
+    effects::pop_tilt(canvas, pressed);
     x
 }
 
@@ -400,15 +565,46 @@ pub(crate) fn segments(
         edge(focused),
     );
     x += inset;
+    let flourish = moves(canvas);
     for (index, label) in labels.iter().enumerate() {
         let width = segment_width(label);
         let token = token_base + index as u16;
         let segment = [x, top + inset, width, CONTROL_HEIGHT - inset * 2.0];
         let hovered = canvas.token_hovered(token);
+        let [sx, sy, sw, sh] = segment;
+        let window = frame.rect(sx, sy, sw, sh);
+        // Pressed, it sinks and springs back, rippling from the click as it lights.
+        let press = flourish.then(|| canvas.flourish.press_of(token)).flatten();
+        let pressed = elements::push_press(
+            canvas,
+            window,
+            elements::press_scale(press.map(|(_, since)| since)),
+        );
         if index == current {
             pill(canvas, frame, segment, color::gold());
+            if let Some((at, since)) = press {
+                let middle = [
+                    window.x + window.width * 0.5,
+                    window.y + window.height * 0.5,
+                ];
+                elements::ripple(
+                    canvas,
+                    frame,
+                    segment,
+                    sh * 0.5,
+                    at.unwrap_or(middle),
+                    since,
+                );
+            }
         } else if hovered {
             pill(canvas, frame, segment, color::alpha(color::holo(), 0.16));
+        }
+        if flourish {
+            let hold = canvas.flourish.hold(token, hovered);
+            if hold > 0.0 {
+                let (light, _) = light_on(window, LIGHT_REACH * frame.s);
+                elements::glow_edge(canvas, frame, segment, sh * 0.5, light, hold);
+            }
         }
         let colour = match (index == current, hovered) {
             (true, _) => Color::new(0.078, 0.063, 0.02, 1.0),
@@ -425,8 +621,8 @@ pub(crate) fn segments(
             FontWeight::Regular,
             TextAlign::Center,
         );
-        let [sx, sy, sw, sh] = segment;
-        canvas.hit_region(token, frame.rect(sx, sy, sw, sh));
+        effects::pop_tilt(canvas, pressed);
+        canvas.hit_region(token, window);
         x += width;
     }
 }
@@ -444,6 +640,7 @@ pub(crate) fn field(
     let [x, y, width, height] = rect;
     pill(canvas, frame, rect, color::alpha(color::space(), 0.6));
     outline(canvas, frame, rect, edge(focused));
+    control_glow(canvas, frame, rect, focused);
     if focused && !caret && crate::text_entry::selection_shown() {
         // Ctrl+A: the field's text is selected.
         let _ = canvas.draw_list_mut().push(DrawCommand::SolidRect {
@@ -481,6 +678,28 @@ pub(crate) fn field(
             } else {
                 color::muted()
             },
+        );
+    }
+}
+
+/// The glowing edge of a framed control (a pill) at `rect` (frame pixels): bright near
+/// the pointer while it is over the control, softer round its middle while the keys
+/// focus it. Off: nothing (its outline says it).
+fn control_glow(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4], focused: bool) {
+    if !moves(canvas) {
+        return;
+    }
+    let [x, y, width, height] = rect;
+    let area = frame.rect(x, y, width, height);
+    let (light, inside) = light_on(area, 0.0);
+    if inside || focused {
+        elements::glow_edge(
+            canvas,
+            frame,
+            rect,
+            height * 0.5,
+            light,
+            if inside { 1.0 } else { 0.7 },
         );
     }
 }
@@ -574,6 +793,7 @@ pub(crate) fn cycler(
     let [x, y, width, height] = rect;
     pill(canvas, frame, rect, color::alpha(color::space(), 0.6));
     outline(canvas, frame, rect, edge(focused));
+    control_glow(canvas, frame, rect, focused);
     let middle = y + height * 0.5;
     let tint = if focused {
         color::text()
@@ -621,8 +841,27 @@ pub(crate) fn chips(
     let share = width / colours.len().max(1) as f32;
     let middle = y + height * 0.5;
     let size = (share - 10.0).min(height - 8.0).min(26.0);
+    // The chip under the pointer: its ring glows nearest it.
+    let under = moves(canvas)
+        .then(|| light_on(frame.rect(x, y, width, height), 0.0))
+        .filter(|(_, inside)| *inside)
+        .map(|(light, _)| {
+            let share_at = ((light[0] - frame.point(x, y)[0]) / (share * frame.s)).floor();
+            (share_at.max(0.0) as usize, light)
+        });
     for (index, colour) in colours.iter().enumerate() {
         let centre = x + share * (index as f32 + 0.5);
+        if let Some((_, light)) = under.filter(|(chip, _)| *chip == index) {
+            let ring = size + 10.0;
+            elements::glow_edge(
+                canvas,
+                frame,
+                [centre - ring * 0.5, middle - ring * 0.5, ring, ring],
+                ring * 0.5,
+                light,
+                1.0,
+            );
+        }
         if index == active {
             let ring = size + 10.0;
             pill(
@@ -788,6 +1027,14 @@ pub(crate) fn look_button(
                 color::alpha(color::holo(), 0.18)
             },
         );
+    }
+    // Its edge lights near the pointer resting on it, eased in and out.
+    if flourish {
+        let hold = canvas.flourish.hold(token, hovered);
+        if hold > 0.0 {
+            let (light, _) = light_on(window, LIGHT_REACH * frame.s);
+            elements::glow_edge(canvas, frame, rect, height * 0.5, light, hold);
+        }
     }
     if flourish && primary {
         if let Some((at, since)) = press {
@@ -964,14 +1211,7 @@ pub(crate) fn list_marked(
         let token = token_base + index as u16;
         let hovered = canvas.token_hovered(token);
         if index == highlighted || hovered {
-            push(
-                canvas,
-                DrawCommand::RoundedRect {
-                    rect: frame.rect(x + 6.0, top, width - 12.0, row),
-                    radius: 8.0 * s,
-                    color: color::alpha(color::holo(), 0.12),
-                },
-            );
+            lit_band(canvas, frame, [x + 6.0, top, width - 12.0, row], 8.0, 1.0);
         }
         if index == current {
             pill(
@@ -1159,6 +1399,48 @@ pub(crate) fn heading_in(
     }
 }
 
+/// [`heading`] appearing `millis` after its page opened: its words rise into place one
+/// after another ([`effects::reveal_in`]) and its rule draws out after them. Off, or once
+/// in place, the plain heading.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn heading_revealed(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    x: f32,
+    y: f32,
+    width: f32,
+    label: &str,
+    millis: u64,
+) {
+    let words = label.split(' ').filter(|word| !word.is_empty()).count();
+    if !effects::enabled() || millis >= effects::reveal_length(words) {
+        heading(canvas, frame, x, y, width, label);
+        return;
+    }
+    let colour = color::holo();
+    let label_width = 8.5 * label.chars().count() as f32 + 22.0;
+    effects::reveal_in(
+        canvas,
+        frame,
+        label,
+        [x, y - 15.0, label_width + 40.0, 30.0],
+        (22.0, FontWeight::Regular, TextAlign::Start),
+        colour,
+        millis,
+    );
+    let rule = x + label_width;
+    let drawn = effects::reveal_progress(words.saturating_sub(1), millis);
+    if rule < x + width && drawn > 0.0 {
+        push(
+            canvas,
+            DrawCommand::SolidRect {
+                rect: frame.rect(rule, y, (x + width - rule) * drawn, 1.0),
+                color: color::alpha(colour, 0.22),
+            },
+        );
+    }
+}
+
 /// The search pill over `rect` answering to `token`: a lens, the typed
 /// `query` (with a cursor while `active`) or `prompt`, and at its end how many
 /// were `found` while a search is typed, or else the `/` key that opens it.
@@ -1266,8 +1548,9 @@ pub(crate) fn search(
 }
 
 /// The lit rail down a list of entries: a holo line at `x` from `top` to
-/// `bottom`, fading at its ends, with a gold segment beside the entry centred
-/// on `lit` (frame pixels), when one is lit.
+/// `bottom`, fading at its ends, and the entry centred on `lit` (frame pixels), when
+/// one is lit, on a [`lit_band`] from just right of the line (the rails' entries are
+/// 330 wide and about 52 tall). No gold segment by the line any more (10/12/2026).
 pub(crate) fn rail(
     canvas: &mut MenuCanvas,
     frame: &Frame,
@@ -1275,6 +1558,26 @@ pub(crate) fn rail(
     top: f32,
     bottom: f32,
     lit: Option<f32>,
+) {
+    rail_lit(
+        canvas,
+        frame,
+        x,
+        top,
+        bottom,
+        lit.map(|y| [x + 14.0, y - 26.0, 316.0, 52.0]),
+    );
+}
+
+/// [`rail`] with the lit entry's own area `lit` (frame pixels), for rails whose entries
+/// are not the usual size.
+pub(crate) fn rail_lit(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    x: f32,
+    top: f32,
+    bottom: f32,
+    lit: Option<[f32; 4]>,
 ) {
     let height = bottom - top;
     let line = color::alpha(color::holo(), 0.5);
@@ -1293,13 +1596,8 @@ pub(crate) fn rail(
         line,
         clear,
     );
-    if let Some(y) = lit {
-        pill(
-            canvas,
-            frame,
-            [x - 3.0, y - 20.0, 8.0, 40.0],
-            color::gold_bright(),
-        );
+    if let Some(entry) = lit {
+        lit_band(canvas, frame, entry, 12.0, 1.0);
     }
 }
 
