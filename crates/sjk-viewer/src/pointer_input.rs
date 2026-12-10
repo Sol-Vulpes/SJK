@@ -151,6 +151,7 @@ impl RefocusClick {
 impl GpuState {
     pub(crate) fn pointer_moved(&mut self, position: PhysicalPosition<f64>) {
         self.cursor_position = [position.x as f32, position.y as f32];
+        crate::menu::sjk::effects::live::note_pointer(self.cursor_position);
         self.route_pointer(InputEvent::PointerMove(Vec2::new(
             self.cursor_position[0],
             self.cursor_position[1],
@@ -158,6 +159,7 @@ impl GpuState {
     }
 
     pub(crate) fn pointer_left(&mut self) {
+        crate::menu::sjk::effects::live::note_pointer_left();
         self.route_pointer(InputEvent::PointerLeave);
     }
 

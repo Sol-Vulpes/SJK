@@ -358,6 +358,12 @@ impl ViewerConsole {
         self.profile_panel.show_emoji();
     }
 
+    /// Put the keyboard on the open page's "See the board", for a world shot.
+    #[cfg(test)]
+    pub(crate) fn profile_focus_board(&mut self) {
+        self.profile_panel.focus_board_for_shot();
+    }
+
     /// Type `text` into the open page's bio, for a world shot.
     #[cfg(test)]
     pub(crate) fn profile_type_bio(&mut self, text: &str) {

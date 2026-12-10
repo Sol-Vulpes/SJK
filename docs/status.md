@@ -1,3 +1,24 @@
+## SJK UI effects in the real menus (10/12/2026)
+
+`personal/menu-effects`, based on `main` `b03171c92`. Sol's picks from the effects gallery
+(1, 3, 4, 5, 7 and 9 to 16) now sit in the real SJK menus
+([sjk-ui.md](sjk-ui.md#where-the-menus-use-them)): every kit button sinks when clicked
+(the gold one ripples), the gold button under the pointer shimmers and the keyboard's
+button carries the moving border once a key moved last; a lamp over the main page's
+servers' heading, which appears word by word on the session's first view; spotlight and
+glowing edge on the Collection hall's tile under the pointer; the Profile tabs' focus;
+credits and shards counting up after a gain on the Holocrons page, the Forge and the
+status bar's credits; the holocron opening's prize names and the new medal's name
+decrypting. Over a match with Tactical mode on they all keep still. Not used: meteors,
+sparkles (Sol's no), flip words (no tagline), the dock (the Esc strip's tools already
+carry names), tilt (the cards already tilt). Busiest screen measured by
+`ui_effects_gpu_cost` on an RTX 5080: the hall's twelve tiles 3.9 us, with a tile's
+spotlight and glowing edge and a shimmering, rippling, bordered button 4.5 us (+0.6 us).
+Verified by unit tests and the off-screen `menu_effects_shots` world shots (main page at
+four moments, hall, Holocrons gain and keys, Profile tabs, a press, the keys' border),
+before and after; not seen in a game window, so live pointer feel, keyboard modality
+switching and the medal and holocron decrypts (no shot) are untested by hand.
+
 ## SJK UI effects gallery, page 2 (10/12/2026)
 
 `personal/ui-effects-gallery-2`, based on `main` `4e5398adb`. Sol liked the lamp, spotlight,
