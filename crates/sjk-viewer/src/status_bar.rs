@@ -11,13 +11,15 @@
 //!   `cg_statusBarToysSide 1` puts them back there), then the player's credits and DOOM
 //!   coins (the hub's numbers, each an icon and
 //!   its number), then their match: the Force powers known (the selected one lit, one in
-//!   use dotted) and their place and score (the teams' scores in a team game). Until
+//!   use dotted), their place and score (the teams' scores in a team game) and the time
+//!   left when the server sets a time limit (in the centre, after the weapons, until
+//!   10/12/2026; Sol: "the time left on the left side, not in the middle"). Until
 //!   25/11/2026 the kyber shards, the dormant kybers, the Collection's New nudge, the
 //!   saber's kyber and what was on about the player stood there too (Sol: not needed).
 //!   The Force powers' levels are not shown: protocol 26 sends only Jump's and Sense's,
 //!   and the rest would be guesses.
 //! - **Centre:** the weapons they hold, by their selection icons, the one in hand lit with
-//!   its ammunition after the row, and the time left when the server sets a time limit.
+//!   its ammunition after the row.
 //! - **Right:** who joins and leaves
 //!   ([`feed`]), the server's name, the map, the game type, the players on the server over
 //!   its slots, the ping (the server's measure, as the scoreboard shows it, [`ping`]), the
@@ -193,8 +195,8 @@ impl Part {
         Self::Coins,
         Self::Force,
         Self::Score,
-        Self::Weapons,
         Self::TimeLeft,
+        Self::Weapons,
         Self::Feed,
         Self::Server,
         Self::Map,
@@ -274,8 +276,8 @@ impl Part {
     pub(crate) const fn group(self, toys_left: bool) -> Group {
         match self {
             Self::Toys if toys_left => Group::Left,
-            Self::Credits | Self::Coins | Self::Force | Self::Score => Group::Left,
-            Self::Weapons | Self::TimeLeft => Group::Centre,
+            Self::Credits | Self::Coins | Self::Force | Self::Score | Self::TimeLeft => Group::Left,
+            Self::Weapons => Group::Centre,
             _ => Group::Right,
         }
     }
@@ -1658,7 +1660,9 @@ mod tests {
         let widths = [60.0, 50.0, 50.0, 40.0];
         let mut xs = [0.0; 4];
         let mut kept = [false; 4];
-        arrange(&parts, &widths, 420.0, true, &mut xs, &mut kept);
+        // The time left stands on the left (60), the feed and frame rate on the right (168):
+        // with 232 of room, one feed entry has to go.
+        arrange(&parts, &widths, 260.0, true, &mut xs, &mut kept);
         assert_eq!(kept, [true, false, true, true]);
         // A piece without width is never kept; with room, everything is.
         arrange(

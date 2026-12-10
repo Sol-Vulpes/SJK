@@ -4281,8 +4281,9 @@ below list the 16 parts left.
 
 **Since 21/11/2026 one bar, at the bottom** (Sol: "merge the new top bar we did with the
 bottom bar, so we only have a bottom bar"; one row, trimmed). The top bar's parts moved
-into it: on the left after the money the Force powers and the place and score, in the
-centre after the weapons the time left, on the right after the toys the feed, the server's
+into it: on the left after the money the Force powers, the place and score and the time
+left (in the centre after the weapons until 10/12/2026, when Sol asked for it on the left),
+on the right after the toys the feed, the server's
 name, the map, the game type, the players, the ping and the frame rate, then the time and
 the date (`Part::ALL` is the bar's order). The server's name, the game type and the date
 start off (`Part::on_by_default`; a value saved earlier stays). When room runs out, one
