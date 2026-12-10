@@ -1824,7 +1824,7 @@ impl Panel {
             && !own
             && !message.staff
             && !message.creator
-            && message.tick != sjk_identity::Tick::Trusted;
+            && !message.tick.is_trusted();
         if !inputs.staff && !trusted {
             return;
         }

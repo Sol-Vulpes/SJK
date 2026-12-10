@@ -99,6 +99,7 @@ pub(crate) fn tick_texture(tick: sjk_identity::Tick) -> Option<sjk_ui::TextureId
         Tick::Jkr => 3,
         Tick::Staff => 4,
         Tick::Trusted => 5,
+        Tick::Moon => 6,
         Tick::Creator => return Some(sjk_ui::TextureId(icons::CREATOR_TICK_FIRST)),
     };
     Some(sjk_ui::TextureId(icons::TICK_ICON_FIRST + cell))
@@ -562,6 +563,7 @@ impl ShapeRenderer {
             sjk_identity::Tick::Jkr,
             sjk_identity::Tick::Staff,
             sjk_identity::Tick::Trusted,
+            sjk_identity::Tick::Moon,
         ]
         .into_iter()
         .enumerate()
