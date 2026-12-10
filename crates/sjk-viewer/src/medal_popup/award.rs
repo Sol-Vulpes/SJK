@@ -36,6 +36,12 @@ pub(crate) const GLINT_PERIOD: f32 = 6.0;
 const GLINT_TIME: f32 = 0.9;
 /// When the entrance's band of light crosses, from and to (seconds).
 const SWEEP: (f32, f32) = (0.95, 1.65);
+/// Where on a live medal's rim a glint catches as its band of light passes (degrees, 0
+/// to the right, clockwise) and how bright.
+const GLINTS: [(f32, f32); 2] = [(-128.0, 1.0), (-28.0, 0.7)];
+/// Seconds a live medal takes to spin in and face, and how many turns it makes.
+const SPIN_TIME: f32 = 1.1;
+const SPIN_TURNS: f32 = 1.25;
 /// Seconds of one breath of the glow behind a waiting medal (the emblem's core).
 const BREATH: f32 = 4.2;
 /// Seconds the ring of ticks takes to turn once: the main page's ring's four minutes.
@@ -266,6 +272,9 @@ pub(crate) struct Stage {
     pub(crate) rect: Rect,
     pub(crate) texture: TextureId,
     pub(crate) palette: Palette,
+    /// Drawn live from its 3D model ([`crate::medals::model`]): it spins in to face,
+    /// the lamp lights it and the bands of light run over its metal ([`pose`]).
+    pub(crate) live: bool,
 }
 
 impl Stage {
@@ -388,14 +397,22 @@ impl Stage {
 
         // The medal itself at its rank, then a band of light crossing it.
         let drawn = self.drawn(&moment);
+        let live = self.live && crate::medals::Medal::from_art(self.texture).is_some();
         match crate::medals::Medal::from_art(self.texture) {
-            Some(medal) => crate::medals::rank::draw_art(
-                list,
-                crate::medals::rank::Art {
+            Some(medal) => {
+                let art = crate::medals::rank::Art {
                     alpha: moment.medal,
                     ..crate::medals::rank::Art::new(medal, rank, drawn, seconds)
-                },
-            ),
+                };
+                crate::medals::rank::draw_art(
+                    list,
+                    if live {
+                        art.live(pose(t, exit, crate::menu::sjk::effects::enabled()))
+                    } else {
+                        art
+                    },
+                );
+            }
             None => {
                 let _ = list.push(DrawCommand::TexturedQuad {
                     rect: drawn,
@@ -404,8 +421,23 @@ impl Stage {
                 });
             }
         }
-        if let Some((at, strength)) = glint(t) {
+        // The live model's band of light runs over its metal in 3D ([`pose`]).
+        if let Some((at, strength)) = glint(t).filter(|_| !live) {
             shine(list, drawn, self.texture, at, strength);
+        }
+        // As the live medal's band passes its rim, a glint catches there.
+        if let Some((at, strength)) = glint(t).filter(|_| live) {
+            let (middle, radius) = Self::medallion(drawn);
+            for (angle, share) in GLINTS {
+                let (sin, cos) = angle.to_radians().sin_cos();
+                let point = [middle[0] + cos * radius, middle[1] + sin * radius];
+                let band = drawn.x + at * drawn.width;
+                let off = (band - point[0]) / (0.07 * drawn.width);
+                let light = strength * share * (-off * off).exp() * moment.medal;
+                if light > 0.02 {
+                    sparkle(list, point, 0.075 * drawn.width * light.sqrt(), light);
+                }
+            }
         }
         // A flash over the medallion as it lands.
         let flash = span(t, 0.5, 0.95);
@@ -461,6 +493,35 @@ impl Stage {
             }
         }
         canvas.pop_opacity();
+    }
+}
+
+/// How a live medal stands `t` seconds after it arrived (and `exit` seconds after it
+/// began to leave), with the menus' effects `moving`: it comes down leaning back and
+/// spinning, a turn and a quarter, and settles facing just as it lands; the lamp over it
+/// lights as it comes; the entrance's band of light and the softer ones every
+/// [`GLINT_PERIOD`] seconds run over its metal ([`glint`]); waiting, it sways gently on
+/// its ribbon; leaving, it turns away a little. Still, it faces, lit.
+pub(crate) fn pose(t: f32, exit: Option<f32>, moving: bool) -> crate::medals::model::Pose {
+    use crate::medals::model::Pose;
+    if !moving {
+        return Pose::STILL;
+    }
+    let spin = ease_out_back(span(t, 0.0, SPIN_TIME));
+    let waiting = Pose::idle_moving((t - ENTRANCE).max(0.0));
+    let settle = ease_out_cubic(span(t, ENTRANCE, ENTRANCE + 1.5));
+    let gone = exit.map_or(0.0, |exit| span(exit, 0.0, EXIT));
+    let turn = -SPIN_TURNS * TAU * (1.0 - spin) + waiting.turn * settle + 0.7 * gone;
+    let sweep = glint(t).map_or([0.0, 0.0], |(at, strength)| {
+        [((at + 0.3) / 1.6).clamp(0.0, 1.0), strength]
+    });
+    Pose {
+        turn,
+        sway: turn.clamp(-0.6, 0.6) * 0.3,
+        tilt: 0.35 * (1.0 - ease_out_cubic(span(t, 0.0, 0.7))) + waiting.tilt * settle,
+        sweep,
+        lamp: ease_out_cubic(span(t, 0.15, 0.85)),
+        seconds: t,
     }
 }
 
@@ -689,6 +750,7 @@ mod tests {
         let stage = Stage {
             rect: Rect::new(790.0, 176.0, 340.0, 340.0),
             texture: crate::medals::Medal::BugHunter.art(),
+            live: false,
             palette: Palette {
                 gold: Color::new(1.0, 0.8, 0.3, 1.0),
                 bright: Color::new(1.0, 0.9, 0.5, 1.0),
@@ -749,6 +811,7 @@ mod tests {
         let stage = Stage {
             rect: Rect::new(0.0, 0.0, 400.0, 400.0),
             texture: crate::medals::Medal::BugHunter.art(),
+            live: false,
             palette: Palette {
                 gold: Color::new(1.0, 0.8, 0.3, 1.0),
                 bright: Color::new(1.0, 0.9, 0.5, 1.0),

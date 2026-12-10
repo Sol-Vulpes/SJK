@@ -229,7 +229,7 @@ impl Panel {
             );
         }
         let rect = frame.rect(centre - art * 0.5, RAIL_Y - art * 0.04, art, art);
-        self.medal_art(showing, rect, LEAN_KEY + index, seconds, 0.4);
+        self.medal_art(showing, rect, LEAN_KEY + index, seconds, 0.4, false);
         if chosen {
             // Its pin on the rail, a gold dot (no bar).
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
@@ -281,7 +281,8 @@ impl Panel {
 
     /// `showing`'s whole picture over `rect` (window pixels) at `seconds`: a medal held
     /// in its rank's light, leaning towards the pointer under `key`; one not held dark,
-    /// at `dim` opacity.
+    /// at `dim` opacity. `live` draws it from its 3D model, turning gently on its
+    /// ribbon (`medals/model.rs`), as the medal up close is.
     fn medal_art(
         &mut self,
         showing: &Showing,
@@ -289,11 +290,24 @@ impl Panel {
         key: usize,
         seconds: f32,
         dim: f32,
+        live: bool,
     ) {
+        let pose = live.then(|| crate::medals::model::Pose::idle(seconds));
         let Some(award) = &showing.award else {
+            let texture = match pose {
+                Some(pose) => {
+                    crate::medals::model::show(
+                        showing.medal,
+                        rect.width,
+                        crate::medals::model::Pose { lamp: 0.3, ..pose },
+                    );
+                    showing.medal.live()
+                }
+                None => showing.medal.art(),
+            };
             let _ = self.ui.draw_list_mut().push(DrawCommand::TexturedQuad {
                 rect,
-                texture: showing.medal.art(),
+                texture,
                 color: Color::new(0.42, 0.45, 0.52, dim),
             });
             return;
@@ -301,11 +315,15 @@ impl Panel {
         let hover = (award.rank >= crate::medals::Rank::Engraved)
             .then(|| self.tilt.update(key, rect, self.pointer, seconds))
             .flatten();
+        let art = crate::medals::rank::Art {
+            hover,
+            ..crate::medals::rank::Art::new(award.medal, award.rank, rect, seconds)
+        };
         crate::medals::rank::draw_art(
             self.ui.draw_list_mut(),
-            crate::medals::rank::Art {
-                hover,
-                ..crate::medals::rank::Art::new(award.medal, award.rank, rect, seconds)
+            match pose {
+                Some(pose) => art.live(pose),
+                None => art,
             },
         );
     }
@@ -327,7 +345,7 @@ impl Panel {
             );
         }
         let rect = frame.rect(middle - BIG_ART * 0.5, top, BIG_ART, BIG_ART);
-        self.medal_art(showing, rect, LEAN_KEY_CLOSE, seconds, 0.45);
+        self.medal_art(showing, rect, LEAN_KEY_CLOSE, seconds, 0.45, true);
         let name = showing
             .award
             .as_ref()
@@ -569,8 +587,18 @@ mod tests {
                         if Medal::from_art(*texture).is_some())
                 })
                 .count();
-            // Each on the rail, and the chosen one up close.
-            assert_eq!(arts, Medal::COUNT + 1, "{viewport:?}");
+            let live = panel
+                .ui
+                .draw_list()
+                .commands()
+                .iter()
+                .filter(|command| {
+                    matches!(command, DrawCommand::TexturedQuad { texture, .. }
+                        if Medal::from_live(*texture).is_some())
+                })
+                .count();
+            // Each on the rail as its picture, and the chosen one up close live.
+            assert_eq!((arts, live), (Medal::COUNT, 1), "{viewport:?}");
             for index in 0..Medal::COUNT {
                 assert!(panel.ui.rect_for(MEDAL_BASE + index as u16).is_some());
             }
