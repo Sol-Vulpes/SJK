@@ -274,7 +274,7 @@ impl GpuState {
         mesh: StaticModelMesh,
         scene: FlattenedScene,
     ) -> Result<(), Box<dyn Error>> {
-        let Some((mesh, jobs)) = self.upload_config_model(mesh, scene)? else {
+        let Some((mesh, jobs)) = self.upload_config_model(mesh, scene, None)? else {
             return Ok(());
         };
         self.world_materials.install_pipelines(jobs.compile());
@@ -284,11 +284,13 @@ impl GpuState {
 
     /// Upload `mesh`'s materials and geometry, leaving its new pipelines to the returned
     /// jobs: the mesh must not be drawn ([`Self::push_config_model`]) before they are
-    /// installed. `None`: the model is in already.
+    /// installed. `None`: the model is in already. `textures` is what a worker made of its
+    /// materials.
     fn upload_config_model(
         &mut self,
         mut mesh: StaticModelMesh,
         scene: FlattenedScene,
+        textures: Option<crate::world_materials::WarmTextures>,
     ) -> Result<
         Option<(StaticModelMesh, crate::world_materials::pipeline_jobs::Jobs)>,
         Box<dyn Error>,
@@ -301,12 +303,13 @@ impl GpuState {
             return Ok(None);
         }
         let vfs = self.vfs.as_ref().ok_or("no VFS")?;
-        let (materials, jobs) = self.world_materials.append_entity_materials_deferred(
+        let (materials, jobs) = self.world_materials.append_prepared_entity_materials(
             &self.device,
             &self.queue,
             vfs,
             &self.shaders,
             &scene.materials,
+            textures,
         )?;
         let placement =
             self.geometry

@@ -187,7 +187,8 @@ impl Forge {
         if key.starts_with(super::material_maps::models::KEY_PREFIX)
             && let Some(first) = pixels.first()
         {
-            let view = super::material_maps::gpu::upload_model_normal(device, queue, first, picmip);
+            let chain = super::material_maps::gpu::model_normal_chain(first, picmip);
+            let view = super::material_maps::gpu::upload_model_normal(device, queue, &chain);
             self.texture_cache.insert(key.to_owned(), view.clone());
             return Ok(view);
         }
@@ -391,7 +392,8 @@ impl Runtime {
         materials: &[ViewerMaterial],
     ) -> Result<DetachedMaterials, Box<dyn Error>> {
         let known = self.forge.pipeline_keys.len();
-        let detached = self.compile_detached_stages(device, queue, vfs, shaders, materials)?;
+        let detached =
+            self.compile_detached_stages(device, queue, vfs, shaders, materials, None)?;
         for key in self.forge.pipeline_keys[known..].to_vec() {
             self.push_pipelines(device, key);
         }
@@ -400,7 +402,7 @@ impl Runtime {
 
     /// [`Self::compile_detached`] without compiling the new pipelines: the returned jobs
     /// do, on a worker ([`pipeline_jobs`]); a slot still empty when the materials first
-    /// draw compiles then, as before.
+    /// draw compiles then, as before. `warm` is what a worker made of the same materials.
     pub(crate) fn compile_detached_deferred(
         &mut self,
         device: &wgpu::Device,
@@ -408,9 +410,11 @@ impl Runtime {
         vfs: &VirtualFileSystem,
         shaders: &ShaderCatalog,
         materials: &[ViewerMaterial],
+        warm: WarmTextures,
     ) -> Result<(DetachedMaterials, pipeline_jobs::Jobs), Box<dyn Error>> {
         let known = self.forge.pipeline_keys.len();
-        let detached = self.compile_detached_stages(device, queue, vfs, shaders, materials)?;
+        let detached =
+            self.compile_detached_stages(device, queue, vfs, shaders, materials, Some(warm))?;
         for _ in known..self.forge.pipeline_keys.len() {
             self.push_pipeline_slots();
         }
@@ -427,21 +431,13 @@ impl Runtime {
         vfs: &VirtualFileSystem,
         shaders: &ShaderCatalog,
         materials: &[ViewerMaterial],
+        mut warm: Option<WarmTextures>,
     ) -> Result<DetachedMaterials, Box<dyn Error>> {
         let mut image_cache = ImageCache::with_capacity(64);
         let mut compiled = Vec::with_capacity(materials.len());
-        for key in materials {
-            let lightmap = self.forge.fallback_lightmap.clone();
-            let material = compile_material(
-                vfs,
-                shaders,
-                key,
-                &lightmap,
-                true,
-                Default::default(),
-                &mut image_cache,
-                false,
-            )?;
+        for (index, key) in materials.iter().enumerate() {
+            let material =
+                self.entity_material(vfs, shaders, (index, key), warm.as_mut(), &mut image_cache)?;
             let stages = build_passes(
                 device,
                 queue,
@@ -457,6 +453,32 @@ impl Runtime {
         Ok(DetachedMaterials {
             materials: compiled,
         })
+    }
+
+    /// The entity material `key`, at `index` in its model's list: as a worker compiled it
+    /// ([`WarmTextures::take`]), else compiled here.
+    fn entity_material(
+        &self,
+        vfs: &VirtualFileSystem,
+        shaders: &ShaderCatalog,
+        (index, key): (usize, &ViewerMaterial),
+        warm: Option<&mut WarmTextures>,
+        image_cache: &mut ImageCache,
+    ) -> Result<CompiledMaterial, Box<dyn Error>> {
+        let lightmap = &self.forge.fallback_lightmap;
+        if let Some(material) = warm.and_then(|warm| warm.take(index, key, shaders, lightmap)) {
+            return Ok(material);
+        }
+        compile_material(
+            vfs,
+            shaders,
+            key,
+            lightmap,
+            true,
+            Default::default(),
+            image_cache,
+            false,
+        )
     }
 
     /// The lightmap entity materials compile against, for [`warm_entity_materials`].
@@ -492,21 +514,27 @@ impl Runtime {
         shaders: &ShaderCatalog,
         materials: &[ViewerMaterial],
     ) -> Result<(usize, pipeline_jobs::Jobs), Box<dyn Error>> {
+        self.append_prepared_entity_materials(device, queue, vfs, shaders, materials, None)
+    }
+
+    /// [`Self::append_entity_materials_deferred`] with what a worker made of the same
+    /// materials ([`warm_entity_materials`]): only what it lacks is compiled here.
+    pub(crate) fn append_prepared_entity_materials(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &crate::frame_queue::FrameQueue,
+        vfs: &VirtualFileSystem,
+        shaders: &ShaderCatalog,
+        materials: &[ViewerMaterial],
+        mut warm: Option<WarmTextures>,
+    ) -> Result<(usize, pipeline_jobs::Jobs), Box<dyn Error>> {
         let base = self.source_to_runtime.len();
         let mut image_cache = ImageCache::with_capacity(64);
         let known = self.forge.pipeline_keys.len();
-        for key in materials {
+        for (index, key) in materials.iter().enumerate() {
             let lightmap = self.forge.fallback_lightmap.clone();
-            let material = compile_material(
-                vfs,
-                shaders,
-                key,
-                &lightmap,
-                true,
-                Default::default(),
-                &mut image_cache,
-                false,
-            )?;
+            let material =
+                self.entity_material(vfs, shaders, (index, key), warm.as_mut(), &mut image_cache)?;
             let stages = build_passes(
                 device,
                 queue,
@@ -712,30 +740,33 @@ pub(super) fn compile_profile() -> [u64; 2] {
         .map(|v| v.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-/// Compile `materials` as [`Runtime::append_entity_materials`] does, CPU only, and keep
-/// nothing: their images land decoded in the process cache
-/// ([`crate::decoded_image_cache`]), so the append that follows on the render thread
-/// only uploads. Run on a worker; a failure is left for the append to report.
+/// Compile `materials` as [`Runtime::append_entity_materials`] does, CPU only, for the
+/// append that follows on the render thread, which then only uploads. Run on a worker; a
+/// failure is left for the append to report. The render thread used to compile them again:
+/// it found the images decoded, but read every pixel of the small ones once more for the
+/// light a glow stage gives (`world_emission.rs`), which an entity never uses: 225 ms for
+/// a model with a hundred animated glow frames (`toadsjkv2`, 10/12/2026).
 ///
 /// With `mipmapped`, the textures' mip chains are built too (and block-compressed, with
 /// `r_textureCompression`) and returned, for
 /// [`Runtime::upload_prepared_texture`]: resizing a model's textures down to one texel
-/// on the render thread cost 50 to 180 ms for some player models.
+/// on the render thread cost 50 to 180 ms for some player models. A model's normal maps
+/// get their levels here either way.
 ///
-/// The decoded images are held by the result until it is dropped, after the append: held
+/// The decoded images are held by the compiled materials until the append: held
 /// by the cache alone, the next image decoded anywhere could sweep them first, and the
 /// append decoded them again on the render thread (a 4096² PNG and JPEG held a frame
 /// 743 ms for `creyonwolf`, 08/11/2026).
 pub(crate) fn warm_entity_materials(
     vfs: &VirtualFileSystem,
-    shaders: &ShaderCatalog,
+    shaders: &Arc<ShaderCatalog>,
     lightmap: &wgpu::TextureView,
     materials: &[ViewerMaterial],
     mipmapped: bool,
 ) -> WarmTextures {
     let mut image_cache = ImageCache::with_capacity(64);
     let mut prepared: Vec<PreparedTexture> = Vec::new();
-    let mut held: Vec<Arc<RgbaImage>> = Vec::new();
+    let mut compiled = Vec::with_capacity(materials.len());
     for key in materials {
         let Ok(material) = compile_material(
             vfs,
@@ -747,22 +778,9 @@ pub(crate) fn warm_entity_materials(
             &mut image_cache,
             false,
         ) else {
+            compiled.push(None);
             continue;
         };
-        for stage in &material.stages {
-            for image in stage
-                .primary_pixels
-                .iter()
-                .chain(stage.secondary_pixels.iter().flatten())
-            {
-                if !held.iter().any(|kept| Arc::ptr_eq(kept, image)) {
-                    held.push(Arc::clone(image));
-                }
-            }
-        }
-        if !mipmapped {
-            continue;
-        }
         for stage in &material.stages {
             let textures = std::iter::once((&stage.primary_key, &stage.primary_pixels)).chain(
                 stage
@@ -772,37 +790,53 @@ pub(crate) fn warm_entity_materials(
             );
             for (key, pixels) in textures {
                 if key.starts_with(super::videos::KEY_PREFIX)
-                    || key.starts_with(super::material_maps::models::KEY_PREFIX)
                     || prepared.iter().any(|texture| texture.key == *key)
                 {
                     continue;
                 }
-                let (width, height) = super::filtering::mips::extent(pixels);
+                let picmip = super::filtering::mips::picmip_for(key);
+                let normal = key.starts_with(super::material_maps::models::KEY_PREFIX);
+                let levels = match pixels.first() {
+                    Some(first) if normal => PreparedLevels::Normal(
+                        super::material_maps::gpu::model_normal_chain(first, picmip),
+                    ),
+                    _ if normal || !mipmapped => continue,
+                    _ => {
+                        let (width, height) = super::filtering::mips::extent(pixels);
+                        PreparedLevels::Colour {
+                            width,
+                            height,
+                            levels: super::filtering::mips::cache::prepare_levels(
+                                pixels, width, height, picmip,
+                            ),
+                        }
+                    }
+                };
                 prepared.push(PreparedTexture {
                     key: key.clone(),
-                    width,
-                    height,
-                    levels: super::filtering::mips::cache::prepare_levels(
-                        pixels,
-                        width,
-                        height,
-                        super::filtering::mips::picmip_for(key),
-                    ),
+                    levels,
                 });
             }
         }
+        compiled.push(Some((key.clone(), material)));
     }
     WarmTextures {
         textures: prepared,
-        _held: held,
+        compiled,
+        shaders: Arc::clone(shaders),
+        lightmap: lightmap.clone(),
     }
 }
 
 /// What [`warm_entity_materials`] made: the textures to upload one a frame, and the
-/// decoded images their materials are compiled from, held until this is dropped.
+/// compiled materials, which hold the decoded images they are made from.
 pub(crate) struct WarmTextures {
     textures: Vec<PreparedTexture>,
-    _held: Vec<Arc<RgbaImage>>,
+    /// One per material of the model's list; `None` for one that failed or was taken.
+    compiled: Vec<Option<(ViewerMaterial, CompiledMaterial)>>,
+    /// What they were compiled with and against.
+    shaders: Arc<ShaderCatalog>,
+    lightmap: wgpu::TextureView,
 }
 
 impl WarmTextures {
@@ -810,15 +844,41 @@ impl WarmTextures {
     pub(crate) fn pop(&mut self) -> Option<PreparedTexture> {
         self.textures.pop()
     }
+
+    /// The material compiled for `key`, at `index` in the model's list, unless the scripts
+    /// were read again meanwhile (`rig_reload`) or it belongs to another world.
+    fn take(
+        &mut self,
+        index: usize,
+        key: &ViewerMaterial,
+        shaders: &ShaderCatalog,
+        lightmap: &wgpu::TextureView,
+    ) -> Option<CompiledMaterial> {
+        if !std::ptr::eq(Arc::as_ptr(&self.shaders), shaders) || self.lightmap != *lightmap {
+            return None;
+        }
+        self.compiled
+            .get_mut(index)?
+            .take_if(|(compiled, _)| compiled == key)
+            .map(|(_, material)| material)
+    }
 }
 
 /// One texture's mip chains (or their blocks, with `r_textureCompression`) built on a
 /// worker ([`warm_entity_materials`]).
 pub(crate) struct PreparedTexture {
     key: String,
-    width: u32,
-    height: u32,
-    levels: super::filtering::mips::Levels,
+    levels: PreparedLevels,
+}
+
+enum PreparedLevels {
+    Colour {
+        width: u32,
+        height: u32,
+        levels: super::filtering::mips::Levels,
+    },
+    /// A model's normal map: data, never compressed as colour.
+    Normal(Vec<RgbaImage>),
 }
 
 impl Runtime {
@@ -832,21 +892,30 @@ impl Runtime {
         queue: &crate::frame_queue::FrameQueue,
         texture: PreparedTexture,
     ) -> bool {
-        if !self.forge.filtering.mipmapped() || self.forge.texture_cache.contains_key(&texture.key)
+        let colour = matches!(texture.levels, PreparedLevels::Colour { .. });
+        if (colour && !self.forge.filtering.mipmapped())
+            || self.forge.texture_cache.contains_key(&texture.key)
         {
             return false;
         }
         // A failure leaves the texture to the material's own upload; one the card had
         // no memory for is invalid and must not be cached.
-        let uploaded = crate::gpu_guard::capture(device, || {
-            super::filtering::mips::upload_levels(
+        let uploaded = crate::gpu_guard::capture(device, || match &texture.levels {
+            PreparedLevels::Colour {
+                width,
+                height,
+                levels,
+            } => super::filtering::mips::upload_levels(
                 device,
                 queue,
-                texture.width,
-                texture.height,
-                &texture.levels,
+                *width,
+                *height,
+                levels,
                 super::filtering::mips::picmip_for(&texture.key),
-            )
+            ),
+            PreparedLevels::Normal(chain) => Ok(super::material_maps::gpu::upload_model_normal(
+                device, queue, chain,
+            )),
         });
         match uploaded {
             Ok(Ok(view)) => {
