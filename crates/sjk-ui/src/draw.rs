@@ -441,6 +441,18 @@ impl DrawList {
         self.capacity
     }
 
+    /// Move the commands from index `tail` on to stand before index `to` instead, their
+    /// order kept, the ones between `to` and `tail` after them: for a piece a screen can
+    /// only draw once it knows what stands over it (a hover's backdrop behind a list's
+    /// rows). No allocation. Out-of-range indices change nothing.
+    pub fn move_tail(&mut self, tail: usize, to: usize) {
+        let len = self.commands.len();
+        if to >= tail || tail >= len {
+            return;
+        }
+        self.commands[to..].rotate_right(len - tail);
+    }
+
     /// Move every command from index `start` on by `dx`, `dy` pixels
     /// ([`DrawCommand::translate`]): to place what one part of a screen drew.
     pub fn translate_from(&mut self, start: usize, dx: f32, dy: f32) {
@@ -538,6 +550,30 @@ mod tests {
         }
         assert_eq!(list.bounds_from(3), None);
         assert_eq!(list.bounds_between(0, 1), Some(first));
+    }
+
+    /// A tail moved forward stands before what was drawn between, in its own order.
+    #[test]
+    fn a_tail_moves_before_earlier_commands() {
+        let mut list = DrawList::new(8);
+        let rect = |x: f32| DrawCommand::SolidRect {
+            rect: Rect::new(x, 0.0, 1.0, 1.0),
+            color: WHITE,
+        };
+        for x in [0.0, 1.0, 2.0, 3.0, 4.0] {
+            list.push(rect(x));
+        }
+        list.move_tail(3, 1);
+        let order: Vec<f32> = list
+            .commands()
+            .iter()
+            .filter_map(DrawCommand::bounds)
+            .map(|bounds| bounds.x)
+            .collect();
+        assert_eq!(order, [0.0, 3.0, 4.0, 1.0, 2.0]);
+        list.move_tail(5, 0);
+        list.move_tail(2, 2);
+        assert_eq!(list.len(), 5);
     }
 
     /// An arc's box is its stroke's: a quarter turn of radius 10 from the right to the

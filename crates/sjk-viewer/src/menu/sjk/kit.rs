@@ -9,7 +9,12 @@
 //! menus use them"), so every screen drawn with them gets them: a lit row or entry is a
 //! soft band with a glowing edge ([`lit_band`], never a bar at its side), buttons and
 //! segments sink when pressed and light their edge near the pointer, tiles take the
-//! spotlight ([`tile_light`]), headings can appear word by word ([`heading_revealed`]).
+//! spotlight ([`tile_light`]), headings can appear word by word ([`heading_revealed`]),
+//! and the item of a list or grid under the pointer sits on one glass pill that slides
+//! from item to item ([`Backdrop`]).
+
+mod backdrop;
+mod burst;
 
 use super::effects::{self, elements, live};
 pub(crate) use super::tier_frame::{
@@ -17,6 +22,8 @@ pub(crate) use super::tier_frame::{
 };
 use super::{Frame, color, text};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
+pub(crate) use backdrop::{Backdrop, Slides, slid};
+pub(crate) use burst::burst;
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
 
 /// Height of a framed control (a field, segments, the search pill).
