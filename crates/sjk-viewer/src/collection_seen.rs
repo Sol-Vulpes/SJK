@@ -714,6 +714,7 @@ mod tests {
             count: 1,
             first: 0,
             last: 0,
+            crafted: 0,
         };
         let mut me = crate::console::profile_panel::tests::me("");
         me.unlocks = vec![

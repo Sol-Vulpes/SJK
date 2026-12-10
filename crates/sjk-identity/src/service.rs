@@ -613,6 +613,21 @@ pub enum TagTrade {
     /// A blank tag spent on a GIPHY GIF, by its id (10/11/2026): the GIF tag made is
     /// told as [`TagOutcome::crafted`], its id `gif:<giphy>`.
     Gif(String),
+    /// Copies of one finish and tier given for a tag a finish up (09/12/2026), told as
+    /// [`TagOutcome::crafted`].
+    Refine(Vec<crate::wire::TagCopy>),
+    /// Duplicate card copies broken down (09/12/2026): each a copy and how many.
+    CardShatter(Vec<(crate::wire::CardCopy, u32)>),
+    /// Card copies of one finish and rarity given for a sealed copy a finish up
+    /// (09/12/2026), told as [`TagOutcome::card`].
+    CardRefine(Vec<crate::wire::CardCopy>),
+}
+
+impl TagTrade {
+    /// Whether it is about cards rather than tags.
+    pub fn cards(&self) -> bool {
+        matches!(self, Self::CardShatter(_) | Self::CardRefine(_))
+    }
 }
 
 /// What became of a tag copies request.
@@ -626,6 +641,8 @@ pub struct TagOutcome {
     pub shards: u64,
     /// The tag a craft made; `None` for a break-down and when it failed.
     pub crafted: Option<crate::wire::TagCrafted>,
+    /// The sealed card copy a card refine made (09/12/2026); `None` otherwise.
+    pub card: Option<crate::wire::CardRefined>,
     /// Why it failed; empty when it worked.
     pub message: String,
 }
@@ -1013,6 +1030,8 @@ enum Command {
     ShatterTag(crate::wire::TagCopy),
     /// Give two tag copies for a new tag.
     CraftTags([crate::wire::TagCopy; 2]),
+    /// Refine tag copies, break card copies down or refine them (09/12/2026).
+    CopyTrade(TagTrade),
     MakeGifTag(String),
     /// The feed relayed a holocron drop of the player's own key.
     OwnDrop,
@@ -1353,9 +1372,17 @@ fn trade_refusal(error: &HubError) -> String {
 }
 
 /// Why the hub refused a tag copies request, in the player's words.
-fn tag_refusal(error: &HubError) -> String {
+fn tag_refusal(error: &HubError, cards: bool) -> String {
     let words = match error {
         HubError::Rejected { code, message, .. } => match code.as_str() {
+            "not_a_duplicate" if cards => {
+                "You keep one copy of every card, and its best finish: only duplicates go."
+            }
+            "not_held" if cards => "You hold fewer copies of that card in that finish now.",
+            "tiers_differ" if cards => "The copies must be of the same rarity.",
+            "not_a_card" => "Only revealed cards of the SJK packs break down or refine.",
+            "refine_copies" => "A refine takes 5 Normal copies or 10 Holo ones.",
+            "not_refinable" => "Solar is the best finish: nothing above it.",
             "not_a_duplicate" => "You keep one copy of every tag: only duplicates go.",
             "not_held" => "You hold no copy of that tag in that finish any more.",
             "not_a_tag" => "That is not a tag that can be broken down or crafted.",
@@ -1375,7 +1402,11 @@ fn tag_refusal(error: &HubError) -> String {
         HubError::Protocol(why)
             if why.starts_with("status 404") || why.starts_with("status 405") =>
         {
-            "This SJK hub cannot break down or craft tags yet."
+            if cards {
+                "This SJK hub cannot break down or refine cards yet."
+            } else {
+                "This SJK hub cannot break down, craft or refine tags yet."
+            }
         }
         other => return other.to_string(),
     };
@@ -2153,6 +2184,7 @@ impl Worker {
             Command::ShatterTag(copy) => self.tag_trade(TagTrade::Shatter(copy)),
             Command::CraftTags(copies) => self.tag_trade(TagTrade::Craft(copies)),
             Command::MakeGifTag(giphy) => self.tag_trade(TagTrade::Gif(giphy)),
+            Command::CopyTrade(trade) => self.tag_trade(trade),
             Command::OwnDrop => self.own_drop(now),
             Command::CreditsCame => self.profile_soon(now),
             Command::RefreshHolocrons => self.holocrons_soon(now),
@@ -2552,15 +2584,29 @@ impl Worker {
     /// Ask the hub for a tag copies request; what became of it goes to
     /// [`Snapshot::tag_trade`] and the profile after it to the snapshot.
     fn tag_trade(&mut self, trade: TagTrade) {
-        type Done = (u64, Option<crate::wire::TagCrafted>, Profile);
+        type Done = (
+            u64,
+            Option<crate::wire::TagCrafted>,
+            Option<crate::wire::CardRefined>,
+            Profile,
+        );
         let outcome: Result<Done, HubError> = match (self.hub.as_mut(), self.registered) {
             (Some(hub), true) => match &trade {
                 TagTrade::Shatter(copy) => hub
                     .shatter_tag(&self.identity, copy)
-                    .map(|answer| (answer.shattered.shards, None, answer.profile)),
+                    .map(|answer| (answer.shattered.shards, None, None, answer.profile)),
                 TagTrade::Craft(copies) => hub
                     .craft_tags(&self.identity, copies)
-                    .map(|answer| (0, Some(answer.crafted), answer.profile)),
+                    .map(|answer| (0, Some(answer.crafted), None, answer.profile)),
+                TagTrade::Refine(copies) => hub
+                    .refine_tags(&self.identity, copies)
+                    .map(|answer| (0, Some(answer.refined), None, answer.profile)),
+                TagTrade::CardShatter(items) => hub
+                    .shatter_cards(&self.identity, items)
+                    .map(|answer| (answer.shards, None, None, answer.profile)),
+                TagTrade::CardRefine(copies) => hub
+                    .refine_cards(&self.identity, copies)
+                    .map(|answer| (0, None, Some(answer.refined), answer.profile)),
                 TagTrade::Gif(giphy) => hub.make_gif_tag(&self.identity, giphy).map(|answer| {
                     let made = crate::wire::TagCrafted {
                         id: answer.made.id,
@@ -2569,7 +2615,7 @@ impl Worker {
                         finish: "normal".to_owned(),
                         gave: Vec::new(),
                     };
-                    (0, Some(made), answer.profile)
+                    (0, Some(made), None, answer.profile)
                 }),
             },
             _ => Err(self.not_connected()),
@@ -2580,23 +2626,28 @@ impl Worker {
                 .as_ref()
                 .map_or(1, |last| last.serial + 1);
             snapshot.tag_trade = Some(match outcome {
-                Ok((shards, crafted, profile)) => {
+                Ok((shards, crafted, card, profile)) => {
                     snapshot.set_me(profile);
                     TagOutcome {
                         serial,
                         trade,
                         shards,
                         crafted,
+                        card,
                         message: String::new(),
                     }
                 }
-                Err(error) => TagOutcome {
-                    serial,
-                    trade,
-                    shards: 0,
-                    crafted: None,
-                    message: tag_refusal(&error),
-                },
+                Err(error) => {
+                    let message = tag_refusal(&error, trade.cards());
+                    TagOutcome {
+                        serial,
+                        trade,
+                        shards: 0,
+                        crafted: None,
+                        card: None,
+                        message,
+                    }
+                }
             });
         });
     }
@@ -4958,6 +5009,31 @@ impl Service {
         let _ = self.commands.send(Command::MakeGifTag(giphy));
     }
 
+    /// Refine tag copies of one finish and tier into a tag a finish up (hubs whose economy
+    /// says `tag_refine`, 09/12/2026): what came of it arrives in [`Snapshot::tag_trade`].
+    pub fn refine_tags(&self, copies: Vec<crate::wire::TagCopy>) {
+        let _ = self
+            .commands
+            .send(Command::CopyTrade(TagTrade::Refine(copies)));
+    }
+
+    /// Break duplicate card copies down, each a copy and how many (hubs whose economy says
+    /// `card_copies`, 09/12/2026): what came of it arrives in [`Snapshot::tag_trade`].
+    pub fn shatter_cards(&self, items: Vec<(crate::wire::CardCopy, u32)>) {
+        let _ = self
+            .commands
+            .send(Command::CopyTrade(TagTrade::CardShatter(items)));
+    }
+
+    /// Refine card copies of one finish and rarity into a sealed copy a finish up (hubs
+    /// whose economy says `card_copies`, 09/12/2026): what came of it arrives in
+    /// [`Snapshot::tag_trade`].
+    pub fn refine_cards(&self, copies: Vec<crate::wire::CardCopy>) {
+        let _ = self
+            .commands
+            .send(Command::CopyTrade(TagTrade::CardRefine(copies)));
+    }
+
     /// Ask for fresh holocron progress ([`Snapshot::holocrons`]); read at most once
     /// every 30 seconds, for a page that shows it as it opens.
     pub fn refresh_holocrons(&self) {
@@ -6493,6 +6569,7 @@ mod tests {
                     name: None,
                     description: None,
                     group: None,
+                    retired: false,
                 })
                 .collect();
             *self.held.lock().unwrap() = held.clone();

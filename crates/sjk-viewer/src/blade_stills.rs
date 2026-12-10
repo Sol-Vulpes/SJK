@@ -1180,7 +1180,7 @@ impl crate::GpuState {
     /// kept. A signature whose pipelines are not built is passed and looked at again on the
     /// next round, never asked for: asking for every one compiled the whole catalogue at once
     /// (Foshin, hub #354, 04/12/2026: 3.5-9 s each on his card, his CPU taken and the game
-    /// frozen). The menus' warm-up (`SaberGpu::warm_up`) or a still on screen builds them.
+    /// frozen). A blade worn, in the preview or in a still on screen builds them.
     fn plan_background_bake(&mut self, frame: u64, layout: Layout, budget: &mut usize) {
         if self.blade_stills.disk.is_none() {
             return;

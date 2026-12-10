@@ -559,6 +559,12 @@ impl GameAudio {
         self.output.stats.underruns.load(Ordering::Relaxed)
     }
 
+    /// Bytes of decoded PCM the mixer holds (`soundinfo`): sounds stay decoded for the
+    /// process, so the minute's memory line shows whether they grow in a long session.
+    pub(crate) fn decoded_sound_bytes(&self) -> u64 {
+        self.output.stats.pcm_bytes.load(Ordering::Relaxed)
+    }
+
     /// Every few seconds, what the mixer actually rendered: a peak of zero
     /// with music started means the mixer is silent; a peak above zero with
     /// nothing audible means the sound leaves the process and is lost after.

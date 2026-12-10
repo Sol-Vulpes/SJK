@@ -15,7 +15,8 @@
 //! for one gained since the player last looked, and, on a hub that keeps them, a star for
 //! a favourite (listed first, under a heading of their own by tier) and a padlock for one
 //! the player locked against breaking down and trading; the card's two toggles, F and L set
-//! them, Shift+F shows the favourites alone and N marks every New one seen.
+//! them, Shift+F shows the favourites alone and N marks every New one seen; the toolbar's
+//! New chip, or Shift+N, shows the New ones alone (09/12/2026, Blep's idea).
 //!
 //! Since 06/11/2026 (Sol's collections) the toolbar's Edition chip, or E (Shift+E back),
 //! shows one edition alone ([`crate::editions`]: Alpha, the blades before Creyon's round,
@@ -632,7 +633,7 @@ impl Panel {
                     skin,
                     inputs.holdings.unlock(skin.id).is_some(),
                     marks.favourite(skin.id),
-                )
+                ) && filter.keeps_new(skin.id, marks.is_new(skin.id))
             })
             .map(|skin| Row {
                 skin: Some(skin),
@@ -785,7 +786,7 @@ impl Panel {
         let line = match inputs.holdings {
             unlockables::Holdings::Known(_) if self.shader_filter.active() => {
                 shown_words = format!(
-                    "{} of {total} kybers shown: T tier, O owned, C chroma, / search.",
+                    "{} of {total} kybers shown: T tier, O owned, C chroma, Shift+N new, / search.",
                     rows.len() - 1,
                 );
                 shown_words.as_str()
@@ -1148,8 +1149,9 @@ impl Panel {
         }
     }
 
-    /// The filters' line under the headline: Owned (O), Chroma (C), the edition (E, since
-    /// 06/11/2026: "Edition" for all of them, else the one shown, "Beta Edition"),
+    /// The filters' line under the headline: Owned (O), Chroma (C), New (Shift+N, since
+    /// 09/12/2026), the edition (E, since 06/11/2026: "Edition" for all of them, else the
+    /// one shown, "Beta Edition"),
     /// Favourites (Shift+F, while the hub keeps marks), and the search field to the list's
     /// right edge (/).
     fn toolbar(&mut self, frame: &Frame) {
@@ -1169,6 +1171,7 @@ impl Panel {
                 self.shader_filter.chroma,
                 true,
             ),
+            (FILTER_NEW_TOKEN, "New", self.shader_filter.new, false),
             (
                 FILTER_EDITION_TOKEN,
                 edition.as_str(),
@@ -1182,7 +1185,7 @@ impl Panel {
                 false,
             ),
         ];
-        let shown = if self.marks.kept { 4 } else { 3 };
+        let shown = if self.marks.kept { 5 } else { 4 };
         for (token, label, lit, chroma) in chips.into_iter().take(shown) {
             let mark = if chroma { MARK + 8.0 } else { 0.0 };
             let width = crate::text::display_width(label, 15.0) * text_scale() + 36.0 + mark;
@@ -3887,7 +3890,8 @@ mod tests {
                         .iter()
                         .filter(|command| matches!(command, DrawCommand::Backdrop { .. }))
                         .count();
-                    let controls = 1 + 3 + 1 + (panel.tier_chips().len() + 1);
+                    // The card, the four chips (Owned, Chroma, New, Edition), the search.
+                    let controls = 1 + 4 + 1 + (panel.tier_chips().len() + 1);
                     let glass = if grid { shown } else { 1 };
                     assert_eq!(backdrops, glass + controls, "{viewport:?} {grid}");
                     let runs = crate::ui_renderer::texture_switches(&[panel.ui.draw_list()]);

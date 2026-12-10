@@ -17,7 +17,8 @@ fn authoritative(source: &AssetSource) -> bool {
     })
 }
 
-/// Load with the frozen startup policy, logging each discarded definition once per catalogue.
+/// Load with the frozen startup policy, logging the discarded definitions once per
+/// catalogue, one line per archive that lost some.
 ///
 /// Downloaded paks come last and only add: their scripts cannot redefine a shader
 /// the game or an installed pack defines, nor one named after an installed
@@ -76,13 +77,21 @@ fn load_with(
     }
     for (pak, names) in refused {
         crate::log::progress(format_args!(
-            "shader authority: download {pak} may not redefine {} shaders ({}{})",
+            "shader authority: download {pak} may not redefine {} shaders ({})",
             names.len(),
-            names[..names.len().min(4)].join(", "),
-            if names.len() > 4 { ", ..." } else { "" }
+            first_names(&names)
         ));
     }
     Some(catalog)
+}
+
+/// Up to four of `names`, then `...` when there are more.
+fn first_names(names: &[String]) -> String {
+    let mut shown = names[..names.len().min(4)].join(", ");
+    if names.len() > 4 {
+        shown.push_str(", ...");
+    }
+    shown
 }
 
 fn warning(path: &sjk_vfs::VirtualPath, error: &sjk_shader::ShaderError) {
@@ -97,16 +106,41 @@ fn load_installed(
     if !protect {
         return ShaderCatalog::load_with_warnings_until(vfs, cancelled, warning);
     }
-    ShaderCatalog::load_with_authority_until(
+    // One line per archive that lost definitions, not one per shader: a session with
+    // a few community packs logged thousands of these lines on every catalogue load,
+    // three quarters of the session log.
+    let mut suppressed: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let catalog = ShaderCatalog::load_with_authority_until(
         vfs,
         authoritative,
         cancelled,
         warning,
-        |name, winner, loser| {
-            crate::log::progress(format_args!(
-                "shader authority: suppressed {name}; winner={} [{}]; loser={} [{}]",
-                winner.asset.mount_name, winner.script, loser.asset.mount_name, loser.script,
-            ));
+        |name, _winner, loser| {
+            suppressed
+                .entry(loser.asset.mount_name.to_string())
+                .or_default()
+                .push(name.to_owned())
         },
-    )
+    )?;
+    for (pak, names) in suppressed {
+        crate::log::progress(format_args!(
+            "shader authority: {pak} may not redefine {} retail shaders ({})",
+            names.len(),
+            first_names(&names)
+        ));
+    }
+    Some(catalog)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::first_names;
+
+    #[test]
+    fn first_names_shows_four_then_an_ellipsis() {
+        let names = |n: usize| (0..n).map(|i| format!("s{i}")).collect::<Vec<_>>();
+        assert_eq!(first_names(&names(2)), "s0, s1");
+        assert_eq!(first_names(&names(4)), "s0, s1, s2, s3");
+        assert_eq!(first_names(&names(6)), "s0, s1, s2, s3, ...");
+    }
 }

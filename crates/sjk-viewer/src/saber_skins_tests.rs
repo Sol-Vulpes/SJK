@@ -1214,8 +1214,11 @@ fn the_sun_trails_plasma_and_its_extras_change_it_only_when_switched_on() {
     };
     let flare = with(&["flare_trail"]);
     assert_eq!(flare.trail_kind, TrailKind::Flare);
-    // Its Fire trail bends the air with it, a blaze (02/12/2026, `blade_extras`).
+    // Since 02/12/2026 (946381515) the Fire trail also bends the air as the Heat wake
+    // does: a blaze, so a wake. Switched off, Sol's Sun draws the plain plasma.
     assert_eq!(vertex_style(0, BladeColor::Skin(flare)), 6 | WAKE | BLAZE);
+    assert_eq!(vertex_style(0, BladeColor::Skin(with(&[]))), 5);
+    assert_eq!(vertex_style(0, BladeColor::Skin(base)), 5);
     let all = with(&["flare_trail", "swing_embers", "heat_wake", "haze"]);
     let style = vertex_style(0, BladeColor::Skin(all));
     assert_eq!((style & STYLE, style & WAKE), (6, WAKE));
