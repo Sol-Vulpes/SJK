@@ -1193,7 +1193,7 @@ fn the_preview_dresses_one_side_and_leaves_the_other_as_worn() {
 fn the_sun_trails_plasma_and_its_extras_change_it_only_when_switched_on() {
     use crate::blade_extras::TrailKind;
     use crate::blade_skin_file::extras::option_bit;
-    use crate::saber_trail::{STYLE, WAKE, vertex_style};
+    use crate::saber_trail::{BLAZE, STYLE, WAKE, vertex_style};
     let skins = LoadedSkins::load(VirtualFileSystem::new(), 1);
     let plain = skins.color_of("saber_sun").unwrap();
     assert_eq!(plain.trail_kind, TrailKind::Plasma, "every wearer's");
@@ -1214,7 +1214,11 @@ fn the_sun_trails_plasma_and_its_extras_change_it_only_when_switched_on() {
     };
     let flare = with(&["flare_trail"]);
     assert_eq!(flare.trail_kind, TrailKind::Flare);
-    assert_eq!(vertex_style(0, BladeColor::Skin(flare)), 6);
+    // Since 02/12/2026 (946381515) the Fire trail also bends the air as the Heat wake
+    // does: a blaze, so a wake. Switched off, Sol's Sun draws the plain plasma.
+    assert_eq!(vertex_style(0, BladeColor::Skin(flare)), 6 | WAKE | BLAZE);
+    assert_eq!(vertex_style(0, BladeColor::Skin(with(&[]))), 5);
+    assert_eq!(vertex_style(0, BladeColor::Skin(base)), 5);
     let all = with(&["flare_trail", "swing_embers", "heat_wake", "haze"]);
     let style = vertex_style(0, BladeColor::Skin(all));
     assert_eq!((style & STYLE, style & WAKE), (6, WAKE));

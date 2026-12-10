@@ -48,7 +48,16 @@ impl crate::GpuState {
             lines.push("No active shader remaps".into());
         }
         let choice = self.remap_blocked_maps.choice();
-        if self.remap_blocked_maps.shared_block() {
+        if crate::tactical::hides_remaps() {
+            lines.insert(
+                0,
+                format!(
+                    "Server shader remaps left out by Tactical {} ({} to change)",
+                    crate::tactical::level().name(),
+                    crate::tactical::REMAPS_CVAR,
+                ),
+            );
+        } else if self.remap_blocked_maps.shared_block() {
             lines.insert(
                 0,
                 format!(

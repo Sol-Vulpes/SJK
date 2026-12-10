@@ -139,6 +139,12 @@ impl GpuState {
             self.small_card_notice_choice(choice);
             return;
         }
+        // And the effects gallery.
+        if !console_open && self.ui_effects_gallery.card.is_open() {
+            let choice = self.ui_effects_gallery.card.handle_key(&event);
+            self.ui_effects_gallery_choice(choice);
+            return;
+        }
         // And the playstyle card.
         if !console_open && self.playstyle_card.is_open() {
             let choice = self.playstyle_card.handle_key(&event);

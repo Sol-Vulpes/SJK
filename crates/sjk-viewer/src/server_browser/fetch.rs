@@ -77,6 +77,8 @@ impl ServerBrowser {
                     }
                     self.refresh = None;
                     self.fetched_at = Some(Instant::now());
+                    // Who plays where is asked again for the new list.
+                    self.rosters.outdate();
                     crate::log::progress(format_args!(
                         "server browser: {} servers answered within {:.0?}",
                         self.entries.len(),

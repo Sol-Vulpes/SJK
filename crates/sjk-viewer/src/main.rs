@@ -58,6 +58,7 @@ mod editions;
 mod entity_view;
 mod forge_alert;
 mod forge_fuse;
+mod forge_refine;
 mod kyber;
 mod loot_odds;
 mod quests;
@@ -189,6 +190,7 @@ mod input_health;
 mod jof_content;
 mod jof_tag;
 mod keybind_editor;
+mod kill_debug;
 mod lamp_lights;
 mod launch;
 mod load_profile;
@@ -200,6 +202,8 @@ mod log_request_card;
 mod main_scene_pass;
 mod medal_popup;
 mod medals;
+mod mentions;
+mod mentions_frame;
 mod menu;
 mod menu_backdrop;
 mod menu_hud;
@@ -267,6 +271,7 @@ mod toy_sounds;
 mod toy_switch_words;
 mod trade_window;
 mod trip_mine_lasers;
+mod typing_emotes;
 mod video_memory;
 mod viewer_app;
 use object_meshes::StaticModelMesh;
@@ -391,6 +396,7 @@ mod status_balloons;
 mod status_balloons_frame;
 mod status_bar;
 mod stock_blades;
+mod strafe_trail;
 mod symbols;
 mod tactical;
 mod terms;
@@ -399,6 +405,7 @@ mod text_dialog;
 mod text_entry;
 mod text_select;
 mod tile_shine;
+mod ui_effects_gallery;
 mod ui_links;
 mod ui_renderer;
 mod ui_scale;
@@ -559,6 +566,8 @@ struct GpuState {
     /// The SJK team's request for the player's logs ([`log_request_card`]).
     log_request_card: log_request_card::Card,
     small_card_notice: small_card_notice::Card,
+    /// The effects gallery (`ui_effectsGallery`, [`ui_effects_gallery`]).
+    ui_effects_gallery: ui_effects_gallery::State,
     /// The playstyle card ([`playstyle_card`]).
     playstyle_card: playstyle_card::Card,
     /// What the update brought and the SJK team's announcements ([`news_panel`]).
@@ -638,6 +647,8 @@ struct GpuState {
     /// Blade skins' spark emitters.
     saber_sparks: saber_sparks::Sparks,
     speed_trails: actor_world_submission::speed_trail::Trails,
+    /// Where each strafe trail got its last segment (`strafe_trail.rs`).
+    strafe_trails: strafe_trail::Trails,
     /// Illuminate's holocron, the client's own toy (`toy_illuminate`).
     illuminate: illuminate::Holocron,
     /// The other players' holocrons, lit by their looks.
@@ -867,6 +878,8 @@ struct GpuState {
     /// A primary press consumed by spectator aim-to-follow; consume its release too.
     spectator_follow_click: bool,
     refocus_click: pointer_input::RefocusClick,
+    /// The wheel's turn toward its next bound notch (hub report #360).
+    wheel_notches: pointer_input::WheelNotches,
     cursor_policy: pointer_input::CursorPolicy,
     cursor_position: [f32; 2],
     ui_epoch: Instant,
@@ -1681,6 +1694,7 @@ impl GpuState {
             alpha_card: alpha_notice_card::Card::default(),
             log_request_card: log_request_card::Card::default(),
             small_card_notice: small_card_notice::Card::default(),
+            ui_effects_gallery: ui_effects_gallery::State::default(),
             playstyle_card: playstyle_card::Card::default(),
             news: news_panel::Panel::default(),
             official: official::Official::default(),
@@ -1733,6 +1747,7 @@ impl GpuState {
             ribbons_at: None,
             saber_sparks: saber_sparks::Sparks::default(),
             speed_trails: Default::default(),
+            strafe_trails: Default::default(),
             illuminate: Default::default(),
             illuminate_others: Default::default(),
             drone: Default::default(),
@@ -1886,6 +1901,7 @@ impl GpuState {
             pointer_captured: false,
             spectator_follow_click: false,
             refocus_click: Default::default(),
+            wheel_notches: Default::default(),
             cursor_policy: pointer_input::CursorPolicy::new(),
             cursor_position: [0.0; 2],
             ui_epoch: Instant::now(),
@@ -2467,7 +2483,24 @@ impl GpuState {
                 || whisper_shown
                 || self.medal_popup.pending(),
         );
-        let medal_popup = alpha_shown
+        // The effects gallery, asked for, under every other card.
+        let gallery_shown = self.prepare_ui_effects_gallery(
+            covered
+                || medal_shown
+                || reload_shown
+                || fps_shown
+                || logs_shown
+                || official_shown
+                || news_shown
+                || playstyle_shown
+                || emote_help_shown
+                || emote_picker_shown
+                || whisper_shown
+                || trade_shown
+                || self.medal_popup.pending(),
+        );
+        let medal_popup = gallery_shown
+            || alpha_shown
             || official_shown
             || medal_shown
             || reload_shown
@@ -2791,6 +2824,8 @@ impl GpuState {
             self.append_emote_picker(viewport);
         } else if whisper_shown {
             self.append_e2e_whisper_card(viewport);
+        } else if gallery_shown {
+            self.append_ui_effects_gallery(viewport);
         } else if trade_shown {
             self.append_trade_window(viewport);
             if chat_over_trade {
@@ -2880,6 +2915,7 @@ impl GpuState {
             emote_picker_shown.then(|| self.emote_picker.card.draw_list()),
             whisper_shown.then(|| self.e2e_whispers.card.draw_list()),
             trade_shown.then(|| self.trades.window.draw_list()),
+            gallery_shown.then(|| self.ui_effects_gallery.card.draw_list()),
             chat_drawn_over_trade.then(|| self.chat.draw_list()),
             trade_toast.then(|| self.trades.toast.draw_list()),
             alpha_shown.then(|| self.alpha_card.draw_list()),

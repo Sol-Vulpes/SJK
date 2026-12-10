@@ -43,6 +43,9 @@ impl CommandFileResolver for NoCommandFiles {
 pub(crate) struct QueuedCommand {
     pub(crate) text: String,
     pub(crate) exec_depth: u8,
+    /// A line of a cfg file `exec` ran (or of an alias or `vstr` such a line ran): its
+    /// settings are made quietly ([`crate::Shell`]'s frame loop).
+    pub(crate) from_file: bool,
 }
 
 /// Front-insert/back-append command queue evaluated once per rendered frame.
@@ -91,26 +94,37 @@ impl CommandBuffer {
         self.ensure_capacity(&commands)?;
         for text in commands {
             self.retained_bytes += text.len() + 1;
-            self.commands.push_back(QueuedCommand { text, exec_depth });
+            self.commands.push_back(QueuedCommand {
+                text,
+                exec_depth,
+                from_file: false,
+            });
         }
         Ok(())
     }
 
+    /// Insert `text`'s commands before the rest, as `Cbuf_InsertText`; returns how many.
     pub(crate) fn insert_after_current(
         &mut self,
         text: &str,
         exec_depth: u8,
-    ) -> Result<(), CommandBufferError> {
+        from_file: bool,
+    ) -> Result<usize, CommandBufferError> {
         if exec_depth > MAX_EXEC_DEPTH {
             return Err(CommandBufferError::ExecDepth(MAX_EXEC_DEPTH));
         }
         let commands = script_commands(text)?;
         self.ensure_capacity(&commands)?;
+        let count = commands.len();
         for text in commands.into_iter().rev() {
             self.retained_bytes += text.len() + 1;
-            self.commands.push_front(QueuedCommand { text, exec_depth });
+            self.commands.push_front(QueuedCommand {
+                text,
+                exec_depth,
+                from_file,
+            });
         }
-        Ok(())
+        Ok(count)
     }
 
     pub(crate) fn pop_front(&mut self) -> Option<QueuedCommand> {

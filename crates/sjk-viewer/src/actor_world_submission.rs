@@ -113,6 +113,10 @@ struct Sinks<'a> {
     viewer_force_powers_active: u32,
     /// `cg_speedTrail`.
     speed_trail: bool,
+    /// Where each strafe trail got its last segment, and who is trailed
+    /// ([`crate::strafe_trail`]).
+    strafe_trails: &'a mut crate::strafe_trail::Trails,
+    strafe_trail: crate::strafe_trail::Settings,
     holsters: crate::holstered_sabers::Policy,
     holster_geometry: crate::holstered_sabers::pose::Geometry,
     /// `cg_cosmetics`: whose hats and capes are drawn.
@@ -268,6 +272,10 @@ pub(crate) fn submit(
         .and_then(|console| console.integer_cvar("cg_speedTrail"))
         .unwrap_or(1)
         != 0;
+    let strafe_trail = crate::strafe_trail::Settings::read(
+        gpu.console.as_ref(),
+        game_state.and_then(|game| game.config_string(0)),
+    );
     let cosmetics = crate::cosmetics::Visibility::from_cvar(
         gpu.console
             .as_ref()
@@ -386,6 +394,8 @@ pub(crate) fn submit(
             .or_else(|| snapshot.map(|snapshot| snapshot.player.force_powers_active()))
             .unwrap_or(0),
         speed_trail,
+        strafe_trails: &mut gpu.strafe_trails,
+        strafe_trail,
         holsters: crate::holstered_sabers::Policy::read(
             gpu.console.as_ref(),
             &mut gpu.holster_server,
@@ -563,6 +573,8 @@ fn submit_actor(
         transform.translation = translation;
         transform.rotation = rotation;
     }
+    // Where a strafe trail follows the player: the origin, before any pose moves the body.
+    let trail_origin = Vec3::from_array(transform.translation);
     let state = snapshot.and_then(|snapshot| {
         snapshot
             .entities
@@ -726,6 +738,28 @@ fn submit_actor(
     // A monster's victim is drawn in its hand or jaw (`cg_players.c:9220-9244`).
     let local = Some(entity.id.get()) == local_entity_id;
     let trick = trick_fade(sinks, snapshot, state, local, presentation_time);
+    if entity.kind == EntityKind::Actor
+        && sinks.strafe_trail.any()
+        && let Ok(slot) = u16::try_from(entity.id.get().saturating_sub(1))
+        && sjk_protocol::is_player_number(usize::from(slot))
+        && let Some(segment) = sinks.strafe_trails.follow(
+            &sinks.strafe_trail,
+            slot,
+            local,
+            !trick.hidden && !trick.fading,
+            trail_origin,
+            visual_now,
+        )
+    {
+        crate::strafe_trail::spawn(
+            sinks.particles,
+            sinks.effects,
+            &sinks.strafe_trail,
+            slot,
+            segment,
+            visual_now,
+        );
+    }
     let duel = snapshot.map_or_else(DuelBody::default, |snapshot| {
         duel_body(snapshot, state, local, entity.color(), sinks.duel_ghosts)
     });
