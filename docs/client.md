@@ -1737,7 +1737,9 @@ Camera control (named Shot controls until 08/10/2026) is a panel for framing
 screenshots and recordings in a match or a demo
 ([ingame_menu/shot.rs](../crates/sjk-viewer/src/ingame_menu/shot.rs)). The game
 menu's camera tool opens it (the SJK UI's bar of tools; the classic bar has no
-entry), as do F8 while F8 has no binding, the `cameracontrol` command (bindable
+entry), as do F8 (from the game menu always, since no bind runs in a menu; in
+play while F8 has no binding, so a bind on F8 keeps the key there; until 10/12/2026
+a bound F8 did nothing in the menu either), the `cameracontrol` command (bindable
 under Controls > Other) and the quick wheel's Camera control. It drives the
 console's presentation director, the same one as the `demo_camera` and
 `demo_sun` commands, which keep their names: nothing it does reaches the

@@ -3180,7 +3180,8 @@ in the classic menus; the blade skins from `SJK_TEST_PACKS`) and
 
 [shot/sjk_view.rs](../crates/sjk-viewer/src/ingame_menu/shot/sjk_view.rs): the
 panel for framing shots ([client.md](client.md#camera-control) has what it
-does), opened by the in-game menu's camera icon (its row of icons), F8, the
+does), opened by the in-game menu's camera icon (its row of icons), F8 (from the menu
+even when F8 is bound; in play only when it is not), the
 `cameracontrol` command or the quick wheel's Camera control. Sol renamed it from Shot
 controls and asked for this look on 08/10/2026. Its purpose is the scene, so the
 match draws undimmed over most of the window, and the panel is a column down the
