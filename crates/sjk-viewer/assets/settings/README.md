@@ -63,6 +63,12 @@ python scripts/settings_icons_draw.py package crates/sjk-viewer/assets/settings
 
 `--sheet board.png` also writes a labelled contact sheet of the whole set.
 
+`--style enamel|lamp|tile|kyber` draws the whole set in one of the colour proposals of
+10/12/2026 (Sol has not picked one; the pictures here are still `grey`, the default):
+each icon takes its family's colour from the script's `FAMILIES` (Display and graphics
+cyan, Sound violet, Controls blue, Gameplay red, HUD and interface green, Chat pink,
+online and system steel, SJK's own gold). The script stops if an icon has no family.
+
 To add one: a line in the script's `SHEET` (its file name and a Phosphor glyph's name,
 as on phosphoricons.com), the same name in `settings_icons.rs`'s `SHEET`, and run the
 script (it draws every icon again, the same pixels for the ones already there). The

@@ -19,6 +19,23 @@ UI atlas is full).
 
 Add `--sheet board.png` for a labelled contact sheet of the set. The font is not kept
 in the repository; only the pictures drawn from it are. Needs Pillow and numpy.
+
+`--style <name>` draws the set in one of the colour proposals of 10/12/2026 instead of
+the grey discs (the default, `grey`, draws the pictures in the repository, pixel for
+pixel). Each colour style gives an icon its family's colour (`FAMILIES`: Display and
+graphics cyan, Sound violet, Controls blue, Gameplay red, HUD and interface green, Chat
+pink, online and system steel, SJK's own gold):
+
+- `enamel`: a glossy enamel disc in the family's colour inside a gold bevelled rim,
+  the white raised symbol;
+- `lamp`: a dark glass disc lit from above as the menus' lamp, a thin ring in the
+  family's colour, the symbol in gold with a soft glow;
+- `tile`: a rounded-square tile in a two-tone gradient of the family's colours, a
+  white symbol;
+- `kyber`: a faceted gem (an octagonal brilliant cut, foil-tinted) in the family's
+  colour on a dark disc with a gold rim, the white symbol glowing on its table.
+
+    python scripts/settings_icons_draw.py package out --style lamp --sheet board.png
 """
 
 import json
@@ -178,6 +195,251 @@ SHEET = {
 }
 
 
+# The colour styles' families: a light and a deep colour (sRGB), and the icons wearing
+# them. Gold is kept for SJK's own screens, the sun's colour.
+FAMILIES = {
+    "sjk": (
+        (255, 206, 84), (150, 78, 8),
+        "settings first_setup identity changelog credits cards profile collection news "
+        "staff_tools best_match",
+    ),
+    "display": (
+        (84, 222, 246), (6, 78, 128),
+        "video graphics image lighting shadows weather low_fps_night frame_rate view quality "
+        "textures effects sunlight time preset materials light_shafts rain_looks map_editor "
+        "map_tools watch",
+    ),
+    "sound": ((190, 140, 255), (62, 24, 140), "sound game_sounds headphones chat_sounds"),
+    "controls": (
+        (110, 164, 255), (20, 42, 150),
+        "mouse_joystick key_bindings movement interaction weapons force_powers other_controls "
+        "camera_aim",
+    ),
+    "play": (
+        (255, 122, 74), (148, 20, 18),
+        "gameplay game_options emotes toys duels maps playstyle away leave bug siege_class "
+        "ballot_no duel_lines force_shells",
+    ),
+    "hud": (
+        (124, 232, 130), (14, 104, 58),
+        "interface hud scoreboard camera crosshair nameplates theme readouts match status_bar "
+        "resume join ballot_yes over_game",
+    ),
+    "chat": (
+        (255, 124, 196), (136, 18, 88),
+        "text notifications players dnd chat_look chat_tabs sjk_chat everyone call_vote "
+        "translation",
+    ),
+    "online": (
+        (170, 190, 214), (44, 56, 76),
+        "options network update import prediction console packs server_mods jof online "
+        "servers privacy plugin_options sith_cloud experimental more",
+    ),
+}
+FAMILY_OF = {name: family for family, (_, _, names) in FAMILIES.items() for name in names.split()}
+STYLES = ("grey", "enamel", "lamp", "tile", "kyber")
+
+
+def grid():
+    """Each texel's offset from the centre (-1 to 1), its distance, its angle and how
+    much it faces the light at the top left (0 to 1)."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    c = (N - 1) / 2
+    dx, dy = (xx - c) / (N / 2), (yy - c) / (N / 2)
+    lit = (-(dx + dy) / math.sqrt(2)) * 0.5 + 0.5
+    return dx, dy, np.hypot(dx, dy), np.arctan2(dy, dx), lit
+
+
+def mix(a, b, t):
+    """`a` to `b` (colours, 0-255) by `t` (an array), as a float RGB array (0 to 1)."""
+    a, b = np.array(a, np.float32) / 255, np.array(b, np.float32) / 255
+    return a + (b - a) * np.clip(t, 0, 1)[..., None]
+
+
+def over(rgb, colour, alpha):
+    """`colour` (an RGB array or a 0-255 tuple) laid over `rgb` at `alpha`."""
+    if isinstance(colour, tuple):
+        colour = np.array(colour, np.float32) / 255
+    return rgb + (colour - rgb) * np.clip(alpha, 0, 1)[..., None]
+
+
+def picture(rgb, alpha):
+    """Float RGB and alpha arrays as an RGBA image."""
+    out = np.dstack([np.clip(rgb, 0, 1), np.clip(alpha, 0, 1)])
+    return Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def gold_metal(value):
+    """A bevel's brightness (0 to 1) as polished gold: deep amber, sun gold, pale."""
+    low = mix((92, 46, 6), (255, 198, 70), value / 0.7)
+    return over(low, (255, 244, 200), np.clip((value - 0.7) / 0.3, 0, 1))
+
+
+def gold_rim(r, lit, inner, outer):
+    """A rounded gold rim between `inner` and `outer`: its colour and where it is."""
+    t = np.clip((r - inner) / (outer - inner), 0, 1)
+    value = 0.55 + 0.18 * np.sin(t * math.pi) + 0.34 * (lit - 0.5) * 2 * -np.cos(t * math.pi)
+    return gold_metal(value), (r > inner) & (r <= outer + 0.02)
+
+
+def soft(mask, radius):
+    """`mask` blurred by `radius` (a share of the drawing), as floats 0 to 1."""
+    return np.asarray(mask.filter(ImageFilter.GaussianBlur(N * radius)), np.float32) / 255
+
+
+def scaled(mask, share):
+    """`mask` shrunk about the centre to `share` of its size."""
+    small = mask.resize((int(N * share), int(N * share)), Image.LANCZOS)
+    out = Image.new("L", (N, N), 0)
+    out.paste(small, ((N - small.width) // 2, (N - small.height) // 2))
+    return out
+
+
+def edge_alpha(distance):
+    """Coverage of a shape from its signed distance (in -1..1 units, inside positive)."""
+    return np.clip(distance / (1.5 / (N / 2)), 0, 1)
+
+
+def white_symbol(rgb, mask, shadow_colour, shadow=0.55):
+    """A flat white symbol with a soft drop shadow, its top a little brighter."""
+    ink = np.asarray(mask, np.float32) / 255
+    drop = soft(ImageChops.offset(mask, 0, int(N * 0.022)), 0.016)
+    rgb = over(rgb, shadow_colour, drop * shadow)
+    shade = np.linspace(1.0, 0.86, N, dtype=np.float32)[:, None] * np.ones((1, N), np.float32)
+    return over(rgb, np.stack([shade, shade * 0.99, shade * 0.97], -1), ink)
+
+
+def enamel(mask, light, deep):
+    """Style A: a glossy enamel disc in the family's colour inside a gold rim."""
+    dx, dy, r, _, lit = grid()
+    face_r, ring_r, out_r = 0.80, 0.84, 0.985
+    t = np.hypot(dx + 0.32, dy + 0.40) / 1.45
+    rgb = mix(light, deep, t ** 0.85)
+    # A faint guilloché of rings under the glaze, darker towards the rim.
+    rgb = rgb * (1 - 0.05 * (np.sin(r * 70) * 0.5 + 0.5) * (r > 0.12))[..., None]
+    rgb = rgb * (1 - 0.35 * np.clip((r - 0.62) / (face_r - 0.62), 0, 1) ** 2)[..., None]
+    # The glaze's shine: a soft oval over the top.
+    shine = np.clip(1 - np.hypot(dx / 0.66, (dy + 0.44) / 0.34), 0, 1) ** 1.2
+    rgb = over(rgb, (255, 255, 255), 0.42 * shine * (dy < -0.05))
+    rgb = picture(rgb, np.ones_like(r))
+    rgb = np.asarray(emboss(rgb, mask), np.float32)[..., :3] / 255
+    # A dark channel, then the gold rim.
+    rgb = over(rgb, (40, 22, 6), ((r > face_r) & (r <= ring_r)).astype(np.float32))
+    gold, where = gold_rim(r, lit, ring_r, out_r)
+    rgb = np.where(where[..., None], gold, rgb)
+    rgb = rgb * (1 - 0.55 * np.clip((r - (out_r - 0.02)) / 0.02, 0, 1))[..., None]
+    return picture(rgb, edge_alpha(out_r - r))
+
+
+def lamp(mask, light, deep):
+    """Style B: a dark glass disc lit from above, a family ring, a glowing gold symbol."""
+    dx, dy, r, _, lit = grid()
+    out_r = 0.985
+    rgb = mix((34, 20, 11), (12, 7, 4), r / 0.95)
+    # The lamp: a warm cone falling from the top of the face.
+    cone = np.clip(1 - np.abs(dx) / (0.25 + 0.55 * np.clip(dy + 0.9, 0, 2)), 0, 1)
+    cone = cone * np.clip(1 - (dy + 0.9) / 1.5, 0, 1)
+    rgb = over(rgb, (255, 190, 90), 0.26 * cone ** 1.5)
+    # The family's ring, glowing a little either side.
+    ring = np.exp(-(((r - 0.88) / 0.022) ** 2))
+    halo = np.exp(-(((r - 0.88) / 0.07) ** 2))
+    rgb = over(rgb, light, np.clip(0.95 * ring + 0.30 * halo, 0, 1))
+    # The glow under the symbol, then the symbol in gold, white-hot at the top.
+    rgb = rgb + np.array([1.0, 0.70, 0.25]) * (0.55 * soft(mask, 0.05))[..., None]
+    drop = soft(ImageChops.offset(mask, 0, int(N * 0.02)), 0.012)
+    rgb = over(rgb, (0, 0, 0), 0.55 * drop)
+    ink = np.asarray(mask, np.float32) / 255
+    height = (np.mgrid[0:N, 0:N][0].astype(np.float32) / N - 0.15) / 0.7
+    body = mix((255, 236, 170), (214, 120, 18), height)
+    body = over(body, (255, 204, 66), np.clip(1 - np.abs(height - 0.45) * 2.5, 0, 1) * 0.5)
+    rgb = over(rgb, body, ink)
+    # A bright edge towards the light.
+    blurred = mask.filter(ImageFilter.GaussianBlur(N * 0.006))
+    step = int(N * 0.010)
+    bright = ImageChops.multiply(ImageChops.subtract(blurred, ImageChops.offset(blurred, step, step)), mask)
+    rgb = over(rgb, (255, 250, 230), np.asarray(bright, np.float32) / 255 * 0.9)
+    # A thin dark-gold edge round the disc.
+    gold, where = gold_rim(r, lit, 0.945, out_r)
+    rgb = np.where(where[..., None], gold * 0.75, rgb)
+    return picture(rgb, edge_alpha(out_r - r))
+
+
+def tile(mask, light, deep):
+    """Style C: a rounded-square app tile in a two-tone gradient, a white symbol."""
+    dx, dy, r, _, _ = grid()
+    half, n = 0.90, 5.0
+    f = (np.abs(dx) ** n + np.abs(dy) ** n) ** (1 / n)
+    alpha = edge_alpha(half - f)
+    t = (dx + dy) / 2 * 0.5 + 0.5
+    rgb = mix(light, deep, t ** 1.1)
+    # Light from above: the top half a little brighter, the lower edge shaded.
+    rgb = over(rgb, (255, 255, 255), 0.16 * np.clip(-dy, 0, 1) ** 1.5)
+    rgb = over(rgb, (0, 0, 0), 0.22 * np.clip((dy - 0.55) / 0.35, 0, 1))
+    # A hairline inside the edge, bright at the top, gone at the bottom.
+    line = np.clip(1 - np.abs(f - (half - 0.025)) / 0.012, 0, 1)
+    rgb = over(rgb, (255, 255, 255), line * 0.45 * np.clip(0.6 - dy, 0, 1))
+    rgb = white_symbol(rgb, scaled(mask, 0.90), np.array(deep, np.float32) / 255 * 0.35)
+    return picture(rgb, alpha)
+
+
+def kyber(mask, light, deep):
+    """Style D: an octagonal faceted gem in the family's colour on a dark disc."""
+    dx, dy, r, angle, lit = grid()
+    out_r = 0.985
+    rgb = mix((30, 24, 34), (8, 6, 12), r / 0.95)
+    # The gem's octagonal "radius": 1 on its girdle's flat sides.
+    eighth = math.pi / 4
+    p = r * np.cos(np.mod(angle, eighth) - eighth / 2) / math.cos(eighth / 2)
+    girdle, table = 0.88, 0.60
+    sector = np.floor(np.mod(angle, 2 * math.pi) / (eighth / 2)).astype(int)
+    w = np.mod(angle, eighth / 2) / (eighth / 2)
+    u = (p - table) / (girdle - table)
+    upper = u < np.where(sector % 2 == 0, w, 1 - w)
+    facet = sector * 2 + upper
+    # Each facet lit by its direction against the light, with a little of its own.
+    middle = (sector + 0.5) * (eighth / 2)
+    toward = np.cos(middle - (-3 * math.pi / 4))
+    jitter = (np.sin(facet * 12.9898) * 43758.5453) % 1
+    bright = 0.45 + 0.32 * toward + 0.22 * (jitter - 0.5) + np.where(upper, 0.10, -0.06)
+    crown = mix(deep, light, bright)
+    crown = over(crown, (255, 255, 255), np.clip(bright - 0.82, 0, 1) * 2.2)
+    # Foil: a thin rainbow sheen across the crown.
+    sheen = np.stack(
+        [np.sin(4.0 * (dx * 1.3 + dy) + k) * 0.5 + 0.5 for k in (0.0, 2.1, 4.2)], -1
+    ).astype(np.float32)
+    crown = over(crown, sheen, np.full_like(r, 0.16))
+    # The table: deeper, lit at its top left, so the white symbol stands out.
+    table_rgb = mix(deep, light, 0.25 + 0.35 * np.clip(-(dx + dy) * 0.6, 0, 1))
+    gem = np.where((p < table)[..., None], table_rgb, crown)
+    # Thin bright lines along the facets' edges.
+    ids = np.where(p < table, -1, facet).astype(np.float32)
+    lines = (np.abs(np.diff(ids, axis=0, prepend=ids[:1])) + np.abs(np.diff(ids, axis=1, prepend=ids[:, :1]))) > 0
+    lines = np.asarray(Image.fromarray((lines * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(N * 0.003)), np.float32) / 255
+    gem = over(gem, light, np.clip(lines * 2.0, 0, 1) * 0.7)
+    gem = over(gem, (255, 255, 255), np.clip(lines * 2.0, 0, 1) * 0.25)
+    rgb = over(rgb, gem, edge_alpha(girdle - p))
+    # A faint glow of the gem's colour round it.
+    rgb = over(rgb, light, 0.35 * np.clip(1 - (p - girdle) / 0.08, 0, 1) * (p > girdle))
+    # The symbol: a coloured glow, then white.
+    symbol_mask = scaled(mask, 0.80)
+    rgb = over(rgb, light, np.clip(soft(symbol_mask, 0.035) * 1.6, 0, 1) * 0.85)
+    rgb = white_symbol(rgb, symbol_mask, np.array(deep, np.float32) / 255 * 0.4, 0.4)
+    gold, where = gold_rim(r, lit, 0.935, out_r)
+    rgb = np.where(where[..., None], gold, rgb)
+    return picture(rgb, edge_alpha(out_r - r))
+
+
+COLOUR_STYLES = {"enamel": enamel, "lamp": lamp, "tile": tile, "kyber": kyber}
+
+
+def draw(style, name, mask, base):
+    """Icon `name` with symbol `mask` in `style` (`base` is the grey style's disc)."""
+    if style == "grey":
+        return emboss(base, mask)
+    light, deep, _ = FAMILIES[FAMILY_OF[name]]
+    return COLOUR_STYLES[style](mask, light, deep)
+
+
 def glyphs(package):
     """Each Phosphor fill glyph's character, by its name without the "-fill"."""
     data = json.load(open(Path(package) / "src/fill/selection.json", encoding="utf8"))
@@ -310,31 +572,39 @@ def emboss(base, mask):
 
 def main():
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    options = {}
+    for option in ("--sheet", "--style"):
+        if option in sys.argv:
+            options[option] = sys.argv[sys.argv.index(option) + 1]
+            args.remove(options[option])
     package, out = Path(args[0]), Path(args[1])
-    sheet_path = None
-    if "--sheet" in sys.argv:
-        sheet_path = Path(sys.argv[sys.argv.index("--sheet") + 1])
-        args = [arg for arg in args if arg != str(sheet_path)]
+    sheet_path = Path(options["--sheet"]) if "--sheet" in options else None
+    style = options.get("--style", "grey")
+    if style not in STYLES:
+        sys.exit(f"--style is one of {', '.join(STYLES)}")
+    missing = [name for name in (*ICONS, *SMALL, *SHEET) if name not in FAMILY_OF]
+    if style != "grey" and missing:
+        sys.exit(f"no colour family for {', '.join(missing)} (FAMILIES)")
     found = glyphs(package)
     font = package / "src/fill/Phosphor-Fill.ttf"
     base = disc()
     out.mkdir(parents=True, exist_ok=True)
     drawn = {}
     for name, spec in ICONS.items():
-        drawn[name] = emboss(base, symbol(font, found, spec)).resize((CELL, CELL), Image.LANCZOS)
+        drawn[name] = draw(style, name, symbol(font, found, spec), base).resize((CELL, CELL), Image.LANCZOS)
         drawn[name].save(out / f"{name}.png", optimize=True)
     (out / "small").mkdir(exist_ok=True)
     for name, spec in SMALL.items():
-        picture = emboss(base, symbol(font, found, spec))
+        picture = draw(style, name, symbol(font, found, spec), base)
         picture.resize((SMALL_SIZE, SMALL_SIZE), Image.LANCZOS).save(
             out / "small" / f"{name}.png", optimize=True
         )
         drawn[name] = picture.resize((CELL, CELL), Image.LANCZOS)
     (out / "sheet").mkdir(exist_ok=True)
     for name, spec in SHEET.items():
-        drawn[name] = emboss(base, symbol(font, found, spec)).resize((CELL, CELL), Image.LANCZOS)
+        drawn[name] = draw(style, name, symbol(font, found, spec), base).resize((CELL, CELL), Image.LANCZOS)
         drawn[name].save(out / "sheet" / f"{name}.png", optimize=True)
-    print(f"{len(ICONS)} icons, {len(SMALL)} small ones and {len(SHEET)} on the sheet in {out}")
+    print(f"{len(ICONS)} icons, {len(SMALL)} small ones and {len(SHEET)} on the sheet in {out} ({style})")
     if sheet_path:
         columns = 8
         rows = (len(drawn) + columns - 1) // columns
