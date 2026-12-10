@@ -815,8 +815,17 @@ materials are appended without them (`append_entity_materials_deferred`),
 compiles them (`world_pipeline_jobs.rs`), and the model is put on its player once
 `install_pipelines` has filled the slots. Before, a model bringing new pipeline keys
 cost 30 to 85 ms in one frame in Sol's 10/10/2026 logs (3 to 6 ms a pipeline); the fog
-pipelines are now compiled on first use like the others. Hilts, NPCs and models a
-server names later still compile on the render thread.
+pipelines are now compiled on first use like the others. NPCs (`npc_loads.rs`), models a
+server names later (`model_demand.rs`) and saber hilts
+([hilt_loads.rs](../crates/sjk-viewer/src/hilt_loads.rs)) go the same way.
+
+A hilt the world has not shown yet (a joiner's, another saber picked) was the last of
+them read, decoded and compiled on the render thread, in the frame the clientinfo came
+in: `config-refresh` frames of 60, 113 and 139 ms at joins in logs of 10/12/2026 (GTX
+1660, 1080p). One hilt loads at a time; until it is in, `HiltCatalog::want` answers with
+the saber's own blade count, lengths and traits on the fallback hilt's mesh, so a staff
+is carried as one. Two sabers on one model share its mesh. A hilt that cannot be read
+leaves the plain fallback and is not tried again in this world. Not measured since.
 
 The menu stage's model (the model picker, the profile's pages, the classic preview
 and the Collection's) loads the same way since 05/11/2026

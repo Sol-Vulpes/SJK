@@ -38,6 +38,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Shaders with a `random` wave flicker randomly as in base JA, instead of pulsing like a sine wave _(Sol, after base JA)_
 - Surfaces whose shader uses vertex colours (`rgbGen vertex`) take their vertex transparency, as in base JA _(Sol, after base JA)_
 - Smaller session logs: shader conflicts are summed up per archive, a stock emote rig that does not fit is tried once, and blank centre prints are no longer logged _(Sol)_
+- No more stutter when a player joins with, or picks, a saber hilt not seen yet on the map: hilts load in the background like player models, the saber on a plain hilt for that moment _(Kushina)_
 - Status bar: your toys now stand on the left; Settings > HUD > Status bar can put them back on the right (`cg_statusBarToysSide`), make the bar smaller or larger (`cg_statusBarSize`) and pick a clear, glass or dark background (`cg_statusBarGlass`); the match's time left now sits on the left too, after your score _(Sol)_
 - Tactical mode: choose from which level servers' texture swaps (remaps) go: Minimal, Medium, Max or never (`cg_tacticalRemaps`, Settings > Game options > Tactical hides remaps). They go and come back at once, in duels too, without touching your own remap settings _(Sol, after Creo's idea)_
 - Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_

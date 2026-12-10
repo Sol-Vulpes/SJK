@@ -812,7 +812,7 @@ stays so. Not reproduced, and every path read draws one:
 - a cut limb's `weapon_lost` is cleared once the owner is alive again
   (`dismember.rs`, `CG_ReattachLimb`);
 - an unknown or failed hilt falls back to `single_1` or keeps its blades
-  (`saber_hilts.rs`, `clientinfo_refresh.rs`).
+  (`saber_hilts.rs`, `hilt_loads.rs`).
 
 Left: `weapon_lost` stuck, no hilt name, no catalog, or no right-hand bolt
 (`saber::attachment_from_bolt` refuses a degenerate or mirrored matrix). The probe
@@ -923,8 +923,8 @@ when the music changes); #329 and #330 investigated, not fixed (below).
   second while a mover moves; Solar presets only); outside Solar each visible range of each
   stage is its own draw (`world_material_draw.rs`, the multi-draw table needs
   `r_dayNight 1`), costly on an open map whose PVS lets most through; a joining player's new
-  saber hilt is loaded and its pipelines compiled on the render thread
-  (`clientinfo_refresh.rs` `load_hilt`); a pk3's lock is held through a whole inflate
+  saber hilt was loaded and its pipelines compiled on the render thread (on workers since
+  10/12/2026, `hilt_loads.rs`); a pk3's lock is held through a whole inflate
   (`sjk-vfs` `Pk3Source::read`), so render-thread reads wait on model workers.
 
 Verified: unit tests (the slow watch, `sound_exists` against `resolve_sound`), the timing

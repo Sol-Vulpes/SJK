@@ -101,7 +101,7 @@ impl GpuState {
         saber_names: [Option<String>; 2],
     ) -> Result<(), Box<dyn Error>> {
         for name in saber_names.iter().flatten() {
-            self.load_hilt(name)?;
+            self.want_hilt(name);
         }
         let sources = self.player_load_sources().ok_or("no VFS")?;
         let (sender, receiver) = mpsc::sync_channel(1);

@@ -110,6 +110,7 @@ impl GpuState {
         }
         self.refresh_muted_models(audio);
         self.poll_player_loads();
+        self.poll_hilt_load();
         if let Err(error) = self.poll_effect_atlas() {
             log::progress(format_args!("effect atlas: {error}"));
         }

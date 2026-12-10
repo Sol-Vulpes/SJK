@@ -10,7 +10,8 @@
 //! receives dirty client indices from the session and rebuilds that player's
 //! mesh and missing hilts on a change, appending
 //! the geometry and materials to the shared buffers. The model itself is read on
-//! a worker ([`player_loads`]); the slot keeps its mesh until the new one is in.
+//! a worker ([`player_loads`]); the slot keeps its mesh until the new one is in. Hilts
+//! are too ([`hilt_loads`]).
 
 use super::*;
 use crate::actor_load::{build_actor_mesh, client_saber_names};
@@ -23,6 +24,8 @@ use sjk_client::legacy_client_appearance_with_policy;
 mod corpse_actors;
 #[path = "clientinfo_forcing.rs"]
 mod forcing;
+#[path = "hilt_loads.rs"]
+mod hilt_loads;
 #[path = "player_loads.rs"]
 pub(crate) mod player_loads;
 
@@ -54,6 +57,8 @@ pub(crate) struct ClientInfoWatch {
     pub(crate) downloaded: BTreeSet<String>,
     /// Players' models being read on workers.
     loads: player_loads::Loads,
+    /// Saber hilts being loaded (`hilt_loads.rs`).
+    hilt_loads: hilt_loads::Loads,
     /// The NPC model being read on a worker (`npc_loads.rs`).
     pub(crate) npc_loads: crate::npc_refresh::npc_loads::Load,
     /// Each actor material list appended in this world, where it starts and the
@@ -87,6 +92,7 @@ impl ClientInfoWatch {
             reload: BTreeSet::new(),
             downloaded: BTreeSet::new(),
             loads: player_loads::Loads::default(),
+            hilt_loads: hilt_loads::Loads::default(),
             npc_loads: Default::default(),
             appended: Vec::new(),
         }
@@ -304,7 +310,7 @@ impl GpuState {
             }
         };
         for name in saber_names.iter().flatten() {
-            self.load_hilt(name)?;
+            self.want_hilt(name);
         }
         let entity_id = EntityId::new(u64::from(client) + 1);
         let index = self
@@ -609,52 +615,5 @@ impl GpuState {
             ));
         }
         Ok(mesh)
-    }
-
-    /// Make sure the hilt catalog can answer for `name`, loading the `.sab`
-    /// model into the shared buffers if it never was.
-    pub(crate) fn load_hilt(&mut self, name: &str) -> Result<(), Box<dyn Error>> {
-        let Some(catalog) = &mut self.saber_hilts else {
-            return Ok(());
-        };
-        if catalog.is_resolved(name) {
-            return Ok(());
-        }
-        let vfs = self.vfs.clone().ok_or("no VFS")?;
-        let mut scene = FlattenedScene::default();
-        if !catalog.load(&vfs, name, &mut scene, &mut self.object_meshes) {
-            return Ok(());
-        }
-        // The catalog appended one object mesh; give it a group slot even if
-        // the upload fails, so `mesh_index` stays valid (an empty draw list
-        // is an invisible hilt, not a crash).
-        self.object_groups
-            .push(crate::saber_hilts::instance_group());
-        let materials = &scene.materials;
-        let uploaded = self
-            .world_materials
-            .append_entity_materials(&self.device, &self.queue, &vfs, &self.shaders, materials)
-            .and_then(|material_base| {
-                let placement = self.geometry.append(
-                    &self.device,
-                    &self.queue,
-                    &scene.vertices,
-                    &scene.indices,
-                )?;
-                self.world_materials.bind_geometry(&self.geometry);
-                Ok((placement, material_base))
-            });
-        let mesh = self.object_meshes.last_mut().ok_or("hilt mesh vanished")?;
-        match uploaded {
-            Ok((placement, material_base)) => {
-                relocate(&mut mesh.draws, &mut [], placement, material_base);
-                log::progress(format_args!("loaded saber hilt {name} mid-match"));
-                Ok(())
-            }
-            Err(error) => {
-                mesh.draws.clear();
-                Err(error)
-            }
-        }
     }
 }

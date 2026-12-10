@@ -467,23 +467,8 @@ impl Runtime {
     /// Compile `materials` as entity materials of this runtime (no world
     /// surfaces of their own) and return the source index of the first one:
     /// draws that use them refer to `base + position in materials`. Existing
-    /// materials keep their indices. Their new pipelines compile now.
-    pub(crate) fn append_entity_materials(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &crate::frame_queue::FrameQueue,
-        vfs: &VirtualFileSystem,
-        shaders: &ShaderCatalog,
-        materials: &[ViewerMaterial],
-    ) -> Result<usize, Box<dyn Error>> {
-        let (base, jobs) =
-            self.append_entity_materials_deferred(device, queue, vfs, shaders, materials)?;
-        self.install_pipelines(jobs.compile());
-        Ok(base)
-    }
-
-    /// [`Self::append_entity_materials`] without compiling their new pipelines: the
-    /// returned jobs do, on a worker ([`pipeline_jobs`]), before anything draws with them.
+    /// materials keep their indices. The returned jobs compile their new pipelines, on a
+    /// worker ([`pipeline_jobs`]), before anything draws with them.
     pub(crate) fn append_entity_materials_deferred(
         &mut self,
         device: &wgpu::Device,
@@ -712,7 +697,7 @@ pub(super) fn compile_profile() -> [u64; 2] {
         .map(|v| v.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-/// Compile `materials` as [`Runtime::append_entity_materials`] does, CPU only, and keep
+/// Compile `materials` as [`Runtime::append_entity_materials_deferred`] does, CPU only, and keep
 /// nothing: their images land decoded in the process cache
 /// ([`crate::decoded_image_cache`]), so the append that follows on the render thread
 /// only uploads. Run on a worker; a failure is left for the append to report.
