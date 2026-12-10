@@ -5,6 +5,7 @@ mod text;
 mod vote;
 pub(crate) use vote::{VoteLayout, VoteRow};
 mod controls;
+pub(crate) mod effects_state;
 pub(crate) mod numeric;
 mod targets;
 
@@ -54,6 +55,9 @@ pub(crate) struct MenuCanvas {
     /// The scrollbar the pointer holds, where on its thumb it took it (pixels from the
     /// thumb's top) and the first row it last asked for.
     grabbed: Option<(MenuToken, f32, usize)>,
+    /// The flourishes' memory of this canvas's controls ([`effects_state`]): the last
+    /// press, the main button's shimmer and the eased hovers.
+    pub(crate) flourish: effects_state::Flourish,
 }
 
 /// Scrollbars a canvas keeps a frame.
@@ -148,6 +152,7 @@ impl MenuCanvas {
             cover: None,
             scrollbars: [None; MAX_SCROLLBARS],
             grabbed: None,
+            flourish: effects_state::Flourish::default(),
         }
     }
 

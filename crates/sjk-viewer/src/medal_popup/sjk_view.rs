@@ -211,15 +211,22 @@ fn words(ui: &mut MenuCanvas, frame: &Frame, body: &UiFont, view: &View<'_>, mom
                 FontWeight::Semibold,
             );
         } else {
-            line(
+            // The name resolves out of changing glyphs as it rises in (`docs/sjk-ui.md`,
+            // "Effects": decrypt), on its own line's place.
+            let since = (view.t - award::words_start(Words::Name)).max(0.0);
+            crate::menu::sjk::effects::elements::decrypt(
                 ui,
                 frame,
-                TextFamily::Display,
-                format_args!("{name}"),
-                y,
+                name,
+                [
+                    CENTRE_X - COLUMN * 0.5,
+                    y - NAME_SIZE * 0.75,
+                    COLUMN,
+                    NAME_SIZE * 1.5,
+                ],
                 NAME_SIZE,
                 color::gold_bright(),
-                FontWeight::Semibold,
+                (since * 1_000.0) as u64,
             );
         }
     });
