@@ -1053,6 +1053,11 @@ pub(super) const HUD: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Frame times under FPS",
+        cvar: crate::hud::family::FPS_DETAILS_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Frame timings",
         cvar: crate::frame_timings::DRAW_CVAR,
         kind: ValueKind::Choice(&["0", "1", "2"]),

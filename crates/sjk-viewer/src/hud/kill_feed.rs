@@ -144,6 +144,8 @@ pub(crate) struct Options {
     pub(crate) colors: bool,
     /// The FPS readout stands at the top right this frame.
     pub(crate) fps: bool,
+    /// The frame times stand under it (`cg_drawFPSDetails`).
+    pub(crate) fps_details: bool,
 }
 
 impl Default for Options {
@@ -168,6 +170,7 @@ impl Options {
             },
             colors: super::family::integer(console, "cg_killfeedcolors", 0) != 0,
             fps: super::family::fps(console),
+            fps_details: super::family::fps_details(console),
         }
     }
 }

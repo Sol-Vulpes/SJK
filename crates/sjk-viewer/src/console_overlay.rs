@@ -11,20 +11,34 @@ const DETAILS_LINE: f32 = 18.0;
 /// The readouts' right margin at 1080 lines (JoF EJK's 5 of 480).
 const RIGHT_MARGIN: f32 = 11.0;
 
-/// Bottom of the upper right's readouts, for a window `viewport_height` pixels tall,
-/// with the frame's text scale (`main.rs`: the height scale, at least 0.85): the
-/// frame rate (`rate`, unless the top status bar shows it) and its frame times (`fps`)
-/// and the match clock (`timer`), as JoF EJK's `CG_DrawUpperRight` stacks them. The
-/// HUD's kill feed stands under it. Measured from the screen's top: the top status bar's
-/// room is added where they are drawn.
-pub(crate) fn upper_right_bottom(viewport_height: f32, fps: bool, rate: bool, timer: bool) -> f32 {
-    let scale = ui_scale::height_scale(viewport_height).max(0.85);
-    let fps = if fps {
-        DETAILS_LINE + if rate { FPS_LINE } else { 0.0 }
-    } else {
-        0.0
-    };
-    FPS_TOP + scale * (fps + if timer { FPS_LINE } else { 0.0 })
+/// The upper right's readouts that show: the frame rate (unless the status bar shows
+/// it), the frame times under it (`cg_drawFPSDetails`) and the match clock.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct UpperRight {
+    pub(crate) rate: bool,
+    pub(crate) details: bool,
+    pub(crate) timer: bool,
+}
+
+impl UpperRight {
+    /// Whether any of them shows.
+    pub(crate) fn any(self) -> bool {
+        self.rate || self.details || self.timer
+    }
+
+    /// Their bottom, for a window `viewport_height` pixels tall, with the frame's text
+    /// scale (`main.rs`: the height scale, at least 0.85), stacked as JoF EJK's
+    /// `CG_DrawUpperRight` does. The HUD's kill feed stands under it. Measured from the
+    /// screen's top: the top status bar's room is added where they are drawn.
+    pub(crate) fn bottom(self, viewport_height: f32) -> f32 {
+        let scale = ui_scale::height_scale(viewport_height).max(0.85);
+        let line = |shown: bool, height: f32| if shown { height } else { 0.0 };
+        FPS_TOP
+            + scale
+                * (line(self.rate, FPS_LINE)
+                    + line(self.details, DETAILS_LINE)
+                    + line(self.timer, FPS_LINE))
+    }
 }
 
 /// Where `line` set at `scale` starts to end at `right`. `append_text` breaks a line
@@ -41,9 +55,10 @@ fn right_aligned(font: &UiFont, line: &str, scale: f32, right: f32) -> f32 {
 }
 
 /// The upper right's lines, top to bottom: their text and line box at 1080 lines. The
-/// rate's line is left out while the top status bar shows the frame rate (`on_bar`).
+/// rate's line is left out while the top status bar shows the frame rate (`on_bar`), the
+/// frame times' when there are none (`cg_drawFPSDetails 0`).
 fn upper_right_lines<'a>(
-    fps: Option<(u32, &'a str)>,
+    fps: Option<(u32, Option<&'a str>)>,
     on_bar: bool,
     timer: Option<&'a str>,
     rate: &'a mut String,
@@ -55,8 +70,11 @@ fn upper_right_lines<'a>(
     }
     let rate: &'a str = rate;
     fps.into_iter()
-        .flat_map(move |(_, details)| [(rate, FPS_LINE), (details, DETAILS_LINE)])
-        .filter(move |(_, line)| !(on_bar && *line == FPS_LINE))
+        .flat_map(move |(_, details)| {
+            let rate = (!on_bar).then_some((rate, FPS_LINE));
+            rate.into_iter()
+                .chain(details.map(|details| (details, DETAILS_LINE)))
+        })
         .chain(timer.map(|timer| (timer, FPS_LINE)))
 }
 
@@ -114,13 +132,22 @@ impl GpuState {
         if !covers_frame {
             // JoF EJK's upper right (`CG_DrawUpperRight`): the frame rate ("125fps", big
             // console characters, `CG_DrawFPS`), here with its frame times smaller under
-            // it (Sol's request, 11/10/2026: the long line, tidier), then the match clock
-            // (`CG_DrawTimer`), each right-aligned 5 of 480 from the edge.
-            let fps = hud::family::fps(self.console.as_ref())
+            // it (Sol's request, 11/10/2026: the long line, tidier) unless
+            // `cg_drawFPSDetails 0` keeps the rate alone, then the match clock
+            // (`CG_DrawTimer`), each right-aligned 5 of 480 from the edge. The frame rate
+            // shows over play alone (10/12/2026): over a menu it wrote on the Esc menu's
+            // server line.
+            let in_menu = self.game_menu
+                || self
+                    .client_menu
+                    .as_ref()
+                    .is_some_and(|menu| menu.is_visible());
+            let details = hud::family::fps_details(self.console.as_ref());
+            let fps = (!in_menu && hud::family::fps(self.console.as_ref()))
                 .then(|| {
                     self.frame_pacer
                         .fps()
-                        .map(|fps| (fps, self.frame_pacer.details()))
+                        .map(|fps| (fps, details.then(|| self.frame_pacer.details())))
                 })
                 .flatten();
             let timer = self.hud.upper_right_timer();
@@ -197,7 +224,7 @@ mod upper_right_tests {
     fn the_rate_its_frame_times_and_the_clock_stack_in_order() {
         let mut rate = String::new();
         let lines: Vec<_> = upper_right_lines(
-            Some((125, "host 2.44 ms · p99 3.83")),
+            Some((125, Some("host 2.44 ms · p99 3.83"))),
             false,
             Some("0:04.419"),
             &mut rate,
@@ -215,15 +242,44 @@ mod upper_right_tests {
         let mut rate = String::new();
         let clock: Vec<_> = upper_right_lines(None, false, Some("12:00"), &mut rate).collect();
         assert_eq!(clock, [("12:00", FPS_LINE)]);
-        assert_eq!(upper_right_bottom(1080.0, false, true, false), FPS_TOP);
+        let none = UpperRight::default();
+        assert!(!none.any());
+        assert_eq!(none.bottom(1080.0), FPS_TOP);
+        let timer = UpperRight {
+            timer: true,
+            ..none
+        };
+        assert!(timer.any());
+        assert_eq!(timer.bottom(1080.0), FPS_TOP + FPS_LINE);
+        let all = UpperRight {
+            rate: true,
+            details: true,
+            timer: true,
+        };
+        assert_eq!(all.bottom(1080.0), FPS_TOP + FPS_LINE * 2.0 + DETAILS_LINE);
+    }
+
+    /// `cg_drawFPSDetails 0`: the rate alone, the clock right under it, and nothing of
+    /// the frame rate's once the status bar shows it.
+    #[test]
+    fn the_rate_stands_alone_without_its_frame_times() {
+        let lines = |on_bar| {
+            let mut rate = String::new();
+            upper_right_lines(Some((142, None)), on_bar, Some("0:04"), &mut rate)
+                .map(|(text, line)| (text.to_owned(), line))
+                .collect::<Vec<_>>()
+        };
+        let clock = ("0:04".to_owned(), FPS_LINE);
         assert_eq!(
-            upper_right_bottom(1080.0, false, true, true),
-            FPS_TOP + FPS_LINE
+            lines(false),
+            [("142fps".to_owned(), FPS_LINE), clock.clone()]
         );
-        assert_eq!(
-            upper_right_bottom(1080.0, true, true, true),
-            FPS_TOP + FPS_LINE * 2.0 + DETAILS_LINE
-        );
+        assert_eq!(lines(true), [clock]);
+        let alone = UpperRight {
+            rate: true,
+            ..UpperRight::default()
+        };
+        assert_eq!(alone.bottom(1080.0), FPS_TOP + FPS_LINE);
     }
 
     /// While the top status bar shows the frame rate, the upper right keeps only the
@@ -231,10 +287,14 @@ mod upper_right_tests {
     #[test]
     fn the_rate_steps_aside_for_the_top_bar() {
         let mut rate = String::new();
-        let lines: Vec<_> =
-            upper_right_lines(Some((125, "host 2.44 ms")), true, Some("0:04"), &mut rate)
-                .map(|(text, line)| (text.to_owned(), line))
-                .collect();
+        let lines: Vec<_> = upper_right_lines(
+            Some((125, Some("host 2.44 ms"))),
+            true,
+            Some("0:04"),
+            &mut rate,
+        )
+        .map(|(text, line)| (text.to_owned(), line))
+        .collect();
         assert_eq!(
             lines,
             [
@@ -242,9 +302,10 @@ mod upper_right_tests {
                 ("0:04".to_owned(), FPS_LINE)
             ]
         );
-        assert_eq!(
-            upper_right_bottom(1080.0, true, false, false),
-            FPS_TOP + DETAILS_LINE
-        );
+        let details = UpperRight {
+            details: true,
+            ..UpperRight::default()
+        };
+        assert_eq!(details.bottom(1080.0), FPS_TOP + DETAILS_LINE);
     }
 }
