@@ -107,6 +107,35 @@ pub(crate) fn outcome_words(outcome: &sjk_identity::TagOutcome) -> String {
         (sjk_identity::TagTrade::Gif(_), _) => {
             "Made: your GIF tag. It is yours for good.".to_owned()
         }
+        (sjk_identity::TagTrade::Refine(copies), Some(refined)) => format!(
+            "{} copies refined: {}. It is yours.",
+            copies.len(),
+            copy_name(&TagCopy::new(&refined.id, &refined.finish))
+        ),
+        (sjk_identity::TagTrade::Refine(_), None) => "Refined a tag a finish up.".to_owned(),
+        (sjk_identity::TagTrade::CardShatter(items), _) => format!(
+            "{} card {} broken down: +{} kyber shards.",
+            items.iter().map(|(_, copies)| copies).sum::<u32>(),
+            if items.iter().map(|(_, copies)| copies).sum::<u32>() == 1 {
+                "copy"
+            } else {
+                "copies"
+            },
+            crate::economy::shards_text(outcome.shards)
+        ),
+        (sjk_identity::TagTrade::CardRefine(copies), _) => match &outcome.card {
+            Some(card) => format!(
+                "{} copies refined: a sealed {} card. Reveal it on the Cards tab.",
+                copies.len(),
+                crate::cards::Finish::from_id(&card.finish)
+                    .zip(crate::cards::Rarity::from_id(&card.rarity))
+                    .map_or_else(
+                        || "new".to_owned(),
+                        |(finish, rarity)| format!("{} {}", finish.name, rarity.name)
+                    )
+            ),
+            None => "Refined a card a finish up: reveal it on the Cards tab.".to_owned(),
+        },
     }
 }
 
@@ -137,6 +166,7 @@ mod tests {
         let shattered = sjk_identity::TagOutcome {
             serial: 1,
             trade: sjk_identity::TagTrade::Shatter(copy.clone()),
+            card: None,
             shards: 25,
             crafted: None,
             message: String::new(),
@@ -148,6 +178,7 @@ mod tests {
         let crafted = sjk_identity::TagOutcome {
             serial: 2,
             trade: sjk_identity::TagTrade::Craft([copy.clone(), copy]),
+            card: None,
             shards: 0,
             crafted: Some(sjk_identity::TagCrafted {
                 id: "tag_kyber".to_owned(),

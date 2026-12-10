@@ -134,6 +134,35 @@ fn status_bar_shots() {
     });
 }
 
+/// The bar's looks (`cg_statusBarToysSide`, `cg_statusBarSize`, `cg_statusBarGlass`) at
+/// 1080p on duel6, one map load: the toys on the right as they stood until 10/12/2026,
+/// then on the left (the default), then small and clear, then large and dark.
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn status_bar_looks() {
+    on_big_stack(|| {
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1920, 1080], None, &[]) else {
+            return;
+        };
+        preview(&mut gpu);
+        for (side, size, glass, name) in [
+            ("1", "100", "1", "status-bar-toys-right-before"),
+            ("0", "100", "1", "status-bar-toys-left-after"),
+            ("0", "80", "0", "status-bar-small-clear"),
+            ("0", "125", "2", "status-bar-large-dark"),
+        ] {
+            if let Some(console) = gpu.console.as_mut() {
+                console.set_cvar(crate::status_bar::TOYS_SIDE_CVAR, side);
+                console.set_cvar(crate::status_bar::SIZE_CVAR, size);
+                console.set_cvar(crate::status_bar::GLASS_CVAR, glass);
+            }
+            let _ = frame(&mut gpu, 20);
+            assert!(gpu.status_bar.drawn(), "{name}");
+            println!("{}", shoot(&mut gpu, 2, name).display());
+        }
+    });
+}
+
 /// The bars over a recorded match's HUD (the demo `SJK_TEST_DEMO` names, frozen on its
 /// first snapshot), every HUD element checked to stand inside them: the game HUD, SJK's
 /// classic layout and the radial one at 16:9, the game HUD at 4K, 21:9 and 4:3, then

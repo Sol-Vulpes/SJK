@@ -80,6 +80,9 @@ pub(crate) enum SettingsResult {
     ClassicCycle(i32),
     /// Leave First setup's pop-up for the whole Settings screen.
     AllSettings,
+    /// The SJK UI's search found key bindings: show Key bindings with the search
+    /// (Enter on a search that found no setting, or a click on its line).
+    FindKeys,
 }
 
 /// One line of a classic option panel: a heading (a group of search
@@ -325,6 +328,9 @@ pub(crate) struct SettingsMenu {
     /// Key bindings matching the search typed here, which the panel offers
     /// through the KEY BINDINGS tab (0 when none or no search).
     elsewhere: usize,
+    /// How many settings differ from their defaults, as of the last refresh: the
+    /// SJK UI's Changed chip ([`search::changed_count`]).
+    changed: usize,
     /// The classic panel's dropdown, while one is open.
     dropdown: Option<Dropdown>,
     /// Where the rows' controls begin (window x) when the SJK UI drew the
@@ -423,6 +429,7 @@ impl SettingsMenu {
             searching: false,
             search_return: None,
             elsewhere: 0,
+            changed: 0,
             dropdown: None,
             sjk_controls: None,
             ui: MenuCanvas::new(),
@@ -715,6 +722,12 @@ impl SettingsMenu {
             return SettingsResult::None;
         }
         if self.searching {
+            // The SJK UI: Enter on a search that found key bindings and no setting
+            // shows them.
+            if matches!(key, KeyCode::Enter | KeyCode::NumpadEnter) && self.keys_instead() {
+                self.searching = false;
+                return SettingsResult::FindKeys;
+            }
             self.search_key(key, event.text.as_deref(), console);
             return SettingsResult::None;
         }
@@ -783,6 +796,9 @@ impl SettingsMenu {
         }
         if !self.has_rows() {
             return match key {
+                KeyCode::Enter | KeyCode::NumpadEnter if self.keys_instead() => {
+                    SettingsResult::FindKeys
+                }
                 KeyCode::Escape => self.back(),
                 _ => SettingsResult::None,
             };
@@ -1121,7 +1137,37 @@ impl SettingsMenu {
         if let Some(before) = before {
             self.record_change(&before);
         }
+        self.changed = search::changed_count(console);
         self.read_setup(console);
+    }
+
+    /// The SJK UI's search found key bindings and no setting: Enter, or a click
+    /// on the line saying so, shows Key bindings instead.
+    fn keys_instead(&self) -> bool {
+        self.screen.is_some()
+            && self.elsewhere > 0
+            && !self.search.trim().is_empty()
+            && !self.has_rows()
+    }
+
+    /// The search typed here, for Key bindings to carry when it found some of
+    /// them ([`SettingsResult::FindKeys`], the rail's Key bindings); `None` with no
+    /// search, none found, or the "changed" list.
+    pub(crate) fn search_for_keys(&self) -> Option<&str> {
+        let text = self.search.trim();
+        (self.elsewhere > 0 && !text.is_empty() && !search::asks_changed(text)).then_some(text)
+    }
+
+    /// Show the settings changed from their defaults (the "changed" search), or
+    /// leave that list for the rows shown before: the SJK UI's Changed chip.
+    pub(super) fn toggle_changed(&mut self, console: &ViewerConsole) {
+        self.searching = false;
+        let next = if search::asks_changed(&self.search) {
+            String::new()
+        } else {
+            search::CHANGED[0].to_owned()
+        };
+        self.set_search(console, next);
     }
 
     /// What `key` (with Ctrl held when `control`) asks of the screen around
@@ -1563,17 +1609,20 @@ mod tests {
             console.bool_cvar(crate::sjk_chat_frame::SOUND_CVAR),
             Some(true)
         );
+        // Mentions, on by default (Sol, 09/12/2026).
+        assert_eq!(network.get(hub + 4), Some(&crate::mentions::CVAR));
+        assert_eq!(console.bool_cvar(crate::mentions::CVAR), Some(true));
         // Holocron banners default to outside private duels.
         let holocron_notifications = crate::holocron_banners::NOTIFICATIONS_CVAR;
-        assert_eq!(network.get(hub + 4), Some(&holocron_notifications));
+        assert_eq!(network.get(hub + 5), Some(&holocron_notifications));
         assert_eq!(console.integer_cvar(holocron_notifications), Some(1));
         assert!(rows().any(|setting| setting.cvar == holocron_notifications));
         // Its GIFs under the holocron banners, on by default.
-        assert_eq!(network.get(hub + 5), Some(&crate::chat_gifs::CVAR));
+        assert_eq!(network.get(hub + 6), Some(&crate::chat_gifs::CVAR));
         assert_eq!(console.bool_cvar(crate::chat_gifs::CVAR), Some(true));
         // Video clips under the GIFs, off by default (Sol's condition), and only
         // switchable where Windows' decoder exists.
-        assert_eq!(network.get(hub + 6), Some(&crate::chat_gifs::VIDEO_CVAR));
+        assert_eq!(network.get(hub + 7), Some(&crate::chat_gifs::VIDEO_CVAR));
         assert_eq!(console.bool_cvar(crate::chat_gifs::VIDEO_CVAR), Some(false));
         assert_eq!(available_here(crate::chat_gifs::VIDEO_CVAR), cfg!(windows));
         assert!(available_here("cl_sjkChat"));
