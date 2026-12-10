@@ -271,6 +271,13 @@ impl ClientMenu {
         self.home.chat_for_shot(draft);
     }
 
+    /// Show the main page as for the first time this session at its next frame, so its
+    /// heading appears again under the lamp (world shots).
+    #[cfg(test)]
+    pub(crate) fn sjk_home_open_again_for_shot(&mut self) {
+        self.home.open_again_for_shot();
+    }
+
     /// Whether the main page's last frame ran out of room on its canvas (world shots).
     #[cfg(test)]
     pub(crate) fn sjk_home_overflowed(&self) -> bool {
