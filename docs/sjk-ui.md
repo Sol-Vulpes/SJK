@@ -354,8 +354,8 @@ each inside an area the screen already had (nothing laid out anew for them):
 | Tiles (`kit::tile_light`) | Spotlight (3) + glowing edge (9) | For any tile or card the pointer rests on: the Collection hall's light, eased with the tile's token; a selected tile keeps its edge lit round its middle. The main page's profile card takes it |
 | Pop-up cards (`kit::card`) | Spotlight (3) + glowing edge (9) | The pointer over the card: a soft light under it and the card's edge lit nearest it |
 | Sub-headings (`kit::heading_revealed`) | Text reveal (5) | A heading appearing word by word, its rule drawing out after it. Settings' headings do when a page shows (one after another, 140 ms apart; not while a search is typed) |
-| Main page's entries and servers | Press (16), lit band | An entry clicked sinks and springs back; a server row under the pointer or the keys is on an eased lit band (its old gold bar is gone) |
-| Settings | Lit band, glowing edge, reveal | The chosen category on a lit band and the one under the pointer on a fainter one (`kit::band_eased_by`; no gold pill by the rail); the chosen row on an eased band, the one under the pointer on a fainter one; switches slide; headings appear as a page shows |
+| Main page's entries and servers | Press (16), lit band, [hover backdrop](#hover-backdrop) | An entry clicked sinks and springs back; the entry or server under the pointer stands on the hover backdrop's sliding pill; the server chosen by the keys is on an eased lit band (its old gold bar is gone) |
+| Settings | Lit band, glowing edge, reveal, [hover backdrop](#hover-backdrop) | The chosen category and the chosen row on a lit band (no gold pill by the rail); the category or row under the pointer on the hover backdrop's pill, sliding from one to the next (since `personal/fx-hover`; before, a fainter band); switches slide; headings appear as a page shows |
 | Chat dock's field (main page) | | Lit, its line glows softly under the words; the gold bar at its left is gone |
 | Loading screen | Shimmer (10) | A light sweeps along the gold of the load line every 1.6 s while it loads |
 | Main page, servers' column | Text reveal (5) | The heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still. The lamp that hung over it went on `personal/fx-keys` (10/12/2026, Sol: "seems out of place") |
@@ -471,6 +471,43 @@ same way (10/12/2026, RTX 5080): its twelve tiles 3.9 us, with the effects 4.5 u
 The text reveal and the tilt add no shader work (a few text runs; four corners mapped),
 nor do the decrypt, ticker, flip words, focus cards, dock and press (text runs, a clip,
 opacity groups, a scale transform and a few rounded rectangles and icons).
+
+#### Hover backdrop
+
+Since `personal/fx-hover` (10/12/2026, Sol: "make backdrops of the things with hover in
+menu somehow, maybe something inspired by aceternity, do an effect when we press it too";
+Aceternity UI's "card hover effect"), the item of a list or grid the pointer rests on stands
+on one soft glass pill, and moving the pointer to the next item slides that pill there
+(a spring on its place and size, stiffness 340, damping 0.8: it arrives in about a quarter
+of a second with the faintest overshoot) instead of each item lighting on its own. It is
+[`kit::Backdrop`](../crates/sjk-viewer/src/menu/sjk/kit/backdrop.rs): a screen begins one
+before a group's items, offers each as it draws it, and finishes it after the last; the
+pill is drawn then and moved back in the canvas's commands to where the group began
+(`DrawList::move_tail`), so it stands behind the items.
+
+- **The pill**: a white-to-holo glass gradient, a faint white edge, a white glint along
+  its top, a faint gold halo just outside, and its edge glowing nearest the pointer (the
+  glowing edge, 9). Appearing, it fades in on the item (16 a second); left, it fades where
+  it was (9 a second); gone, it appears afresh on the next item rather than sliding from
+  far away.
+- **Pressed**: the pill sinks and springs back (the press, 16), a gold flash fades over it
+  (360 ms) and a ring spreads from the click (the ripple).
+- **With the lit band**: the chosen item keeps its lit band; over it the pill fades to
+  three tenths, so the two never double up. The pill hides while the keys moved last
+  (their place is the band's).
+- **Where**: the main page's entries (a pill round the words along the arc) and its
+  servers; Settings' rows and category rail; the server browser's rows and its left
+  column (sources and filters); the player screen's row of tabs (and the debug and spawn
+  panels', which share it); the Collection hall's tiles and every Collection page's tiles
+  and rows (a halo 7 px round each, behind the acrylic tiles, `fx::Lights::backdrop`);
+  the Forge's section chips. These pages' old fainter hover band (`band_eased_by` at half
+  strength, `lit::hover`) gave way to it there; elsewhere `lit::hover` stays.
+- **Off** (`ui_effects 0`, Tactical over a match): the pill stands still on the item the
+  pointer is on, no slide, glow or ring.
+
+A canvas follows six groups at once in fixed storage (`kit::Slides`); per frame a pill is
+five shapes and at most two effect commands. Off-screen pictures: `fx_hover_shots` and
+`fx_hover_forge_shots` (`world_shot_fx_hover.rs`).
 
 #### Effects gallery
 
@@ -1444,7 +1481,9 @@ that mode for the visit and leaves the player's choice as it was.
     classic+ groups keep their own lists and headings. Page Down chooses the first
     row of the next section and Page Up of the one before. The icons are all drawn by
     `scripts/settings_icons_draw.py`
-    ([their README](../crates/sjk-viewer/assets/settings/README.md)).
+    ([their README](../crates/sjk-viewer/assets/settings/README.md)); since 10/12/2026
+    Key bindings' is a single gold key cap with a K on its top (`keycap` in the script),
+    not a keyboard (Sol: "show a single key instead").
   - Smarter controls (since 21/11/2026, Sol's request, shaped by the hub's
     [settings usage](client.md#settings-usage): 2,206 runs, 13,951 changes, 2,438
     searches). The cvars and saved values keep their numbers; only the rows differ, in
@@ -2891,6 +2930,24 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
     "Craft the ... in the Forge" on the Cards tab does the same for its kyber. World shots:
     `world_shot::forge_shots` (`duel6_sjk_forge_shots`: every section and state, the cards
     asking; `duel6_sjk_forge_windows`: 4:3 and 4K).
+  - **Refresh** (`personal/fx-hover`, 10/12/2026, Sol: "pimp up the forge ui too"), same
+    areas: the section chips are one segmented control, a glass track round them, the
+    chosen section's gold sliding from chip to chip as the section changes (`kit::slid`,
+    the hover backdrop's spring), each chip's words darkening as the gold passes under
+    them, the chip under the pointer on the [hover backdrop](#hover-backdrop). The kyber
+    shards and credits each stand on their own glass in their colour (a white glint along
+    its top), its edge glowing under the pointer and a light sweeping across it while a
+    gain shows. The offers and the grid's tiles and list's rows take the hover backdrop's
+    halo (the Collection's, `fx::Lights::backdrop`); an offer's price ticks up from nothing
+    as the shop shows, as the hall's counts do. The countdown is a glass pill at the
+    heading's right, "New offers in" and the time in gold, a thin line of the day gone by
+    along its foot. **The moment** a purchase, a craft, a fusion or a refine comes back
+    done ([kit/burst.rs](../crates/sjk-viewer/src/menu/sjk/kit/burst.rs), 2.4 s): over the
+    offer bought or the card on the right a lamp opens over its top, a gold flash, a ring
+    spreading from its middle and eighteen sparks flying out and fading (950 ms), and its
+    name (the offer's) or the answer's words (Craft, Break down) resolve letter by letter
+    (decrypt). Off: none of the motion; the glass, track and pill stay. World shots:
+    `fx_hover_forge_shots` (`world_shot_fx_hover.rs`).
 - **Cards** ([collection_cards.rs](../crates/sjk-viewer/src/collection_cards.rs),
   [cards.md](cards.md#in-the-client), 12/10/2026; a binder since 19/10/2026): "5 of 13
   cards found" with each set's progress under it ("SJK Alpha 5 / 13"; the kyber shards
