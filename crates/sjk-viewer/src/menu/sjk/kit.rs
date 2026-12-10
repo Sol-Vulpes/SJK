@@ -1561,29 +1561,8 @@ pub(crate) fn search(
 }
 
 /// The lit rail down a list of entries: a holo line at `x` from `top` to
-/// `bottom`, fading at its ends, and the entry centred on `lit` (frame pixels), when
-/// one is lit, on a [`lit_band`] from just right of the line (the rails' entries are
-/// 330 wide and about 52 tall). No gold segment by the line any more (10/12/2026).
-pub(crate) fn rail(
-    canvas: &mut MenuCanvas,
-    frame: &Frame,
-    x: f32,
-    top: f32,
-    bottom: f32,
-    lit: Option<f32>,
-) {
-    rail_lit(
-        canvas,
-        frame,
-        x,
-        top,
-        bottom,
-        lit.map(|y| [x + 14.0, y - 26.0, 316.0, 52.0]),
-    );
-}
-
-/// [`rail`] with the lit entry's own area `lit` (frame pixels), for rails whose entries
-/// are not the usual size.
+/// `bottom`, fading at its ends, and the entry whose area is `lit` (frame pixels), when
+/// one is lit, on a [`lit_band`]. No gold segment by the line any more (10/12/2026).
 pub(crate) fn rail_lit(
     canvas: &mut MenuCanvas,
     frame: &Frame,
