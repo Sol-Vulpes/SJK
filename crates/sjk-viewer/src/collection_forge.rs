@@ -753,6 +753,9 @@ pub(super) struct Forge {
     pub(super) refine: usize,
     pub(super) refine_first: usize,
     pub(super) sent_refine: Option<u64>,
+    /// The credits and kyber shards at the top right, counting up after a gain
+    /// (`docs/sjk-ui.md`, "Effects").
+    pub(super) balances: [crate::menu::sjk::effects::elements::Counted; 2],
 }
 
 impl Forge {
