@@ -428,7 +428,7 @@ mod tests {
         let overshoot = (40..300)
             .map(|up| key_motion(2_000 + up, Some(up)).sink)
             .fold(f32::MAX, f32::min);
-        assert!(overshoot < 0.0 && overshoot >= -0.35, "{overshoot}");
+        assert!((-0.35..0.0).contains(&overshoot), "{overshoot}");
         assert_eq!(
             key_motion(2_000 + SETTLED_MS, Some(SETTLED_MS)),
             Motion::default()
