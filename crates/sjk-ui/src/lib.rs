@@ -10,6 +10,7 @@ mod arc;
 mod aura;
 mod document;
 mod draw;
+mod effects;
 mod geometry;
 mod input;
 mod layout;
@@ -30,6 +31,10 @@ pub use document::{
 pub use draw::{
     DrawCommand, DrawList, FontWeight, Gradient, POLYGON_POINTS, TextAlign, TextId, TextOverflow,
     TextureId,
+};
+pub use effects::{
+    BORDER_INSIDE, BORDER_LAP, BORDER_OUTSIDE, Effect, EffectKind, METEORS, SPARKLE_CELL,
+    perimeter_position, pieces as effect_pieces, shade as effect_shade,
 };
 pub use geometry::{Color, Insets, Rect, Vec2};
 pub use input::{AbstractAction, InputEvent, InputRouter, PointerButton, UiEvent, UiEventKind};

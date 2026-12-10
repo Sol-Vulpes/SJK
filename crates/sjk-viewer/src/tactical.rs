@@ -4,22 +4,34 @@
 //! - **Minimal** (1): nothing social over the game. Other players' emotes and toys are
 //!   not seen nor heard ([`hides_fun`], read where their relayed events are taken), the
 //!   notification banners wait until Tactical is off again (`unlock_toast.rs`), and the toys'
-//!   own switches, custom status balloon pictures and tags go off; the talk balloon returns
-//!   to the stock game picture. (Holocron banners went off too until 16/11/2026, when the
+//!   own switches, custom status balloon pictures, tags and the playstyle badges over
+//!   nameplates go off; the talk balloon returns to the stock game picture. (Holocron banners went off too until 16/11/2026, when the
 //!   holocron still waited for the game menu's pop-up; with the pop-up gone, they wait with
 //!   the other banners, so a holocron found under Tactical is still told once it is off.)
 //! - **Medium** (2): the Vanilla graphics preset (`graphics_quality.rs`), no weather,
 //!   clouds, weather sounds or map fog, every blade stock (`cg_stockBlades 2`), no
-//!   finishers, Force Speed afterimages or toon shading.
+//!   finishers, Force Speed afterimages, toon shading or feats (their medals and
+//!   announcer).
 //! - **Max** (3): the world flat (`r_flatWorld`, `flat_world.rs`: each surface in its
 //!   texture's average colour under the map's light, only its first stage drawn), no
-//!   server or shared remaps, and every other player drawn plain ([`plain_players`]):
+//!   server remaps (by default, [`REMAPS_CVAR`]), and every other player drawn plain
+//!   ([`plain_players`]):
 //!   in [`MODEL_CVAR`] (Kyle by default, a team game's red or blue kept), with the
 //!   default saber in the default blue, without hat, cape or blade skin, as a muted
 //!   player is (`muted_players.rs`), their chat and sounds untouched.
 //!
 //! **Tactical in duels** ([`DUEL_CVAR`], Sol, 11/11/2026) raises the level while the
 //! player duels, and Do not disturb can follow duels too (`chat/quiet.rs`).
+//!
+//! **Server remaps** (Creo, 10/12/2026: "could tactical mode not show remaps?") go from
+//! the level [`REMAPS_CVAR`] names: Max by default, as before, Minimal or Medium by the
+//! player's choice, or never ([`hides_remaps`]). They are not a setting put aside: the
+//! remap mode reads the flag each frame (`remap_blocked_maps.rs`), so the player's own
+//! remap settings stay as they are and the world takes the server's remaps off and back
+//! live, under a duel's level too. A map the player set "on" gives way as well.
+//!
+//! At every level, and with Do not disturb on in a duel, the map edits' seasonal
+//! decorations are not drawn ([`hides_decorations`], `map_edits/decorations.rs`).
 //!
 //! The settings a level changes are put aside first, `cvar=value` pairs in
 //! [`RESTORE_CVAR`], and given back when the level drops, as `renderer vanilla` does
@@ -43,6 +55,11 @@ pub(crate) const DUEL_CVAR: &str = "cg_tacticalDuel";
 pub(crate) const MODEL_CVAR: &str = "cg_tacticalModel";
 /// [`MODEL_CVAR`]'s default: Kyle, the game's own stand-in.
 pub(crate) const MODEL_DEFAULT: &str = "kyle";
+/// Archived, default 3: the lowest level that hides server remaps ([`hides_remaps`]); 0
+/// never.
+pub(crate) const REMAPS_CVAR: &str = "cg_tacticalRemaps";
+/// [`REMAPS_CVAR`]'s default: Max, the level that hid them before it existed.
+pub(crate) const REMAPS_DEFAULT: i64 = 3;
 /// Archived: what the current level put aside, `cvar=value` pairs joined by `;`.
 pub(crate) const RESTORE_CVAR: &str = "cg_tacticalRestore";
 /// Console command that names or sets the level.
@@ -50,7 +67,8 @@ pub(crate) const COMMAND: &str = "tactical";
 /// Help text for completion and `cmdlist`.
 pub(crate) const HELP: &str = "Show or set Tactical mode: off, minimal (no emotes, toys or \
      pop-ups), medium (also lowest graphics, no weather, fog or blade skins) or max (also a \
-     flat world, everyone in one model with a blue stock saber)";
+     flat world, everyone in one model with a blue stock saber); cg_tacticalRemaps names the \
+     level server remaps go from";
 
 /// A Tactical level; each holds the ones below it.
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
@@ -108,11 +126,14 @@ impl Level {
     fn words(self) -> &'static str {
         match self {
             Self::Off => "everything as you set it",
-            Self::Minimal => "no emotes, toys, tags, custom status pictures or reward banners",
-            Self::Medium => {
-                "minimal, plus Vanilla graphics, no weather or fog, stock blades, no finishers"
+            Self::Minimal => {
+                "no emotes, toys, tags, playstyle badges, custom status pictures or reward banners"
             }
-            Self::Max => "medium, plus a flat world, no remaps, everyone plain with a blue saber",
+            Self::Medium => {
+                "minimal, plus Vanilla graphics, no weather or fog, stock blades, no finishers or \
+                 feats"
+            }
+            Self::Max => "medium, plus a flat world, everyone plain with a blue saber",
         }
     }
 }
@@ -121,6 +142,10 @@ impl Level {
 static LEVEL: AtomicU8 = AtomicU8::new(0);
 /// Whether the player was in a duel at the last frame, for the console command.
 static IN_DUEL: AtomicBool = AtomicBool::new(false);
+/// Whether server remaps are hidden ([`hides_remaps`]).
+static REMAPS_HIDDEN: AtomicBool = AtomicBool::new(false);
+/// Whether seasonal decorations are hidden ([`hides_decorations`]).
+static DECORATIONS_HIDDEN: AtomicBool = AtomicBool::new(false);
 /// Whether the level was followed once since the client started: a client closed in a
 /// duel gives the duel's settings back on its first frame.
 static STARTED: AtomicBool = AtomicBool::new(false);
@@ -133,6 +158,30 @@ pub(crate) fn level() -> Level {
 /// Whether other players' emotes, toys and the banners are hidden (Minimal and up).
 pub(crate) fn hides_fun() -> bool {
     level() >= Level::Minimal
+}
+
+/// Whether the map edits' seasonal decorations are not drawn
+/// (`map_edits/decorations.rs`): Tactical at any level (a duel's included), or Do not
+/// disturb on while the player duels.
+pub(crate) fn hides_decorations() -> bool {
+    DECORATIONS_HIDDEN.load(Ordering::Relaxed)
+}
+
+/// [`hides_decorations`] from the level in force, Do not disturb and the duel.
+fn decorations_hidden(level: Level, do_not_disturb: bool, in_duel: bool) -> bool {
+    level >= Level::Minimal || (do_not_disturb && in_duel)
+}
+
+/// Whether the server's shader remaps are left out (`remap_blocked_maps.rs`): the level in
+/// force (a duel's included) is at or above the one [`REMAPS_CVAR`] names.
+pub(crate) fn hides_remaps() -> bool {
+    REMAPS_HIDDEN.load(Ordering::Relaxed)
+}
+
+/// [`hides_remaps`] from the level in force and [`REMAPS_CVAR`]'s value (0 never).
+fn remaps_hidden(level: Level, from: Option<i64>) -> bool {
+    let from = from.unwrap_or(REMAPS_DEFAULT);
+    from > 0 && level != Level::Off && level >= Level::of(Some(from))
 }
 
 /// Whether other players are drawn plain (Max).
@@ -150,6 +199,7 @@ const MINIMAL: &[(&str, &str)] = &[
     (crate::tags::SHOW_CVAR, "0"),
     (crate::tags::GIF_SHOW_CVAR, "0"),
     (crate::status_balloons::CVAR, "0"),
+    (crate::playstyle::SHOW_CVAR, "0"),
 ];
 
 /// The settings Medium adds to the Vanilla preset's.
@@ -164,14 +214,14 @@ const MEDIUM: &[(&str, &str)] = &[
     (crate::finishers::CVAR, "0"),
     ("cg_speedTrail", "0"),
     (crate::dynamic_lights::TOON_MODELS_CVAR, "0"),
+    (crate::hud::feats::CVAR, "0"),
 ];
 
-/// The settings Max adds.
-const MAX: &[(&str, &str)] = &[
-    (crate::flat_world::CVAR, "1"),
-    (crate::remap_blocked_maps::SERVER_CVAR, "0"),
-    (crate::remap_blocked_maps::SHARED_CVAR, "0"),
-];
+/// The settings Max adds. The server remap switches left this list on 10/12/2026
+/// ([`hides_remaps`]): a profile saved at Max before then gets the two it put aside back
+/// when Tactical drops, as `cvar_restore.rs` gives back a setting its table no longer
+/// names.
+const MAX: &[(&str, &str)] = &[(crate::flat_world::CVAR, "1")];
 
 /// Every setting `level` holds, and the value it holds it at; a setting two lists name
 /// takes the later (the higher level's) value.
@@ -339,7 +389,7 @@ pub(crate) fn command(console: &mut ViewerConsole, args: &[String]) -> Result<Ve
             if graphics {
                 lines.push(
                     "Some graphics settings apply after a graphics reload (vid_restart), the \
-                     flat world and remaps on the next map"
+                     flat world on the next map"
                         .to_owned(),
                 );
             }
@@ -372,6 +422,15 @@ impl crate::GpuState {
         if (wanted != level() || !started) && !adopt(console, wanted) {
             apply(console, wanted);
         }
+        REMAPS_HIDDEN.store(
+            remaps_hidden(level(), console.integer_cvar(REMAPS_CVAR)),
+            Ordering::Relaxed,
+        );
+        let do_not_disturb = console.bool_cvar(crate::chat::quiet::CVAR).unwrap_or(false);
+        DECORATIONS_HIDDEN.store(
+            decorations_hidden(level(), do_not_disturb, in_duel),
+            Ordering::Relaxed,
+        );
     }
 }
 
@@ -390,6 +449,36 @@ mod tests {
             .cvar(cvar)
             .map(sjk_shell::CvarValue::as_text)
             .unwrap_or_default()
+    }
+
+    #[test]
+    fn decorations_hide_under_tactical_or_do_not_disturb_in_a_duel() {
+        assert!(!decorations_hidden(Level::Off, false, false));
+        assert!(!decorations_hidden(Level::Off, false, true));
+        assert!(!decorations_hidden(Level::Off, true, false));
+        assert!(decorations_hidden(Level::Off, true, true));
+        for level in [Level::Minimal, Level::Medium, Level::Max] {
+            assert!(decorations_hidden(level, false, false));
+        }
+    }
+
+    #[test]
+    fn remaps_go_from_the_chosen_level() {
+        // The default: Max only, as before the choice existed.
+        assert!(!remaps_hidden(Level::Medium, None));
+        assert!(remaps_hidden(Level::Max, None));
+        assert!(!remaps_hidden(Level::Off, Some(1)));
+        assert!(remaps_hidden(Level::Minimal, Some(1)));
+        assert!(!remaps_hidden(Level::Minimal, Some(2)));
+        assert!(remaps_hidden(Level::Medium, Some(2)));
+        for level in Level::ALL {
+            assert!(!remaps_hidden(level, Some(0)), "0: never");
+        }
+        // No remap switch is put aside: the player's own stay as they are.
+        assert!(values(Level::Max).iter().all(|(cvar, _)| {
+            *cvar != crate::remap_blocked_maps::SERVER_CVAR
+                && *cvar != crate::remap_blocked_maps::SHARED_CVAR
+        }));
     }
 
     #[test]
