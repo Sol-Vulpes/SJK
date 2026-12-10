@@ -1063,13 +1063,13 @@ fn draw_list(
     });
     let slots = fx.slots(&in_view);
     let millis = live::millis();
-    for slot in 0..VISIBLE {
+    for (slot, kept) in slots.into_iter().enumerate() {
         let row = first + slot;
         let Some(entry) = browser.visible_entry(row) else {
             break;
         };
         let top = ROWS_TOP + slot as f32 * ROW;
-        let counts = fx.rows.get_mut(slots[slot]).map_or(
+        let counts = fx.rows.get_mut(kept).map_or(
             Counts {
                 players: (i64::from(entry.players), 0.0),
                 ping: (i64::from(entry.ping_millis), 0.0),

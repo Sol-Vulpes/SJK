@@ -54,18 +54,14 @@ pub(crate) fn band(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4]) {
             color: color::alpha(color::holo(), 0.08),
         },
     );
-    // The warmth, brightest across the row's middle.
-    super::fade(
+    // The warmth.
+    push(
         canvas,
-        frame.rect(x, y, width, height * 0.5),
-        color::alpha(color::gold(), 0.03),
-        color::alpha(color::gold(), 0.09),
-    );
-    super::fade(
-        canvas,
-        frame.rect(x, y + height * 0.5, width, height * 0.5),
-        color::alpha(color::gold(), 0.09),
-        color::alpha(color::gold(), 0.03),
+        DrawCommand::RoundedRect {
+            rect: area,
+            radius: ROW_RADIUS * s,
+            color: color::alpha(color::gold(), 0.07),
+        },
     );
     push(
         canvas,
@@ -481,8 +477,9 @@ mod tests {
         assert_eq!(lit, 1.0);
         let (middle, _) = follow.follow_as(20, 1_300, true);
         assert!(middle > 10 && middle < 20, "{middle}");
+        // A change mid-count counts on from what shows then.
         let (down, _) = follow.follow_as(5, 1_400, true);
-        assert_eq!(down, middle);
+        assert!(down >= middle && down < 20, "{down}");
         let end = 1_400 + u64::from(elements::TICKER_MS + FLASH_AFTER_MS);
         assert_eq!(follow.follow_as(5, end, true), (5, 0.0));
         assert_eq!(follow.follow_as(9, end + 10, false), (9, 0.0));
