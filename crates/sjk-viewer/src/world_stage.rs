@@ -380,6 +380,9 @@ fn wave_parameters(wave: Option<&WaveForm>) -> [f32; 4] {
     })
 }
 
+/// The stage program's waveform code for a wave's function name: rd-vanilla's
+/// `NameToGenFunc` (`tr_shader.cpp`), whose names are `random` for `GF_RAND` and
+/// whose unknown names (`rand` among them) are sine.
 pub(crate) fn wave_code(function: &str) -> f32 {
     match function.to_ascii_lowercase().as_str() {
         "square" => 1.0,
@@ -387,7 +390,7 @@ pub(crate) fn wave_code(function: &str) -> f32 {
         "sawtooth" => 3.0,
         "inversesawtooth" => 4.0,
         "noise" => 5.0,
-        "rand" => 6.0,
+        "random" => 6.0,
         _ => 0.0,
     }
 }
@@ -544,6 +547,20 @@ pub(crate) fn evaluate_wave(wave: &WaveForm, time: f32) -> f32 {
         _ => ((index as f32 * std::f32::consts::TAU) / 1023.0).sin(),
     };
     wave.base + table * wave.amplitude
+}
+
+#[cfg(test)]
+mod wave_code_tests {
+    use super::wave_code;
+
+    /// #76: `random` is `GF_RAND`; `rand` is no name rd-vanilla knows, so sine.
+    #[test]
+    fn random_is_the_random_wave_and_rand_is_sine() {
+        assert_eq!(wave_code("random"), 6.0);
+        assert_eq!(wave_code("Random"), 6.0);
+        assert_eq!(wave_code("rand"), 0.0);
+        assert_eq!(wave_code("noise"), 5.0);
+    }
 }
 
 #[cfg(test)]
