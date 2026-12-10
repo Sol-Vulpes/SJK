@@ -11487,7 +11487,7 @@ test: session.log: "shader authority:" is a few lines per load, not thousands.
 [tactical-remaps-bar]
 area: HUD
 title: Status bar toys on the left, bar size/background; Tactical hides remaps from a level
-change: Toys at the bar's left (cg_statusBarToysSide 1 = right); cg_statusBarSize, Glass.
+change: Toys, then time left after the score, at the bar's left; cg_statusBarToysSide 1 = right.
 change: cg_tacticalRemaps 0-3: from which Tactical level remaps go (3 = Max, as before), live.
 change: Tactical Minimal hides playstyle badges, Medium feats; remap map lists in Settings.
 test: Toys at the bar's far left. Settings > HUD > Status bar: Right, Small/Large, Clear/Dark.
