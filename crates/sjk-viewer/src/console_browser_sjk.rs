@@ -215,7 +215,11 @@ impl Browser {
             let token = ROW_BASE + slot as u16;
             let chosen = position == self.selected;
             if chosen {
-                kit::band(&mut self.ui, frame, [ROWS_X, top, ROWS_WIDTH, LINE - 4.0]);
+                crate::menu::sjk::lit::focus_band(
+                    &mut self.ui,
+                    frame,
+                    [ROWS_X, top, ROWS_WIDTH, LINE - 4.0],
+                );
             }
             let entry = &self.entries[self.visible[position]];
             let name_room = ROWS_WIDTH - 44.0 - VALUE_WIDTH - 16.0;

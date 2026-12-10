@@ -524,7 +524,7 @@ impl Panel {
                 let hovered = canvas.token_hovered(*token);
                 let row = [rect.x, rect.y, rect.width, rect.height];
                 if hovered {
-                    kit::band(canvas, &c, row);
+                    crate::menu::sjk::lit::focus_band(canvas, &c, row);
                 }
                 fold_mark(
                     canvas,
@@ -646,7 +646,7 @@ impl Panel {
                 thread(canvas, &c, rect.x, rect.y, rect.height);
                 let row = [rect.x + 36.0, rect.y, rect.width - 36.0, rect.height];
                 if hovered {
-                    kit::band(canvas, &c, row);
+                    crate::menu::sjk::lit::focus_band(canvas, &c, row);
                 } else if open {
                     let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
                         rect: c.rect(row[0], row[1], row[2], row[3]),
@@ -787,7 +787,7 @@ impl Panel {
                     rect.height,
                 ];
                 if hovered {
-                    kit::band(canvas, &c, row);
+                    crate::menu::sjk::lit::focus_band(canvas, &c, row);
                 }
                 let first = rect.y + 2.0 + COMMIT_LINE * 0.5;
                 dot(

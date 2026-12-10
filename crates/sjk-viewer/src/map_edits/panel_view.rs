@@ -300,7 +300,11 @@ fn header(ui: &mut MenuCanvas, frame: &Frame, panel: &Panel) {
         let current = tab == panel.tab;
         let focused = panel.focus == token;
         if focused {
-            kit::band(ui, frame, [x - 16.0, TABS_Y - 6.0, width + 32.0, 50.0]);
+            crate::menu::sjk::lit::focus_band(
+                ui,
+                frame,
+                [x - 16.0, TABS_Y - 6.0, width + 32.0, 50.0],
+            );
         }
         let lit = focused || ui.token_hovered(token);
         text(

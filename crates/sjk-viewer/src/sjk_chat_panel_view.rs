@@ -23,6 +23,9 @@ use sjk_identity::chat::name_for_display;
 use sjk_ui::{DrawCommand, FontWeight, TextAlign};
 use std::ops::Range;
 
+/// The key the people card's light eases under (no control answers to it).
+const PEOPLE_LIGHT: u16 = u16::MAX - 2;
+
 /// The columns (frame pixels).
 pub(super) const LIST_X: f32 = 96.0;
 pub(super) const LIST_WIDTH: f32 = 1_180.0;
@@ -491,25 +494,29 @@ impl Panel {
             let tall = laid.height();
             let row = [LIST_X - 18.0, y - 4.0, LIST_WIDTH + 18.0, tall - 4.0];
             if self.focus == token || self.selected == Some(message.id) {
-                kit::band(&mut self.ui, frame, row);
+                crate::menu::sjk::lit::focus_band(&mut self.ui, frame, row);
+            } else {
+                let hovered = self.ui.token_hovered(token);
+                crate::menu::sjk::lit::hover(&mut self.ui, frame, row, token, hovered);
             }
-            // A line that mentions the player (`mentions.rs`) on a gold band in a gold edge
-            // (no bar at its side since 10/12/2026).
+            // A line that mentions the player (`mentions.rs`) on a gold band in a thin gold
+            // edge (no bar at its side).
             if !laid.muted
                 && !laid.drop
                 && laid.official.is_none()
                 && !inputs.muted.contains(&message.key_id)
                 && crate::mentions::mentions_me(&message.key_id, &message.text)
             {
-                self.ui.accent_bar(
-                    frame.rect(row[0], row[1], row[2], row[3]),
-                    sjk_chat_look::gold(0.12),
-                );
-                let _ = self.ui.draw_list_mut().push(sjk_ui::DrawCommand::Border {
+                let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                     rect: frame.rect(row[0], row[1], row[2], row[3]),
-                    radius: 0.0,
-                    width: frame.s,
-                    color: sjk_chat_look::gold(0.5),
+                    radius: 10.0 * frame.s,
+                    color: sjk_chat_look::gold(0.12),
+                });
+                let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+                    rect: frame.rect(row[0], row[1], row[2], row[3]),
+                    radius: 10.0 * frame.s,
+                    width: frame.s.max(1.0),
+                    color: sjk_chat_look::gold(0.55),
                 });
             }
             self.message(frame, laid, y, measure);
@@ -869,6 +876,19 @@ impl Panel {
             width: 1.0 * s,
             color: color::alpha(color::holo(), 0.25),
         });
+        // The pointer on the card: a soft light under it, its edge lit nearest it.
+        crate::menu::sjk::lit::picture(
+            &mut self.ui,
+            frame,
+            [
+                PEOPLE_X,
+                PEOPLE_TOP,
+                PEOPLE_WIDTH,
+                (rect.height / s).max(0.0),
+            ],
+            14.0,
+            PEOPLE_LIGHT,
+        );
         let online = match chat {
             Some(_) => format!("Online  \u{b7}  {}", listed.count),
             None => "Online".to_owned(),
@@ -975,6 +995,19 @@ impl Panel {
             width: 1.0 * s,
             color: color::alpha(color::holo(), 0.25),
         });
+        // The pointer on the card: a soft light under it, its edge lit nearest it.
+        crate::menu::sjk::lit::picture(
+            &mut self.ui,
+            frame,
+            [
+                PEOPLE_X,
+                PEOPLE_TOP,
+                PEOPLE_WIDTH,
+                (rect.height / s).max(0.0),
+            ],
+            14.0,
+            PEOPLE_LIGHT,
+        );
         let label = format!("Online  \u{b7}  {}", listed.count);
         self.online_heading(frame, &label, Some("Faces"));
         let fits = (((bottom - PEOPLE_PAD - top) / LIST_ROW) as usize).min(PEOPLE_SHOWN);
@@ -1441,10 +1474,13 @@ impl Panel {
             let y = top + height - PAD - (slot + 1) as f32 * ROW;
             let row = [LIST_X + PAD, y, WIDTH - PAD * 2.0, ROW];
             let chosen = slot == shown.chosen;
-            if chosen {
-                kit::band(&mut self.ui, frame, row);
-            }
             let token = MENTION_BASE + slot as u16;
+            if chosen {
+                crate::menu::sjk::lit::focus_band(&mut self.ui, frame, row);
+            } else {
+                let hovered = self.ui.token_hovered(token);
+                crate::menu::sjk::lit::hover(&mut self.ui, frame, row, token, hovered);
+            }
             self.ui
                 .hit_region(token, frame.rect(row[0], row[1], row[2], row[3]));
             let name = self
