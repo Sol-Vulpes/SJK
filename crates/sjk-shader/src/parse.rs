@@ -259,15 +259,16 @@ pub(super) fn parse_generator(
     }
     let function = token(tokens, *cursor, source)?.to_ascii_lowercase();
     *cursor += 1;
+    // rd-vanilla `ParseWaveForm` reads base, amplitude, phase and frequency from
+    // the same line and returns early (with a warning) at the first missing one,
+    // keeping the stage: the rest stay 0. Community holosigns write
+    // `rgbGen wave sin 1 0.6`, so a short wave must not drop the whole shader.
     let mut values = [0.0; 4];
     for value in &mut values {
-        *value = token(tokens, *cursor, source)?
-            .parse::<f32>()
-            .map_err(|_| ShaderError::Syntax {
-                source: source.clone(),
-                offset: *cursor,
-                message: "wave generator requires four numeric arguments",
-            })?;
+        let Some(number) = tokens.get(*cursor).and_then(|t| t.parse::<f32>().ok()) else {
+            break;
+        };
+        *value = number;
         *cursor += 1;
     }
     Ok((

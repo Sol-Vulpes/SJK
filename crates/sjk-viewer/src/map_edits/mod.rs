@@ -26,6 +26,7 @@
 
 pub(crate) mod align;
 pub(crate) mod clip;
+pub(crate) mod decorations;
 pub(crate) mod document;
 pub(crate) mod editor;
 pub(crate) mod face_preview;
@@ -166,6 +167,9 @@ struct Placed {
     scale: [f32; 3],
     /// Its rigid mesh, once loaded.
     mesh: Option<usize>,
+    /// A seasonal decoration, hidden under Tactical or Do not disturb in a duel
+    /// ([`decorations`]).
+    decoration: bool,
 }
 
 impl State {
@@ -586,6 +590,7 @@ impl GpuState {
                     scale,
                 } => placed.push(Placed {
                     id: edit.id,
+                    decoration: decorations::is_decoration(model),
                     model: model.clone(),
                     instance: instance(*origin, *angles, *scale),
                     origin: *origin,
@@ -813,7 +818,12 @@ impl GpuState {
 
     /// Submit the placed models for this frame.
     pub(crate) fn append_map_edit_instances(&mut self) {
+        // The editor's panel shows staff every placed model.
+        let hide_decorations = crate::tactical::hides_decorations() && !self.map_edit_panel_shown();
         for placed in &self.map_edits.placed {
+            if hide_decorations && placed.decoration {
+                continue;
+            }
             if let Some(group) = placed
                 .mesh
                 .and_then(|mesh| self.object_groups.get_mut(mesh))

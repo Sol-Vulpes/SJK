@@ -437,6 +437,16 @@ impl GpuState {
                 toys,
                 visual_now,
             );
+            // `cg_debugKills`: each kill's means, weapon and hook, as the feats read them.
+            if let Some(console) = self.console.as_mut()
+                && console.bool_cvar(crate::kill_debug::CVAR) == Some(true)
+            {
+                for event in
+                    crate::achievements_frame::fresh_obituaries(&self.obituaries, obituaries_before)
+                {
+                    console.push_log(crate::kill_debug::line(session.game_state(), &event));
+                }
+            }
             if let Ok(me) = u16::try_from(session.game_state().client_num) {
                 let fresh = crate::achievements_frame::fresh_obituaries(
                     &self.obituaries,
@@ -626,6 +636,8 @@ mod tests {
             server_time: 0,
             attacker_force: 0,
             attacker_weapon: 0,
+            attacker_hook_held: false,
+            attacker_pulled: false,
         }
     }
 

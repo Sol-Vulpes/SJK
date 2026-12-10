@@ -206,6 +206,8 @@ const GRID_VIEW_TOKEN: u16 = 1_313;
 const OPTION_BASE: u16 = 1_320;
 /// The Cards tab's Reveal button.
 const REVEAL_TOKEN: u16 = 1_350;
+/// The Cards tab's Break down duplicates (09/12/2026, a hub that says `card_copies`).
+const CARD_BREAK_TOKEN: u16 = 1_351;
 const _: () = assert!(OPTION_BASE as usize + OPTION_TOKENS <= REVEAL_TOKEN as usize);
 /// The Cards tab's tiles (19/10/2026, the binder): one token each in the list the filter
 /// shows, up to [`CARD_TILES_MAX`]; then its filter's chips (All, Owned and Missing,
@@ -274,6 +276,9 @@ const _: () = assert!(FILTER_FAVOURITE_TOKEN < CARD_BASE);
 const FILTER_EDITION_TOKEN: u16 = 7_321;
 const _: () = assert!(FILTER_FAVOURITE_TOKEN < FILTER_EDITION_TOKEN);
 const _: () = assert!(FILTER_EDITION_TOKEN < CARD_BASE);
+/// The New-only chip (09/12/2026, Blep's idea).
+const FILTER_NEW_TOKEN: u16 = 7_322;
+const _: () = assert!(FILTER_NEW_TOKEN < CARD_BASE);
 /// The most characters a search holds.
 const SEARCH_MAX: usize = 24;
 /// The tiers the Forge's chips filter by, after All, the commonest first, as its Craft
@@ -317,6 +322,11 @@ pub(super) struct ShaderFilter {
     /// One edition's id (`crate::editions::ALL`), `None` for every edition.
     pub(super) edition: Option<&'static str>,
     pub(super) query: String,
+    /// The New ones alone (09/12/2026, Blep: "when you press New the list only shows the
+    /// new shaders you got"), and the kybers New when the chip was switched on: they stay
+    /// listed once looked at, so the list does not empty under the player.
+    pub(super) new: bool,
+    pub(super) was_new: Vec<&'static str>,
 }
 
 impl ShaderFilter {
@@ -327,7 +337,13 @@ impl ShaderFilter {
             || self.chroma
             || self.favourite
             || self.edition.is_some()
+            || self.new
             || !self.query.trim().is_empty()
+    }
+
+    /// Whether shader `id`, New now or not (`new`), stays in the list under the New chip.
+    pub(super) fn keeps_new(&self, id: &str, new: bool) -> bool {
+        !self.new || new || self.was_new.contains(&id)
     }
 
     /// Whether `skin` (held or not, a favourite or not) stays in the list.
@@ -479,6 +495,12 @@ pub(crate) enum PanelAction {
     /// Fuse these duplicates (each shader once per copy) into a shader of the next tier (a
     /// hub that says `fuse`, 10/11/2026).
     Fuse(Vec<&'static str>),
+    /// Refine these copies (each source's id and how many, all in this finish) a finish
+    /// up: tags or cards (a hub that says `tag_refine` or `card_copies`, 09/12/2026).
+    Refine(crate::forge_refine::Kind, &'static str, Vec<(String, u32)>),
+    /// Break these duplicate card copies down (a hub that says `card_copies`,
+    /// 09/12/2026): each a copy and how many.
+    ShatterCards(Vec<(sjk_identity::CardCopy, u32)>),
     /// Add this shader to the wishlist (`true`) or take it off (10/11/2026).
     Wish(&'static str, bool),
     /// Ask the hub to sell the player this offer of the day.
@@ -798,6 +820,12 @@ pub(crate) struct Panel {
     /// The identity's last reveal when Reveal was pressed: the line under the button
     /// says what the next one brought.
     reveal_asked: Option<u64>,
+    /// The chosen card's spare copies and the shards they give, when the hub breaks cards
+    /// down (09/12/2026); Break down pressed once, waiting for its second press; the
+    /// identity's last copies outcome when it was sent.
+    card_breakdown: Option<(Vec<(sjk_identity::CardCopy, u32)>, u64)>,
+    card_break_armed: Option<(String, std::time::Instant)>,
+    card_break_asked: Option<u64>,
     /// The first of the Shaders tab's lines shown (its headings, lines of tiles or rows;
     /// it scrolls a line at a time), the lines as the last frame laid them out and how many
     /// of them it showed.
@@ -958,7 +986,9 @@ impl Panel {
             owns_console: false,
             hub: false,
             back: ReturnTarget::MainMenu,
-            tab: Tab::Medals,
+            // Kybers until another kind shows: with the hall off (`ui_collectionHall 0`) the
+            // Collection opens on them, not on Medals (Creo, 09/12/2026).
+            tab: Tab::Shaders,
             hall: false,
             kind_shown: false,
             hall_state: hall::Hall::default(),
@@ -1012,6 +1042,9 @@ impl Panel {
             shader_focus: None,
             revealable: 0,
             reveal_asked: None,
+            card_breakdown: None,
+            card_break_armed: None,
+            card_break_asked: None,
             lab: LabStage::default(),
             lab_drag: None,
             lab_held: crate::player_menu::SaberStyle::Single,
@@ -1594,6 +1627,7 @@ impl Panel {
                 KeyCode::KeyL if !control => {
                     return self.toggle_mark(sjk_identity::Mark::Locked);
                 }
+                KeyCode::KeyN if shift && !control => return self.toggle_new_only(),
                 KeyCode::KeyN if !control => return self.see_all(),
                 KeyCode::KeyT => return self.cycle_tier(shift),
                 KeyCode::KeyO => return self.toggle_owned(),
@@ -1788,6 +1822,18 @@ impl Panel {
     /// Show only the shaders held, or all again.
     fn toggle_owned(&mut self) -> PanelAction {
         self.shader_filter.owned = !self.shader_filter.owned;
+        self.filter_changed()
+    }
+
+    /// Show only the New shaders, or all again (Shift+N): the ones New now are kept
+    /// listed until the chip goes off, even once seen.
+    fn toggle_new_only(&mut self) -> PanelAction {
+        self.shader_filter.new = !self.shader_filter.new;
+        self.shader_filter.was_new = if self.shader_filter.new {
+            self.marks.new_ids().collect()
+        } else {
+            Vec::new()
+        };
         self.filter_changed()
     }
 
@@ -2517,6 +2563,9 @@ impl Panel {
             if token == FILTER_FAVOURITE_TOKEN {
                 return self.toggle_favourites_only();
             }
+            if token == FILTER_NEW_TOKEN {
+                return self.toggle_new_only();
+            }
             if token == FILTER_EDITION_TOKEN {
                 return self.cycle_edition(false);
             }
@@ -2696,6 +2745,7 @@ impl Panel {
                 PanelAction::None
             }
             EXTRAS_BODY_TOKEN => PanelAction::None,
+            CARD_BREAK_TOKEN => self.break_card(),
             // A toy's row chooses it; its own switch runs it.
             TOY_TOKEN | RAGDOLL_TOKEN | DRONE_TOKEN | BOOMBOX_TOKEN | MONITOR_TOKEN
             | BOX_HUNT_TOKEN | QUESTS_TOKEN => {
@@ -2738,6 +2788,35 @@ impl Panel {
 
     /// Reveal the sealed cards, when the last frame offered it: the line under the button
     /// waits for the identity's answer.
+    /// The Cards tab's Break down: the first press arms it, a second within five seconds
+    /// sends the chosen card's spare copies (09/12/2026).
+    fn break_card(&mut self) -> PanelAction {
+        let Some((items, _)) = self.card_breakdown.clone() else {
+            return PanelAction::None;
+        };
+        let card = items[0].0.card.clone();
+        let now = std::time::Instant::now();
+        let armed = self.card_break_armed.as_ref().is_some_and(|(armed, at)| {
+            *armed == card && now.saturating_duration_since(*at) < forge::CONFIRM
+        });
+        crate::audio::ui_cues::post(crate::audio::ui_cues::Cue::Click);
+        if !armed {
+            self.card_break_armed = Some((card, now));
+            return PanelAction::None;
+        }
+        self.card_break_armed = None;
+        self.card_break_asked = Some(
+            crate::player_identity::with_snapshot(|snapshot| {
+                snapshot
+                    .tag_trade
+                    .as_ref()
+                    .map_or(0, |outcome| outcome.serial)
+            })
+            .unwrap_or(0),
+        );
+        PanelAction::ShatterCards(items)
+    }
+
     fn reveal(&mut self) -> PanelAction {
         if self.revealable == 0 {
             return PanelAction::None;
@@ -2859,6 +2938,12 @@ impl Panel {
     #[cfg(test)]
     pub(crate) fn choose_shader_for_shot(&mut self, row: usize) {
         self.shader = row.min(SHADER_ROWS - 1);
+    }
+
+    /// Switch the Kybers page's New chip, for a world shot.
+    #[cfg(test)]
+    pub(crate) fn new_only_for_shot(&mut self) {
+        let _ = self.toggle_new_only();
     }
 
     /// Choose kyber `id` on the Kybers page (its view scrolls to it), for a world shot.
@@ -2998,6 +3083,50 @@ mod tests {
             .map(|skin| skin.number)
             .collect();
         assert_eq!(found, [2]);
+    }
+
+    /// The New chip (Shift+N, 09/12/2026, Blep's idea) lists the New kybers alone, and
+    /// keeps one listed once it is seen, until the chip goes off.
+    #[test]
+    fn the_new_chip_lists_the_new_kybers_alone() {
+        let held = [
+            sun(),
+            sjk_identity::Unlock {
+                id: "saber_void".to_owned(),
+                ..sun()
+            },
+        ];
+        let inputs = inputs(Holdings::Known(&held), "");
+        let mut panel = drawn(Tab::Shaders, &inputs);
+        let all = ids(&panel);
+        assert!(panel.ui.rect_for(FILTER_NEW_TOKEN).is_some(), "the chip");
+        panel.marks_for_shot(Some(crate::shader_marks::Marks::shown(
+            &[],
+            &[],
+            &["saber_void"],
+            Some("saber_sun"),
+        )));
+        redraw(&mut panel, &inputs);
+        let _ = panel.toggle_new_only();
+        redraw(&mut panel, &inputs);
+        assert!(panel.shader_filter.active());
+        assert_eq!(ids(&panel), ["saber_void"]);
+        // Seen now: still listed while the chip stays on.
+        panel.marks_for_shot(Some(crate::shader_marks::Marks::shown(
+            &[],
+            &[],
+            &[],
+            Some("saber_sun"),
+        )));
+        redraw(&mut panel, &inputs);
+        assert_eq!(ids(&panel), ["saber_void"]);
+        let _ = panel.toggle_new_only();
+        redraw(&mut panel, &inputs);
+        assert_eq!(ids(&panel), all);
+        // Switched on with nothing New: only the stock blade.
+        let _ = panel.toggle_new_only();
+        redraw(&mut panel, &inputs);
+        assert!(ids(&panel).is_empty());
     }
 
     /// The Edition chip (E, 06/11/2026) lists one edition alone: Alpha, then Beta

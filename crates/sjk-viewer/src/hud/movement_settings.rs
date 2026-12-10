@@ -21,6 +21,11 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
             0,
             "Strafe aura on the ground too, not only in the air",
         ),
+        (
+            crate::strafe_trail::CVAR,
+            0,
+            "Your path drawn as a line in the air behind you (strafetrail)",
+        ),
         ("cg_snapHud", 0, "JKA velocity snap zones"),
         (
             "cg_snapHudAuto",
@@ -72,6 +77,16 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
             "Strafe aura radius in virtual pixels (480 high)",
         ),
         ("cg_strafeAuraAlpha", 1.0, "Strafe aura opacity, 0 to 1"),
+        (
+            crate::strafe_trail::LIFE_CVAR,
+            5.0,
+            "Seconds each piece of a strafe trail stays in the air",
+        ),
+        (
+            crate::strafe_trail::RADIUS_CVAR,
+            2.0,
+            "Strafe trail line width in units",
+        ),
         ("cg_snapHudDef", 45.0, "Default snap heading offset"),
         ("cg_snapHudFps", 0.0, "Snap FPS; zero uses com_maxFPS"),
         ("cg_snapHudHeight", 5.0, "Snap zone height"),
@@ -84,6 +99,12 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
         cvars.register(CvarDefinition::new(name, value, CvarFlags::ARCHIVE, help))?;
     }
     for definition in [
+        CvarDefinition::new(
+            crate::strafe_trail::PLAYERS_CVAR,
+            0_i64,
+            CvarFlags::NONE,
+            "Players whose strafe trail is drawn, a bit per slot, -1 all (strafetrail <slot>)",
+        ),
         CvarDefinition::new(
             "cg_strafeHelperActiveColor",
             "0 255 0 200",
