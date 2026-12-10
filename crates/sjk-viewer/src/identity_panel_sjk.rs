@@ -4,7 +4,9 @@
 //! focus, typing and actions are the page's own; only the drawing differs.
 
 use super::*;
-use crate::menu::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text, wrap};
+use crate::menu::sjk::{
+    Frame, TextTarget, color, key_hint, key_hint_button, key_hint_width, kit, text, wrap,
+};
 use crate::menu_widgets::TextFamily;
 
 /// The page's column.
@@ -31,9 +33,7 @@ impl Panel {
         self.ui.begin_transparent(viewport);
         crate::settings::sjk_view::backdrop(&mut self.ui, viewport);
         let [x, y] = frame.point(96.0, 75.0);
-        let end = key_hint(&mut self.ui, &["Esc"], "Back", x, y, s);
-        self.ui
-            .hit_region(BACK_TOKEN, Rect::new(x, y, end - x, 24.0 * s));
+        let end = key_hint_button(&mut self.ui, BACK_TOKEN, &["Esc"], "Back", x, y, s);
         text(
             &mut self.ui,
             TextFamily::Display,

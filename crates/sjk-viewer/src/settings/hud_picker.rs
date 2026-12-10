@@ -22,7 +22,9 @@
 use super::*;
 use crate::hud::{HudLook, HudOverlay, HudVisibility};
 use crate::menu::levelshot::LevelshotImage;
-use crate::menu::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text};
+use crate::menu::sjk::{
+    Frame, TextTarget, color, key_hint, key_hint_button, key_hint_width, kit, text,
+};
 use crate::menu_hud::choices::{self, HudChoice};
 use crate::menu_hud::preview::{self, PreviewText};
 use crate::menu_hud::{FILES_CVAR, HudStyle, PACK_CVAR};
@@ -762,12 +764,11 @@ impl SettingsMenu {
         let [centre, top] = frame.point(CARD[0] + CARD[2] * 0.5, y);
         let mut x = centre - width * 0.5;
         for (keys, action) in KEYS {
-            let start = x;
-            x = key_hint(&mut self.ui, keys, action, x, top, s);
-            if keys == ["Esc"] {
-                self.ui
-                    .hit_region(BACK_TOKEN, Rect::new(start, top, x - start, 24.0 * s));
-            }
+            x = if keys == ["Esc"] {
+                key_hint_button(&mut self.ui, BACK_TOKEN, keys, action, x, top, s)
+            } else {
+                key_hint(&mut self.ui, keys, action, x, top, s)
+            };
             x += KEY_GAP * s;
         }
     }

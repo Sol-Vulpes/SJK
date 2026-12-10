@@ -358,17 +358,58 @@ each inside an area the screen already had (nothing laid out anew for them):
 | Settings | Lit band, glowing edge, reveal | The chosen category on a lit band and the one under the pointer on a fainter one (`kit::band_eased_by`; no gold pill by the rail); the chosen row on an eased band, the one under the pointer on a fainter one; switches slide; headings appear as a page shows |
 | Chat dock's field (main page) | | Lit, its line glows softly under the words; the gold bar at its left is gone |
 | Loading screen | Shimmer (10) | A light sweeps along the gold of the load line every 1.6 s while it loads |
-| Main page, servers' column | Lamp (1) + text reveal (5) | A lamp over the column's top (its area fixed from the column's rule to the right margin, over the heading and the first server's name), and the heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still under the lamp's gentle breathing |
+| Main page, servers' column | Text reveal (5) | The heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still. The lamp that hung over it went on `personal/fx-keys` (10/12/2026, Sol: "seems out of place") |
+| Every key cap ([key caps](#key-caps)) | Press (16), ripple, glowing edge (9), moving border (4) | The caps of the key the player holds sink onto their lip, flash and ripple; a clickable hint's caps glow under the pointer and sink when clicked; Key bindings' cap awaiting a key listens |
 | Collection hall (since `personal/fx-collection`) | Rise, reveal (5), number ticker (12), spotlight (3), glowing edge (9), tilt (7), focus (14), moving border (4) | When the hall shows (opened, or back after a second away) its tiles rise in one after another (45 ms apart, 420 ms each, from 22 px below, fading in), each tile's name coming in word by word as it rises, and the counts tick up from nothing over 1.1 s: "7 of 389 collected" and the bars under it, each tile's count ("7/7", "0/61"), the Kybers tile's tier counts and bars, the Achievements tile's figure. The tile under the pointer leans gently towards it (a little under half a card's tilt), takes a spotlight under it and its edge lit nearest it; the other tiles are veiled in dark glass (up to 55 %), all eased (`tile_shine::HoverEase`). The chosen tile keeps its gold frame, which steps back while the pointer lights it; with the keys moving last, a light runs round the chosen tile's edge |
 | Collection pages (since `personal/fx-collection`) | Rise, spotlight (3), glowing edge (9), tilt (7), focus (14), number ticker (12) | Every grid and list the hall opens answers alike ([collection_fx.rs](../crates/sjk-viewer/src/collection_fx.rs), `fx::Lights`): its things rise in one after another as the page shows (a wall's tiles in a diagonal sweep from its top left), the one under the pointer lit (spotlight and glowing edge) and the others veiled. Tiles lean towards the pointer: the Kybers wall's, the Tags wall's, the Forge's grid and its shop offers (gentler); rows stay flat: Toys, Inventory, History, the Forge's list, the Holocrons page's tiers and dormant kybers (whose counts tick up). The cards keep their own tilt and glare and take the glowing edge; the medals and the achievements' medallions, not tiles, fade back (to 45 %) instead of a veil, the medallion under the pointer glowing gold. Counts tick up as the page shows: the Kybers tier strip's held counts and bars, the Achievements' "n of 61 unlocked" and its bar, the Inventory's wallet. A list's chosen or hovered row (`fx::lit_row`: the Kybers list, Loadouts, the Saber Lab's editor) is a soft band over the whole row, gold-washed and ringed when chosen, its edge glowing under the pointer, never a mark down its side; the Kybers card's name rises into place on each new choice. The buttons are the kit's (press, ripple and shimmer on the gold one) |
 | Profile screen's row of tabs (and the player screen's, both `profile_hub::counted_tabs`) | Focus (14) | The tabs the pointer is not on dim while it rests on one, eased; no lift (they are words, not cards) |
 | Holocrons page and the Forge: credits and kyber shards; the status bar's credits | Number ticker (12) | After a gain (a find, a refund, a reward) the sum counts up to its new value in 1.1 s, laid out on the new sum's width so nothing beside it moves; on the Holocrons page and the Forge the gain (`+1,375`) stands in place of the word under the sum while it shows. A spend shows at once. The bar shows the count without the gain (no room) |
 | Holocron opening (a card's, a kyber's or a tag's name) and the new medal pop-up's name | Decrypt (11) | The name resolves letter by letter as it fades or rises in, on its own line |
-| Lit rows on the other pages (`lit::band`, `lit::focus_band`, `lit::hover` in [lit.rs](../crates/sjk-viewer/src/menu/sjk/lit.rs)): the server browser, Create game and its map list, the Esc menu's Players, the player menu's pages, the SJK chat panel, the scoreboard's own row and the smaller pages (debug panel, spawn panel, staff panel, keys, model sync, identity, credits...) | Glowing edge (9), spotlight (3), moving border (4) | Since `personal/fx-browser` (10/12/2026, Sol: "avoid that coloured bar on the side"), the chosen or focused row is lit as a whole instead of carrying a gold bar on its left: a warm band in a thin gold edge, the edge glowing round the pointer when it is near, else round the row's middle; the keyboard's row also takes the moving border once the keys moved last. The row under the pointer takes a faint wash, a soft spotlight and its edge lit nearest the pointer, eased in and out. Team colours (the Esc menu's Players) are a dot before the name, not a bar. A chat name's card (`sender_card.rs`) marks an SJK player by a gold edge all round, not a bar along its top; a line that mentions the player is a gold band in a thin gold edge, not a bar at its side. Off: the band and its thin edge |
+| Lit rows on the other pages (`lit::band`, `lit::focus_band`, `lit::hover` in [lit.rs](../crates/sjk-viewer/src/menu/sjk/lit.rs)): the server browser, Create game and its map list, the Esc menu's Players, the player menu's pages, the SJK chat panel, the scoreboard's own row and the smaller pages (debug panel, spawn panel, staff panel, keys, model sync, identity, credits...) | Glowing edge (9), spotlight (3), moving border (4) | Since `personal/fx-browser` (10/12/2026, Sol: "avoid that coloured bar on the side"), the chosen or focused row is lit as a whole instead of carrying a gold bar on its left: a warm band in a thin gold edge, the edge glowing round the pointer when it is near, else round the row's middle; the keyboard's row also takes the moving border once the keys moved last. The row under the pointer takes a faint wash, a soft spotlight and its edge lit nearest the pointer, eased in and out. Since `personal/fx-keys` this band, the kit's (`kit::lit_band`) and the Collection's
+(`collection_fx::lit_row`) are three looks of one painter, `kit::paint_band` (`kit::BandLook`:
+its washes, edge, spotlight and glowing edge), each unchanged. Team colours (the Esc menu's Players) are a dot before the name, not a bar. A chat name's card (`sender_card.rs`) marks an SJK player by a gold edge all round, not a bar along its top; a line that mentions the player is a gold band in a thin gold edge, not a bar at its side. Off: the band and its thin edge |
 | Server browser: the chosen server | Decrypt (11), tilt (7), spotlight (3), glowing edge (9), number ticker (12) | Choosing a server resolves its name letter by letter in its colours (`lit::decrypt`, left-aligned, a second line going on after the first); the pointer on the map's picture leans it towards the pointer under a soft light with its edge lit; Players and Ping in the details, and each row's players and ping, count to a new value up or down when the servers answer again and stay lit in gold a moment (`lit::Follow`) |
 | Server browser's left column and Create game's controls | Press (16), glowing edge (9) | A click on a cycler (or another control of Create game's rows) sinks it and springs it back, its edge lit round the click and fading; the pointer on a cycler lights its edge nearest it |
 | Create game's map picture, the SJK chat panel's people card | Spotlight (3) + glowing edge (9) | The pointer on them takes the soft light and their edge lit nearest it, eased (`lit::picture`) |
 | New medal pop-up | Lamp (1) | A lamp over the medal: its white line just above it, its gold cone falling on it, opening as the medal arrives, fading as it leaves |
+
+#### Key caps
+
+Since `personal/fx-keys` (10/12/2026, Sol: "more new cool UI elements for the keys"),
+every key the SJK UI draws is one piece, [keycap.rs](../crates/sjk-viewer/src/menu/sjk/keycap.rs):
+the hints along a page's foot and in its cards (`key_hint`, every page, pop-up and card:
+the main page, Settings, the quick wheel's editor, the emote picker and help, First setup,
+trading, the help cards...), the clickable ones (`key_hint_button`: the top bar's way
+back, the debug panel's toggle, the loading screen's Esc), the in-game menu's tool keys,
+the search pill's `/`, and Key bindings' caps (`keycap::cap`). Same sizes and places as
+before; only the cap changed. The console's caps (drawn on its own text layer) and the
+Use prompt by the crosshair over play keep their own.
+
+- **The cap**: a small glass key, a lighter top face (the line-work's wash, a white glint
+  along its top edge, its own edge) standing on a darker lip (the bottom sixth of its
+  height), so it reads as a key with a little depth rather than an outlined box.
+- **Pressed**: the key pressed last is noted by the keyboard handler (`live::note_key`,
+  its bind name as Key bindings names it, so "Escape", "Esc", "Page up" and "PgUp" are
+  one key; a held key's repeats are not new presses). Every cap showing it sinks onto
+  its lip in 70 ms and stays down while it is held, its edge flashing the theme's bright
+  gold over a gold wash (fading to a glow kept while held), its letters warming to gold,
+  and a ring spreads from its middle (the press's ripple, 650 ms). Let go, it springs
+  back past its place and settles (the press's damped spring). On a page whose key leaves
+  it (Esc, Enter), the next page's caps of that key show it instead.
+- **Clickable** (`key_hint_button`): its caps' edge glows nearest the pointer resting on
+  it, eased, and its words brighten; a click sinks it and ripples from where it landed.
+- **Key bindings**: the focused row's caps are brighter; a key that also does another
+  action has its edge in ember and an ember dot at its top right; an empty slot is a flat
+  recess with a dash; the cap awaiting a key listens (gold words breathing, a light
+  running round it, its row on a gold glow breathing and ringed by a running light too).
+  A key just bound lands: its cap sinks, flashes and ripples, as any pressed key's does.
+- **Off** (`ui_effects 0`, or Tactical over a match): the caps stand still in the same
+  glass, the listening cap and row with a still gold edge.
+
+Plain rounded rectangles, a line and text a cap, and at most one effect command (the
+ripple while it spreads, the glowing edge while hovered, the listening border); nothing
+allocated a frame (a key's name is folded into a number without a copy, `live::key_id`).
+Off-screen pictures: `fx_keys_shots` (`world_shot_fx_keys.rs`).
 
 Left out, and why: tilt (7) beyond the Collection's tiles (the cards have their own); flip words (13)
 has no tagline to roll on any page, and adding one would lay out a new area; the dock (15)
@@ -1310,8 +1351,12 @@ that mode for the visit and leaves the player's choice as it was.
   - Key bindings shows every action under its group's sub-heading (Movement,
     Interaction, Weapons, Force powers, Other), its picture before its name
     where it has one, its two keys as caps on the right (a dash for an empty
-    one); the cap awaiting a key turns gold ("Press a key") and the detail
-    column says what to press. The detail column names its keys, default key,
+    one), in the [key caps'](#key-caps) glass: the focused row's brighter, a key
+    that also does another action's with its edge in ember and an ember dot at its
+    top right corner (no bar at the row's side). The cap awaiting a key listens
+    ("Press a key" in gold, a light running round it and round its row, their gold
+    breathing) and the detail column says what to press; the key pressed then lands
+    in its cap, which sinks, flashes and ripples. The detail column names its keys, default key,
     console command and what else its keys do. The search finds actions by
     name, command, key or group. Enter, or a click on the row or its first cap,
     awaits its first key; a click on its second cap, its second; Backspace

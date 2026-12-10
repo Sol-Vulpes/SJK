@@ -16,7 +16,10 @@
 //! way. Positions are pixels of the SJK UI's 16:9 frame ([`Frame`]).
 
 use super::kit;
-use super::{Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_width, text, wrap};
+use super::{
+    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_button, key_hint_width, text,
+    wrap,
+};
 use crate::menu::classic::loading::{
     CS_MESSAGE, CS_MOTD, ClassicLoading, MASTERY, Stage, WorldStage, config_text, server_info,
 };
@@ -910,8 +913,7 @@ fn draw_row(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
     let width = key_hint_width(&["Esc"], view.back, s);
     let [right, y] = frame.point(RIGHT, ROW_Y);
     let x = right - width;
-    let end = key_hint(ui, &["Esc"], view.back, x, y, s);
-    ui.hit_region(BACK_TOKEN, Rect::new(x, y, end - x, 24.0 * s));
+    key_hint_button(ui, BACK_TOKEN, &["Esc"], view.back, x, y, s);
 }
 
 /// A failure's words at the bottom left: its title in the ember of what went

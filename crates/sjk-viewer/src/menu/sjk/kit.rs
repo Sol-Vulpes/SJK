@@ -73,12 +73,12 @@ fn edge(focused: bool) -> Color {
 
 /// How far outside an area the pointer still lights its edge, frame pixels (the glowing
 /// edge's own reach, `docs/sjk-ui.md`, "Effects", 9).
-const LIGHT_REACH: f32 = 40.0;
+pub(crate) const LIGHT_REACH: f32 = 40.0;
 
 /// Where the light of the lit area `area` (window pixels) falls: the pointer while it is
 /// over the area or within `reach` (window pixels) of it, else the area's middle (the
 /// keys lit it); and whether the pointer is over the area itself.
-fn light_on(area: Rect, reach: f32) -> ([f32; 2], bool) {
+pub(crate) fn light_on(area: Rect, reach: f32) -> ([f32; 2], bool) {
     let middle = [area.x + area.width * 0.5, area.y + area.height * 0.5];
     match live::pointer() {
         Some([px, py])
@@ -96,7 +96,7 @@ fn light_on(area: Rect, reach: f32) -> ([f32; 2], bool) {
 
 /// Whether this canvas's kit pieces move (`ui_effects` on, and not the gallery's canvas,
 /// which shows each flourish alone).
-fn moves(canvas: &MenuCanvas) -> bool {
+pub(crate) fn moves(canvas: &MenuCanvas) -> bool {
     effects::enabled() && canvas.flourish.kit_moves()
 }
 
@@ -120,37 +120,80 @@ pub(crate) fn lit_band(
     let [x, y, width, height] = rect;
     let s = frame.s;
     let area = frame.rect(x, y, width, height);
-    push(
+    let (light, inside) = light_on(area, LIGHT_REACH * s);
+    paint_band(
         canvas,
-        DrawCommand::RoundedRect {
-            rect: area,
-            radius: radius * s,
-            color: color::alpha(color::holo(), 0.08 * a),
+        frame,
+        rect,
+        BandLook {
+            radius,
+            washes: [
+                color::alpha(color::holo(), 0.08 * a),
+                color::alpha(color::gold(), 0.07 * a),
+            ],
+            edge: Some((color::alpha(color::gold(), 0.3 * a), s)),
+            spot: inside.then_some((light, 0.7 * a)),
+            glow: Some((light, a)),
         },
     );
-    push(
-        canvas,
-        DrawCommand::RoundedRect {
-            rect: area,
-            radius: radius * s,
-            color: color::alpha(color::gold(), 0.07 * a),
-        },
-    );
-    push(
-        canvas,
-        DrawCommand::Border {
-            rect: area,
-            radius: radius * s,
-            width: s,
-            color: color::alpha(color::gold(), 0.3 * a),
-        },
-    );
-    if effects::enabled() {
-        let (light, inside) = light_on(area, LIGHT_REACH * s);
-        if inside {
-            effects::spotlight(canvas, frame, rect, radius, light, 0.7 * a, live::seconds());
+}
+
+/// What a lit band is made of ([`paint_band`]): its corners (frame pixels), up to two
+/// washes laid one over the other (a clear one is left out), its edge (colour and width,
+/// window pixels), and the spotlight and glowing edge from a light (window pixels) as
+/// strong as given. The kit's [`lit_band`], the other pages' `lit::band` and the
+/// Collection's `collection_fx::lit_row` are each one look of it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BandLook {
+    pub(crate) radius: f32,
+    pub(crate) washes: [Color; 2],
+    pub(crate) edge: Option<(Color, f32)>,
+    pub(crate) spot: Option<([f32; 2], f32)>,
+    pub(crate) glow: Option<([f32; 2], f32)>,
+}
+
+/// A lit band over `rect` (frame pixels) in `look`: its washes, its edge, then with the
+/// effects on its spotlight and glowing edge (each still, left out, while off).
+pub(crate) fn paint_band(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4], look: BandLook) {
+    let [x, y, width, height] = rect;
+    let area = frame.rect(x, y, width, height);
+    let radius = look.radius * frame.s;
+    for wash in look.washes {
+        if wash.a > 0.0 {
+            push(
+                canvas,
+                DrawCommand::RoundedRect {
+                    rect: area,
+                    radius,
+                    color: wash,
+                },
+            );
         }
-        elements::glow_edge(canvas, frame, rect, radius, light, a);
+    }
+    if let Some((colour, width)) = look.edge {
+        push(
+            canvas,
+            DrawCommand::Border {
+                rect: area,
+                radius,
+                width,
+                color: colour,
+            },
+        );
+    }
+    if let Some((light, hold)) = look.spot {
+        effects::spotlight(
+            canvas,
+            frame,
+            rect,
+            look.radius,
+            light,
+            hold,
+            live::seconds(),
+        );
+    }
+    if let Some((light, hold)) = look.glow {
+        elements::glow_edge(canvas, frame, rect, look.radius, light, hold);
     }
 }
 
