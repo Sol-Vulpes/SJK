@@ -33,8 +33,9 @@ pub use draw::{
     TextureId,
 };
 pub use effects::{
-    BORDER_INSIDE, BORDER_LAP, BORDER_OUTSIDE, Effect, EffectKind, METEORS, SPARKLE_CELL,
-    perimeter_position, pieces as effect_pieces, shade as effect_shade,
+    BORDER_INSIDE, BORDER_LAP, BORDER_OUTSIDE, Effect, EffectKind, GLOW_REACH, METEORS,
+    SHIMMER_SWEEP, SPARKLE_CELL, perimeter_position, pieces as effect_pieces,
+    shade as effect_shade,
 };
 pub use geometry::{Color, Insets, Rect, Vec2};
 pub use input::{AbstractAction, InputEvent, InputRouter, PointerButton, UiEvent, UiEventKind};

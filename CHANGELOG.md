@@ -44,12 +44,13 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
 - Server browser: the list opens sorted as you left it, and server names sort without their colour codes _(Sol)_
 - Settings: each search result says where it lives (for example "HUD > Nameplates"), and searches of several words work in any order ("size nameplate") _(Sol)_
+- Models: a shader stage can say `warmSkin`, so skin catches light softly and warmly instead of looking like painted plastic, toon shading included _(Kushina)_
 - Settings: the new Changed chip (or searching "changed") lists every setting you moved from its default, each with its reset _(Sol)_
 - Settings: a search that finds key bindings (like "lowjump") counts them on Key bindings; Enter or a click opens them with your search _(Sol)_
 - Settings: the search understands more of the words players use: American spellings (color), zoom, third person, ssao, dlss, lag, nametag, toys and more _(Sol)_
 - New Settings rows: Widescreen FOV (Display), Packets per second and Download server files (Network) _(Sol)_
 - Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
-- Models: a shader stage can say `warmSkin`, so skin catches light softly and warmly instead of looking like painted plastic, toon shading included _(Kushina)_
+- Effects gallery, page 2: `ui_effectsGallery` gets a second page (Tab, Q/E or its buttons) with eight more SJK UI elements to choose from: a tile edge glowing near the pointer, a shimmer over a button, a decrypting title, a counting number, flip words, focus cards, a dock with springing labels and a press with a ripple; the spotlight and tilt now follow only the real pointer _(Sol, after Aceternity UI's ideas)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 
