@@ -95,6 +95,7 @@ pub(crate) fn entry_from_info(
     );
     ServerEntry {
         address,
+        folded_name: super::roster::fold(&name),
         name,
         map,
         players,

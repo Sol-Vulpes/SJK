@@ -440,7 +440,8 @@ carry over between styles. Labels and buttons are in capitals:
 - GET NEW LIST and REFRESH LIST both fetch the master list again, as retail's
   `RefreshServers` behind both did.
 - The selectors box: SOURCE (INTERNET or FAVORITES; Tab also switches),
-  FILTER (retail's mod filter row is the client's text filter over names and maps;
+  FILTER (retail's mod filter row is the client's search, the SJK UI's: names, maps,
+  game types, mods, addresses and the players on each server ([sjk-ui.md](sjk-ui.md#servers));
   `/` or a click starts typing, Escape ends), TYPE (game-type filter), and the
   VIEW EMPTY, VIEW FULL and VIEW LOCKED toggles (the archived
   `ui_browserShow*` cvars; VIEW LOCKED stands where retail's data rate was).
@@ -453,9 +454,9 @@ carry over between styles. Labels and buttons are in capitals:
 - The secondary row: CONNECT IP (where retail had NEW FAVORITE; the client's
   direct connect), ADD FAVORITE or DEL. FAVORITE for the selected server, and SERVER
   INFO, a pop-up of the server's published settings and players (Escape or a
-  click closes it). PASSWORD and FIND PLAYER are dimmed: the client asks for the
-  password when a locked server is joined, in a retail-style prompt, and has
-  no player search yet.
+  click closes it), and COPY IP. PASSWORD is dimmed: the client asks for the
+  password when a locked server is joined, in a retail-style prompt. Retail's FIND
+  PLAYER is the FILTER's player search.
 - BACK returns to the Play page, EXIT to the quit page (not shown when the
   browser was opened from the game menu), JOIN joins the selected server (a
   double-click on a row too).

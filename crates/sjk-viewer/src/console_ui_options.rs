@@ -36,6 +36,26 @@ pub(super) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
             "Hide invalid server information",
         ),
         (
+            "ui_browserMod",
+            0,
+            "Server browser mod filter: 0 all, 1 base, 2 JA+, 3 JAPRO, 4 other mods",
+        ),
+        (
+            "ui_browserMaxPing",
+            0,
+            "Server browser: hide servers whose ping is above this (ms), 0 shows every ping",
+        ),
+        (
+            "ui_browserSort",
+            3,
+            "Server browser sort: 0 name, 1 map, 2 players, 3 ping, 4 game type",
+        ),
+        (
+            "ui_browserSortDescending",
+            0,
+            "Server browser: 1 sorts its column from the highest down",
+        ),
+        (
             "ui_gametype",
             -1,
             "Browser mode: -1 all, otherwise protocol gametype",

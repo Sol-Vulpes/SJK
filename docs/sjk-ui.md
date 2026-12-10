@@ -1534,9 +1534,17 @@ opened by Play's Join a server (and by the in-game menu's), over the map darkene
 as Settings is, on the main page's 16:9 frame. The camera keeps touring behind it.
 
 - **Top:** the way back (Esc, "Main menu", or "Game menu" from a game), the
-  screen's name ("Servers") and the search pill ("Find a server or map", `/`,
-  then the number found). The search matches names without their colour codes,
-  and map names.
+  screen's name ("Servers") and the search pill ("Find a server, map or player",
+  `/`, then the number found). The search matches names without their colour codes
+  or case, maps, game types ("ctf", "duel"), mods ("ja+", "japro", "base") and
+  addresses ("198.51", ":29071"), and the players on each server: the first time a
+  search is typed, every listed server with people on it is asked who plays there
+  (one `getstatus` each, in the background, as retail's Find Player did;
+  [roster.rs](../crates/sjk-viewer/src/server_browser/roster.rs)), again once the list
+  is refreshed or the answers are a minute old, and never while nobody searches. A
+  server found by a player shows "Playing: " and the player's name in gold under its
+  name, and the player has a gold dot in "Playing now" (Sol's request, 10/12/2026,
+  "find my friend").
 - **Left:** where the servers come from down a lit rail, All servers and
   Favourites with how many of each answered; under "Show", switches for empty,
   full and locked servers and the game type as a cycler (All, then each type);
@@ -1544,11 +1552,17 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   request, 11/10/2026): its prompt takes an address and keeps it as a favourite,
   then shows the favourites and asks the servers again. Favourites are asked for
   their info directly, so one no master server lists (a private server) still
-  answers in the list.
+  answers in the list. Under "Show" after the game type, two more cyclers: Mod
+  (All, Base, JA+, JAPRO, Other; `ui_browserMod`) and Ping (All, then up to 60, 110,
+  180 or 400 ms, the signal bars' steps; `ui_browserMaxPing`), both kept between
+  sessions. The classic+ browser has no control for them but keeps their choice.
 - **List:** a header line of sortable columns (Server, Mode, Map, Players,
   Ping; the sorted one gold with a sort mark just after it, three stacked bars
   longest at the top when descending, at the bottom when ascending; a click
-  sorts or flips it), then fourteen rows of 52 that scroll (wheel, scrollbar).
+  sorts or flips it, and the sort is kept between sessions in `ui_browserSort` and
+  `ui_browserSortDescending`), then fourteen rows of 52 that scroll (wheel,
+  scrollbar). Names sort without their colour codes and maps without `mp/` or case;
+  equal rows put the fuller server first, then the nearer one.
   A row: a gold dot for a favourite, the name in its colours (faded when
   nobody but bots plays), a gold padlock when it needs a password, the game type with
   the mod as a small tag (JA+, JAPRO, Mod; none for base), the map without
@@ -1573,7 +1587,8 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   are; it starts at the top for each server (Creyon's request, 12/10/2026; it ended
   in "and n more").
 - **Keys:** bottom right, what has the keyboard's; bottom left, how the list
-  stands ("12 servers answered", "Asking the master server...").
+  stands ("12 servers answered", "Asking the master server...", "Looking for
+  players: 40 of 63 servers said who plays there...").
 - **Remembered passwords** (Sol's request, 11/10/2026): the password card has a
   "Remember on this PC" switch (on by default); joining with it on keeps the
   password for that server ([server_passwords.rs](../crates/sjk-viewer/src/server_passwords.rs),
@@ -1590,12 +1605,12 @@ Keys: the list has the shared browser keys (Up and Down, Page Up and Down, Home
 and End, Enter joins, F favourite, A add a favourite by its address, Tab between
 all servers and favourites, R refresh, C an address, `/` search, 1 to 5 sort); Left moves to the left column,
 where Up and Down choose, Enter shows a source or flips a switch, Left and Right
-step the game type, and Right or Escape return to the list. While the search is
+step the game type, mod and ping, and Right or Escape return to the list. While the search is
 typed, Enter, Down or Tab return to the list (keeping it); Escape clears it.
 Escape on the list clears a search first, then returns to the main page. The
 pointer: a click on a row chooses it and a second within 0.4 s joins it; a
 header sorts; a switch's row flips it; the game type steps back on its left
-half and on on its right half.
+half and on on its right half, as do the mod and the ping.
 
 Joining shows the SJK UI's loading screen (Loading).
 

@@ -2105,7 +2105,8 @@ like this one.",
 
     /// The SJK UI's server browser over the live duel6, on made-up servers:
     /// the list with the first server's map, numbers and players; a search
-    /// with the left column's game type taking the keys; the password prompt.
+    /// with the left column's game type taking the keys; a player found by the
+    /// search, the mod cycler taking the keys; the password prompt.
     #[test]
     #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
     fn duel6_sjk_browser() {
@@ -2141,6 +2142,13 @@ like this one.",
                 menu.browser_search_for_shot("duel", 5);
             }
             println!("{}", shoot(&mut gpu, 8, "duel6-browser-search").display());
+            if let Some(menu) = gpu.client_menu.as_mut() {
+                menu.browser_search_for_shot("kyle", 6);
+            }
+            println!(
+                "{}",
+                shoot(&mut gpu, 8, "duel6-browser-player-search").display()
+            );
             if let Some(menu) = gpu.client_menu.as_mut() {
                 menu.browser_search_for_shot("", 0);
                 menu.browser_password_for_shot("saber");
