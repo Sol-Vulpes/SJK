@@ -11474,3 +11474,12 @@ test: On a map with Christmas props: tactical minimal: the props are gone; tacti
 test: cg_doNotDisturbDuel 1, start a private duel: props gone; duel ends: back.
 test: dnd on outside a duel: props stay. cg_tacticalDuel 1 in a duel: gone.
 test: Staff: mapedit panel open under Tactical: the props show, and can be selected.
+
+[release-sweep]
+area: Rendering & effects
+title: Pre-release sweep: holosigns, random waves, vertex alpha, quieter logs
+change: Short rgbGen wave (no phase/freq) keeps its shader as rd-vanilla; wave random is random.
+change: rgbGen vertex brings vertex alpha; shader authority logged once per archive.
+test: JoFTempleNight or Qira's Lounge: holosigns glow and scroll, not flat opaque pictures.
+test: session.log: no "wave generator requires four numeric arguments" lines.
+test: session.log: "shader authority:" is a few lines per load, not thousands.

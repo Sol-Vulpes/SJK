@@ -405,6 +405,16 @@ bundle has axes, so a `tcGen vector` stage is never collapsed into a multitextur
 An entity's surface projects from its placed position, where rd-vanilla uses model space.
 The ignored world shot `map_spawn_views` renders any map's spawns (`SJK_SHOT_MAP`).
 
+## Short waves (`rgbGen wave sin 1 0.6`)
+
+rd-vanilla's `ParseWaveForm` stops at the first missing wave value with a warning and
+keeps the stage, the missing values staying 0. Community holosigns (TempleNight's
+`textures/Holosigns/T1`, Qira's Lounge, The Council's `b_cor_holo1`, Kinter's tickers)
+write `rgbGen wave sin 1 0.6`; until 10/12/2026 `sjk-shader` rejected the whole shader
+("wave generator requires four numeric arguments") and the sign was drawn as a plain
+opaque image. A wave now reads up to four numbers and stops at the first token that is
+not one ([parse.rs](../crates/sjk-shader/src/parse.rs) `parse_generator`).
+
 ## Facing and rim alpha (`alphaGen dot`, `oneMinusDot`)
 
 `alphaGen dot` gives a stage's alpha by how squarely the surface faces the viewer (1 head-on,
@@ -6313,7 +6323,10 @@ water as a dark see-through plane that a saber did not light (Sol's hub reports,
 Existing source-authority and downloaded-content restrictions remain in force:
 retail-authority protection wins when enabled (`fs_protectShaders`, on by
 default; changing it requires restart), and downloaded scripts may add new
-shaders but cannot replace installed definitions. This is format support in
+shaders but cannot replace installed definitions. Each catalogue load logs one line
+per archive that lost retail definitions (`shader authority: <pak> may not redefine
+N retail shaders (first four names, ...)`); until 10/12/2026 it logged a line per
+shader, three quarters of a session log with a few community packs installed. This is format support in
 the shared renderer, independent of menu style; no new setting is required.
 Rend2's separate `.omtr` companion selection is not implemented. Installed-map/GPU
 appearance with community override packs remains unverified.

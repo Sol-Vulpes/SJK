@@ -1,3 +1,20 @@
+## Pre-release sweep: shader parity, quieter logs (10/12/2026)
+
+`personal/release-sweep`, based on `main` `f687fc1c0`. From Sol's session logs
+(GameData\SJK\logs, 08-10/12) and the old JKR parity issues: a short `rgbGen wave`
+(`sin 1 0.6`, community holosigns on TempleNight, Qira's Lounge, The Council, Kinter)
+keeps its shader as in rd-vanilla instead of the whole shader being skipped; the
+`random` waveform is named `random` (JKR #76); `rgbGen vertex` brings vertex alpha
+(JKR #77); effect lamps read `exactVertex` in any case (JKR #75). Logs: one
+shader-authority line per archive (19,000 of a session's 26,000 lines were per-shader
+ones), a rig that does not fit a stock skeleton is tried once, blank centre prints are
+not logged. Verified by unit tests only (`sjk-shader` short wave, `world_stage` wave
+codes and implicit vertex alpha); not seen in a game: the holosigns' look and any
+surface whose vertex alpha now shows are unchecked. Left: the twice-seen panic
+"SJK immutable Q3 material stage table is invalid" (17/10 and 29/11, both after about
+two hours, as a player joined): no cause found in the logs, no leak in the minute
+memory lines.
+
 ## @mentions, phase 1 (09/12/2026)
 
 `personal/mentions`, based on `main` `3c0afc00f`, headshots' idea approved by Sol. A chat line
