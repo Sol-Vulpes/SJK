@@ -11543,3 +11543,15 @@ change: Quick wheel icons redrawn the same way; status bar and Collection toys f
 test: Settings (SJK UI, Advanced): rail, sub-heading and right panel icons in the new look.
 test: Hold the quick wheel: every page's icons new; toys' object pictures unchanged.
 test: Esc menu entries and dock match. Readable at 4K and at 1080p?
+
+[menu-effects]
+area: Menus & settings
+title: Menu effects in the real menus: press, shimmer, lamp, spotlight, tickers, decrypt
+change: Buttons sink on click; the gold one ripples and shimmers; keyboard focus runs a light.
+change: Main page lamp and word reveal; hall tiles lit under the pointer; Profile tabs focus.
+change: Credits and shards count up; holocron prizes and new medal names decrypt.
+test: Click a gold button: sinks and ripples; rest on it: shimmer. Tab/arrows: running light.
+test: Main page after start: lamp over Recent servers, heading fades in word by word.
+test: Collection hall: light and glowing edge under the pointer. Profile: other tabs dim.
+test: Open a holocron: credits/shards count up with +N, prize name decrypts.
+test: ui_effects 0: all still; cg_tactical 1 in a match: all still.
