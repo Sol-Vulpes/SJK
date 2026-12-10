@@ -32,6 +32,8 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+= ui_effects: Menu effects: buttons that press and shimmer, a lamp and lights under the pointer, counting credits and names that resolve; off keeps the menus still.
+
 - Community holosigns (TempleNight, Qira's Lounge, The Council, Kinter) are drawn as their maps intend again, glowing signs instead of flat opaque pictures: a shortened `rgbGen wave` keeps its shader, as in base JA _(Sol)_
 - Shaders with a `random` wave flicker randomly as in base JA, instead of pulsing like a sine wave _(Sol, after base JA)_
 - Surfaces whose shader uses vertex colours (`rgbGen vertex`) take their vertex transparency, as in base JA _(Sol, after base JA)_
@@ -51,6 +53,9 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
 - Effects gallery, page 2: `ui_effectsGallery` gets a second page (Tab, Q/E or its buttons) with eight more SJK UI elements to choose from: a tile edge glowing near the pointer, a shimmer over a button, a decrypting title, a counting number, flip words, focus cards, a dock with springing labels and a press with a ripple; the spotlight and tilt now follow only the real pointer _(Sol, after Aceternity UI's ideas)_
 - Settings, Esc menu and quick wheel icons are redrawn in colour: gold symbols on dark glass, each ringed in its section's colour (Display cyan, Sound violet, Controls blue, Gameplay red, HUD green, Chat pink, online steel, SJK's own gold), so sections are easier to find at a glance; the status bar's and Collection's toy icons follow the wheel's _(Sol)_
+- Menus come alive: buttons sink when clicked and the main one ripples and shimmers under the pointer, the keyboard's button carries a running light, a lamp lights the main page's servers' heading as it appears, Collection tiles light up under the pointer, and Profile tabs focus on the one you point at _(Sol, after Aceternity UI's ideas)_
+- Credits and kyber shards count up after a gain (Holocrons, Forge, status bar), and holocron prizes and new medals' names resolve letter by letter _(Sol)_
+- Menu effects keep still over a match while Tactical mode is on; Settings > Interface > Menus > Menu effects (`ui_effects`) turns them all off _(Sol)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 
