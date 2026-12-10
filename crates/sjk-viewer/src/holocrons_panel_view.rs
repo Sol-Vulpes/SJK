@@ -400,7 +400,14 @@ impl Panel {
             return;
         };
         let card = tier_card(index, &self.data);
-        crate::menu::sjk::hover::draw(&mut self.ui, frame, anchor, &card, alpha);
+        let lit = crate::menu::sjk::hover::Lit {
+            shown_ms: self.hover.shown_ms(now),
+            rare: Some(crate::rarity_fx::Item::holocron(
+                holocrons::slot(index),
+                crate::rarity_fx::Size::Full,
+            )),
+        };
+        crate::menu::sjk::hover::draw_lit(&mut self.ui, frame, anchor, &card, alpha, lit);
     }
 
     /// How many holocrons the player holds, or why that is not known.

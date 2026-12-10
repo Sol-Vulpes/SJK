@@ -69,7 +69,11 @@ fn fx_hud_shots() {
 
 /// The game's chat: a line that mentions the player, then the list under `@`.
 fn chat_shots(kept: &Kept) {
-    let cvars = [("cg_chatbox", "600000"), ("name", "^1Sol^7Vulpes")];
+    let cvars = [
+        ("cg_chatbox", "600000"),
+        ("name", "^1Sol^7Vulpes"),
+        (crate::discord_presence::CVAR, "0"),
+    ];
     let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1920, 1080], None, &cvars) else {
         return;
     };
@@ -107,7 +111,10 @@ fn chat_shots(kept: &Kept) {
     chat.for_shot = true;
     chat.set_mentions(true, crate::mentions::own_names(None, Some("SolVulpes")));
     chat.sync_sjk(&state(Vec::new()), |_| false, now);
-    for line in ["^7Kyle^7: ^2anyone up for a duel?", "^4Blue^7Fox^7: ^7gg wp"] {
+    for line in [
+        "^7Kyle^7: ^2anyone up for a duel?",
+        "^4Blue^7Fox^7: ^7gg wp",
+    ] {
         chat.receive(
             sjk_client::ServerEventKind::Chat,
             line.to_owned(),
@@ -125,7 +132,11 @@ fn chat_shots(kept: &Kept) {
     keep(&mut gpu, 6, "fxhud-chat-mention", kept);
     gpu.chat.sjk_draft_for_shot(
         "hi @",
-        vec!["Creyon".to_owned(), "Lumaya".to_owned(), "Kushina".to_owned()],
+        vec![
+            "Creyon".to_owned(),
+            "Lumaya".to_owned(),
+            "Kushina".to_owned(),
+        ],
     );
     keep(&mut gpu, 6, "fxhud-chat-mention-list", kept);
 }
