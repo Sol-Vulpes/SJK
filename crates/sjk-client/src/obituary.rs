@@ -80,6 +80,14 @@ pub struct ObituaryEvent {
     /// the snapshot does not hold the attacker. Tells JA+'s grapple hook, which kills as
     /// `MOD_STUN_BATON` whatever weapon is held, from the stun baton itself.
     pub attacker_weapon: u8,
+    /// The attacker's grapple hook held the victim when it fell, or let go of them at
+    /// most [`crate::HOOK_GRACE_MS`] before ([`crate::HookWatch`]). Known only when the
+    /// attacker is the viewed player; `false` otherwise.
+    pub attacker_hook_held: bool,
+    /// The attacker was being pulled by its grapple hook (`PMF_GRAPPLE`) in that
+    /// snapshot or at most [`crate::HOOK_GRACE_MS`] before. Known only when the attacker
+    /// is the viewed player; `false` otherwise.
+    pub attacker_pulled: bool,
 }
 
 /// Eight-entry retained kill-feed ring. Oldest entries are overwritten.
@@ -139,6 +147,7 @@ pub struct ObituaryTracker {
     siege_round_won: Option<u8>,
     siege_respawn_at: i32,
     hack: (i32, i32),
+    hook: crate::HookWatch,
 }
 
 impl ObituaryTracker {
@@ -154,6 +163,7 @@ impl ObituaryTracker {
             siege_round_won: None,
             siege_respawn_at: 0,
             hack: (0, 0),
+            hook: crate::HookWatch::default(),
         }
     }
 
@@ -172,6 +182,8 @@ impl ObituaryTracker {
             snapshot.player.raw_field(91).unwrap_or(0) as i32,
             snapshot.player.raw_field(124).unwrap_or(0) as i32,
         );
+        // Before the obituaries: a hook may take hold in the snapshot its victim falls in.
+        self.hook.observe(snapshot);
         for entity in &snapshot.entities {
             let index = usize::from(entity.number());
             if index >= MAX_ENTITIES {
@@ -216,6 +228,10 @@ impl ObituaryTracker {
             );
             event.attacker_force = attacker_force(snapshot, event.attacker);
             event.attacker_weapon = attacker_weapon(snapshot, event.attacker);
+            if event.attacker == snapshot.player.client_num() {
+                event.attacker_hook_held = self.hook.holds(event.target, snapshot.server_time);
+                event.attacker_pulled = self.hook.pulled(snapshot.server_time);
+            }
             self.feed.push(event);
             self.decoded += 1;
         }
@@ -312,6 +328,8 @@ pub fn legacy_obituary(
         server_time,
         attacker_force: 0,
         attacker_weapon: 0,
+        attacker_hook_held: false,
+        attacker_pulled: false,
     }
 }
 
@@ -483,6 +501,40 @@ mod tests {
             entities,
             consumed_bits: 0,
         }
+    }
+
+    /// A kill by the viewed player (client 0) of the player its hook took hold of in the
+    /// same snapshot says so, and that it was being pulled; another killer's says neither.
+    #[test]
+    fn a_kill_of_the_player_the_viewed_players_hook_holds_says_so() {
+        let game = GameState::empty_local(0);
+        let at: [f32; 3] = [64.0, -32.0, 24.0];
+        let mut hit = EntityState::zero(300, &LEGACY_ENTITY_FIELDS);
+        hit.set_raw_field(28, 0x100 | 85);
+        hit.set_raw_field(59, 3);
+        for (index, value) in [2, 1, 4].into_iter().zip(at) {
+            hit.set_raw_field(index, value.to_bits());
+        }
+        let mut kill = self_kill(3, 3);
+        kill.set_raw_field(39, 0);
+        let mut other = self_kill(4, 3);
+        other.set_number(201).unwrap();
+        other.set_raw_field(39, 5);
+        let mut seen = snapshot(vec![hit, kill, other]);
+        seen.player.set_raw_field(103, 1 << 9);
+        seen.player
+            .set_movement_flags(sjk_game_jka::pmove::grapple::PMF_GRAPPLE);
+        for (index, value) in [102, 105, 100].into_iter().zip(at) {
+            seen.player.set_raw_field(index, value.to_bits());
+        }
+        let mut tracker = ObituaryTracker::new();
+        tracker.observe(&seen, &game);
+        let events: Vec<ObituaryEvent> =
+            (0..2).filter_map(|at| tracker.feed().newest(at)).collect();
+        let ours = events.iter().find(|event| event.attacker == 0).unwrap();
+        assert!(ours.attacker_hook_held && ours.attacker_pulled);
+        let theirs = events.iter().find(|event| event.attacker == 5).unwrap();
+        assert!(!theirs.attacker_hook_held && !theirs.attacker_pulled);
     }
 
     #[test]

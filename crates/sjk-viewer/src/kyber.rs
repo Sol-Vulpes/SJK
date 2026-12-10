@@ -206,7 +206,7 @@ pub(crate) fn pity_line(pity: Option<Pity>) -> String {
 
 /// The crystal each achievement brings, by its id: this client's copy of the hub's
 /// catalogue (`reward` there), a position in [`TIERS`].
-pub(crate) const REWARDS: [(&str, usize); 80] = [
+pub(crate) const REWARDS: [(&str, usize); 89] = [
     ("first_blood", 0),
     ("kills_100", 1),
     ("kills_1000", 3),
@@ -287,6 +287,15 @@ pub(crate) const REWARDS: [(&str, usize); 80] = [
     ("mine_clean_250", 1),
     ("mine_kinds", 1),
     ("heart_of_the_mountain", 1),
+    ("style_blue_100", 2),
+    ("style_yellow_100", 2),
+    ("style_red_100", 2),
+    ("style_dual_100", 2),
+    ("style_staff_100", 2),
+    ("hook_kill", 0),
+    ("zipline", 1),
+    ("zipline_25", 2),
+    ("reeled_in", 1),
 ];
 
 /// What the hub said each achievement brings, in [`crate::achievements::ALL`]'s order: 0
@@ -502,8 +511,8 @@ mod tests {
         );
     }
 
-    /// Every achievement brings a crystal, by the spec's tables (21/10, 26/10 and 29/10/2026):
-    /// seventeen Uncommon, twenty Rare, four Legendary, one Mythical. The hub's word
+    /// Every achievement brings a crystal, by the spec's tables (21/10, 26/10 and 29/10/2026,
+    /// and later additions such as the grandmasters and the grapple's of 09/12/2026). The hub's word
     /// replaces the copy.
     #[test]
     fn every_achievement_brings_its_crystal() {
@@ -519,7 +528,7 @@ mod tests {
             assert!(crate::achievements::find(id).is_some(), "{id}");
             per_tier[index] += 1;
         }
-        assert_eq!(per_tier, [33, 40, 6, 1]);
+        assert_eq!(per_tier, [34, 42, 12, 1]);
         assert_eq!(reward("kills_1000").map(|t| t.id), Some("kyber_mythical"));
         assert_eq!(reward("hours_100").map(|t| t.id), Some("kyber_legendary"));
         assert_eq!(reward("nope"), None);
@@ -532,6 +541,7 @@ mod tests {
             name: None,
             description: None,
             group: None,
+            retired: false,
         };
         // The hub says another tier for one, nothing for another, an unknown one (worked
         // out without the shared table, which the other tests read).

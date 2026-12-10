@@ -304,6 +304,7 @@ mod tests {
             count: 1,
             first: 0,
             last: 0,
+            crafted: 0,
         };
         panel.preview_cards = Some((vec![stack], 0, 0));
         built(&mut panel, &waiting);
@@ -323,6 +324,7 @@ mod tests {
             count: 1,
             first: 0,
             last: 0,
+            crafted: 0,
         };
         let tag = crate::tags::CATALOGUE.iter().find(|tag| !tag.free).unwrap();
         let news = News::shown(&[

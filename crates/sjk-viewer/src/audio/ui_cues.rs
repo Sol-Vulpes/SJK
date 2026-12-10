@@ -58,6 +58,9 @@ pub(crate) enum Cue {
     Reveal = 131_072,
     /// The same for a Legendary, Mythical or Secret thing: a longer chime.
     RevealRare = 262_144,
+    /// A chat line that mentions the player (`mentions_frame.rs`); its sound is made in
+    /// memory, as [`Cue::SjkChat`]'s (`sjk_chat_sound.rs`).
+    Mention = 524_288,
 }
 
 /// `(cue, sound path, volume)` — the game's own sounds, looked up through
@@ -166,6 +169,9 @@ pub(crate) fn play_pending(audio: &mut GameAudio) {
     if pending & Cue::EncryptedWhisper as u32 != 0 {
         audio.play_encrypted_whisper(UI_SOURCE, interface_channel(CUE_SOUNDS.len() + 1));
     }
+    if pending & Cue::Mention as u32 != 0 {
+        audio.play_mention(UI_SOURCE, interface_channel(CUE_SOUNDS.len() + 3));
+    }
 }
 
 #[cfg(test)]
@@ -207,5 +213,7 @@ mod tests {
         assert_eq!((Cue::SjkChat as u32).count_ones(), 1);
         assert_eq!(bits & Cue::EncryptedWhisper as u32, 0);
         assert_eq!((Cue::EncryptedWhisper as u32).count_ones(), 1);
+        assert_eq!(bits & Cue::Mention as u32, 0);
+        assert_eq!((Cue::Mention as u32).count_ones(), 1);
     }
 }

@@ -32,7 +32,57 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Community holosigns (TempleNight, Qira's Lounge, The Council, Kinter) are drawn as their maps intend again, glowing signs instead of flat opaque pictures: a shortened `rgbGen wave` keeps its shader, as in base JA _(Sol)_
+- Shaders with a `random` wave flicker randomly as in base JA, instead of pulsing like a sine wave _(Sol, after base JA)_
+- Surfaces whose shader uses vertex colours (`rgbGen vertex`) take their vertex transparency, as in base JA _(Sol, after base JA)_
+- Smaller session logs: shader conflicts are summed up per archive, a stock emote rig that does not fit is tried once, and blank centre prints are no longer logged _(Sol)_
+- Status bar: your toys now stand on the left; Settings > HUD > Status bar can put them back on the right (`cg_statusBarToysSide`), make the bar smaller or larger (`cg_statusBarSize`) and pick a clear, glass or dark background (`cg_statusBarGlass`); the match's time left now sits on the left too, after your score _(Sol)_
+- Tactical mode: choose from which level servers' texture swaps (remaps) go: Minimal, Medium, Max or never (`cg_tacticalRemaps`, Settings > Game options > Tactical hides remaps). They go and come back at once, in duels too, without touching your own remap settings _(Sol, after Creo's idea)_
+- Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_
+- Settings > Maps and remaps lists the maps you set without or with remaps; delete a name there to unblock it, no console needed _(Sol)_
+- Server browser: the search finds players too: type a friend's name and the servers they play on show, with their name under the server's _(Sol, after base JA's Find Player)_
+- Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
+- Server browser: the list opens sorted as you left it, and server names sort without their colour codes _(Sol)_
+- Settings: each search result says where it lives (for example "HUD > Nameplates"), and searches of several words work in any order ("size nameplate") _(Sol)_
+- Settings: the new Changed chip (or searching "changed") lists every setting you moved from its default, each with its reset _(Sol)_
+- Settings: a search that finds key bindings (like "lowjump") counts them on Key bindings; Enter or a click opens them with your search _(Sol)_
+- Settings: the search understands more of the words players use: American spellings (color), zoom, third person, ssao, dlss, lag, nametag, toys and more _(Sol)_
+- New Settings rows: Widescreen FOV (Display), Packets per second and Download server files (Network) _(Sol)_
+- Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
 - Rig models: an `outline` line in the manifest gives a model a toon outline, as anime models have, round every surface or one material in its own width and colour (or none), following the silhouette from every side and moving with the hair and cloth _(Kushina)_
+
+## 2026.1209.1 (Beta) | 09/12/2026
+
+A fix for games closing in the menus since 2026.1206.1, then a batch of your ideas.
+
+> Stability: The game no longer closes without an error in the menus, the Collection or the lightsaber page.
+> Chat: Mention someone with @name; they see it in gold, hear a ping and get a notice.
+> Forge: Refine spare tags and cards into Holo and Solar ones, and break down duplicate cards into shards.
+> Achievements: Style grandmasters at 100 duel wins and a new Grapple band on the Fun page.
+> Movement: The mouse wheel steps one power per notch, and strafetrail draws your path in the air.
+> Menus: A New filter for kybers, the second blade's kyber in Profile, and quieter cfg loading.
+
+= cl_sjkChatMentions: Mentions: a chat line with @ and your name is highlighted in gold, pings, flashes the taskbar and says who mentioned you. Typing @ lists people.
+
+- Mentions (`cl_sjkChatMentions`, Settings > Chat > SJK chat, on): a line in the SJK chat or the server's chat with `@` and your SJK name or the name you wear is highlighted in gold, plays a ping of its own, flashes the taskbar while SJK is in the background and shows "X mentioned you"; typing `@` on the SJK channel or the SJK chat page lists who is online or was recently, Tab or Enter puts the name in. Not from blocked players, under Do not disturb or from old messages, and once per sender in 30 seconds _(Sol, after headshots' idea)_
+- Achievements: five style grandmasters, 100 duels won in a style against 10 different players (Legendary dormant kyber each), and a Grapple band on the Fun page for JA+ servers: Get Over Here, Zipline, Zip Master and a hidden one _(Sol, after Dante's and SimpleSmokie's ideas)_
+- Feats: HOOKED! now counts a kill of the player your grapple hook holds, the saber or a fall included; before, only the hook's own one-point blow counted, which almost never kills. `cg_debugKills 1` writes each kill's means of death, weapon and hook to the console _(Sol)_
+- Forge: Refine (5), on a hub that has it: 5 Normal copies of a tag or card tier make a Holo one, 10 Holo copies a Solar one; a tag comes as one you lack in that finish, a card comes sealed (reveal it on the Cards tab) and brings no blade; locked and starred ones never go _(Sol; Blep's idea)_
+- Collection > Cards: Break down N duplicates under the grid turns the chosen card's spare copies into kyber shards (1, 3, 6, 15, 40 by rarity, x5 Holo, x25 Solar), keeping one copy and its best finish, pressed twice _(Sol; Blep's idea)_
+- Emotes: Settings > Sound > Emotes: JA+ typing emotes (`japlus.typingEmotes`, off) plays JA+'s talking gestures in turn while your chat box is open on a JA+ server, and stops when you send or close it; JA+ typing emote list (`japlus.typingEmoteList`) picks them (`amnod`, `amshake`, `amwon`, `amhello`, `amcomeon`) _(Sol, after Neffie's idea)_
+- Collection > Kybers: a New chip (or Shift+N) lists only the kybers you got since you last looked; they stay listed once seen until you switch it off _(Sol, after Blep's idea)_
+- Profile > Saber: with a staff or two sabers, the Blade row has a 1 / 2 switch, so the second blade's kyber can be chosen there too, not only in the Collection _(Sol, after headshotsmcgee117's idea)_
+- Collection: with the hall switched off (Settings > Interface > Collection hall), the Collection opens on your kybers rather than on Medals, then on the kind you used last _(Sol, after Creo's idea)_
+- Blades: the menus no longer prepare every blade in the background; since 2026.1206.1 that made the game close without an error, in the menus, the Collection or the lightsaber page, on many PCs. Blades are prepared when one is worn or shown, as before (hub #365) _(Sol; reported by Senkyr)_
+- Mouse wheel: a notch presses its bind once, however the mouse reports it; on high-resolution or free-spinning wheels and touchpads one notch bound to `forcenext` or `weapnext` raced through several powers or weapons (hub #360) _(Sol; reported by headshots and another player; after EternalJK)_
+- Tags stand half a unit off their wall or floor, so they no longer flicker through it from afar (hub #362) _(Sol; reported by Hormorn)_
+- 3D sound (`s_spatial`): the level's walls are built once per map; they could be built again and again (most of a second each on big maps such as JoF Temple Night), keeping a processor core busy and the 3D sound without walls _(Sol; found in Foshin's crash report)_
+- Idle animations (`cg_idleAnimations`, Settings > Game options, on by default as in the stock game): off, a player left still no longer looks around after five seconds and keeps their stance, as in JK2; it is how you see every player, yourself included _(Sol; MicroPCS's idea)_
+- Strafe trail (`strafetrail`, after jaPRO and JoF EJK): your path stays in the air as a thin line for 5 seconds, so you can run, swing and look back at it (Settings > HUD > Movement > Strafe trail, `cg_strafeTrail`); `strafetrail <slot>` trails another player, `strafetrail -1` everyone, `strafetrail list` shows who; `cg_strafeTrailLife` and `cg_strafeTrailRadius` set its length and width _(Sol; Creo's idea)_
+- Tactical mode, and Do not disturb in a duel, hide the season's map decorations (the Christmas props staff placed), which stood in duel areas and in the camera's way _(Sol; Creo's idea)_
+- Achievements: a Toy Master achievement whose toy was taken away (the cat) reads "No longer obtainable" once the hub marks it retired, as the removed toys' achievements do; those are shown only to players who hold them (hub #358) _(Sol; reported by Rollembones)_
+- Collection > Medals: the Videographer medal no longer hangs on the rail for players who were not given it, as Supporter, while video bounties are not open _(Sol; reported by Blep)_
+- Console: `exec` says one line, how many lines the file ran, instead of a line for every setting and bind it makes, so loading a cfg no longer pushes chat out of the console; `developer 1` shows them again _(Sol; idea by headshots)_
 
 ## 2026.1206.1 (Beta) | 06/12/2026
 

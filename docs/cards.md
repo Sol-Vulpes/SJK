@@ -456,6 +456,31 @@ the wishlist's limit, the dot, the card once a day, the Forge's and the Kybers t
 layouts at 1920x1080, 3840x2160, 1440x1080 and 2560x1080); not tried in a running client
 nor against a deployed hub.
 
+### Refine and card copies
+
+Blep's craft-up, approved by Sol on 09/12/2026; each sent only by a hub that has it:
+
+- **Tag refine:** the economy says `tag_refine` and `tags.refine` (`{"normal":5,"holo":10}`).
+  `POST /v1/tags/refine`, signed, `{"copies":[{"tag","finish"}...]}`: that many copies of
+  one tier and one finish (every one a spare: a copy of each tag stays) give one tag of
+  that tier a finish up, one the player lacks in that finish first (the hub's pick, never
+  the blank tag). Answer `{refined, profile}`.
+- **Card copies:** the economy says `card_copies` and `cards` (`shatter` `[1,3,6,15,40]`
+  by rarity, `finish` `{"normal":1,"holo":5,"solar":25}`, `refine` as tags'). `POST
+  /v1/cards/shatter`, `{"items":[{"card","finish","copies"}]}`, breaks duplicates down
+  (a card keeps one copy and one in its best finish; sealed copies never count), answer
+  `{shattered, copies, shards, balance, profile}`. `POST /v1/cards/refine`,
+  `{"copies":[{"card","finish"}...]}`: 5 Normal or 10 Holo copies of one rarity give one
+  sealed copy of that rarity a finish up, revealed on the Cards tab like a holocron's; a
+  crafted copy never brings a blade (no Solar bonus, no signature, no grant) and counts
+  for a full set only once revealed. Answer `{refined:{id,rarity,finish,gave}, profile}`.
+
+The client's Forge lists the piles and proposes the copies (Refine, `forge_refine.rs`), and
+the Cards tab breaks the chosen card's duplicates down
+([sjk-ui.md](sjk-ui.md#collection)). Locked and starred ids never take part. Both answer
+through the identity's tag-trade outcome. Checked by unit tests only; not tried in a
+running client nor against a deployed hub.
+
 ### Open points for Sol
 
 Answered by Sol on 17/10/2026: one generic currency; the piles, shatter and craft tables

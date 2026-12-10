@@ -6,6 +6,7 @@ mod discover;
 
 mod fetch;
 pub(crate) mod filters;
+mod roster;
 
 #[cfg(test)]
 pub(crate) use details::DetailPlayer;
@@ -13,6 +14,7 @@ pub(crate) use details::DetailPlayer;
 pub(crate) use details::DetailsView;
 pub(crate) use details::{DetailsState, Fact};
 pub(crate) use discover::gametype_name;
+pub(crate) use roster::RosterPlayer;
 
 use sjk_client::CompatProfile;
 use std::collections::BTreeSet;
@@ -51,6 +53,9 @@ pub(crate) struct ServerEntry {
     pub(crate) bots: i32,
     /// Stock printable-info and nonblank-hostname validation result.
     pub(crate) valid_info: bool,
+    /// The name without colour codes, lowercased: what the search and the name sort
+    /// read ([`roster::fold`]).
+    pub(crate) folded_name: String,
 }
 
 /// Stable sort columns exposed by the retained browser header.
@@ -64,6 +69,24 @@ pub(crate) enum SortColumn {
 }
 
 impl SortColumn {
+    /// The columns in their headers' order (`HEADER_TOKEN + index`), and
+    /// `ui_browserSort`'s values.
+    pub(crate) const ALL: [SortColumn; 5] = [
+        SortColumn::Name,
+        SortColumn::Map,
+        SortColumn::Players,
+        SortColumn::Ping,
+        SortColumn::Gametype,
+    ];
+
+    /// The column's place in [`Self::ALL`].
+    pub(crate) fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|column| *column == self)
+            .unwrap_or(0)
+    }
+
     /// Direction the first click on a header sorts by: fullest servers and
     /// lowest pings first, text columns alphabetical.
     fn natural_descending(self) -> bool {
@@ -98,14 +121,21 @@ pub(crate) struct ServerBrowser {
     refresh: Option<Receiver<fetch::Fetched>>,
     visible: Vec<usize>,
     filter: String,
+    /// The search as it is matched: trimmed, colour codes out, lowercased.
+    needle: String,
     sort: SortColumn,
     descending: bool,
+    /// The sort as `ui_browserSort` and `ui_browserSortDescending` last had it
+    /// (`filters.rs`, `sync_sort`).
+    synced_sort: (SortColumn, bool),
     favorites: BTreeSet<SocketAddr>,
     favorites_path: Option<PathBuf>,
     /// The FAVOURITES tab: only starred servers are visible.
     favorites_only: bool,
     details: details::ServerDetails,
     filters: filters::Filters,
+    /// Who plays on the listed servers, for the player search.
+    rosters: roster::Rosters,
 }
 
 impl ServerBrowser {
@@ -129,13 +159,16 @@ impl ServerBrowser {
             refresh: None,
             visible: Vec::with_capacity(MAX_BROWSER_SERVERS),
             filter: String::with_capacity(64),
+            needle: String::with_capacity(64),
             sort: SortColumn::Ping,
             descending: false,
+            synced_sort: (SortColumn::Ping, false),
             favorites,
             favorites_path,
             favorites_only: false,
             details: details::ServerDetails::new(),
             filters: filters::Filters::default(),
+            rosters: roster::Rosters::default(),
         }
     }
 
@@ -155,6 +188,48 @@ impl ServerBrowser {
         {
             entry.capacity = capacity;
         }
+        self.tick_rosters();
+    }
+
+    /// While a search is typed, ask the listed servers who plays there (once per
+    /// list, [`roster::Rosters::due`]), and filter again as they answer.
+    fn tick_rosters(&mut self) {
+        if !self.needle.is_empty()
+            && !self.is_refreshing()
+            && !self.entries.is_empty()
+            && self.rosters.due()
+        {
+            self.rosters.start(&self.entries);
+        }
+        if self.rosters.poll() && !self.needle.is_empty() {
+            self.rebuild_keeping_selection();
+        }
+    }
+
+    /// Whether the servers are being asked who plays there, and how many of how many
+    /// have said, for the status line.
+    pub(crate) fn player_search(&self) -> Option<(usize, usize)> {
+        self.rosters.sweeping().then(|| {
+            let (asked, answered) = self.rosters.progress();
+            (answered, asked)
+        })
+    }
+
+    /// The first player on `address` whose name the search matches, if the search is
+    /// typed and one does (the row and the details panel show who was found).
+    pub(crate) fn found_player(&self, address: SocketAddr) -> Option<&RosterPlayer> {
+        if self.needle.is_empty() {
+            return None;
+        }
+        self.rosters
+            .of(address)
+            .iter()
+            .find(|player| player.folded.contains(self.needle.as_str()))
+    }
+
+    /// Whether `name` (colour codes kept) is a name the search matches.
+    pub(crate) fn search_matches_name(&self, name: &str) -> bool {
+        !self.needle.is_empty() && roster::fold(name).contains(self.needle.as_str())
     }
 
     /// What the details panel shows for the selected row.
@@ -267,11 +342,22 @@ impl ServerBrowser {
     /// selected and is scrolled into view.
     pub(crate) fn sort_by(&mut self, column: SortColumn) {
         if self.sort == column {
-            self.descending = !self.descending;
+            self.set_sort(column, !self.descending);
         } else {
-            self.sort = column;
-            self.descending = column.natural_descending();
+            self.set_sort(column, column.natural_descending());
         }
+    }
+
+    /// Sort by `column` in the direction given, the selected server kept selected.
+    fn set_sort(&mut self, column: SortColumn, descending: bool) {
+        self.sort = column;
+        self.descending = descending;
+        self.rebuild_keeping_selection();
+    }
+
+    /// Filter and sort again, the selected server kept selected (and in view) where
+    /// it is still listed.
+    fn rebuild_keeping_selection(&mut self) {
         let selected = self.visible_entry(self.selected).map(|entry| entry.address);
         self.rebuild_visible();
         if let Some(row) = selected.and_then(|address| self.row_of(address)) {
@@ -406,7 +492,9 @@ impl ServerBrowser {
 
     fn rebuild_visible(&mut self) {
         self.visible.clear();
-        let needle = self.filter.to_ascii_lowercase();
+        self.needle = roster::fold(self.filter.trim());
+        let needle = self.needle.as_str();
+        let rosters = &self.rosters;
         self.visible.extend(
             self.entries
                 .iter()
@@ -415,11 +503,11 @@ impl ServerBrowser {
                     (!self.favorites_only || self.favorites.contains(&entry.address))
                         && self.filters.accepts(entry)
                         && (needle.is_empty()
-                            || crate::text::Plain(&entry.name)
-                                .to_string()
-                                .to_ascii_lowercase()
-                                .contains(&needle)
-                            || entry.map.to_ascii_lowercase().contains(&needle))
+                            || search_matches(entry, needle)
+                            || rosters
+                                .of(entry.address)
+                                .iter()
+                                .any(|player| player.folded.contains(needle)))
                 })
                 .map(|(index, _)| index),
         );
@@ -435,21 +523,62 @@ impl ServerBrowser {
                 .cmp(&favorites.contains(&left.address));
             favorite.then_with(|| {
                 let order = match column {
-                    SortColumn::Name => left
-                        .name
-                        .to_ascii_lowercase()
-                        .cmp(&right.name.to_ascii_lowercase()),
-                    SortColumn::Map => left.map.cmp(&right.map),
+                    SortColumn::Name => left.folded_name.trim().cmp(right.folded_name.trim()),
+                    SortColumn::Map => folded_map(&left.map).cmp(folded_map(&right.map)),
                     SortColumn::Players => left.players.cmp(&right.players),
                     SortColumn::Ping => left.ping_millis.cmp(&right.ping_millis),
                     SortColumn::Gametype => left.gametype.cmp(&right.gametype),
                 };
-                if descending { order.reverse() } else { order }
+                let order = if descending { order.reverse() } else { order };
+                // Equal rows: the fuller server first, then the nearer one, so a sort
+                // by map or mode reads the same from one refresh to the next.
+                order
+                    .then_with(|| right.players.cmp(&left.players))
+                    .then_with(|| left.ping_millis.cmp(&right.ping_millis))
             })
         });
         self.selected = self.selected.min(self.visible.len().saturating_sub(1));
         self.scroll = self.scroll.min(self.max_scroll());
     }
+}
+
+/// Whether the search `needle` (folded, [`roster::fold`]) is in `entry`'s name, map,
+/// address, game type or mod: what a server row is searched by besides its players.
+fn search_matches(entry: &ServerEntry, needle: &str) -> bool {
+    let has = |text: &str| {
+        text.char_indices()
+            .any(|(at, _)| starts_with_folded(&text[at..], needle))
+    };
+    entry.folded_name.contains(needle)
+        || has(&entry.map)
+        || has(&entry.gametype)
+        || entry.address.to_string().contains(needle)
+        || has(mod_word(&entry.profile))
+}
+
+/// Whether `text` starts with `needle` (already lowercase), letters compared without case.
+fn starts_with_folded(text: &str, needle: &str) -> bool {
+    let mut text = text.chars().flat_map(char::to_lowercase);
+    needle.chars().all(|wanted| text.next() == Some(wanted))
+}
+
+/// The word a server's mod is searched by: "ja+", "japro", "mod"; "base" for none.
+fn mod_word(profile: &CompatProfile) -> &'static str {
+    match profile {
+        CompatProfile::BaseJka => "base",
+        CompatProfile::JaPlus { .. } => "ja+",
+        CompatProfile::TaystJk => "japro",
+        CompatProfile::Unknown(_) => "mod",
+    }
+}
+
+/// A map's name for sorting: without `mp/`, letters lowercased, compared as it goes.
+fn folded_map(map: &str) -> impl Iterator<Item = char> + '_ {
+    let map = map
+        .get(..3)
+        .filter(|prefix| prefix.eq_ignore_ascii_case("mp/"))
+        .map_or(map, |_| &map[3..]);
+    map.chars().flat_map(char::to_lowercase)
 }
 
 #[cfg(test)]
@@ -481,6 +610,7 @@ impl ServerEntry {
             mode: Some(mode),
             bots: 0,
             valid_info: true,
+            folded_name: roster::fold(name),
         }
     }
 }
@@ -494,12 +624,19 @@ impl ServerBrowser {
         self.favorites = favourites.iter().copied().collect();
         self.entries = entries;
         self.fetched_at = Some(Instant::now());
+        self.rosters.settle_for_test();
         self.rebuild_visible();
     }
 
     /// Keep favourites in `path` from now on, as a profile does.
     pub(crate) fn keep_favourites_for_test(&mut self, path: std::path::PathBuf) {
         self.favorites_path = Some(path);
+    }
+
+    /// Show `players` as who plays on `address`, as the player search's sweep would.
+    pub(crate) fn roster_for_test(&mut self, address: SocketAddr, players: &[&str]) {
+        self.rosters.answer_for_test(address, players);
+        self.rebuild_keeping_selection();
     }
 
     /// Show `view` as the answer of the selected server's status query.
@@ -528,4 +665,161 @@ fn save_favorites(path: &std::path::Path, favorites: &BTreeSet<SocketAddr>) -> s
         .collect::<Vec<_>>();
     let bytes = serde_json::to_vec_pretty(&values).map_err(std::io::Error::other)?;
     fs::write(path, bytes)
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::{ServerBrowser, ServerEntry, SortColumn};
+    use sjk_client::CompatProfile;
+
+    fn browser() -> ServerBrowser {
+        let mut browser = ServerBrowser::new(String::new());
+        browser.list_for_test(
+            vec![
+                ServerEntry::for_test(
+                    "192.0.2.1:29070",
+                    "^1Zeta ^7duels",
+                    "mp/duel6",
+                    4,
+                    16,
+                    40,
+                    3,
+                    CompatProfile::JaPlus { version: None },
+                    false,
+                ),
+                ServerEntry::for_test(
+                    "192.0.2.2:29071",
+                    "Alpha FFA",
+                    "MP/FFA3",
+                    9,
+                    32,
+                    80,
+                    0,
+                    CompatProfile::BaseJka,
+                    false,
+                ),
+                ServerEntry::for_test(
+                    "198.51.100.7:29070",
+                    "^5Beta CTF",
+                    "mp/ctf1",
+                    2,
+                    20,
+                    150,
+                    8,
+                    CompatProfile::TaystJk,
+                    true,
+                ),
+            ],
+            &[],
+        );
+        browser
+    }
+
+    /// The names the list shows, top to bottom, without colour codes.
+    fn listed(browser: &ServerBrowser) -> Vec<String> {
+        (0..browser.visible_len())
+            .filter_map(|row| browser.visible_entry(row))
+            .map(|entry| crate::text::Plain(&entry.name).to_string())
+            .collect()
+    }
+
+    fn search(browser: &mut ServerBrowser, text: &str) -> Vec<String> {
+        browser.clear_filter();
+        browser.push_filter(text);
+        listed(browser)
+    }
+
+    #[test]
+    fn the_search_reads_names_maps_modes_mods_and_addresses() {
+        let mut browser = browser();
+        // A name across its colour codes, any case.
+        assert_eq!(search(&mut browser, "ZETA DU"), ["Zeta duels"]);
+        assert_eq!(search(&mut browser, "ffa3"), ["Alpha FFA"]);
+        assert_eq!(search(&mut browser, "ctf"), ["Beta CTF"]);
+        assert_eq!(search(&mut browser, "japro"), ["Beta CTF"]);
+        assert_eq!(search(&mut browser, "ja+"), ["Zeta duels"]);
+        assert_eq!(search(&mut browser, "198.51"), ["Beta CTF"]);
+        assert_eq!(search(&mut browser, ":29071"), ["Alpha FFA"]);
+        assert!(search(&mut browser, "nobody").is_empty());
+    }
+
+    #[test]
+    fn the_search_finds_a_friend_by_the_server_they_play_on() {
+        let mut browser = browser();
+        let beta = "198.51.100.7:29070".parse().unwrap();
+        browser.roster_for_test(beta, &["^1Darth ^7Sol", "Padawan"]);
+        assert_eq!(search(&mut browser, "darth s"), ["Beta CTF"]);
+        let found = browser.found_player(beta).expect("the player found");
+        assert_eq!(found.name, "^1Darth ^7Sol");
+        assert!(browser.search_matches_name("^1Darth ^7Sol"));
+        assert!(!browser.search_matches_name("Padawan"));
+        // Without a search nobody is found.
+        browser.clear_filter();
+        assert!(browser.found_player(beta).is_none());
+        assert!(!browser.search_matches_name("^1Darth ^7Sol"));
+    }
+
+    #[test]
+    fn names_sort_without_their_colour_codes_and_maps_without_case() {
+        let mut browser = browser();
+        browser.sort_by(SortColumn::Name);
+        assert_eq!(listed(&browser), ["Alpha FFA", "Beta CTF", "Zeta duels"]);
+        browser.sort_by(SortColumn::Map);
+        assert_eq!(listed(&browser), ["Beta CTF", "Zeta duels", "Alpha FFA"]);
+        browser.sort_by(SortColumn::Map);
+        assert_eq!(listed(&browser), ["Alpha FFA", "Zeta duels", "Beta CTF"]);
+    }
+
+    #[test]
+    fn the_mod_and_ping_filters_keep_their_servers() {
+        use super::filters::{Filters, MODS};
+        let browser = browser();
+        let entries = browser.entries();
+        let keeps = |filters: Filters| {
+            entries
+                .iter()
+                .filter(|entry| filters.accepts(entry))
+                .map(|entry| crate::text::Plain(&entry.name).to_string())
+                .collect::<Vec<_>>()
+        };
+        let all = Filters::default();
+        assert_eq!(keeps(all).len(), 3);
+        let label = |index: usize| MODS[index].0;
+        assert_eq!(label(2), "JA+");
+        assert_eq!(
+            keeps(Filters {
+                mod_choice: 2,
+                ..all
+            }),
+            ["Zeta duels"]
+        );
+        assert_eq!(
+            keeps(Filters {
+                mod_choice: 1,
+                ..all
+            }),
+            ["Alpha FFA"]
+        );
+        assert_eq!(
+            keeps(Filters {
+                mod_choice: 3,
+                ..all
+            }),
+            ["Beta CTF"]
+        );
+        assert!(
+            keeps(Filters {
+                mod_choice: 4,
+                ..all
+            })
+            .is_empty()
+        );
+        assert_eq!(
+            keeps(Filters {
+                max_ping: 110,
+                ..all
+            }),
+            ["Zeta duels", "Alpha FFA"]
+        );
+    }
 }

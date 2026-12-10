@@ -183,6 +183,7 @@ fn holo_copy(id: &str) -> sjk_identity::CardStack {
         count: 1,
         first: 1_791_641_100,
         last: 1_791_641_100,
+        crafted: 0,
     }
 }
 

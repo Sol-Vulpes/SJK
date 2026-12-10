@@ -2173,6 +2173,7 @@ mod tests {
             name: None,
             description: None,
             group: None,
+            retired: false,
         };
         sjk_identity::Profile {
             tag_cards: Vec::new(),
@@ -2323,6 +2324,7 @@ mod tests {
                 name: None,
                 description: None,
                 group: None,
+                retired: false,
             });
         }
         let facts = ProfileFacts::of(&profile);
@@ -2338,6 +2340,7 @@ mod tests {
             name: None,
             description: None,
             group: None,
+            retired: false,
         });
         let facts = ProfileFacts::of(&unfinished);
         assert_eq!((facts.unlocked, facts.total), (4, total));

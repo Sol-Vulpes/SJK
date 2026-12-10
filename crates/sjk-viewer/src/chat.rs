@@ -14,6 +14,7 @@ mod interaction;
 mod layout;
 mod links;
 pub(crate) mod marks;
+mod mention;
 pub(crate) mod options;
 pub(crate) mod pm_only;
 pub(crate) mod quiet;
@@ -102,6 +103,8 @@ struct ChatLine {
     /// The line's translation was asked for (`chat/translate.rs`): a click on it does
     /// not ask again.
     asked: bool,
+    /// The line mentions the player (`@name`, `mentions.rs`): drawn on a gold band.
+    mention: bool,
 }
 
 /// An SJK chat line's id at the hub and its sender.
@@ -272,9 +275,27 @@ pub(crate) struct ChatOverlay {
     visible_bodies: [Option<(usize, u64, sjk_ui::Rect)>; MAX_VISIBLE],
     /// The line text a press began on, until its release.
     pressed_body: Option<(usize, u64)>,
+    /// What mentions the player (`mentions.rs`): whether they are on
+    /// (`cl_sjkChatMentions`), the player's names in normal form, the people the list
+    /// under `@` offers, the list's state, the senders' last notifications, and the
+    /// mentions that notify, until the frame takes them (`mentions_frame.rs`).
+    mentions: MentionState,
     /// The feed draws during a world shot, which has no session.
     #[cfg(test)]
     pub(crate) for_shot: bool,
+}
+
+/// [`ChatOverlay`]'s part of the mentions.
+#[derive(Default)]
+struct MentionState {
+    on: bool,
+    names: Vec<String>,
+    people: Vec<String>,
+    picker: crate::mentions::Picker,
+    limiter: crate::mentions::Limiter,
+    pending: Vec<crate::mentions::Mention>,
+    /// When the names were last read (`mentions_frame.rs`).
+    checked: Option<Instant>,
 }
 
 impl ChatOverlay {
@@ -413,6 +434,7 @@ impl ChatOverlay {
             translate_click: None,
             visible_bodies: [None; MAX_VISIBLE],
             pressed_body: None,
+            mentions: MentionState::default(),
             #[cfg(test)]
             for_shot: false,
         }
@@ -646,7 +668,7 @@ impl ChatOverlay {
         {
             return;
         }
-        let line = ChatLine {
+        let mut line = ChatLine {
             name,
             lead,
             body,
@@ -683,7 +705,12 @@ impl ChatOverlay {
             ),
             local: false,
             asked: false,
+            mention: false,
         };
+        // `@` and the player's name (`chat/mention.rs`).
+        if matches!(kind, ServerEventKind::Chat | ServerEventKind::TeamChat) {
+            self.note_game_mention(&mut line, private || server_private, now);
+        }
         self.push_line(line, server_private);
     }
 
@@ -761,6 +788,7 @@ impl ChatOverlay {
             loud: true,
             local: false,
             asked: false,
+            mention: false,
         };
         self.push_line(line, true);
         true
