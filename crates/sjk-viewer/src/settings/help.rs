@@ -291,6 +291,7 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     (crate::hud::nameplate::STYLE_CVAR, "0", "Holo"),
     (crate::hud::nameplate::STYLE_CVAR, "1", "Capsule"),
     (crate::hud::nameplate::STYLE_CVAR, "2", "Classic"),
+    (crate::hud::nameplate::STYLE_CVAR, "3", "Glow"),
     ("cg_nameplateOutline", "0", "Off"),
     ("cg_nameplateOutline", "1", "Faint"),
     ("cg_nameplateOutline", "2", "Strong"),
@@ -928,7 +929,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::hud::nameplate::STYLE_CVAR,
-        "Holo: your picture in a hexagon by a plate. Capsule: a pill, the bars under it. Classic: the name over a plate of bars.",
+        "Holo: picture in a hexagon. Capsule: a pill, bars under it. Classic: name over bars. Glow: dark glass, its gold edge lit by aim.",
     ),
     (
         "cg_nameplateRange",
