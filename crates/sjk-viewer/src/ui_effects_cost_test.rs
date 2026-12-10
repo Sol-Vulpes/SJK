@@ -22,18 +22,29 @@ fn effect(kind: EffectKind, rect: Rect) -> DrawCommand {
         rect,
         effect: Effect {
             kind,
-            time: 1.7,
+            // The shimmer only shows mid-sweep.
+            time: if kind == EffectKind::Shimmer {
+                sjk_ui::SHIMMER_SWEEP * 0.5
+            } else {
+                1.7
+            },
             colour: [1.0, 0.78, 0.24],
-            radius: if kind == EffectKind::MovingBorder {
+            radius: if matches!(
+                kind,
+                EffectKind::MovingBorder | EffectKind::Shimmer | EffectKind::Ripple
+            ) {
                 rect.height.min(rect.width) * 0.5
             } else {
                 14.0
             },
             focus: match kind {
                 EffectKind::Lamp => [rect.height * 0.2, rect.width * 0.3],
+                EffectKind::GlowEdge => [rect.width * 0.9, rect.height * 0.5],
+                EffectKind::Ripple => [rect.width * 0.3, rect.height * 0.6],
                 _ => [rect.width * 0.4, rect.height * 0.45],
             },
-            amount: 1.0,
+            // The ripple halfway out; the others fully held.
+            amount: if kind == EffectKind::Ripple { 0.5 } else { 1.0 },
             alpha: 1.0,
         },
     }
@@ -179,6 +190,9 @@ fn ui_effects_gpu_cost() {
             Rect::new(820.0, 600.0, 280.0, 56.0),
         ),
         (EffectKind::Sparkles, Rect::new(560.0, 80.0, 800.0, 360.0)),
+        (EffectKind::GlowEdge, Rect::new(700.0, 300.0, 320.0, 256.0)),
+        (EffectKind::Shimmer, Rect::new(820.0, 600.0, 240.0, 56.0)),
+        (EffectKind::Ripple, Rect::new(820.0, 600.0, 220.0, 56.0)),
     ];
     let baseline_full = measure(plain(full));
     println!("plain translucent rectangle, full frame: {baseline_full:8.1} us");
