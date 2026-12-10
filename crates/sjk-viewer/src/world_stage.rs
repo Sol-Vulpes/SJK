@@ -246,7 +246,7 @@ pub(crate) fn compile_stage(stage: &ShaderStage) -> GpuStage {
     result.generators = [
         generator_code(stage.rgb_generator.as_deref(), stage.rgb_constant.is_some()),
         alpha_generator_code(
-            stage.alpha_generator.as_deref(),
+            effective_alpha_generator(stage),
             stage.alpha_constant.is_some(),
         ),
         alpha_function_code(stage.alpha_function.as_deref()),
@@ -344,6 +344,18 @@ fn generator_code(generator: Option<&str>, constant: bool) -> f32 {
         "portal" => 11.0,
         _ => 0.0,
     }
+}
+
+/// The stage's `alphaGen`, with rd-vanilla's implicit one: `rgbGen vertex` selects
+/// vertex alpha while the alpha is still `AGEN_IDENTITY` (`ParseStage`), which
+/// `sjk-shader` records in [`ShaderStage::resolved_colour`] (#77).
+fn effective_alpha_generator(stage: &ShaderStage) -> Option<&str> {
+    let written = stage.alpha_generator.as_deref();
+    let implicit = written.is_none_or(|g| g.eq_ignore_ascii_case("identity"));
+    if implicit && stage.resolved_colour.alpha == sjk_shader::AlphaGen::Vertex {
+        return Some("vertex");
+    }
+    written
 }
 
 /// [`generator_code`] for an `alphaGen`, plus the two it has alone: `dot` (12) and
@@ -589,6 +601,21 @@ mod vertex_lit_tests {
         assert_eq!(vertex[0].alpha_generator.as_deref(), Some("vertex"));
         // A lightmapped surface keeps both stages as written.
         assert_eq!(stages(script, 0).len(), 2);
+    }
+
+    /// #77: `rgbGen vertex` brings vertex alpha (code 2) unless an `alphaGen` follows it.
+    #[test]
+    fn rgbgen_vertex_implies_vertex_alpha() {
+        let alpha_code = |directives: &str| {
+            let script =
+                format!("textures/a {{\n{{ map textures/a/b blendFunc blend {directives} }}\n}}");
+            compile_stage(&stages(&script, 0)[0]).generators[1]
+        };
+        assert_eq!(alpha_code("rgbGen vertex"), 2.0);
+        assert_eq!(alpha_code("alphaGen identity rgbGen vertex"), 2.0);
+        assert_eq!(alpha_code("rgbGen vertex alphaGen identity"), 0.0);
+        assert_eq!(alpha_code("rgbGen vertex alphaGen const 0.5"), 6.0);
+        assert_eq!(alpha_code("rgbGen exactVertex"), 0.0);
     }
 
     #[test]
