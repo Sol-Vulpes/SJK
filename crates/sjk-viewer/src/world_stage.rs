@@ -253,7 +253,7 @@ pub(crate) fn compile_stage(stage: &ShaderStage) -> GpuStage {
     result.generators = [
         generator_code(stage.rgb_generator.as_deref(), stage.rgb_constant.is_some()),
         alpha_generator_code(
-            stage.alpha_generator.as_deref(),
+            effective_alpha_generator(stage),
             stage.alpha_constant.is_some(),
         ),
         alpha_function_code(stage.alpha_function.as_deref()),
@@ -353,6 +353,18 @@ fn generator_code(generator: Option<&str>, constant: bool) -> f32 {
     }
 }
 
+/// The stage's `alphaGen`, with rd-vanilla's implicit one: `rgbGen vertex` selects
+/// vertex alpha while the alpha is still `AGEN_IDENTITY` (`ParseStage`), which
+/// `sjk-shader` records in [`ShaderStage::resolved_colour`] (#77).
+fn effective_alpha_generator(stage: &ShaderStage) -> Option<&str> {
+    let written = stage.alpha_generator.as_deref();
+    let implicit = written.is_none_or(|g| g.eq_ignore_ascii_case("identity"));
+    if implicit && stage.resolved_colour.alpha == sjk_shader::AlphaGen::Vertex {
+        return Some("vertex");
+    }
+    written
+}
+
 /// [`generator_code`] for an `alphaGen`, plus the two it has alone: `dot` (12) and
 /// `oneMinusDot` (13), how squarely the surface faces the viewer and its rim
 /// (`stage_runtime.wgsl`, `generated_color`). rd-vanilla parses both but leaves the alpha
@@ -387,6 +399,9 @@ fn wave_parameters(wave: Option<&WaveForm>) -> [f32; 4] {
     })
 }
 
+/// The stage program's waveform code for a wave's function name: rd-vanilla's
+/// `NameToGenFunc` (`tr_shader.cpp`), whose names are `random` for `GF_RAND` and
+/// whose unknown names (`rand` among them) are sine.
 pub(crate) fn wave_code(function: &str) -> f32 {
     match function.to_ascii_lowercase().as_str() {
         "square" => 1.0,
@@ -394,7 +409,7 @@ pub(crate) fn wave_code(function: &str) -> f32 {
         "sawtooth" => 3.0,
         "inversesawtooth" => 4.0,
         "noise" => 5.0,
-        "rand" => 6.0,
+        "random" => 6.0,
         _ => 0.0,
     }
 }
@@ -554,6 +569,20 @@ pub(crate) fn evaluate_wave(wave: &WaveForm, time: f32) -> f32 {
 }
 
 #[cfg(test)]
+mod wave_code_tests {
+    use super::wave_code;
+
+    /// #76: `random` is `GF_RAND`; `rand` is no name rd-vanilla knows, so sine.
+    #[test]
+    fn random_is_the_random_wave_and_rand_is_sine() {
+        assert_eq!(wave_code("random"), 6.0);
+        assert_eq!(wave_code("Random"), 6.0);
+        assert_eq!(wave_code("rand"), 0.0);
+        assert_eq!(wave_code("noise"), 5.0);
+    }
+}
+
+#[cfg(test)]
 mod vertex_lit_tests {
     use super::*;
 
@@ -579,6 +608,21 @@ mod vertex_lit_tests {
         assert_eq!(vertex[0].alpha_generator.as_deref(), Some("vertex"));
         // A lightmapped surface keeps both stages as written.
         assert_eq!(stages(script, 0).len(), 2);
+    }
+
+    /// #77: `rgbGen vertex` brings vertex alpha (code 2) unless an `alphaGen` follows it.
+    #[test]
+    fn rgbgen_vertex_implies_vertex_alpha() {
+        let alpha_code = |directives: &str| {
+            let script =
+                format!("textures/a {{\n{{ map textures/a/b blendFunc blend {directives} }}\n}}");
+            compile_stage(&stages(&script, 0)[0]).generators[1]
+        };
+        assert_eq!(alpha_code("rgbGen vertex"), 2.0);
+        assert_eq!(alpha_code("alphaGen identity rgbGen vertex"), 2.0);
+        assert_eq!(alpha_code("rgbGen vertex alphaGen identity"), 0.0);
+        assert_eq!(alpha_code("rgbGen vertex alphaGen const 0.5"), 6.0);
+        assert_eq!(alpha_code("rgbGen exactVertex"), 0.0);
     }
 
     #[test]

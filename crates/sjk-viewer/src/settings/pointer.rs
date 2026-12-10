@@ -96,6 +96,20 @@ impl SettingsMenu {
         if event.kind == UiEventKind::Activate {
             self.searching = false;
         }
+        // The SJK UI's Changed chip, and the line offering the key bindings a
+        // search found.
+        if token == super::sjk_view::CHANGED_TOKEN {
+            if event.kind == UiEventKind::Activate {
+                self.toggle_changed(console);
+            }
+            return SettingsResult::None;
+        }
+        if token == super::sjk_view::FIND_KEYS_TOKEN {
+            return match event.kind {
+                UiEventKind::Activate if self.keys_instead() => SettingsResult::FindKeys,
+                _ => SettingsResult::None,
+            };
+        }
         if let Some(slot) = crate::menu::classic::panel::chrome_slot(token) {
             return match event.kind {
                 UiEventKind::Activate if self.classic.is_some() => SettingsResult::Classic(slot),

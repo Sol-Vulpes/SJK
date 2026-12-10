@@ -151,6 +151,11 @@ pub enum DrawCommand {
     /// renderer ([`crate::card_shine_shade`]) and cut to the card's rounded corners
     /// itself. A clip cuts it like any rectangle, keeping its pattern in place.
     CardShine { rect: Rect, shine: crate::CardShine },
+    /// A menu flourish over `rect` (its area as laid out), shaded per pixel by the
+    /// renderer ([`crate::effect_shade`]) over the pieces [`crate::effect_pieces`] gives
+    /// (the moving border reaches [`crate::BORDER_OUTSIDE`] pixels past it). A clip cuts
+    /// it like any rectangle, keeping its pattern in place.
+    Effect { rect: Rect, effect: crate::Effect },
     /// Acrylic glass over `rect`, its corners rounded by `radius`: what the frame holds
     /// behind it under the 2D layer (the world and its effects), blurred, its brightness
     /// held under a ceiling, `tint` over it at the tint's alpha, a faint grain and a light
@@ -221,6 +226,7 @@ impl DrawCommand {
             | Self::TexturedQuad { rect, .. }
             | Self::TexturedQuadUv { rect, .. }
             | Self::CardShine { rect, .. }
+            | Self::Effect { rect, .. }
             | Self::Backdrop { rect, .. }
             | Self::PushClip(rect)
             | Self::PushRoundedClip { rect, .. } => *rect = rect.translated(dx, dy),
@@ -263,6 +269,10 @@ impl DrawCommand {
             | Self::TexturedQuadTurned { rect, .. }
             | Self::CardShine { rect, .. }
             | Self::Backdrop { rect, .. } => Some(rect),
+            Self::Effect { rect, effect } => {
+                let (pieces, count) = crate::effect_pieces(&effect, rect);
+                pieces[..count].iter().copied().reduce(Rect::union)
+            }
             Self::Arc {
                 center,
                 radius,

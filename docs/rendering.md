@@ -405,6 +405,16 @@ bundle has axes, so a `tcGen vector` stage is never collapsed into a multitextur
 An entity's surface projects from its placed position, where rd-vanilla uses model space.
 The ignored world shot `map_spawn_views` renders any map's spawns (`SJK_SHOT_MAP`).
 
+## Short waves (`rgbGen wave sin 1 0.6`)
+
+rd-vanilla's `ParseWaveForm` stops at the first missing wave value with a warning and
+keeps the stage, the missing values staying 0. Community holosigns (TempleNight's
+`textures/Holosigns/T1`, Qira's Lounge, The Council's `b_cor_holo1`, Kinter's tickers)
+write `rgbGen wave sin 1 0.6`; until 10/12/2026 `sjk-shader` rejected the whole shader
+("wave generator requires four numeric arguments") and the sign was drawn as a plain
+opaque image. A wave now reads up to four numbers and stops at the first token that is
+not one ([parse.rs](../crates/sjk-shader/src/parse.rs) `parse_generator`).
+
 ## Facing and rim alpha (`alphaGen dot`, `oneMinusDot`)
 
 `alphaGen dot` gives a stage's alpha by how squarely the surface faces the viewer (1 head-on,
@@ -633,17 +643,15 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   other ~60 call sites (post-processing, UI, sky, weather, shadows, GI, reflections, effects)
   still pass `cache: None`; they are made once at start or on first use and can take
   `crate::pipeline_cache::of(device).as_ref()` the same way.
-- **Blade warm-up** (04/12/2026, `SaberGpu::warm_up`). While the player is in the menus (a menu
-  shown, no session, not connecting), every loaded signature nobody asked for yet is built at a
-  fourth, lowest urgency (`WANTED_WARM`, log `wanted warm-up`) by the last builder alone, one at
-  a time with a 250 ms rest, so the cache holds them before a blade or the Collection wants
-  them. In game, or connecting, those builds wait in the queue (the one under way finishes);
-  anything asked sooner goes first and other builders never take them. Off where there is no
-  disk cache (DX12, GL, Metal: the builds would be lost each run) and once the file passes
-  three quarters of its 256 MiB cap (`pipeline_cache::room_to_warm`, measured at load and each
-  save), since a file over the cap is dropped and the warm-up would begin again every run.
-  Cost: one core for a few seconds a blade, the first time only and after a driver update
-  (hub #354: 3.5 to 9 s a signature on Foshin's RTX 3060, driver 621.47).
+- **No blade warm-up** (09/12/2026). 2026.1206.1 built every loaded signature in the menus,
+  one at a time, into this cache (`SaberGpu::warm_up`). That release's games stopped with no
+  error about four times as often as 2026.1204.1's (42 hub reports in three days against 9 in
+  two), on NVIDIA and AMD cards alike, several within half a minute of reaching the main menu
+  (hub #365: Senkyr's GTX 1060, five in a row; Krovos's GT 730, an access violation 15 and
+  23 s after start), and Foshin's 2026.1204.1 game had stopped the same way while the
+  Collection asked for every signature (hub #354). The warm-up is gone: a signature is built
+  only when a blade worn, in the preview or in a still on screen wants it. What in the
+  driver gives out is not known (no backtrace: the process dies outside Rust).
 
 On the RTX 5080 of Sol's logs of 08/11/2026 most signature builds took about 20 ms, with the
 driver's own cache warm; Abyssal Eye and Eclipse took 6.8 and 8.2 s in one run and 25 ms in the
@@ -1062,7 +1070,13 @@ frees, after the first map. Measured on Sol's PC (RTX 5080, Vanilla, 30/11/2026)
 
 The session log has `host memory at <event>` lines (Windows) at each world attach,
 connect and disconnect and once a minute on a server, with the decoded images kept and
-the number of actor meshes, so a report of growing memory shows when it grew.
+the number of actor meshes, so a report of growing memory shows when it grew. Each line
+also gives the machine's free RAM and commit room (`sjk_gpu_memory::system`) and the
+card's memory in use against its budget, with what spilled into shared system memory
+(DXGI's non-local segment), and the minute's line the decoded sounds the mixer holds:
+a crash with no error after a long session then tells a process that grew, a machine
+that ran out of commit and a full card apart (hub reports #973 and #979, a 3 GB card at
+10.6 GB private after 16 hours).
 
 Not found locally: nothing grew in 10,000 frames on one map with 6 bots. 24 distinct
 retail models still add about 15 MiB of heap each (360 MiB); about 8 MiB of each sits
@@ -4779,7 +4793,10 @@ stretched over 56 units of wall.
   corona along the outline, inside the picture, and its glow outside fading within a few of
   its reaches and to nothing before the decal's edge. Normal is the picture alone.
 - **Drawn** in the effect layer right after the world's marks (`particle_draw.rs`), so
-  heat haze, weather and effects lie over them; depth-tested with the marks' polygon offset
+  heat haze, weather and effects lie over them; each fragment lifted half a unit off its
+  own face, toward the side the tag was sprayed from (hub report #362, Hormorn: tags
+  z-fought with their walls from afar, where the polygon offset alone is less than a
+  depth step); depth-tested with the marks' polygon offset
   (`qglPolygonOffset(-1, -2)`), never writing depth, alpha blended, fullbright as the marks
   are. The main view's effect rectangle takes them in (`effect_bounds.rs`); mirror and
   portal views draw them too.
@@ -6342,7 +6359,10 @@ water as a dark see-through plane that a saber did not light (Sol's hub reports,
 Existing source-authority and downloaded-content restrictions remain in force:
 retail-authority protection wins when enabled (`fs_protectShaders`, on by
 default; changing it requires restart), and downloaded scripts may add new
-shaders but cannot replace installed definitions. This is format support in
+shaders but cannot replace installed definitions. Each catalogue load logs one line
+per archive that lost retail definitions (`shader authority: <pak> may not redefine
+N retail shaders (first four names, ...)`); until 10/12/2026 it logged a line per
+shader, three quarters of a session log with a few community packs installed. This is format support in
 the shared renderer, independent of menu style; no new setting is required.
 Rend2's separate `.omtr` companion selection is not implemented. Installed-map/GPU
 appearance with community override packs remains unverified.

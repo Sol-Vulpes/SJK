@@ -206,6 +206,26 @@ impl Panel {
             );
         }
         self.card_scroll_bar(frame, self.card_first, lines);
+        // The chosen card's duplicates, when the hub breaks cards down (09/12/2026).
+        let tables = inputs
+            .snapshot
+            .and_then(|snapshot| snapshot.economy.as_ref())
+            .and_then(sjk_identity::EconomyTables::card_tables);
+        self.card_breakdown = match &chosen {
+            Some(card) if can_reveal => {
+                let mut counts = [0; 3];
+                let mut rarity = 0;
+                for stack in stacks
+                    .iter()
+                    .filter(|stack| stack.card.as_ref() == Some(card))
+                {
+                    counts[stack.finish.index] += stack.count;
+                    rarity = stack.rarity.index;
+                }
+                crate::forge_refine::card_breakdown(card, rarity, counts, tables)
+            }
+            _ => None,
+        };
         self.reveal_button(frame);
         if let Some(chosen) = tiles.get(self.card) {
             self.card_up_close(frame, chosen, &faces, &inputs.holdings, seconds);
@@ -431,13 +451,19 @@ impl Panel {
         self.tilt.update(key, rect, self.pointer, seconds)
     }
 
-    /// Reveal under the grid, when sealed copies can be revealed, and beside it what the
-    /// last reveal asked here brought.
+    /// Reveal under the grid, when sealed copies can be revealed, then Break down when the
+    /// chosen card has duplicates (09/12/2026), and beside them what the last reveal or
+    /// break down asked here brought.
     fn reveal_button(&mut self, frame: &Frame) {
         let outcome = self.reveal_asked.and_then(|asked| {
             crate::player_identity::reveal_outcome().filter(|outcome| outcome.serial > asked)
         });
         let mut words_x = LEFT_X;
+        let broke = self.card_break_asked.and_then(|asked| {
+            crate::player_identity::with_snapshot(|snapshot| snapshot.tag_trade.clone())
+                .flatten()
+                .filter(|outcome| outcome.serial > asked)
+        });
         if self.revealable > 0 {
             let waiting = self.reveal_asked.is_some() && outcome.is_none();
             let label = if waiting {
@@ -459,6 +485,57 @@ impl Panel {
             );
             words_x += REVEAL_WIDTH + 24.0;
         }
+        if let Some((items, shards)) = self.card_breakdown.clone() {
+            let copies: u32 = items.iter().map(|(_, copies)| copies).sum();
+            let waiting = self.card_break_asked.is_some() && broke.is_none();
+            let armed = self.card_break_armed.as_ref().is_some_and(|(card, at)| {
+                *card == items[0].0.card && at.elapsed() < forge::CONFIRM
+            });
+            let label = if armed {
+                format!(
+                    "Confirm: +{} kyber shards",
+                    crate::economy::shards_text(shards)
+                )
+            } else {
+                format!(
+                    "Break down {copies} duplicate{}",
+                    if copies == 1 { "" } else { "s" }
+                )
+            };
+            crate::menu::sjk::kit::button(
+                &mut self.ui,
+                frame,
+                [words_x, REVEAL_Y, REVEAL_WIDTH, REVEAL_HEIGHT],
+                &label,
+                false,
+                !waiting,
+                armed,
+                CARD_BREAK_TOKEN,
+            );
+            words_x += REVEAL_WIDTH + 24.0;
+        }
+        if let Some(broke) = broke.filter(|_| outcome.is_none()) {
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!("{}", crate::tag_copies::outcome_words(&broke)),
+                frame.rect(
+                    words_x,
+                    REVEAL_Y + 8.0,
+                    (GRID_RIGHT - ROWS_WIDTH - 12.0 - words_x).max(0.0),
+                    24.0,
+                ),
+                16.0 * frame.s,
+                if broke.done() {
+                    color::gold_bright()
+                } else {
+                    color::ember()
+                },
+                FontWeight::Regular,
+                TextAlign::Start,
+            );
+            return;
+        }
         let Some(outcome) = outcome else {
             return;
         };
@@ -470,7 +547,7 @@ impl Panel {
             frame.rect(
                 words_x,
                 REVEAL_Y + 8.0,
-                GRID_RIGHT - ROWS_WIDTH - 12.0 - words_x,
+                (GRID_RIGHT - ROWS_WIDTH - 12.0 - words_x).max(0.0),
                 24.0,
             ),
             16.0 * frame.s,
@@ -1193,6 +1270,7 @@ mod tests {
                     count: (list.len() as u32 % 4) + 1,
                     first: 1_791_641_100,
                     last: 1_791_641_100,
+                    crafted: 0,
                 });
             }
         }
@@ -1304,6 +1382,7 @@ mod tests {
                 count: 1 + index as u32 % 3,
                 first: 1_791_641_100,
                 last: 1_791_641_100,
+                crafted: 0,
             })
             .collect()
     }
@@ -1324,6 +1403,7 @@ mod tests {
             count,
             first: 1_791_641_100,
             last: 1_791_641_100,
+            crafted: 0,
         };
         let mut held = vec![stack("normal", 2), stack("solar", 1)];
         held.extend(revealed(3).into_iter().skip(1));

@@ -288,6 +288,27 @@ mod tests {
         assert_ne!(stage.blend, crate::StageBlend::Replace);
     }
 
+    /// TempleNight's `textures/Holosigns/T1`: `rgbGen wave sin 1 0.6` with no phase
+    /// or frequency. rd-vanilla keeps the stage with the missing values at 0.
+    #[test]
+    fn a_short_wave_keeps_the_shader_with_the_missing_values_at_zero() {
+        let definitions = parse_shader_script(
+            b"textures/Holosigns/T1\n{\n{\nmap textures/Holosigns/T1\nblendFunc GL_ONE GL_ONE\n\
+              rgbGen wave sin 1 0.6\ntcMod scroll 0.05 0\n}\n}",
+            "scripts/holosigns.shader",
+        )
+        .expect("script parses");
+        let stage = &definitions[0].stages[0];
+        let wave = stage.rgb_wave.as_ref().expect("wave kept");
+        assert_eq!(wave.function, "sin");
+        assert_eq!(
+            [wave.base, wave.amplitude, wave.phase, wave.frequency],
+            [1.0, 0.6, 0.0, 0.0]
+        );
+        assert_eq!(stage.texture_modifications.len(), 1);
+        assert_eq!(stage.blend, crate::StageBlend::Add);
+    }
+
     #[test]
     fn hair_sheen_marks_its_stage_and_reads_which_way_strands_run() {
         let definitions = parse_shader_script(
