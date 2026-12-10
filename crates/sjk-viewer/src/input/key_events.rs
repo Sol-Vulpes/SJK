@@ -4,6 +4,9 @@ use crate::*;
 
 impl GpuState {
     pub(crate) fn keyboard(&mut self, event: KeyEvent) {
+        if event.state == ElementState::Pressed {
+            crate::menu::sjk::effects::live::note_keys();
+        }
         // Whoever takes the release, retire it from the binding stream before
         // routing. A chord such as `SHIFT+U reply` can open the chat composer on
         // its press; the composer then owns both releases, but they must still
