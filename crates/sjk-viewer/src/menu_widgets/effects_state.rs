@@ -1,12 +1,13 @@
 //! What a canvas remembers for the SJK UI's flourishes on its controls (`docs/sjk-ui.md`,
 //! "Effects"): the last press (the kit's buttons sink and ripple from it), the shimmer
-//! of the main button the pointer rests on, and a few hovers eased in and out (a row's
-//! focus). Fixed storage, nothing allocated a frame; the clock is the menus'
+//! of the main button the pointer rests on, a few hovers eased in and out (a row's
+//! focus) and the hover backdrops' sliding pills. Fixed storage, nothing allocated a frame; the clock is the menus'
 //! ([`live`]).
 
 use super::MenuToken;
 use crate::menu::sjk::effects::elements::Shimmer;
 use crate::menu::sjk::effects::live;
+use crate::menu::sjk::kit::Slides;
 
 /// How long a press is remembered, milliseconds: past the press's spring and the ripple.
 const PRESS_KEPT_MS: u64 = 1_200;
@@ -53,6 +54,9 @@ pub(crate) struct Flourish {
     shimmer: Option<(MenuToken, Shimmer)>,
     holds: [Hold; HOLDS],
     toggles: [Toggle; TOGGLES],
+    /// The hover backdrops' pills of this canvas's lists and grids
+    /// ([`crate::menu::sjk::kit::Backdrop`]).
+    pub(crate) slides: Slides,
     /// Whether the kit's buttons on this canvas take their flourishes (the effects
     /// gallery draws its own and keeps the kit's still).
     kit: bool,
@@ -74,6 +78,7 @@ impl Default for Flourish {
                 flipped: 0,
                 seen: 0,
             }; TOGGLES],
+            slides: Slides::default(),
             kit: true,
         }
     }

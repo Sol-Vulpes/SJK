@@ -361,11 +361,21 @@ impl SettingsMenu {
                 Line::Heading(heading) => Some(*heading),
                 _ => None,
             });
+        // The row under the pointer sits on the hover backdrop, sliding from row to row.
+        let mut backdrop = kit::Backdrop::begin(&self.ui, ROWS_BACKDROP, 10.0);
         for (index, line) in lines[shown.clone()].iter().enumerate() {
             if let Line::Heading(name) = *line {
                 heading = Some(name);
             }
             let top = ROWS_TOP + index as f32 * LINE;
+            if let Line::Row(row) = *line {
+                backdrop.item_chosen(
+                    &self.ui,
+                    [ROWS_X, top, ROWS_WIDTH, LINE],
+                    row as u16,
+                    row == self.selected,
+                );
+            }
             // While a slider peeks, every line but its row fades.
             let faded = self
                 .peek_draw
@@ -430,6 +440,7 @@ impl SettingsMenu {
                 self.ui.pop_opacity();
             }
         }
+        backdrop.finish(&mut self.ui, frame);
         if let Some((_, faded)) = self.peek_draw {
             self.ui.push_opacity(1.0 - faded);
         }
@@ -485,15 +496,14 @@ impl SettingsMenu {
         };
         let focused = row == self.selected;
         let middle = top + LINE * 0.5;
-        // The chosen row's band, and a fainter one under the pointer, eased in and out.
-        let hovered = self.ui.token_hovered(row as u16);
-        kit::band_eased_by(
+        // The chosen row's band, eased in and out (the one under the pointer sits on the
+        // hover backdrop, `sjk_rows`).
+        kit::band_eased(
             &mut self.ui,
             frame,
             [ROWS_X, top, ROWS_WIDTH, LINE],
             row as u16,
-            focused || hovered,
-            if focused { 1.0 } else { 0.55 },
+            focused,
         );
         let (label, _) = help::classic_label(setting.cvar, crate::terms::say_static(setting.label));
         let changed = self
@@ -1354,13 +1364,14 @@ pub(crate) fn draw_rail(
         bottom,
         rail.current.map(entry),
     );
+    // The one under the pointer sits on the hover backdrop, which slides from entry to
+    // entry; the chosen one keeps its lit band.
+    let mut backdrop = kit::Backdrop::begin(canvas, RAIL_BACKDROP, 10.0);
     for (index, (label, icon)) in rail.categories.iter().enumerate() {
         let top = RAIL_TOP + index as f32 * CATEGORY_STEP;
         let token = CHROME_BASE + index as u16;
         let current = rail.current == Some(index);
-        let hovered = canvas.token_hovered(token);
-        // The one under the pointer lights too, eased, fainter than the chosen one's.
-        kit::band_eased_by(canvas, frame, entry(index), token, hovered && !current, 0.5);
+        let hovered = backdrop.item_chosen(canvas, entry(index), token, current);
         if let Some(texture) = crate::settings_icons::texture(icon) {
             let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuad {
                 rect: frame.rect(
@@ -1407,7 +1418,12 @@ pub(crate) fn draw_rail(
             frame.rect(RAIL_X, top, CATEGORY_WIDTH, CATEGORY_HEIGHT),
         );
     }
+    backdrop.finish(canvas, frame);
 }
+
+/// The hover backdrops' groups on Settings' canvas ([`kit::Backdrop`]).
+const RAIL_BACKDROP: u16 = 1;
+const ROWS_BACKDROP: u16 = 2;
 
 // Names, controls and the reset arrow in the rows' column, in order.
 const _: () = assert!(LABEL_X < CONTROL_LEFT && TRACK_X > CONTROL_LEFT);

@@ -805,6 +805,10 @@ impl Focus {
     }
 }
 
+/// The hover backdrops' groups on the browser's canvas ([`kit::Backdrop`]).
+const SIDE_BACKDROP: u16 = 1;
+const ROWS_BACKDROP: u16 = 2;
+
 fn push(canvas: &mut MenuCanvas, command: DrawCommand) {
     let _ = canvas.draw_list_mut().push(command);
 }
@@ -815,6 +819,8 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
     let s = frame.s;
     let current = usize::from(browser.favorites_only());
     let counts = [browser.entries().len(), browser.favorites_listed()];
+    // What the pointer rests on sits on the hover backdrop, sliding down the column.
+    let mut backdrop = kit::Backdrop::begin(ui, SIDE_BACKDROP, 10.0);
     for (index, (label, count)) in ["All servers", "Favourites"]
         .into_iter()
         .zip(counts)
@@ -822,14 +828,13 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
     {
         let top = SOURCES_TOP + index as f32 * SOURCE_STEP;
         let token = SIDE[index].token();
-        let hovered = ui.token_hovered(token);
         // The source on show lit as a whole (no rail, no bar beside it), the keyboard's
-        // with a light running round it, the pointer's lit where it rests.
+        // with a light running round it, the pointer's on the hover backdrop.
         let area = [SIDE_X, top, SIDE_WIDTH, SOURCE_HEIGHT];
-        if index == current || focus == Some(index) {
+        let lit = index == current || focus == Some(index);
+        let hovered = backdrop.item_chosen(ui, area, token, lit);
+        if lit {
             lit::band(ui, frame, area);
-        } else {
-            lit::hover(ui, frame, area, token, hovered);
         }
         if focus == Some(index) {
             lit::keys_border(ui, frame, area, 10.0);
@@ -876,12 +881,12 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
         let middle = top + FILTER_HEIGHT * 0.5;
         let focused = focus == Some(index);
         let area = [SIDE_X, top, SIDE_WIDTH, FILTER_HEIGHT];
+        if !side.cycles() {
+            backdrop.item_chosen(ui, area, side.token(), focused);
+        }
         if focused {
             lit::band(ui, frame, area);
             lit::keys_border(ui, frame, area, 10.0);
-        } else if !side.cycles() {
-            let hovered = ui.token_hovered(side.token());
-            lit::hover(ui, frame, area, side.token(), hovered);
         }
         text(
             ui,
@@ -939,6 +944,7 @@ fn draw_side(ui: &mut MenuCanvas, frame: &Frame, browser: &ServerBrowser, focus:
             );
         }
     }
+    backdrop.finish(ui, frame);
     let refreshing = browser.is_refreshing();
     kit::button(
         ui,
@@ -1063,6 +1069,8 @@ fn draw_list(
     });
     let slots = fx.slots(&in_view);
     let millis = live::millis();
+    // The row under the pointer sits on the hover backdrop, sliding from row to row.
+    let mut backdrop = kit::Backdrop::begin(ui, ROWS_BACKDROP, 10.0);
     for (slot, kept) in slots.into_iter().enumerate() {
         let row = first + slot;
         let Some(entry) = browser.visible_entry(row) else {
@@ -1080,6 +1088,12 @@ fn draw_list(
             },
         );
         let selected = row == browser.selected();
+        backdrop.item_chosen(
+            ui,
+            [LIST_X, top, LIST_WIDTH, ROW],
+            ROW_TOKEN + row as u16,
+            selected,
+        );
         draw_row(
             ui,
             frame,
@@ -1097,6 +1111,7 @@ fn draw_list(
             lit::keys_border(ui, frame, [LIST_X, top, LIST_WIDTH, ROW], 10.0);
         }
     }
+    backdrop.finish(ui, frame);
     if browser.visible_len() > VISIBLE {
         ui.sjk_scrollbar(
             SCROLLBAR_TOKEN,
@@ -1176,13 +1191,10 @@ fn draw_row(
     let s = frame.s;
     let token = ROW_TOKEN + row as u16;
     let middle = top + ROW * 0.5;
-    // The chosen row lit as a whole, the pointer's row lit where it rests: no bar.
-    let area = [LIST_X, top, LIST_WIDTH, ROW];
+    // The chosen row lit as a whole, no bar (the pointer's row sits on the hover
+    // backdrop, drawn by the list).
     if selected {
-        lit::band(ui, frame, area);
-    } else {
-        let hovered = ui.token_hovered(token);
-        lit::hover(ui, frame, area, token, hovered);
+        lit::band(ui, frame, [LIST_X, top, LIST_WIDTH, ROW]);
     }
     if favourite {
         kit::changed_dot(ui, frame, MARK_X, middle);

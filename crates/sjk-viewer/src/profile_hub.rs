@@ -457,11 +457,14 @@ fn counted_tabs(
             *hold = canvas.flourish.hold(token, canvas.token_hovered(token));
         }
     }
+    // The tab under the pointer sits on the hover backdrop, sliding along the row.
+    let mut backdrop = crate::menu::sjk::kit::Backdrop::begin(canvas, TABS_BACKDROP, 12.0);
     for (index, label) in labels.iter().enumerate() {
         let (x, width, count) = places(labels, counts, index, widen);
         let token = token_base + index as u16;
         let lit = index == current;
-        let hovered = canvas.token_hovered(token);
+        let [hx, hy, hw, _] = hit_area(labels, counts, index, widen);
+        let hovered = backdrop.item_chosen(canvas, [hx, hy, hw, 44.0], token, lit);
         let dim = if focus && index < shown {
             crate::menu::sjk::effects::elements::focus_dim(index, &holds[..shown])
         } else {
@@ -513,7 +516,11 @@ fn counted_tabs(
         let [x, y, width, height] = hit_area(labels, counts, index, widen);
         canvas.hit_region(token, frame.rect(x, y, width, height));
     }
+    backdrop.finish(canvas, frame);
 }
+
+/// The row of tabs' hover backdrop's group on its canvas.
+const TABS_BACKDROP: u16 = 30;
 
 /// The most tabs of a row that take part in its focus (more stay as they are).
 const FOCUS_TABS: usize = 8;

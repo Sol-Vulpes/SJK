@@ -53,7 +53,17 @@ pub(crate) struct Lights {
     last: Option<(usize, f32)>,
     /// The menu clock of this frame (milliseconds), to tell frames apart.
     frame_at: u64,
+    /// The hover backdrop ([`Self::backdrop`]): where in the canvas's commands this
+    /// frame's first tile began, and the tile the pointer is on (frame pixels) with its
+    /// corners.
+    backdrop_at: Option<usize>,
+    backdrop_on: Option<([f32; 4], f32)>,
 }
+
+/// The Collection pages' hover backdrop's group on their canvas.
+const BACKDROP_GROUP: u16 = 40;
+/// How far the backdrop reaches round a tile or row, frame pixels.
+const BACKDROP_PAD: f32 = 7.0;
 
 impl Lights {
     /// Start a frame's lights at `millis` on the menu clock: last frame's strongest tile
@@ -63,6 +73,42 @@ impl Lights {
             self.last = self.best.take();
             self.frame_at = millis;
         }
+    }
+
+    /// Note tile `key` at `rect` (frame pixels, corners of `radius`) for the hover
+    /// backdrop: the first of the frame marks where it goes, the one under the pointer
+    /// is where it stands.
+    fn note(&mut self, canvas: &MenuCanvas, frame: &Frame, rect: [f32; 4], radius: f32) {
+        if self.backdrop_at.is_none() {
+            self.backdrop_at = Some(canvas.draw_list().len());
+        }
+        let [x, y, width, height] = rect;
+        let window = frame.rect(x, y, width, height);
+        if let Some([px, py]) = pointer()
+            && px >= window.x
+            && px <= window.right()
+            && py >= window.y
+            && py <= window.bottom()
+        {
+            self.backdrop_on = Some((rect, radius));
+        }
+    }
+
+    /// The hover backdrop ([`crate::menu::sjk::kit::Backdrop`]) behind this frame's tiles
+    /// and rows: a glass halo round the one under the pointer, sliding from one to the
+    /// next. Call once a page drew them (the Collection does, after every page).
+    pub(crate) fn backdrop(&mut self, canvas: &mut MenuCanvas, frame: &Frame) {
+        let Some(at) = self.backdrop_at.take() else {
+            return;
+        };
+        let on = self.backdrop_on.take();
+        let radius = on.map_or(16.0, |(_, radius)| radius) + BACKDROP_PAD;
+        let mut backdrop = crate::menu::sjk::kit::Backdrop::began_at(BACKDROP_GROUP, at, radius)
+            .padded(BACKDROP_PAD, BACKDROP_PAD);
+        if let Some((rect, _)) = on {
+            backdrop.pointed(rect);
+        }
+        backdrop.finish(canvas, frame);
     }
 
     /// Tile `key`'s eased hover at `rect` (frame pixels) without drawing anything (a
@@ -103,6 +149,7 @@ impl Lights {
         rect: [f32; 4],
         (order, since): (usize, u64),
     ) -> (Option<Hover>, [bool; 2]) {
+        self.note(canvas, frame, rect, 18.0);
         let risen = push_rise(canvas, frame, rise(order, since));
         let hover = self.hover(frame, key, rect);
         let veiled = self.veiled(key);
@@ -175,6 +222,7 @@ impl Lights {
         (order, since): (usize, u64),
         lean: f32,
     ) -> Lit {
+        self.note(canvas, frame, rect, radius);
         let risen = push_rise(canvas, frame, rise(order, since));
         let hover = self.hover(frame, key, rect);
         let tilted = lean > 0.0
