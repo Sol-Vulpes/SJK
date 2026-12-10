@@ -288,30 +288,24 @@ pub(crate) fn lit_row(
     if !chosen && !hovered {
         return;
     }
-    let [x, y, width, height] = rect;
-    let s = frame.s;
-    let area = frame.rect(x, y, width, height);
-    let list = canvas.draw_list_mut();
-    let _ = list.push(DrawCommand::RoundedRect {
-        rect: area,
-        radius: radius * s,
-        color: if chosen {
-            color::alpha(color::gold(), 0.11)
-        } else {
-            color::alpha(color::holo(), 0.08)
+    let wash = if chosen {
+        color::alpha(color::gold(), 0.11)
+    } else {
+        color::alpha(color::holo(), 0.08)
+    };
+    let clear = color::alpha(wash, 0.0);
+    crate::menu::sjk::kit::paint_band(
+        canvas,
+        frame,
+        rect,
+        crate::menu::sjk::kit::BandLook {
+            radius,
+            washes: [wash, clear],
+            edge: chosen.then(|| (color::alpha(color::gold_bright(), 0.55), 1.3 * frame.s)),
+            spot: None,
+            glow: pointer().filter(|_| hovered).map(|at| (at, 1.0)),
         },
-    });
-    if chosen {
-        let _ = list.push(DrawCommand::Border {
-            rect: area,
-            radius: radius * s,
-            width: 1.3 * s,
-            color: color::alpha(color::gold_bright(), 0.55),
-        });
-    }
-    if hovered && let Some(at) = pointer() {
-        effects::elements::glow_edge(canvas, frame, rect, radius, at, 1.0);
-    }
+    );
 }
 
 /// When a page was shown, on the menu clock: its tiles rise in after it, its headings
