@@ -306,6 +306,51 @@ impl Ticker {
     }
 }
 
+/// (12) A balance that counts up to each larger value it is given (a reward, a refund),
+/// from what it showed, and shows a smaller one (a spend) at once.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Counted {
+    last: Option<i64>,
+    count: Option<Ticker>,
+}
+
+impl Counted {
+    /// Follow `value` at `millis` (menu time): the value to show, and the gain with how
+    /// much it shows (0 to 1, [`Ticker::gain`]) while it does. Off, the value at once.
+    pub(crate) fn follow(&mut self, value: i64, millis: u64) -> (i64, Option<(i64, f32)>) {
+        self.follow_as(value, millis, enabled())
+    }
+
+    /// [`Self::follow`] with the effects `on` or not.
+    fn follow_as(&mut self, value: i64, millis: u64, on: bool) -> (i64, Option<(i64, f32)>) {
+        match self.last {
+            Some(last) if value > last => {
+                let from = self.count.map_or(last, |count| count.value(millis));
+                self.count = Some(Ticker {
+                    from,
+                    to: value,
+                    start: millis,
+                });
+            }
+            Some(last) if value < last => self.count = None,
+            _ => {}
+        }
+        self.last = Some(value);
+        let count = self.count.filter(|_| on);
+        let Some(count) = count else {
+            return (value, None);
+        };
+        let gain = count.gain(millis);
+        if gain <= 0.0 && count.value(millis) == value {
+            self.count = None;
+        }
+        (
+            count.value(millis),
+            (gain > 0.0).then_some((count.to - count.from, gain)),
+        )
+    }
+}
+
 /// (12) `ticker`'s number at `millis` in the display family at `size`, centred over
 /// `rect` (frame pixels), and its gain in gold rising over its right end while it shows.
 /// Off: the new value at once, no gain.
@@ -694,6 +739,21 @@ mod tests {
         assert_eq!(ticker.value(500 + u64::from(TICKER_MS)), 2_000);
         assert!(ticker.gain(600) > 0.9);
         assert_eq!(ticker.gain(500 + TICKER_GAIN_MS), 0.0);
+    }
+
+    /// A balance counts up after a gain, from what it showed, and drops at once after a
+    /// spend; the first value it is given shows at once.
+    #[test]
+    fn a_balance_counts_its_gains_and_not_its_spends() {
+        let mut balance = Counted::default();
+        assert_eq!(balance.follow_as(100, 0, true), (100, None));
+        let (shown, gain) = balance.follow_as(200, 1_000, true);
+        assert_eq!(shown, 100);
+        assert_eq!(gain.map(|(amount, _)| amount), Some(100));
+        let (shown, _) = balance.follow_as(200, 1_000 + u64::from(TICKER_MS) / 2, true);
+        assert!(shown > 100 && shown < 200, "{shown}");
+        assert_eq!(balance.follow_as(200, 5_000, true), (200, None));
+        assert_eq!(balance.follow_as(50, 5_100, true), (50, None));
     }
 
     #[test]

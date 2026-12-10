@@ -1269,6 +1269,12 @@ impl Panel {
         }
     }
 
+    /// Put the keyboard on "See the board", for a world shot.
+    #[cfg(test)]
+    pub(crate) fn focus_board_for_shot(&mut self) {
+        self.focus = Focus::Board;
+    }
+
     /// Put the keyboard on the bio and type `text` there, for a world shot.
     #[cfg(test)]
     pub(crate) fn type_for_shot(&mut self, text: &str) {
