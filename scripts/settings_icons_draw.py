@@ -1,41 +1,32 @@
-"""Draw the settings menu's icons: grey metal discs, each with one embossed symbol.
+"""Draw the settings menu's and the quick wheel's icons: one symbol on a disc each.
 
 Every icon comes out of this script, so the whole set has one look and a new icon is
-one line in ICONS: the disc (a bright bevelled rim, a dark channel, a thin inner ring,
-a darker face engraved with faint spokes, lit from the top left) is computed, and the
-symbol is a glyph of the Phosphor Icons "fill" font (MIT, https://phosphoricons.com),
-laid on it as a raised white plate with a soft shadow. A few symbols Phosphor has no
-glyph for (the crossed lightsabers) are drawn here. ICONS are whole atlas cells
-(128x128); SMALL, the sub-headings' own, are 64x64; SHEET, drawn since 03/12/2026, are
-whole cells kept in `sheet/`, which the client packs into a texture of their own (the
-UI atlas is full).
+one line in a table. The symbol is a glyph of the Phosphor Icons "fill" font (MIT,
+https://phosphoricons.com); a few Phosphor has no glyph for (the lightsabers, the
+wheel's ring of discs) are drawn here. ICONS are whole atlas cells (128x128); SMALL,
+the sub-headings' own, are 64x64; SHEET, drawn since 03/12/2026, are whole cells kept in
+`sheet/`, which the client packs into a texture of their own (the UI atlas is full);
+WHEEL, drawn since 10/12/2026, are the quick wheel's whole cells (`assets/wheel/`).
 
-    python scripts/settings_icons_draw.py <phosphor> crates/sjk-viewer/assets/settings
-
-<phosphor> is the unpacked npm package @phosphor-icons/web (2.1.1 was used):
+Since 10/12/2026 the look is `gold` (Sol's pick of four colour proposals, "Gold &
+glow"): a dark glass disc lit from above as the menus' lamp effect, a ring in the
+icon's family's colour (`FAMILIES`: Display, graphics and weather cyan, Sound violet,
+Controls blue, Gameplay and emotes red, HUD and interface green, Chat pink, online and
+system steel, SJK's own gold), and the symbol in gold with a soft glow. The ring is
+wider on the small ones, so the colour still reads where they are drawn smallest.
 
     curl -sL https://registry.npmjs.org/@phosphor-icons/web/-/web-2.1.1.tgz | tar -xz
-    python scripts/settings_icons_draw.py package crates/sjk-viewer/assets/settings
+    python scripts/settings_icons_draw.py package crates/sjk-viewer/assets/settings \
+        crates/sjk-viewer/assets/wheel
 
-Add `--sheet board.png` for a labelled contact sheet of the set. The font is not kept
-in the repository; only the pictures drawn from it are. Needs Pillow and numpy.
-
-`--style <name>` draws the set in one of the colour proposals of 10/12/2026 instead of
-the grey discs (the default, `grey`, draws the pictures in the repository, pixel for
-pixel). Each colour style gives an icon its family's colour (`FAMILIES`: Display and
-graphics cyan, Sound violet, Controls blue, Gameplay red, HUD and interface green, Chat
-pink, online and system steel, SJK's own gold):
-
-- `enamel`: a glossy enamel disc in the family's colour inside a gold bevelled rim,
-  the white raised symbol;
-- `lamp`: a dark glass disc lit from above as the menus' lamp, a thin ring in the
-  family's colour, the symbol in gold with a soft glow;
-- `tile`: a rounded-square tile in a two-tone gradient of the family's colours, a
-  white symbol;
-- `kyber`: a faceted gem (an octagonal brilliant cut, foil-tinted) in the family's
-  colour on a dark disc with a gold rim, the white symbol glowing on its table.
-
-    python scripts/settings_icons_draw.py package out --style lamp --sheet board.png
+`package` is the unpacked npm package @phosphor-icons/web (2.1.1 was used); the wheel's
+folder is optional. `--sheet board.png` also writes a labelled contact sheet.
+`--style <name>` draws another look: `grey` (the grey metal discs of 21/11/2026 to
+10/12/2026, a bevelled rim and a raised white symbol, pixel for pixel as they were),
+or the proposals Sol did not pick: `enamel` (a glossy enamel disc in the family's
+colour in a gold rim), `tile` (a rounded-square tile in a two-tone gradient) and `kyber`
+(a faceted gem with a foil sheen). The font is not kept in the repository; only the
+pictures drawn from it are. Needs Pillow and numpy.
 """
 
 import json
@@ -53,20 +44,60 @@ SS = 4
 N = CELL * SS
 
 
+def saber_layer():
+    """One lightsaber standing upright, hilt down, white on black."""
+    layer = Image.new("L", (N, N), 0)
+    pen = ImageDraw.Draw(layer)
+    cx = N / 2
+    # Blade, emitter collar, grip with two bands, pommel.
+    pen.rounded_rectangle([cx - 0.034 * N, 0.14 * N, cx + 0.034 * N, 0.58 * N], 0.034 * N, fill=255)
+    pen.rectangle([cx - 0.066 * N, 0.585 * N, cx + 0.066 * N, 0.63 * N], fill=255)
+    pen.rounded_rectangle([cx - 0.048 * N, 0.645 * N, cx + 0.048 * N, 0.82 * N], 0.014 * N, fill=255)
+    for y in (0.69, 0.75):
+        pen.rectangle([cx - 0.048 * N, y * N, cx + 0.048 * N, (y + 0.02) * N], fill=0)
+    pen.rounded_rectangle([cx - 0.060 * N, 0.83 * N, cx + 0.060 * N, 0.875 * N], 0.012 * N, fill=255)
+    return layer
+
+
 def sabers(draw):
     """Two crossed lightsabers, hilts down: the Gameplay symbol."""
     for sign in (-1, 1):
-        layer = Image.new("L", (N, N), 0)
-        pen = ImageDraw.Draw(layer)
-        cx = N / 2
-        # Blade, emitter collar, grip with two bands, pommel.
-        pen.rounded_rectangle([cx - 0.034 * N, 0.14 * N, cx + 0.034 * N, 0.58 * N], 0.034 * N, fill=255)
-        pen.rectangle([cx - 0.066 * N, 0.585 * N, cx + 0.066 * N, 0.63 * N], fill=255)
-        pen.rounded_rectangle([cx - 0.048 * N, 0.645 * N, cx + 0.048 * N, 0.82 * N], 0.014 * N, fill=255)
-        for y in (0.69, 0.75):
-            pen.rectangle([cx - 0.048 * N, y * N, cx + 0.048 * N, (y + 0.02) * N], fill=0)
-        pen.rounded_rectangle([cx - 0.060 * N, 0.83 * N, cx + 0.060 * N, 0.875 * N], 0.012 * N, fill=255)
+        layer = saber_layer()
         draw.paste(255, mask=layer.rotate(sign * 40, resample=Image.BICUBIC, center=(N / 2, N * 0.50)))
+
+
+def saber(draw):
+    """One lightsaber leaning right: the wheel's saber on/off."""
+    draw.paste(255, mask=saber_layer().rotate(-35, resample=Image.BICUBIC, center=(N / 2, N * 0.50)))
+
+
+def saber_arcs(draw):
+    """A lightsaber with three swing arcs over it: the wheel's saber style."""
+    draw.paste(255, mask=saber_layer().rotate(-45, resample=Image.BICUBIC, center=(N / 2, N * 0.50)))
+    pen = ImageDraw.Draw(draw)
+    width = int(N * 0.034)
+    for k, reach in enumerate((0.26, 0.34, 0.42)):
+        box = [N * (0.22 - reach * 0.2), N * (0.62 - reach), N * (0.22 + reach * 1.6), N * (0.62 + reach)]
+        pen.arc(box, 200, 290, fill=255, width=width)
+
+
+def saber_swirl(draw):
+    """A lightsaber inside a swirl round it: the wheel's flourish."""
+    draw.paste(255, mask=saber_layer().rotate(-45, resample=Image.BICUBIC, center=(N / 2, N * 0.50)))
+    pen = ImageDraw.Draw(draw)
+    width = int(N * 0.034)
+    pen.arc([N * 0.12, N * 0.12, N * 0.88, N * 0.88], 160, 330, fill=255, width=width)
+    pen.arc([N * 0.12, N * 0.12, N * 0.88, N * 0.88], 350, 120, fill=255, width=width)
+
+
+def disc_ring(draw):
+    """Seven discs round a ring, one in the middle: the quick wheel's own."""
+    pen = ImageDraw.Draw(draw)
+    for k in range(7):
+        a = -math.pi / 2 + k * 2 * math.pi / 7
+        x, y = N / 2 + N * 0.30 * math.cos(a), N / 2 + N * 0.30 * math.sin(a)
+        pen.ellipse([x - N * 0.075, y - N * 0.075, x + N * 0.075, y + N * 0.075], fill=255)
+    pen.ellipse([N * 0.43, N * 0.43, N * 0.57, N * 0.57], fill=255)
 
 
 # Each icon: its file name, then its symbol: a Phosphor glyph's name, or
@@ -195,35 +226,93 @@ SHEET = {
 }
 
 
+# The quick wheel's icons (`assets/wheel/`, `quick_wheel::catalog::ICONS`), drawn since
+# 10/12/2026 (before, cut from Sol's AI boards by the retired `wheel_icons.py`). Whole
+# cells; the wheel, the status bar's toys, the Collection's toys, the wheel editor and
+# Settings' Quick wheel category wear them. The toys' own pictures (the holocron, the
+# drone...) are not here: they are objects drawn by their own scripts.
+WHEEL = {
+    # The weather and the time of day.
+    "drizzle": "drop",
+    "rain": "cloud-rain",
+    "storm": "cloud-lightning",
+    "snow": "snowflake",
+    "ground_fog": "cloud-fog",
+    "clouds": "cloud",
+    "maps_own": "globe-hemisphere-east",
+    "weather_off": "cloud-slash",
+    "sun": "sun",
+    "moon": "moon-stars",
+    # The view and the readouts.
+    "third_person": "user-focus",
+    "nameplates": "identification-badge",
+    "screenshot": "camera",
+    "hud": "scan",
+    "free_camera": "video-camera",
+    "timer": "timer",
+    "fps": "film-strip",
+    "speedometer": "gauge",
+    "lagometer": "chart-line",
+    "spectate": "eye",
+    "inspect": "magnifying-glass",
+    # Play, emotes and the saber.
+    "afk": "pause",
+    "team_menu": "users",
+    "respawn": "arrows-counter-clockwise",
+    "duel": sabers,
+    "saber_style": saber_arcs,
+    "saber_toggle": saber,
+    "taunt": "hand-pointing",
+    "bow": "hands-praying",
+    "meditate": "flower-lotus",
+    "flourish": saber_swirl,
+    "gloat": "person-arms-spread",
+    "vote_yes": "thumbs-up",
+    "vote_no": "thumbs-down",
+    "record": "record",
+    "stop_record": "stop",
+    # SJK's own and the system.
+    "cosmetics": "coat-hanger",
+    "game_menu": "list",
+    "first_setup": "compass-rose",
+    "whats_new": "newspaper-clipping",
+    "console": "terminal-window",
+    "reconnect": "plugs",
+    "custom": "brackets-curly",
+    "quick_wheel": disc_ring,
+}
+
 # The colour styles' families: a light and a deep colour (sRGB), and the icons wearing
 # them. Gold is kept for SJK's own screens, the sun's colour.
 FAMILIES = {
     "sjk": (
         (255, 206, 84), (150, 78, 8),
         "settings first_setup identity changelog credits cards profile collection news "
-        "staff_tools best_match",
+        "staff_tools best_match cosmetics game_menu whats_new",
     ),
     "display": (
         (84, 222, 246), (6, 78, 128),
         "video graphics image lighting shadows weather low_fps_night frame_rate view quality "
         "textures effects sunlight time preset materials light_shafts rain_looks map_editor "
-        "map_tools watch",
+        "map_tools watch drizzle rain storm snow ground_fog clouds maps_own weather_off sun moon "
+        "third_person screenshot free_camera spectate inspect",
     ),
     "sound": ((190, 140, 255), (62, 24, 140), "sound game_sounds headphones chat_sounds"),
     "controls": (
         (110, 164, 255), (20, 42, 150),
         "mouse_joystick key_bindings movement interaction weapons force_powers other_controls "
-        "camera_aim",
+        "camera_aim quick_wheel",
     ),
     "play": (
         (255, 122, 74), (148, 20, 18),
         "gameplay game_options emotes toys duels maps playstyle away leave bug siege_class "
-        "ballot_no duel_lines force_shells",
+        "ballot_no duel_lines force_shells afk team_menu respawn duel saber_style saber_toggle "
+        "taunt bow meditate flourish gloat vote_no record stop_record",
     ),
     "hud": (
         (124, 232, 130), (14, 104, 58),
         "interface hud scoreboard camera crosshair nameplates theme readouts match status_bar "
-        "resume join ballot_yes over_game",
+        "resume join ballot_yes over_game timer fps speedometer lagometer vote_yes",
     ),
     "chat": (
         (255, 124, 196), (136, 18, 88),
@@ -233,11 +322,11 @@ FAMILIES = {
     "online": (
         (170, 190, 214), (44, 56, 76),
         "options network update import prediction console packs server_mods jof online "
-        "servers privacy plugin_options sith_cloud experimental more",
+        "servers privacy plugin_options sith_cloud experimental more reconnect custom",
     ),
 }
 FAMILY_OF = {name: family for family, (_, _, names) in FAMILIES.items() for name in names.split()}
-STYLES = ("grey", "enamel", "lamp", "tile", "kyber")
+STYLES = ("gold", "grey", "enamel", "tile", "kyber")
 
 
 def grid():
@@ -331,19 +420,28 @@ def enamel(mask, light, deep):
     return picture(rgb, edge_alpha(out_r - r))
 
 
-def lamp(mask, light, deep):
-    """Style B: a dark glass disc lit from above, a family ring, a glowing gold symbol."""
+def gold(mask, light, deep, small=False):
+    """Style B: a dark glass disc lit from above, a family ring, a glowing gold symbol.
+
+    The ring is what tells the families apart, so it is wide enough to read where the
+    icons are drawn smallest: the Settings rail (about 40 pixels at 1080p) and, wider
+    still, the sub-headings' `small` ones (about 32)."""
     dx, dy, r, _, lit = grid()
     out_r = 0.985
+    # The symbol a little smaller than on the grey discs, clear of the ring.
+    mask = scaled(mask, 0.88)
     rgb = mix((34, 20, 11), (12, 7, 4), r / 0.95)
     # The lamp: a warm cone falling from the top of the face.
     cone = np.clip(1 - np.abs(dx) / (0.25 + 0.55 * np.clip(dy + 0.9, 0, 2)), 0, 1)
     cone = cone * np.clip(1 - (dy + 0.9) / 1.5, 0, 1)
     rgb = over(rgb, (255, 190, 90), 0.26 * cone ** 1.5)
     # The family's ring, glowing a little either side.
-    ring = np.exp(-(((r - 0.88) / 0.022) ** 2))
-    halo = np.exp(-(((r - 0.88) / 0.07) ** 2))
-    rgb = over(rgb, light, np.clip(0.95 * ring + 0.30 * halo, 0, 1))
+    width, glow = (0.050, 0.34) if small else (0.036, 0.26)
+    ring = np.exp(-(((r - 0.875) / width) ** 2))
+    halo = np.exp(-(((r - 0.875) / (width * 3)) ** 2))
+    rgb = over(rgb, light, np.clip(ring + glow * halo, 0, 1))
+    # The ring's middle a little brighter, so it reads as lit, not painted.
+    rgb = over(rgb, (255, 255, 255), 0.22 * np.exp(-(((r - 0.875) / (width * 0.4)) ** 2)))
     # The glow under the symbol, then the symbol in gold, white-hot at the top.
     rgb = rgb + np.array([1.0, 0.70, 0.25]) * (0.55 * soft(mask, 0.05))[..., None]
     drop = soft(ImageChops.offset(mask, 0, int(N * 0.02)), 0.012)
@@ -429,14 +527,17 @@ def kyber(mask, light, deep):
     return picture(rgb, edge_alpha(out_r - r))
 
 
-COLOUR_STYLES = {"enamel": enamel, "lamp": lamp, "tile": tile, "kyber": kyber}
+COLOUR_STYLES = {"enamel": enamel, "gold": gold, "tile": tile, "kyber": kyber}
 
 
-def draw(style, name, mask, base):
-    """Icon `name` with symbol `mask` in `style` (`base` is the grey style's disc)."""
+def draw(style, name, mask, base, small=False):
+    """Icon `name` with symbol `mask` in `style` (`base` is the grey style's disc);
+    `small` for the sub-headings' half-size ones."""
     if style == "grey":
         return emboss(base, mask)
     light, deep, _ = FAMILIES[FAMILY_OF[name]]
+    if style == "gold":
+        return gold(mask, light, deep, small)
     return COLOUR_STYLES[style](mask, light, deep)
 
 
@@ -578,11 +679,12 @@ def main():
             options[option] = sys.argv[sys.argv.index(option) + 1]
             args.remove(options[option])
     package, out = Path(args[0]), Path(args[1])
+    wheel_out = Path(args[2]) if len(args) > 2 else None
     sheet_path = Path(options["--sheet"]) if "--sheet" in options else None
-    style = options.get("--style", "grey")
+    style = options.get("--style", STYLES[0])
     if style not in STYLES:
         sys.exit(f"--style is one of {', '.join(STYLES)}")
-    missing = [name for name in (*ICONS, *SMALL, *SHEET) if name not in FAMILY_OF]
+    missing = [name for name in (*ICONS, *SMALL, *SHEET, *WHEEL) if name not in FAMILY_OF]
     if style != "grey" and missing:
         sys.exit(f"no colour family for {', '.join(missing)} (FAMILIES)")
     found = glyphs(package)
@@ -595,7 +697,7 @@ def main():
         drawn[name].save(out / f"{name}.png", optimize=True)
     (out / "small").mkdir(exist_ok=True)
     for name, spec in SMALL.items():
-        picture = draw(style, name, symbol(font, found, spec), base)
+        picture = draw(style, name, symbol(font, found, spec), base, small=True)
         picture.resize((SMALL_SIZE, SMALL_SIZE), Image.LANCZOS).save(
             out / "small" / f"{name}.png", optimize=True
         )
@@ -604,6 +706,13 @@ def main():
     for name, spec in SHEET.items():
         drawn[name] = draw(style, name, symbol(font, found, spec), base).resize((CELL, CELL), Image.LANCZOS)
         drawn[name].save(out / "sheet" / f"{name}.png", optimize=True)
+    if wheel_out:
+        wheel_out.mkdir(parents=True, exist_ok=True)
+        for name, spec in WHEEL.items():
+            picture = draw(style, name, symbol(font, found, spec), base).resize((CELL, CELL), Image.LANCZOS)
+            picture.save(wheel_out / f"{name}.png", optimize=True)
+            drawn[f"wheel/{name}"] = picture
+        print(f"{len(WHEEL)} wheel icons in {wheel_out}")
     print(f"{len(ICONS)} icons, {len(SMALL)} small ones and {len(SHEET)} on the sheet in {out} ({style})")
     if sheet_path:
         columns = 8

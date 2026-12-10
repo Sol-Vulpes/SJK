@@ -1,14 +1,26 @@
 # Settings icons
 
-The settings menu's icons ([settings_icons.rs](../../src/settings_icons.rs)): grey
-metal discs in the quick wheels' style ([assets/wheel](../wheel/README.md)), one for
+The settings menu's icons ([settings_icons.rs](../../src/settings_icons.rs)), in the
+quick wheel's look ([assets/wheel](../wheel/README.md)), one for
 every Settings category, every sub-heading of a category
 ([section_icons.rs](../../src/settings/section_icons.rs)), the key bindings' groups
 and a few other screens (the in-game menu, the news).
 
-Since 21/11/2026 every one of them is drawn by
-[settings_icons_draw.py](../../../../scripts/settings_icons_draw.py), so the set has
-one look and a new icon is one line in the script:
+Since 10/12/2026 they are **gold and glow** (Sol's pick of four colour proposals, B;
+pictures of the four in `S:\Git\SJK-wt\shots\colour-icons`): a dark glass disc
+lit from above like the menus' lamp effect, a thin dark-gold edge, a glowing ring in
+the icon's family's colour, and the symbol in gold, white-hot at its top edge, with a
+soft gold glow under it. The families (the script's `FAMILIES`): Display, graphics and
+weather cyan; Sound violet; Controls and keys blue; Gameplay, emotes and leaving red;
+HUD, interface and readouts green; Chat pink; online and system steel; SJK's own
+screens gold. The ring is what tells the families apart at the Settings rail's size
+(about 40 pixels at 1080p), so it is wider than a hairline, and wider still on the
+64x64 `small/` ones, drawn about 32 pixels. The symbol is 0.88 of its grey-disc size,
+clear of the ring.
+
+From 21/11/2026 to 10/12/2026 they were grey metal discs, drawn by
+[settings_icons_draw.py](../../../../scripts/settings_icons_draw.py) as now, which
+still draws them (`--style grey`, pixel for pixel as they were):
 
 - the disc (a bright bevelled rim, a dark channel, a thin inner ring, a darker face
   engraved with sixteen faint spokes, lit from the top left) is computed;
@@ -48,8 +60,8 @@ repository: only the pictures drawn from it are.
 Until then the icons were cut from an icon board Sol generated on 07/10/2026
 (`scripts/settings_icons.py`, removed with it; gold-on-navy and holocron-face sets
 replaced them on 13/10/2026 and Sol brought the grey discs back on 15/10/2026). The
-board had 32 discs and no way to add one in the same hand; the quick wheel's icons
-still come from their own boards.
+board had 32 discs and no way to add one in the same hand. The quick wheel's icons
+came from their own boards until 10/12/2026; the script draws them too now.
 
 ## Regenerating, or adding an icon
 
@@ -58,10 +70,15 @@ root:
 
 ```sh
 curl -sL https://registry.npmjs.org/@phosphor-icons/web/-/web-2.1.1.tgz | tar -xz
-python scripts/settings_icons_draw.py package crates/sjk-viewer/assets/settings
+python scripts/settings_icons_draw.py package crates/sjk-viewer/assets/settings \
+    crates/sjk-viewer/assets/wheel
 ```
 
+The wheel's folder is optional (without it only the settings icons are drawn).
 `--sheet board.png` also writes a labelled contact sheet of the whole set.
+`--style grey` draws the grey metal discs again; `enamel`, `tile` and `kyber` are the
+proposals Sol did not pick. Each icon takes its family's colour from `FAMILIES`; the
+script stops if an icon has none.
 
 `--style enamel|lamp|tile|kyber` draws the whole set in one of the colour proposals of
 10/12/2026 (Sol has not picked one; the pictures here are still `grey`, the default):
@@ -70,7 +87,7 @@ cyan, Sound violet, Controls blue, Gameplay red, HUD and interface green, Chat p
 online and system steel, SJK's own gold). The script stops if an icon has no family.
 
 To add one: a line in the script's `SHEET` (its file name and a Phosphor glyph's name,
-as on phosphoricons.com), the same name in `settings_icons.rs`'s `SHEET`, and run the
+as on phosphoricons.com), its name in one of `FAMILIES`, the same name in `settings_icons.rs`'s `SHEET`, and run the
 script (it draws every icon again, the same pixels for the ones already there). The
 atlas keeps 41 cells for `ICONS` and `SMALL` (`ui_renderer::icons`,
 `SETTINGS_ICON_CELLS`, nine of them taken from the quick wheel's spare ones), all in
