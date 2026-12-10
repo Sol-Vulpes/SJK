@@ -740,6 +740,16 @@ pub(crate) fn look_button(
     let hovered = canvas.token_hovered(token);
     let primary = look == Look::Primary;
     let enabled = matches!(look, Look::Primary | Look::Plain);
+    // The flourishes (`docs/sjk-ui.md`, "Effects"): a press sinks the button and springs
+    // it back, the main one rippling from where it was pressed.
+    let flourish = enabled && super::effects::enabled() && canvas.flourish.kit_moves();
+    let press = flourish.then(|| canvas.flourish.press_of(token)).flatten();
+    let window = frame.rect(x, y, width, height);
+    let pressed = super::effects::elements::push_press(
+        canvas,
+        window,
+        super::effects::elements::press_scale(press.map(|(_, since)| since)),
+    );
     if look == Look::Current {
         pill(canvas, frame, rect, color::alpha(color::gold(), 0.16));
         outline(canvas, frame, rect, color::alpha(color::gold(), 0.5));
@@ -778,6 +788,26 @@ pub(crate) fn look_button(
                 color::alpha(color::holo(), 0.18)
             },
         );
+    }
+    if flourish && primary {
+        if let Some((at, since)) = press {
+            let middle = [
+                window.x + window.width * 0.5,
+                window.y + window.height * 0.5,
+            ];
+            super::effects::elements::ripple(
+                canvas,
+                frame,
+                rect,
+                height * 0.5,
+                at.unwrap_or(middle),
+                since,
+            );
+        }
+        // The main button the pointer rests on catches a sweep of light.
+        if let Some(into) = canvas.flourish.shimmer(token, hovered) {
+            super::effects::elements::shimmer(canvas, frame, rect, height * 0.5, into);
+        }
     }
     let ink = match look {
         Look::Primary => Color::new(0.078, 0.063, 0.02, 1.0),
@@ -823,6 +853,17 @@ pub(crate) fn look_button(
             TextAlign::Center
         },
     );
+    // The keyboard's button, once the keys moved last: a light runs round its edge.
+    if flourish && focused && super::effects::live::keys() {
+        super::effects::moving_border(
+            canvas,
+            frame,
+            rect,
+            height * 0.5,
+            super::effects::live::seconds(),
+        );
+    }
+    super::effects::pop_tilt(canvas, pressed);
     canvas.hit_region(token, frame.rect(x, y, width, height));
 }
 
