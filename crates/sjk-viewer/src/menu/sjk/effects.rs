@@ -24,6 +24,7 @@ use sjk_ui::{Color, DrawCommand, Easing, Effect, EffectKind, FontWeight, Rect, T
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(crate) mod elements;
+pub(crate) mod live;
 
 /// The setting that turns the flourishes on or off.
 pub(crate) const CVAR: &str = "ui_effects";
@@ -66,9 +67,13 @@ pub(crate) fn register(cvars: &mut sjk_shell::CvarRegistry) -> Result<(), sjk_sh
 /// to compare, without touching the setting.
 static HELD_STILL: AtomicBool = AtomicBool::new(false);
 
-/// Whether the flourishes draw (`ui_effects`, unless the gallery holds them still).
+/// Whether the flourishes draw (`ui_effects`, unless the gallery holds them still). Over
+/// a match with Tactical mode on (any level) they keep still too: a player who asked for
+/// nothing extra over the game gets the menus' still look there.
 pub(crate) fn enabled() -> bool {
-    ENABLED.load(Ordering::Relaxed) && !HELD_STILL.load(Ordering::Relaxed)
+    ENABLED.load(Ordering::Relaxed)
+        && !HELD_STILL.load(Ordering::Relaxed)
+        && !(live::over_play() && crate::tactical::level() >= crate::tactical::Level::Minimal)
 }
 
 /// Whether `ui_effects` is on, whatever the gallery holds.
@@ -262,6 +267,28 @@ pub(crate) fn reveal(
     colour: Color,
     millis: u64,
 ) {
+    reveal_in(
+        canvas,
+        frame,
+        value,
+        rect,
+        (size, FontWeight::Semibold, TextAlign::Center),
+        colour,
+        millis,
+    );
+}
+
+/// [`reveal`] in `weight`, centred across `rect` or from its left (`align`), for a title
+/// that is not semibold or not centred (the main page's servers' heading).
+pub(crate) fn reveal_in(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    value: &str,
+    rect: [f32; 4],
+    (size, weight, align): (f32, FontWeight, TextAlign),
+    colour: Color,
+    millis: u64,
+) {
     let [x, y, width, height] = rect;
     let s = frame.s;
     let words = value.split(' ').filter(|word| !word.is_empty());
@@ -274,8 +301,8 @@ pub(crate) fn reveal(
             frame.rect(x, y, width, height),
             size * s,
             colour,
-            FontWeight::Semibold,
-            TextAlign::Center,
+            weight,
+            align,
         );
         return;
     }
@@ -284,7 +311,11 @@ pub(crate) fn reveal(
     let measure = |word: &str| crate::text::display_width(word, size) * k;
     let space = measure(" ");
     let total = words.clone().map(measure).sum::<f32>() + space * count.saturating_sub(1) as f32;
-    let mut left = x + (width - total) * 0.5;
+    let mut left = if align == TextAlign::Start {
+        x
+    } else {
+        x + (width - total) * 0.5
+    };
     for (index, word) in words.enumerate() {
         let word_width = measure(word);
         let shown = reveal_progress(index, millis);
@@ -298,7 +329,7 @@ pub(crate) fn reveal(
                 frame.rect(left, y + rise, word_width + size, height),
                 size * s,
                 color::alpha(colour, colour.a * shown),
-                FontWeight::Semibold,
+                weight,
                 TextAlign::Start,
             );
         }
