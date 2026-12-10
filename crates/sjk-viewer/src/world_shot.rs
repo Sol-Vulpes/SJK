@@ -432,6 +432,8 @@ mod official_shots;
 
 #[path = "world_shot_fx_kit.rs"]
 mod fx_kit_shots;
+#[path = "world_shot_fx_hud.rs"]
+mod fx_hud_shots;
 
 #[path = "world_shot_chat_gifs.rs"]
 mod chat_gifs_shots;
