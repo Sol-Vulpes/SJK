@@ -49,6 +49,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Settings: the search understands more of the words players use: American spellings (color), zoom, third person, ssao, dlss, lag, nametag, toys and more _(Sol)_
 - New Settings rows: Widescreen FOV (Display), Packets per second and Download server files (Network) _(Sol)_
 - Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
+- Esc menu: the server's name, map and mode show once, in the match part at the right, the map and mode in white; the line over it is gone _(Kushina)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 
