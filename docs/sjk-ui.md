@@ -294,8 +294,9 @@ gently while it waits ([New medal](#new-medal)). Nothing else moves on its own.
 
 Small flourishes a screen may lay over one of its fixed areas (Sol, 10/12/2026: a few
 effects like Aceternity UI's, recreated natively, only the cheap ones, "to make menus a
-little cooler"). Our own expressions, not a port of that library's code. **No real menu
-uses them yet:** the effects gallery below is where Sol picks which go where.
+little cooler"). Our own expressions, not a port of that library's code. The effects
+gallery below is where Sol picked them (10/12/2026: yes to 1, 3, 4, 5, 7 and 9 to 16; no
+to 2 and 6); [where the menus use them](#where-the-menus-use-them) follows the table.
 
 | # | Effect | Kit piece | What it draws | Off (`ui_effects 0`) |
 | --- | --- | --- | --- | --- |
@@ -332,10 +333,43 @@ straight into the canvas's text storage). All take the
 theme's colours (gold, gold bright), so they follow Solar, Sith, Jedi and custom themes.
 
 `ui_effects` (Settings > Interface > Menus, "Menu effects", on by default, live) turns
-them all off; each then shows the still fallback in the table. It is on by default like
-`ui_rarityEffects`: the SJK UI is SJK's own look, not a change to stock JKA, and nothing
-uses the effects yet. Whether a real menu's effect starts on stays Sol's call when one
-goes in.
+them all off; each then shows the still fallback in the table, and the menus look as they
+did before the effects. It is on by default like `ui_rarityEffects`: the SJK UI is SJK's
+own look, not a change to stock JKA.
+
+#### Where the menus use them
+
+Since `personal/menu-effects` (10/12/2026), at most one or two moving things a screen,
+each inside an area the screen already had (nothing laid out anew for them):
+
+| Where | Effects | How |
+| --- | --- | --- |
+| Every kit button (`kit::look_button`) | Press (16), ripple on the main (gold) button, shimmer (10) on the main button the pointer rests on, moving border (4) on the keyboard's button | A click sinks the button and springs it back; the gold one ripples from the click (from its middle when the keys activate it through the canvas). The shimmer sweeps once on arrival and every 2.4 s while the pointer stays. The moving border shows only once a key was pressed last (the pointer moving hides it again), so a pointer player never sees a light running round a button the screen merely selected |
+| Main page, servers' column | Lamp (1) + text reveal (5) | A lamp over the column's top (its area fixed from the column's rule to the right margin, over the heading and the first server's name), and the heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still under the lamp's gentle breathing |
+| Collection hall tiles | Spotlight (3) + glowing edge (9) | The tile under the pointer takes the soft light under it and its edge lit nearest it, eased in and out (`tile_shine::HoverEase`); they ease away when the keys move. The chosen tile keeps its gold frame |
+| Profile screen's row of tabs (and the player screen's, both `profile_hub::counted_tabs`) | Focus (14) | The tabs the pointer is not on dim while it rests on one, eased; no lift (they are words, not cards) |
+| Holocrons page and the Forge: credits and kyber shards; the status bar's credits | Number ticker (12) | After a gain (a find, a refund, a reward) the sum counts up to its new value in 1.1 s, laid out on the new sum's width so nothing beside it moves; on the Holocrons page and the Forge the gain (`+1,375`) stands in place of the word under the sum while it shows. A spend shows at once. The bar shows the count without the gain (no room) |
+| Holocron opening (a card's, a kyber's or a tag's name) and the new medal pop-up's name | Decrypt (11) | The name resolves letter by letter as it fades or rises in, on its own line |
+
+Left out, and why: tilt (7) is already the Collection cards' own tilt; flip words (13)
+has no tagline to roll on any page, and adding one would lay out a new area; the dock (15)
+does not fit the Esc menu's tool strip, whose tools carry their names already and whose
+spreading would push the server and clock line; the unlock banners are drawn in window
+pixels over play, not on the kit's frame, so they keep their own entrance.
+
+**Over a match**, with Tactical mode on at any level, every effect keeps its still
+fallback ([`effects::enabled`](../crates/sjk-viewer/src/menu/sjk/effects.rs)): a player who
+asked for nothing extra over the game gets the menus' still look there. Without Tactical
+the Esc menu's buttons and the status bar take them; each is one effect command or a
+few text runs, well under a microsecond on the GPU (the table below).
+
+The live state they read is set once a frame and by the input handlers
+([live.rs](../crates/sjk-viewer/src/menu/sjk/effects/live.rs)): the menu clock (from
+`ui_epoch`, so world shots move it), the real pointer, whether a key moved last, and
+whether a match plays under the menus. A canvas keeps the last press, the main button's
+shimmer and a few eased hovers ([effects_state.rs](../crates/sjk-viewer/src/menu_widgets/effects_state.rs));
+the gallery's canvas keeps the kit's buttons still, so each effect there still shows
+alone.
 
 What each costs the GPU, measured by `ui_effects_gpu_cost` (`ui_effects_cost_test.rs`,
 timestamp queries around the UI shape renderer offscreen at 1920x1080, the median of 21
@@ -361,6 +395,12 @@ The meteors are the dearest (their loop of six runs on every pixel of their area
 needed simplifying. The second page's three shaded ones were measured on 10/12/2026 on the
 same card in the same run (round 1's rows came out within 0.6 us of the figures above):
 each costs no more than a plain rectangle of its size.
+
+The busiest real screen, the Collection hall with the pointer on a tile (its spotlight and
+glowing edge) and a button shimmering, rippling and bordered at once, was measured the
+same way (10/12/2026, RTX 5080): its twelve tiles 3.9 us, with the effects 4.5 us
+(+0.6 us). Off-screen pictures of the menus with them: `menu_effects_shots`
+(`world_shot_menu_effects.rs`).
 
 The text reveal and the tilt add no shader work (a few text runs; four corners mapped),
 nor do the decrypt, ticker, flip words, focus cards, dock and press (text runs, a clip,
