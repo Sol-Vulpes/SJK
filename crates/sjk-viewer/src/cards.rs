@@ -393,6 +393,7 @@ mod tests {
             count,
             first: 1,
             last: 2,
+            crafted: 0,
         }
     }
 

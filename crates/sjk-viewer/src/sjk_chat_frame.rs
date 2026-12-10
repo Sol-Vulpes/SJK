@@ -99,6 +99,14 @@ impl GpuState {
                 .iter()
                 .filter(|message| after.is_some_and(|after| message.id > after));
             chat.follow_server_copies(joined, now);
+            // The live lines that say `@` and the player's name (`chat/mention.rs`), and
+            // the people the list under `@` offers.
+            if let Some(after) = after {
+                chat.note_sjk_mentions(&state.messages, after, is_muted, own_key.as_deref(), now);
+            }
+            if let Some(people) = &state.people {
+                chat.set_mention_people(crate::mentions::people_names(people, own_key.as_deref()));
+            }
             let news =
                 after.is_some_and(|after| chat::sjk::worth_a_sound(&state.messages, after, hushed));
             let console_lines = if in_console {
@@ -121,7 +129,8 @@ impl GpuState {
                 }
             }
         }
-        if sound && news && self.chat.sjk_sound_due(now) {
+        // A mention plays its own sound instead (`mentions_frame.rs`).
+        if sound && news && !self.chat.mentions_pending() && self.chat.sjk_sound_due(now) {
             audio::ui_cues::post(audio::ui_cues::Cue::SjkChat);
         }
     }

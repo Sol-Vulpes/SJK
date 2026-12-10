@@ -539,6 +539,7 @@ impl ChatOverlay {
             loud: original.is_none_or(|line| line.loud),
             local: true,
             asked: false,
+            mention: false,
         };
         match at {
             Some(at) if at + 1 < self.lines.len() => {

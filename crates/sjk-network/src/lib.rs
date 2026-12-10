@@ -92,7 +92,9 @@ pub mod query;
 mod receive_poll;
 mod transient;
 
-pub use status::{ServerStatus, StatusPlayer, parse_status_response, query_server_status};
+pub use status::{
+    ServerStatus, StatusPlayer, parse_status_response, query_server_status, query_server_statuses,
+};
 
 pub const JKA_PROTOCOL: u32 = 26;
 pub const DEFAULT_MASTER_PORT: u16 = 29_060;
@@ -959,12 +961,25 @@ pub fn query_master(
 pub fn query_server_infos(
     servers: &[SocketAddr],
     timeout: Duration,
-    mut found: impl FnMut(SocketAddr, InfoString, Duration),
+    found: impl FnMut(SocketAddr, InfoString, Duration),
+) -> Result<(), NetworkError> {
+    query_servers(servers, "getinfo sjk", timeout, parse_info_response, found)
+}
+
+/// [`query_server_infos`] for any connectionless `request` whose answers `parse` reads
+/// (`getinfo`, `getstatus`): every server asked at once, answers read between batches,
+/// the silent ones asked again, each answer handed to `found` with its round trip.
+pub(crate) fn query_servers<T>(
+    servers: &[SocketAddr],
+    request: &str,
+    timeout: Duration,
+    parse: fn(&[u8]) -> Result<T, NetworkError>,
+    mut found: impl FnMut(SocketAddr, T, Duration),
 ) -> Result<(), NetworkError> {
     let mut sockets: [Option<UdpSocket>; 2] = [None, None];
     let mut asked = BTreeMap::new();
     let mut packet = [0_u8; MAX_UDP_PACKET_BYTES];
-    let request = connectionless_packet("getinfo sjk")?;
+    let request = connectionless_packet(request)?;
     let mut wait = timeout;
     for round in 0..=INFO_RESENDS {
         let targets: Vec<SocketAddr> = if round == 0 {
@@ -982,7 +997,8 @@ pub fn query_server_infos(
             if (sent + 1).is_multiple_of(INFO_SEND_BATCH) {
                 for socket in sockets.iter().flatten() {
                     socket.set_nonblocking(true)?;
-                    let read = read_info_answers(socket, &mut asked, &mut packet, &mut found);
+                    let read =
+                        read_info_answers(socket, &mut asked, &mut packet, parse, &mut found);
                     socket.set_nonblocking(false)?;
                     read?;
                 }
@@ -996,8 +1012,8 @@ pub fn query_server_infos(
                         let Some(sent) = asked.remove(&source) else {
                             continue;
                         };
-                        if let Ok(info) = parse_info_response(&packet[..length]) {
-                            found(source, info, sent.elapsed());
+                        if let Ok(answer) = parse(&packet[..length]) {
+                            found(source, answer, sent.elapsed());
                         }
                     }
                     Err(error) if info_read_goes_on(&error) => {}
@@ -1049,11 +1065,12 @@ pub const INFO_RESENDS: usize = 2;
 
 /// Read the info answers waiting on a non-blocking `socket`, handing the ones from
 /// servers in `asked` to `found` and taking them off it, until none is left.
-fn read_info_answers(
+fn read_info_answers<T>(
     socket: &UdpSocket,
     asked: &mut BTreeMap<SocketAddr, Instant>,
     packet: &mut [u8; MAX_UDP_PACKET_BYTES],
-    found: &mut impl FnMut(SocketAddr, InfoString, Duration),
+    parse: fn(&[u8]) -> Result<T, NetworkError>,
+    found: &mut impl FnMut(SocketAddr, T, Duration),
 ) -> Result<(), NetworkError> {
     loop {
         match socket.recv_from(packet) {
@@ -1061,8 +1078,8 @@ fn read_info_answers(
                 let Some(sent) = asked.remove(&source) else {
                     continue;
                 };
-                if let Ok(info) = parse_info_response(&packet[..length]) {
-                    found(source, info, sent.elapsed());
+                if let Ok(answer) = parse(&packet[..length]) {
+                    found(source, answer, sent.elapsed());
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
