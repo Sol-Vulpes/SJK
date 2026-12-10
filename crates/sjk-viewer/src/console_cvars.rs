@@ -299,6 +299,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Synchronize presentation (0/1)",
         ),
         CvarDefinition::new(
+            crate::runtime_settings::LOW_LATENCY_CVAR,
+            false,
+            archive,
+            "1 lets one finished frame wait for the screen in place of two: less input delay when the graphics card or vertical sync holds the game back, at some FPS",
+        ),
+        CvarDefinition::new(
             crate::ejk_mode::CVAR,
             false,
             archive,

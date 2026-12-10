@@ -732,6 +732,7 @@ impl Group {
                 super::display::HIGH_DPI_CVAR,
                 "r_fullscreen",
                 "r_vsync",
+                crate::runtime_settings::LOW_LATENCY_CVAR,
                 "com_maxfps",
                 crate::runtime_settings::MENU_CAP_CVAR,
                 crate::gameplay_fps::CVAR,

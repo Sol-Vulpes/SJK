@@ -588,6 +588,10 @@ const HELP: &[(&str, &str)] = &[
         "Waits for the monitor's refresh before showing a frame: no tearing, a little more input delay.",
     ),
     (
+        crate::runtime_settings::LOW_LATENCY_CVAR,
+        "Keeps one frame fewer waiting for the screen: the mouse feels more direct when the graphics card is the slow part; may cost FPS.",
+    ),
+    (
         "com_maxfps",
         "Most frames drawn a second; your movement is Gameplay FPS. Auto is 125, or the monitor's rate with Detect refresh rate.",
     ),

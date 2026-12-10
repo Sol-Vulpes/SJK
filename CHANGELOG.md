@@ -55,6 +55,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Settings, Esc menu and quick wheel icons are redrawn in colour: gold symbols on dark glass, each ringed in its section's colour (Display cyan, Sound violet, Controls blue, Gameplay red, HUD green, Chat pink, online steel, SJK's own gold), so sections are easier to find at a glance; the status bar's and Collection's toy icons follow the wheel's _(Sol)_
 - Menus come alive: buttons sink when clicked and the main one ripples and shimmers under the pointer, the keyboard's button carries a running light, a lamp lights the main page's servers' heading as it appears, Collection tiles light up under the pointer, and Profile tabs focus on the one you point at _(Sol, after Aceternity UI's ideas)_
 - Credits and kyber shards count up after a gain (Holocrons, Forge, status bar), and holocron prizes and new medals' names resolve letter by letter _(Sol)_
+- Low input delay (`r_lowLatency`, Settings > Display): one finished frame waits for the screen in place of two, so the mouse feels more direct when the graphics card or vertical sync holds the game back; it may cost some FPS, off by default _(Kushina)_
 - Menu effects keep still over a match while Tactical mode is on; Settings > Interface > Menus > Menu effects (`ui_effects`) turns them all off _(Sol)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026

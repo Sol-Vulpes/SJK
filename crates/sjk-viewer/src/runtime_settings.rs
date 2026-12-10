@@ -110,10 +110,15 @@ impl GpuState {
             menu.set_monitor_modes(MonitorModes::query(window), console);
         }
         let vsync = console.bool_cvar("r_vsync").unwrap_or(false);
+        let low_latency = console.bool_cvar(LOW_LATENCY_CVAR).unwrap_or(false);
         self.apply_display();
         let present_mode = preferred_present_mode(&self.present_modes, vsync);
-        if present_mode != self.configuration.present_mode {
+        let queued = queued_frames(low_latency);
+        if present_mode != self.configuration.present_mode
+            || queued != self.configuration.desired_maximum_frame_latency
+        {
             self.configuration.present_mode = present_mode;
+            self.configuration.desired_maximum_frame_latency = queued;
             // The frame in flight presents before its swapchain is reconfigured. The scene's
             // depth stays: it is the scene's size, not the swapchain's. It was made again here
             // at the window's size, which under supersampling (`r_superSample`) no longer
@@ -346,6 +351,16 @@ fn parse_resolution(value: &str) -> Option<[u32; 2]> {
     let width = width.parse().ok()?;
     let height = height.parse().ok()?;
     (width > 0 && height > 0).then_some([width, height])
+}
+
+/// Whether as few frames as possible wait for the screen ([`queued_frames`]).
+pub(crate) const LOW_LATENCY_CVAR: &str = "r_lowLatency";
+
+/// Frames that may wait between the one being recorded and the screen. Each was made from
+/// older input, and they only pile up when the graphics card or vertical sync is slower
+/// than the game: with one, the processor and the card take turns more.
+pub(crate) fn queued_frames(low_latency: bool) -> u32 {
+    if low_latency { 1 } else { 2 }
 }
 
 pub(crate) fn preferred_present_mode(

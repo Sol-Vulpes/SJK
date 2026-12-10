@@ -1112,6 +1112,10 @@ impl GpuState {
             .as_ref()
             .and_then(|console| console.bool_cvar("r_vsync"))
             .unwrap_or(false);
+        let low_latency = console
+            .as_ref()
+            .and_then(|console| console.bool_cvar(runtime_settings::LOW_LATENCY_CVAR))
+            .unwrap_or(false);
         let present_mode = context.present_mode(vsync);
         let screenshot_setup = screenshot::setup(&context, console.as_ref(), &game_data);
         let configuration = wgpu::SurfaceConfiguration {
@@ -1123,7 +1127,7 @@ impl GpuState {
             width: size.width.max(1),
             height: size.height.max(1),
             present_mode,
-            desired_maximum_frame_latency: 2,
+            desired_maximum_frame_latency: runtime_settings::queued_frames(low_latency),
             alpha_mode: context.alpha_mode,
             view_formats: ui_target::surface_view_formats(format, context.ui_direct),
         };

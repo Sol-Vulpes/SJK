@@ -180,6 +180,11 @@ pub(super) const VIDEO: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Low input delay",
+        cvar: crate::runtime_settings::LOW_LATENCY_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "FPS cap",
         cvar: "com_maxfps",
         kind: ValueKind::Integer {

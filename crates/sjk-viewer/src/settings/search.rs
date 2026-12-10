@@ -184,6 +184,9 @@ const SYNONYMS: &[(&str, &[&str])] = &[
         &["lagometer", "prediction", "rate", "snapshots", "packets"],
     ),
     ("ping", &["lagometer"]),
+    ("latency", &["input delay"]),
+    ("input lag", &["input delay"]),
+    ("reflex", &["input delay"]),
     ("net", &["lagometer", "rate", "snapshots", "packets"]),
     ("nametag", &["nameplate", "overhead names"]),
     ("name tag", &["nameplate", "overhead names"]),
@@ -586,6 +589,10 @@ mod tests {
         assert!(finds("anti", "r_superSample"));
         assert!(finds("quite mode", crate::chat::quiet::CVAR));
         assert!(finds("vsync", "r_vsync"));
+        assert!(finds(
+            "input lag",
+            crate::runtime_settings::LOW_LATENCY_CVAR
+        ));
     }
 
     #[test]

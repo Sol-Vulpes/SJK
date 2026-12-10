@@ -7826,6 +7826,17 @@ to be off by default (08/10/2026). The setting changes only what AUTO means: a
 `com_maxfps` the player set stays as set. It is new, so no profile has saved it
 and its default reaches existing profiles without a migration.
 
+`r_lowLatency` (archived, default 0; Settings > Display > Low input delay) sets how many
+finished frames may wait for the screen: two, or one at 1 (`queued_frames` in
+[runtime_settings.rs](../crates/sjk-viewer/src/runtime_settings.rs), wgpu's
+`desired_maximum_frame_latency`; the driver may allow no less than it does now). It applies
+at once. Frames only wait when the graphics card or vertical sync is slower than the game,
+and each one waiting shows older input: one frame is 7 ms at 142 FPS, 17 ms at 60. A
+client held back by its FPS cap has nothing waiting and gains nothing. With one, the
+processor and the card overlap less, which can cost FPS, so it is off by default. Input
+itself waits for nothing else: the frame cap sleeps before the events are read, not after,
+and mouse motion and keys go into the next frame drawn. Not measured.
+
 A window without focus has caps of its own: `com_maxfpsUnfocused` (SJK's default
 30; EternalJK's 0 keeps the normal cap) and `com_maxfpsMinimized` (50), where 0
 uses `com_maxfps`. They replace the normal cap while they apply, minimized first,
