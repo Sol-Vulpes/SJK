@@ -415,7 +415,10 @@ mod tests {
         let game = roster(5, &players);
         let font = crate::text::test_font();
         let size = [1920.0, 1080.0];
-        for style in [super::super::style::Style::Sjk, super::super::style::Style::Classic] {
+        for style in [
+            super::super::style::Style::Sjk,
+            super::super::style::Style::Classic,
+        ] {
             let mut chat = chat_with(&game);
             chat.options.style = style;
             for (index, &(slot, name)) in players.iter().enumerate() {
@@ -436,7 +439,12 @@ mod tests {
                 chat.build(true, &font, size, 1_000);
                 typed(&mut chat, "hello there ^1x \\");
                 chat.build(true, &font, size, 1_200);
-                for key in [KeyCode::Tab, KeyCode::Tab, KeyCode::ArrowLeft, KeyCode::ArrowRight] {
+                for key in [
+                    KeyCode::Tab,
+                    KeyCode::Tab,
+                    KeyCode::ArrowLeft,
+                    KeyCode::ArrowRight,
+                ] {
                     press(&mut chat, key);
                     chat.build(true, &font, size, 1_300);
                 }

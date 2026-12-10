@@ -309,7 +309,10 @@ mod tests {
         let cards = [stack("s_001", "rare", "normal", 3)];
         let all = piles(&unlocks, &cards, need, need, |_| false);
         assert_eq!(all[0].kind, Kind::Tags);
-        assert_eq!((all[0].tier, all[0].finish, all[0].up), (Rarity::Uncommon, "normal", "holo"));
+        assert_eq!(
+            (all[0].tier, all[0].finish, all[0].up),
+            (Rarity::Uncommon, "normal", "holo")
+        );
         assert_eq!(all[0].spare(), 6);
         assert!(all[0].ready());
         // The proposal takes from the fullest first: Gonk 3, Kyber 2, then nothing more.
@@ -320,7 +323,10 @@ mod tests {
         let card = all.iter().find(|pile| pile.kind == Kind::Cards).unwrap();
         assert_eq!((card.spare(), card.ready()), (2, false));
         assert!(card.propose().is_empty());
-        assert!(all.iter().all(|pile| pile.sources.iter().all(|(id, _)| id != "tag_blank")));
+        assert!(
+            all.iter()
+                .all(|pile| pile.sources.iter().all(|(id, _)| id != "tag_blank"))
+        );
         // A locked or starred tag is left out.
         let skipped = piles(&unlocks, &cards, need, need, |id| id == "tag_gonk");
         assert_eq!(skipped[0].spare(), 3);

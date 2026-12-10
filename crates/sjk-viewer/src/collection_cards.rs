@@ -215,7 +215,10 @@ impl Panel {
             Some(card) if can_reveal => {
                 let mut counts = [0; 3];
                 let mut rarity = 0;
-                for stack in stacks.iter().filter(|stack| stack.card.as_ref() == Some(card)) {
+                for stack in stacks
+                    .iter()
+                    .filter(|stack| stack.card.as_ref() == Some(card))
+                {
                     counts[stack.finish.index] += stack.count;
                     rarity = stack.rarity.index;
                 }

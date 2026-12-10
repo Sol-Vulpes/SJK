@@ -663,7 +663,10 @@ mod tests {
             "crafted": 1
         }))
         .unwrap();
-        assert!(!holds(&[crafted], gate), "a refine's Solar copy brings no blade");
+        assert!(
+            !holds(&[crafted], gate),
+            "a refine's Solar copy brings no blade"
+        );
         assert!(!holds(&[stack("sjk_alpha_001", "solar")], gate));
         assert!(holds(
             &[

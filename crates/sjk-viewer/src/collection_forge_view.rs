@@ -381,7 +381,11 @@ impl Panel {
                 format_args!("{}  {}", pile.tier.symbol(), pile.title()),
                 frame.rect(LIST_LEFT + 36.0, y + 10.0, width - 260.0, 30.0),
                 22.0 * s,
-                if chosen { color::text() } else { color::muted() },
+                if chosen {
+                    color::text()
+                } else {
+                    color::muted()
+                },
                 FontWeight::Semibold,
                 TextAlign::Start,
             );
@@ -407,7 +411,11 @@ impl Panel {
                 format_args!(
                     "{}",
                     if ready {
-                        format!("{} refine{}", pile.spare() / pile.need, plural(pile.spare() / pile.need))
+                        format!(
+                            "{} refine{}",
+                            pile.spare() / pile.need,
+                            plural(pile.spare() / pile.need)
+                        )
                     } else {
                         format!("{} / {}", pile.spare(), pile.need)
                     }
@@ -458,7 +466,9 @@ impl Panel {
         let [x0, y0, width0, height0] = DETAIL;
         let area = frame.rect(x0, y0, width0, height0);
         let pile = self.forge.refine_list.get(self.forge.refine).cloned();
-        let colour = pile.as_ref().map_or(color::holo(), |pile| pile.tier.colour());
+        let colour = pile
+            .as_ref()
+            .map_or(color::holo(), |pile| pile.tier.colour());
         let _ = self.ui.draw_list_mut().push(DrawCommand::GradientRect {
             rect: frame.rect(x0, y0, width0, 260.0),
             radius: RADIUS * s,

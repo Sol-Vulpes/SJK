@@ -1237,7 +1237,9 @@ impl EconomyTables {
     /// The card tables, when the hub breaks card copies down and refines them (it says
     /// [`CARD_COPIES_ABILITY`]); `None` otherwise.
     pub fn card_tables(&self) -> Option<&CardTables> {
-        self.cards.as_ref().filter(|_| self.can(CARD_COPIES_ABILITY))
+        self.cards
+            .as_ref()
+            .filter(|_| self.can(CARD_COPIES_ABILITY))
     }
 
     /// The duplicates a fusion of tier index `tier` takes, when the hub fuses that tier

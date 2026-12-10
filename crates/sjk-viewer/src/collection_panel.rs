@@ -2807,7 +2807,10 @@ impl Panel {
         self.card_break_armed = None;
         self.card_break_asked = Some(
             crate::player_identity::with_snapshot(|snapshot| {
-                snapshot.tag_trade.as_ref().map_or(0, |outcome| outcome.serial)
+                snapshot
+                    .tag_trade
+                    .as_ref()
+                    .map_or(0, |outcome| outcome.serial)
             })
             .unwrap_or(0),
         );

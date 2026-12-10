@@ -251,16 +251,15 @@ impl ForgeData {
 
     /// Whether the hub refines tag or card copies: the Refine section shows.
     pub(crate) fn refines(&self) -> bool {
-        self.tag_refine.iter().chain(&self.card_refine).any(|need| *need > 0)
+        self.tag_refine
+            .iter()
+            .chain(&self.card_refine)
+            .any(|need| *need > 0)
     }
 
     /// The copies a refine of `kind` from copies in `finish` takes; `None` when the hub
     /// does not refine them.
-    pub(crate) fn refine_need(
-        &self,
-        kind: crate::forge_refine::Kind,
-        finish: &str,
-    ) -> Option<u32> {
+    pub(crate) fn refine_need(&self, kind: crate::forge_refine::Kind, finish: &str) -> Option<u32> {
         let table = match kind {
             crate::forge_refine::Kind::Tags => self.tag_refine,
             crate::forge_refine::Kind::Cards => self.card_refine,
@@ -348,9 +347,7 @@ impl ForgeData {
                     .and_then(|tables| tables.refine_need(finish))
                     .unwrap_or(0)
             }),
-            card_tables: economy
-                .and_then(|tables| tables.card_tables())
-                .cloned(),
+            card_tables: economy.and_then(|tables| tables.card_tables()).cloned(),
             copy_trade: snapshot.tag_trade.clone(),
         }
     }
@@ -803,7 +800,10 @@ impl Forge {
 
     /// The serial of the last copies outcome, 0 before any.
     fn copy_serial(&self) -> u64 {
-        self.data.copy_trade.as_ref().map_or(0, |trade| trade.serial)
+        self.data
+            .copy_trade
+            .as_ref()
+            .map_or(0, |trade| trade.serial)
     }
 
     /// The hub's answer to the last refine sent from the Forge, once it came.
@@ -2217,7 +2217,11 @@ mod tests {
         let pile = panel.forge.refine_list[0].clone();
         assert_eq!(pile.kind, crate::forge_refine::Kind::Tags);
         assert!(pile.ready());
-        assert_eq!(key(&mut panel, KeyCode::Enter), PanelAction::None, "armed only");
+        assert_eq!(
+            key(&mut panel, KeyCode::Enter),
+            PanelAction::None,
+            "armed only"
+        );
         let PanelAction::Refine(kind, finish, picks) = key(&mut panel, KeyCode::Enter) else {
             panic!("the second press sends");
         };
