@@ -20,6 +20,7 @@ impl MenuCanvas {
         self.input
             .route(InputEvent::Action(action), &self.tree, &self.rects);
         self.post_cues(first_new_event);
+        self.note_presses(first_new_event);
         self.semantic_event()
     }
 
@@ -28,6 +29,7 @@ impl MenuCanvas {
         let first_new_event = self.input.events().len();
         self.input.route(event, &self.tree, &self.rects);
         self.post_cues(first_new_event);
+        self.note_presses(first_new_event);
         self.input
             .events()
             .get(first_new_event..)?
@@ -40,6 +42,25 @@ impl MenuCanvas {
                 position: event.position,
                 delta: event.delta,
             })
+    }
+
+    /// Remember a press on a control among the newly routed events, for the kit's
+    /// buttons to sink and ripple from (`effects_state`): the pointer's where it pressed,
+    /// the keys' activation from the control's middle.
+    fn note_presses(&mut self, first_new_event: usize) {
+        for event in self.input.events().iter().skip(first_new_event) {
+            let Some(token) = event
+                .target
+                .and_then(|id| self.tokens.get(id.0 as usize).copied())
+            else {
+                continue;
+            };
+            match (event.kind, event.position) {
+                (UiEventKind::Press, Some(at)) => self.flourish.pressed(token, Some([at.x, at.y])),
+                (UiEventKind::Activate, None) => self.flourish.pressed(token, None),
+                _ => {}
+            }
+        }
     }
 
     /// Post an interface sound cue for each newly routed event that a

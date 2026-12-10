@@ -177,7 +177,12 @@ impl Default for Card {
             page: Page::One,
             press: None,
             shimmer: Default::default(),
-            ui: MenuCanvas::with_capacities(96, 64, 256),
+            ui: {
+                // Each flourish shows alone here, by the gallery's own hand.
+                let mut ui = MenuCanvas::with_capacities(96, 64, 256);
+                ui.flourish.keep_kit_still();
+                ui
+            },
         }
     }
 }
