@@ -242,7 +242,7 @@ fn meteors([x, y]: [f32; 2], [w, h]: [f32; 2], effect: &Effect) -> [f32; 4] {
         let rel = [x - at[0], y - at[1]];
         let behind = -(rel[0] * direction[0] + rel[1] * direction[1]);
         let tail = 60.0 + 80.0 * h2;
-        if behind < -3.0 || behind > tail {
+        if !(-3.0..=tail).contains(&behind) {
             continue;
         }
         let across = (rel[0] * direction[1] - rel[1] * direction[0]) / 0.9;
@@ -298,7 +298,7 @@ fn spotlight(point: [f32; 2], size: [f32; 2], effect: &Effect) -> [f32; 4] {
 fn moving_border(point: [f32; 2], size: [f32; 2], effect: &Effect) -> [f32; 4] {
     let [w, h] = size;
     let edge = rounded_distance(point, size, effect.radius);
-    if edge > BORDER_OUTSIDE || edge < -BORDER_INSIDE {
+    if !(-BORDER_INSIDE..=BORDER_OUTSIDE).contains(&edge) {
         return [0.0; 4];
     }
     let radius = effect.radius.clamp(0.0, w.min(h) * 0.5);
