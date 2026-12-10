@@ -1299,21 +1299,26 @@ impl State {
             radius: 8.0 * unit,
             color: crate::menu::sjk::color::alpha(crate::menu::sjk::color::space(), 0.82 * a),
         });
+        // Its edge in the team's colour all round, glowing where the leader comes in (no
+        // bar at its side, `hud_light`).
         let _ = self.list.push(DrawCommand::Border {
             rect,
             radius: 8.0 * unit,
             width: unit.max(1.0),
-            color: white(0.16),
+            color: Color::new(r, g, b, 0.45 * a),
         });
-        let _ = self.list.push(DrawCommand::SolidRect {
-            rect: Rect::new(
-                rect.x + 1.0 * unit,
-                rect.y + 8.0 * unit,
-                3.0 * unit,
-                rect.height - 16.0 * unit,
-            ),
-            color: accent,
-        });
+        crate::hud_light::glow(
+            &mut self.list,
+            rect,
+            8.0 * unit,
+            accent,
+            Some([
+                if placed.right { rect.x } else { rect.right() },
+                anchor[1].clamp(rect.y, rect.bottom()),
+            ]),
+            0.85,
+            a,
+        );
         let inner = rect.width - pad * 2.0;
         let mut y = rect.y + pad;
         let left = rect.x + pad;

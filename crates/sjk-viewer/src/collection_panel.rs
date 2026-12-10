@@ -2900,6 +2900,16 @@ impl Panel {
         self.tilt.rest(key, at, self.shot_seconds.unwrap_or(0.0));
     }
 
+    /// The Kybers row of blade `id` (0 is the stock blade's) as listed now, for a world
+    /// shot.
+    #[cfg(test)]
+    pub(crate) fn shader_row_for_shot(&self, id: &str) -> Option<usize> {
+        self.shader_list
+            .iter()
+            .position(|skin| skin.id == id)
+            .map(|index| index + 1)
+    }
+
     /// Show the hover card of the tab's thing `index` (the toy for Toys; `None` for none),
     /// for a world shot.
     #[cfg(test)]

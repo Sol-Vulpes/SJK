@@ -12,7 +12,9 @@
 use super::pointer::{BACK_TOKEN, DETAIL_TICK_TOKEN, PANE_WHEEL_TOKEN, ROW_BASE, ROW_LIMIT};
 use super::pointer::{SCROLLBAR_TOKEN, TAB_BASE, TOGGLE_TOKEN, list_tokens};
 use super::{Panel, TABS};
-use crate::menu::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text, top_bar};
+use crate::menu::sjk::{
+    Frame, TextTarget, color, key_hint, key_hint_button, key_hint_width, kit, text, top_bar,
+};
 use crate::menu_widgets::TextFamily;
 use crate::sjk_chat_look::{Measure, flow_each};
 use crate::text::TextFace;
@@ -520,11 +522,11 @@ impl Panel {
         let start = right - width;
         let mut x = start;
         for (number, (caps, action)) in keys.into_iter().enumerate() {
-            let end = key_hint(&mut self.ui, caps, action, x, y, s);
-            if number == 0 {
-                self.ui
-                    .hit_region(TOGGLE_TOKEN, Rect::new(x, y, end - x, 24.0 * s));
-            }
+            let end = if number == 0 {
+                key_hint_button(&mut self.ui, TOGGLE_TOKEN, caps, action, x, y, s)
+            } else {
+                key_hint(&mut self.ui, caps, action, x, y, s)
+            };
             x = end + gap;
         }
         start

@@ -34,6 +34,19 @@ impl ChatOverlay {
         self.mentions.people = people;
     }
 
+    /// Open the composer on the SJK chat with `text` typed, mentions on and `people` to
+    /// offer under `@`, for world shots.
+    #[cfg(test)]
+    pub(crate) fn sjk_draft_for_shot(&mut self, text: &str, people: Vec<String>) {
+        self.mentions.on = true;
+        self.mentions.people = people;
+        self.open(false);
+        if let Some(input) = &mut self.input {
+            input.channel = Channel::Sjk;
+            input.insert(text);
+        }
+    }
+
     /// The mentions that notify, taken once (`mentions_frame.rs`).
     pub(crate) fn take_mentions(&mut self) -> Vec<Mention> {
         std::mem::take(&mut self.mentions.pending)

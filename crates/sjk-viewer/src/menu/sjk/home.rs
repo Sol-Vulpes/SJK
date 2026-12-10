@@ -289,7 +289,7 @@ pub(crate) struct Home {
     /// The docked chat's field and sender card.
     chat: Dock,
     /// When the page first showed this session (milliseconds on the effects' clock,
-    /// `effects::live`): the servers' heading appears under its lamp then, once
+    /// `effects::live`): the servers' heading appears word by word then, once
     /// ([`servers`]). [`SETTLED`] for a page long open.
     opened: Option<u64>,
 }
@@ -780,17 +780,9 @@ pub(crate) fn build(
     canvas.finish(selected);
 }
 
-/// The servers' column: the ones joined last, or the suggested JoF server.
-/// The lamp over the servers' heading, in frame pixels: its area (centred over where the
-/// longer heading, "Recent servers", stands, down over the first server's name), its
-/// line under the area's top and its half width. Fixed, whichever heading shows.
-const LAMP: [f32; 4] = [COLUMN_X - 90.0, COLUMN_TOP - 56.0, 360.0, 150.0];
-const LAMP_LINE: f32 = 36.0;
-const LAMP_HALF: f32 = 105.0;
-
-/// The servers' column: the ones joined last, or the suggested JoF server. Its heading
-/// stands under a lamp and, the first time the page shows in a session (`since`
-/// seconds ago), appears word by word.
+/// The servers' column: the ones joined last, or the suggested JoF server. Its heading,
+/// the first time the page shows in a session (`since` seconds ago), appears word by
+/// word.
 fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<'_>, since: f64) {
     let s = frame.s;
     let count = view.servers.len();
@@ -819,7 +811,6 @@ fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<
         rule,
         clear,
     );
-    effects::lamp(canvas, frame, LAMP, LAMP_LINE, LAMP_HALF, since as f32);
     let heading = if suggested {
         "Start here"
     } else {

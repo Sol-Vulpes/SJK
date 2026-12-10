@@ -55,7 +55,30 @@ impl Panel {
         else {
             return;
         };
-        hover::draw(&mut self.ui, frame, anchor, &card, alpha);
+        let lit = hover::Lit {
+            shown_ms: self.hover.shown_ms(now),
+            rare: self.rare_of(token, inputs),
+        };
+        hover::draw_lit(&mut self.ui, frame, anchor, &card, alpha, lit);
+    }
+
+    /// The tier whose sheen the card of the thing `token` stands for catches: a blade's
+    /// on Kybers (Legendary and up, held, [`crate::rarity_fx::sheen_over`]); `None` for
+    /// anything else.
+    fn rare_of(&self, token: u16, inputs: &Inputs<'_>) -> Option<crate::rarity_fx::Item> {
+        if self.tab == Tab::Forge {
+            return None;
+        }
+        let row = usize::from(token.checked_sub(SHADER_BASE)?);
+        if row >= self.shader_count {
+            return None;
+        }
+        let skin = self.skin_at(row)?;
+        Some(crate::rarity_fx::Item::of(
+            skin.tier,
+            inputs.holdings.unlock(skin.id).is_some(),
+            crate::rarity_fx::Size::Full,
+        ))
     }
 
     /// What the card of the thing `token` stands for says; `None` for anything else (a

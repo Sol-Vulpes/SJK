@@ -1,13 +1,18 @@
 //! The key bindings as the SJK UI draws them (`docs/sjk-ui.md`, Settings): a
 //! category of the Settings screen, in its frame (the rail, the search, the
 //! detail column), every action under its group's sub-heading with its two
-//! keys as caps; the cap waiting for a key turns gold. The list is the
+//! keys as caps ([`crate::menu::sjk::keycap`]): a key pressed sinks its caps, the cap
+//! waiting for a key listens (a light runs round it and round its row, their gold
+//! breathing), a key that also does something else has its cap's edge in ember. The list
+//! is the
 //! classic+ panel's ([`super::classic_view::ClassicList`]), so its search, its
 //! keys and capture work as they do there.
 
 use super::classic_view::{HEADINGS, ListRow, ROWS_SCROLL_TOKEN, rebound};
 use super::*;
-use crate::menu::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text, wrap};
+use crate::menu::sjk::{
+    Frame, TextTarget, color, key_hint, key_hint_width, keycap, kit, text, wrap,
+};
 use crate::menu_widgets::TextFamily;
 use crate::settings::Rail;
 use crate::settings::sjk_view::{
@@ -141,6 +146,9 @@ impl KeybindEditor {
                     frame,
                     [ROWS_X, top, ROWS_WIDTH, LINE],
                 );
+                if self.capture {
+                    listening(&mut self.ui, frame, [ROWS_X, top, ROWS_WIDTH, LINE]);
+                }
             }
             self.ui
                 .hit_region(action as u16, frame.rect(ROWS_X, top, ROWS_WIDTH, LINE));
@@ -170,9 +178,26 @@ impl KeybindEditor {
             let waiting = |slot| focused && self.capture && self.binding_slot == slot;
             let second = Slot::of(waiting(1), &keys[1]);
             let first = Slot::of(waiting(0), &keys[0]);
-            let second_left = cap(&mut self.ui, frame, CONTROL_RIGHT, middle, second, focused);
+            let shared = |slot: usize| shared(&self.keys, action, &keys[slot]);
+            let second_left = cap(
+                &mut self.ui,
+                frame,
+                CONTROL_RIGHT,
+                middle,
+                second,
+                focused,
+                shared(1),
+            );
             let first_right = second_left - 10.0;
-            let _ = cap(&mut self.ui, frame, first_right, middle, first, focused);
+            let _ = cap(
+                &mut self.ui,
+                frame,
+                first_right,
+                middle,
+                first,
+                focused,
+                shared(0),
+            );
             // After the row: the region registered last takes the pointer.
             self.ui.hit_region(
                 SECONDARY_BASE + action as u16,
@@ -336,7 +361,39 @@ impl KeybindEditor {
     }
 }
 
-/// One key cap ending at `right`, centred on `middle`; returns its left edge.
+/// Whether `key` (a slot of `action`'s) is also one of another action's keys. Over the
+/// rows on show only, a dozen at most, each against the list of actions: no allocation.
+fn shared(keys: &[[String; 2]], action: usize, key: &str) -> bool {
+    if matches!(Slot::of(false, key), Slot::Empty) {
+        return false;
+    }
+    keys.iter().enumerate().any(|(other, bound)| {
+        other != action
+            && bound
+                .iter()
+                .any(|other_key| other_key.eq_ignore_ascii_case(key))
+    })
+}
+
+/// The row waiting for a key at `rect` (frame pixels): a light running round it and its
+/// gold breathing (still while the effects are off: the gold edge alone).
+fn listening(canvas: &mut crate::menu_widgets::MenuCanvas, frame: &Frame, rect: [f32; 4]) {
+    use crate::menu::sjk::effects::{self, live};
+    let [x, y, width, height] = rect;
+    if effects::enabled() {
+        let breath = 0.5 + 0.5 * (live::seconds() * std::f32::consts::TAU / 1.4).sin();
+        let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: frame.rect(x, y, width, height),
+            radius: 10.0 * frame.s,
+            color: color::alpha(color::gold(), 0.05 + 0.07 * breath),
+        });
+    }
+    effects::moving_border(canvas, frame, rect, 10.0, live::seconds());
+}
+
+/// One key cap ending at `right`, centred on `middle`, in the kit's glass
+/// ([`keycap::cap`]); `shared` when its key also does something else. Returns its left
+/// edge.
 fn cap(
     canvas: &mut crate::menu_widgets::MenuCanvas,
     frame: &Frame,
@@ -344,8 +401,8 @@ fn cap(
     middle: f32,
     slot: Slot<'_>,
     focused: bool,
+    shared: bool,
 ) -> f32 {
-    let s = frame.s;
     let label = match slot {
         Slot::Key(key) => key_label(key),
         Slot::Empty => "\u{2014}".to_owned(),
@@ -354,52 +411,23 @@ fn cap(
     // Rajdhani SemiBold at 19 is about 9.5 pixels a character.
     let width = (22.0 + 9.5 * label.chars().count() as f32).max(60.0);
     let left = right - width;
-    let rect = frame.rect(left, middle - CAP * 0.5, width, CAP);
-    let radius = 8.0 * s;
-    let (fill, edge, ink) = match slot {
-        Slot::Waiting => (
-            color::gold(),
-            color::gold_bright(),
-            Color::new(0.078, 0.063, 0.02, 1.0),
-        ),
-        Slot::Key(_) => (
-            color::alpha(color::space(), 0.6),
-            color::alpha(
-                if focused {
-                    color::text()
-                } else {
-                    color::holo()
-                },
-                if focused { 0.7 } else { 0.45 },
-            ),
-            color::text(),
-        ),
-        Slot::Empty => (
-            color::alpha(color::space(), 0.3),
-            color::alpha(color::holo(), 0.18),
-            color::quiet(),
-        ),
+    let tone = match slot {
+        Slot::Waiting => keycap::Tone::Listening,
+        Slot::Empty => keycap::Tone::Empty,
+        Slot::Key(_) if focused => keycap::Tone::Lit,
+        Slot::Key(_) => keycap::Tone::Key,
     };
-    let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-        rect,
-        radius,
-        color: fill,
-    });
-    let _ = canvas.draw_list_mut().push(DrawCommand::Border {
-        rect,
-        radius,
-        width: 1.5 * s,
-        color: edge,
-    });
-    text(
+    keycap::cap(
         canvas,
-        TextFamily::Display,
-        format_args!("{label}"),
-        frame.rect(left, middle - 13.0, width, 26.0),
-        19.0 * s,
-        ink,
-        FontWeight::Semibold,
-        TextAlign::Center,
+        frame.rect(left, middle - CAP * 0.5, width, CAP),
+        &label,
+        19.0 * frame.s,
+        frame.s,
+        tone,
+        keycap::Marks {
+            shared,
+            ..keycap::Marks::default()
+        },
     );
     left
 }

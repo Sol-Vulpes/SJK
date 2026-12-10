@@ -62,6 +62,13 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Server browser: the chosen server's name resolves letter by letter, its map picture leans towards the pointer under a soft light, and player counts and pings count to their new values _(Sol)_
 - Collection comes alive: the hall's tiles rise in one after another, names appear and counts tick up; the tile under the pointer lights, glows and leans while the others dim, on every Collection page and Holocrons too _(Sol, after Aceternity UI's ideas)_
 - Rarity no longer shows as a coloured bar on tiles or rows: Uncommon and up take a tinted glass and edge in their colour, Rare and up a soft glow from the top; a new medal arrives under a lamp _(Sol)_
+- Key caps are little glass keys now: the key you hold sinks its caps on every page, flashing gold and rippling; clickable ones (Esc back) glow under the pointer _(Sol)_
+- Key bindings: the key waiting to be bound listens with a running light and a breathing gold, a new key lands with a press, and a key that also does another action shows an ember edge _(Sol)_
+- Main page: the lamp over Recent servers is gone _(Sol)_
+- No more coloured bars on the side in the HUD: a chat line that mentions you, feats' medals, the player card, the vote card and the weapon/Force selector are lit as a whole, with a glowing edge _(Sol)_
+- Legendary and Mythical things catch a smoother, slower sheen everywhere, now also along their row in the Kybers list and on their hover card; hover cards light up with a glowing edge in the thing's colour and their name appearing word by word _(Sol)_
+- Opening a holocron: a lamp lights over the prize as the crate stops and as it arrives, and Legendary or Mythical prizes shimmer _(Sol)_
+- Nameplates: a new Glow style (Settings > HUD > Nameplate style, `cg_nameplateStyle 3`): dark glass with a gold edge that glows towards your crosshair, names that resolve as players come into view and a shimmer over vouched players; still with menu effects off or in Tactical mode _(Sol)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 

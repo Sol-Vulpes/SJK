@@ -7,7 +7,7 @@
 //! [`effects::enabled`] is off, and nothing here allocates a frame.
 
 use super::effects::{self, elements, live};
-use super::{Frame, color, text};
+use super::{Frame, color, kit, text};
 use crate::menu_widgets::{MenuCanvas, MenuToken, TextFamily};
 use sjk_ui::{Color, DrawCommand, Easing, FontWeight, TextAlign, Tween};
 use std::fmt;
@@ -44,42 +44,30 @@ fn pointer_near(frame: &Frame, rect: [f32; 4]) -> Option<[f32; 2]> {
 /// left; off ([`effects::enabled`]), the band and its thin edge, still.
 pub(crate) fn band(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4]) {
     let [x, y, width, height] = rect;
-    let s = frame.s;
     let area = frame.rect(x, y, width, height);
-    push(
-        canvas,
-        DrawCommand::RoundedRect {
-            rect: area,
-            radius: ROW_RADIUS * s,
-            color: color::alpha(color::holo(), 0.08),
-        },
-    );
-    // The warmth.
-    push(
-        canvas,
-        DrawCommand::RoundedRect {
-            rect: area,
-            radius: ROW_RADIUS * s,
-            color: color::alpha(color::gold(), 0.07),
-        },
-    );
-    push(
-        canvas,
-        DrawCommand::Border {
-            rect: area,
-            radius: ROW_RADIUS * s,
-            width: s.max(1.0),
-            color: band_edge(),
-        },
-    );
-    let (light, hold) = match pointer_near(frame, rect) {
+    let glow = match pointer_near(frame, rect) {
         Some(at) => (at, 1.0),
         None => (
             [area.x + area.width * 0.5, area.y + area.height * 0.5],
             LIT_EDGE,
         ),
     };
-    elements::glow_edge(canvas, frame, rect, ROW_RADIUS, light, hold);
+    kit::paint_band(
+        canvas,
+        frame,
+        rect,
+        kit::BandLook {
+            radius: ROW_RADIUS,
+            // The line-work's wash, then the warmth.
+            washes: [
+                color::alpha(color::holo(), 0.08),
+                color::alpha(color::gold(), 0.07),
+            ],
+            edge: Some((band_edge(), frame.s.max(1.0))),
+            spot: None,
+            glow: Some(glow),
+        },
+    );
 }
 
 /// The keyboard's row at `rect` (frame pixels): its lit [`band`], and a light running

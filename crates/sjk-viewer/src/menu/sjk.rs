@@ -23,6 +23,7 @@ pub(crate) mod chat_dock;
 pub(crate) mod effects;
 pub(crate) mod home;
 pub(crate) mod hover;
+pub(crate) mod keycap;
 pub(crate) mod kit;
 pub(crate) mod lit;
 pub(crate) mod loading;
@@ -611,8 +612,9 @@ pub(crate) fn text(
     canvas.set_family(TextFamily::Body);
 }
 
-/// One key cap and what it does, from `x` (window pixels) on the line whose
-/// top is `y`; returns the x after it. `s` is the layout scale.
+/// Key caps and what they do, from `x` (window pixels) on the line whose top is `y`;
+/// returns the x after it. `s` is the layout scale. The caps are [`keycap`]'s: they
+/// sink and flash while their key is held.
 pub(crate) fn key_hint(
     canvas: &mut MenuCanvas,
     keys: &[&str],
@@ -621,54 +623,26 @@ pub(crate) fn key_hint(
     y: f32,
     s: f32,
 ) -> f32 {
-    let height = 24.0 * s;
-    // The characters' room grows with the menu text size (`ui_textScale`).
-    let k = crate::text::style::current().scale.max(0.5);
-    let mut x = x;
-    for key in keys {
-        // Rajdhani Bold at 15 is about 8 pixels a character.
-        let width = (18.0 + 8.2 * k * key.len() as f32) * s;
-        let cap = Rect::new(x, y, width, height);
-        let _ = canvas.draw_list_mut().push(DrawCommand::Border {
-            rect: cap,
-            radius: 5.0 * s,
-            width: s.max(1.0),
-            color: color::alpha(color::holo(), 0.45),
-        });
-        text(
-            canvas,
-            TextFamily::Display,
-            format_args!("{key}"),
-            cap,
-            17.0 * s,
-            color::text(),
-            FontWeight::Semibold,
-            TextAlign::Center,
-        );
-        x += width + 6.0 * s;
-    }
-    let action_width = (12.0 + 7.6 * k * action.len() as f32) * s;
-    text(
-        canvas,
-        TextFamily::Body,
-        format_args!("{action}"),
-        Rect::new(x + 4.0 * s, y, action_width, height),
-        15.0 * s,
-        color::muted(),
-        FontWeight::Regular,
-        TextAlign::Start,
-    );
-    x + 4.0 * s + action_width
+    keycap::hint(canvas, keys, action, x, y, s)
 }
 
 /// Width [`key_hint`] takes for `keys` and `action`, to right-align a row.
 pub(crate) fn key_hint_width(keys: &[&str], action: &str, s: f32) -> f32 {
-    let k = crate::text::style::current().scale.max(0.5);
-    let caps: f32 = keys
-        .iter()
-        .map(|key| (18.0 + 8.2 * k * key.len() as f32 + 6.0) * s)
-        .sum();
-    caps + 4.0 * s + (12.0 + 7.6 * k * action.len() as f32) * s
+    keycap::hint_width(keys, action, s)
+}
+
+/// A [`key_hint`] that is a button answering to `token`: it registers its region, lights
+/// under the pointer and sinks when clicked ([`keycap::hint_button`]).
+pub(crate) fn key_hint_button(
+    canvas: &mut MenuCanvas,
+    token: u16,
+    keys: &[&str],
+    action: &str,
+    x: f32,
+    y: f32,
+    s: f32,
+) -> f32 {
+    keycap::hint_button(canvas, token, keys, action, x, y, s)
 }
 
 /// Where the top bar's way back starts and its middle line, in frame pixels.
@@ -700,8 +674,7 @@ pub(crate) fn top_bar(
 ) {
     let s = frame.s;
     let [x, y] = frame.point(BAR_X, BAR_Y - 12.0);
-    let end = key_hint(canvas, &["Esc"], back, x, y, s);
-    canvas.hit_region(back_token, Rect::new(x, y, end - x, 24.0 * s));
+    let end = key_hint_button(canvas, back_token, &["Esc"], back, x, y, s);
     let title_x = (end - frame.origin[0]) / s + 22.0;
     text(
         canvas,

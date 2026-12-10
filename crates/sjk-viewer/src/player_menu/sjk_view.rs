@@ -20,7 +20,8 @@ use super::rows::{
 use super::saber::{PALETTE, SaberStyle};
 use super::*;
 use crate::menu::sjk::{
-    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_width, kit, text, wrap,
+    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_button, key_hint_width, kit,
+    text, wrap,
 };
 use crate::menu_widgets::{BACK_TOKEN, TAB_BASE, TextFamily};
 use sjk_client::{ForcePower, ForceSide, LegacyCatalogStatus};
@@ -739,9 +740,7 @@ impl PlayerMenu {
             ReturnTarget::MainMenu => "Main menu",
             ReturnTarget::InGame => "Game menu",
         };
-        let end = key_hint(&mut self.canvas, &["Esc"], back, x, y, s);
-        self.canvas
-            .hit_region(BACK_TOKEN, sjk_ui::Rect::new(x, y, end - x, 24.0 * s));
+        let end = key_hint_button(&mut self.canvas, BACK_TOKEN, &["Esc"], back, x, y, s);
         let title_x = (end - frame.origin[0]) / s + 22.0;
         let name = crate::profile_hub::title(&self.draft.name);
         text(

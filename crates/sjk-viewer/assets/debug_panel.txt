@@ -11582,3 +11582,29 @@ change: Every Collection page lights the tile/row under the pointer and dims the
 change: No coloured bar on tiles/rows: tier shows as tinted glass, edge and top glow.
 test: Open the Collection: tiles rise one by one, counts tick. Point at a tile: others dim.
 test: Kybers wall/list, Forge shop, Tags, Toys, Holocrons: hovered item lit, the rest dimmed.
+
+[fx-keys]
+area: Menus & settings
+title: Glass key caps that press with their key; Key bindings listens
+change: Every SJK UI key cap is a glass key (lighter face on a darker lip), menu/sjk/keycap.rs.
+change: Holding a key sinks its caps on screen, flashes them gold and ripples; Esc back glows.
+change: Key bindings: the waiting cap and row listen; main page lamp over servers removed.
+test: Main page: hold Up or Down: that hint cap sinks, flashes gold, springs back on release.
+test: Key bindings: Enter on a row: "Press a key" breathes, a light runs round cap and row.
+
+[fx-hud]
+area: HUD
+title: HUD without side bars; rare sheens, lit hover cards, a lamp over holocron prizes
+change: Chat mention, feats medals, player card, vote, selector: glowing edge, no side bar.
+change: Legendary/Mythical sheen is the kit's shimmer (wall, list rows, Forge, hover cards).
+change: Hover and chat name cards light and press; crate stop and prize light a lamp.
+test: In a match: get @mentioned, open a player card, start a testvote, switch weapons.
+test: Open a holocron: lamp at the crate's stop and over the prize; ui_effects 0: all still.
+
+[fx-nameplate]
+area: HUD
+title: Nameplates: new Glow style in the SJK UI look (cg_nameplateStyle 3)
+change: Glow plate: dark glass, gold edge glowing towards the crosshair, full on your target.
+change: Names resolve from gold glyphs as a plate comes into view; vouched players shimmer.
+test: Settings > HUD > Nameplate style: Glow. Turn: the lit side follows; aim at a player.
+test: ui_effects 0 or cg_tactical 1: edge still, names at once. Other styles look unchanged.
