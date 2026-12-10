@@ -147,7 +147,9 @@ What follows the theme besides the screens: the acrylic glass's tint (`color::ti
 the light on its top edge (`ui_shapes.wgsl`, white leaning to the tint's hue), the SJK UI's
 scrollbars (`MenuCanvas::sjk_scrollbar`: the thumb muted, the line-work while hovered or
 held) and the holo frame of SJK players' nameplates ([client.md](client.md#nameplates)).
-What does not: the settings and quick wheel icons, which are pictures; the classic menus
+What does not: the settings and quick wheel icons, which are pictures (gold and glow
+since 10/12/2026: gold symbols on dark glass, ringed in their family's colour, which
+sits on every theme; [assets/settings](../crates/sjk-viewer/assets/settings/README.md)); the classic menus
 and classic+ panels' own colours; the emblem.
 
 ### Acrylic glass
