@@ -1850,7 +1850,7 @@ impl Panel {
                 rect: frame.rect(LIST_X, y + 1.0, LIST_WIDTH, height - 2.0),
                 radius: 10.0 * s,
                 width: 1.2 * s,
-                color: color::alpha(color::gold_bright(), 0.6),
+                color: color::alpha(color::gold_bright(), 0.85),
             });
         }
         let middle = y + height * 0.5;
