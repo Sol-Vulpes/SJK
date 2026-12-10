@@ -1527,6 +1527,7 @@ mod tests {
                 name: None,
                 description: None,
                 group: None,
+                retired: false,
             }],
             ..profile("aaaaaaaaaaaaaaaa", "^1Sol")
         }

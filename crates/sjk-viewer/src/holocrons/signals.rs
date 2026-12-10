@@ -235,6 +235,8 @@ mod tests {
             server_time: 0,
             attacker_force: 0,
             attacker_weapon: 0,
+            attacker_hook_held: false,
+            attacker_pulled: false,
         }
     }
 

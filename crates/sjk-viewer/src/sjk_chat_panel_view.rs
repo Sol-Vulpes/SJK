@@ -363,6 +363,7 @@ impl Panel {
         let (listed, bottom) = self.people(&frame, inputs, measure);
         self.follow_card(named.or(listed));
         self.composer(&frame, inputs);
+        self.mention_view(&frame, inputs, measure);
         // The window's list stands where the chosen message goes.
         if self.shown.list_rect.is_none() {
             self.chosen(&frame, inputs, measure, bottom + CHOSEN_GAP);
@@ -491,6 +492,23 @@ impl Panel {
             let row = [LIST_X - 18.0, y - 4.0, LIST_WIDTH + 18.0, tall - 4.0];
             if self.focus == token || self.selected == Some(message.id) {
                 kit::band(&mut self.ui, frame, row);
+            }
+            // A line that mentions the player (`mentions.rs`) on a gold band, a gold bar
+            // at its left.
+            if !laid.muted
+                && !laid.drop
+                && laid.official.is_none()
+                && !inputs.muted.contains(&message.key_id)
+                && crate::mentions::mentions_me(&message.key_id, &message.text)
+            {
+                self.ui.accent_bar(
+                    frame.rect(row[0], row[1], row[2], row[3]),
+                    sjk_chat_look::gold(0.12),
+                );
+                self.ui.accent_bar(
+                    frame.rect(row[0], row[1], 3.0, row[3]),
+                    sjk_chat_look::gold(0.95),
+                );
             }
             self.message(frame, laid, y, measure);
             self.ui
@@ -1378,6 +1396,73 @@ impl Panel {
                 RETRY_TOKEN,
             );
             self.order.push(RETRY_TOKEN);
+        }
+    }
+
+    /// The list under `@` (`mentions.rs`) over the newest messages, right above the field:
+    /// the people the hub lists online or recently whose name fits what follows the `@`,
+    /// the best fit nearest the field, the chosen one on the focused row's band. The
+    /// people are read again when the chat changes.
+    fn mention_view(&mut self, frame: &Frame, inputs: &Inputs<'_>, measure: &Measure<'_>) {
+        const ROW: f32 = 36.0;
+        const PAD: f32 = 8.0;
+        const WIDTH: f32 = 420.0;
+        if let Some(chat) = inputs.chat
+            && self.mention_from != Some(chat.revision)
+        {
+            self.mention_from = Some(chat.revision);
+            self.mention_people = chat.people.as_ref().map_or_else(Vec::new, |people| {
+                crate::mentions::people_names(people, crate::mentions::own_key().as_deref())
+            });
+        }
+        let Some(shown) = self.mention_list().filter(|_| self.focus == FIELD_TOKEN) else {
+            return;
+        };
+        let s = frame.s;
+        let height = shown.count as f32 * ROW + PAD * 2.0;
+        let top = FIELD_Y - 10.0 - height;
+        let panel = frame.rect(LIST_X, top, WIDTH, height);
+        // Text draws over every shape: the messages' under the list go.
+        leave_out_text_under(&mut self.ui, measure, panel);
+        let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: panel,
+            radius: 12.0 * s,
+            color: color::alpha(color::space(), 0.96),
+        });
+        let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+            rect: panel,
+            radius: 12.0 * s,
+            width: 1.5 * s,
+            color: color::alpha(color::holo(), 0.45),
+        });
+        for slot in 0..shown.count {
+            let y = top + height - PAD - (slot + 1) as f32 * ROW;
+            let row = [LIST_X + PAD, y, WIDTH - PAD * 2.0, ROW];
+            let chosen = slot == shown.chosen;
+            if chosen {
+                kit::band(&mut self.ui, frame, row);
+            }
+            let token = MENTION_BASE + slot as u16;
+            self.ui
+                .hit_region(token, frame.rect(row[0], row[1], row[2], row[3]));
+            let name = self
+                .mention_people
+                .get(shown.found[slot])
+                .map_or("", String::as_str);
+            text(
+                &mut self.ui,
+                TextFamily::Body,
+                format_args!("@{name}"),
+                frame.rect(row[0] + 16.0, y + (ROW - 22.0) * 0.5, row[2] - 24.0, 22.0),
+                17.0 * s,
+                if chosen {
+                    sjk_chat_look::gold(1.0)
+                } else {
+                    color::text()
+                },
+                FontWeight::Semibold,
+                TextAlign::Start,
+            );
         }
     }
 

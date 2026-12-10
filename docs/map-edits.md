@@ -86,6 +86,18 @@ A client older than this release reads a document with a covered sky side and sk
 face alone (its face check refuses a sky side; the rest of the document applies), so
 publish sky covers once a release carries them. Sky swaps already work on older clients.
 
+## Seasonal decorations
+
+Placed models from a seasonal pack (the folders listed in
+[decorations.rs](../crates/sjk-viewer/src/map_edits/decorations.rs), one entry per pack
+with why: today `models/map_objects/sjk_xmas/`, Kushina's Christmas props) are not drawn
+while [Tactical](client.md#tactical-mode) is on at any level, `cg_tacticalDuel`'s in a duel
+included, or while Do not disturb is on in a duel (Creo, 09/12/2026: "it blocks part of
+the duelling area and my camera"). They are never solid, so only the view changes. The
+rest of the map's edits stays, the lights staff put by the props included, and the
+editor's panel, while shown, draws them all. Another season's pack is a new entry of the
+table, not code.
+
 ## Weather
 
 A `weather` edit (05/11/2026, Sol: "save remaps of weather too, synced with SJK, so I
