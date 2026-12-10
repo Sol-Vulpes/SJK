@@ -1,8 +1,10 @@
 //! Small menu flourishes shaded per pixel over a fixed area ([`crate::DrawCommand::Effect`]):
 //! a lamp over a title, meteors crossing an area, a spotlight under the pointer, a light
-//! running round a button's edge and twinkling sparkles. Each is one quad (the moving
-//! border four thin strips along its edge), no texture, no pass of its own, a short fixed
-//! loop at most, and nothing computed where it does not show.
+//! running round a button's edge, twinkling sparkles, a tile's edge glowing near the
+//! pointer, a light sweeping across a button and a ring spreading from a click. Each is
+//! one quad (the moving border and the glowing edge four thin strips along the edge), no
+//! texture, no pass of its own, a short fixed loop at most, and nothing computed where it
+//! does not show.
 //!
 //! [`shade`] is the reference for `ui_shapes.wgsl`, which evaluates the same expressions
 //! per fragment, and for CPU previews; [`pieces`] says which rectangles a renderer covers.
@@ -30,6 +32,17 @@ pub enum EffectKind {
     MovingBorder,
     /// Small four-pointed stars twinkling in and out across the area.
     Sparkles,
+    /// The area's rounded edge glowing where it is nearest `focus` (pixels from the
+    /// area's top left, the pointer, which may be outside it), as strong as `amount`.
+    GlowEdge,
+    /// A slanted band of light sweeping once across the rounded area from left to right
+    /// over [`SHIMMER_SWEEP`] seconds of `time` (seconds since the sweep began); nothing
+    /// after it.
+    Shimmer,
+    /// A ring spreading from `focus` (the click, pixels from the area's top left) to the
+    /// rounded area's far corner, a faint wash inside it, as far as `amount` (0 at the
+    /// click to 1 gone), cut to the area.
+    Ripple,
 }
 
 /// One flourish over its area.
@@ -59,6 +72,11 @@ pub const BORDER_INSIDE: f32 = 8.0;
 pub const METEORS: usize = 6;
 /// A sparkle's cell, pixels: at most one sparkle in each.
 pub const SPARKLE_CELL: f32 = 28.0;
+/// Seconds the shimmer's band takes to cross its area.
+pub const SHIMMER_SWEEP: f32 = 0.9;
+/// How far the glowing edge's light reaches along the edge from the pointer, a share of
+/// the area's longer side.
+pub const GLOW_REACH: f32 = 0.42;
 
 fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
@@ -80,7 +98,7 @@ const WHITE: [f32; 3] = [1.0, 1.0, 1.0];
 /// nothing), at most four. The count used comes second.
 pub fn pieces(effect: &Effect, rect: Rect) -> ([Rect; 4], usize) {
     let mut out = [rect; 4];
-    if effect.kind != EffectKind::MovingBorder {
+    if !matches!(effect.kind, EffectKind::MovingBorder | EffectKind::GlowEdge) {
         return (out, 1);
     }
     let (o, i) = (BORDER_OUTSIDE, BORDER_INSIDE);
@@ -178,6 +196,9 @@ pub fn shade(point: [f32; 2], size: [f32; 2], effect: &Effect) -> [f32; 4] {
         EffectKind::Spotlight => spotlight(point, size, effect),
         EffectKind::MovingBorder => moving_border(point, size, effect),
         EffectKind::Sparkles => sparkles(point, effect),
+        EffectKind::GlowEdge => glow_edge(point, size, effect),
+        EffectKind::Shimmer => shimmer(point, size, effect),
+        EffectKind::Ripple => ripple(point, size, effect),
     };
     [r, g, b, (a * effect.alpha).clamp(0.0, 1.0)]
 }
@@ -349,6 +370,82 @@ fn sparkles([x, y]: [f32; 2], effect: &Effect) -> [f32; 4] {
     )
 }
 
+/// The glowing edge: the line on the rounded edge and a soft glow either side of it,
+/// lit by how near the pointer is, white where nearest; nothing off the edge's band.
+fn glow_edge(point: [f32; 2], size: [f32; 2], effect: &Effect) -> [f32; 4] {
+    let amount = effect.amount.clamp(0.0, 1.0);
+    let edge = rounded_distance(point, size, effect.radius);
+    if amount <= 0.0 || !(-BORDER_INSIDE..=BORDER_OUTSIDE).contains(&edge) {
+        return [0.0; 4];
+    }
+    let reach = size[0].max(size[1]) * GLOW_REACH;
+    let dx = (point[0] - effect.focus[0]) / reach;
+    let dy = (point[1] - effect.focus[1]) / reach;
+    let near = (-(dx * dx + dy * dy) * 2.0).exp();
+    let line = (-edge * edge).exp();
+    let glow = (-(edge / 5.0) * (edge / 5.0)).exp() * 0.5;
+    with(
+        mix3(effect.colour, WHITE, near * near * 0.7),
+        (near * (line + glow) * amount).min(1.0),
+    )
+}
+
+/// The shimmer: a slanted band of light, a bright core in a soft glow, crossing the
+/// rounded area once; nothing before or after its sweep or away from the band.
+fn shimmer(point: [f32; 2], size: [f32; 2], effect: &Effect) -> [f32; 4] {
+    let [w, h] = size;
+    let progress = effect.time / SHIMMER_SWEEP;
+    if !(0.0..1.0).contains(&progress) {
+        return [0.0; 4];
+    }
+    let band = (w * 0.09).max(10.0);
+    let eased = smoothstep(0.0, 1.0, progress);
+    let centre = -band * 3.0 + (w + band * 6.0) * eased;
+    // Slanted: the band leans right towards its top.
+    let d = point[0] - (h * 0.5 - point[1]) * 0.45 - centre;
+    if d.abs() > band * 3.0 {
+        return [0.0; 4];
+    }
+    let outside = rounded_distance(point, size, effect.radius);
+    let coverage = (0.5 - outside).clamp(0.0, 1.0);
+    let soft = (-(d / band) * (d / band)).exp() * 0.32;
+    let core = (-(d / (band * 0.25)) * (d / (band * 0.25))).exp() * 0.45;
+    // It comes in and goes out at the button's ends.
+    let life = (progress * PI).sin().sqrt();
+    with(
+        mix3(effect.colour, WHITE, 0.7 + core * 0.3),
+        (soft + core) * life * coverage,
+    )
+}
+
+/// The ripple: a ring spreading from the click to the far corner and thinning as it
+/// goes, a faint wash inside it, both fading out; cut to the rounded area.
+fn ripple(point: [f32; 2], size: [f32; 2], effect: &Effect) -> [f32; 4] {
+    let amount = effect.amount;
+    if !(0.0..1.0).contains(&amount) {
+        return [0.0; 4];
+    }
+    let outside = rounded_distance(point, size, effect.radius);
+    let coverage = (0.5 - outside).clamp(0.0, 1.0);
+    if coverage <= 0.0 {
+        return [0.0; 4];
+    }
+    let [fx, fy] = effect.focus;
+    let far = fx.max(size[0] - fx).hypot(fy.max(size[1] - fy));
+    // Fast at first, slowing as it reaches the corners.
+    let grown = 1.0 - (1.0 - amount) * (1.0 - amount);
+    let radius = far * grown;
+    let distance = (point[0] - fx).hypot(point[1] - fy);
+    let fade = 1.0 - amount;
+    let width = 3.0 + 6.0 * amount;
+    let ring = (-((distance - radius) / width) * ((distance - radius) / width)).exp();
+    let wash = (1.0 - smoothstep(radius - 1.0, radius + 1.0, distance)) * 0.16;
+    with(
+        mix3(effect.colour, WHITE, ring * 0.6),
+        ((ring * 0.75 + wash) * fade * coverage).min(1.0),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -495,6 +592,72 @@ mod tests {
                 .iter()
                 .any(|piece| piece.contains(crate::Vec2::new(150.0, 30.0)))
         );
+    }
+
+    /// The glowing edge lights the edge near the pointer, not the far side, nor the middle,
+    /// and only its edge strips are drawn.
+    #[test]
+    fn the_glowing_edge_lights_the_edge_nearest_the_pointer() {
+        let mut glow = effect(EffectKind::GlowEdge);
+        let size = [300.0, 200.0];
+        glow.focus = [300.0, 100.0];
+        let near = shade([300.0, 100.0], size, &glow)[3];
+        let far = shade([0.0, 100.0], size, &glow)[3];
+        assert!(near > 0.8, "{near}");
+        assert!(far < 0.02, "{far}");
+        assert_eq!(shade([150.0, 100.0], size, &glow)[3], 0.0);
+        // The pointer just outside still lights the edge by it.
+        glow.focus = [340.0, 100.0];
+        assert!(shade([300.0, 100.0], size, &glow)[3] > 0.4);
+        glow.amount = 0.0;
+        assert_eq!(shade([300.0, 100.0], size, &glow)[3], 0.0);
+        let (_, count) = pieces(&glow, Rect::new(0.0, 0.0, 300.0, 200.0));
+        assert_eq!(count, 4);
+    }
+
+    /// The shimmer's band crosses once, left to right, and nothing shows after it.
+    #[test]
+    fn the_shimmer_crosses_once() {
+        let mut sweep = effect(EffectKind::Shimmer);
+        let size = [240.0, 56.0];
+        sweep.radius = 28.0;
+        let brightest = |sweep: &Effect| {
+            (0..240)
+                .map(|x| (x, shade([x as f32, 28.0], size, sweep)[3]))
+                .fold(
+                    (0, 0.0),
+                    |best, (x, a)| if a > best.1 { (x, a) } else { best },
+                )
+        };
+        sweep.time = SHIMMER_SWEEP * 0.3;
+        let early = brightest(&sweep);
+        sweep.time = SHIMMER_SWEEP * 0.7;
+        let late = brightest(&sweep);
+        assert!(early.1 > 0.3 && late.1 > 0.3, "{early:?} {late:?}");
+        assert!(late.0 > early.0, "{early:?} {late:?}");
+        sweep.time = SHIMMER_SWEEP + 0.1;
+        assert_eq!(brightest(&sweep).1, 0.0);
+        // Cut to the pill: nothing in its corner.
+        sweep.time = 0.0;
+        assert_eq!(shade([1.0, 1.0], size, &sweep)[3], 0.0);
+    }
+
+    /// The ripple's ring spreads from the click and is gone at its end.
+    #[test]
+    fn the_ripple_spreads_from_the_click_and_fades() {
+        let mut ring = effect(EffectKind::Ripple);
+        let size = [240.0, 56.0];
+        ring.focus = [60.0, 28.0];
+        ring.amount = 0.0;
+        assert!(shade([60.0, 28.0], size, &ring)[3] > 0.5);
+        assert!(shade([200.0, 28.0], size, &ring)[3] < 0.01);
+        ring.amount = 0.6;
+        let radius = 60.0_f32.max(180.0).hypot(28.0) * (1.0 - 0.4 * 0.4);
+        let on_ring = shade([60.0 + radius, 28.0], size, &ring)[3];
+        let inside = shade([60.0 + radius * 0.5, 28.0], size, &ring)[3];
+        assert!(on_ring > inside, "{on_ring} {inside}");
+        ring.amount = 1.0;
+        assert_eq!(shade([60.0, 28.0], size, &ring)[3], 0.0);
     }
 
     #[test]
