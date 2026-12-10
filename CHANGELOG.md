@@ -39,6 +39,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Status bar: your toys now stand on the left; Settings > HUD > Status bar can put them back on the right (`cg_statusBarToysSide`), make the bar smaller or larger (`cg_statusBarSize`) and pick a clear, glass or dark background (`cg_statusBarGlass`); the match's time left now sits on the left too, after your score _(Sol)_
 - Tactical mode: choose from which level servers' texture swaps (remaps) go: Minimal, Medium, Max or never (`cg_tacticalRemaps`, Settings > Game options > Tactical hides remaps). They go and come back at once, in duels too, without touching your own remap settings _(Sol, after Creo's idea)_
 - Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_
+- Rig models: a `dynamic` line can say `hands`, so hair and cloth are kept out of the hands and fingers as well as the arms _(Kushina)_
 - Settings > Maps and remaps lists the maps you set without or with remaps; delete a name there to unblock it, no console needed _(Sol)_
 - Server browser: the search finds players too: type a friend's name and the servers they play on show, with their name under the server's _(Sol, after base JA's Find Player)_
 - Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
@@ -49,7 +50,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Settings: the search understands more of the words players use: American spellings (color), zoom, third person, ssao, dlss, lag, nametag, toys and more _(Sol)_
 - New Settings rows: Widescreen FOV (Display), Packets per second and Download server files (Network) _(Sol)_
 - Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
-- Rig models: a `dynamic` line can say `hands`, so hair and cloth are kept out of the hands and fingers as well as the arms _(Kushina)_
+- Effects gallery, page 2: `ui_effectsGallery` gets a second page (Tab, Q/E or its buttons) with eight more SJK UI elements to choose from: a tile edge glowing near the pointer, a shimmer over a button, a decrypting title, a counting number, flip words, focus cards, a dock with springing labels and a press with a ripple; the spotlight and tilt now follow only the real pointer _(Sol, after Aceternity UI's ideas)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 
