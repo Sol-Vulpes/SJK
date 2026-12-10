@@ -853,6 +853,19 @@ impl ViewerConsole {
         self.collection_panel.transition_for_shot(at);
     }
 
+    /// The Kybers row of blade `id` (0 is the stock blade's), as the page lists them now,
+    /// for a world shot.
+    #[cfg(test)]
+    pub(crate) fn collection_shader_row_for_shot(&self, id: &str) -> Option<usize> {
+        self.collection_panel.shader_row_for_shot(id)
+    }
+
+    /// Set the Collection's clock (seconds) for a world shot.
+    #[cfg(test)]
+    pub(crate) fn collection_seconds_for_shot(&mut self, seconds: f32) {
+        self.collection_panel.shot_seconds = Some(seconds);
+    }
+
     /// Show the hover card of the Collection tab's thing `index`, for a world shot.
     #[cfg(test)]
     pub(crate) fn collection_hover_for_shot(&mut self, index: Option<usize>) {

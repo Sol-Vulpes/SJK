@@ -1843,6 +1843,17 @@ impl Panel {
             chosen,
             hovered,
         );
+        // A held Legendary blade or better catches its tier's slow sheen along its row.
+        if let Some(tier) = row.tier() {
+            rarity_fx::sheen_over(
+                self.ui.draw_list_mut(),
+                rarity_fx::Item::of(tier, row.owned, rarity_fx::Size::Small),
+                frame.rect(LIST_X, y, LIST_WIDTH, height),
+                10.0 * s,
+                s,
+                crate::menu::sjk::effects::live::seconds(),
+            );
+        }
         if row.new && !chosen {
             // A New one not seen yet: a gold ring round the row, with its sticker
             // (Creyon, 31/10/2026; a ring, not a side mark, since 10/12/2026).

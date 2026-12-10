@@ -5026,7 +5026,7 @@ commands, [`SentCommands`](../crates/sjk-client/src/sent_commands.rs)), or calle
 (the server counts its caller's YES), the card folds to one 64-pixel row (`VoteRow`): the
 time bar along its top, the YES count, the proposal (a poll's question, on as many lines
 as it takes) over the YES / NO bar and the NO count, so it only shows what is asked and how the vote goes, and F1 / F2 are push and pull again. A team vote's card stands under the global one. It is drawn as SJK's
-menu cards are (dark plate, holo edge, gold mark and time bar), in the HUD's font even under
+menu cards are (dark plate, holo edge glowing gold over its heading, and time bar; no mark beside the heading since 10/12/2026), in the HUD's font even under
 `ui_gameFont`, and stands under the match timer. The HUD edit mode drags it during a vote.
 
 `testvote` shows a made-up vote on the panel for 30 seconds, its counts growing, for
@@ -5157,7 +5157,10 @@ the session log too.
 All of one kill's feats show at once, in the order of the table's families (HOOKED!,
 First Blood, the chain, the spree, Spree Ended, Revenge). A medal pops in, holds 2.5 s of
 server time and fades over 0.7 s; up to four stack, the newest on top, under the vote,
-timer and warmup line. It is part of the HUD's draw list, so it hides with the HUD, and
+timer and warmup line. A medal's plate is edged all round in its family's colour, the edge
+glowing over its top, and a slow sheen crosses it once as it settles (since 10/12/2026;
+no bar at its side; the glow and sheen keep still with `ui_effects 0` or Tactical mode,
+[hud_light.rs](../crates/sjk-viewer/src/hud_light.rs)). It is part of the HUD's draw list, so it hides with the HUD, and
 the HUD edit mode moves it (a sample medal shows while it is open). The pictures are
 `gfx/sjk/feats/<id>.png`, drawn by [feat_assets.py](../scripts/feat_assets.py) and bundled
 below all game data, so a PK3 replaces them; they live in their own 4 x 4 texture (the
@@ -6112,7 +6115,9 @@ are in [identity.md](identity.md).
 Look at a player, keeping the view steady, and a card appears beside their hips
 ([player_card.rs](../crates/sjk-viewer/src/hud/player_card.rs)): a leader runs from a
 dot at the player's hips (10 units above the origin, near the humanoid skeleton's
-pelvis; a crouch lowers it by half the box's drop) to the card, centred on it. While the
+pelvis; a crouch lowers it by half the box's drop) to the card, centred on it. The card's
+edge is in its accent colour all round, glowing where the leader comes in (since
+10/12/2026; no bar at its side). While the
 card is up a ring in the card's accent colour (red or blue by team, else SJK's light
 blue), fading with it, runs around the outside of the player's body and only the
 outside: no line where an arm crosses the chest

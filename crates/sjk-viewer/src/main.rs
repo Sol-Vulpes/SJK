@@ -179,6 +179,7 @@ mod holocron_banners;
 mod holocrons;
 mod hud;
 mod hud_edit;
+mod hud_light;
 mod hud_runtime;
 mod impact_spawn;
 mod impacts;

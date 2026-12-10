@@ -372,6 +372,11 @@ its washes, edge, spotlight and glowing edge), each unchanged. Team colours (the
 | Server browser's left column and Create game's controls | Press (16), glowing edge (9) | A click on a cycler (or another control of Create game's rows) sinks it and springs it back, its edge lit round the click and fading; the pointer on a cycler lights its edge nearest it |
 | Create game's map picture, the SJK chat panel's people card | Spotlight (3) + glowing edge (9) | The pointer on them takes the soft light and their edge lit nearest it, eased (`lit::picture`) |
 | New medal pop-up | Lamp (1) | A lamp over the medal: its white line just above it, its gold cone falling on it, opening as the medal arrives, fading as it leaves |
+| The game's chat feed (since `personal/fx-hud`, 10/12/2026) | Glowing edge (9) | A line that mentions the player is lit as a whole, a warm gold band in a thin gold edge, its edge glowing (`hud_light::lit`); the chosen name in the list under `@` the same. No bar at either's side. Over a match with Tactical mode, the band and its edge, still |
+| The HUD's other pieces (since `personal/fx-hud`) | Glowing edge (9), shimmer (10) | Nothing over the match carries a coloured stripe any more ([hud_light.rs](../crates/sjk-viewer/src/hud_light.rs)): a feat's medal is edged all round in its family's colour, glowing over its top, a slow sheen crossing it once as it settles; the player card's edge is in its team colour, glowing where its leader comes in; the vote card glows over its heading instead of a gold mark beside it; the weapon and Force selector's chosen entry sits on a lit band; Credits' people cards glow by the name instead of a bar down their side |
+| Chat name card (`sender_card.rs`) | Spotlight (3), glowing edge (9), press (16) | The pointer on the card: a soft light under it and the edge glowing nearest it (gold for an SJK player); its buttons sink when clicked with a ring spreading from the click, their edge lit under the pointer (`hud_light::card`, `hud_light::button`) |
+| Rarity's sheen (`rarity_fx`) | Shimmer (10) | The slanted sheen a Legendary or Mythical (Secret, Unique) thing catches every four seconds is the kit's shimmer: one shaded band with a soft glow, cut to the frame's corners, slowed to the sheen's 1.4 s crossing, in the tier's colour lifted towards white (the stair of fades it was stays with the effects off). It shows wherever `rarity_fx` draws (the Kybers wall and card, the Forge's grid, offers and crafts, the Holocrons page, the player menu), and now also along a held Legendary or Mythical blade's row in the Kybers list (`rarity_fx::sheen_over`) and on its hover card |
+| Holocron opening's reveal | Lamp (1), shimmer (10) | The crate's strip coming to rest lights a lamp over the prize's tile in its colour (a grand find's tile catches a sheen as it lands); the prize arriving (a blade, a tag, kyber shards, or a card once it has turned over) lights a lamp just above it, its cone in the prize's colour falling on it, and a Legendary or Mythical prize catches a slow sheen every four seconds once it has settled (`reveal_light`). Off: the ceremony as before |
 
 #### Key caps
 
@@ -3152,6 +3157,13 @@ takes no input.
 | Toy | everyone's, and where to light it | "Yours" |
 | Card (a binder tile) | from opening holocrons: how many holocrons found hold a card of its rarity ([loot table](holocrons.md#loot-table)), one of how many of that rarity | its rarity, kind and set, no number (a sealed tile: picked when revealed); the copies by finish and edition and when the first was found, or "Not found yet" |
 | Holocron tier (Holocrons tab) | found by playing, the pace and the daily cap | the tier's share of drops and staff gifts; how many held |
+
+With the menus' effects on (since `personal/fx-hud`, 10/12/2026) a hover card is lit
+(`hover::draw_lit`, `hover::Lit`): a soft spotlight inside it on its thing's side at its
+title's height, its edge glowing in the thing's colour nearest the pointer, its title
+coming in word by word as it fades in (`effects::reveal_in`), and a held Legendary kyber
+or better (or a Legendary or Mythical holocron tier) catching its tier's slow sheen. A
+note a click opened stays plain. Off: the card as before.
 
 Text draws over every shape, so the card
 asks its canvas to leave out the page's glyphs under it (`MenuCanvas::cover`, dropping
