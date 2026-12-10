@@ -23,6 +23,10 @@ pub(super) const PM_LIST: u16 = 111;
 /// The list's tokens, newest whisperer first.
 const PM_LIST_TOKENS: std::ops::Range<u16> = PM_LIST..PM_LIST + super::view::PM_LIST_MAX as u16;
 
+/// The list under `@`'s rows' tokens (`chat/view/composer.rs`).
+const MENTION_ROWS: std::ops::Range<u16> =
+    super::view::MENTION_ROW..super::view::MENTION_ROW + crate::mentions::LIST_MAX as u16;
+
 /// Keys the composer acts on itself rather than typing their text.
 fn handled_key(key: KeyCode) -> bool {
     matches!(
@@ -74,6 +78,10 @@ impl ChatOverlay {
         // platform reported text for them (see `input::dead_key`).
         if handled_key(key) {
             input.dead.other_key(text);
+        }
+        // The list under `@` takes its keys while it shows (`chat/mention.rs`).
+        if self.mention_key(key) {
+            return ChatInputResult::None;
         }
         match key {
             // A pinned sender card goes first, the composer with the next Escape.
@@ -143,6 +151,7 @@ impl ChatOverlay {
                 }
             }
         }
+        self.mention_follow();
         ChatInputResult::None
     }
 
@@ -389,6 +398,9 @@ impl ChatOverlay {
                 self.close_tab(super::tabs::ROW[usize::from(token - row_tools::CLOSE)]);
             }
             token if PM_LIST_TOKENS.contains(&token) => self.pick_pm(usize::from(token - PM_LIST)),
+            token if MENTION_ROWS.contains(&token) => {
+                self.mention_pick(usize::from(token - super::view::MENTION_ROW));
+            }
             LATEST => {
                 self.scroll = 0;
                 self.unread = 0;

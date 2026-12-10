@@ -993,7 +993,8 @@ values the same way), so `rate 0` or `snaps 0` typed in the console no longer st
 joins and every later userinfo update (until 11/10/2026 the client refused them).
 The server still applies its own `sv_maxRate` and `sv_fps`.
 
-Commands wait for a move packet. `cl_maxpackets` (SJK default 125, clamped 15 to
+Commands wait for a move packet. `cl_maxpackets` (Settings > Network > Packets per
+second since 10/12/2026; SJK default 125, clamped 15 to
 1000 like JoF EternalJK) sets how often one may leave: at most every
 `1000 / cl_maxpackets` whole milliseconds, carrying every command made since the
 previous packet, and with `cl_packetdup` (0 to 5) the commands of that many earlier

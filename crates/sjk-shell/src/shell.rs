@@ -110,6 +110,9 @@ pub struct Shell {
     lines_written: u64,
     external_command_help: BTreeMap<String, String>,
     command_buffer: CommandBuffer,
+    /// Whether the command running now is a line of a cfg file (`QueuedCommand::from_file`),
+    /// so what it inserts (an alias, `vstr`) is too.
+    running_from_file: bool,
 }
 
 impl Shell {
@@ -134,6 +137,7 @@ impl Shell {
             lines_written: 0,
             external_command_help: BTreeMap::new(),
             command_buffer: CommandBuffer::new(),
+            running_from_file: false,
         }
     }
 
@@ -467,11 +471,14 @@ impl Shell {
             let Some(queued) = self.command_buffer.pop_front() else {
                 break;
             };
+            self.running_from_file = queued.from_file;
+            let mut quiet = false;
             let result = match tokenize(&queued.text) {
                 Ok(tokens) => {
                     let Some((name, arguments)) = tokens.split_first() else {
                         continue;
                     };
+                    quiet = queued.from_file && quiet_in_cfg(name) && !self.developer();
                     let local = self.recognizes_local_command(name);
                     // An alias runs before the application sees the name: it is
                     // no command of the shell's or the application's (`alias`
@@ -490,6 +497,9 @@ impl Shell {
                 Err(error) => Err(error.into()),
             };
             match result {
+                // A cfg's settings and binds are made without a line each (retail's
+                // `set` and `bind` say nothing): `exec` says how many lines it ran.
+                Ok(_) if quiet => {}
                 Ok(lines) => {
                     for line in lines {
                         // Returned as kept: scrubbed of secrets (`secret.rs`), once.
@@ -641,6 +651,39 @@ fn list_matches(name: &str, arguments: &[String]) -> bool {
     })
 }
 
+/// The commands a cfg file runs quietly (Discord idea, 09/12/2026: loading a cfg pushed
+/// chat out of the console, a line for every setting and bind). Typed, they still answer
+/// with the value they set; retail Jedi Academy's never did, from a file or typed.
+const QUIET_IN_CFG: &[&str] = &[
+    "set",
+    "seta",
+    "sets",
+    "setu",
+    "reset",
+    "bind",
+    "unbind",
+    "unbindall",
+    "alias",
+    "unalias",
+    "unaliasall",
+];
+
+/// Whether `name` runs quietly from a cfg file ([`QUIET_IN_CFG`]).
+fn quiet_in_cfg(name: &str) -> bool {
+    QUIET_IN_CFG
+        .iter()
+        .any(|quiet| quiet.eq_ignore_ascii_case(name))
+}
+
+impl Shell {
+    /// Whether `developer` is on: a cfg's lines then say what they set, as typed.
+    fn developer(&self) -> bool {
+        self.cvars
+            .get("developer")
+            .is_some_and(|cvar| !matches!(cvar.value.as_text().trim(), "" | "0" | "0.0"))
+    }
+}
+
 fn default_cfg_extension(requested: &str) -> String {
     if Path::new(requested).extension().is_some() {
         requested.to_owned()
@@ -671,6 +714,49 @@ mod notify_tests {
             .map(|line| (line.text.as_str(), line.notify))
             .collect();
         assert_eq!(lines, [("print", true), ("chat", false)]);
+    }
+}
+
+#[cfg(test)]
+mod quiet_exec_tests {
+    use super::*;
+
+    /// One cfg file, `bigcfg.cfg`, and an alias it defines and runs.
+    struct OneFile;
+
+    impl CommandFileResolver for OneFile {
+        fn read_command_file(&mut self, path: &str) -> Result<Option<String>, String> {
+            Ok((path == "bigcfg.cfg").then(|| {
+                "seta cg_quiet 1\nbind w +forward\nalias q \"set cg_alias 2\"\nq\necho loaded\n"
+                    .to_owned()
+            }))
+        }
+    }
+
+    fn exec(shell: &mut Shell, line: &str) -> Vec<String> {
+        shell.command_buffer.append(line).unwrap();
+        shell.execute_buffered_frame(&mut OneFile).unwrap()
+    }
+
+    /// `exec` says how many lines it ran, and the file's settings and binds are made
+    /// without a line each (an alias the file runs too); `echo` still prints, and typed
+    /// commands still answer. With `developer` on, every line says what it set.
+    #[test]
+    fn exec_sets_quietly_and_says_how_many_lines() {
+        let mut shell = Shell::new(CvarRegistry::new(), BindTable::new());
+        let lines = exec(&mut shell, "exec bigcfg");
+        assert_eq!(lines, ["execing bigcfg.cfg: 5 lines", "loaded"]);
+        assert_eq!(shell.cvars.get("cg_alias").unwrap().value.as_text(), "2");
+        assert_eq!(shell.binds.iter().collect::<Vec<_>>(), [("w", "+forward")]);
+        assert_eq!(
+            exec(&mut shell, "set cg_quiet 3"),
+            ["cg_quiet = \"3\" (default \"1\")"]
+        );
+        assert_eq!(exec(&mut shell, "q"), ["cg_alias = \"2\" (default \"2\")"]);
+        exec(&mut shell, "set developer 1");
+        let lines = exec(&mut shell, "exec bigcfg");
+        assert_eq!(lines.len(), 5, "{lines:?}");
+        assert!(lines.contains(&"W = \"+forward\"".to_owned()), "{lines:?}");
     }
 }
 

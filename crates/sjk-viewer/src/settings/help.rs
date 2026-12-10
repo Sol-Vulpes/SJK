@@ -305,6 +305,18 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     (crate::tactical::DUEL_CVAR, "1", "Minimal"),
     (crate::tactical::DUEL_CVAR, "2", "Medium"),
     (crate::tactical::DUEL_CVAR, "3", "Max"),
+    (crate::tactical::REMAPS_CVAR, "1", "From minimal"),
+    (crate::tactical::REMAPS_CVAR, "2", "From medium"),
+    (crate::tactical::REMAPS_CVAR, "3", "At max"),
+    (crate::tactical::REMAPS_CVAR, "0", "Never"),
+    (crate::status_bar::TOYS_SIDE_CVAR, "0", "Left"),
+    (crate::status_bar::TOYS_SIDE_CVAR, "1", "Right"),
+    (crate::status_bar::SIZE_CVAR, "80", "Small"),
+    (crate::status_bar::SIZE_CVAR, "100", "Normal"),
+    (crate::status_bar::SIZE_CVAR, "125", "Large"),
+    (crate::status_bar::GLASS_CVAR, "0", "Clear"),
+    (crate::status_bar::GLASS_CVAR, "1", "Glass"),
+    (crate::status_bar::GLASS_CVAR, "2", "Dark glass"),
     (crate::stock_blades::CVAR, "0", "Off"),
     (crate::stock_blades::CVAR, "1", "Others"),
     (crate::stock_blades::CVAR, "2", "All"),
@@ -604,6 +616,10 @@ const HELP: &[(&str, &str)] = &[
         "How wide you see, in degrees across the screen: higher shows more at the sides.",
     ),
     (
+        "cg_fovAspectAdjust",
+        "Widens your field of view to fill a wide screen, as the original game does. Off keeps the exact degrees you set.",
+    ),
+    (
         "cg_marks",
         "Scorch and blaster marks left on walls and floors by shots and explosions.",
     ),
@@ -818,6 +834,14 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::emotes::TYPING_KEEP_CVAR,
         "On: while a player types (chat, console or menu open), their emote stays, even if pushed; moving after ends it.",
+    ),
+    (
+        crate::typing_emotes::CVAR,
+        "On a JA+ server, while your chat box is open you nod, shake and gesture in turn, as if talking. Off by default.",
+    ),
+    (
+        crate::typing_emotes::LIST_CVAR,
+        "The JA+ gestures played while you type, in turn: amnod, amshake, amwon, amhello, amcomeon.",
     ),
     (
         crate::unlock_toast::SOUND_CVAR,
@@ -1185,6 +1209,10 @@ const HELP: &[(&str, &str)] = &[
         "Shows pickups as flat icons instead of 3D models, easier to spot from afar.",
     ),
     (
+        sjk_client::idle_animations::CVAR,
+        "A player still for 5 seconds looks around, as in stock JKA. Off keeps everyone, you too, in their stance, as JK2.",
+    ),
+    (
         "cg_forceModel",
         "Draws every player with your own model and skin.",
     ),
@@ -1275,6 +1303,10 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::tactical::DUEL_CVAR,
         "Tactical rises to this level while you duel, back to yours when the duel ends.",
+    ),
+    (
+        crate::tactical::REMAPS_CVAR,
+        "From which Tactical level servers' texture swaps go, live, duels too. Your remap settings stay as they are.",
     ),
     (
         crate::chat::quiet::DUEL_CVAR,
@@ -1402,6 +1434,14 @@ const HELP: &[(&str, &str)] = &[
         "This map only: default follows Server remaps, on lets the server swap its textures anyway, off never.",
     ),
     (
+        crate::remap_blocked_maps::CVAR,
+        "The maps you set off in Remaps on this map, like mp/ffa4 mp/duel6. Delete a name to unblock it.",
+    ),
+    (
+        crate::remap_blocked_maps::ALLOWED_CVAR,
+        "The maps you set on in Remaps on this map: servers swap their textures even with Server remaps off.",
+    ),
+    (
         "cg_remaps",
         "With Server remaps on, which server swaps apply: never, all but player models, or always.",
     ),
@@ -1519,8 +1559,12 @@ const HELP: &[(&str, &str)] = &[
         "Animates rarity: Rare frames breathe, Legendary ones catch a sheen, Mythical ones a running spark. Off keeps the tier frames still.",
     ),
     (
+        crate::menu::sjk::effects::CVAR,
+        "SJK UI flourishes: a lamp over titles, meteors, a light round the focused button, sparkles. Off keeps the menus still.",
+    ),
+    (
         crate::console::collection_panel::hall::CVAR,
-        "The Collection opens on its hall, a tile to each kind with what is new in it. Off opens it on the kind you used last.",
+        "The Collection opens on its hall, a tile to each kind with what is new in it. Off: your kybers, then the kind you used last.",
     ),
     (
         crate::ejk_mode::CVAR,
@@ -1614,6 +1658,10 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::sjk_chat_frame::CONSOLE_CVAR,
         "Keeps live SJK chat messages in console scrollback. Off does not hide SJK chat anywhere else.",
+    ),
+    (
+        crate::mentions::CVAR,
+        "A chat line with @ and your name: gold band, ping, flash and banner, once per sender in 30 s. Typing @ lists who is online.",
     ),
     (
         crate::chat_sounds::MASTER_CVAR,
@@ -1740,6 +1788,14 @@ const HELP: &[(&str, &str)] = &[
         "snaps",
         "World updates per second asked of the server; it sends at most its own rate.",
     ),
+    (
+        "cl_maxpackets",
+        "Move packets sent a second: fewer delay your moves a little, more use more upload. SJK sends 125, the game 30.",
+    ),
+    (
+        "cl_allowDownload",
+        "Lets a server send the maps and packs you lack when you join, each checked. Off joins with the files you have.",
+    ),
     // HUD+
     ("cg_crosshairSize", "Size of the crosshair."),
     ("cg_speedometer", "Shows how fast you move."),
@@ -1754,6 +1810,18 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::status_bar::CVAR,
         "A thin bar on the screen's bottom edge: your credits and DOOM coins, weapons, toys, match and time. The HUD moves above it.",
+    ),
+    (
+        crate::status_bar::TOYS_SIDE_CVAR,
+        "Which end of the status bar your toys stand at: the left, before your credits, or the right, before the map.",
+    ),
+    (
+        crate::status_bar::SIZE_CVAR,
+        "Makes the whole status bar smaller or larger, its pictures and words together. The HUD follows its edge.",
+    ),
+    (
+        crate::status_bar::GLASS_CVAR,
+        "The status bar's background: clear (no background), the frosted glass, or a darker glass for bright maps.",
     ),
     (
         crate::status_bar::Part::Credits.cvar(),
@@ -1834,6 +1902,10 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::hud::movement::AURA_GROUND_CVAR,
         "Shows the strafe aura while you run on the ground too, not only in the air.",
+    ),
+    (
+        crate::strafe_trail::CVAR,
+        "Your path stays in the air as a thin line: run, swing, look back. strafetrail <slot> trails another player.",
     ),
     (
         crate::scoreboard::style::CVAR,

@@ -545,6 +545,11 @@ impl PlayerMenu {
         self.sound_choice.read(console, &self.blade_choice);
     }
 
+    /// Make the Blade row dress the second blade (`true`) or the first, for the world shots.
+    pub(crate) fn blade_target_for_shot(&mut self, second: bool) {
+        self.blade_choice.set_target(second);
+    }
+
     /// Make the draft Dual (not written to the profile), for the world shots.
     pub(crate) fn dual_for_shot(&mut self) {
         self.saber

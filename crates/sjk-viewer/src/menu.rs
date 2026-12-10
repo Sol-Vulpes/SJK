@@ -173,6 +173,9 @@ pub(crate) struct ClientMenu {
     /// The search typed on the settings tab on show and how many entries of the
     /// other tab match it (see `sync_cross_search`).
     cross_search: (String, usize),
+    /// The SJK UI's Settings: the rows' search and how many key bindings it
+    /// matches (`menu::sjk::settings`, `sync_keys_found`).
+    sjk_keys_found: (String, usize),
     player: PlayerMenu,
     /// The Create game screen and the server it runs.
     create_game: create_game::CreateGameMenu,
@@ -282,6 +285,7 @@ impl ClientMenu {
             browser_return: ReturnTarget::MainMenu,
             keybinds: KeybindEditor::new(),
             cross_search: (String::new(), 0),
+            sjk_keys_found: (String::new(), 0),
             player: PlayerMenu::new(),
             create_game: create_game::CreateGameMenu::new(),
             ui: MenuCanvas::new(),
@@ -798,8 +802,11 @@ impl ClientMenu {
                 self.classic_panel_cycle(direction, console);
                 MenuAction::None
             }
-            // Only the SJK UI's First setup pop-up offers it.
-            SettingsResult::AllSettings | SettingsResult::None => MenuAction::None,
+            // Only the SJK UI's First setup pop-up offers it, and only its
+            // Settings finds key bindings from the rows' search.
+            SettingsResult::AllSettings | SettingsResult::FindKeys | SettingsResult::None => {
+                MenuAction::None
+            }
         }
     }
 
@@ -1583,6 +1590,12 @@ impl ClientMenu {
     #[cfg(test)]
     pub(crate) fn player_dual_for_shot(&mut self) {
         self.player.dual_for_shot();
+    }
+
+    /// The Saber page's Blade row dressing the second blade or the first (world shots).
+    #[cfg(test)]
+    pub(crate) fn player_blade_target_for_shot(&mut self, second: bool) {
+        self.player.blade_target_for_shot(second);
     }
 
     /// The Saber page's hilt search showing `search` (typed when `typing`) and its
