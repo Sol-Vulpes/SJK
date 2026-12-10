@@ -430,10 +430,10 @@ mod alpha_notice_shots;
 #[path = "world_shot_official.rs"]
 mod official_shots;
 
-#[path = "world_shot_fx_keys.rs"]
-mod fx_keys_shots;
 #[path = "world_shot_fx_hud.rs"]
 mod fx_hud_shots;
+#[path = "world_shot_fx_keys.rs"]
+mod fx_keys_shots;
 #[path = "world_shot_fx_kit.rs"]
 mod fx_kit_shots;
 
