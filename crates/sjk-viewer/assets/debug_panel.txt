@@ -11504,3 +11504,14 @@ test: Join a server (SJK UI): type part of a player's name: their server shows "
 test: The player gets a gold dot in Playing now; status line counts servers that answered.
 test: Show > Mod JA+ and Ping 110: only those servers; Left/Right and click halves step.
 test: Sort by Players, restart the game: still sorted by Players. Classic+ FILTER finds players.
+
+[settings-findability]
+area: Menus & settings
+title: Settings: where each result lives, Changed list, key bindings found by search
+change: Results show their place (HUD > Nameplates); several words match in any order.
+change: Changed N chip lists settings off their default; search finds key bindings too.
+change: New rows: Widescreen FOV, Packets per second, Download server files.
+test: Settings search "size nameplate": results with a place line under each name.
+test: Click Changed N: every moved setting, grouped; reset arrow puts one back.
+test: Search "lowjump": gold count on Key bindings; Enter opens them with the search.
+test: Network > Connection shows Packets per second and Download server files.

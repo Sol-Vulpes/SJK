@@ -738,6 +738,7 @@ impl Group {
                 crate::server_caps::FRESH_STAMPS_CVAR,
                 crate::runtime_settings::MONITOR_CAP_CVAR,
                 "cg_fov",
+                "cg_fovAspectAdjust",
                 "r_gamma",
             ],
             Self::Network => &[
@@ -752,6 +753,8 @@ impl Group {
                 crate::discord_presence::CVAR,
                 "rate",
                 "snaps",
+                "cl_maxpackets",
+                "cl_allowDownload",
                 "cl_master",
                 "cl_master2",
             ],
@@ -1019,8 +1022,8 @@ impl Group {
             .chain(Advanced::ALL.map(Self::Advanced))
     }
 
-    /// The groups of rows Advanced's rail shows, First setup's aside.
-    #[cfg(test)]
+    /// The groups of rows Advanced's rail shows, First setup's aside: the search
+    /// reads its results' sections from them ([`super::search::place`]).
     pub(super) fn advanced_rail() -> [Self; 9] {
         [
             Self::Display,

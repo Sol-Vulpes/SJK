@@ -1055,7 +1055,11 @@ that mode for the visit and leaves the player's choice as it was.
   the screen's name, top left; the Simple and Advanced segments (the mode on
   show gold), ending 28 pixels left of the search pill, which a click switches
   and stores; the search pill, top right ("Find a setting", its `/` key, then
-  the number found). The segments answer to chrome slots 30 and 31
+  the number found). Left of the segments, the **Changed** chip (since 10/12/2026,
+  `settings::sjk_view::CHANGED_TOKEN`) counts the settings that differ from their
+  defaults ("Changed 12"; none when nothing changed): a click lists them, as the
+  search "changed" does, and lights it; a second click, or Escape, returns to the
+  rows shown before. The segments answer to chrome slots 30 and 31
   (`menu::sjk::settings::MODE_SLOT`) on the rows and on Key bindings alike; F2
   (slot 29) switches to the other mode, on the category of the same name.
 - **Rail:** the mode's categories down a lit holo line on the left, each with its
@@ -1251,6 +1255,40 @@ that mode for the visit and leaves the player's choice as it was.
       many key bindings match.
     - Simple gained Emote volume (Sound), Prediction and Server remaps (Gameplay), the
       settings players changed and searched for most without finding them there.
+  - Findability (since 10/12/2026, Sol: "make it easier to find them, help the search"),
+    in [search.rs](../crates/sjk-viewer/src/settings/search.rs), both menu styles unless
+    said:
+    - **Several words** find the settings whose name, console name or category holds
+      each of them, in any order ("size nameplate", "colour saber"); a word stands for
+      its synonyms too ("saber color"). A description must hold the whole search, as
+      before, so long searches are not padded with loose matches.
+    - **More words players use**: American spellings of the catalogue's British ones
+      (color, center, armor) and what a setting does in other words (zoom and
+      widescreen for the field of view, third person, ssao, dlss and fsr for render
+      scale, lag and ping for the lagometer and the connection, nametag, toys,
+      bigger and smaller for the text sizes...). A test checks that every synonym
+      names a real setting.
+    - **Where a result lives**: in the SJK UI a search's result carries a small holo
+      line under its name, its section under a category heading ("Nameplates" under
+      HUD) and its whole place under Best matches ("HUD › Nameplates",
+      `search::place`, read from the sections of Advanced's rail); the detail
+      column's In says the same, and the classic+ facts line "In HUD > Nameplates".
+    - **Changed from default**: the search "changed" (also "modified", "not default",
+      "my changes"; `search::CHANGED`) lists every setting moved from its default
+      under its category, each with its gold dot; Backspace, the right button or the
+      reset arrow returns one to its default. The SJK UI's top bar has the Changed
+      chip for it (above).
+    - **Key bindings from the rows' search** (SJK UI; the classic+ panel's tabs
+      already carried the search): players typed "lowjump" or an action's name here and
+      found nothing. The search now counts the key bindings it matches: a gold count
+      after Key bindings on the rail, and when no setting matches, the gold line
+      "2 key bindings match: Enter or click to see them in Key bindings" (Enter in the
+      search field does the same). Opening Key bindings from either, or from the
+      rail while some match, carries the search there.
+    - **New rows** for settings players set in the console: Display > View's
+      Widescreen FOV (`cg_fovAspectAdjust`, on), Network > Connection's
+      Packets per second (`cl_maxpackets`, named stops from 30, the original game's,
+      to 1000; SJK's 125) and Download server files (`cl_allowDownload`, on).
 - **Detail:** on the right (x 1360, 464 wide), the focused setting: its
   category's icon (a search result's own group's) and its name, what it does,
   then its default, range or choices, when a change applies (gold), where a

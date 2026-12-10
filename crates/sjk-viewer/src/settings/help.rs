@@ -616,6 +616,10 @@ const HELP: &[(&str, &str)] = &[
         "How wide you see, in degrees across the screen: higher shows more at the sides.",
     ),
     (
+        "cg_fovAspectAdjust",
+        "Widens your field of view to fill a wide screen, as the original game does. Off keeps the exact degrees you set.",
+    ),
+    (
         "cg_marks",
         "Scorch and blaster marks left on walls and floors by shots and explosions.",
     ),
@@ -1779,6 +1783,14 @@ const HELP: &[(&str, &str)] = &[
     (
         "snaps",
         "World updates per second asked of the server; it sends at most its own rate.",
+    ),
+    (
+        "cl_maxpackets",
+        "Move packets sent a second: fewer delay your moves a little, more use more upload. SJK sends 125, the game 30.",
+    ),
+    (
+        "cl_allowDownload",
+        "Lets a server send the maps and packs you lack when you join, each checked. Off joins with the files you have.",
     ),
     // HUD+
     ("cg_crosshairSize", "Size of the crosshair."),
