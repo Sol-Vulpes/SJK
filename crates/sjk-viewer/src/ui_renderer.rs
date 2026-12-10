@@ -1752,6 +1752,9 @@ impl ShapeRenderer {
             sjk_ui::EffectKind::Spotlight => 2.0,
             sjk_ui::EffectKind::MovingBorder => 3.0,
             sjk_ui::EffectKind::Sparkles => 4.0,
+            sjk_ui::EffectKind::GlowEdge => 5.0,
+            sjk_ui::EffectKind::Shimmer => 6.0,
+            sjk_ui::EffectKind::Ripple => 7.0,
         };
         let corners = [
             [shown.x, shown.y],

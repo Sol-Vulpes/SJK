@@ -321,13 +321,16 @@ fn acrylic(input: VertexOutput) -> vec4<f32> {
 
 // The menu effects, the same expressions as `sjk_ui::effect_shade` (effects.rs).
 // start_color = (r, g, b, time), end_color = (kind, corner radius, focus x, focus y):
-// kind 0 the lamp, 1 meteors, 2 the spotlight, 3 the moving border, 4 sparkles;
+// kind 0 the lamp, 1 meteors, 2 the spotlight, 3 the moving border, 4 sparkles, 5 the
+// glowing edge, 6 the shimmer, 7 the ripple;
 // uv.x = amount; parameters.x = opacity; local = the pixel's place from the area's top
 // left and size = the area's size, pixels.
 const EFFECT_BORDER_LAP: f32 = 3.2;
 const EFFECT_BORDER_OUTSIDE: f32 = 10.0;
 const EFFECT_BORDER_INSIDE: f32 = 8.0;
 const EFFECT_SPARKLE_CELL: f32 = 28.0;
+const EFFECT_SHIMMER_SWEEP: f32 = 0.9;
+const EFFECT_GLOW_REACH: f32 = 0.42;
 
 fn effect_rounded(p: vec2<f32>, size: vec2<f32>, radius_in: f32) -> f32 {
     let radius = clamp(radius_in, 0.0, min(size.x, size.y) * 0.5);
@@ -503,6 +506,57 @@ fn effect_sparkles(p: vec2<f32>, colour: vec3<f32>, t: f32) -> vec4<f32> {
     return vec4(mix(colour, vec3(1.0), core), min((arms * 0.6 + core) * life, 1.0));
 }
 
+fn effect_glow_edge(p: vec2<f32>, size: vec2<f32>, colour: vec3<f32>, radius: f32, focus: vec2<f32>, amount_in: f32) -> vec4<f32> {
+    let amount = clamp(amount_in, 0.0, 1.0);
+    let edge = effect_rounded(p, size, radius);
+    if amount <= 0.0 || edge > EFFECT_BORDER_OUTSIDE || edge < -EFFECT_BORDER_INSIDE {
+        return vec4(0.0);
+    }
+    let delta = (p - focus) / (max(size.x, size.y) * EFFECT_GLOW_REACH);
+    let near = exp(-dot(delta, delta) * 2.0);
+    let line = exp(-edge * edge);
+    let glow = exp(-square(edge / 5.0)) * 0.5;
+    return vec4(mix(colour, vec3(1.0), near * near * 0.7), min(near * (line + glow) * amount, 1.0));
+}
+
+fn effect_shimmer(p: vec2<f32>, size: vec2<f32>, colour: vec3<f32>, t: f32, radius: f32) -> vec4<f32> {
+    let progress = t / EFFECT_SHIMMER_SWEEP;
+    if progress < 0.0 || progress >= 1.0 {
+        return vec4(0.0);
+    }
+    let band = max(size.x * 0.09, 10.0);
+    let eased = smoothstep(0.0, 1.0, progress);
+    let centre = -band * 3.0 + (size.x + band * 6.0) * eased;
+    let d = p.x - (size.y * 0.5 - p.y) * 0.45 - centre;
+    if abs(d) > band * 3.0 {
+        return vec4(0.0);
+    }
+    let coverage = clamp(0.5 - effect_rounded(p, size, radius), 0.0, 1.0);
+    let soft = exp(-square(d / band)) * 0.32;
+    let core = exp(-square(d / (band * 0.25))) * 0.45;
+    let life = sqrt(sin(progress * 3.1415927));
+    return vec4(mix(colour, vec3(1.0), 0.7 + core * 0.3), (soft + core) * life * coverage);
+}
+
+fn effect_ripple(p: vec2<f32>, size: vec2<f32>, colour: vec3<f32>, radius_in: f32, focus: vec2<f32>, amount: f32) -> vec4<f32> {
+    if amount < 0.0 || amount >= 1.0 {
+        return vec4(0.0);
+    }
+    let coverage = clamp(0.5 - effect_rounded(p, size, radius_in), 0.0, 1.0);
+    if coverage <= 0.0 {
+        return vec4(0.0);
+    }
+    let far = length(max(focus, size - focus));
+    let grown = 1.0 - square(1.0 - amount);
+    let radius = far * grown;
+    let distance = length(p - focus);
+    let fade = 1.0 - amount;
+    let width = 3.0 + 6.0 * amount;
+    let ring = exp(-square((distance - radius) / width));
+    let wash = (1.0 - smoothstep(radius - 1.0, radius + 1.0, distance)) * 0.16;
+    return vec4(mix(colour, vec3(1.0), ring * 0.6), min((ring * 0.75 + wash) * fade * coverage, 1.0));
+}
+
 fn menu_effect(input: VertexOutput) -> vec4<f32> {
     let size = input.size;
     let p = input.local;
@@ -510,7 +564,13 @@ fn menu_effect(input: VertexOutput) -> vec4<f32> {
     let t = input.start_color.w;
     let kind = input.end_color.x;
     var out: vec4<f32>;
-    if kind > 3.5 {
+    if kind > 6.5 {
+        out = effect_ripple(p, size, colour, input.end_color.y, input.end_color.zw, input.uv.x);
+    } else if kind > 5.5 {
+        out = effect_shimmer(p, size, colour, t, input.end_color.y);
+    } else if kind > 4.5 {
+        out = effect_glow_edge(p, size, colour, input.end_color.y, input.end_color.zw, input.uv.x);
+    } else if kind > 3.5 {
         out = effect_sparkles(p, colour, t);
     } else if kind > 2.5 {
         out = effect_border(p, size, colour, t, input.end_color.y);

@@ -1,8 +1,12 @@
 //! The effects gallery (`docs/sjk-ui.md`, "Effects"): `ui_effectsGallery` shows the SJK
 //! UI's flourishes ([`crate::menu::sjk::effects`]) side by side over the darkened screen,
 //! each in its own numbered area laid out by hand, so Sol can pick the ones the real
-//! menus get ("1, 4 and 6"). No real menu uses them yet. Space holds them all still, as
-//! `ui_effects 0` would, to compare; Escape (or Close) ends it.
+//! menus get ("1, 4 and 6"). Two pages of eight: 1 to 8 here, 9 to 16 ([`page_two`]);
+//! Tab, Q and E or the page buttons switch. No real menu uses them yet. Space holds them
+//! all still, as `ui_effects 0` would, to compare; Escape (or Close) ends it.
+//!
+//! The pointer drives the ones that answer it; only the off-screen shots, which have no
+//! pointer, move a made-up one over them ([`Card::hover`]).
 
 use crate::menu::sjk::effects;
 use crate::menu::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text};
@@ -21,6 +25,41 @@ pub(crate) const HELP: &str =
     "Show the SJK UI's effects side by side, numbered, to pick the ones menus get";
 
 const CLOSE_TOKEN: u16 = 1;
+/// The page buttons' tokens: this one for the first page, the next for the second.
+const PAGE_TOKEN: u16 = 2;
+/// The page buttons, left of Close: their width and gap.
+const PAGE_WIDTH: f32 = 120.0;
+const PAGE_GAP: f32 = 12.0;
+
+mod page_two;
+
+/// Which eight the gallery shows.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum Page {
+    /// 1 to 8, the first round.
+    #[default]
+    One,
+    /// 9 to 16, the second.
+    Two,
+}
+
+impl Page {
+    const ALL: [Page; 2] = [Page::One, Page::Two];
+
+    fn label(self) -> &'static str {
+        match self {
+            Page::One => "1 to 8",
+            Page::Two => "9 to 16",
+        }
+    }
+
+    fn other(self) -> Self {
+        match self {
+            Page::One => Page::Two,
+            Page::Two => Page::One,
+        }
+    }
+}
 
 /// The areas: four across, two down, each this size, from (`LEFT`, `TOP`).
 const LEFT: f32 = 100.0;
@@ -115,8 +154,14 @@ pub(crate) struct Card {
     clock: Option<f32>,
     /// The pointer, window pixels, while over the window.
     pointer: Option<[f32; 2]>,
-    /// The spotlight's and the tilt's tiles' hovers.
+    /// The pointer-driven tiles' hovers, keyed by their numbers.
     hovers: HoverEase,
+    /// The page on show.
+    page: Page,
+    /// The last press: where (window pixels) and when (the effects' clock).
+    press: Option<([f32; 2], f32)>,
+    /// Page two's shimmer button's sweep.
+    shimmer: crate::menu::sjk::effects::elements::Shimmer,
     ui: MenuCanvas,
 }
 
@@ -129,7 +174,10 @@ impl Default for Card {
             clock: None,
             pointer: None,
             hovers: HoverEase::default(),
-            ui: MenuCanvas::with_capacities(64, 64, 160),
+            page: Page::One,
+            press: None,
+            shimmer: Default::default(),
+            ui: MenuCanvas::with_capacities(96, 64, 256),
         }
     }
 }
@@ -157,13 +205,9 @@ fn stage(index: usize) -> [f32; 4] {
     ]
 }
 
-/// A demo hover drifting over a tile while the pointer is elsewhere, so the spotlight and
-/// the tilt show in a still picture too.
-fn drifting(seconds: f32) -> Hover {
-    Hover {
-        at: [(seconds * 0.8).sin() * 0.7, (seconds * 1.1).cos() * 0.55],
-        hold: 1.0,
-    }
+/// A made-up pointer drifting over a tile (-1 to 1 each way), for the off-screen shots.
+fn drifting(seconds: f32) -> [f32; 2] {
+    [(seconds * 0.8).sin() * 0.7, (seconds * 1.1).cos() * 0.55]
 }
 
 impl Card {
@@ -191,6 +235,35 @@ impl Card {
         self.clock = Some(seconds);
     }
 
+    /// Show `page`, for a shot.
+    #[cfg(test)]
+    pub(crate) fn set_page(&mut self, page: Page) {
+        self.page = page;
+    }
+
+    /// Whether this is an off-screen shot, which has no pointer and a set clock.
+    fn shot(&self) -> bool {
+        self.clock.is_some()
+    }
+
+    /// Tile `key`'s hover at `rect` (window pixels): the pointer's, eased; in a shot, the
+    /// made-up pointer `script` (-1 to 1 each way over the tile) held fully.
+    fn hover(
+        &mut self,
+        key: usize,
+        rect: sjk_ui::Rect,
+        seconds: f32,
+        script: [f32; 2],
+    ) -> Option<Hover> {
+        if self.shot() {
+            return Some(Hover {
+                at: script,
+                hold: 1.0,
+            });
+        }
+        self.hovers.update(key, rect, self.pointer, seconds)
+    }
+
     /// Escape, Enter or Backspace close; Space holds the effects still or lets them move
     /// again; every other key is swallowed while it shows.
     pub(crate) fn handle_key(&mut self, event: &KeyEvent) -> Option<Choice> {
@@ -208,6 +281,18 @@ impl Card {
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Escape | KeyCode::Backspace => {
                 Some(self.close())
             }
+            KeyCode::Tab => {
+                self.page = self.page.other();
+                None
+            }
+            KeyCode::KeyQ | KeyCode::PageUp => {
+                self.page = Page::One;
+                None
+            }
+            KeyCode::KeyE | KeyCode::PageDown => {
+                self.page = Page::Two;
+                None
+            }
             KeyCode::Space => {
                 effects::hold_still(effects::enabled());
                 None
@@ -218,15 +303,33 @@ impl Card {
 
     pub(crate) fn handle_pointer(&mut self, event: InputEvent) -> Option<Choice> {
         match event {
-            InputEvent::PointerMove(at)
-            | InputEvent::PointerPress { position: at, .. }
-            | InputEvent::PointerRelease { position: at, .. } => self.pointer = Some([at.x, at.y]),
+            InputEvent::PointerPress { position: at, .. } => {
+                self.pointer = Some([at.x, at.y]);
+                self.press = Some(([at.x, at.y], self.seconds()));
+            }
+            InputEvent::PointerMove(at) | InputEvent::PointerRelease { position: at, .. } => {
+                self.pointer = Some([at.x, at.y])
+            }
             InputEvent::PointerLeave => self.pointer = None,
             _ => {}
         }
         let event = self.ui.pointer(event)?;
-        (event.kind == UiEventKind::Activate && event.token == Some(CLOSE_TOKEN))
-            .then(|| self.close())
+        if event.kind != UiEventKind::Activate {
+            return None;
+        }
+        match event.token {
+            Some(CLOSE_TOKEN) => Some(self.close()),
+            Some(token) => {
+                if let Some(page) = token
+                    .checked_sub(PAGE_TOKEN)
+                    .and_then(|index| Page::ALL.get(usize::from(index)))
+                {
+                    self.page = *page;
+                }
+                None
+            }
+            None => None,
+        }
     }
 
     fn close(&mut self) -> Choice {
@@ -252,7 +355,6 @@ impl Card {
         let s = frame.s;
         let seconds = self.seconds();
         let millis = (seconds * 1_000.0) as u64;
-        let pointer = self.pointer;
         let ui = &mut self.ui;
         ui.begin_transparent(viewport);
         kit::scrim(ui, viewport);
@@ -293,105 +395,11 @@ impl Card {
             FontWeight::Regular,
             TextAlign::Start,
         );
-        for (index, entry) in ENTRIES.iter().enumerate() {
-            area_frame(ui, &frame, index, entry);
+        match self.page {
+            Page::One => self.page_one(&frame, seconds, millis),
+            Page::Two => self.page_two(&frame, seconds, millis),
         }
-        // 1: the lamp over a title.
-        let [x, y, width, height] = stage(0);
-        effects::lamp(ui, &frame, [x, y, width, height], 58.0, 130.0, seconds);
-        title(ui, &frame, [x, y + 80.0, width, 50.0], "Sun JK", 40.0);
-        caption(
-            ui,
-            &frame,
-            [x, y + 132.0, width, 26.0],
-            "Play     Servers     Settings",
-        );
-        // 2: meteors over an area, a word in it.
-        let [x, y, width, height] = stage(1);
-        effects::meteors(ui, &frame, [x, y, width, height], seconds);
-        title(
-            ui,
-            &frame,
-            [x, y + height * 0.5 - 25.0, width, 50.0],
-            "Servers",
-            34.0,
-        );
-        // 3: the spotlight over a tile.
-        let tile = spot_tile();
-        tile_plate(ui, &frame, tile, "Collection", "Hover me");
-        let window = frame.rect(tile[0], tile[1], tile[2], tile[3]);
-        let hover = self.hovers.update(0, window, pointer, seconds);
-        let held = hover.unwrap_or_else(|| drifting(seconds));
-        let [across, down] = held.light();
-        effects::spotlight(
-            ui,
-            &frame,
-            tile,
-            AREA_RADIUS,
-            [
-                window.x + across * window.width,
-                window.y + down * window.height,
-            ],
-            held.hold,
-            seconds,
-        );
-        // 4: the moving border round a button.
-        let [x, y, width, height] = stage(3);
-        let button = [
-            x + (width - 240.0) * 0.5,
-            y + height * 0.5 - 28.0,
-            240.0,
-            56.0,
-        ];
-        kit::button(ui, &frame, button, "Play", false, true, true, u16::MAX);
-        effects::moving_border(ui, &frame, button, 28.0, seconds);
-        // 5: the text reveal, replaying.
-        let [x, y, width, height] = stage(4);
-        effects::reveal(
-            ui,
-            &frame,
-            "Welcome back to the Sun",
-            [x, y + height * 0.5 - 25.0, width, 50.0],
-            32.0,
-            color::text(),
-            millis % REVEAL_LOOP_MS,
-        );
-        // 6: sparkles over an area, a word in it.
-        let [x, y, width, height] = stage(5);
-        effects::sparkles(ui, &frame, [x, y, width, height], seconds);
-        title(
-            ui,
-            &frame,
-            [x, y + height * 0.5 - 25.0, width, 50.0],
-            "Mythical",
-            34.0,
-        );
-        // 7: the tilt of a tile.
-        let tile = tilt_tile();
-        let window = frame.rect(tile[0], tile[1], tile[2], tile[3]);
-        let hover = self
-            .hovers
-            .update(1, window, pointer, seconds)
-            .or_else(|| Some(drifting(seconds * 0.8)));
-        let pushed = effects::push_tilt(ui, window, hover);
-        tile_plate(ui, &frame, tile, "Kyber", "Leans to the pointer");
-        effects::pop_tilt(ui, pushed);
-        // 8: together, a title spot: the lamp, sparkles, the reveal and a button.
-        let [x, y, width, height] = stage(7);
-        effects::sparkles(ui, &frame, [x, y, width, 150.0], seconds);
-        effects::lamp(ui, &frame, [x, y, width, height], 40.0, 120.0, seconds);
-        effects::reveal(
-            ui,
-            &frame,
-            "Sun JK",
-            [x, y + 62.0, width, 50.0],
-            40.0,
-            color::text(),
-            millis % REVEAL_LOOP_MS,
-        );
-        let button = [x + (width - 200.0) * 0.5, y + height - 70.0, 200.0, 50.0];
-        kit::button(ui, &frame, button, "Play", false, true, true, u16::MAX - 1);
-        effects::moving_border(ui, &frame, button, 25.0, seconds);
+        let ui = &mut self.ui;
         // The foot: close, and the keys.
         let right = LEFT + 4.0 * AREA_WIDTH + 3.0 * GAP;
         kit::button(
@@ -404,14 +412,144 @@ impl Card {
             false,
             CLOSE_TOKEN,
         );
+        for (index, page) in Page::ALL.into_iter().enumerate() {
+            let x = right
+                - CLOSE_WIDTH
+                - 28.0
+                - (Page::ALL.len() - index) as f32 * (PAGE_WIDTH + PAGE_GAP)
+                + PAGE_GAP;
+            let look = if page == self.page {
+                kit::Look::Current
+            } else {
+                kit::Look::Plain
+            };
+            kit::look_button(
+                ui,
+                &frame,
+                [x, 40.0, PAGE_WIDTH, BUTTON_HEIGHT],
+                page.label(),
+                None,
+                look,
+                false,
+                PAGE_TOKEN + index as u16,
+            );
+        }
         let [right, keys_y] = frame.point(KEYS_RIGHT, KEYS_Y);
+        let gap = 18.0 * s;
+        let page = key_hint_width(&["Tab"], "page", s);
         let still = key_hint_width(&["Space"], "hold still", s);
         let close = key_hint_width(&["Esc"], "close", s);
-        let x = right - still - close - 18.0 * s;
-        let x = key_hint(ui, &["Space"], "hold still", x, keys_y, s);
-        key_hint(ui, &["Esc"], "close", x + 18.0 * s, keys_y, s);
+        let x = right - page - still - close - gap * 2.0;
+        let x = key_hint(ui, &["Tab"], "page", x, keys_y, s);
+        let x = key_hint(ui, &["Space"], "hold still", x + gap, keys_y, s);
+        key_hint(ui, &["Esc"], "close", x + gap, keys_y, s);
         ui.finish(CLOSE_TOKEN);
         target.append(&self.ui, viewport);
+    }
+}
+
+impl Card {
+    /// The first page: 1 to 8.
+    fn page_one(&mut self, frame: &Frame, seconds: f32, millis: u64) {
+        for (index, entry) in ENTRIES.iter().enumerate() {
+            area_frame(&mut self.ui, frame, index, entry);
+        }
+        // 3 and 7 answer the pointer: their hovers first.
+        let tile = spot_tile();
+        let spot_window = frame.rect(tile[0], tile[1], tile[2], tile[3]);
+        let spot = self.hover(0, spot_window, seconds, drifting(seconds));
+        let tilt = tilt_tile();
+        let tilt_window = frame.rect(tilt[0], tilt[1], tilt[2], tilt[3]);
+        let lean = self.hover(1, tilt_window, seconds, drifting(seconds * 0.8));
+        let ui = &mut self.ui;
+        // 1: the lamp over a title.
+        let [x, y, width, height] = stage(0);
+        effects::lamp(ui, frame, [x, y, width, height], 58.0, 130.0, seconds);
+        title(ui, frame, [x, y + 80.0, width, 50.0], "Sun JK", 40.0);
+        caption(
+            ui,
+            frame,
+            [x, y + 132.0, width, 26.0],
+            "Play     Servers     Settings",
+        );
+        // 2: meteors over an area, a word in it.
+        let [x, y, width, height] = stage(1);
+        effects::meteors(ui, frame, [x, y, width, height], seconds);
+        title(
+            ui,
+            frame,
+            [x, y + height * 0.5 - 25.0, width, 50.0],
+            "Servers",
+            34.0,
+        );
+        // 3: the spotlight over a tile.
+        tile_plate(ui, frame, tile, "Collection", "Hover me");
+        if let Some(held) = spot {
+            let [across, down] = held.light();
+            effects::spotlight(
+                ui,
+                frame,
+                tile,
+                AREA_RADIUS,
+                [
+                    spot_window.x + across * spot_window.width,
+                    spot_window.y + down * spot_window.height,
+                ],
+                held.hold,
+                seconds,
+            );
+        }
+        // 4: the moving border round a button.
+        let [x, y, width, height] = stage(3);
+        let button = [
+            x + (width - 240.0) * 0.5,
+            y + height * 0.5 - 28.0,
+            240.0,
+            56.0,
+        ];
+        kit::button(ui, frame, button, "Play", false, true, true, u16::MAX);
+        effects::moving_border(ui, frame, button, 28.0, seconds);
+        // 5: the text reveal, replaying.
+        let [x, y, width, height] = stage(4);
+        effects::reveal(
+            ui,
+            frame,
+            "Welcome back to the Sun",
+            [x, y + height * 0.5 - 25.0, width, 50.0],
+            32.0,
+            color::text(),
+            millis % REVEAL_LOOP_MS,
+        );
+        // 6: sparkles over an area, a word in it.
+        let [x, y, width, height] = stage(5);
+        effects::sparkles(ui, frame, [x, y, width, height], seconds);
+        title(
+            ui,
+            frame,
+            [x, y + height * 0.5 - 25.0, width, 50.0],
+            "Mythical",
+            34.0,
+        );
+        // 7: the tilt of a tile.
+        let pushed = effects::push_tilt(ui, tilt_window, lean);
+        tile_plate(ui, frame, tilt, "Kyber", "Leans to the pointer");
+        effects::pop_tilt(ui, pushed);
+        // 8: together, a title spot: the lamp, sparkles, the reveal and a button.
+        let [x, y, width, height] = stage(7);
+        effects::sparkles(ui, frame, [x, y, width, 150.0], seconds);
+        effects::lamp(ui, frame, [x, y, width, height], 40.0, 120.0, seconds);
+        effects::reveal(
+            ui,
+            frame,
+            "Sun JK",
+            [x, y + 62.0, width, 50.0],
+            40.0,
+            color::text(),
+            millis % REVEAL_LOOP_MS,
+        );
+        let button = [x + (width - 200.0) * 0.5, y + height - 70.0, 200.0, 50.0];
+        kit::button(ui, frame, button, "Play", false, true, true, u16::MAX - 1);
+        effects::moving_border(ui, frame, button, 25.0, seconds);
     }
 }
 
@@ -640,6 +778,35 @@ mod tests {
         assert!(!card.wants());
         // Closing lets them move again.
         assert_eq!(effects::enabled(), moving);
+    }
+
+    #[test]
+    fn tab_q_and_e_switch_the_pages() {
+        let mut card = Card::default();
+        card.show();
+        assert_eq!(card.page, Page::One);
+        assert_eq!(card.key(KeyCode::Tab), None);
+        assert_eq!(card.page, Page::Two);
+        assert_eq!(card.key(KeyCode::Tab), None);
+        assert_eq!(card.page, Page::One);
+        card.key(KeyCode::KeyE);
+        assert_eq!(card.page, Page::Two);
+        card.key(KeyCode::KeyQ);
+        assert_eq!(card.page, Page::One);
+        assert!(card.wants());
+    }
+
+    /// The second page's tiles stay inside their areas.
+    #[test]
+    fn the_second_pages_tiles_are_inside_their_areas() {
+        let inside = |[x, y, w, h]: [f32; 4], [sx, sy, sw, sh]: [f32; 4]| {
+            x >= sx && y >= sy && x + w <= sx + sw && y + h <= sy + sh
+        };
+        assert!(inside(page_two::glow_tile(), stage(0)));
+        for index in 0..3 {
+            assert!(inside(page_two::focus_tile(index), stage(5)), "{index}");
+        }
+        assert!(crate::menu::sjk::effects::elements::dock_width(6) + 20.0 < stage(6)[2]);
     }
 
     /// The areas are fixed, inside the 16:9 frame, apart, and clear of the keys' line.

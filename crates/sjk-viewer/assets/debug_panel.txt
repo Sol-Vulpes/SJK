@@ -11524,3 +11524,13 @@ change: ui_effects (Settings > Interface > Menus) off shows the still fallbacks.
 test: ui_effectsGallery: lamp opens, meteors cross, light runs round Play, sparkles twinkle.
 test: The title fades in word by word; spotlight and tilt follow the pointer.
 test: Space holds them still; Esc closes; ui_effects 0: still fallbacks.
+
+[ui-effects-gallery-2]
+area: Menus & settings
+title: Effects gallery page 2: glowing edge, shimmer, decrypt, ticker, flip, focus, dock, press
+change: ui_effectsGallery has a second page (9 to 16); Tab, Q/E or the page buttons switch.
+change: Spotlight (3) and tilt (7) now follow only the real pointer, no drifting.
+test: Page 2: bring the pointer near the Archive tile; its edge lights nearest you.
+test: Rest on Play: a light sweeps across it; leave: it finishes, then stops.
+test: Move along the dock: icons grow, one label springs up; click Join: sinks, springs, ripples.
+test: Hover a focus card: the others dim; Space or ui_effects 0: everything still.
