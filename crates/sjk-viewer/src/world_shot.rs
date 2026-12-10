@@ -436,6 +436,8 @@ mod fx_hud_shots;
 mod fx_keys_shots;
 #[path = "world_shot_fx_kit.rs"]
 mod fx_kit_shots;
+#[path = "world_shot_medal_models.rs"]
+mod medal_model_shots;
 
 #[path = "world_shot_chat_gifs.rs"]
 mod chat_gifs_shots;
