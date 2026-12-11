@@ -34,11 +34,29 @@
 struct Camera {
     view_projection: mat4x4<f32>,
     position: vec3<f32>,
-    _padding: f32,
+    shader_time: f32,
+    view_forward: vec3<f32>,
+    // The view's flags (`camera_uniform.rs` `CameraUniform::_padding`).
+    flags: f32,
 }
 
 @group(0) @binding(0)
 var<uniform> camera: Camera;
+
+// A view whose blades fade close to the camera (`camera_uniform::NEAR_FADE`): the scene's own
+// view, unless it is first person. A blade's glow, effects, haze and black holes right before the
+// eye covered much of the picture with their costliest shading, and the frame rate fell whenever
+// one came that close (Kushina, 07/12/2026). Within NEAR_GONE units of the eye nothing of them is
+// drawn or shaded (discarded before the work); they come in fully by NEAR_FULL.
+const NEAR_FADE_VIEW: u32 = 32u;
+const NEAR_GONE: f32 = 16.0;
+const NEAR_FULL: f32 = 52.0;
+
+// How much of a blade's fragment `ray` (from the camera) away is drawn: 0 to 1.
+fn near_fade(ray: vec3<f32>) -> f32 {
+    if (u32(camera.flags) & NEAR_FADE_VIEW) == 0u { return 1.0; }
+    return smoothstep(NEAR_GONE, NEAR_FULL, length(ray));
+}
 
 @group(1) @binding(0)
 var glow_texture: texture_2d<f32>;
@@ -2427,9 +2445,37 @@ fn star_glow(input: VertexOutput, pixel: f32) -> vec3<f32> {
 // Dynamic glow: the glow capsule only; the core line's shader has no `glow` stage.
 @fragment
 fn fragment_glow(input: VertexOutput) -> @location(0) vec4<f32> {
+    let c = glow_colour(input, 1.0);
+    return vec4(c.rgb * near_fade(input.ray), c.a);
+}
+
+// The blades' dynamic glow into a half-size layer (`saber_gpu.rs` `draw_glow_layer`), added to
+// the glow image after (Kushina, 07/12/2026: a blade close to the camera drew its whole skin a
+// second time into the full-size glow image, 0.2 ms becoming 3 ms of the frame; the image is
+// blurred, so a quarter of the pixels shows the same). Hidden by the scene as the full-size
+// pass's depth test would hide it, against the farthest of the four depths it covers, and
+// added (alpha 0) by `saber_volume::glow_composite_pipeline`.
+@fragment
+fn fragment_glow_half(input: VertexOutput) -> @location(0) vec4<f32> {
+    let last = vec2<i32>(textureDimensions(volume_depth)) - vec2(1);
+    let at = vec2<i32>(input.clip_position.xy * 2.0);
+    let far = max(
+        max(textureLoad(volume_depth, clamp(at, vec2(0), last), 0),
+            textureLoad(volume_depth, clamp(at + vec2(1, 0), vec2(0), last), 0)),
+        max(textureLoad(volume_depth, clamp(at + vec2(0, 1), vec2(0), last), 0),
+            textureLoad(volume_depth, clamp(at + vec2(1, 1), vec2(0), last), 0)),
+    );
+    if input.clip_position.z > far { discard; }
+    // The layer is half size, the picture it ends in is not: sized by the full picture's pixel.
+    let c = glow_colour(input, 0.5);
+    return vec4(c.rgb * near_fade(input.ray), 0.0);
+}
+
+// What a blade adds to the dynamic glow; `scale` the share of a target pixel in the picture's.
+fn glow_colour(input: VertexOutput, scale: f32) -> vec4<f32> {
     // Taken before any branch (uniform control flow).
-    let pixel = fwidth(input.blade.x);
-    if input.kind == KIND_BLACK { discard; }
+    let pixel = fwidth(input.blade.x) * scale;
+    if input.kind == KIND_BLACK || near_fade(input.ray) <= 0.0 { discard; }
     if input.hilt <= STAR { return vec4(star_glow(input, pixel), 1.0); }
     if input.hilt <= 0.0 { discard; }
     if lab_design(input) != 0u {
@@ -2487,7 +2533,8 @@ fn sig_depth(input: VertexOutput) -> f32 {
 
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
-    return main_colour(input);
+    let c = main_colour(input);
+    return vec4(c.rgb * near_fade(input.ray), c.a);
 }
 
 // True in the main pass of a view, whose effects in the air `fragment_volume` draws instead.
@@ -2551,6 +2598,8 @@ fn fragment_volume(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     let skin = skin_at(input);
     if skin.design.x != f32(LAB_SIGNATURE) { discard; }
+    let eye_fade = near_fade(input.ray);
+    if eye_fade <= 0.0 { discard; }
     let last = vec2<i32>(textureDimensions(volume_depth)) - vec2(1);
     let at = clamp(vec2<i32>(input.clip_position.xy * 2.0), vec2(0), last);
     // Fades against what stands before it, in linear units, so the quad's plane meeting a wall draws no line.
@@ -2572,7 +2621,8 @@ fn fragment_volume(input: VertexOutput) -> @location(0) vec4<f32> {
         + (max(uKeep, vec3(0.0)) * shown + sig_coloured_air(input, air.own)) * edge;
     // From third person and further the effects would shrink to nothing: they gain with distance.
     let far_off = smoothstep(55.0, 240.0, length(input.ray));
-    return vec4(out * persona_fade(input) * soft * (1.0 + 0.9 * far_off), clamp(uAirCover, 0.0, 1.0) * shown * edge * soft);
+    return vec4(out * persona_fade(input) * soft * (1.0 + 0.9 * far_off), clamp(uAirCover, 0.0, 1.0) * shown * edge * soft)
+        * eye_fade;
 }
 
 // A signature's own glow pipeline (`saber_gpu.rs` `SignatureBuilder::build`): its colour, and
@@ -2580,7 +2630,8 @@ fn fragment_volume(input: VertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fragment_main_deep(input: VertexOutput) -> GlowOut {
     var out: GlowOut;
-    out.colour = main_colour(input);
+    let c = main_colour(input);
+    out.colour = vec4(c.rgb * near_fade(input.ray), c.a);
     out.depth = sig_depth(input);
     return out;
 }
@@ -2601,7 +2652,7 @@ fn main_colour(input: VertexOutput) -> vec4<f32> {
     let core_dx = dpdx(filter_uv);
     let core_dy = dpdy(filter_uv);
     let pixel = fwidth(input.blade.x);
-    if input.kind == KIND_BLACK { discard; }
+    if input.kind == KIND_BLACK || near_fade(input.ray) <= 0.0 { discard; }
     if input.hilt <= STAR {
         return vec4(star_glow(input, pixel), 1.0);
     }
@@ -2690,6 +2741,9 @@ fn fragment_haze(input: VertexOutput) -> @location(0) vec4<f32> {
     let dy = dpdy(input.blade);
     let size = vec2<f32>(textureDimensions(haze_scene));
     let here = input.clip_position.xy;
+    // Unbent close to the eye (`near_fade`): the layer there keeps the scene as it is.
+    let eye_fade = near_fade(input.ray);
+    if eye_fade <= 0.0 { discard; }
     let skin = skin_at(input);
     if input.hilt <= FLASH + 0.5 {
         // A lighting blade's heat burst: a ring of bent air spreading from the emitter,
@@ -2703,7 +2757,7 @@ fn fragment_haze(input: VertexOutput) -> @location(0) vec4<f32> {
         if ring < 0.01 {
             discard;
         }
-        let push = input.blade / max(d, 0.001) * b.x * ring;
+        let push = input.blade / max(d, 0.001) * b.x * ring * eye_fade;
         let moved = to_pixels(push, dx, dy, 0.02 * max(size.x, size.y));
         return vec4(textureSampleLevel(haze_scene, haze_sampler, (here + moved) / size, 0.0).rgb,
             1.0);
@@ -2723,7 +2777,7 @@ fn fragment_haze(input: VertexOutput) -> @location(0) vec4<f32> {
     let b = skin_rising(input.blade + vec2(17.3, -9.1), up, h.y, h.z, 0.6, time, seed);
     // Calming up the blade with its unrest, as far as the skin says.
     let calm = mix(1.0, skin_unrest(skin, skin_along(input)), skin.unrest_lean.z);
-    let shift = (vec2(a, b) - 0.5) * 2.0 * h.x * fall * rising * calm;
+    let shift = (vec2(a, b) - 0.5) * 2.0 * h.x * fall * rising * calm * eye_fade;
     // Never more than a few dozen pixels, however close.
     let pixels = to_pixels(shift, dx, dy, 0.02 * max(size.x, size.y));
     let uv = (here + pixels) / size;
@@ -2771,6 +2825,8 @@ fn fragment_lens(input: VertexOutput) -> @location(0) vec4<f32> {
     let dx = dpdx(input.blade);
     let dy = dpdy(input.blade);
     let size = vec2<f32>(textureDimensions(haze_scene));
+    let eye_fade = near_fade(input.ray);
+    if eye_fade <= 0.0 { discard; }
     let skin = skin_at(input);
     let scale = glint_scale(STAR - input.hilt);
     let horizon = skin.hole_shape.x * scale;
@@ -2783,7 +2839,7 @@ fn fragment_lens(input: VertexOutput) -> @location(0) vec4<f32> {
     let pixels = to_pixels(shift, dx, dy, 0.06 * max(size.x, size.y));
     let uv = (input.clip_position.xy + pixels) / size;
     let seen = textureSampleLevel(haze_scene, haze_sampler, uv, 0.0).rgb;
-    return vec4(seen, fade * (1.0 - 0.6 * input.shaft));
+    return vec4(seen, fade * (1.0 - 0.6 * input.shaft) * eye_fade);
 }
 
 // --- The seventh set (blade_skin_solids.rs): solid blades, blended after the glow -------
@@ -2843,7 +2899,8 @@ fn solid_chrome(skin: Skin, input: VertexOutput, place: f32, x: f32, pixel: f32)
 // over the blade's glow just drawn, alpha-blended; a chroma's ink body takes its colour.
 @fragment
 fn fragment_solid(input: VertexOutput) -> @location(0) vec4<f32> {
-    return solid_colour(input);
+    let c = solid_colour(input);
+    return vec4(c.rgb, c.a * near_fade(input.ray));
 }
 
 // A signature's solid layer that stands wide of its blade (`@solidnear`): its depth is pulled well toward
@@ -2851,7 +2908,8 @@ fn fragment_solid(input: VertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fragment_solid_near(input: VertexOutput) -> GlowOut {
     var out: GlowOut;
-    out.colour = solid_colour(input);
+    let c = solid_colour(input);
+    out.colour = vec4(c.rgb, c.a * near_fade(input.ray));
     out.depth = input.clip_position.z;
     let dist = length(input.ray);
     let pull = min(SIG_NEAR_PULL, max(dist - 8.0, 0.0));
@@ -2866,6 +2924,7 @@ fn fragment_solid_near(input: VertexOutput) -> GlowOut {
 
 fn solid_colour(input: VertexOutput) -> vec4<f32> {
     let pixel = fwidth(input.blade.x);
+    if near_fade(input.ray) <= 0.0 { discard; }
     if lab_design(input) != 0u {
         return lab_solid(input, pixel);
     }
@@ -2957,7 +3016,7 @@ fn fragment_shade(input: VertexOutput) -> @location(0) vec4<f32> {
     let skin = skin_at(input);
     let horizon = skin.hole_shape.x * glint_scale(STAR - input.hilt);
     let disc = clamp((horizon - length(input.blade)) / max(pixel, 0.0001) + 0.5, 0.0, 1.0);
-    return vec4(0.0, 0.0, 0.0, disc * (1.0 - input.shaft));
+    return vec4(0.0, 0.0, 0.0, disc * (1.0 - input.shaft) * near_fade(input.ray));
 }
 
 // --- Creyon's Blade Lab designs (blade_lab_designs.rs) ---------------------------------

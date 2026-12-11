@@ -2209,11 +2209,11 @@ impl GpuState {
             view_projection: (projection * view).to_cols_array_2d(),
             camera_position: view_position.to_array(),
             view_forward: (view_target - view_position).normalize().to_array(),
-            _padding: if self.scene_views.sky_only_fog {
-                2.0
-            } else {
-                0.0
-            },
+            _padding: camera_uniform::scene_flags(
+                self.scene_views.sky_only_fog,
+                self.saber_near_fade(),
+                branch == "first-person",
+            ),
             shader_time: presentation_time as f32 * 0.001,
         });
         timing.mark(Phase::Hud);

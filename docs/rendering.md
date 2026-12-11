@@ -743,6 +743,7 @@ when they are drawn.
 | `r_DynamicGlow` | Halo around `glow` shader stages: 0 off, 1 on (default), 2 saber blades only, 3 the glow alone (debug); live. See [Dynamic glow](#dynamic-glow) |
 | `r_dynamicGlowStyle` | Glow blur: 1 EternalJK rd-vulkan's (default), 0 retail rd-vanilla's; live |
 | `r_dynamicGlowNoSabers` | 1 keeps saber blades and trails out of the dynamic glow, everything else keeps it; default 0, live, archived |
+| `r_saberNearFade` | 1 fades saber blades, their trails and heat out right in front of the camera, first person excepted, and draws the blades' dynamic glow at half size; default 0, live, archived. See [Blades close to the camera](#blades-close-to-the-camera) |
 | `r_dynamicLightShadows` | Walls stop dynamic lights (sabers, bolts, explosions) in real-time lighting, 1 (default, SJK) or 0 (they light through, as retail); live, console only, archived. See [Dynamic lights and walls](#dynamic-lights-and-walls) |
 
 See [day_night.rs](../crates/sjk-viewer/src/day_night.rs),
@@ -3260,6 +3261,40 @@ sections (10/10/2026) were checked by naga, unit tests and the world shot
 moments, the Spectral's afterimages, the Runic spelling a name, the Banner outside a team
 and in red and blue, the Chameleon in three places' light), rendered on one GPU and
 reviewed by eye; their cost not measured, not seen in a live match.
+
+### Blades close to the camera
+
+A blade right before the eye covers much of the picture, and every pixel it covers runs its
+skin's or signature's shading, the costliest the renderer has: the frame rate fell whenever a
+blade swung across the camera or the camera came up against one (Kushina, 07/12/2026). So with
+`r_saberNearFade 1` (off by default, Settings > Graphics > Image, Fade sabers near camera), in
+the scene's own view, unless it is first person, a blade fades out close to the camera
+(`near_fade`, 07/12/2026): fully drawn from 52 units away, gone within 16, and within those
+16 units discarded before any of its shading runs (first 36 and 10; Kushina's play test
+the same day found it helped and asked for more). This applies to everything a blade draws:
+its glow, core and glints, a signature's effects in the air (the half-size layer) and solid
+layer, its heat haze and black holes, which bend the scene less and then not at all, and its
+trails and heat wakes (`saber_trail.wgsl`). The scene camera says so with a view flag
+(`CameraUniform::_padding` bit 5, `camera_uniform::NEAR_FADE`, set by `scene_flags`):
+
+- In first person the player's own blade is always that close, so the flag is off there.
+- Other views leave it off too, so their blades are drawn whole: the menu stage, the
+  Collection's cards and pictures, secondary views and reflections.
+
+Stock blades and every trail fade alike, so all blades look the same up close. JA+ black
+blades themselves are left alone (`fragment_black`), as they are cheap.
+
+The same play test's frame timings (r_logTimings, 10 and 36 units then) put the rest of the cost
+in the dynamic glow: a close blade took the frame's GPU time from 3.3 to 8.3 ms, 2.8 ms of it
+the glow image (0.2 ms before), where every blade is drawn a second time with its skin's full
+glow, and 1.8 ms its main pass. So with the setting on the blades' glow is drawn into a half-size layer
+(`saber_gpu::Runtime::draw_glow_layer`, `saber.wgsl` `fragment_glow_half`, the half-size layer
+the signatures' air uses, `saber_volume.rs`) and added to the glow image with one filtered tap
+(`glow_composite_pipeline`): a quarter of the pixels, at every distance, and the image is blurred
+after, so it shows the same. The layer has no depth attachment: a fragment behind the scene's
+farthest depth among the four pixels it covers is discarded, as the full-size pass's depth test
+would hide it. The trails' glow stays at full size, and so do black holes' horizons. With the
+setting off the glow image gets every blade at full size, as before.
 
 ## Holstered saber hilts
 

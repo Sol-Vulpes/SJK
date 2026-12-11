@@ -62,18 +62,40 @@ pub(crate) fn pipeline(
     instance: wgpu::VertexBufferLayout<'_>,
     cache: Option<&wgpu::PipelineCache>,
 ) -> wgpu::RenderPipeline {
+    pipeline_of(
+        device,
+        layout,
+        label,
+        module,
+        instance,
+        cache,
+        ["vertex_volume", "fragment_volume"],
+    )
+}
+
+/// A pipeline into a half-size layer with `entries` (vertex, fragment): the signatures' effects
+/// in the air, or the blades' dynamic glow (`fragment_glow_half`).
+pub(crate) fn pipeline_of(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    label: &str,
+    module: &wgpu::ShaderModule,
+    instance: wgpu::VertexBufferLayout<'_>,
+    cache: Option<&wgpu::PipelineCache>,
+    [vertex, fragment]: [&str; 2],
+) -> wgpu::RenderPipeline {
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some("vertex_volume"),
+            entry_point: Some(vertex),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             buffers: &[Some(instance)],
         },
         fragment: Some(wgpu::FragmentState {
             module,
-            entry_point: Some("fragment_volume"),
+            entry_point: Some(fragment),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format: FORMAT,
@@ -201,6 +223,97 @@ pub(crate) fn composite_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+const GLOW_COMPOSITE: &str = r"
+@group(0) @binding(0) var layer: texture_2d<f32>;
+@group(0) @binding(1) var layer_sampler: sampler;
+struct Out { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f32> }
+@vertex
+fn vertex_all(@builtin(vertex_index) index: u32) -> Out {
+    let uv = vec2(f32((index << 1u) & 2u), f32(index & 2u));
+    var out: Out;
+    out.position = vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+    out.uv = uv;
+    return out;
+}
+@fragment
+fn fragment_all(input: Out) -> @location(0) vec4<f32> {
+    // One filtered tap: the glow image is blurred after, so the layer's own sharpness is lost anyway.
+    return vec4(textureSampleLevel(layer, layer_sampler, input.uv, 0.0).rgb, 0.0);
+}
+";
+
+/// The pipeline adding the blades' half-size glow layer to the dynamic glow image (of `format`,
+/// in a pass with the scene's depth attached): light added, nothing hidden (Kushina, 07/12/2026).
+pub(crate) fn glow_composite_pipeline(
+    device: &wgpu::Device,
+    read: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("SJK saber glow composite"),
+        source: wgpu::ShaderSource::Wgsl(GLOW_COMPOSITE.into()),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("SJK saber glow composite layout"),
+        bind_group_layouts: &[Some(read)],
+        immediate_size: 0,
+    });
+    let add = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    };
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("SJK saber glow composite"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vertex_all"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("fragment_all"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState {
+                    color: add,
+                    alpha: add,
+                }),
+                write_mask: wgpu::ColorWrites::COLOR,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: crate::DepthTarget::FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Always),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+#[cfg(test)]
+mod glow_tests {
+    #[test]
+    fn the_glow_composite_validates_and_adds_without_alpha() {
+        let module = wgpu::naga::front::wgsl::parse_str(super::GLOW_COMPOSITE).unwrap();
+        wgpu::naga::valid::Validator::new(
+            wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .unwrap();
+        assert!(super::GLOW_COMPOSITE.contains(".rgb, 0.0)"));
+    }
 }
 
 /// The half-size layer of a view of `size`.
