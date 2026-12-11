@@ -2644,8 +2644,8 @@ fn saber_stances_keep_the_blade_out_of_the_head() {
                 .copied()
                 .find(|&j| rig.driven[j].is_some_and(|d| gla.bones[d.bone].name == "rhand"))
                 .unwrap();
-            let (mut before, mut after, mut moved, mut most) =
-                ((f32::MAX, 0, 0), (f32::MAX, 0, 0), 0, 0.0_f32);
+            let (mut before, mut after, mut moved, mut most, mut slip) =
+                ((f32::MAX, 0, 0), (f32::MAX, 0, 0), 0, 0.0_f32, 0.0_f32);
             for frame in 0..sequence.frame_count {
                 let matrices = gla.frame_matrices(sequence.first_frame + frame).unwrap();
                 rig.pose_after(&matrices, None, &mut scratch, None);
@@ -2661,6 +2661,14 @@ fn saber_stances_keep_the_blade_out_of_the_head() {
                             .translation
                             .distance(scratch.pose[wrist].translation),
                     );
+                    // The hand keeps its place on the hilt: the wrist in the hilt bolt's frame.
+                    let in_hilt = |posed: &Scratch| {
+                        let bolt = rig.retarget_bolt(hand, &matrices, Some(posed), driver_bolt);
+                        affine(&bolt)
+                            .inverse()
+                            .transform_point3a(posed.pose[wrist].translation)
+                    };
+                    slip = slip.max(in_hilt(&scratch).distance(in_hilt(&cleared)));
                 }
                 for (posed, worst) in [(&scratch, &mut before), (&cleared, &mut after)] {
                     let bolt = rig.retarget_bolt(hand, &matrices, Some(posed), driver_bolt);
@@ -2681,8 +2689,12 @@ fn saber_stances_keep_the_blade_out_of_the_head() {
             report(name, before);
             report(&format!("{name} cleared"), after);
             println!(
-                "{stance:>22} {name:>16}: wrist moved in {moved} of {} frames, at most {most:.2} units",
+                "{stance:>22} {name:>16}: wrist moved in {moved} of {} frames, at most {most:.2} units, off the hilt by {slip:.3}",
                 sequence.frame_count
+            );
+            assert!(
+                slip < 0.05,
+                "{name} {stance}: the hand slid {slip} units on the hilt"
             );
         }
     }

@@ -468,11 +468,14 @@ vertices thinned to one per quarter unit, the rig's those carried by its head jo
 below (dynamic chains left out) and skinned as drawn, the driver's its GLM vertices on
 `cranium` or below. When the rig's blade (the hand bolt's +Z, 2 to 40 units out) is
 nearer its head than both 2 units (`CLEARANCE`) and the driver's own blade is to the
-driver's head, the whole right arm swings about the shoulder so the joint the saber hangs
-on moves across the blade, away from the near vertices, by the difference (three rounds,
-6 units at most). That joint is the bolt bone's anchor: Kyle's `*r_hand` hangs on
-`rradius`, so it is the rig's forearm joint, not its wrist (moving the wrist alone left the
-blade where it was). A blade further out is left alone, so the other stances do not move;
+driver's head, the upper arm turns about the shoulder to move the elbow across the blade,
+away from the near vertices, by the difference (three rounds, 6 units at most), and the
+forearm and hand slide along with the elbow without turning. The saber hangs on the bolt
+bone's anchor, the rig's forearm joint for Kyle's `*r_hand` (on `rradius`), and keeps the
+driver's orientation, so it slides with them and the hand stays on the hilt. (Moving the
+wrist alone left the blade where it was; turning the whole arm about the shoulder took
+the hand off the hilt, seen on katsutest in game, 11/12/2026.) The test checks the
+wrist keeps its place in the hilt's frame. A blade further out is left alone, so the other stances do not move;
 a hand the driver itself holds to its head keeps at most the driver's distance. Saber
 traces and hits stay the driver's; the fit stays out of a rig clip and the Ragdoll toy.
 

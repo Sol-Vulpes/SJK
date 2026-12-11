@@ -7,9 +7,11 @@
 //! Kyle's puts the same blade through its head. [`HeadClearance::apply`] measures, after
 //! the pose, how near the blade passes to the head's vertices on both skeletons; when the
 //! rig's blade is nearer its head than both the driver's is to the driver's and
-//! [`CLEARANCE`], the rig's right arm swings about the shoulder, whole, so the joint the
-//! saber hangs on (the forearm's, for Kyle's `*r_hand`) moves away from the head, across
-//! the blade, by the difference. A blade further out is left alone, so the other stances
+//! [`CLEARANCE`], the rig's upper arm turns about the shoulder to move the elbow away from
+//! the head, across the blade, by the difference, and the forearm and hand slide with the
+//! elbow without turning. The saber hangs on the forearm's joint (Kyle's `*r_hand` is on
+//! `rradius`) with the driver's orientation, so it slides with them: the hand keeps its
+//! grip. A blade further out is left alone, so the other stances
 //! keep their pose; traces and hits keep the driver's.
 use glam::{Affine3A, Vec3A};
 use sjk_model::{GLM_SURFACE_BOLT, GLM_SURFACE_OFF, Gla, Glm};
@@ -144,10 +146,9 @@ impl Head {
 /// The rig's right arm and both heads, found at load.
 #[derive(Clone, Debug)]
 pub(super) struct HeadClearance {
-    /// The rig's right shoulder, and the joint the saber hangs on (its bolt's bone's anchor,
-    /// [`RigModel::retarget_bolt`]), somewhere down that arm.
+    /// The rig's right shoulder and elbow (the forearm's joint).
     shoulder: usize,
-    anchor: usize,
+    elbow: usize,
     /// The rig's head joint and its head (bind-pose model space).
     head: usize,
     rig_head: Head,
@@ -254,13 +255,15 @@ impl HeadClearance {
         let parts: Box<[Part]> = (0..rig.joints.len())
             .map(|joint| part(rig, joint, shoulder, elbow, wrist))
             .collect();
+        // The saber hangs on its bolt bone's anchor ([`RigModel::retarget_bolt`]): it moves with
+        // the forearm and hand only if that is on them (the forearm's, for Kyle's `*r_hand`).
         let anchor = rig.anchors.get(hilt_bone).copied().flatten()?.joint;
-        if parts[anchor] == Part::Other {
+        if !matches!(parts[anchor], Part::Fore | Part::Hand) {
             return None;
         }
         Some(Self {
             shoulder,
-            anchor,
+            elbow,
             head,
             rig_head,
             head_bone,
@@ -316,20 +319,25 @@ impl HeadClearance {
             if need <= 1e-2 || away == Vec3A::ZERO {
                 break;
             }
-            // The saber hangs on the joint its bolt's bone is mapped to (the forearm's,
-            // for Kyle's `*r_hand`): swing the arm about the shoulder to move that joint
-            // across the blade, away from the head.
+            // Turn the upper arm about the shoulder to move the elbow across the blade,
+            // away from the head, and carry the forearm and hand (the saber's joint among
+            // them) along with the elbow without turning them: the hand keeps its grip
+            // on the hilt, which keeps the driver's orientation.
             let shoulder = scratch.pose[self.shoulder].translation;
-            let reach = scratch.pose[self.anchor].translation - shoulder;
+            let elbow = scratch.pose[self.elbow].translation;
+            let reach = elbow - shoulder;
             let (Some(now), Some(then)) =
                 (reach.try_normalize(), (reach + away * need).try_normalize())
             else {
                 break;
             };
             let swing = about(shoulder, Quat::from_rotation_arc(now.into(), then.into()));
+            let carry = Affine3A::from_translation((swing.transform_point3a(elbow) - elbow).into());
             for (pose, part) in scratch.pose.iter_mut().zip(&self.parts) {
-                if *part != Part::Other {
-                    *pose = swing * *pose;
+                match part {
+                    Part::Other => {}
+                    Part::Upper => *pose = swing * *pose,
+                    Part::Fore | Part::Hand => *pose = carry * *pose,
                 }
             }
             pushed += need;
