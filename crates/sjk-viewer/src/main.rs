@@ -3512,8 +3512,6 @@ impl GpuState {
         if let Some(phases) = &self.gpu_phases {
             phases.mark(&mut encoder, "blade-pictures");
         }
-        self.ui_shapes
-            .encode_medal_models(&self.device, &self.queue, &mut encoder);
         self.draw_card_scenes();
         let (output, mut encoder) = match target.finish(self, encoder, timing) {
             Ok(output) => output,

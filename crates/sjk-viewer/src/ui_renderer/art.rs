@@ -286,8 +286,6 @@ pub(super) enum Source {
     Emblem(EmblemLayer),
     /// One medal's whole picture.
     Medal(crate::medals::Medal),
-    /// One medal drawn live from its 3D model (`medal_model.rs`).
-    MedalLive(crate::medals::Medal),
     /// One card face's picture, by its position among the faces.
     Card(u16),
     /// One SJK chat GIF's texture, by its slot.

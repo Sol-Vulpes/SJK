@@ -134,7 +134,6 @@ fn stage(frame: &Frame, view: &View<'_>) -> Stage {
         ),
         texture: view.award.medal.art(),
         palette: palette(),
-        live: true,
     }
 }
 

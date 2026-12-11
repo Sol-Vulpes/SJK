@@ -16,7 +16,6 @@ mod icons;
 mod levelshot;
 pub(crate) mod map_edit_pictures;
 mod medal_art;
-mod medal_model;
 mod tick_badge;
 mod trust_badge;
 mod verified_badge;
@@ -359,9 +358,6 @@ pub(crate) fn texture_switches(lists: &[&DrawList]) -> usize {
             None if crate::cards::faces::index_of(texture).is_some() => {
                 Source::Card(crate::cards::faces::index_of(texture).unwrap_or_default() as u16)
             }
-            None if crate::medals::Medal::from_live(texture).is_some() => Source::MedalLive(
-                crate::medals::Medal::from_live(texture).unwrap_or(crate::medals::Medal::Tester),
-            ),
             None => match crate::medals::Medal::from_art(texture) {
                 Some(medal) => Source::Medal(medal),
                 None => crate::menu::emblem::EmblemLayer::from_texture(texture)
@@ -419,8 +415,6 @@ pub(crate) struct ShapeRenderer {
     emblem: EmblemTextures,
     /// The medals' whole pictures, one texture each, once a screen drew one.
     medals: MedalTextures,
-    /// The medals drawn live from their 3D models.
-    medal_models: medal_model::MedalModels,
     /// The card faces' pictures, one texture each, as they decode.
     cards: card_art::CardTextures,
     /// The SJK chat's GIFs on screen, one texture each.
@@ -655,7 +649,6 @@ impl ShapeRenderer {
             art: ArtTextures::new(),
             emblem: EmblemTextures::new(),
             medals: MedalTextures::new(),
-            medal_models: medal_model::MedalModels::new(),
             cards: card_art::CardTextures::new(),
             gifs: GifTextures::new(),
             levelshot,
@@ -729,51 +722,6 @@ impl ShapeRenderer {
             self.medals
                 .install(device, queue, &self.texture_layout, decoded);
         }
-    }
-
-    /// Draw the medals screens asked for live this frame ([`crate::medals::model::show`])
-    /// into their textures, before the 2D layer samples them.
-    pub(crate) fn encode_medal_models(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &crate::frame_queue::FrameQueue,
-        encoder: &mut wgpu::CommandEncoder,
-    ) {
-        self.medal_models.encode(
-            device,
-            queue,
-            encoder,
-            &self.texture_layout,
-            &self.preview_sampler,
-        );
-    }
-
-    /// `medal` drawn from its model in `pose`, the whole medal or its medallion alone,
-    /// into a `side` square and read back (the pictures in `assets/medals`).
-    #[cfg(test)]
-    pub(crate) fn medal_picture(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &crate::frame_queue::FrameQueue,
-        medal: crate::medals::Medal,
-        pose: crate::medals::model::Pose,
-        whole: bool,
-        side: u32,
-    ) -> image::RgbaImage {
-        self.medal_models.picture(
-            device,
-            queue,
-            &self.texture_layout,
-            &self.preview_sampler,
-            medal,
-            pose,
-            if whole {
-                medal_model::Framing::Whole
-            } else {
-                medal_model::Framing::Medallion
-            },
-            side,
-        )
     }
 
     /// Upload the card faces' pictures decoded since the last frame.
@@ -965,7 +913,6 @@ impl ShapeRenderer {
                         Source::Art(_)
                         | Source::Emblem(_)
                         | Source::Medal(_)
-                        | Source::MedalLive(_)
                         | Source::Card(_)
                         | Source::Gif(_)
                         | Source::Levelshot
@@ -1053,7 +1000,6 @@ impl ShapeRenderer {
                         Source::Art(_)
                         | Source::Emblem(_)
                         | Source::Medal(_)
-                        | Source::MedalLive(_)
                         | Source::Card(_)
                         | Source::Gif(_)
                         | Source::Levelshot
@@ -1374,19 +1320,6 @@ impl ShapeRenderer {
                 }
                 Source::Card(index as u16)
             }
-            None if crate::medals::Medal::from_live(texture).is_some() => {
-                let medal = crate::medals::Medal::from_live(texture)
-                    .unwrap_or(crate::medals::Medal::Tester);
-                // Until its model is drawn, or where it cannot be, its picture stands in.
-                if self.medal_models.group(medal).is_some() {
-                    Source::MedalLive(medal)
-                } else if self.medals.group(medal).is_some() {
-                    Source::Medal(medal)
-                } else {
-                    crate::medals::art::request();
-                    return None;
-                }
-            }
             None => match crate::menu::emblem::EmblemLayer::from_texture(texture) {
                 Some(layer) if self.emblem.group(layer).is_some() => Source::Emblem(layer),
                 Some(_) => return None,
@@ -1435,7 +1368,6 @@ impl ShapeRenderer {
                 Source::Art(piece) => self.art.group(piece),
                 Source::Emblem(layer) => self.emblem.group(layer),
                 Source::Medal(medal) => self.medals.group(medal),
-                Source::MedalLive(medal) => self.medal_models.group(medal),
                 Source::Card(index) => self.cards.group(usize::from(index)),
                 Source::Gif(slot) => self.gifs.group(usize::from(slot)),
                 Source::Levelshot => Some(self.levelshot.bind_group()),

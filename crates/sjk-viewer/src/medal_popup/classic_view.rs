@@ -161,7 +161,6 @@ impl MedalPopup {
             rect: place.rect(layout.at(MEDAL)),
             texture: view.award.medal.art(),
             palette: PALETTE,
-            live: true,
         }
         .draw_ranked(ui, view.t, view.exit, view.award.rank, view.seconds);
         let moment = Moment::at(view.t, view.exit);

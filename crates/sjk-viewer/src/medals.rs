@@ -12,7 +12,6 @@
 //! medal's art is replacing those files.
 
 pub(crate) mod art;
-pub(crate) mod model;
 pub(crate) mod rank;
 pub(crate) mod seen;
 
@@ -24,9 +23,6 @@ use sjk_ui::{Color, TextureId};
 /// classic art (`0x4000_0000` on), the menu emblem (`0x5000_0000` on) and the reserved
 /// ids at the top.
 const ART_TEXTURE_BASE: u32 = 0x6000_0000;
-/// First `TextureId` naming a medal drawn live from its model ([`Medal::live`]), past
-/// the whole pictures'.
-const LIVE_TEXTURE_BASE: u32 = ART_TEXTURE_BASE + 0x100;
 /// Longest note shown, in characters (the hub's own limit).
 const NOTE_LIMIT: usize = 200;
 
@@ -264,19 +260,6 @@ impl Medal {
         TextureId(ART_TEXTURE_BASE + self as u32)
     }
 
-    /// The `TexturedQuad` texture of the whole medal drawn live from its 3D model, in the
-    /// pose a screen asked for this frame ([`model::show`]); framed as [`Self::art`], which
-    /// stands in until it is drawn or where it cannot be.
-    pub(crate) const fn live(self) -> TextureId {
-        TextureId(LIVE_TEXTURE_BASE + self as u32)
-    }
-
-    /// The medal a live texture ([`Self::live`]) names, if it names one.
-    pub(crate) fn from_live(texture: TextureId) -> Option<Self> {
-        let index = texture.0.checked_sub(LIVE_TEXTURE_BASE)?;
-        Self::ALL.get(index as usize).copied()
-    }
-
     /// The medal whose whole picture a `TexturedQuad` texture names, if it names one.
     pub(crate) fn from_art(texture: TextureId) -> Option<Self> {
         let index = texture.0.checked_sub(ART_TEXTURE_BASE)?;
@@ -487,9 +470,6 @@ mod tests {
         for medal in Medal::ALL {
             assert_eq!(Medal::from_id(medal.id()), Some(medal));
             assert_eq!(Medal::from_art(medal.art()), Some(medal));
-            assert_eq!(Medal::from_live(medal.live()), Some(medal));
-            assert_eq!(Medal::from_art(medal.live()), None);
-            assert_eq!(Medal::from_live(medal.art()), None);
             assert_eq!(Medal::ALL[medal.index()], medal);
         }
         assert_eq!(Medal::from_id("from_the_future"), None);
