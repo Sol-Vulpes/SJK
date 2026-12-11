@@ -588,8 +588,155 @@ fn menu_effect(input: VertexOutput) -> vec4<f32> {
     return vec4(out.rgb, a);
 }
 
+// A painted picture made to shine, the same expressions as `sjk_ui::picture_shine_shade`
+// (picture_shine.rs). local is the place on the picture (0..1, a little past it in the
+// margin), size the picture's size in pixels, start_color the rim colour and the time,
+// end_color the sweep, its strength and the light; parameters.y is 10 + 0.4 * amount.
+fn ps_luminance(c: vec4<f32>) -> f32 {
+    return dot(c.rgb, vec3(0.299, 0.587, 0.114));
+}
+
+fn ps_saturation(c: vec4<f32>) -> f32 {
+    let high = max(c.r, max(c.g, c.b));
+    let low = min(c.r, min(c.g, c.b));
+    return (high - low) / max(high, 1.0e-4);
+}
+
+fn ps_diagonal(at: vec2<f32>) -> f32 {
+    return (at.x + 0.55 * at.y) / 1.55;
+}
+
+fn ps_metal(c: vec4<f32>) -> f32 {
+    return smoothstep(0.25, 0.75, ps_luminance(c)) * (1.0 - 0.6 * smoothstep(0.5, 0.9, ps_saturation(c))) * c.a;
+}
+
+fn ps_emissive(c: vec4<f32>) -> f32 {
+    let high = max(c.r, max(c.g, c.b));
+    return smoothstep(0.55, 0.9, high) * smoothstep(0.45, 0.8, ps_saturation(c)) * c.a;
+}
+
+// Straight-alpha `back` at `alpha_in` laid under straight-alpha `front`.
+fn ps_under(front: vec4<f32>, back: vec3<f32>, alpha_in: f32) -> vec4<f32> {
+    let alpha = clamp(alpha_in, 0.0, 1.0);
+    let out = front.a + alpha * (1.0 - front.a);
+    if out <= 0.0 {
+        return vec4(0.0);
+    }
+    return vec4((front.rgb * front.a + back * alpha * (1.0 - front.a)) / out, out);
+}
+
+fn ps_sample(at: vec2<f32>, lod: f32) -> vec4<f32> {
+    return textureSampleLevel(icon_texture, icon_sampler, at, lod);
+}
+
+const PS_GLINT_CELLS: f32 = 9.0;
+const PS_GLINT_PERIOD: f32 = 4.2;
+const PS_GLINT_TIME: f32 = 0.7;
+const PS_PULSE_SECONDS: f32 = 2.6;
+const PS_BLOOM_LOD: f32 = 3.0;
+const PS_RIM_LOD: f32 = 3.5;
+const PS_RIM_SPREAD: f32 = 0.03;
+const PS_RELIEF: f32 = 5.0;
+const PS_BAND: f32 = 0.055;
+const PS_WARM: vec3<f32> = vec3(1.0, 0.96, 0.86);
+const PS_STAR: vec3<f32> = vec3(1.0, 0.98, 0.92);
+
+fn picture_shine(input: VertexOutput) -> vec4<f32> {
+    let at = input.local;
+    let edge = f32(textureDimensions(icon_texture).x);
+    let width = max(input.size.x, 1.0);
+    let lod = max(log2(edge / width), 0.0);
+    let time = input.start_color.a;
+    let sweep = input.end_color.x;
+    let strength = input.end_color.y;
+    let light = input.end_color.zw;
+    let amount = clamp((input.parameters.y - 10.0) / 0.4, 0.0, 1.0);
+    let inside = all(at >= vec2(0.0)) && all(at <= vec2(1.0));
+    var base = vec4(0.0);
+    if inside {
+        base = ps_sample(at, lod);
+    }
+    // Relief: the painted shading as height, one drawn pixel across.
+    let step = 1.5 / max(min(edge, width), 1.0);
+    let h0 = ps_luminance(base) * base.a;
+    let sx = ps_sample(at + vec2(step, 0.0), lod);
+    let sy = ps_sample(at + vec2(0.0, step), lod);
+    let gx = ps_luminance(sx) * sx.a - h0;
+    let gy = ps_luminance(sy) * sy.a - h0;
+    let normal = normalize(vec3(-gx * PS_RELIEF, -gy * PS_RELIEF, 1.0));
+    let to_light = normalize(vec3(light - at, 0.55));
+    let half_vector = normalize(to_light + vec3(0.0, 0.0, 1.0));
+    let specular = pow(max(dot(normal, half_vector), 0.0), 32.0);
+    let l = at - light;
+    let glare = exp(-dot(l, l) / 0.08);
+    let shiny = ps_metal(base);
+    let lit = (specular * 0.8 + glare * 0.12) * shiny * amount;
+    // The band of light, riding the bright metal.
+    let off = (ps_diagonal(at) - sweep) / PS_BAND;
+    let band = exp(-off * off);
+    let wide = exp(-off * off / 9.0) * 0.15;
+    let swept = (band * (0.06 + 0.5 * shiny) + wide * shiny) * strength * amount;
+    // The painted lights pulse.
+    let beat = 0.5 - 0.5 * cos(time / PS_PULSE_SECONDS * 6.2831853);
+    let glowing = ps_emissive(base) * (0.12 + 0.3 * beat) * amount;
+    var rgb = vec3(0.0);
+    if base.a > 0.0 {
+        rgb = min(base.rgb + lit * PS_WARM + swept * PS_WARM * base.a + base.rgb * glowing, vec3(1.0));
+    }
+    var out = vec4(rgb, base.a);
+    // The rim of the picture's colour round its shape, behind it: four blurred taps.
+    let r = PS_RIM_SPREAD;
+    let cover = (ps_sample(at + vec2(r, r), lod + PS_RIM_LOD).a
+        + ps_sample(at + vec2(-r, r), lod + PS_RIM_LOD).a
+        + ps_sample(at + vec2(r, -r), lod + PS_RIM_LOD).a
+        + ps_sample(at + vec2(-r, -r), lod + PS_RIM_LOD).a) * 0.25;
+    let rim = smoothstep(0.02, 0.5, cover) * (0.3 + 0.12 * beat) * amount;
+    out = ps_under(out, input.start_color.rgb, rim);
+    // The bloom of the painted lights past their edges, mostly round them.
+    let blur = ps_sample(at, lod + PS_BLOOM_LOD);
+    let bloom = ps_emissive(blur) * (0.3 + 0.4 * beat) * amount * (1.0 - 0.6 * base.a);
+    out = shine_over(out, blur.rgb + (vec3(1.0) - blur.rgb) * 0.2, bloom * 0.6);
+    // A glint in this cell, on a bright point, twinkling and flaring as the band passes.
+    let cell = at * PS_GLINT_CELLS;
+    let index = vec2<i32>(floor(cell));
+    let seed = shine_hash(index);
+    let place = vec2(
+        0.25 + 0.5 * shine_hash(index + vec2(7, 0)),
+        0.25 + 0.5 * shine_hash(index + vec2(0, 7)),
+    );
+    let star_at = (vec2<f32>(index) + place) / PS_GLINT_CELLS;
+    let point = ps_sample(star_at, lod + 1.0);
+    let bright = smoothstep(0.55, 0.85, ps_luminance(point)) * point.a;
+    let passing = (ps_diagonal(star_at) - sweep) / (PS_BAND * 1.4);
+    let flare = exp(-passing * passing) * strength;
+    var idle = 0.0;
+    if seed > 0.4 {
+        let phase = fract(time / PS_GLINT_PERIOD + seed * 7.13) * PS_GLINT_PERIOD;
+        if phase < PS_GLINT_TIME {
+            let s = sin(3.14159265 * phase / PS_GLINT_TIME);
+            idle = s * s;
+        }
+    }
+    let power = bright * max(idle * 0.85, flare * 1.2) * amount;
+    if power > 0.0 {
+        let d = (cell - vec2<f32>(index) - place) * 2.0;
+        let arms = exp(-abs(d.x) * 3.0) * exp(-(d.y * 16.0) * (d.y * 16.0))
+            + exp(-abs(d.y) * 3.0) * exp(-(d.x * 16.0) * (d.x * 16.0));
+        let core = exp(-dot(d, d) * 30.0);
+        out = shine_over(out, PS_STAR, min(power * (arms * 0.9 + core), 1.0));
+    }
+    let a = clamp(out.a * input.parameters.x, 0.0, 1.0);
+    if a <= 0.0 {
+        discard;
+    }
+    return vec4(out.rgb, a);
+}
+
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
+    if input.parameters.y > 9.5 {
+        return picture_shine(input);
+    }
     if input.parameters.y > 8.5 {
         return menu_effect(input);
     }

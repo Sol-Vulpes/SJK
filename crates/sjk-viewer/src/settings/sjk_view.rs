@@ -100,6 +100,8 @@ pub(crate) const KEYS_Y: f32 = 992.0;
 const IDLE_OPACITY: f32 = 0.4;
 /// A sub-heading's picture, across.
 const HEADING_ICON: f32 = 32.0;
+/// Milliseconds between two headings of a page starting to appear.
+const HEADING_STAGGER_MS: u64 = 140;
 const NAME_SIZE: f32 = 19.0;
 /// A search's result: how far its name rises to make room for where it lives
 /// under it, and that line's size.
@@ -266,6 +268,26 @@ impl SettingsMenu {
         };
         let first = self.classic.as_ref().map_or(0, |classic| classic.first);
         let shown = first..lines.len().min(first + visible);
+        // A page newly shown: its headings appear one after another (not while a
+        // search is typed, whose lines change with every key).
+        let page = (
+            lines.len(),
+            lines.iter().find_map(|line| match line {
+                Line::Heading(heading) => Some(heading.as_ptr() as usize),
+                _ => None,
+            }),
+        );
+        let now = crate::menu::sjk::effects::live::millis();
+        let since_page = match self.headings_shown {
+            Some((shown_page, at)) if shown_page == page || !self.search.trim().is_empty() => {
+                now.saturating_sub(at)
+            }
+            _ => {
+                self.headings_shown = Some((page, now));
+                0
+            }
+        };
+        let mut headings_drawn = 0_u64;
         if lines.len() > visible {
             self.ui.scroll_region(
                 CLASSIC_SCROLL_TOKEN,
@@ -339,11 +361,21 @@ impl SettingsMenu {
                 Line::Heading(heading) => Some(*heading),
                 _ => None,
             });
+        // The row under the pointer sits on the hover backdrop, sliding from row to row.
+        let mut backdrop = kit::Backdrop::begin(&self.ui, ROWS_BACKDROP, 10.0);
         for (index, line) in lines[shown.clone()].iter().enumerate() {
             if let Line::Heading(name) = *line {
                 heading = Some(name);
             }
             let top = ROWS_TOP + index as f32 * LINE;
+            if let Line::Row(row) = *line {
+                backdrop.item_chosen(
+                    &self.ui,
+                    [ROWS_X, top, ROWS_WIDTH, LINE],
+                    row as u16,
+                    row == self.selected,
+                );
+            }
             // While a slider peeks, every line but its row fades.
             let faded = self
                 .peek_draw
@@ -370,14 +402,16 @@ impl SettingsMenu {
                             HEADING_ICON,
                         )));
                     }
-                    kit::heading(
+                    kit::heading_revealed(
                         &mut self.ui,
                         frame,
                         ROWS_X + indent,
                         top + 36.0,
                         ROWS_WIDTH - indent,
                         heading,
+                        since_page.saturating_sub(headings_drawn * HEADING_STAGGER_MS),
                     );
+                    headings_drawn += 1;
                 }
                 Line::Note(note) => {
                     // What the row above does, in up to two lines under its name.
@@ -406,6 +440,7 @@ impl SettingsMenu {
                 self.ui.pop_opacity();
             }
         }
+        backdrop.finish(&mut self.ui, frame);
         if let Some((_, faded)) = self.peek_draw {
             self.ui.push_opacity(1.0 - faded);
         }
@@ -461,9 +496,15 @@ impl SettingsMenu {
         };
         let focused = row == self.selected;
         let middle = top + LINE * 0.5;
-        if focused {
-            kit::band(&mut self.ui, frame, [ROWS_X, top, ROWS_WIDTH, LINE]);
-        }
+        // The chosen row's band, eased in and out (the one under the pointer sits on the
+        // hover backdrop, `sjk_rows`).
+        kit::band_eased(
+            &mut self.ui,
+            frame,
+            [ROWS_X, top, ROWS_WIDTH, LINE],
+            row as u16,
+            focused,
+        );
         let (label, _) = help::classic_label(setting.cvar, crate::terms::say_static(setting.label));
         let changed = self
             .defaults
@@ -540,13 +581,14 @@ impl SettingsMenu {
         ];
         match setting.kind() {
             ValueKind::Bool => {
-                kit::switch(
+                kit::switch_for(
                     &mut self.ui,
                     frame,
                     CONTROL_RIGHT,
                     middle,
                     switch_text_on(&value),
                     focused,
+                    Some(row as u16),
                 );
             }
             ValueKind::Integer { .. } | ValueKind::Float { .. } => {
@@ -1306,15 +1348,30 @@ pub(crate) fn draw_rail(
     let s = frame.s;
     let count = rail.categories.len() as f32;
     let bottom = RAIL_TOP + count * CATEGORY_STEP - (CATEGORY_STEP - CATEGORY_HEIGHT) + 20.0;
-    let lit = rail
-        .current
-        .map(|index| RAIL_TOP + index as f32 * CATEGORY_STEP + CATEGORY_HEIGHT * 0.5);
-    kit::rail(canvas, frame, RAIL_X, RAIL_TOP - 20.0, bottom, lit);
+    let entry = |index: usize| {
+        [
+            RAIL_X + 14.0,
+            RAIL_TOP + index as f32 * CATEGORY_STEP,
+            CATEGORY_WIDTH - 14.0,
+            CATEGORY_HEIGHT,
+        ]
+    };
+    kit::rail_lit(
+        canvas,
+        frame,
+        RAIL_X,
+        RAIL_TOP - 20.0,
+        bottom,
+        rail.current.map(entry),
+    );
+    // The one under the pointer sits on the hover backdrop, which slides from entry to
+    // entry; the chosen one keeps its lit band.
+    let mut backdrop = kit::Backdrop::begin(canvas, RAIL_BACKDROP, 10.0);
     for (index, (label, icon)) in rail.categories.iter().enumerate() {
         let top = RAIL_TOP + index as f32 * CATEGORY_STEP;
         let token = CHROME_BASE + index as u16;
         let current = rail.current == Some(index);
-        let hovered = canvas.token_hovered(token);
+        let hovered = backdrop.item_chosen(canvas, entry(index), token, current);
         if let Some(texture) = crate::settings_icons::texture(icon) {
             let _ = canvas.draw_list_mut().push(DrawCommand::TexturedQuad {
                 rect: frame.rect(
@@ -1361,7 +1418,12 @@ pub(crate) fn draw_rail(
             frame.rect(RAIL_X, top, CATEGORY_WIDTH, CATEGORY_HEIGHT),
         );
     }
+    backdrop.finish(canvas, frame);
 }
+
+/// The hover backdrops' groups on Settings' canvas ([`kit::Backdrop`]).
+const RAIL_BACKDROP: u16 = 1;
+const ROWS_BACKDROP: u16 = 2;
 
 // Names, controls and the reset arrow in the rows' column, in order.
 const _: () = assert!(LABEL_X < CONTROL_LEFT && TRACK_X > CONTROL_LEFT);

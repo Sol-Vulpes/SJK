@@ -466,6 +466,13 @@ pub(crate) struct Panel {
     /// The credits and kyber shards at the top right, counting up after a find
     /// (`docs/sjk-ui.md`, "Effects").
     balances: [crate::menu::sjk::effects::elements::Counted; 2],
+    /// The pointer's light over the tiers' rows and the crystals' tiles, the others
+    /// veiled (`collection_fx.rs`).
+    lights: crate::console::collection_panel::fx::Lights,
+    /// When the page was shown, and the milliseconds since this frame: its rows rise in
+    /// and their counts tick up.
+    opening: crate::console::collection_panel::fx::Opening,
+    since: u64,
     /// When the 3D holocron set off for the middle of the window (the opening was
     /// asked for), and how long the hub then took to answer, so its glide and turn
     /// carry on into the unseal.
@@ -515,6 +522,9 @@ impl Panel {
             skins: Default::default(),
             played: opening::Played::default(),
             balances: Default::default(),
+            lights: Default::default(),
+            opening: Default::default(),
+            since: 0,
             glide_from: None,
             waited: 0.0,
             #[cfg(test)]

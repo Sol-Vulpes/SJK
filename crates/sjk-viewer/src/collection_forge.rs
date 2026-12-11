@@ -561,6 +561,10 @@ pub(super) enum Press {
     Refine,
 }
 
+/// How long the moment a trade completes shows, milliseconds: its burst, its lamp and
+/// its name resolving.
+pub(super) const MOMENT_MS: u64 = 2_400;
+
 /// The card over the page that asks before a trade that cannot be pressed twice.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Ask {
@@ -756,6 +760,10 @@ pub(super) struct Forge {
     /// The credits and kyber shards at the top right, counting up after a gain
     /// (`docs/sjk-ui.md`, "Effects").
     pub(super) balances: [crate::menu::sjk::effects::elements::Counted; 2],
+    /// The moment a trade or a refine came back done (`docs/sjk-ui.md`, "Forge"): the
+    /// outcome's serial and the menu millisecond it was first drawn, for each.
+    pub(super) moment: Option<(u64, u64)>,
+    pub(super) refine_moment: Option<(u64, u64)>,
 }
 
 impl Forge {
@@ -1095,6 +1103,30 @@ impl Forge {
             return Some((outcome, None));
         }
         None
+    }
+
+    /// The press the hub's last answer came back done for (`None`: every duplicate or
+    /// the copies picked), and milliseconds since it was first drawn, while its moment
+    /// ([`MOMENT_MS`]) shows. A refine's answer counts as [`Press::Refine`].
+    pub(super) fn moment(&mut self) -> Option<(Option<Press>, u64)> {
+        let now = crate::menu::sjk::effects::live::millis();
+        let since = |kept: &mut Option<(u64, u64)>, serial: u64| {
+            let (seen, at) = match *kept {
+                Some((seen, at)) if seen == serial => (seen, at),
+                _ => (serial, now),
+            };
+            *kept = Some((seen, at));
+            now.checked_sub(at).filter(|since| *since < MOMENT_MS)
+        };
+        if let Some(outcome) = self.refine_answer().filter(|outcome| outcome.done()) {
+            let serial = outcome.serial;
+            if let Some(since) = since(&mut self.refine_moment, serial) {
+                return Some((Some(Press::Refine), since));
+            }
+        }
+        let (outcome, press) = self.answer().filter(|(outcome, _)| outcome.done())?;
+        let serial = outcome.serial;
+        since(&mut self.moment, serial).map(|since| (press, since))
     }
 
     /// The serial of the last outcome, 0 before any.

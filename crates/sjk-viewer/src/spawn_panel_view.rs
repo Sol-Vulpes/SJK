@@ -173,7 +173,11 @@ impl Panel {
         let chosen = position == self.selected;
         let hovered = self.ui.token_hovered(token);
         if chosen {
-            kit::band(&mut self.ui, frame, [LIST_X, top, LIST_WIDTH, ROW_BAND]);
+            crate::menu::sjk::lit::focus_band(
+                &mut self.ui,
+                frame,
+                [LIST_X, top, LIST_WIDTH, ROW_BAND],
+            );
         } else if hovered {
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect: frame.rect(LIST_X, top, LIST_WIDTH, ROW_BAND),

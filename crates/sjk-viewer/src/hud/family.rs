@@ -79,6 +79,16 @@ pub(crate) fn fps(console: Option<&ViewerConsole>) -> bool {
             .unwrap_or(false)
 }
 
+/// The frame times under the frame rate: on by default, off for the rate alone.
+pub(crate) const FPS_DETAILS_CVAR: &str = "cg_drawFPSDetails";
+
+/// Whether the frame times stand under the frame rate ([`FPS_DETAILS_CVAR`]).
+pub(crate) fn fps_details(console: Option<&ViewerConsole>) -> bool {
+    console
+        .and_then(|c| c.bool_cvar(FPS_DETAILS_CVAR))
+        .unwrap_or(true)
+}
+
 /// Cached presentation policy for widget emission.
 #[derive(Clone, Copy)]
 pub(super) struct Policy {
@@ -191,21 +201,25 @@ impl HudOverlay {
         );
     }
 
+    /// The readouts standing at the top right this frame (`console_overlay`).
+    pub(super) fn upper_right_readouts(&self) -> crate::console_overlay::UpperRight {
+        let options = self.kill_feed.options();
+        crate::console_overlay::UpperRight {
+            rate: options.fps && !self.bars.fps,
+            details: options.fps && options.fps_details,
+            timer: self.upper_right_timer,
+        }
+    }
+
     /// Optional right-side readouts follow the leader block and the frame rate and
     /// clock above them (`console_overlay`, drawn apart from the HUD, which wrote
     /// over the snapshot line): the snapshot line's and the inventory's tops, in
     /// 1080-line pixels for a window `viewport_height` tall.
     pub(super) fn upper_right_stack(&self, viewport_height: f32) -> [f32; 2] {
         let bottom = self.enemy_info.bottom();
-        let fps = self.kill_feed.options().fps;
-        let readouts = if fps || self.upper_right_timer {
-            crate::console_overlay::upper_right_bottom(
-                viewport_height,
-                fps,
-                !self.bars.fps,
-                self.upper_right_timer,
-            ) / crate::ui_scale::height_scale(viewport_height)
-                + 6.0
+        let readouts = self.upper_right_readouts();
+        let readouts = if readouts.any() {
+            readouts.bottom(viewport_height) / crate::ui_scale::height_scale(viewport_height) + 6.0
         } else {
             0.0
         };

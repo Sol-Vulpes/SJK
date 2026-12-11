@@ -176,7 +176,12 @@ impl Panel {
         let s = frame.s;
         let held = held(inputs, finisher.id);
         let tier = finisher.tier.colour();
-        kit::band(&mut self.ui, frame, [CARD_X, y, CARD_WIDTH, CARD_HEIGHT]);
+        // A soft band over the whole card (no mark down its side).
+        let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: frame.rect(CARD_X, y, CARD_WIDTH, CARD_HEIGHT),
+            radius: 14.0 * s,
+            color: color::alpha(color::holo(), 0.09),
+        });
         let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
             rect: frame.rect(CARD_X, y, CARD_WIDTH, CARD_HEIGHT),
             radius: 14.0 * s,

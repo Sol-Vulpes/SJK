@@ -31,6 +31,9 @@ pub(super) fn parse_stage(
         depth_write: true,
         depth_function: DepthFunction::LessEqual,
         material: StageMaterial::default(),
+        warm_skin: false,
+        hair_sheen: crate::HairSheen::Off,
+        eye_glint: false,
         no_picmip: definition.no_picmip,
     };
     let mut depth_write_explicit = false;
@@ -84,6 +87,15 @@ pub(super) fn parse_stage(
                 *cursor += 1;
             }
             "glow" => stage.glow = true,
+            "warmskin" => stage.warm_skin = true,
+            "hairsheen" => {
+                stage.hair_sheen = crate::HairSheen::Down;
+                if token(tokens, *cursor, source)?.eq_ignore_ascii_case("across") {
+                    stage.hair_sheen = crate::HairSheen::Across;
+                    *cursor += 1;
+                }
+            }
+            "eyeglint" => stage.eye_glint = true,
             "blendfunc" => {
                 let first = token(tokens, *cursor, source)?.to_ascii_lowercase();
                 *cursor += 1;
@@ -299,6 +311,51 @@ mod tests {
         );
         assert_eq!(stage.texture_modifications.len(), 1);
         assert_eq!(stage.blend, crate::StageBlend::Add);
+    }
+
+    #[test]
+    fn warm_skin_marks_its_stage_only() {
+        let definitions = parse_shader_script(
+            b"models/players/a/skin\n{\n{\nmap a\nrgbGen lightingDiffuse\nwarmSkin\n}\n\
+              {\nmap b\nblendFunc add\n}\n}",
+            "scripts/a.shader",
+        )
+        .expect("script parses");
+        let stages = &definitions[0].stages;
+        assert!(stages[0].warm_skin);
+        assert!(!stages[1].warm_skin);
+    }
+
+    #[test]
+    fn eye_glint_marks_its_stage_and_ends_an_anim_map() {
+        let definitions = parse_shader_script(
+            b"models/players/a/eyes\n{\n{\nanimMap 1 a b\neyeGlint\n}\n{\nmap c\n}\n}",
+            "scripts/a.shader",
+        )
+        .expect("script parses");
+        let stages = &definitions[0].stages;
+        assert!(stages[0].eye_glint);
+        assert_eq!(stages[0].images, ["a", "b"]);
+        assert!(!stages[1].eye_glint);
+    }
+
+    #[test]
+    fn hair_sheen_marks_its_stage_and_reads_which_way_strands_run() {
+        let definitions = parse_shader_script(
+            b"models/players/a/hair\n{\n{\nmap a\nhairSheen\n}\n\
+              {\nmap b\nhairSheen across\nrgbGen lightingDiffuse\n}\n\
+              {\nanimMap 2 c d\nhairSheen\n}\n{\nmap e\n}\n}",
+            "scripts/a.shader",
+        )
+        .expect("script parses");
+        let stages = &definitions[0].stages;
+        assert_eq!(stages[0].hair_sheen, crate::HairSheen::Down);
+        assert_eq!(stages[1].hair_sheen, crate::HairSheen::Across);
+        assert_eq!(stages[1].images, ["b"]);
+        // An animMap's pictures end at the keyword.
+        assert_eq!(stages[2].images, ["c", "d"]);
+        assert_eq!(stages[2].hair_sheen, crate::HairSheen::Down);
+        assert_eq!(stages[3].hair_sheen, crate::HairSheen::Off);
     }
 
     #[test]

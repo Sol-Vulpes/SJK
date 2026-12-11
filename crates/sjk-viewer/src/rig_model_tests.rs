@@ -97,11 +97,103 @@ fn a_manifest_reads_every_key_and_rejects_nonsense() {
 }
 
 #[test]
+fn a_roundlight_line_turns_its_materials_normals_out_from_its_middle() {
+    let mut model = rig();
+    let primitive = &mut model.primitives[0];
+    primitive.material = Some("Face".into());
+    // Left, right, front and back of a middle at 1.6 m, all facing the front (glTF +Z,
+    // the game's -Y).
+    primitive.positions = vec![
+        [-0.1, 1.6, 0.0],
+        [0.1, 1.6, 0.0],
+        [0.0, 1.6, 0.1],
+        [0.0, 1.6, -0.1],
+    ];
+    primitive.normals = vec![[0.0, 0.0, 1.0]; 4];
+    primitive.texture_coordinates = vec![[0.0; 2]; 4];
+    primitive.joints = vec![[1, 0, 0, 0]; 4];
+    primitive.weights = vec![[1.0, 0.0, 0.0, 0.0]; 4];
+    let normals = |text: &str| {
+        let rig = RigModel::fit(model.clone(), "", &manifest(text), &driver()).unwrap();
+        assert_eq!(rig.surfaces[0].material.as_deref(), Some("Face"));
+        rig.surfaces[0]
+            .vertices
+            .iter()
+            .map(|vertex| Vec3A::from_array(vertex.normal))
+            .collect::<Vec<_>>()
+    };
+    let near = |a: Vec3A, b: Vec3A| (a - b).length() < 1e-4;
+    let plain = normals("");
+    assert!(
+        plain.iter().all(|normal| near(*normal, Vec3A::NEG_Y)),
+        "{plain:?}"
+    );
+    // All the way: straight out from the middle.
+    let round = normals("roundlight face 1");
+    assert!(
+        near(round[0], Vec3A::NEG_X) && near(round[1], Vec3A::X),
+        "{round:?}"
+    );
+    assert!(
+        near(round[2], Vec3A::NEG_Y) && near(round[3], Vec3A::Y),
+        "{round:?}"
+    );
+    // Half way, the sides lean out; the back, turned right round, keeps its normal.
+    let half = normals("roundlight Face 0.5");
+    let lean = Vec3A::new(-1.0, -1.0, 0.0).normalize();
+    assert!(near(half[0], lean), "{half:?}");
+    assert!(near(half[3], Vec3A::NEG_Y), "{half:?}");
+    // The last line on a material wins; another material is untouched.
+    assert_eq!(normals("roundlight face 1\nroundlight face 0.5"), half);
+    assert_eq!(normals("roundlight hair 1"), plain);
+    let default = normals("roundlight face");
+    assert!(default[0].x < lean.x, "{default:?}");
+    for bad in [
+        "roundlight",
+        "roundlight face 2",
+        "roundlight face -0.1",
+        "roundlight face x",
+    ] {
+        assert!(Manifest::parse(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn an_eyes_line_names_the_joints_that_look() {
     let parsed = manifest("eyes eye_l eye_r\n");
     assert_eq!(parsed.eyes, ["eye_l", "eye_r"]);
     assert!(manifest("").eyes.is_empty());
     assert!(Manifest::parse("eyes").is_err());
+}
+
+#[test]
+fn outline_lines_are_read_in_order_and_a_bad_one_rejects_the_manifest() {
+    let parsed = manifest("outline 0.4 #2a1a1a\noutline Hair 0.3\noutline Eyes none\n");
+    let named: Vec<_> = parsed
+        .outlines
+        .iter()
+        .map(|line| (line.material.as_deref(), line.width))
+        .collect();
+    assert_eq!(
+        named,
+        [(None, 0.4), (Some("Hair"), 0.3), (Some("Eyes"), 0.0)]
+    );
+    assert!(manifest("").outlines.is_empty());
+    assert!(Manifest::parse("outline").is_err());
+    assert!(Manifest::parse("outline 0.4 black").is_err());
+}
+
+#[test]
+fn a_surface_keeps_its_materials_name_and_an_outline_shell_its_colour() {
+    let mut model = rig();
+    model.primitives[0].material = Some("Body".into());
+    let rig = RigModel::fit(model, "", &manifest(""), &driver()).unwrap();
+    let body = &rig.surfaces[0];
+    assert_eq!(body.material.as_deref(), Some("Body"));
+    assert_eq!(body.vertex_color(), [1.0; 4]);
+    let shells = outline::shells(&rig.surfaces, &manifest("outline 0.5 #ff0000").outlines);
+    assert_eq!(shells[0].shader, outline::SHADER);
+    assert_eq!(shells[0].vertex_color(), [1.0, 0.0, 0.0, 1.0]);
 }
 
 #[test]
@@ -858,9 +950,9 @@ fn a_manifest_names_its_dynamic_joints() {
     let parsed = manifest(
         "dynamic tail_root\ndynamic hair 0\n\
          dynamic cape_l wag 0 stiffness 120 damping 9 nocollide\ndynamic cape_r 800 wag 0\n\
-         dynamic strand limit 4 clearance 1.5 drag 0.8 arms head breeze 2.5 shape thickness 0.75\n\
+         dynamic strand limit 4 clearance 1.5 drag 0.8 arms hands head breeze 2.5 shape thickness 0.75\n\
          dynamic curtain skip thoracic lfemurYZ rtibia noground skip cranium keepside pelvis \
-         upper_lumbar drape float\n\
+         upper_lumbar drape taper 3 inertia 0.4 vary 0.3 float\n\
          layer strand over cape_l\nlayer curtain over strand within 1.5",
     );
     assert_eq!(
@@ -907,6 +999,7 @@ fn a_manifest_names_its_dynamic_joints() {
                     clearance: 1.5,
                     drag: 0.8,
                     arms: true,
+                    hands: true,
                     head: true,
                     breeze: 2.5,
                     shape: true,
@@ -924,6 +1017,9 @@ fn a_manifest_names_its_dynamic_joints() {
                     ground: false,
                     keep_side: part_bit("pelvis").unwrap() | part_bit("upper_lumbar").unwrap(),
                     drape: true,
+                    taper: 3.0,
+                    inertia: 0.4,
+                    vary: 0.3,
                     float: true,
                     ..default
                 }
@@ -935,6 +1031,7 @@ fn a_manifest_names_its_dynamic_joints() {
         .iter()
         .chain(ARM_BONES)
         .chain([&HEAD_BONE])
+        .chain(HAND_BONES)
         .map(|bone| part_bit(bone).unwrap())
         .collect();
     assert_eq!(
@@ -942,7 +1039,8 @@ fn a_manifest_names_its_dynamic_joints() {
         parts.len()
     );
     assert_eq!(part_bit("lradius"), Some(1 << 10));
-    assert_eq!(part_bit("lhand"), None);
+    assert_eq!(part_bit("lhand"), Some(1 << 13));
+    assert_eq!(part_bit("ltalus"), None);
     for bad in [
         "dynamic tail limit -1",
         "dynamic tail limit 181",
@@ -955,10 +1053,17 @@ fn a_manifest_names_its_dynamic_joints() {
         "dynamic tail thickness -1",
         "dynamic tail thickness",
         "dynamic tail skip",
-        "dynamic tail skip lhand",
-        "dynamic tail skip thoracic lhand",
+        "dynamic tail skip ltalus",
+        "dynamic tail skip thoracic ltalus",
         "dynamic tail keepside",
-        "dynamic tail keepside lhand",
+        "dynamic tail keepside ltalus",
+        "dynamic tail taper",
+        "dynamic tail taper 0",
+        "dynamic tail inertia",
+        "dynamic tail inertia -1",
+        "dynamic tail vary",
+        "dynamic tail vary -0.1",
+        "dynamic tail vary 1.5",
         "dynamic tail 0 1",
         "layer a over b within",
         "layer a over b within -1",
@@ -1894,6 +1999,29 @@ fn the_pelvis_vertices_make_a_capsule_for_the_dynamic_chains() {
     let asked = arm("dynamic tail_root arms");
     assert_eq!(asked.chains.capsules.len(), 1);
     assert!(asked.chains.capsules[0].arm);
+    // A hand the same way by its own word, on down to the fingertip under the joint it
+    // aims at.
+    let mut handed = driver();
+    handed.bones[1].name = "lhand".to_owned();
+    let mut fingered = model.clone();
+    fingered.joints.push(GltfJoint {
+        name: "finger".into(),
+        parent: Some(2),
+        bind: translated(0.0, 0.3, 0.0),
+        inverse_bind: translated(0.0, -0.3, 0.0),
+        rest: translated(0.0, -0.2, 0.0),
+    });
+    let hand = |line: &str| {
+        let text = format!("scale 40\nmap pelvis lhand hip cranium\n{line}");
+        RigModel::fit(fingered.clone(), "", &manifest(&text), &handed).unwrap()
+    };
+    assert!(hand("dynamic tail_root arms").chains.capsules.is_empty());
+    let asked = hand("dynamic tail_root hands");
+    assert_eq!(asked.chains.capsules.len(), 1);
+    let capsule = asked.chains.capsules[0];
+    assert!(capsule.hand && !capsule.arm, "{capsule:?}");
+    assert_eq!((capsule.from, capsule.to), (0, 5));
+    assert_eq!(capsule.part, part_bit("lhand").unwrap());
     // Without a dynamic chain no capsule is measured.
     let still = RigModel::fit(
         model,

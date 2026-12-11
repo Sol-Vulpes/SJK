@@ -17,7 +17,7 @@ use crate::menu::art::ArtSet;
 use crate::menu_widgets::{BACK_TOKEN, MenuCanvas};
 use crate::text::{TextVertex, UiFont};
 use sjk_identity::{Snapshot, Status};
-use sjk_ui::{Color, FontWeight, InputEvent, Rect, TextAlign, UiEventKind};
+use sjk_ui::{Color, FontWeight, InputEvent, TextAlign, UiEventKind};
 use std::time::{Duration, Instant};
 use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};

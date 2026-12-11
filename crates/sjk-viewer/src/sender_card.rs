@@ -247,24 +247,28 @@ pub(crate) fn draw(
         ),
     );
     let _ = list.push(DrawCommand::PopClip);
+    // An SJK player's card has a gold edge all round (no bar along its top), lit by the
+    // pointer: a soft light under it, the edge glowing nearest it (`hud_light::card`).
     let _ = list.push(DrawCommand::Border {
         rect: card,
         radius: 9.0 * u,
         width: 1.0 * u,
-        color: color::alpha(color::holo(), 0.28),
+        color: if person.key_id.is_some() {
+            color::alpha(color::gold(), 0.5)
+        } else {
+            color::alpha(color::holo(), 0.28)
+        },
     });
-    let _ = list.push(DrawCommand::RoundedRect {
-        rect: Rect::new(card.x + 14.0 * u, card.y, width - 28.0 * u, 2.0 * u),
-        radius: 1.0 * u,
-        color: color::alpha(
-            if person.key_id.is_some() {
-                color::gold()
-            } else {
-                color::holo()
-            },
-            0.7,
-        ),
-    });
+    crate::hud_light::card(
+        canvas,
+        card,
+        9.0 * u,
+        if person.key_id.is_some() {
+            color::gold_bright()
+        } else {
+            color::holo()
+        },
+    );
     let x = card.x + PAD * u;
     let inner = width - 2.0 * PAD * u;
     let mut y = card.y + PAD * u;
@@ -660,30 +664,34 @@ fn card_button(
     edge: Color,
 ) {
     let lit = canvas.token_hovered(token);
-    let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-        rect: button,
-        radius: 6.0 * u,
-        color: color::alpha(edge, if lit { 0.28 } else { 0.1 }),
+    // It sinks when pressed, a ring spreading from the click, its edge lit under the
+    // pointer (`hud_light::button`).
+    crate::hud_light::button(canvas, button, 6.0 * u, token, lit, |canvas| {
+        let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
+            rect: button,
+            radius: 6.0 * u,
+            color: color::alpha(edge, if lit { 0.28 } else { 0.1 }),
+        });
+        let _ = canvas.draw_list_mut().push(DrawCommand::Border {
+            rect: button,
+            radius: 6.0 * u,
+            width: 1.0 * u,
+            color: color::alpha(edge, if lit { 1.0 } else { 0.7 }),
+        });
+        canvas.text_fmt_aligned(
+            format_args!("{label}"),
+            Rect::new(button.x, button.y + 6.5 * u, button.width, 17.0 * u),
+            13.5 * u,
+            if lit {
+                color::gold_bright()
+            } else {
+                color::text()
+            },
+            FontWeight::Semibold,
+            0.0,
+            TextAlign::Center,
+        );
     });
-    let _ = canvas.draw_list_mut().push(DrawCommand::Border {
-        rect: button,
-        radius: 6.0 * u,
-        width: 1.0 * u,
-        color: color::alpha(edge, if lit { 1.0 } else { 0.7 }),
-    });
-    canvas.text_fmt_aligned(
-        format_args!("{label}"),
-        Rect::new(button.x, button.y + 6.5 * u, button.width, 17.0 * u),
-        13.5 * u,
-        if lit {
-            color::gold_bright()
-        } else {
-            color::text()
-        },
-        FontWeight::Semibold,
-        0.0,
-        TextAlign::Center,
-    );
 }
 
 /// About how wide `name` is at `size` without a font at hand: a little over half the

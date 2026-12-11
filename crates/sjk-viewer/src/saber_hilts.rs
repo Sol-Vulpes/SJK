@@ -92,6 +92,8 @@ pub(crate) fn has_other_half(blades: &[Option<HiltBlade>; 8], used: u8) -> bool 
 pub(crate) struct HiltCatalog {
     hilts: BTreeMap<String, Hilt>,
     fallback: Hilt,
+    /// The fallback model's blade sockets, for a saber whose own model is on its way.
+    fallback_sockets: [Option<BladeSocket>; 8],
     definitions: BTreeMap<String, crate::saber_defs::Definition>,
     /// Hilt models already in the object buffers, by model path.
     model_cache: BTreeMap<String, CachedModel>,
@@ -153,39 +155,55 @@ impl HiltCatalog {
             || !self.definitions.contains_key(name)
     }
 
-    /// Load `name` (a `.sab` saber a player picked up mid-match) into `scene`
-    /// and `object_meshes`. Returns whether a mesh was appended; the caller
-    /// then uploads `scene` and registers the new object mesh.
-    pub(crate) fn load(
-        &mut self,
-        vfs: &VirtualFileSystem,
-        name: &str,
-        scene: &mut FlattenedScene,
-        object_meshes: &mut Vec<StaticModelMesh>,
-    ) -> bool {
+    /// The model to read before `name` (a `.sab` saber a player picked up mid-match) can
+    /// be drawn as itself, if any. From here until [`Self::loaded`] or
+    /// [`Self::load_failed`], [`Self::get`] answers with the saber's own blades and traits
+    /// on the fallback hilt's mesh: a staff is carried as a staff meanwhile. `None` when
+    /// [`Self::get`] already has its lasting answer, a model another saber brought in
+    /// included.
+    pub(crate) fn want(&mut self, name: &str) -> Option<String> {
         if self.is_resolved(name) {
-            return false;
+            return None;
         }
-        let Some(definition) = self.definitions.get(name).cloned() else {
-            return false;
-        };
-        let before = object_meshes.len();
-        match append_hilt(
-            vfs,
-            &definition,
-            scene,
-            object_meshes,
-            &mut self.model_cache,
-        ) {
-            Ok(hilt) => {
-                self.hilts.insert(name.to_owned(), hilt);
-            }
-            Err(error) => {
-                eprintln!("could not load saber definition {name}: {error}");
-                self.failed.insert(name.to_owned());
+        let definition = self.definitions.get(name)?;
+        if let Some((mesh, sockets)) = self.model_cache.get(&definition.model) {
+            let hilt = defined_hilt(definition, *mesh, sockets);
+            self.hilts.insert(name.to_owned(), hilt);
+            return None;
+        }
+        let model = definition.model.clone();
+        let hilt = defined_hilt(definition, self.fallback.mesh_index, &self.fallback_sockets);
+        self.hilts.insert(name.to_owned(), hilt);
+        Some(model)
+    }
+
+    /// The hilt model `model` is drawable as object mesh `mesh`: every wanted saber that
+    /// uses it is drawn with it.
+    pub(crate) fn loaded(&mut self, model: &str, mesh: usize, sockets: [Option<BladeSocket>; 8]) {
+        for (name, hilt) in &mut self.hilts {
+            if let Some(definition) = self.definitions.get(name)
+                && definition.model == model
+            {
+                *hilt = defined_hilt(definition, mesh, &sockets);
             }
         }
-        object_meshes.len() > before
+        self.model_cache.insert(model.to_owned(), (mesh, sockets));
+    }
+
+    /// The hilt model `model` cannot be loaded: the sabers using it are drawn as the
+    /// fallback hilt, and not asked for again.
+    pub(crate) fn load_failed(&mut self, model: &str) {
+        let definitions = &self.definitions;
+        let failed = &mut self.failed;
+        self.hilts.retain(|name, _| {
+            let lost = definitions
+                .get(name)
+                .is_some_and(|definition| definition.model == model);
+            if lost {
+                failed.insert(name.clone());
+            }
+            !lost
+        });
     }
 }
 
@@ -208,6 +226,9 @@ pub(crate) fn load_hilts<'a>(
     required.insert("single_1".to_owned());
     let mut model_cache = BTreeMap::new();
     let fallback = append_hilt(vfs, &default, scene, object_meshes, &mut model_cache)?;
+    let fallback_sockets = model_cache
+        .get(&default.model)
+        .map_or([None; 8], |(_, sockets)| *sockets);
     let mut hilts = BTreeMap::new();
     hilts.insert("single_1".to_owned(), fallback);
     for name in required {
@@ -224,6 +245,7 @@ pub(crate) fn load_hilts<'a>(
     Ok(HiltCatalog {
         hilts,
         fallback,
+        fallback_sockets,
         definitions,
         model_cache,
         failed: BTreeSet::new(),
@@ -263,17 +285,30 @@ fn append_hilt(
     let (mesh_index, sockets) = if let Some(cached) = model_cache.get(&definition.model) {
         *cached
     } else {
-        load_hilt_model(vfs, definition, scene, object_meshes, model_cache)?
+        let (mesh, sockets) = read_hilt_model(vfs, &definition.model, scene)?;
+        let cached = (object_meshes.len(), sockets);
+        object_meshes.push(mesh);
+        model_cache.insert(definition.model.clone(), cached);
+        cached
     };
-    Ok(Hilt {
+    Ok(defined_hilt(definition, mesh_index, &sockets))
+}
+
+/// `definition`'s hilt drawn with object mesh `mesh_index`, its blades on `sockets`.
+fn defined_hilt(
+    definition: &crate::saber_defs::Definition,
+    mesh_index: usize,
+    sockets: &[Option<BladeSocket>; 8],
+) -> Hilt {
+    Hilt {
         mesh_index,
-        blades: hilt_blades(definition, &sockets),
+        blades: hilt_blades(definition, sockets),
         num_blades: definition.num_blades,
         is_staff: definition.is_staff,
         no_dlight: definition.no_dlight,
         no_wall_marks: definition.no_wall_marks,
         default_color: definition.default_color,
-    })
+    }
 }
 
 /// Pair every socket the model has with the `.sab` blade parameters.
@@ -327,23 +362,21 @@ pub(crate) fn hilt_sockets(model: &Glm) -> Result<[Option<BladeSocket>; 8], Box<
     Ok(sockets)
 }
 
-fn load_hilt_model(
+/// Read the hilt model `path` into `scene`: its mesh and blade sockets. Any thread.
+pub(crate) fn read_hilt_model(
     vfs: &VirtualFileSystem,
-    definition: &crate::saber_defs::Definition,
+    path: &str,
     scene: &mut FlattenedScene,
-    object_meshes: &mut Vec<StaticModelMesh>,
-    model_cache: &mut BTreeMap<String, CachedModel>,
-) -> Result<CachedModel, Box<dyn Error>> {
+) -> Result<(StaticModelMesh, [Option<BladeSocket>; 8]), Box<dyn Error>> {
     let asset = vfs
-        .read(&definition.model)?
-        .ok_or_else(|| format!("hilt model {} is missing", definition.model))?;
+        .read(path)?
+        .ok_or_else(|| format!("hilt model {path} is missing"))?;
     let model = Glm::parse(&asset.bytes)?;
     let sockets = hilt_sockets(&model)?;
-    let mesh_index = object_meshes.len();
     let draws = append_static_glm_mesh(scene, &model)?;
-    object_meshes.push(StaticModelMesh {
+    let mesh = StaticModelMesh {
         appearance: Appearance {
-            model: definition.model.clone(),
+            model: path.to_owned(),
             variant: String::new(),
         },
         draws,
@@ -351,10 +384,8 @@ fn load_hilt_model(
         flash_bolt: None,
         turning_bone: None,
         eweb_part: None,
-    });
-    let cached = (mesh_index, sockets);
-    model_cache.insert(definition.model.clone(), cached);
-    Ok(cached)
+    };
+    Ok((mesh, sockets))
 }
 
 #[cfg(test)]
@@ -447,6 +478,7 @@ mod lookup_tests {
         let catalog = HiltCatalog {
             hilts: BTreeMap::from([("desann".to_owned(), desann)]),
             fallback,
+            fallback_sockets: [None; 8],
             definitions: BTreeMap::new(),
             model_cache: BTreeMap::new(),
             failed: BTreeSet::new(),
@@ -458,5 +490,61 @@ mod lookup_tests {
         }
         assert_eq!(catalog.get_any_case("Kyle").mesh_index, 0);
         assert_eq!(catalog.get_any_case(&"X".repeat(80)).mesh_index, 0);
+    }
+    #[test]
+    fn a_saber_wears_the_fallback_hilt_with_its_own_blades_until_its_model_is_in() {
+        let socket = |height| {
+            Some(BladeSocket {
+                origin: [0.0, 0.0, height],
+                direction: [0.0, 0.0, 1.0],
+            })
+        };
+        let staff = |name: &str, model: &str| crate::saber_defs::Definition {
+            name: name.to_owned(),
+            model: model.to_owned(),
+            num_blades: 2,
+            is_staff: true,
+            blade_lengths: [32.0; 8],
+            ..default_definition()
+        };
+        let mut sockets = [None; 8];
+        sockets[0] = socket(1.0);
+        let mut catalog = HiltCatalog {
+            hilts: BTreeMap::new(),
+            fallback: hilt(0, sjk_client::LegacySaberColor::Random),
+            fallback_sockets: sockets,
+            definitions: ["a", "b", "c"]
+                .map(|name| {
+                    let model = if name == "c" { "lost.glm" } else { "staff.glm" };
+                    (name.to_owned(), staff(name, model))
+                })
+                .into(),
+            model_cache: BTreeMap::new(),
+            failed: BTreeSet::new(),
+        };
+        assert_eq!(catalog.want("unknown"), None);
+        assert_eq!(catalog.want("a").as_deref(), Some("staff.glm"));
+        assert_eq!(catalog.want("a"), None, "asked for once");
+        let waiting = catalog.get("a");
+        assert_eq!((waiting.mesh_index, waiting.is_staff), (0, true));
+        assert_eq!(waiting.blade(0).unwrap().length, 32.0);
+
+        sockets[0] = socket(9.0);
+        sockets[1] = socket(-9.0);
+        catalog.loaded("staff.glm", 5, sockets);
+        let own = catalog.get("a");
+        assert_eq!(own.mesh_index, 5);
+        assert_eq!(own.blade(0).unwrap().socket.origin[2], 9.0);
+        assert!(own.blade(1).is_some());
+        // Another saber on the same model needs no load.
+        assert_eq!(catalog.want("b"), None);
+        assert_eq!(catalog.get("b").mesh_index, 5);
+
+        // A model that cannot be read leaves the plain fallback, and is not retried.
+        assert_eq!(catalog.want("c").as_deref(), Some("lost.glm"));
+        catalog.load_failed("lost.glm");
+        assert!(!catalog.get("c").is_staff);
+        assert_eq!(catalog.want("c"), None);
+        assert_eq!(catalog.get("a").mesh_index, 5);
     }
 }

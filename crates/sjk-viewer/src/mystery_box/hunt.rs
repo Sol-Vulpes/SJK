@@ -6,9 +6,10 @@
 //! so no one can claim a kill they did not make. Each read says whether the player is
 //! away (typing in the chat, in a menu, spectating, idle), so the hub never picks them
 //! and hands their mark on after a minute (Sol, 31/10/2026). Each hunter has one life
-//! (Sol, 01/11/2026): killed by the mark they are out of the chase, and a player caught
-//! teleporting themselves or in noclip ([`super::hunt_watch`]) is out at once; this client tells
-//! the hub both. Once every hunter is out, the mark wins credits. A mark caught cheating
+//! (Sol, 01/11/2026): killed by the mark they are out of the chase, kissed by the mark or
+//! kissing them (JA+'s `amkiss`, [`super::hunt_kiss`]; Sol, 10/12/2026) too, and a player
+//! caught teleporting themselves or in noclip ([`super::hunt_watch`]) is out at once; this
+//! client tells the hub each. Once every hunter is out, the mark wins credits. A mark caught cheating
 //! or typing in the chat [`CHAT_LIMIT`] blows up (Sol, 02/11/2026): the hub gives a
 //! hunter at random the free box roll a kill would have, everyone taking part sees the
 //! explosion, and the mark's own client kills them. The mark sees the hunters still after them ringed red,
@@ -306,23 +307,42 @@ fn mark_words(slot: u8, own: u8, name: &str) -> (bool, String) {
     }
 }
 
+/// Why a hunter is out of the chase, as the hunt's lines say it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OutWhy {
+    /// The mark killed them.
+    Killed,
+    /// Caught teleporting or in noclip.
+    Cheat,
+    /// A kiss with the mark ([`super::hunt_kiss`]).
+    Kissed,
+}
+
 /// What the player on `own` is told when the hunter on `slot` (named `name`) is out of
-/// the chase, killed by the mark or caught `cheat`ing.
-fn out_words(slot: u8, own: u8, cheat: bool, name: &str) -> (bool, String) {
-    match (slot == own, cheat) {
-        (true, false) => (
+/// the chase, and `why`.
+fn out_words(slot: u8, own: u8, why: OutWhy, name: &str) -> (bool, String) {
+    match (slot == own, why) {
+        (true, OutWhy::Killed) => (
             true,
             "The mark got you!\nYou're out of this box hunt".to_owned(),
         ),
-        (true, true) => (
+        (true, OutWhy::Cheat) => (
             true,
             "Out of this box hunt\nTeleporting or noclip is cheating".to_owned(),
         ),
-        (false, false) => (
+        (true, OutWhy::Kissed) => (
+            true,
+            "Kissed out!\nThe mark's kiss took you out of this box hunt".to_owned(),
+        ),
+        (false, OutWhy::Killed) => (
             false,
             format!("Box hunt: the mark got {name}^7, who is out"),
         ),
-        (false, true) => (false, format!("Box hunt: {name}^7 is out for cheating")),
+        (false, OutWhy::Cheat) => (false, format!("Box hunt: {name}^7 is out for cheating")),
+        (false, OutWhy::Kissed) => (
+            false,
+            format!("Box hunt: {name}^7 shared a kiss with the mark and is out. Kiss of death!"),
+        ),
     }
 }
 
@@ -501,6 +521,7 @@ impl GpuState {
             if let Some(out) = state.out.as_deref() {
                 hunt.out.get_or_insert(match out {
                     "cheat" => HuntOut::Cheat,
+                    "kiss" => HuntOut::Kiss { by: 0 },
                     _ => HuntOut::Dead { by: 0 },
                 });
             }
@@ -573,17 +594,27 @@ impl GpuState {
                         )
                     });
                 }
-                HuntEvent::Out { slot, cheat } => {
+                HuntEvent::Out { slot, cheat, kiss } => {
                     hunt.chaser_out(slot);
+                    // The player's own kiss, which a hub before 10/12/2026 counts as a
+                    // kill, is still told as a kiss.
+                    let own_kiss = slot == own && matches!(hunt.out, Some(HuntOut::Kiss { .. }));
+                    let why = if cheat {
+                        OutWhy::Cheat
+                    } else if kiss || own_kiss {
+                        OutWhy::Kissed
+                    } else {
+                        OutWhy::Killed
+                    };
                     if slot == own {
                         hunt.unconfirmed = None;
-                        hunt.out.get_or_insert(if cheat {
-                            HuntOut::Cheat
-                        } else {
-                            HuntOut::Dead { by: 0 }
+                        hunt.out.get_or_insert(match why {
+                            OutWhy::Cheat => HuntOut::Cheat,
+                            OutWhy::Kissed => HuntOut::Kiss { by: 0 },
+                            OutWhy::Killed => HuntOut::Dead { by: 0 },
                         });
                     }
-                    lines.push(out_words(slot, own, cheat, &event.claimed_name));
+                    lines.push(out_words(slot, own, why, &event.claimed_name));
                 }
                 HuntEvent::Blown {
                     slot,
@@ -701,6 +732,15 @@ impl GpuState {
             );
             hunt.watch.step(sample, now)
         });
+        // A hunter kissing the mark, or kissed by them, is out as if the mark had killed
+        // them.
+        let kissed = in_chase
+            && !marked
+            && chased.is_some_and(|mark| {
+                self.live_session.as_ref().is_some_and(|session| {
+                    super::hunt_kiss::kissed(session.latest_snapshot(), own, mark)
+                })
+            });
         // The mark typing in the chat too long blows up.
         let (chatted, warning) = hunt.watch_chat(marked && in_chase && self.chat.is_typing(), now);
         lines.extend(warning.map(|text| (true, text)));
@@ -710,6 +750,8 @@ impl GpuState {
             Some(HuntOut::Cheat)
         } else if chatted {
             Some(HuntOut::Chat)
+        } else if kissed {
+            chased.map(|by| HuntOut::Kiss { by })
         } else {
             killer
                 .filter(|by| !marked && Some(*by) == chased)
@@ -894,16 +936,26 @@ mod tests {
     #[test]
     fn a_hunter_out_and_a_mark_who_outlasted_them_are_told() {
         assert_eq!(
-            out_words(4, 4, false, "Jan"),
+            out_words(4, 4, OutWhy::Killed, "Jan"),
             (
                 true,
                 "The mark got you!\nYou're out of this box hunt".to_owned()
             )
         );
-        assert!(out_words(4, 4, true, "Jan").1.contains("cheating"));
+        assert!(out_words(4, 4, OutWhy::Cheat, "Jan").1.contains("cheating"));
         assert_eq!(
-            out_words(4, 2, true, "Jan"),
+            out_words(4, 2, OutWhy::Cheat, "Jan"),
             (false, "Box hunt: Jan^7 is out for cheating".to_owned())
+        );
+        assert!(
+            out_words(4, 4, OutWhy::Kissed, "Jan")
+                .1
+                .starts_with("Kissed out!")
+        );
+        assert!(
+            out_words(4, 2, OutWhy::Kissed, "Jan")
+                .1
+                .contains("Jan^7 shared a kiss with the mark")
         );
         assert_eq!(
             survived_words(1, 1, 300, 3, "Kyle"),
