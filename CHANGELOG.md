@@ -45,6 +45,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - FPS readout: Settings > HUD > Frame times under FPS (`cg_drawFPSDetails`) off leaves only the number, like 142fps, and the readout no longer shows over the menus _(Kushina)_
 - Tactical mode: choose from which level servers' texture swaps (remaps) go: Minimal, Medium, Max or never (`cg_tacticalRemaps`, Settings > Game options > Tactical hides remaps). They go and come back at once, in duels too, without touching your own remap settings _(Sol, after Creo's idea)_
 - Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_
+- Rig models: a `dynamic` line can say `hands`, so hair and cloth are kept out of the hands and fingers as well as the arms _(Kushina)_
 - Settings > Maps and remaps lists the maps you set without or with remaps; delete a name there to unblock it, no console needed _(Sol)_
 - Colour moods: turn the game's colours to Cinema, Vivid, Golden hour, Moonlight, Blossom, Aurora, Neon, Ember, Old film or Noir (`r_colorMood`, Settings > Graphics > Image), as strong as you like (`r_colorMoodStrength`); blades stay bright and the HUD keeps its colours. The tone curve gets a Soft choice, half the filmic one: its contrast without the dark corners, and white stays white (`r_toneCurve 2`) _(Kushina)_
 - Rig models: hair, tails and cloth swing the same under 60 FPS as at 60, and stiff ones no longer fly apart at a low frame rate _(Kushina)_

@@ -204,8 +204,8 @@ pub(crate) struct Manifest {
 
 /// The driver's bones whose rig joints (from their bone map entry to the joint it
 /// aims at) become the capsules dynamic chains are kept out of: the trunk and the
-/// legs, which a tail or a cape hangs against. The head is [`HEAD_BONE`] and the arms are
-/// [`ARM_BONES`].
+/// legs, which a tail or a cape hangs against. The head is [`HEAD_BONE`], the arms are
+/// [`ARM_BONES`] and the hands [`HAND_BONES`].
 const COLLISION_BONES: &[&str] = &[
     "pelvis",
     "lower_lumbar",
@@ -226,20 +226,27 @@ const ARM_BONES: &[&str] = &["lhumerus", "rhumerus", "lradius", "rradius"];
 /// so it is no trunk capsule, and its joint aims at nothing (`dynamics::Capsule::head`).
 const HEAD_BONE: &str = "cranium";
 
-/// The bit of the body part on driver bone `bone` (a [`COLLISION_BONES`], [`ARM_BONES`] or
-/// [`HEAD_BONE`] one) in a chain's `skip` mask, `None` for another bone.
+/// The same for the hands, measured only for a rig with a chain that asks (`hands` on its
+/// `dynamic` line), each from its joint down to the fingertip it aims along and round the
+/// vertices of its fingers too: hair a hand reaches into in a two-handed stance or an
+/// emote.
+const HAND_BONES: &[&str] = &["lhand", "rhand"];
+
+/// The bit of the body part on driver bone `bone` (a [`COLLISION_BONES`], [`ARM_BONES`],
+/// [`HEAD_BONE`] or [`HAND_BONES`] one) in a chain's `skip` mask, `None` for another bone.
 fn part_bit(bone: &str) -> Option<u32> {
     COLLISION_BONES
         .iter()
         .chain(ARM_BONES)
         .chain([&HEAD_BONE])
+        .chain(HAND_BONES)
         .position(|part| *part == bone)
         .map(|at| 1 << at)
 }
 
 /// A `dynamic` line's words after the joint: `[gravity] [gravity <n>] [wag <n>]
 /// [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms]
-/// [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...]
+/// [hands] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...]
 /// [keepside <bone>...] [drape] [taper <ratio>] [noground] [nocollide]`, any order after the
 /// bare gravity.
 fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
@@ -264,6 +271,7 @@ fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
             "clearance" => settings.clearance = number(words.next()?).filter(|n| *n >= 0.0)?,
             "drag" => settings.drag = number(words.next()?).filter(|n| *n >= 0.0)?,
             "arms" => settings.arms = true,
+            "hands" => settings.hands = true,
             "head" => settings.head = true,
             "breeze" => settings.breeze = number(words.next()?).filter(|n| *n >= 0.0)?,
             "shape" => settings.shape = true,
@@ -702,9 +710,10 @@ pub(crate) struct RigModel {
 }
 
 /// The capsules dynamic chains are kept out of: one per bone map entry on a
-/// [`COLLISION_BONES`] bone (and [`ARM_BONES`] if a chain asks) that aims at another
-/// joint, round the bind-pose vertices whose strongest joint is that one (or an unmapped joint under it, such as a twist
-/// bone), the chains' own vertices left out. If a chain asks, the joint on [`HEAD_BONE`]
+/// [`COLLISION_BONES`] bone (and [`ARM_BONES`] or [`HAND_BONES`] if a chain asks) that aims
+/// at another joint, round the bind-pose vertices whose strongest joint is that one (or an unmapped joint under it, such as a twist
+/// bone), the chains' own vertices left out. A hand's runs on down to the fingertip below
+/// the joint it aims at, round its fingers' vertices too. If a chain asks, the joint on [`HEAD_BONE`]
 /// gets one round its vertices the same way (the face's unmapped joints and the hair's
 /// anchors under it included).
 fn body_capsules(
@@ -716,6 +725,31 @@ fn body_capsules(
     joint_index: impl Fn(&str) -> Option<usize>,
 ) -> Vec<dynamics::Capsule> {
     let arms = chains.wants_arms();
+    let hands = chains.wants_hands();
+    // A finger's last joint: on down from `joint` while each has one child.
+    let fingertip = |mut joint: usize| {
+        for _ in 0..joints.len() {
+            let mut children = (0..joints.len()).filter(|&at| joints[at].parent == Some(joint));
+            match (children.next(), children.next()) {
+                (Some(child), None) => joint = child,
+                _ => break,
+            }
+        }
+        joint
+    };
+    // Whether `joint` is `root` or under it.
+    let under = |mut joint: usize, root: usize| {
+        for _ in 0..joints.len() {
+            if joint == root {
+                return true;
+            }
+            let Some(parent) = joints.get(joint).and_then(|joint| joint.parent) else {
+                return false;
+            };
+            joint = parent;
+        }
+        false
+    };
     // The head: of the joints on the head bone (ears may follow it too), the one with no
     // other above it.
     let on_head_bone: Vec<usize> = map
@@ -745,22 +779,25 @@ fn body_capsules(
                 .find(|&joint| !under_another(joint))
         })
         .flatten();
-    let spans: Vec<(usize, usize, bool, u32)> = map
+    let spans: Vec<(usize, usize, bool, bool, u32)> = map
         .iter()
         .filter_map(|entry| {
             let bone = entry.bone.as_str();
             let arm = ARM_BONES.contains(&bone);
-            if !COLLISION_BONES.contains(&bone) && !(arms && arm) {
+            let hand = HAND_BONES.contains(&bone);
+            if !COLLISION_BONES.contains(&bone) && !(arms && arm) && !(hands && hand) {
                 return None;
             }
             let Align::Toward { joint_end, .. } = &entry.align else {
                 return None;
             };
             let part = part_bit(bone).unwrap_or(0);
+            let end = joint_index(joint_end)?;
             Some((
                 joint_index(&entry.joint)?,
-                joint_index(joint_end)?,
+                if hand { fingertip(end) } else { end },
                 arm,
+                hand,
                 part,
             ))
         })
@@ -785,7 +822,8 @@ fn body_capsules(
             continue;
         };
         for (span, points) in spans.iter().zip(carried.iter_mut()) {
-            if span.0 == joint {
+            // A hand carries its fingers, mapped joints of their own.
+            if span.0 == joint || span.3 && under(joint, span.0) {
                 points.push(Vec3A::from_array(vertex.position));
             }
         }
@@ -796,10 +834,11 @@ fn body_capsules(
     spans
         .iter()
         .zip(&carried)
-        .filter_map(|(&(from, to, arm, part), points)| {
+        .filter_map(|(&(from, to, arm, hand, part), points)| {
             let capsule = dynamics::Capsule::measure(joints, from, to, points)?;
             Some(dynamics::Capsule {
                 arm,
+                hand,
                 part,
                 ..capsule
             })

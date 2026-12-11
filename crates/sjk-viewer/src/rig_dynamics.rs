@@ -113,6 +113,9 @@ pub(crate) struct Settings {
     pub(crate) drag: f32,
     /// Whether the arms' capsules push the chain's points out too.
     pub(crate) arms: bool,
+    /// Whether the hands' capsules, fingers and all, push the chain's points out too: hair
+    /// a hand reaches into in a two-handed stance or an emote.
+    pub(crate) hands: bool,
     /// Whether the head's capsule pushes the chain's points out too: hair kept from
     /// swinging through the face and the skull.
     pub(crate) head: bool,
@@ -164,6 +167,7 @@ impl Default for Settings {
             clearance: 0.0,
             drag: 0.0,
             arms: false,
+            hands: false,
             head: false,
             breeze: 0.0,
             shape: false,
@@ -287,6 +291,9 @@ pub(super) struct Capsule {
     pub(super) radius: f32,
     /// An arm's: only a chain that asks ([`Settings::arms`]) is kept out of it.
     pub(super) arm: bool,
+    /// A hand's, fingers and all: only a chain that asks ([`Settings::hands`]) is kept out
+    /// of it.
+    pub(super) hand: bool,
     /// The head's: its segment's ends in `from`'s bind frame (`to` is `from`), along
     /// the head's own vertices. Only a chain that asks ([`Settings::head`]) is kept out
     /// of it.
@@ -345,6 +352,7 @@ impl Capsule {
             to,
             radius,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         })
@@ -411,6 +419,7 @@ impl Capsule {
             to: head,
             radius,
             arm: false,
+            hand: false,
             head: Some([
                 frame.transform_point3a(middle + axis * low),
                 frame.transform_point3a(middle + axis * high),
@@ -989,6 +998,13 @@ impl Chains {
             .any(|settings| settings.collide && settings.arms)
     }
 
+    /// Whether a chain is kept out of the hands, so they need capsules at all.
+    pub(super) fn wants_hands(&self) -> bool {
+        self.settings
+            .iter()
+            .any(|settings| settings.collide && settings.hands)
+    }
+
     /// Whether a chain is kept out of the head, so it needs a capsule at all.
     pub(super) fn wants_head(&self) -> bool {
         self.settings
@@ -1042,6 +1058,7 @@ impl Chains {
                 let (tip, halfway) = (away(point), away(middle));
                 let anchored = capsule.from == self.anchor[slot];
                 let unasked = capsule.arm && !self.settings[slot].arms
+                    || capsule.hand && !self.settings[slot].hands
                     || capsule.head.is_some() && !self.settings[slot].head
                     || capsule.part & self.settings[slot].skip != 0;
                 if anchored || unasked || tip < capsule.radius {
@@ -1813,6 +1830,7 @@ mod tests {
                 to: 1,
                 radius: 6.0,
                 arm: false,
+                hand: false,
                 head: None,
                 part: LEG,
             }],
@@ -1963,6 +1981,7 @@ mod tests {
                 to: 1,
                 radius: 6.0,
                 arm: false,
+                hand: false,
                 head: None,
                 part: SPINE,
             }],
@@ -2043,6 +2062,7 @@ mod tests {
                 to: 2,
                 radius: 6.0,
                 arm: false,
+                hand: false,
                 head: None,
                 part: SPINE,
             }],
@@ -2146,6 +2166,7 @@ mod tests {
             to: 1,
             radius: 10.0,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -2193,6 +2214,7 @@ mod tests {
             to: 1,
             radius: 3.0,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -2667,6 +2689,7 @@ mod tests {
             to,
             radius,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -3099,6 +3122,7 @@ mod tests {
             to: 1,
             radius: 1.0,
             arm: true,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -3116,6 +3140,24 @@ mod tests {
         chains.collide_with(&joints, vec![arm]);
         assert_eq!(chains.ignored, [0]);
         assert_eq!(chains.ignored_middle, [0]);
+        // A hand the same way, by its own word.
+        let hand = Capsule {
+            arm: false,
+            hand: true,
+            ..arm
+        };
+        assert!(!chains.wants_hands());
+        chains.collide_with(&joints, vec![hand]);
+        assert_eq!(chains.ignored, [1]);
+        let asks = Settings {
+            hands: true,
+            ..Settings::default()
+        };
+        let mut chains = Chains::under(&joints, &order, &[(2, asks)]);
+        assert!(chains.wants_hands() && !chains.wants_arms());
+        chains.collide_with(&joints, vec![hand, arm]);
+        assert_eq!(chains.ignored, [0b10]);
+        assert_eq!(chains.ignored_middle, [0b10]);
     }
 
     #[test]
@@ -3142,6 +3184,7 @@ mod tests {
             to: 1,
             radius: 7.0,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };

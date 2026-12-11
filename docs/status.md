@@ -359,6 +359,21 @@ under an anchor carried sideways the tapered tip trails its root further than a 
 manifest reads the word and rejects a bare or non-positive one. Older clients reject a manifest
 using it. Not seen in a running client yet.
 
+## Rig model chains: `hands` (07/12/2026)
+
+`feat/rig-chain-hands`, based on `main` `d297a471d`. Chains could be kept out of the trunk,
+legs, arms (`arms`) and head (`head`), but not the hands, so hair a hand reached into, in front
+of the chest in a two-handed stance or at the head in an emote, passed through it.
+`dynamic ... hands` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) measures a
+capsule per hand (`HAND_BONES`) from the hand's joint on down to the fingertip below the joint
+its map entry aims at, round the hand's and its fingers' vertices, for chains that ask only.
+`lhand` and `rhand` are `skip` and `keepside` parts too (bits 13 and 14, after the others).
+
+Tests: a hand capsule pushes only a chain with the word, beside an arm capsule that chain
+ignores; a rig measures one only with the word, from the hand's joint to the finger below the
+joint it aims at, as the hand's part; the manifest reads the word, and `skip` and `keepside`
+take the hands. Older clients reject a manifest using it. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

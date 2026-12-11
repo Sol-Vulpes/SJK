@@ -920,7 +920,7 @@ fn a_manifest_names_its_dynamic_joints() {
     let parsed = manifest(
         "dynamic tail_root\ndynamic hair 0\n\
          dynamic cape_l wag 0 stiffness 120 damping 9 nocollide\ndynamic cape_r 800 wag 0\n\
-         dynamic strand limit 4 clearance 1.5 drag 0.8 arms head breeze 2.5 shape thickness 0.75\n\
+         dynamic strand limit 4 clearance 1.5 drag 0.8 arms hands head breeze 2.5 shape thickness 0.75\n\
          dynamic curtain skip thoracic lfemurYZ rtibia noground skip cranium keepside pelvis \
          upper_lumbar drape taper 3\n\
          layer strand over cape_l\nlayer curtain over strand within 1.5",
@@ -969,6 +969,7 @@ fn a_manifest_names_its_dynamic_joints() {
                     clearance: 1.5,
                     drag: 0.8,
                     arms: true,
+                    hands: true,
                     head: true,
                     breeze: 2.5,
                     shape: true,
@@ -997,6 +998,7 @@ fn a_manifest_names_its_dynamic_joints() {
         .iter()
         .chain(ARM_BONES)
         .chain([&HEAD_BONE])
+        .chain(HAND_BONES)
         .map(|bone| part_bit(bone).unwrap())
         .collect();
     assert_eq!(
@@ -1004,7 +1006,8 @@ fn a_manifest_names_its_dynamic_joints() {
         parts.len()
     );
     assert_eq!(part_bit("lradius"), Some(1 << 10));
-    assert_eq!(part_bit("lhand"), None);
+    assert_eq!(part_bit("lhand"), Some(1 << 13));
+    assert_eq!(part_bit("ltalus"), None);
     for bad in [
         "dynamic tail limit -1",
         "dynamic tail limit 181",
@@ -1017,10 +1020,10 @@ fn a_manifest_names_its_dynamic_joints() {
         "dynamic tail thickness -1",
         "dynamic tail thickness",
         "dynamic tail skip",
-        "dynamic tail skip lhand",
-        "dynamic tail skip thoracic lhand",
+        "dynamic tail skip ltalus",
+        "dynamic tail skip thoracic ltalus",
         "dynamic tail keepside",
-        "dynamic tail keepside lhand",
+        "dynamic tail keepside ltalus",
         "dynamic tail taper",
         "dynamic tail taper 0",
         "dynamic tail 0 1",
@@ -1958,6 +1961,29 @@ fn the_pelvis_vertices_make_a_capsule_for_the_dynamic_chains() {
     let asked = arm("dynamic tail_root arms");
     assert_eq!(asked.chains.capsules.len(), 1);
     assert!(asked.chains.capsules[0].arm);
+    // A hand the same way by its own word, on down to the fingertip under the joint it
+    // aims at.
+    let mut handed = driver();
+    handed.bones[1].name = "lhand".to_owned();
+    let mut fingered = model.clone();
+    fingered.joints.push(GltfJoint {
+        name: "finger".into(),
+        parent: Some(2),
+        bind: translated(0.0, 0.3, 0.0),
+        inverse_bind: translated(0.0, -0.3, 0.0),
+        rest: translated(0.0, -0.2, 0.0),
+    });
+    let hand = |line: &str| {
+        let text = format!("scale 40\nmap pelvis lhand hip cranium\n{line}");
+        RigModel::fit(fingered.clone(), "", &manifest(&text), &handed).unwrap()
+    };
+    assert!(hand("dynamic tail_root arms").chains.capsules.is_empty());
+    let asked = hand("dynamic tail_root hands");
+    assert_eq!(asked.chains.capsules.len(), 1);
+    let capsule = asked.chains.capsules[0];
+    assert!(capsule.hand && !capsule.arm, "{capsule:?}");
+    assert_eq!((capsule.from, capsule.to), (0, 5));
+    assert_eq!(capsule.part, part_bit("lhand").unwrap());
     // Without a dynamic chain no capsule is measured.
     let still = RigModel::fit(
         model,
