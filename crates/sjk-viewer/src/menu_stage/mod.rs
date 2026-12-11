@@ -225,6 +225,7 @@ impl GpuState {
                 wish.is_some_and(|wish| wish.lab.is_some()),
                 console,
             );
+            menu.follow_loading_stage(console);
         }
         if let (Some(menu), Some(console)) = (&mut self.client_menu, &mut self.console) {
             if console.model_viewer_needs_models()
