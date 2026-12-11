@@ -164,7 +164,7 @@ tests cover the detection, the latch and the server table in the mod, and the cl
 pins the mod's animation, follow and spectator numbers to its own tables. Lukas checked
 the push live on a JoF JA+ server before the move into the mod; not checked since.
 
-The allow list, `japlus.antiAmKissAllow` (30/11/2026, after Sanji's idea; Settings >
+The allow list, `japlus.antiAmKissAllow` (30/11/2026, Sanjisan's, PR #468; Settings >
 Mods "Let these players kiss (JA+)", empty by default), names players whose kisses
 are let through: entries separated by commas, compared without colour codes or case,
 an entry matching anywhere in the name (`sol` lets `JoF|Sol` kiss). On the frame the

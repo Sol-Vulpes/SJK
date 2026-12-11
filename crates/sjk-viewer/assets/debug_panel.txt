@@ -3453,6 +3453,26 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[esc-server-once]
+area: Menus & settings
+title: Esc menu: server, map and mode shown once (PR #495)
+change: The server line shows only on Players and Report with a player chosen.
+test: Esc on a server: the match part on the right names the map and mode in white, once.
+test: Esc > Players, pick a player: the server line shows instead.
+
+[gif-tags-all]
+area: Menus & settings
+title: Collection > Tags lists every GIF tag held (PR #469)
+change: No cap on the GIF tags listed; menu tokens 8100-8299.
+test: With many credits cards, Collection > Tags: every GIF tag you hold is listed.
+
+[antikiss-allow]
+area: Gameplay
+title: JA+ anti-kiss allow list (japlus.antiAmKissAllow, empty) (PR #468)
+change: Settings > Mods: Let these players kiss (JA+); names, commas, colour and case ignored.
+test: JA+ server, Push away kiss attempts on, list empty: a kiss is pushed away.
+test: Put part of the kisser's name in the list: the kiss goes through; another name: pushed.
+
 [videographer-medal-shelved]
 area: Menus & settings
 title: Videographer medal hidden until given, as Supporter (Blep, 09/12/2026)
@@ -4497,6 +4517,12 @@ test: 301 characters: the box stops at 300; sjksay with more sends the first 300
 
 # ---- HUD ----
 
+[fps-number-only]
+area: HUD
+title: FPS readout: the number alone (cg_drawFPSDetails 0), hidden over menus (PR #496)
+change: cg_drawFPSDetails (Settings > HUD, on by default) keeps the frame times under FPS.
+test: cg_drawFPS 1, cg_drawFPSDetails 0: only the number shows. Open Esc: the readout hides.
+
 [ground-hud-drone-death]
 area: HUD
 title: Ground HUD: classic HUD stays hidden in the drone and on death (Kushina, PR #454)
@@ -4864,6 +4890,39 @@ test: Menu and Force icons look as before, edges not cut.
 
 
 # ---- Rendering & effects ----
+
+[color-moods]
+area: Rendering & effects
+title: Colour moods (r_colorMood, off) and a Soft tone curve (r_toneCurve 2) (PR #499)
+change: Ten looks in Settings > Graphics > Image, with a strength slider; Vanilla preset sets 0.
+test: Try each mood and the strength slider: colours change at once; 0 looks as before.
+test: r_toneCurve 2: a softer curve; 0 and 1 unchanged.
+
+[model-stage-words]
+area: Rendering & effects
+title: Model shader words: warmSkin, hairSheen, eyeGlint; rig roundlight (PRs #485-#489)
+change: Opt-in words in a model's shader or rig manifest; stock models unchanged.
+test: A model whose skin stage says warmSkin: shadow side warmer. hairSheen: a band on hair.
+test: eyeGlint on an eye stage: a small light. roundlight <face material> on a rig: smooth face.
+
+[rig-chain-words]
+area: Rendering & effects
+title: Rig chains: hands, taper, steps of 1/60 s at low FPS (PRs #481-#483)
+change: dynamic ... hands keeps a chain out of the hands; taper <ratio> stiffens the root.
+test: com_maxfps 30 on a rig model with hair: it swings as at 60, no flying apart.
+test: A rig line with hands: hair stays out of the fingers; taper 3: stiffer at the root.
+
+[model-install-hitch]
+area: Rendering & effects
+title: Shorter freezes when a player model or saber hilt comes in (PRs #500, #501)
+change: Hilts new to the map load off the render thread; model installs spread over frames.
+test: r_logTimings on, have a player join with a new model and hilt: no 60-140 ms stall.
+
+[rig-grip-ease]
+area: Rendering & effects
+title: Rig models: left hand eases along a two-handed hilt, elbow keeps its side (PR #477)
+change: The grip fades in from 1 to 2 units and out from 8 to 10 along the hilt.
+test: A rig model with a two-handed saber, swing: the left hand no longer snaps off the ends.
 
 [memory-line-system]
 area: Rendering & effects

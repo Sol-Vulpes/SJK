@@ -9,6 +9,236 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 11/12/2026 | - | Batch 11/12/2026: changelog credits, credits cards, CREDITS.md and debug panel for the merged PRs
+- f0d74a5 |  | Batch 11/12/2026: changelog credits, credits cards, CREDITS.md and debug panel for the merged PRs
++ 11/12/2026 | - | Medal shine: changelog and test list replace the 3D medal entries
+- 19c890f |  | Medal shine: changelog and test list replace the 3D medal entries
++ 11/12/2026 | - | Medals: the painted pictures shine, and the pop-up's medal turns in
+- bedb0a0 |  | Medals: the painted pictures shine, and the pop-up's medal turns in
++ 11/12/2026 | - | UI: PictureShine, a painted picture shaded to shine from its own texels
+- fa998ae |  | UI: PictureShine, a painted picture shaded to shine from its own texels
++ 11/12/2026 | - | Medals: Videographer retired for now
+- b75186f |  | Medals: Videographer retired for now
++ 11/12/2026 | - | Medals: back to the painted pictures, the 3D models removed
+- eaba8de |  | Medals: back to the painted pictures, the 3D models removed
++ 11/12/2026 | - | Medals: 3D models built by scripts/medals/build_medals.py
+- ce6b7f8 |  | Medals: 3D models built by scripts/medals/build_medals.py
++ 11/12/2026 | - | Medals drawn live in 3D: the new medal pop-up and the medal up close
+- 3844e2e |  | Medals drawn live in 3D: the new medal pop-up and the medal up close
++ 11/12/2026 | - | Medal pictures drawn from the 3D models, world shots and docs
+- 75b0824 |  | Medal pictures drawn from the 3D models, world shots and docs
++ 11/12/2026 | - | Medal models: no dead-code warnings outside the tests
+- 5bac164 |  | Medal models: no dead-code warnings outside the tests
++ 11/12/2026 | - | Medal models, second pass: hazard-tape Tester ribbon, lit blade, glowing traces, scope glass, baked occlusion
+- 270cfd8 |  | Medal models, second pass: hazard-tape Tester ribbon, lit blade, glowing traces, scope glass, baked occlusion
++ 11/12/2026 | - | Live medals: spun and scratched metal, worn edges, woven ribbons, deep glass and gems, bloom from what shines
+- 28e3529 |  | Live medals: spun and scratched metal, worn edges, woven ribbons, deep glass and gems, bloom from what shines
++ 11/12/2026 | - | Medal pictures redrawn from the richer models; docs
+- facca70 |  | Medal pictures redrawn from the richer models; docs
++ 11/12/2026 | - | 3D medals: changelog and test list
+- 112191e |  | 3D medals: changelog and test list
++ 11/12/2026 | - | Round 3: changelog and test list
+- dbb2aff |  | Round 3: changelog and test list
++ 11/12/2026 | - | Map edits: seasons and Seasonal decorations (cg_mapEditsSeasonal)
+- 071c314 |  | Map edits: seasons and Seasonal decorations (cg_mapEditsSeasonal)
++ 11/12/2026 | - | Map edits seasons: rustfmt
+- a2b2a14 |  | Map edits seasons: rustfmt
++ 11/12/2026 | - | World shots of seasonal decorations, Settings snapshots of the new row
+- ff12300 |  | World shots of seasonal decorations, Settings snapshots of the new row
++ 11/12/2026 | - | collection_toys: shown() gives a toy's name and picture
+- 943c3a3 |  | collection_toys: shown() gives a toy's name and picture
++ 11/12/2026 | - | SJK UI loading screen: your character, the map in a window, your kyber, things from your collection and a tip
+- 3b89888 |  | SJK UI loading screen: your character, the map in a window, your kyber, things from your collection and a tip
++ 11/12/2026 | - | world_shot: loading screen with a player and their collection, three window shapes
+- a33e677 |  | world_shot: loading screen with a player and their collection, three window shapes
++ 11/12/2026 | - | Docs: SJK UI loading screen layout
+- 917a2fc |  | docs: SJK UI loading screen layout
++ 11/12/2026 | - | HUD: SJK radial in the SJK UI's glass; the old look stays as SJK radial classic
+- a098384 |  | HUD: SJK radial in the SJK UI's glass; the old look stays as SJK radial classic
++ 11/12/2026 | - | Quick wheel: glass sectors, sliding light, lift, rise-in, name reveal, pick ripple
+- 7e90e61 |  | Quick wheel: glass sectors, sliding light, lift, rise-in, name reveal, pick ripple
++ 11/12/2026 | - | Settings icons: Key bindings shows a single key cap
+- 2061173 |  | Settings icons: Key bindings shows a single key cap
++ 11/12/2026 | - | UI kit: hover backdrop (sliding glass pill) and a completion burst
+- ce307da |  | UI kit: hover backdrop (sliding glass pill) and a completion burst
++ 11/12/2026 | - | Menus: hover backdrop on the main page, Settings, browser, Collection, Profile
+- 4bce05b |  | Menus: hover backdrop on the main page, Settings, browser, Collection, Profile
++ 11/12/2026 | - | Forge: segmented sections, balance capsules, ticking prices, trade moment
+- 766496f |  | Forge: segmented sections, balance capsules, ticking prices, trade moment
++ 11/12/2026 | - | World shots: hover backdrop and Forge refresh (fx-hover)
+- 37f5888 |  | World shots: hover backdrop and Forge refresh (fx-hover)
++ 11/12/2026 | - | Docs: hover backdrop, Forge refresh, Key bindings key cap
+- 7f7872a |  | docs: hover backdrop, Forge refresh, Key bindings key cap
++ 11/12/2026 | - | UI kit: backdrop spring steps each axis by iterator (clippy)
+- fb4b8aa |  | UI kit: backdrop spring steps each axis by iterator (clippy)
++ 11/12/2026 | - | Camera control: F8 opens it from the game menu even when F8 is bound
+- 925fc6e |  | Camera control: F8 opens it from the game menu even when F8 is bound
++ 11/12/2026 | - | World shots: the achievements board page by page for a holder of every retired one
+- 98914da |  | World shots: the achievements board page by page for a holder of every retired one
++ 11/12/2026 | - | Box hunt: a kiss between the mark and a hunter takes the hunter out; the alarm is back
+- 4acf6ec |  | Box hunt: a kiss between the mark and a hunter takes the hunter out; the alarm is back
++ 11/12/2026 | - | Achievements: Kiss of Death, and a Legacy page for the retired ones held
+- b0e3935 |  | Achievements: Kiss of Death, and a Legacy page for the retired ones held
++ 10/12/2026 | - | Holocrons: Jedi cube and engram redesigned as clean procedural models
+- fd47897 |  | Holocrons: Jedi cube and engram redesigned as clean procedural models
++ 10/12/2026 | - | world_shot: modules in order (fmt)
+- 1807b45 |  | world_shot: modules in order (fmt)
++ 10/12/2026 | - | UI refresh round 2: changelog, test list, unused kit::rail removed
+- 341c0a0 |  | UI refresh round 2: changelog, test list, unused kit::rail removed
++ 10/12/2026 | - | Nameplates: Glow style in the SJK UI look (cg_nameplateStyle 3)
+- 6a746cf |  | Nameplates: Glow style in the SJK UI look (cg_nameplateStyle 3)
++ 10/12/2026 | - | World shots of the HUD and Collection refresh
+- a359d13 |  | World shots of the HUD and Collection refresh
++ 10/12/2026 | - | HUD: no side stripes; lit bands, glowing edges, a pressing name card
+- 7de820a |  | HUD: no side stripes; lit bands, glowing edges, a pressing name card
++ 10/12/2026 | - | Rare things shimmer; lit hover cards; a lamp at the prize's reveal
+- c6a3eba |  | Rare things shimmer; lit hover cards; a lamp at the prize's reveal
++ 10/12/2026 | - | Key caps: the overshoot test as a range (clippy)
+- 72b6068 |  | Key caps: the overshoot test as a range (clippy)
++ 10/12/2026 | - | Lit rows: lit::band and the Collection's lit_row paint through kit::paint_band, looks unchanged
+- 1e9312f |  | Lit rows: lit::band and the Collection's lit_row paint through kit::paint_band, looks unchanged
++ 10/12/2026 | - | Key caps: one glass keycap piece that sinks with its key, glows when clickable, listens in Key bindings
+- 6a6a367 |  | Key caps: one glass keycap piece that sinks with its key, glows when clickable, listens in Key bindings
++ 10/12/2026 | - | Main page: no lamp over the servers' heading
+- 12cdfb7 |  | Main page: no lamp over the servers' heading
++ 10/12/2026 | - | Menu effects everywhere: changelog and test list
+- f0fc74e |  | Menu effects everywhere: changelog and test list
++ 10/12/2026 | - | Collection effects: world shots of the hall and every page with the pointer
+- 65cca12 |  | Collection effects: world shots of the hall and every page with the pointer
++ 10/12/2026 | - | Collection: no coloured side or top bars on tier frames, loot rows and finisher cards
+- 34ee364 |  | Collection: no coloured side or top bars on tier frames, loot rows and finisher cards
++ 10/12/2026 | - | Collection effects: the hall and every page rise in, light, lean, veil and tick
+- d2ed15e |  | Collection effects: the hall and every page rise in, light, lean, veil and tick
++ 10/12/2026 | - | Collection effects: docs and world shots with data on every page
+- 9e8862e |  | Collection effects: docs and world shots with data on every page
++ 10/12/2026 | - | Kybers list: the New ring in the grid's gold, as its test expects
+- 58d6f6e |  | Kybers list: the New ring in the grid's gold, as its test expects
++ 10/12/2026 | - | Server browser: lit rows instead of side bars, decrypting name, ticking counts, lit picture
+- 4f8fab9 |  | Server browser: lit rows instead of side bars, decrypting name, ticking counts, lit picture
++ 10/12/2026 | - | SJK UI pages: lit rows instead of side bars, pointer light, Create game and medal flourishes
+- ff985c1 |  | SJK UI pages: lit rows instead of side bars, pointer light, Create game and medal flourishes
++ 10/12/2026 | - | Lit band: one rounded warm fill, tests and clippy
+- 83edd0e |  | Lit band: one rounded warm fill, tests and clippy
++ 10/12/2026 | - | Side bars gone from the other unowned pages; fainter hover bands
+- 2bd593f |  | Side bars gone from the other unowned pages; fainter hover bands
++ 10/12/2026 | - | Main page, Settings and the rails' pages take the kit's effects, side stripes gone
+- c5e8e0d |  | Main page, Settings and the rails' pages take the kit's effects, side stripes gone
++ 10/12/2026 | - | SJK UI kit carries the effects: lit bands without side bars, glowing edges, pressing segments and sliding switches
+- 71f872f |  | SJK UI kit carries the effects: lit bands without side bars, glowing edges, pressing segments and sliding switches
++ 10/12/2026 | - | SJK UI effects: live state and the kit's buttons
+- 8e664c9 |  | SJK UI effects: live state and the kit's buttons
++ 10/12/2026 | - | SJK UI effects: main page lamp, hall light, Profile tabs focus
+- bb89e52 |  | SJK UI effects: main page lamp, hall light, Profile tabs focus
++ 10/12/2026 | - | SJK UI effects: counting balances and decrypting names
+- e7a5dec |  | SJK UI effects: counting balances and decrypting names
++ 10/12/2026 | - | SJK UI effects in the menus: shots, cost and docs
+- 1fde761 |  | SJK UI effects in the menus: shots, cost and docs
++ 10/12/2026 | - | Menu effects: changelog, ui_effects review line, test list
+- 2e88535 |  | Menu effects: changelog, ui_effects review line, test list
++ 10/12/2026 | - | Settings icons script: --style for four colour proposals
+- 5d104a0 |  | Settings icons script: --style for four colour proposals
++ 10/12/2026 | - | Settings and quick wheel icons: gold and glow
+- 1c8c5cd |  | Settings and quick wheel icons: gold and glow
++ 10/12/2026 | - | Colour icons: changelog and test list
+- 530800e |  | Colour icons: changelog and test list
++ 10/12/2026 | - | Effects gallery page 2: glowing edge, shimmer, decrypt, ticker, flip words, focus cards, dock, press
+- 314bdbb |  | Effects gallery page 2: glowing edge, shimmer, decrypt, ticker, flip words, focus cards, dock, press
++ 10/12/2026 | - | Effects gallery page 2: changelog and test list
+- 6e41a25 |  | Effects gallery page 2: changelog and test list
++ 10/12/2026 | - | Effects gallery: the console finds ui_effectsGallery
+- d312af4 |  | Effects gallery: the console finds ui_effectsGallery
++ 10/12/2026 | - | SJK UI effects: lamp, meteors, spotlight, moving border, reveal, sparkles, tilt; a gallery to pick from
+- cb8beae |  | SJK UI effects: lamp, meteors, spotlight, moving border, reveal, sparkles, tilt; a gallery to pick from
++ 10/12/2026 | - | sjk-ui effects: a range check clippy prefers
+- 9b7bf45 |  | sjk-ui effects: a range check clippy prefers
++ 10/12/2026 | - | Effects gallery: sample titles say Sun JK
+- 86d91d1 |  | Effects gallery: sample titles say Sun JK
++ 10/12/2026 | - | Effects gallery: changelog and test list
+- bed71c0 |  | Effects gallery: changelog and test list
++ 10/12/2026 | - | Status bar: the match's time left stands on the left, after the score
+- 1209611 |  | Status bar: the match's time left stands on the left, after the score
++ 10/12/2026 | - | Settings: easier to find (several words, places, Changed list, key bindings, new rows)
+- e0c8752 |  | Settings: easier to find (several words, places, Changed list, key bindings, new rows)
++ 10/12/2026 | - | debug_panel: keep the night's entries within 96 columns
+- ddf05f7 |  | debug_panel: keep the night's entries within 96 columns
++ 10/12/2026 | - | Format: cargo fmt on files main left unformatted (CI fmt job)
+- 1bfb023 |  | Format: cargo fmt on files main left unformatted (CI fmt job)
++ 10/12/2026 | - | sjk-network: ask many servers for their status at once
+- 3522d2e |  | sjk-network: ask many servers for their status at once
++ 10/12/2026 | - | Server browser: find players, mod and ping filters, remembered sort
+- 0e8d64f |  | Server browser: find players, mod and ping filters, remembered sort
++ 10/12/2026 | - | Tactical hides remaps from a chosen level; remap lists and bar look in Settings
+- dca5ed9 |  | Tactical hides remaps from a chosen level; remap lists and bar look in Settings
++ 10/12/2026 | - | Shaders: a short wave keeps the shader, as rd-vanilla does
+- 2356fd6 |  | Shaders: a short wave keeps the shader, as rd-vanilla does
++ 10/12/2026 | - | Shaders: the random waveform is named random, as in rd-vanilla (JKR #76)
+- f3ee0b0 |  | Shaders: the random waveform is named random, as in rd-vanilla (JKR #76)
++ 10/12/2026 | - | Shaders: rgbGen vertex brings vertex alpha, as in rd-vanilla (JKR #77)
+- c4fd5c5 |  | Shaders: rgbGen vertex brings vertex alpha, as in rd-vanilla (JKR #77)
++ 10/12/2026 | - | Effect lamps: exactVertex particle stages read as vertex-coloured (JKR #75)
+- 11115ac |  | Effect lamps: exactVertex particle stages read as vertex-coloured (JKR #75)
++ 10/12/2026 | - | Logs: one shader-authority line per archive, not per shader
+- 8397b9c |  | Logs: one shader-authority line per archive, not per shader
++ 10/12/2026 | - | Stock emotes: try each rig's fit once, also when it fails
+- 04353b3 |  | Stock emotes: try each rig's fit once, also when it fails
++ 10/12/2026 | - | Logs: skip blank server centre prints
+- 2f27e1e |  | Logs: skip blank server centre prints
++ 10/12/2026 | - | Status: the pre-release sweep
+- 513af1b |  | Status: the pre-release sweep
++ 09/12/2026 | - | Branding: the launcher's chat icon is the starburst with its Play badge
+- 611af4f |  | Branding: the launcher's chat icon is the starburst with its Play badge
++ 09/12/2026 | - | Release 2026.1209.1
+- d02bc84 |  | Release 2026.1209.1
++ 09/12/2026 | - | Collection: with the hall off, open on Kybers rather than Medals (Creo)
+- 4ef8d95 |  | Collection: with the hall off, open on Kybers rather than Medals (Creo)
++ 09/12/2026 | - | Profile > Saber: choose the second blade's kyber too (headshots)
+- 095f7f1 |  | Profile > Saber: choose the second blade's kyber too (headshots)
++ 09/12/2026 | - | Collection > Kybers: a New chip lists the new kybers alone (Blep)
+- 45b1998 |  | Collection > Kybers: a New chip lists the new kybers alone (Blep)
++ 09/12/2026 | - | Forge Refine and card duplicates break down (craft-up)
+- 8141c35 |  | Forge Refine and card duplicates break down (craft-up)
++ 09/12/2026 | - | Style grandmasters, grapple achievements, HOOKED! for a held victim
+- 44f6fab |  | Style grandmasters, grapple achievements, HOOKED! for a held victim
++ 09/12/2026 | - | @mentions, phase 1: gold line, ping, flash and banner; @ lists people
+- 3407c88 |  | @mentions, phase 1: gold line, ping, flash and banner; @ lists people
++ 09/12/2026 | - | Achievements: a retired Toy Master achievement reads No longer obtainable (hub #358)
+- 907797a |  | Achievements: a retired Toy Master achievement reads No longer obtainable (hub #358)
++ 09/12/2026 | - | Collection > Medals: Videographer stays out until given, as Supporter
+- 480522f |  | Collection > Medals: Videographer stays out until given, as Supporter
++ 09/12/2026 | - | Console: exec says how many lines it ran, its settings and binds set quietly
+- bcdf143 |  | Console: exec says how many lines it ran, its settings and binds set quietly
++ 09/12/2026 | - | Sun trails test: the Fire trail is a blaze since 02/12/2026
+- 4fa1493 |  | Sun trails test: the Fire trail is a blaze since 02/12/2026
++ 09/12/2026 | - | Idle animations: cg_idleAnimations off keeps a still player in their stance (MicroPCS)
+- ae39184 |  | Idle animations: cg_idleAnimations off keeps a still player in their stance (MicroPCS)
++ 09/12/2026 | - | Strafe trail: your path as a line in the air, strafetrail (Creo)
+- 6271fd9 |  | Strafe trail: your path as a line in the air, strafetrail (Creo)
++ 09/12/2026 | - | Seasonal decorations hidden under Tactical and Do not disturb in duels (Creo)
+- 26c0914 |  | Seasonal decorations hidden under Tactical and Do not disturb in duels (Creo)
++ 09/12/2026 | - | JA+ typing emotes: talking gestures while the chat box is open (Neffie's idea)
+- 6fe5f21 |  | JA+ typing emotes: talking gestures while the chat box is open (Neffie's idea)
++ 09/12/2026 | - | 3D sound builds the level's walls once; whisper path regression test (hub #363, #361)
+- 24f7996 |  | 3D sound builds the level's walls once; whisper path regression test (hub #363, #361)
++ 09/12/2026 | - | Wheel notches press once; tags stand off their walls (hub #360, #362)
+- 88c66f9 |  | Wheel notches press once; tags stand off their walls (hub #360, #362)
++ 09/12/2026 | - | Blades: remove the menu warm-up, games stopping with no error since 1206.1 (hub #365)
+- 57261ce |  | Blades: remove the menu warm-up, games stopping with no error since 1206.1 (hub #365)
++ 07/12/2026 | - | Memory lines: free RAM, commit room, card memory and decoded sounds
+- 95cb2c2 |  | Memory lines: free RAM, commit room, card memory and decoded sounds
++ 06/12/2026 | - | Release 2026.1206.1
+- d297a47 |  | Release 2026.1206.1
++ 05/12/2026 | - | Blade shaders: menu warm-up into the disk cache, no Collection compile storm
+- 828236b |  | Blade shaders: menu warm-up into the disk cache, no Collection compile storm
++ 04/12/2026 | - | Signature::lane is test-only since the Sun embers change: fixes CI's dead-code error
+- edae930 |  | Signature::lane is test-only since the Sun embers change: fixes CI's dead-code error
++ 04/12/2026 | - | Release 2026.1204.1
+- 9882280 |  | Release 2026.1204.1
++ 04/12/2026 | - | Main menu: the ring, its arc and entries move to the left
+- ba0d2ca |  | Main menu: the ring, its arc and entries move to the left
++ 04/12/2026 | - | Remove the JoF and S clan chats
+- 487bda2 |  | Remove the JoF and S clan chats
++ 04/12/2026 | - | SJK chat is no longer said in All chat on JoF servers
+- e07db62 |  | SJK chat is no longer said in All chat on JoF servers
 + 03/12/2026 | - | Credits: Slash's #475, Kushina's #473 and #476, Sanjisan's first, #467; test list entries
 - 587af99 |  | Credits: Slash's #475, Kushina's #473 and #476, Sanjisan's first, #467; test list entries
 + 03/12/2026 | - | Credits, changelog and debug panel for Sanjisan's Solfox and Creyon fixes
@@ -3735,6 +3965,51 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 11/12/2026 | SJK #481 | Rig chains: hands, so a chain is kept out of the hands and fingers
+- 6de4124 |  | Rig chains: hands keeps a chain out of the hands and fingers
++ 11/12/2026 | SJK #483 | Rig chains: taper, so a strand is stiffer at its root than its tip
+- d9d8669 |  | Rig chains: taper makes a strand stiffer at its root than its tip
+- fc6cdda |  | Run CI again: the macOS job got no runner
++ 11/12/2026 | SJK #482 | Rig chains: springs take a long frame in steps of 1/60 s
+- 67ab292 |  | Rig chains: springs take a long frame in steps of 1/60 s
+- fd8bb08 |  | Run the checks again: the Esc menu dial's test failed on its clock
+- 8dc0588 |  | Run CI again: the macOS job got no runner
+- 4358d2e |  | Run CI again: the macOS job got no runner
++ 11/12/2026 | SJK #501 | Player models: shorter freezes when one comes in (materials compiled once, skin buffers with room, spread over frames)
+- 9ff9289 |  | Player models: no second compile on the render thread, skin buffers with room, installs spread over frames
+- 1f0b09c |  | Run CI again: the macOS job got no runner
+- f536199 |  | Drop the menu kit's unused rail wrapper, which stops the build
+- 20fae86 |  | Run CI again: the macOS job got no runner
++ 11/12/2026 | SJK #499 | Colour moods: ten looks for the game (r_colorMood), and a soft tone curve
+- 5917057 |  | Colour moods (r_colorMood) and a soft tone curve (r_toneCurve 2)
+- faf135d |  | Colour moods: EJK mode takes them off through the Vanilla preset alone
+- 99db508 |  | Run CI again: the macOS job got no runner
++ 11/12/2026 | SJK #489 | Eye glint: an eyeGlint shader stage catches a small light
+- 31554db |  | Eye glint: an eyeGlint stage catches a small light
+- 5b3f04b |  | Eye glint: no link to a rig-models section main has not got yet
++ 11/12/2026 | SJK #488 | Hair sheen: a hairSheen shader stage draws a band of light across its strands
+- b8aed77 |  | Hair sheen: a hairSheen stage draws a band of light across its strands
++ 11/12/2026 | SJK #486 | Warm skin: a warmSkin shader stage wraps and warms its light
+- a92f41f |  | Warm skin: a warmSkin stage wraps and warms its light
+- 7fda975 |  | Warm skin: an animMap's pictures end at warmSkin
+- 0230283 |  | Run CI again: the macOS job got no runner
++ 11/12/2026 | SJK #485 | Rig models: roundlight, so an anime face is lit as if round
+- 8fc78e4 |  | Rig models: roundlight lights an anime face as if round
+- 3f7f1e5 |  | Rig roundlight: the manifest starts with no roundlight lines
++ 11/12/2026 | SJK #500 | Saber hilts new to the map load off the render thread: no more 60-140 ms stall when a player joins
+- f992496 |  | Saber hilts: load a hilt new to the map off the render thread
+- f0d00a9 |  | Run CI again: the macOS job got no runner
++ 11/12/2026 | SJK #469 | Collection > Tags: list every GIF tag held
+- 638bfe2 |  | GIF tags: Make waits at the most one may hold (20 unless the hub says)
+- 44a8a0b |  | Changelog: this change under Unreleased (2026.1202.1 is out)
+- 5c28a5f |  | Collection > Tags lists every GIF tag held
++ 11/12/2026 | SJK #495 | Esc menu: the server, map and mode show once
+- 9c87d35 |  | Esc menu: say the server, map and mode once
++ 11/12/2026 | SJK #496 | FPS readout: the number alone (cg_drawFPSDetails 0), and not over menus
+- aecd170 |  | FPS readout: the number alone (cg_drawFPSDetails 0), and not over menus
++ 11/12/2026 | SJK #497 | Esc menu dial test: no longer fails when the ring's angle wraps
+- f0c46f7 |  | Esc menu dial test: a whole turn of the ring's angle does not count
+- 9a41a7e |  | Run CI again: the macOS job got no runner
 + 03/12/2026 | SJK #476 | Snow settles upgrade
 - beb027c |  | Upgrade the settled snow look and make it cheaper
 + 03/12/2026 | SJK #473 | Rig chains: layer within, keepside, drape, skip body parts, noground
@@ -4214,6 +4489,11 @@
 - fed9acd |  | Hide duel opponents' bars and send nothing while duelling
 
 = Sanjisan
++ 11/12/2026 | SJK #468 | Anti-kiss: an allow list lets chosen players kiss
+- 8dc3872 |  | Anti-kiss: an allow list lets chosen players kiss
++ 11/12/2026 | SJK #477 | Ease the rig grip fit along the hilt and steady the elbow
+- 6fd9fa4 |  | Ease the rig grip fit along the hilt and steady the elbow
+- 0e38094 |  | Credit #477 in the rig grip changelog line
 + 03/12/2026 | SJK #467 | Put a rig model's left hand on its two-handed hilt
 - f4c6666 |  | Put a rig model's left hand on its two-handed hilt
 
