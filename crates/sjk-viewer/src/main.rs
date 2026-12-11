@@ -2211,10 +2211,7 @@ impl GpuState {
             view_forward: (view_target - view_position).normalize().to_array(),
             _padding: camera_uniform::scene_flags(
                 self.scene_views.sky_only_fog,
-                self.console
-                    .as_ref()
-                    .and_then(|console| console.bool_cvar(camera_uniform::NEAR_FADE_CVAR))
-                    .unwrap_or(false),
+                self.saber_near_fade(),
                 branch == "first-person",
             ),
             shader_time: presentation_time as f32 * 0.001,

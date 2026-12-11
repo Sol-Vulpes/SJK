@@ -1230,7 +1230,7 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::camera_uniform::NEAR_FADE_CVAR,
             false,
             archive,
-            "Fade saber blades, their trails and heat out right in front of the camera, where they cost the most; first person keeps them whole",
+            "Fade saber blades, their trails and heat out right in front of the camera, where they cost the most (first person keeps them whole), and draw the blades' dynamic glow at half size",
         ),
         CvarDefinition::new(
             crate::effect_aux::saber_rain_steam::CVAR,

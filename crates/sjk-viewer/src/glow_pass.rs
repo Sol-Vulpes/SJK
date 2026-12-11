@@ -57,8 +57,9 @@ impl GpuState {
         if !effects {
             return;
         }
-        // The blades at half size first (`saber_gpu::Runtime::draw_glow_layer`), added in the pass.
-        if sabers {
+        // With `r_saberNearFade` the blades at half size first
+        // (`saber_gpu::Runtime::draw_glow_layer`), added in the pass; else it draws them whole.
+        if sabers && self.saber_near_fade() {
             self.saber_gpu.draw_glow_layer(
                 encoder,
                 &self.camera_bind_group,

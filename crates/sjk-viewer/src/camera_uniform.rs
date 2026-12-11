@@ -23,8 +23,9 @@ pub(crate) struct CameraUniform {
 /// 07/12/2026: a blade that filled the view cut the frame rate).
 pub(crate) const NEAR_FADE: f32 = 32.0;
 
-/// The switch for [`NEAR_FADE`] (archived, live): off by default, so blades stay whole up
-/// close as in the stock game.
+/// The switch for [`NEAR_FADE`] and the blades' dynamic glow at half size
+/// (`saber_gpu::Runtime::draw_glow_layer`), archived and live: off by default, so blades are
+/// drawn as before, whole up close.
 pub(crate) const NEAR_FADE_CVAR: &str = "r_saberNearFade";
 
 /// The scene view's flags: `sky_only_fog` (bit 1), and [`NEAR_FADE`] with `near_fade`
@@ -52,6 +53,14 @@ impl CameraUniform {
 }
 
 impl crate::GpuState {
+    /// Whether blades are drawn cheaper up close ([`NEAR_FADE_CVAR`]).
+    pub(crate) fn saber_near_fade(&self) -> bool {
+        self.console
+            .as_ref()
+            .and_then(|console| console.bool_cvar(NEAR_FADE_CVAR))
+            .unwrap_or(false)
+    }
+
     /// Upload the final main view and retain it for caster bounds. Answer `viewpos`
     /// here, after third-person offsets, camera collision and view effects resolve.
     pub(crate) fn upload_scene_camera(&mut self, camera: CameraUniform) {

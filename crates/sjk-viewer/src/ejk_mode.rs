@@ -213,7 +213,7 @@ pub(crate) const TABLE: &[Entry] = &[
     entry(
         crate::camera_uniform::NEAR_FADE_CVAR,
         "0",
-        "Blades stay whole right in front of the camera",
+        "Blades stay whole right in front of the camera, their glow at full size",
     ),
     entry(
         crate::audio::SKIN_SOUNDS_CVAR,
