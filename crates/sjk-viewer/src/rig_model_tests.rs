@@ -167,6 +167,36 @@ fn an_eyes_line_names_the_joints_that_look() {
 }
 
 #[test]
+fn outline_lines_are_read_in_order_and_a_bad_one_rejects_the_manifest() {
+    let parsed = manifest("outline 0.4 #2a1a1a\noutline Hair 0.3\noutline Eyes none\n");
+    let named: Vec<_> = parsed
+        .outlines
+        .iter()
+        .map(|line| (line.material.as_deref(), line.width))
+        .collect();
+    assert_eq!(
+        named,
+        [(None, 0.4), (Some("Hair"), 0.3), (Some("Eyes"), 0.0)]
+    );
+    assert!(manifest("").outlines.is_empty());
+    assert!(Manifest::parse("outline").is_err());
+    assert!(Manifest::parse("outline 0.4 black").is_err());
+}
+
+#[test]
+fn a_surface_keeps_its_materials_name_and_an_outline_shell_its_colour() {
+    let mut model = rig();
+    model.primitives[0].material = Some("Body".into());
+    let rig = RigModel::fit(model, "", &manifest(""), &driver()).unwrap();
+    let body = &rig.surfaces[0];
+    assert_eq!(body.material.as_deref(), Some("Body"));
+    assert_eq!(body.vertex_color(), [1.0; 4]);
+    let shells = outline::shells(&rig.surfaces, &manifest("outline 0.5 #ff0000").outlines);
+    assert_eq!(shells[0].shader, outline::SHADER);
+    assert_eq!(shells[0].vertex_color(), [1.0, 0.0, 0.0, 1.0]);
+}
+
+#[test]
 fn a_look_target_comes_into_the_model_space_at_its_eyes() {
     // An actor at the origin facing the world's +X: the model's front is -Y.
     let point = Vec3A::from_array(look_point([0.0; 3], 0.0, [100.0, 0.0, 0.0]));
@@ -922,7 +952,7 @@ fn a_manifest_names_its_dynamic_joints() {
          dynamic cape_l wag 0 stiffness 120 damping 9 nocollide\ndynamic cape_r 800 wag 0\n\
          dynamic strand limit 4 clearance 1.5 drag 0.8 arms hands head breeze 2.5 shape thickness 0.75\n\
          dynamic curtain skip thoracic lfemurYZ rtibia noground skip cranium keepside pelvis \
-         upper_lumbar drape taper 3\n\
+         upper_lumbar drape taper 3 inertia 0.4 vary 0.3\n\
          layer strand over cape_l\nlayer curtain over strand within 1.5",
     );
     assert_eq!(
@@ -988,6 +1018,8 @@ fn a_manifest_names_its_dynamic_joints() {
                     keep_side: part_bit("pelvis").unwrap() | part_bit("upper_lumbar").unwrap(),
                     drape: true,
                     taper: 3.0,
+                    inertia: 0.4,
+                    vary: 0.3,
                     ..default
                 }
             ),
@@ -1026,6 +1058,11 @@ fn a_manifest_names_its_dynamic_joints() {
         "dynamic tail keepside ltalus",
         "dynamic tail taper",
         "dynamic tail taper 0",
+        "dynamic tail inertia",
+        "dynamic tail inertia -1",
+        "dynamic tail vary",
+        "dynamic tail vary -0.1",
+        "dynamic tail vary 1.5",
         "dynamic tail 0 1",
         "layer a over b within",
         "layer a over b within -1",

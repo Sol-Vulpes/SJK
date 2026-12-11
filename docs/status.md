@@ -374,6 +374,76 @@ ignores; a rig measures one only with the word, from the hand's joint to the fin
 joint it aims at, as the hand's part; the manifest reads the word, and `skip` and `keepside`
 take the hands. Older clients reject a manifest using it. Not seen in a running client yet.
 
+## Rig model outlines: `outline` (06/12/2026)
+
+`feat/rig-outline`, based on `main` `d297a471d`. Anime rig models had their outline only
+painted into the texture (lost at a distance, never on the silhouette) or modelled by hand
+as a shell, which doubles a pack's vertices and needs its own weights. An `outline` line
+in the manifest now has the client build the shell ([rig-models.md](rig-models.md#outlines)):
+
+- `outline <width> [#rrggbb]` for every surface, `outline <material> <width> [#rrggbb]` or
+  `outline <material> none` for one glTF material, width in game units, black by default.
+- At load, after the feet are planted, each outlined surface gets an inverted hull: its
+  vertices pushed out along their normals, smoothed over the vertices at one place (less
+  than 120 degrees apart, so a cloth's back layer keeps its own), its triangles turned, its
+  joints and weights kept, drawn with the built-in unlit `sjk/rigOutline` in the line's
+  colour, which the vertex colour carries (`Surface::vertex_color`, on the CPU and GPU
+  skinning paths alike).
+- Cost: one more draw of the outlined vertices; nothing per frame beyond it, no new pass or
+  pipeline. A line naming a material no surface has is logged.
+
+Tests: the line reads a width, a material, a colour and `none`, and rejects a bad width,
+colour or extra word; a material's own line wins over the line for every surface; a shell
+stands out along the normal, keeps the skin and turns its triangles, and shells are not
+outlined again; a seam's vertices close along their mean normal while a cloth's two layers
+keep their own; an unknown material is named; a `roundlight` material's shell is pushed along
+its normals as modelled (`Surface::modelled_normals`). Older clients reject a manifest using it.
+Tried in a game (06/12/2026, a release build of this branch) on an anime rig model with
+the line on its body and clothes (its head and hair keep a modelled outline shell, so they
+said `none`, as did its eye decals and sparkles): the outline draws and follows the model;
+0.4 read as too thick, 0.2 and 0.1 were tried through `rig_reload`, and 0.15 was kept.
+
+## Rig model chains: `inertia` (06/12/2026)
+
+`feat/rig-chain-inertia`, based on `main` `d297a471d`. Chains move in the model's space, so the
+player's run through the world reached them only through `drag`, the air, by speed: a stop
+from a run let the hair settle back rather than swing on, and a start, a jump, a landing or a
+turn gave it no jolt at all. `dynamic ... inertia <share>` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes))
+adds the model's space's own acceleration turned round, the turn's outward pull and its start
+or stop to each point's spring, times the share, more towards the tip, at most 3000 units per
+second squared:
+
+- `Motion` follows the movement a second way for it, smoothed as for `drag` but taken up as
+  it is on the first step (a player already running when followed is no jolt), and smooths
+  its change again; the turn the same way.
+- The push is taken anew at each of the spring's steps of 1/60 s (`spring`), as the air is.
+- No new per-frame work for a rig without the word; with it one vector sum per point and step.
+
+Tests: a strand on a player who runs a second and stops swings on forward and back, and hangs
+as at rest while the run is steady; without the word the movement does not reach it; a player
+followed already running gives no push; a turn flings a point out by about spin squared times
+its reach and leaves it behind as it starts; the manifest reads the word and rejects a bare or
+negative one; a chain with it asks for the movement. Older clients reject a manifest using it.
+Not seen in a running client yet.
+
+## Rig model chains: `vary` (06/12/2026)
+
+`feat/rig-chain-vary`, based on `main` `d297a471d`. One `dynamic` line's settings move all its
+strands alike, so a curtain of ten locks set swinging by a stop, a push or a gust swung as one
+board and settled together. `dynamic ... vary <share>` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes))
+gives each strand its own tempo, `1 / (1 + share)` to `1 + share` times the line's (spring,
+weight, air and breeze times it, damping times its square root: the same damping, faster or
+slower), and its wag and breeze up to `share` times half a second out of step. Where a strand
+rests, hangs in the air of a run or leans in the breeze does not change. The draw is a hash of
+the strand's joint index, the same on every client.
+
+Tests: two strands of a line with the word take different tempos within the range, a strand's
+joints the same, and the same again on another load; without it every tempo is 1 and nothing
+is late; a varied chain hangs in the air of a run where it would without; two strands carried
+sideways swing exactly alike without the word and apart with it; the manifest reads the word
+and rejects a bare, negative or over 1 one. Older clients reject a manifest using it. Not seen
+in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
