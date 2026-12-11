@@ -9,8 +9,9 @@
 //! actor's ([`super::Scratch`]); it all happens in the model's space, so the chain
 //! answers the animation (steps, jumps, turns of the hips). A chain with a
 //! [`Settings::drag`] also feels the player's movement through the world, as air on
-//! it ([`Motion`]), and one with a [`Settings::breeze`] a gusting breeze, the same for
-//! every player ([`breeze`]).
+//! it ([`Motion`]), one with a [`Settings::inertia`] its starts, stops, landings and turns,
+//! as weight left behind ([`Motion::inertia`]), and one with a [`Settings::breeze`] a
+//! gusting breeze, the same for every player ([`breeze`]).
 //!
 //! Each chain has its own [`Settings`] (a cape: no wag, stiffer), and its points are
 //! pushed out of the body's [`Capsule`]s (trunk and legs, measured once from the mesh;
@@ -71,6 +72,12 @@ const MAX_TURN: f32 = 12.0;
 const MOTION_RATE: f32 = 10.0;
 /// Movement faster than this, game units per second, is a teleport or a respawn.
 const TELEPORT_SPEED: f32 = 3000.0;
+/// The most the player's change of movement pushes a chain with [`Settings::inertia`],
+/// game units per second squared: a landing from a long fall stops about 1000 units per
+/// second in a few frames, which would throw a chain far past any bone.
+const MAX_INERTIA: f32 = 3000.0;
+/// The fastest change of turn [`Motion::inertia`] answers, radians per second squared.
+const MAX_SPIN: f32 = 120.0;
 /// The breeze's heading at the middle of its drift, degrees in the world (the game's yaw:
 /// +X at 0); it drifts [`BREEZE_DRIFT`] radians either side.
 const BREEZE_HEADING: f32 = 30.0;
@@ -153,6 +160,11 @@ pub(crate) struct Settings {
     /// root holds and the tip flows as hair does. 1, the default, is as stiff all along;
     /// under 1 stiffens the tip instead.
     pub(crate) taper: f32,
+    /// How much of the player's change of movement the chain feels, as weight that the
+    /// body's start, stop, landing or turn leaves behind ([`Motion::inertia`]): 1 at the tip
+    /// as a free weight would, less towards the anchor. 0, the default, leaves the chain to
+    /// the animation (and `drag`).
+    pub(crate) inertia: f32,
 }
 
 impl Default for Settings {
@@ -177,6 +189,7 @@ impl Default for Settings {
             keep_side: 0,
             drape: false,
             taper: 1.0,
+            inertia: 0.0,
         }
     }
 }
@@ -199,6 +212,17 @@ pub(super) struct Motion {
     turn: f32,
     /// Where it last stood: origin, facing (degrees), time (milliseconds) and source.
     last: Option<(Vec3A, f32, i64, MotionSource)>,
+    /// The movement [`Self::inertia`] follows, in the world: smoothed as `world` is, but
+    /// taken up at once on the first step after a start, so a player already running when
+    /// it starts (a respawn, another body on the mesh) is no jolt.
+    inertial: Vec3A,
+    /// The turn the same way, radians per second.
+    spin: f32,
+    /// Their changes, smoothed again: per second squared, `accelerating` in the model's space.
+    accelerating: Vec3A,
+    spinning: f32,
+    /// Whether `inertial` and `spin` were taken up since the last start.
+    primed: bool,
 }
 
 impl Motion {
@@ -240,7 +264,36 @@ impl Motion {
         self.world += (moved - self.world) * share;
         self.turn += (turned / seconds - self.turn) * share;
         // The model's -Y is the entity's +X (`weapon_view::actor_world_rotation`).
-        self.velocity = Mat3A::from_rotation_z(-(yaw_degrees + 90.0).to_radians()) * self.world;
+        let to_model = Mat3A::from_rotation_z(-(yaw_degrees + 90.0).to_radians());
+        self.velocity = to_model * self.world;
+        let spin = turned / seconds;
+        if self.primed {
+            let inertial = self.inertial + (moved - self.inertial) * share;
+            let spun = self.spin + (spin - self.spin) * share;
+            let accelerating = to_model * ((inertial - self.inertial) / seconds);
+            self.accelerating += (accelerating - self.accelerating) * share;
+            self.spinning += ((spun - self.spin) / seconds - self.spinning) * share;
+            self.inertial = inertial;
+            self.spin = spun;
+        } else {
+            self.inertial = moved;
+            self.spin = spin;
+            self.primed = true;
+        }
+    }
+
+    /// The push `point` (in the model's space) feels from the player's change of movement:
+    /// as the model's space speeds up, slows, rises, lands or turns under it, a weight in it
+    /// is left behind (`-acceleration`), flung out by the turn (`spin² r`) and left behind by
+    /// a turn starting or stopping. Game units per second squared, at most [`MAX_INERTIA`].
+    fn inertia(&self, point: Vec3A) -> Vec3A {
+        let spin = self.spin.clamp(-MAX_TURN, MAX_TURN);
+        let spinning = self.spinning.clamp(-MAX_SPIN, MAX_SPIN);
+        let flat = Vec3A::new(point.x, point.y, 0.0);
+        // The turn is about +Z: a point fixed in the model moves along (-y, x) * spin, so a
+        // starting turn leaves it behind along (y, -x).
+        let swung = flat * (spin * spin) + Vec3A::new(point.y, -point.x, 0.0) * spinning;
+        (swung - self.accelerating).clamp_length_max(MAX_INERTIA)
     }
 
     /// How `point` moves through the air, in the model's space: with the player, and
@@ -675,9 +728,9 @@ impl Chains {
                 .iter()
                 .map(|&(index, depth, _, settings)| tapered(settings, depth, tips[index]))
                 .collect(),
-            motion: found
-                .iter()
-                .any(|(.., settings)| settings.drag > 0.0 || settings.breeze > 0.0),
+            motion: found.iter().any(|(.., settings)| {
+                settings.drag > 0.0 || settings.breeze > 0.0 || settings.inertia > 0.0
+            }),
             anchor: found.iter().map(|(_, _, anchor, _)| *anchor).collect(),
             ignored: vec![0; found.len()],
             ignored_middle: vec![0; found.len()],
@@ -985,8 +1038,8 @@ impl Chains {
             .any(|settings| settings.collide && settings.ground)
     }
 
-    /// Whether a chain feels the air or the breeze, so the actor's movement and facing
-    /// need following at all.
+    /// Whether a chain feels the air, the breeze or its inertia, so the actor's movement and
+    /// facing need following at all.
     pub(super) fn wants_motion(&self) -> bool {
         self.motion
     }
@@ -1520,7 +1573,8 @@ fn tapered(settings: Settings, depth: usize, tip: usize) -> Settings {
 }
 
 /// Move `slot`'s point and velocity by `step` seconds, in steps of at most [`SPRING_STEP`]:
-/// its spring towards `target`, its damping, its weight, and the air and the breeze on it.
+/// its spring towards `target`, its damping, its weight, the air and the breeze on it, and its
+/// inertia.
 fn spring(
     chains: &Chains,
     slot: usize,
@@ -1535,6 +1589,7 @@ fn spring(
         damping,
         drag,
         breeze,
+        inertia,
         ..
     } = chains.settings[slot];
     let along = chains.along[slot];
@@ -1554,9 +1609,15 @@ fn spring(
         } else {
             Vec3A::ZERO
         };
+        let left = if inertia > 0.0 {
+            motion.inertia(*point) * inertia * along
+        } else {
+            Vec3A::ZERO
+        };
         let pull = target - *point;
         *velocity +=
-            (pull * stiffness - *velocity * damping + chains.weight(slot) + air + blown) * step;
+            (pull * stiffness - *velocity * damping + chains.weight(slot) + air + blown + left)
+                * step;
         *point += *velocity * step;
     }
 }
@@ -3096,6 +3157,105 @@ mod tests {
             ..Settings::default()
         };
         assert!(Chains::under(&joints, &order, &[(2, air)]).wants_motion());
+        let heavy = Settings {
+            inertia: 0.5,
+            ..Settings::default()
+        };
+        assert!(Chains::under(&joints, &order, &[(2, heavy)]).wants_motion());
+    }
+
+    /// A 20-unit strand's tip each 8 ms tick, hanging from the anchor at 40 units, as the
+    /// actor stands at `path(tick)` (origin, facing).
+    fn strand_tips_along(
+        settings: Settings,
+        path: impl Fn(usize) -> (Vec3A, f32),
+        ticks: usize,
+    ) -> Vec<Vec3A> {
+        let top = Vec3A::new(0.0, 0.0, 40.0);
+        let middle = Vec3A::new(0.0, 0.0, 30.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, top),
+            joint(Some(0), top, middle),
+            joint(Some(1), middle, Vec3A::new(0.0, 0.0, 20.0)),
+        ];
+        let chains = Chains::under(&joints, &[0, 1, 2], &[(0, settings)]);
+        let mut state = State::default();
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        let mut pose = rest.clone();
+        (0..ticks)
+            .map(|tick| {
+                let (at, yaw) = path(tick);
+                let time = i64::try_from(tick).unwrap() * 8;
+                state.motion.observe(at.to_array(), yaw, time, BODY);
+                pose.clone_from(&rest);
+                let step = (tick > 0).then_some(0.008);
+                simulate(&joints, &chains, &mut pose, &mut state, step);
+                pose[2].translation
+            })
+            .collect()
+    }
+
+    /// Running along +X (the facing at yaw 0) at 250 units a second for a second, then
+    /// standing.
+    fn run_and_stop(tick: usize) -> (Vec3A, f32) {
+        let stop = 125;
+        (Vec3A::X * 250.0 * tick.min(stop) as f32 * 0.008, 0.0)
+    }
+
+    #[test]
+    fn a_chain_with_inertia_swings_on_when_the_player_stops() {
+        let heavy = Settings {
+            inertia: 1.0,
+            ..in_air(0.0)
+        };
+        let tips = strand_tips_along(heavy, run_and_stop, 250);
+        // Running steadily it hangs as at rest.
+        assert!(tips[124].y.abs() < 0.5, "{:?}", tips[124]);
+        // Stopping, it swings on forward (-Y, the model's front), and then back.
+        let forward = tips[125..].iter().map(|tip| tip.y).fold(f32::MAX, f32::min);
+        assert!(forward < -2.0, "{forward}");
+        assert!(tips[249].y.abs() < forward.abs() * 0.5, "{:?}", tips[249]);
+        // Without inertia (and no drag) the movement does not reach it at all.
+        let still = strand_tips_along(in_air(0.0), run_and_stop, 250);
+        let rest = Vec3A::new(0.0, 0.0, 20.0);
+        assert!(still.iter().all(|tip| (*tip - rest).length() < 1e-4));
+    }
+
+    #[test]
+    fn a_player_already_running_when_followed_is_no_jolt() {
+        // Followed from the first step at a steady 250 (a respawn on the move, another body):
+        // the air takes the speed up gradually, the inertia takes it as it is.
+        let mut motion = Motion::default();
+        let mut most = 0.0f32;
+        for tick in 0..100i32 {
+            let at = Vec3A::X * 250.0 * tick as f32 * 0.008;
+            motion.observe(at.to_array(), 0.0, i64::from(tick) * 8, BODY);
+            most = most.max(motion.inertia(Vec3A::new(0.0, 5.0, 30.0)).length());
+        }
+        assert!(most < 1.0, "{most}");
+    }
+
+    #[test]
+    fn a_turn_flings_a_point_out_and_its_start_leaves_it_behind() {
+        let point = Vec3A::new(10.0, 0.0, 30.0);
+        // Standing on the spot for 50 ticks, then turning left (yaw up) at 180 degrees a
+        // second.
+        let mut motion = Motion::default();
+        let mut starting = Vec3A::ZERO;
+        for tick in 0..200i32 {
+            let yaw = 180.0 * (tick - 50).max(0) as f32 * 0.008;
+            motion.observe([0.0; 3], yaw, i64::from(tick) * 8, BODY);
+            if tick == 60 {
+                starting = motion.inertia(point);
+            }
+        }
+        // As it starts, the point is left behind the turn: the model turns it along +Y.
+        assert!(starting.y < -1.0, "{starting:?}");
+        // Turning steadily, it is flung straight out, by about spin squared times its reach.
+        let steady = motion.inertia(point);
+        let pi = std::f32::consts::PI;
+        assert!((steady.x - pi * pi * 10.0).abs() < 5.0, "{steady:?}");
+        assert!(steady.y.abs() < 1.0 && steady.z.abs() < 1e-4, "{steady:?}");
     }
 
     #[test]
