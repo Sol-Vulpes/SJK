@@ -2620,12 +2620,12 @@ mod tests {
         assert!((first_mark - at(0)).abs() < 1e-4);
         assert!((last_mark - at(count - 1)).abs() < 1e-4);
         assert!(((at(count - 1) - at(0)).to_degrees() - DIAL_STEP * 6.0).abs() < 1e-3);
-        // The drift adds little between two frames.
+        // The drift adds little between two frames. It follows the clock, so the ring's
+        // angle may pass half a turn between the two readings: whole turns do not count.
         let spun = last_ring - first_ring;
-        assert!(
-            (spun - DIAL_SPIN * (last_mark - first_mark)).abs() < 0.01,
-            "{spun}"
-        );
+        let off = spun - DIAL_SPIN * (last_mark - first_mark);
+        let off = off - (off / std::f32::consts::TAU).round() * std::f32::consts::TAU;
+        assert!(off.abs() < 0.01, "{spun}");
     }
 
     /// A match with a vote on, a team game (the player on blue) or not.
