@@ -329,7 +329,7 @@ pub(super) fn submit(
     }
     // A Push or Pull wave blows the air out from the caster (rig models' chains, `drag`).
     if selection.hand == HandEffect::Push {
-        sinks.effect_aux.gusts.wave(u32::from(number), origin, now);
+        sinks.effect_aux.gusts.wave(u32::from(number), origin);
     }
     let (grip, count) = match selection.hand {
         HandEffect::None => return,

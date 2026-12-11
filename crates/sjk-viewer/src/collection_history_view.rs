@@ -182,8 +182,19 @@ impl Panel {
         } = row;
         let x = if *inner { LEFT_X + INDENT } else { LEFT_X };
         let band = [x, y + 2.0, RIGHT_X - x, ROW_HEIGHT - 4.0];
+        // The flourishes: the rows come in one after another as the page opens; the one
+        // under the pointer is lit, the others veiled.
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            slot,
+            band,
+            8.0,
+            (slot, self.page_since),
+            0.0,
+        );
         // The tier's frame, one look everywhere (15/11/2026): a line of no tier is plain
-        // glass; a group's lines carry their bar instead.
+        // glass; a group's lines are plain glass.
         if *inner {
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect: frame.rect(band[0], band[1], band[2], band[3]),
@@ -219,12 +230,13 @@ impl Panel {
                 color: color::alpha(color::gold_bright(), 0.7),
             });
         }
+        self.lights.shine(&mut self.ui, frame, &lit);
         let middle = y + ROW_HEIGHT * 0.5;
-        // The kind's chip, in the tier's colour; a group's lines show a bar of it only.
+        // The kind's chip, in the tier's colour; a group's lines show a dot of it only.
         if *inner {
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(x + 12.0, middle - 8.0, 4.0, 16.0),
-                radius: 2.0 * s,
+                rect: frame.rect(x + 11.0, middle - 3.0, 6.0, 6.0),
+                radius: 3.0 * s,
                 color: *colour,
             });
         } else {
@@ -307,6 +319,7 @@ impl Panel {
             FontWeight::Regular,
             TextAlign::End,
         );
+        self.lights.end(&mut self.ui, frame, lit);
         self.ui
             .hit_region(token, frame.rect(band[0], band[1], band[2], band[3]));
     }

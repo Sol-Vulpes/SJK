@@ -631,7 +631,7 @@ link: Blackwolf1337's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=
 
 [Kushina]
 github: kushinaSJK
-role: Contributor: 37 merged pull requests; ideas for SJK
+role: Contributor: 51 merged pull requests; ideas for SJK
 did: #373 Rig model hair and other forked chains no longer jump about
 did: #374 Rig chains: limit, clearance, layer lines and levers; a bone's middle collides
 did: #377 Rig hair and capes trail behind a running player and keep out of the arms
@@ -676,6 +676,20 @@ did: Prediction as in 2026.1028.1, a Settings choice for players who preferred i
 did: Reported the JoF Shuttle ship drawn black and its younglings grey
 did: #473 Rig chains: within, keepside, drape, skip and noground
 did: #476 Snow settles: thicker drifts on level ground, at a quarter of the cost
+did: #497 The Esc menu's dial test no longer fails when the ring's angle wraps
+did: #495 The Esc menu shows the server, map and mode once
+did: #496 The FPS readout can show the number alone, and not over menus
+did: #500 Saber hilts new to the map load off the render thread
+did: #469 Collection > Tags lists every GIF tag held
+did: #485 Rig models: roundlight lights an anime face as if round
+did: #486 warmSkin shader stages wrap and warm their light
+did: #488 hairSheen shader stages draw a band of light across hair
+did: #489 eyeGlint shader stages catch a small light in an eye
+did: #499 Colour moods (r_colorMood) and a soft tone curve
+did: #501 Shorter freezes when a player model comes in
+did: #482 Rig chains' springs take a long frame in steps of 1/60 s
+did: #483 Rig chains: taper, stiffer at the root than the tip
+did: #481 Rig chains keep out of the hands (hands)
 link: Kushina's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK
 
 [Hormorn]
@@ -714,8 +728,10 @@ did: Holocron catch-up after a short day, and holocrons that count real play
 
 [Sanjisan]
 github: crazyidiot400-cyber
-role: Contributor: 1 merged pull request; ideas for SJK
+role: Contributor: 3 merged pull requests; ideas for SJK
 did: #467 Rig models hold a two-handed hilt with the left hand on it
+did: #477 The left hand eases along the hilt and the elbow keeps its side
+did: #468 Anti-kiss: an allow list lets chosen players kiss
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
 did: Solfox's and Creyon's hands and seams fixed (03/12/2026)

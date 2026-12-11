@@ -40,7 +40,7 @@ pub(crate) fn listing() -> Vec<String> {
         "Shows medals as if the SJK team had just given them: the pop-up on the main menu or the game menu (a card during a match), with its ceremony and sound. Nothing is sent to the SJK hub and medals_seen.txt is not changed.".to_owned(),
         "r<rank> (r1 to r5) rehearses a promotion to that rank; ranks shows ranks I to V one after another: I Issued, II Polished, III Engraved, IV Holo, V Solar.".to_owned(),
     ];
-    for medal in Medal::ALL {
+    for medal in Medal::listed() {
         let again = if medal.repeatable() {
             ", given again with x<count>"
         } else {
@@ -61,10 +61,10 @@ pub(crate) fn parse(args: &[String], now: i64) -> Result<Vec<sjk_identity::Medal
     };
     let first = first.to_ascii_lowercase();
     let medals: Vec<Medal> = if first == ALL {
-        Medal::ALL.to_vec()
+        Medal::listed().collect()
     } else {
         let medal = Medal::from_id(&first).ok_or_else(|| {
-            let ids: Vec<&str> = Medal::ALL.iter().map(|medal| medal.id()).collect();
+            let ids: Vec<&str> = Medal::listed().map(|medal| medal.id()).collect();
             format!("Unknown medal '{first}': {} or {ALL}", ids.join(", "))
         })?;
         vec![medal]
@@ -87,8 +87,7 @@ pub(crate) fn parse(args: &[String], now: i64) -> Result<Vec<sjk_identity::Medal
         None => 1,
     };
     if count > 1 && medals.iter().all(|medal| !medal.repeatable()) {
-        let repeatable: Vec<&str> = Medal::ALL
-            .iter()
+        let repeatable: Vec<&str> = Medal::listed()
             .filter(|medal| medal.repeatable())
             .map(|medal| medal.name())
             .collect();
@@ -200,7 +199,7 @@ mod tests {
         let error = parse(&words("bug_hunter x3 The fog"), NOW).unwrap_err();
         assert_eq!(
             error,
-            "Bug Hunter is given only once; only Videographer takes a count"
+            "Bug Hunter is given only once; no medal takes a count"
         );
         let list = parse(&words("bug_hunter x1 The fog"), NOW).unwrap();
         assert_eq!((list[0].count, list[0].note.as_str()), (1, "The fog"));
@@ -222,17 +221,16 @@ mod tests {
                 "early_tester",
                 "early_contributor",
                 "bug_hunter",
-                "supporter",
-                "videographer"
+                "supporter"
             ]
         );
         assert!(list.iter().all(|medal| medal.note == "Well done"));
         let counts: Vec<u32> = list.iter().map(|medal| medal.count).collect();
-        assert_eq!(counts, [1, 1, 1, 1, 1]);
-        // A count goes to the repeatable medal only (Videographer).
-        let counted = parse(&words("all x2 Well done"), NOW).unwrap();
-        let counts: Vec<u32> = counted.iter().map(|medal| medal.count).collect();
-        assert_eq!(counts, [1, 1, 1, 1, 2]);
+        assert_eq!(counts, [1, 1, 1, 1]);
+        // Videographer, the repeatable one, is retired (11/12/2026): unknown here, and
+        // no medal in use takes a count.
+        assert!(parse(&words("videographer"), NOW).is_err());
+        assert!(parse(&words("all x2 Well done"), NOW).is_err());
     }
 
     #[test]
@@ -248,7 +246,10 @@ mod tests {
         assert_eq!(awards.len(), 5, "not folded into one");
         assert_eq!(awards[4].rank, Rank::Solar);
         assert!(queued(&awards)[0].contains("Bug Hunter (Rank V Solar)"));
-        assert_eq!(parse(&words("all ranks"), NOW).unwrap().len(), 25);
+        assert_eq!(
+            parse(&words("all ranks"), NOW).unwrap().len(),
+            Medal::listed().count() * 5
+        );
         assert!(parse(&words("early_tester r6"), NOW).is_err());
         assert!(parse(&words("early_tester r0"), NOW).is_err());
         // A word that only looks like one is part of the note.
@@ -264,7 +265,8 @@ mod tests {
         assert!(parse(&[], NOW).is_err());
         let listing = listing();
         for medal in Medal::ALL {
-            assert!(listing.iter().any(|line| line.contains(medal.id())));
+            let listed = listing.iter().any(|line| line.contains(medal.id()));
+            assert_eq!(listed, !medal.retired(), "{medal:?}");
         }
         assert!(listing.iter().any(|line| line.contains("Nothing is sent")));
         assert!(COMMAND.starts_with("debug_") && COMMAND == COMMAND.to_ascii_lowercase());

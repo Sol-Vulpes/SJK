@@ -198,7 +198,7 @@ impl Runtime {
         };
         // A shake blows the air out from where it went off too, wherever the viewer is.
         self.gusts
-            .burst(origin, shake.intensity, shake.radius, now + shake.delay);
+            .burst(origin, shake.intensity, shake.radius, shake.delay);
         if self.pending_shakes.len() == self.pending_shakes.capacity() {
             self.dropped_primitives += 1;
             return;

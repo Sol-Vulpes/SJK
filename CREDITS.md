@@ -1278,7 +1278,7 @@ Blackwolf's VisionJK rebuild of the JA+ 2.4 B7 server module from its Linux bina
 `g_mod japlus`): JA+'s settings and their defaults and the `jp_cinfo` bits come from it,
 and its behaviour is ported into SJK's own code, not its source.
 
-Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 37 pull
+Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 51 pull
 requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK)); her
 ideas are under [Ideas](#ideas):
@@ -1364,6 +1364,20 @@ ideas are under [Ideas](#ideas):
   `keepside`, `drape`, `skip` and `noground` on a `dynamic` line.
 - #476 Snow settles: a thicker layer on level ground with drifts, lumps and glints, at
   about a quarter of the old cost.
+- #469 collection > Tags lists every GIF tag held.
+- #481 rig chains keep out of the hands (hands).
+- #482 rig chains' springs take a long frame in steps of 1/60 s.
+- #483 rig chains: taper, stiffer at the root than the tip.
+- #485 rig models: roundlight lights an anime face as if round.
+- #486 warmSkin shader stages wrap and warm their light.
+- #488 hairSheen shader stages draw a band of light across hair.
+- #489 eyeGlint shader stages catch a small light in an eye.
+- #495 the Esc menu shows the server, map and mode once.
+- #496 the FPS readout can show the number alone, and not over menus.
+- #497 the Esc menu's dial test no longer fails when the ring's angle wraps.
+- #499 colour moods (r_colorMood) and a soft tone curve.
+- #500 saber hilts new to the map load off the render thread.
+- #501 shorter freezes when a player model comes in.
 
 Hormorn ([Hormorn](https://github.com/Hormorn)), contributor, has 2 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AHormorn)):
@@ -1376,12 +1390,16 @@ into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author
   Hormorn drew the JoF and {{S}} clan artwork, every other player wears the standard one.
 
 Sanjisan ([crazyidiot400-cyber](https://github.com/crazyidiot400-cyber)), contributor and
-player, has 1 pull request merged into SJK
+player, has 3 pull requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber));
 Sanjisan's ideas are under [Ideas](#ideas):
 
 - #467 rig models hold a two-handed hilt with the left hand on it: SJK solves the rig's own
   shoulder, elbow and wrist while the driver's left hand is on the hilt.
+- #468 an allow list for JA+'s anti-kiss (`japlus.antiAmKissAllow`, empty by default):
+  the players named there may kiss you while Push away kiss attempts is on.
+- #477 the left hand eases on and off the two-handed hilt instead of snapping, and a
+  nearly straight elbow bends to the side of the rig's bind pose.
 
 ## Art
 

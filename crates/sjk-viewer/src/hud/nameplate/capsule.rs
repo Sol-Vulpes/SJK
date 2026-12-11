@@ -495,7 +495,7 @@ impl State {
 
     /// The round picture in `rect`, at `opacity` (the name's): the player's picture or
     /// head icon, already round, or their initial on their colour.
-    fn round_picture(
+    pub(super) fn round_picture(
         &mut self,
         entry: &Entry,
         rect: Option<Rect>,

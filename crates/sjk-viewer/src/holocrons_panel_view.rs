@@ -211,10 +211,14 @@ impl Panel {
         let s = frame.s;
         let size = 30.0;
         let scale = crate::text::style::current().scale;
+        let now = crate::menu::sjk::effects::live::millis();
         let mut right = right;
+        // Each sum counts up after a find (`docs/sjk-ui.md`, "Effects"), laid out on its
+        // final width so nothing beside it moves; the gain stands in its word's place.
         let mut column = |ui: &mut MenuCanvas,
-                          words: String,
+                          (words, shown): (String, String),
                           label: &str,
+                          gain: Option<(String, f32)>,
                           colour: Color,
                           mark: &dyn Fn(&mut sjk_ui::DrawList, [f32; 2], f32) -> f32,
                           mark_width: f32| {
@@ -222,7 +226,7 @@ impl Panel {
             text(
                 ui,
                 TextFamily::Display,
-                format_args!("{words}"),
+                format_args!("{shown}"),
                 frame.rect(right - width - 8.0, y, width + 8.0, 38.0),
                 size * s,
                 colour,
@@ -232,32 +236,65 @@ impl Panel {
             let left = right - width - 8.0 - 10.0 - mark_width;
             let [mx, my] = frame.point(left, y + 5.0);
             let _ = mark(ui.draw_list_mut(), [mx, my], s);
+            let shown = gain.as_ref().map_or(0.0, |(_, shown)| *shown);
             text(
                 ui,
                 TextFamily::Body,
                 format_args!("{label}"),
                 frame.rect(right - 200.0, y + 50.0, 200.0, 24.0),
                 15.0 * s,
-                color::quiet(),
+                color::alpha(color::quiet(), color::quiet().a * (1.0 - shown)),
                 FontWeight::Regular,
                 TextAlign::End,
             );
+            if let Some((gain, shown)) = gain {
+                text(
+                    ui,
+                    TextFamily::Display,
+                    format_args!("{gain}"),
+                    frame.rect(right - 200.0, y + 46.0, 200.0, 26.0),
+                    18.0 * s,
+                    color::alpha(color::gold_bright(), shown),
+                    FontWeight::Semibold,
+                    TextAlign::End,
+                );
+            }
             right = left - 44.0;
         };
         let mark_height = 26.0;
+        let (credits_shown, credits_gain) = self.balances[0].follow(credits as i64, now);
         column(
             &mut self.ui,
-            crate::cards::credits_text(credits),
+            (
+                crate::cards::credits_text(credits),
+                crate::cards::credits_text(credits_shown.max(0) as u64),
+            ),
             "credits",
+            credits_gain.map(|(gain, shown)| {
+                (
+                    format!("+{}", crate::cards::credits_text(gain.max(0) as u64)),
+                    shown,
+                )
+            }),
             color::gold_bright(),
             &|list, at, s| crate::cards::mark::draw(list, at, mark_height * s, color::gold()),
             crate::cards::mark::width(mark_height),
         );
         if let Some(shards) = shards {
+            let (shards_shown, shards_gain) = self.balances[1].follow(shards as i64, now);
             column(
                 &mut self.ui,
-                crate::economy::shards_text(shards),
+                (
+                    crate::economy::shards_text(shards),
+                    crate::economy::shards_text(shards_shown.max(0) as u64),
+                ),
                 "kyber shards",
+                shards_gain.map(|(gain, shown)| {
+                    (
+                        format!("+{}", crate::economy::shards_text(gain.max(0) as u64)),
+                        shown,
+                    )
+                }),
                 crate::cards::shard::KYBER,
                 &|list, at, s| {
                     crate::cards::shard::draw(list, at, mark_height * s, crate::cards::shard::KYBER)
@@ -329,6 +366,7 @@ impl Panel {
                 0.0
             },
         );
+        self.since = self.opening.update(0);
         self.header(&frame);
         self.tiers(&frame);
         self.crystals(&frame);
@@ -362,7 +400,14 @@ impl Panel {
             return;
         };
         let card = tier_card(index, &self.data);
-        crate::menu::sjk::hover::draw(&mut self.ui, frame, anchor, &card, alpha);
+        let lit = crate::menu::sjk::hover::Lit {
+            shown_ms: self.hover.shown_ms(now),
+            rare: Some(crate::rarity_fx::Item::holocron(
+                holocrons::slot(index),
+                crate::rarity_fx::Size::Full,
+            )),
+        };
+        crate::menu::sjk::hover::draw_lit(&mut self.ui, frame, anchor, &card, alpha, lit);
     }
 
     /// How many holocrons the player holds, or why that is not known.
@@ -455,6 +500,17 @@ impl Panel {
             let count = self.data.count(index);
             let held = count.is_some_and(|count| count > 0);
             let rect = frame.rect(RIGHT_X, y, RIGHT_WIDTH, ROW_HEIGHT);
+            // The flourishes (`collection_fx.rs`): the rows come in one after another as
+            // the page opens; the one under the pointer is lit, the others veiled.
+            let lit = self.lights.begin(
+                &mut self.ui,
+                frame,
+                index,
+                [RIGHT_X, y, RIGHT_WIDTH, ROW_HEIGHT],
+                kit::TierSize::Row.radius(),
+                (index, self.since),
+                0.0,
+            );
             // The tier's frame, one look everywhere (15/11/2026); its effects stay
             // `rarity_fx`'s, over it.
             kit::tier_frame(
@@ -492,6 +548,7 @@ impl Panel {
                 s,
                 crate::menu::art::motion::seconds() as f32,
             );
+            self.lights.shine(&mut self.ui, frame, &lit);
             self.ui.hit_region(token, rect);
             picture(
                 &mut self.ui,
@@ -528,7 +585,13 @@ impl Panel {
                     text(
                         &mut self.ui,
                         TextFamily::Display,
-                        format_args!("{count}"),
+                        format_args!(
+                            "{}",
+                            crate::console::collection_panel::fx::counted(
+                                u64::from(count),
+                                crate::console::collection_panel::fx::count_share(self.since),
+                            )
+                        ),
                         frame.rect(right - 130.0 + 60.0, y + 1.0, 70.0, 36.0),
                         32.0 * s,
                         if held { color::text() } else { color::quiet() },
@@ -567,6 +630,7 @@ impl Panel {
                     TextAlign::End,
                 ),
             }
+            self.lights.end(&mut self.ui, frame, lit);
         }
     }
 
@@ -610,6 +674,15 @@ impl Panel {
             let count = self.data.count(tier.slot);
             let held = count.is_some_and(|count| count > 0);
             let rect = frame.rect(x, y, CRYSTAL_WIDTH, CRYSTAL_HEIGHT);
+            let lit = self.lights.begin(
+                &mut self.ui,
+                frame,
+                tier.slot,
+                [x, y, CRYSTAL_WIDTH, CRYSTAL_HEIGHT],
+                12.0,
+                (holocrons::TIERS.len() + index, self.since),
+                0.5,
+            );
             // The tier's frame, one look everywhere (15/11/2026).
             kit::tier_frame(
                 &mut self.ui,
@@ -645,6 +718,7 @@ impl Panel {
                 s,
                 crate::menu::art::motion::seconds() as f32,
             );
+            self.lights.shine(&mut self.ui, frame, &lit);
             self.ui.hit_region(token, rect);
             picture(
                 &mut self.ui,
@@ -686,6 +760,7 @@ impl Panel {
                 FontWeight::Semibold,
                 TextAlign::End,
             );
+            self.lights.end(&mut self.ui, frame, lit);
         }
     }
 

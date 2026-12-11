@@ -361,7 +361,7 @@ impl ClientMenu {
     /// sits over the live map where the classic pages cover it and draws in
     /// the UI's families. Create game has no classic+ version, so it is the
     /// SJK UI's in every menu style. The loading screen covers the map itself
-    /// when it has to ([`Self::sjk_loading_hides_world`]).
+    /// ([`Self::sjk_loading_hides_world`]).
     pub(crate) fn sjk_screen(&self) -> bool {
         // Its Settings and Key bindings, whatever the style: the screens a
         // classic page has no classic+ panel for open them too.
@@ -616,6 +616,10 @@ impl ClientMenu {
     pub(crate) fn preview_model(
         &self,
     ) -> Option<(Option<Stage>, &str, crate::player_menu::ModelPreview)> {
+        // The SJK UI's loading screen shows the player on a stage of its own.
+        if let Some(preview) = self.sjk_loading_preview() {
+            return Some((None, self.player.stage_model(), preview));
+        }
         if !self.is_visible() || !matches!(self.state.phase(), ClientPhase::Player) {
             return None;
         }
@@ -627,6 +631,7 @@ impl ClientMenu {
     /// Whether the renderer has a preview frame for the profile to show.
     pub(crate) fn set_preview_ready(&mut self, ready: bool) {
         self.player.set_preview_ready(ready);
+        self.sjk_loading.set_model_ready(ready);
     }
 
     /// The sabers in the stage model's hands.

@@ -4,6 +4,8 @@
 //! catalogue has one. When a setting takes effect comes from its label's
 //! "(restart)", "(reload)" or "(next map)", which the classic+ rows show as a mark.
 
+use crate::frame_target::aa::color::grade::{MOOD_CVAR, MOODS, STRENGTH_CVAR};
+
 /// Lines the detail box gives a description, and characters per line.
 pub(super) const HELP_LINES: usize = 2;
 pub(super) const HELP_LINE_CHARS: usize = 68;
@@ -291,6 +293,7 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     (crate::hud::nameplate::STYLE_CVAR, "0", "Holo"),
     (crate::hud::nameplate::STYLE_CVAR, "1", "Capsule"),
     (crate::hud::nameplate::STYLE_CVAR, "2", "Classic"),
+    (crate::hud::nameplate::STYLE_CVAR, "3", "Glow"),
     ("cg_nameplateOutline", "0", "Off"),
     ("cg_nameplateOutline", "1", "Faint"),
     ("cg_nameplateOutline", "2", "Strong"),
@@ -341,6 +344,20 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     ("r_DynamicGlow", "0", "Off"),
     ("r_DynamicGlow", "1", "On"),
     ("r_DynamicGlow", "2", "Sabers"),
+    ("r_toneCurve", "0", "Off"),
+    ("r_toneCurve", "1", "Filmic"),
+    ("r_toneCurve", "2", "Soft"),
+    (MOOD_CVAR, "0", "Off"),
+    (MOOD_CVAR, "1", MOODS[0].name),
+    (MOOD_CVAR, "2", MOODS[1].name),
+    (MOOD_CVAR, "3", MOODS[2].name),
+    (MOOD_CVAR, "4", MOODS[3].name),
+    (MOOD_CVAR, "5", MOODS[4].name),
+    (MOOD_CVAR, "6", MOODS[5].name),
+    (MOOD_CVAR, "7", MOODS[6].name),
+    (MOOD_CVAR, "8", MOODS[7].name),
+    (MOOD_CVAR, "9", MOODS[8].name),
+    (MOOD_CVAR, "10", MOODS[9].name),
     ("r_dynamicGlowStyle", "0", "Original"),
     ("r_dynamicGlowStyle", "1", "Vulkan"),
     ("r_superSample", "1", "Off"),
@@ -634,7 +651,11 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "cg_drawFps",
-        "Shows frames per second and frame time in a corner of the screen.",
+        "Shows frames per second and frame time in a corner of the screen while you play.",
+    ),
+    (
+        crate::hud::family::FPS_DETAILS_CVAR,
+        "Shows the frame times in small under the FPS readout. Off leaves only the number, like 142fps.",
     ),
     (
         crate::frame_timings::DRAW_CVAR,
@@ -928,7 +949,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::hud::nameplate::STYLE_CVAR,
-        "Holo: your picture in a hexagon by a plate. Capsule: a pill, the bars under it. Classic: the name over a plate of bars.",
+        "Holo: picture in a hexagon. Capsule: a pill, bars under it. Classic: name over bars. Glow: dark glass, its gold edge lit by aim.",
     ),
     (
         "cg_nameplateRange",
@@ -1413,9 +1434,18 @@ const HELP: &[(&str, &str)] = &[
         sjk_mod_japlus::anti_kiss::CVAR,
         "On JA+ servers, with JA+ tools on, use Force Push once when another player puts you in the amkiss victim animation. Off by default.",
     ),
+    #[cfg(feature = "mod-japlus")]
+    (
+        sjk_mod_japlus::anti_kiss::ALLOW_CVAR,
+        "Players anti-kiss lets kiss you, names separated by commas. Part of a name is enough: sol lets JoF|Sol kiss. Empty by default.",
+    ),
     (
         crate::map_edits::CVAR,
         "Shows the SJK team's fixes to maps: props removed, models added and textures swapped. Only what you see changes. On by default.",
+    ),
+    (
+        crate::map_edits::SEASONAL_CVAR,
+        "Shows the seasonal map fixes, such as Christmas decorations, snow and festive lights. Off keeps the others. On by default.",
     ),
     (
         crate::map_edits::SYNC_COMMAND,
@@ -2009,7 +2039,15 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "r_toneCurve",
-        "A filmic curve that softens the brightest parts of the picture.",
+        "Filmic adds contrast but darkens shadows and dims white; Soft is half of it, with white kept.",
+    ),
+    (
+        MOOD_CVAR,
+        "Turns the game's colours towards a ready-made look, at no cost you will notice; the HUD keeps its own.",
+    ),
+    (
+        STRENGTH_CVAR,
+        "How much of the colour mood shows: lower is subtler.",
     ),
     (
         "r_sceneBloom",

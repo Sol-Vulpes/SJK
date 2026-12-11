@@ -36,6 +36,11 @@ pub(super) const GRAVITY: f32 = 1600.0;
 /// A frame step longer than this (a hitch, a teleport, the first frame) starts the
 /// chain again at the animated pose.
 const MAX_STEP: f32 = 0.1;
+/// The longest step a spring takes at once, seconds: a longer frame is cut into as many
+/// steps of this or less, so a stiff chain at a low frame rate neither swings wider than at
+/// 60 frames a second nor, past about twice its natural period over a step, flies apart.
+/// At 60 frames a second and above a frame is one step, as it always was.
+const SPRING_STEP: f32 = 1.0 / 60.0;
 /// A bone shorter than this, in game units, has no direction to aim along: some rigs
 /// stack joints on one spot, and their offsets are only the bind matrices' rounding.
 const MIN_BONE: f32 = 0.01;
@@ -108,6 +113,9 @@ pub(crate) struct Settings {
     pub(crate) drag: f32,
     /// Whether the arms' capsules push the chain's points out too.
     pub(crate) arms: bool,
+    /// Whether the hands' capsules, fingers and all, push the chain's points out too: hair
+    /// a hand reaches into in a two-handed stance or an emote.
+    pub(crate) hands: bool,
     /// Whether the head's capsule pushes the chain's points out too: hair kept from
     /// swinging through the face and the skull.
     pub(crate) head: bool,
@@ -140,6 +148,11 @@ pub(crate) struct Settings {
     /// rather than standing off it like a board turned on the first joint pushed. Its
     /// swing still turns the chain below.
     pub(crate) drape: bool,
+    /// How many times stiffer the first joint of each strand is than its tip, the line's
+    /// `stiffness` halfway (on a log scale) and the damping as its square root, so the
+    /// root holds and the tip flows as hair does. 1, the default, is as stiff all along;
+    /// under 1 stiffens the tip instead.
+    pub(crate) taper: f32,
 }
 
 impl Default for Settings {
@@ -154,6 +167,7 @@ impl Default for Settings {
             clearance: 0.0,
             drag: 0.0,
             arms: false,
+            hands: false,
             head: false,
             breeze: 0.0,
             shape: false,
@@ -162,6 +176,7 @@ impl Default for Settings {
             skip: 0,
             keep_side: 0,
             drape: false,
+            taper: 1.0,
         }
     }
 }
@@ -288,6 +303,9 @@ pub(super) struct Capsule {
     pub(super) radius: f32,
     /// An arm's: only a chain that asks ([`Settings::arms`]) is kept out of it.
     pub(super) arm: bool,
+    /// A hand's, fingers and all: only a chain that asks ([`Settings::hands`]) is kept out
+    /// of it.
+    pub(super) hand: bool,
     /// The head's: its segment's ends in `from`'s bind frame (`to` is `from`), along
     /// the head's own vertices. Only a chain that asks ([`Settings::head`]) is kept out
     /// of it.
@@ -346,6 +364,7 @@ impl Capsule {
             to,
             radius,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         })
@@ -412,6 +431,7 @@ impl Capsule {
             to: head,
             radius,
             arm: false,
+            hand: false,
             head: Some([
                 frame.transform_point3a(middle + axis * low),
                 frame.transform_point3a(middle + axis * high),
@@ -663,7 +683,10 @@ impl Chains {
                 .collect(),
             along_step: 1.0 / deepest,
             load,
-            settings: found.iter().map(|(.., settings)| *settings).collect(),
+            settings: found
+                .iter()
+                .map(|&(index, depth, _, settings)| tapered(settings, depth, tips[index]))
+                .collect(),
             motion: found
                 .iter()
                 .any(|(.., settings)| settings.drag > 0.0 || settings.breeze > 0.0),
@@ -987,6 +1010,13 @@ impl Chains {
             .any(|settings| settings.collide && settings.arms)
     }
 
+    /// Whether a chain is kept out of the hands, so they need capsules at all.
+    pub(super) fn wants_hands(&self) -> bool {
+        self.settings
+            .iter()
+            .any(|settings| settings.collide && settings.hands)
+    }
+
     /// Whether a chain is kept out of the head, so it needs a capsule at all.
     pub(super) fn wants_head(&self) -> bool {
         self.settings
@@ -1040,6 +1070,7 @@ impl Chains {
                 let (tip, halfway) = (away(point), away(middle));
                 let anchored = capsule.from == self.anchor[slot];
                 let unasked = capsule.arm && !self.settings[slot].arms
+                    || capsule.hand && !self.settings[slot].hands
                     || capsule.head.is_some() && !self.settings[slot].head
                     || capsule.part & self.settings[slot].skip != 0;
                 if anchored || unasked || tip < capsule.radius {
@@ -1479,8 +1510,29 @@ pub(super) fn simulate(
     }
 }
 
-/// Move `slot`'s point and velocity by `step` seconds: its spring towards `target`, its
-/// damping, its weight, and the air and the breeze on it.
+/// `settings` for a joint `depth` joints under its line's anchor on a strand whose farthest
+/// tip is `tip` deep: with a [`Settings::taper`], its stiffness `taper^(1/2 - t)` times the
+/// line's, `t` 0 at the strand's first joint and 1 at its tip (a lone joint halfway), and its
+/// damping the square root of that times the line's, so it swings faster or slower as damped.
+fn tapered(settings: Settings, depth: usize, tip: usize) -> Settings {
+    if settings.taper == 1.0 {
+        return settings;
+    }
+    let along = if tip > 1 {
+        (depth - 1) as f32 / (tip - 1) as f32
+    } else {
+        0.5
+    };
+    let stiffer = settings.taper.powf(0.5 - along);
+    Settings {
+        stiffness: settings.stiffness * stiffer,
+        damping: settings.damping * stiffer.sqrt(),
+        ..settings
+    }
+}
+
+/// Move `slot`'s point and velocity by `step` seconds, in steps of at most [`SPRING_STEP`]:
+/// its spring towards `target`, its damping, its weight, and the air and the breeze on it.
 fn spring(
     chains: &Chains,
     slot: usize,
@@ -1498,11 +1550,6 @@ fn spring(
         ..
     } = chains.settings[slot];
     let along = chains.along[slot];
-    let air = if drag > 0.0 {
-        motion.wind(*point) * -drag * along
-    } else {
-        Vec3A::ZERO
-    };
     // The breeze holds the tip `breeze` units out at its strongest, as the spring
     // balances it, less towards the anchor.
     let blown = if breeze > 0.0 {
@@ -1510,10 +1557,20 @@ fn spring(
     } else {
         Vec3A::ZERO
     };
-    let pull = target - *point;
-    *velocity +=
-        (pull * stiffness - *velocity * damping + chains.weight(slot) + air + blown) * step;
-    *point += *velocity * step;
+    // A hair under a whole number of steps is that many: 60 frames a second is one.
+    let steps = (step / SPRING_STEP - 1e-3).ceil().max(1.0);
+    let step = step / steps;
+    for _ in 0..steps as usize {
+        let air = if drag > 0.0 {
+            motion.wind(*point) * -drag * along
+        } else {
+            Vec3A::ZERO
+        };
+        let pull = target - *point;
+        *velocity +=
+            (pull * stiffness - *velocity * damping + chains.weight(slot) + air + blown) * step;
+        *point += *velocity * step;
+    }
 }
 
 /// Where a point under the plane through `level` facing `up` stands on it, `length` from
@@ -1785,6 +1842,7 @@ mod tests {
                 to: 1,
                 radius: 6.0,
                 arm: false,
+                hand: false,
                 head: None,
                 part: LEG,
             }],
@@ -1935,6 +1993,7 @@ mod tests {
                 to: 1,
                 radius: 6.0,
                 arm: false,
+                hand: false,
                 head: None,
                 part: SPINE,
             }],
@@ -2015,6 +2074,7 @@ mod tests {
                 to: 2,
                 radius: 6.0,
                 arm: false,
+                hand: false,
                 head: None,
                 part: SPINE,
             }],
@@ -2118,6 +2178,7 @@ mod tests {
             to: 1,
             radius: 10.0,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -2165,6 +2226,7 @@ mod tests {
             to: 1,
             radius: 3.0,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -2639,6 +2701,7 @@ mod tests {
             to,
             radius,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -2675,6 +2738,50 @@ mod tests {
             simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
         }
         pose[2].translation
+    }
+
+    /// A 20-unit strand's tip, hanging from the anchor at 40 units, after `seconds` of frames
+    /// `step` seconds long.
+    fn strand_tip_stepped(settings: Settings, step: f32, seconds: f32) -> Vec3A {
+        let top = Vec3A::new(0.0, 0.0, 40.0);
+        let middle = Vec3A::new(0.0, 0.0, 30.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, top),
+            joint(Some(0), top, middle),
+            joint(Some(1), middle, Vec3A::new(0.0, 0.0, 20.0)),
+        ];
+        let chains = Chains::under(&joints, &[0, 1, 2], &[(0, settings)]);
+        let mut state = State::default();
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        let mut pose = rest.clone();
+        simulate(&joints, &chains, &mut pose, &mut state, None);
+        // Started off to the side, so the spring has a swing to settle.
+        state.points.iter_mut().for_each(|point| point.x += 3.0);
+        for _ in 0..(seconds / step).round() as usize {
+            pose.clone_from(&rest);
+            simulate(&joints, &chains, &mut pose, &mut state, Some(step));
+        }
+        pose[2].translation
+    }
+
+    #[test]
+    fn a_stiff_chain_at_a_low_frame_rate_settles_as_at_sixty() {
+        // Stiff enough that one step of a 15 frames a second frame would fly apart: its
+        // natural period is 0.14 s.
+        let stiff = Settings {
+            stiffness: 2000.0,
+            damping: 20.0,
+            wag: 0.0,
+            ..Settings::default()
+        };
+        let sixty = strand_tip_stepped(stiff, 1.0 / 60.0, 2.0);
+        let fifteen = strand_tip_stepped(stiff, 1.0 / 15.0, 2.0);
+        assert!(fifteen.is_finite(), "{fifteen:?}");
+        assert!((fifteen - sixty).length() < 0.05, "{fifteen:?} {sixty:?}");
+        // Partway, a swing at 30 frames a second follows 60's closely too.
+        let early = |step| strand_tip_stepped(stiff, step, 0.1);
+        let (thirty, sixty) = (early(1.0 / 30.0), early(1.0 / 60.0));
+        assert!((thirty - sixty).length() < 0.5, "{thirty:?} {sixty:?}");
     }
 
     /// A hanging strand's tip after a second over the ground at `ground` (facing up).
@@ -2890,6 +2997,67 @@ mod tests {
     }
 
     #[test]
+    fn a_tapered_strand_is_stiffer_at_its_root_than_at_its_tip() {
+        // The strand of `strand_tip_in`: two joints under the anchor.
+        let top = Vec3A::new(0.0, 0.0, 40.0);
+        let middle = Vec3A::new(0.0, 0.0, 30.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, top),
+            joint(Some(0), top, middle),
+            joint(Some(1), middle, Vec3A::new(0.0, 0.0, 20.0)),
+        ];
+        let line = Settings {
+            taper: 4.0,
+            ..Settings::default()
+        };
+        let chains = Chains::under(&joints, &[0, 1, 2], &[(0, line)]);
+        let [root, tip] = [chains.settings[0], chains.settings[1]];
+        assert!((root.stiffness - STIFFNESS * 2.0).abs() < 1e-3, "{root:?}");
+        assert!((tip.stiffness - STIFFNESS / 2.0).abs() < 1e-3, "{tip:?}");
+        assert!(
+            (root.damping - DAMPING * 2.0f32.sqrt()).abs() < 1e-3,
+            "{root:?}"
+        );
+        assert!(
+            (tip.damping - DAMPING / 2.0f32.sqrt()).abs() < 1e-3,
+            "{tip:?}"
+        );
+        // A lone joint keeps the line's; without the word every joint does.
+        assert_eq!(tapered(line, 1, 1).stiffness, STIFFNESS);
+        let plain = Chains::under(&joints, &[0, 1, 2], &[(0, Settings::default())]);
+        assert_eq!(plain.settings, [Settings::default(); 2]);
+        // Under the anchor moving off to the side, the tapered tip trails further behind its
+        // root than the plain one.
+        let trail = |settings: Settings| {
+            let chains = Chains::under(&joints, &[0, 1, 2], &[(0, settings)]);
+            let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+            let mut state = State::default();
+            let mut pose = rest.clone();
+            simulate(&joints, &chains, &mut pose, &mut state, None);
+            for _ in 0..6 {
+                pose.clone_from(&rest);
+                for joint in &mut pose {
+                    joint.translation.x += 5.0;
+                }
+                simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+            }
+            pose[1].translation.x - pose[2].translation.x
+        };
+        let still = Settings {
+            wag: 0.0,
+            ..Settings::default()
+        };
+        let (plain, tapered) = (
+            trail(still),
+            trail(Settings {
+                taper: 4.0,
+                ..still
+            }),
+        );
+        assert!(tapered > plain + 0.1, "{tapered} {plain}");
+    }
+
+    #[test]
     fn a_teleport_a_paused_clock_or_a_long_gap_is_not_movement() {
         let mut motion = Motion::default();
         motion.observe([0.0; 3], 0.0, 0, BODY);
@@ -2982,6 +3150,7 @@ mod tests {
             to: 1,
             radius: 1.0,
             arm: true,
+            hand: false,
             head: None,
             part: 0,
         };
@@ -2999,6 +3168,24 @@ mod tests {
         chains.collide_with(&joints, vec![arm]);
         assert_eq!(chains.ignored, [0]);
         assert_eq!(chains.ignored_middle, [0]);
+        // A hand the same way, by its own word.
+        let hand = Capsule {
+            arm: false,
+            hand: true,
+            ..arm
+        };
+        assert!(!chains.wants_hands());
+        chains.collide_with(&joints, vec![hand]);
+        assert_eq!(chains.ignored, [1]);
+        let asks = Settings {
+            hands: true,
+            ..Settings::default()
+        };
+        let mut chains = Chains::under(&joints, &order, &[(2, asks)]);
+        assert!(chains.wants_hands() && !chains.wants_arms());
+        chains.collide_with(&joints, vec![hand, arm]);
+        assert_eq!(chains.ignored, [0b10]);
+        assert_eq!(chains.ignored_middle, [0b10]);
     }
 
     #[test]
@@ -3025,6 +3212,7 @@ mod tests {
             to: 1,
             radius: 7.0,
             arm: false,
+            hand: false,
             head: None,
             part: 0,
         };

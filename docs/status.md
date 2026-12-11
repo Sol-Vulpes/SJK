@@ -1,3 +1,24 @@
+## SJK UI effects in the real menus (10/12/2026)
+
+`personal/menu-effects`, based on `main` `b03171c92`. Sol's picks from the effects gallery
+(1, 3, 4, 5, 7 and 9 to 16) now sit in the real SJK menus
+([sjk-ui.md](sjk-ui.md#where-the-menus-use-them)): every kit button sinks when clicked
+(the gold one ripples), the gold button under the pointer shimmers and the keyboard's
+button carries the moving border once a key moved last; a lamp over the main page's
+servers' heading, which appears word by word on the session's first view; spotlight and
+glowing edge on the Collection hall's tile under the pointer; the Profile tabs' focus;
+credits and shards counting up after a gain on the Holocrons page, the Forge and the
+status bar's credits; the holocron opening's prize names and the new medal's name
+decrypting. Over a match with Tactical mode on they all keep still. Not used: meteors,
+sparkles (Sol's no), flip words (no tagline), the dock (the Esc strip's tools already
+carry names), tilt (the cards already tilt). Busiest screen measured by
+`ui_effects_gpu_cost` on an RTX 5080: the hall's twelve tiles 3.9 us, with a tile's
+spotlight and glowing edge and a shimmering, rippling, bordered button 4.5 us (+0.6 us).
+Verified by unit tests and the off-screen `menu_effects_shots` world shots (main page at
+four moments, hall, Holocrons gain and keys, Profile tabs, a press, the keys' border),
+before and after; not seen in a game window, so live pointer feel, keyboard modality
+switching and the medal and holocron decrypts (no shot) are untested by hand.
+
 ## SJK UI effects gallery, page 2 (10/12/2026)
 
 `personal/ui-effects-gallery-2`, based on `main` `4e5398adb`. Sol liked the lamp, spotlight,
@@ -256,6 +277,103 @@ growing process, a machine out of commit and a full card apart
 ([rendering.md](rendering.md#host-memory)). Verified: clippy, sjk-gpu-memory's tests.
 Not run in the client.
 
+## Rig models: `roundlight`, anime faces lit round (07/12/2026)
+
+`feat/rig-round-shading`, based on `main` `d297a471d`. An anime face's real normals let the
+game's light, and toon bands more so, put hard shadows beside the nose and under the lips.
+`roundlight <material> [<share>]` ([rig-models.md](rig-models.md#round-light-anime-faces))
+turns that glTF material's normals by the share (0.7 when left out) towards the direction out
+from the middle of all its vertices, at load (`round_normals`), so the face shades as one
+smooth ball. `Surface` keeps its glTF material's name for it.
+
+Tests: four vertices round a middle, all facing front, keep their normals without the line,
+point straight out from the middle with share 1, lean half way at 0.5 (the one turned right
+round kept), the last line on a material winning and another material untouched; the default
+leans further than a half; the manifest rejects a bare, out-of-range or non-numeric line.
+Older clients reject a manifest using it. Not seen in a running client yet.
+
+## Warm skin: `warmSkin` shader keyword (07/12/2026)
+
+`feat/warm-skin`, based on `main` `d297a471d`. Skin lit as any surface looked like painted
+plastic. A model stage that says `warmSkin` ([rendering.md](rendering.md#warm-skin)) wraps its
+directed light a fifth further round and warms it where it fades, its shadow side tinted
+warm; under toon bands and real-time lighting its darker levels are warmed instead. The parser
+sets `ShaderStage::warm_skin`, the stage compile bit 32 of `wave_functions.w`
+(`world_stage::WARM_SKIN`), read by `skin_diffuse` and `skin_tint` in `model_light_grid.wgsl`
+from `vertex_result`, `generated_color` and `sun_realtime_buffer.wgsl`.
+
+Tests: the parser marks only the stage with the word. The shader programs are validated by
+the existing pipeline tests. Not seen in a running client yet.
+
+## Hair sheen: `hairSheen` shader keyword (07/12/2026)
+
+`feat/hair-sheen`, based on `main` `d297a471d`. Lit hair shaded like any surface, with no
+band of light across its strands. A model stage that says `hairSheen`
+([rendering.md](rendering.md#hair-sheen)) adds Kajiya and Kay's strand highlight in two
+shifted lobes, white and in the hair's colour, from the model's directed light on its lit
+side; the strand runs down the picture, or across it with `hairSheen across`, its direction
+from screen-space derivatives. Toon models draw the bands hard-edged. Bits 64 and 128 of
+`wave_functions.w` (`world_stage::HAIR_SHEEN`, `HAIR_SHEEN_ACROSS`); bit 32 is the warm
+skin PR's.
+
+Tests: the parser reads the word and `across`, and an `animMap`'s pictures end at the word.
+The stage programs are validated by the existing pipeline tests. Not seen in a running
+client yet.
+
+## Eye glint: `eyeGlint` shader keyword (07/12/2026)
+
+`feat/eye-glint`, based on `main` `d297a471d`. A model stage that says `eyeGlint`
+([rendering.md](rendering.md#eye-glint)) catches a small white light, the mirror image of
+one a little above and left of the viewer, soft-edged (hard under toon shading), dimmer in
+the dark. Round eyes show it as a dot. Bit 256 of `wave_functions.w`
+(`world_stage::EYE_GLINT`); 32, 64 and 128 are the warm skin and hair sheen PRs'.
+
+Tests: the parser marks the stage, and an `animMap`'s pictures end at the word. The stage
+programs are validated by the existing pipeline tests. Not seen in a running client yet.
+
+## Rig model chains: springs in steps of 1/60 s (07/12/2026)
+
+`feat/rig-chain-substeps`, based on `main` `d297a471d`. Each chain point's spring moved by the
+whole frame in one step, so at a low frame rate chains swung wider and settled differently
+than at 60, and a stiff one flew apart once a frame was longer than about a third of its
+natural period. `spring` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs) now
+cuts a frame over 1/60 s (`SPRING_STEP`) into as many equal steps, the air taken again at each.
+At 60 frames a second and above nothing changes; the pushes, limits and layers still run once
+a frame.
+
+Tests: a chain with stiffness 2000 started off to the side, run at 15 frames a second, stays
+finite and settles where it does at 60; at 30 its swing partway follows 60's. Not seen in a
+running client yet.
+
+## Rig model chains: `taper` (07/12/2026)
+
+`feat/rig-chain-taper`, based on `main` `d297a471d`. A chain's stiffness was the same at every
+joint, so a lock's root swung as freely as its tip. `dynamic ... taper <ratio>`
+([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) makes each strand's first joint
+`ratio` times as stiff as its tip, the line's stiffness halfway on a log scale and the damping
+as its square root, worked out once at load into the per-joint settings (`tapered`).
+
+Tests: with `taper 4` a two-joint strand's first joint takes twice the stiffness and its tip
+half, the damping by the square root; a lone joint and a chain without the word keep the line's;
+under an anchor carried sideways the tapered tip trails its root further than a plain one; the
+manifest reads the word and rejects a bare or non-positive one. Older clients reject a manifest
+using it. Not seen in a running client yet.
+
+## Rig model chains: `hands` (07/12/2026)
+
+`feat/rig-chain-hands`, based on `main` `d297a471d`. Chains could be kept out of the trunk,
+legs, arms (`arms`) and head (`head`), but not the hands, so hair a hand reached into, in front
+of the chest in a two-handed stance or at the head in an emote, passed through it.
+`dynamic ... hands` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) measures a
+capsule per hand (`HAND_BONES`) from the hand's joint on down to the fingertip below the joint
+its map entry aims at, round the hand's and its fingers' vertices, for chains that ask only.
+`lhand` and `rhand` are `skip` and `keepside` parts too (bits 13 and 14, after the others).
+
+Tests: a hand capsule pushes only a chain with the word, beside an arm capsule that chain
+ignores; a rig measures one only with the word, from the hand's joint to the finger below the
+joint it aims at, as the hand's part; the manifest reads the word, and `skip` and `keepside`
+take the hands. Older clients reject a manifest using it. Not seen in a running client yet.
+
 ## Rig model chains: gusts from explosions and Force waves (07/12/2026)
 
 `feat/rig-chain-gusts`, based on `main` `d297a471d`. Chains felt the player's own run and a
@@ -264,14 +382,17 @@ Every effect camera shake now also starts a gust out from where it went off (`Gu
 from `effect_aux::Runtime::spawn_shake`, 80 units per second per unit of intensity, at most
 600, as far as its radius), and a showing Push or Pull wave one from its caster
 (`Gusts::wave`, from `force_power_submission`, 350 units per second, 300 units far). Each
-rises over 80 ms and dies away over 600 ms. Each rig actor whose chains follow its movement
+rises over 80 ms and dies away over 600 ms of presentation time, so a paused or slowed demo
+holds or slows it (`Gusts::advance`), and a caster's own wave leaves its chains alone
+(`Gust::source`). Each rig actor whose chains follow its movement
 reads the air at its shoulders (`Gusts::at`, `actor_pose_steps`), and its chains with `drag`
 trail along it (`Motion::blow`, taken off `Motion::wind`). See
 [rig-models.md](rig-models.md#dynamic-joints-tails-capes).
 
 Tests: a burst blows out from its middle, weaker further out, nothing at its edge or its
 middle, rising then dying away and expired after its life; a Force wave is one gust per
-caster following it, and past 32 the oldest goes; a gust blows a chain with `drag` along it
+caster following it, not felt by that caster while another's is, and past 32 the oldest goes;
+a delayed shake's starts with the shake, a held clock holds it and one going back drops it; a gust blows a chain with `drag` along it
 by the facing and leaves one without alone. Not seen in a running client yet.
 
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
@@ -809,7 +930,7 @@ stays so. Not reproduced, and every path read draws one:
 - a cut limb's `weapon_lost` is cleared once the owner is alive again
   (`dismember.rs`, `CG_ReattachLimb`);
 - an unknown or failed hilt falls back to `single_1` or keeps its blades
-  (`saber_hilts.rs`, `clientinfo_refresh.rs`).
+  (`saber_hilts.rs`, `hilt_loads.rs`).
 
 Left: `weapon_lost` stuck, no hilt name, no catalog, or no right-hand bolt
 (`saber::attachment_from_bolt` refuses a degenerate or mirrored matrix). The probe
@@ -920,8 +1041,8 @@ when the music changes); #329 and #330 investigated, not fixed (below).
   second while a mover moves; Solar presets only); outside Solar each visible range of each
   stage is its own draw (`world_material_draw.rs`, the multi-draw table needs
   `r_dayNight 1`), costly on an open map whose PVS lets most through; a joining player's new
-  saber hilt is loaded and its pipelines compiled on the render thread
-  (`clientinfo_refresh.rs` `load_hilt`); a pk3's lock is held through a whole inflate
+  saber hilt was loaded and its pipelines compiled on the render thread (on workers since
+  10/12/2026, `hilt_loads.rs`); a pk3's lock is held through a whole inflate
   (`sjk-vfs` `Pk3Source::read`), so render-thread reads wait on model workers.
 
 Verified: unit tests (the slow watch, `sound_exists` against `resolve_sound`), the timing

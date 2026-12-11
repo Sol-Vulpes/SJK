@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 pub(crate) const MAX_EDITS: usize = 2048;
 /// Longest shader or model path an edit names, and longest weather command.
 const MAX_PATH: usize = 160;
+/// Longest season an edit names (`xmas`).
+const MAX_SEASON: usize = 32;
 /// Most world effect commands one weather edit runs.
 pub(crate) const MAX_WEATHER: usize = 16;
 /// The reach an added light may have, in units ([`Kind::Light`]).
@@ -44,6 +46,23 @@ pub(crate) struct Document {
     pub(crate) unpublished: bool,
     #[serde(default)]
     pub(crate) edits: Vec<Edit>,
+    /// The season the editor gives the edits [`Document::add`] makes (none: the whole
+    /// year, or the season of the placed model's folder): the editor's choice, never
+    /// saved, and never what tells two documents apart ([`NewSeason`]).
+    #[serde(skip)]
+    pub(crate) new_season: NewSeason,
+}
+
+/// The season of the edits a document's [`Document::add`] makes, set by the editor
+/// before each change (`mapedit_season`). Two documents that differ only in it are the
+/// same document: a copy read again from the hub is not "another version" for it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct NewSeason(pub(crate) Option<String>);
+
+impl PartialEq for NewSeason {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
 }
 
 /// One edit.
@@ -54,6 +73,12 @@ pub(crate) struct Edit {
     /// The server address (`ip:port`) the edit is for; every server when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) server: Option<String>,
+    /// The season the edit belongs to (`xmas`), drawn only while seasonal decorations
+    /// are on (`cg_mapEditsSeasonal`, [`super::seasons`]); empty for the whole year even
+    /// when its model's folder is a season's; absent: the folder's season, if any. A
+    /// client from before seasons ignores the field and draws the edit always.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) season: Option<String>,
     #[serde(flatten)]
     pub(crate) kind: Kind,
 }
@@ -393,6 +418,14 @@ impl Document {
             return Err(format!("more than {MAX_EDITS} edits"));
         }
         for edit in &self.edits {
+            if edit.season.as_ref().is_some_and(|season| {
+                season.len() > MAX_SEASON
+                    || !season
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+            }) {
+                return Err(format!("edit {}: bad season", edit.id));
+            }
             let paths: &[&str] = match &edit.kind {
                 Kind::HideProp { model, .. } => &[model],
                 Kind::HideSurface { shader, .. } => &[shader],
@@ -464,8 +497,9 @@ impl Document {
         Ok(())
     }
 
-    /// Add `kind` for `server` (every server when `None`), returning its id. An edit that
-    /// does the same thing for the same servers is replaced instead: hiding a prop twice
+    /// Add `kind` for `server` (every server when `None`), returning its id; a new edit
+    /// takes the editor's season ([`Self::new_season`]). An edit that does the same thing
+    /// for the same servers is replaced instead, keeping its season: hiding a prop twice
     /// keeps one edit, remapping a shader again keeps the newest target.
     pub(crate) fn add(&mut self, kind: Kind, server: Option<String>) -> u32 {
         let mut kind = kind;
@@ -487,7 +521,12 @@ impl Document {
             return edit.id;
         }
         let id = self.edits.iter().map(|edit| edit.id).max().unwrap_or(0) + 1;
-        self.edits.push(Edit { id, server, kind });
+        self.edits.push(Edit {
+            id,
+            server,
+            season: self.new_season.0.clone(),
+            kind,
+        });
         self.unpublished = true;
         id
     }
@@ -1094,6 +1133,50 @@ mod tests {
             {"id":1,"kind":"remap","from":"a/b","to":"c/d"},
             {"id":2,"kind":"sparkles","amount":3}]}"#;
         assert!(Document::parse(text, "mp/ffa3", 1).is_err());
+    }
+
+    /// An edit's season round-trips, is left out when it has none (a document without
+    /// seasons reads as before), is given by the editor to new edits only, keeps its
+    /// limits, and a hub copy without the field (the live hub's before 10/12/2026) reads.
+    #[test]
+    fn an_edits_season_is_optional_and_new_edits_take_the_editors() {
+        let mut document = Document::new("mp/ffa3", 1);
+        let all_year = document.add(place(0.0), None);
+        assert!(!serde_json::to_string(&document).unwrap().contains("season"));
+        document.new_season = NewSeason(Some("xmas".into()));
+        let seasonal = document.add(
+            Kind::Remap {
+                from: "textures/a".into(),
+                to: "textures/snow".into(),
+            },
+            None,
+        );
+        document.new_season = NewSeason(None);
+        assert_eq!(
+            document.add(
+                Kind::Remap {
+                    from: "textures/a".into(),
+                    to: "textures/snow2".into(),
+                },
+                None,
+            ),
+            seasonal,
+            "the same subject is replaced and keeps its season"
+        );
+        let text = serde_json::to_string(&document).unwrap();
+        assert!(text.contains(r#""season":"xmas""#), "{text}");
+        let back = Document::parse(&text, "mp/ffa3", 1).unwrap();
+        assert_eq!(back, document);
+        assert_eq!(back.edits[0].season, None);
+        assert_eq!(back.edits[1].season.as_deref(), Some("xmas"));
+        assert_eq!(back.edits[0].id, all_year);
+        let mut bad = document.clone();
+        bad.get_mut(seasonal).unwrap().season = Some("x mas; quit".into());
+        assert!(bad.check().is_err());
+        // The editor's season never tells two documents apart.
+        let mut chosen = document.clone();
+        chosen.new_season = NewSeason(Some("xmas".into()));
+        assert_eq!(chosen, document);
     }
 
     #[test]

@@ -193,7 +193,11 @@ fn header(ui: &mut MenuCanvas, frame: &Frame, panel: &Panel) {
         let current = (token == SUN) == panel.sun_tab;
         let focused = panel.selected == token;
         if focused {
-            kit::band(ui, frame, [x - 16.0, TABS_Y - 6.0, width + 32.0, 50.0]);
+            crate::menu::sjk::lit::focus_band(
+                ui,
+                frame,
+                [x - 16.0, TABS_Y - 6.0, width + 32.0, 50.0],
+            );
         }
         let lit = focused || ui.token_hovered(token);
         text(
@@ -405,7 +409,7 @@ fn slider(ui: &mut MenuCanvas, frame: &Frame, panel: &Panel, row: usize, top: f3
     let value_token = VALUE_BASE + row as u16;
     let focused = panel.selected == row as u16 || panel.selected == value_token;
     if focused {
-        kit::band(
+        crate::menu::sjk::lit::focus_band(
             ui,
             frame,
             [COLUMN_X - 16.0, top, COLUMN_WIDTH + 32.0, SLIDER_ROW],
@@ -503,7 +507,7 @@ fn switch_row(
     let focused = panel.selected == token;
     let area = [COLUMN_X - 16.0, top, COLUMN_WIDTH + 32.0, SWITCH_ROW];
     if focused {
-        kit::band(ui, frame, area);
+        crate::menu::sjk::lit::focus_band(ui, frame, area);
     }
     let middle = top + SWITCH_ROW * 0.5;
     name(
