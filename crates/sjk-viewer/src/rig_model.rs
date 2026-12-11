@@ -939,6 +939,7 @@ impl RigModel {
         let mut rig = Self::fit(model, &base, manifest, driver)?
             .with_feet(driver, sole(driver_mesh))
             .with_soles(driver, driver_mesh);
+        rig.left_grip = grip::LeftGrip::new(&rig, driver, driver_mesh);
         rig.borrow_clips(vfs, directory, &path, driver);
         Ok(rig)
     }
@@ -1556,7 +1557,7 @@ impl RigModel {
             .iter()
             .flatten()
             .find_map(|driven| driven.translate.map(|base| (driven.bone, base)));
-        let mut rig = Self {
+        Ok(Self {
             joints,
             order,
             driven,
@@ -1570,9 +1571,7 @@ impl RigModel {
             surfaces,
             body: None,
             left_grip: None,
-        };
-        rig.left_grip = grip::LeftGrip::new(&rig, driver);
-        Ok(rig)
+        })
     }
 
     /// This rig's body ([`body::Body`]) from its surfaces in the bind pose: each vertex
@@ -1775,6 +1774,7 @@ impl RigModel {
         scratch: &mut Scratch,
     ) -> bool {
         self.left_grip
+            .as_ref()
             .is_some_and(|grip| grip.apply(self, mesh, bones, scratch))
     }
 

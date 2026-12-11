@@ -404,13 +404,22 @@ moved off its joints has its fingers bent about the wrong points (tried on the
 oldschoolsjk models, 3 December 2026). `RigModel::grip_hilt`
 ([rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs)) fits the rig's own arm after
 the pose, whenever the driver's left wrist is on the hilt (within 3.5 units of its
-line, fading out by 5, 1 to 10 units along it from the right hand's bolt): the rig's
+line, fading out by 5; 2 to 8 units along it from the right hand's bolt, fading out
+by 1 and by 10, so a hand sliding past either end lets go smoothly): the rig's
 wrist goes where the driver's sits from the hilt, carried onto the rig's right hand
 as the saber is (`retarget_point`, scaled by the hand's length ratio); the shoulder,
-elbow and wrist are solved to reach it (two bones, both lengths kept, the elbow on its
-side) and the hand and fingers move with the wrist without turning. It stays out of a
-rig clip (emotes) and the Ragdoll toy; bolts, sabers, traces and hits keep the
-driver's pose. The ignored lineup test writes the fitted pose as
+elbow and wrist are solved to reach it (two bones, both lengths kept) and the hand
+and fingers move with the wrist without turning. The elbow keeps the side it bends
+to; on a nearly straight arm, where that side is noise and could flip, the side the
+elbow points to in the rig's bind pose decides (its bend there, or back when the bind
+arm is straight), carried in the upper arm's frame so it turns and twists with the
+arm. The arm joints, the hilt bolt's surface and which joints move with which part of
+the arm are found once at load (`LeftGrip::new`). The fit stays out of a rig clip
+(emotes) and the Ragdoll toy. The saber, on the right hand, stays where the pose put
+it, and traces and hits keep the driver's pose; bolts and Force points are read from
+the rig's pose (`retarget_bolt`, `retarget_point`), so those on the left arm (the
+left hand's bolt, the Force effects drawn on the left arm and hand) follow the fitted hand.
+The ignored lineup test writes the fitted pose as
 `<pose>_rig_grip.obj` and prints the wrist and knuckles in the hilt's frame against
 Kyle's. On oldschoolsjkv3 in BOTH_STAND2 the rig's wrist sat 0.4 units nearer the
 hilt line and 0.45 further along than Kyle's; fitted, it is within 0.1, the middle

@@ -161,6 +161,7 @@ The gold starburst returns as SJK's emblem, in 3D, the Esc menu is rebuilt round
 - Rig models hold a two-handed saber with the left hand on the hilt: a model whose arms are built unlike Kyle's no longer grips beside it _(Sanjisan, PR #467)_
 - Clan chats: the JoF and S chats are discontinued (04/12/2026), SJK chat is the only hub chat; their buttons, keys (`messagemode7`, `messagemode8`) and settings are gone _(Sol)_
 - SJK chat stays in SJK chat (04/12/2026): on JoF servers too, a message is no longer also said in the server's All chat, and the JoF notice card, the red note and Send only in SJK are gone. Lines that JoF EternalJK or older SJK clients still say in All chat show once, labelled ALL/SJK _(Sol)_
+- Rig models hold a two-handed saber with the left hand on the hilt: a model whose arms are built unlike Kyle's no longer grips beside it _(Sanjisan, PRs #467 and #477)_
 
 ## 2026.1202.1 (Beta) | 02/12/2026
 
