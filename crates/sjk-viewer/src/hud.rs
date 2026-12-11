@@ -950,13 +950,9 @@ impl HudOverlay {
             self.draw_list
                 .translate_each_from(pieces, |rect| edges.shift(rect, viewport[1]));
             let options = self.kill_feed.options();
-            if options.fps || self.upper_right_timer {
-                top_right = top_right.max(crate::console_overlay::upper_right_bottom(
-                    viewport[1],
-                    options.fps,
-                    !self.bars.fps,
-                    self.upper_right_timer,
-                ));
+            let readouts = self.upper_right_readouts();
+            if readouts.any() {
+                top_right = top_right.max(readouts.bottom(viewport[1]));
             }
             let start = self.draw_list.len();
             self.kill_feed.emit(

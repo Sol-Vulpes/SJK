@@ -635,7 +635,11 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "cg_drawFps",
-        "Shows frames per second and frame time in a corner of the screen.",
+        "Shows frames per second and frame time in a corner of the screen while you play.",
+    ),
+    (
+        crate::hud::family::FPS_DETAILS_CVAR,
+        "Shows the frame times in small under the FPS readout. Off leaves only the number, like 142fps.",
     ),
     (
         crate::frame_timings::DRAW_CVAR,

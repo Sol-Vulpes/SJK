@@ -354,6 +354,7 @@ const HUD: &[Section] = &[
         "Readouts",
         &[
             "cg_drawFps",
+            "cg_drawFPSDetails",
             "r_drawTimings",
             "r_logTimings",
             "cg_lagometer",

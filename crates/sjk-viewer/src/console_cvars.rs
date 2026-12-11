@@ -514,6 +514,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
         ),
         CvarDefinition::new("cg_drawFPS", false, archive, "Display FPS and frame time"),
         CvarDefinition::new(
+            crate::hud::family::FPS_DETAILS_CVAR,
+            true,
+            archive,
+            "Show the frame times under the frame rate (cg_drawFPS); 0 shows the rate alone",
+        ),
+        CvarDefinition::new(
             crate::frame_timings::DRAW_CVAR,
             0_i64,
             archive,

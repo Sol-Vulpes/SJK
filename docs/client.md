@@ -4894,7 +4894,9 @@ The upper right stacks the readouts as JoF EJK's `CG_DrawUpperRight` does, in ev
 HUD style ([console_overlay.rs](../crates/sjk-viewer/src/console_overlay.rs)): with
 `cg_drawFPS` the frame rate ("125fps", JoF EJK's big console characters, measured over
 half a second) and, smaller under it, the frame times ("host 2.44 ms · p99 3.83 · max
-4.87 · 1% low 115"; Sol's request, 11/10/2026: the long single line, tidier); then with
+4.87 · 1% low 115"; Sol's request, 11/10/2026: the long single line, tidier), unless
+`cg_drawFPSDetails 0` (default 1; Settings > HUD > Readouts > Frame times under FPS)
+leaves the rate alone; both show over play only, not over a menu (10/12/2026); then with
 `cg_drawTimer` with `cg_drawTimerUpperRight` (off by default) the match clock ("0:04.419"
 with `cg_drawTimerMsec`, counting down with `cg_drawTimerCountdown`), right-aligned 5 of
 480 from the edge, under `cg_drawUpperRight`. Without that option the layouts keep their own

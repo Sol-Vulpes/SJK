@@ -639,6 +639,7 @@ impl Group {
                 crate::world_ping::SHOW_CVAR,
                 crate::world_ping::SOUND_CVAR,
                 "cg_drawFps",
+                crate::hud::family::FPS_DETAILS_CVAR,
                 crate::frame_timings::DRAW_CVAR,
                 crate::frame_timings::LOG_CVAR,
                 "cg_drawTimer",
