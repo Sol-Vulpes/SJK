@@ -78,6 +78,7 @@ migrated, except where the table says so. Where each is documented:
 | `cg_remapsShared` | on (Sol, 05/11/2026): server remaps ignored on the maps of the creator's shared list, unless the player chose the map | [Shader remap controls](client.md#shader-remap-controls) |
 | `r_toonModels` | on (Sol, 08/11/2026): players' own toon shading choices (`cg_toonModel`, off) show; saved values reset once by the what's-new card | [Toon models](rendering.md#toon-models) |
 | `cg_statusBalloons` | 1, SJK animations (Sol, 09/11/2026, release 2026.1109.2); choices: stock, SJK, clan static or clan animated | [Status balloons](client.md#status-balloons) |
+| `r_wetPlayers` | off (rain and water leave players as stock draws them; on soaks them) | [Wet players](rendering.md#weather) |
 | `cg_hitMarker` | off (red damage-direction indicator) | [Client](client.md#launch) |
 | `cg_shieldBrightness` | 2 passes, old defaults 1 and 4 moved to 2 once | [Client](client.md#launch) |
 | `cg_duelGhost` | 1: duellists as JoF EJK's blue figures (0: dark under the bubble, as stock; 2: hidden while you are in no duel) | [Rendering](rendering.md#entity-render-effects) |

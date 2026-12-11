@@ -2046,6 +2046,12 @@ impl Scratch {
             .observe(origin, yaw_degrees, time_ms, source);
     }
 
+    /// How wet the actor is, 0 to 1 ([`crate::actor_wetness`]): its chains hang heavier and
+    /// blow less.
+    pub(crate) fn soak(&mut self, level: f32) {
+        self.dynamics.motion.soak = level.clamp(0.0, 1.0);
+    }
+
     /// Nobody will tell it of the actor's movement for now, so it stops: no last gust goes on
     /// acting on a body whose origin is not followed.
     pub(crate) fn halt_motion(&mut self) {

@@ -724,6 +724,7 @@ when they are drawn.
 | `r_weatherHaze` | Falling weather's haze and the spray a downpour raises, 0–2, default 1; live; renderer WEATHER tab |
 | `r_weatherFogDensity` | The ground fog's thickness, 0.25–3, default 1; live; renderer WEATHER tab |
 | `r_weatherSnowCover` | Snow settles on what it falls on, 0 (default) or 1; live; renderer WEATHER tab |
+| `r_wetPlayers` | Rain and water soak players, 0 (default) or 1; live; renderer WEATHER tab. See [Weather](#weather) |
 | `r_normalMapping` | Normal maps on lightmapped world surfaces (rend2 convention) and on models whose shader names one (`normalMap`); default 1 (rend2: 0), applies after a graphics reload |
 | `r_specularMapping` | Specular, roughness and metalness maps on the same surfaces; default 1 (rend2: 0), applies after a graphics reload |
 | `r_parallaxMapping` | Parallax from the height in `_nh`/`normalHeightMap` images; needs `r_normalMapping`; default 1 (at `r_parallaxStrength` 0.1; rend2: 0), applies after a graphics reload |
@@ -5290,6 +5291,23 @@ down, a bright head with a short tail, catching the overcast light, until they a
 small to see. Everything runs down at 110 units a second of height, the scroll and the
 film's change kept wrapped on the CPU (520 units, one noise tile; the drops' spacing
 divides it), so nothing jumps when it wraps.
+
+**Wet players** (`r_wetPlayers`, off by default; 07/12/2026,
+[actor_wetness.rs](../crates/sjk-viewer/src/actor_wetness.rs)).
+The wet surfaces pass leaves players and models dry; with the setting on, a player soaked by
+rain or water is drawn wet instead. Every 200 ms each player is tested: water at its chest (16 units up) soaks it in
+0.4 s; rain (a rain cloud configured, as for saber steam) on its head (36 units up) under open
+sky (`rain_exposed`) soaks it in 6 s; out of both it dries in 45 s, and a player out of view
+keeps its level. Both run on the presentation time, so a paused demo holds them. A number
+whose player left, or that another player (a new name) took, starts dry, as everyone does on
+a new map, after a demo seek back and when the setting is turned on. The level, 0 to 7, rides in bits 29..31 of its model instances' `view_flags`
+(`actor_wetness::SHIFT`), the vertex adds a seventh of `WET_SPAN` (0.4) for each to the entity
+light's `a` (1 lit, 2 toon), and `model_wet` in `stage_runtime.wgsl` draws its lit stages
+(`rgbGen lightingDiffuse`, `lightingDiffuseEntity`) wet: darker by up to 30% as water fills
+skin and cloth, with a film shining a tight highlight of the directed light (exponent 70,
+strength 0.35, hard-edged under toon shading) and a faint sheen of the ambient at grazing
+angles. A rig model's chains weigh up to half as much again and blow half as little
+([rig-models.md](rig-models.md#dynamic-joints-tails-capes)).
 
 The way down is laid in one of 16 headings round the vertical: across it runs level
 along the surface, down it runs the height, so a lane follows the slope's fall line on a

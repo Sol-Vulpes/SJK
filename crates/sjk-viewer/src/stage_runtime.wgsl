@@ -152,6 +152,11 @@ fn entity_vertex(input: VertexInput, instance: InstanceInput, index: u32) -> Ver
     // A toon model (`view_flags` bit 28, `toon_choice::FLAG`): its entity light's `a` is 2
     // instead of 1, which `toon_model` reads.
     if !world && (instance.view_flags & (1u << 28u)) != 0u { output.light_ambient.a = 2.0; }
+    // A wet model (`view_flags` bits 29..31, `actor_wetness::SHIFT`): its entity light's `a`
+    // gains up to 0.4 over its 1 or 2, which `model_wetness` reads; an unlit one's stays 0.
+    if !world && output.light_ambient.a > 0.0 {
+        output.light_ambient.a += f32((instance.view_flags >> 29u) & 7u)/7.0*WET_SPAN;
+    }
     // RF_DEPTHHACK: rd-vanilla narrows the depth range to 0..0.3
     // (`tr_backend.cpp:906`) so the view weapon draws over the world.
     output.position = clip_position(position, instance.position.w);
@@ -421,6 +426,9 @@ fn stage_fragment(input: VertexOutput) -> vec4<f32> {
     if input.entity_control.x > 2.5 && input.entity_control.x < 3.5 && output.a < 0.5 {
         discard;
     }
+    // A wet model's skin, hair and cloth darken first: the sheen and the glint lie on top.
+    let wet = model_wetness(input.light_ambient.a);
+    if wet > 0.0 { output = vec4(model_wet(input, output.rgb, wet), output.a); }
     if sheen_on { output = vec4(output.rgb + hair_sheen(input, texel.rgb), output.a); }
     if (u32(stage.wave_functions.w) & 256u) != 0u {
         output = vec4(output.rgb + eye_glint(input), output.a);
@@ -529,6 +537,40 @@ fn eye_glint(input: VertexOutput) -> vec3<f32> {
     // Dimmer in the dark, never gone.
     let around = dot(input.light_ambient.rgb + input.light_directed, vec3(0.2126, 0.7152, 0.0722));
     return vec3(glint*clamp(around*1.5, 0.35, 1.0));
+}
+
+// Wet models (`actor_wetness.rs`): a player soaked by rain or water. Its lit stages
+// darken by up to `WET_DARKEN`, as water fills the pores of skin and cloth, and a film of
+// water shines: a tight highlight of the model's directed light and a faint sheen of its
+// ambient light at grazing angles. The level rides on the entity light's `a` (1 lit, 2
+// toon) as a fraction up to `WET_SPAN`.
+const WET_SPAN: f32 = 0.4;
+const WET_DARKEN: f32 = 0.3;
+const WET_SHINE: vec2<f32> = vec2<f32>(70.0, 0.35);
+const WET_GRAZE: f32 = 0.2;
+
+fn model_wetness(lit: f32) -> f32 {
+    if lit == 0.0 { return 0.0; }
+    // Interpolated, a dry model's 1 may come a hair under: it must not read as soaked.
+    return clamp((lit - floor(lit + 0.01))/WET_SPAN, 0.0, 1.0);
+}
+
+fn model_wet(input: VertexOutput, color: vec3<f32>, wet: f32) -> vec3<f32> {
+    let rgb_kind = i32(stage.generators.x);
+    if !(rgb_kind == 4 || rgb_kind == 9) { return color; }
+    var light = EntityLight(input.light_ambient.rgb, input.light_directed, input.light_direction);
+    if (point_lights.metadata.y & 1u) != 0u && model_grid.bounds.w != 0u {
+        light = spatial_model_light(input.world_position);
+    }
+    let viewer = normalize(camera.camera_position - input.world_position);
+    var normal = normalize(model_shading_normal(input.world_normal));
+    if dot(normal, viewer) < 0.0 { normal = -normal; }
+    var shine = pow(max(dot(normal, normalize(light.direction + viewer)), 0.0), WET_SHINE.x);
+    if toon_model(input.light_ambient.a) { shine = step(0.5, shine); }
+    shine *= smoothstep(0.0, 0.3, dot(normal, light.direction));
+    let graze = pow(1.0 - max(dot(normal, viewer), 0.0), 5.0);
+    return color*(1.0 - WET_DARKEN*wet)
+        + (shine*WET_SHINE.y*light.directed + graze*WET_GRAZE*light.ambient)*wet;
 }
 
 // A model's normal map (SJK; `models` in the material maps module): the stage's second

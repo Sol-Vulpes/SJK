@@ -133,6 +133,8 @@ struct Sinks<'a> {
     third_person: bool,
     portal_view: bool,
     entity_view_flags: u32,
+    /// How wet each player is (`actor_wetness.rs`), in its model's `view_flags`.
+    wetness: &'a crate::actor_wetness::Wetness,
     detached_camera: bool,
     detached_flight: bool,
     first_person_saber: bool,
@@ -422,6 +424,7 @@ pub(crate) fn submit(
         third_person: gpu.third_person,
         portal_view: gpu.scene_views.has_portal_view(),
         entity_view_flags: 0,
+        wetness: &gpu.wetness,
         detached_camera: gpu.detached_camera,
         detached_flight,
         first_person_saber: saber_body,
@@ -477,6 +480,7 @@ pub(crate) fn submit(
             .map_or(0, |number| {
                 crate::actor_instance::scene_flags(game_state, snapshot, number)
                     | crate::toon_choice::flag(sinks.toon_slots, number)
+                    | sinks.wetness.flag(number)
             });
         let mut transform = entity.sample(presentation_time);
         if matches!(entity.kind, EntityKind::Actor | EntityKind::Corpse) {

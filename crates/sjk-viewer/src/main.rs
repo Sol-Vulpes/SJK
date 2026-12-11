@@ -8,6 +8,7 @@ mod actor_load;
 mod actor_mesh;
 mod actor_pose;
 mod actor_tint;
+mod actor_wetness;
 mod actor_world_submission;
 mod admin_key_login;
 mod alpha_notice_card;
@@ -618,6 +619,8 @@ struct GpuState {
     devmap_bar: devmap_bar::DevBar,
     /// The map's rain, snow and mist (`weather.rs`).
     weather: weather::Runtime,
+    /// How wet each player is (`actor_wetness.rs`).
+    wetness: actor_wetness::Wetness,
     geometry: SharedGeometry,
     entity_instance_buffer: wgpu::Buffer,
     actor_instance_buffer: wgpu::Buffer,
@@ -1721,6 +1724,7 @@ impl GpuState {
             quick_wheel: quick_wheel::QuickWheel::default(),
             devmap_bar: devmap_bar::DevBar::default(),
             weather,
+            wetness: actor_wetness::Wetness::default(),
             geometry,
             entity_instance_buffer,
             actor_instance_buffer,

@@ -65,7 +65,7 @@ use gpu::{BUCKETS, Batch, GpuCloud, GpuWeather, Kind};
 pub(crate) use settings::{
     CLOUDS_CVAR, CVAR, DENSITY_CVAR, FOG_CVAR, FOG_DENSITY_CVAR, FORCE_CVAR, HAZE_CVAR,
     LIGHTNING_CVAR, PUDDLES_CVAR, QUALITY_CVAR, RAIN_OPACITY_CVAR, REFLECTIONS_CVAR,
-    SNOW_COVER_CVAR, Settings,
+    SNOW_COVER_CVAR, Settings, WET_PLAYERS_CVAR,
 };
 use std::sync::Arc;
 

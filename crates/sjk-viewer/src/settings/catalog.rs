@@ -2815,6 +2815,11 @@ pub(super) const RENDER_WEATHER: &[Setting] = &[
         cvar: crate::weather::SNOW_COVER_CVAR,
         kind: ValueKind::Bool,
     },
+    Setting {
+        label: "Wet players",
+        cvar: crate::weather::WET_PLAYERS_CVAR,
+        kind: ValueKind::Bool,
+    },
 ];
 
 /// Low FPS Night (`day_live::LOW_FPS_NIGHT_CVAR`): a fixed night on baked lighting at no

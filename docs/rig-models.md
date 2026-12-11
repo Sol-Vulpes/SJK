@@ -143,6 +143,11 @@ prediction giving way to the interpolated origin in the free camera). An actor i
 while a chain of its rig has a `drag` or a `breeze`, and one whose origin is not read (no player
 pose, a cut-off limb) stops at once.
 
+A wet player's chains (07/12/2026; rain or water,
+[rendering.md](rendering.md#weather)'s wet players) hang heavier and blow less: at its
+wettest a chain's weight is half as much again (`WET_WEIGHT`) and the air and the breeze move
+it half as much (`WET_STILL`), so soaked hair and capes cling.
+
 `breeze <units>` (19/11/2026) blows a chain in a gusting breeze, so hair and cloth stay alive
 while the player stands, beyond the steady `wag` (0 by default, so nothing changes without it).
 The units are how far the tip is held out at the strongest gust, as the spring balances it,
