@@ -2,23 +2,33 @@
 //! from the moment it starts until the game is on screen, and what a failed
 //! one says.
 //!
-//! - Before the destination map is known, the menu's map stays on show (its
-//!   camera keeps touring) under a compact block at the bottom left: who is
-//!   being joined, the address and how far the join has got, as a thin gold
-//!   line that fills by step and the step in words.
-//! - Once the map is known, its levelshot fades in over the whole screen,
-//!   cropped to the window and darkened towards the bottom, with the map's
-//!   name large at the bottom left, the server and its rules under it and a
-//!   gold load bar along the bottom.
-//! - A failed join keeps the same layout and says what went wrong.
+//! The screen is the player's own stage (Sol, 10/12/2026: "the map into a small
+//! window and the rest we just see our character, name, random stuffs of the
+//! collection or kyber used and a random tip"):
 //!
-//! It is the classic loading screen's state ([`ClassicLoading`]) drawn another
-//! way. Positions are pixels of the SJK UI's 16:9 frame ([`Frame`]).
+//! - On the left the player's model, drawn live by the model preview
+//!   ([`crate::menu_stage::preview`]) in their saber stance with the blades lit, under
+//!   a lamp, their name with its colours resolving under it and their model and blade
+//!   in words.
+//! - On the right the map's levelshot in a framed window of dark glass, its edge
+//!   glowing, with the map's name, the rules and the gold load line under it, the
+//!   step in words, the server's name, setup and message of the day; before the map
+//!   is known the window holds the server's name and address.
+//! - Under them the kyber the player wears, three things of their collection as lit
+//!   tiles rising in, and a tip about SJK ([`super::loading_tips`]), picked once a
+//!   join ([`super::loading_showcase`]).
+//! - A failed join keeps the stage and the window and says what went wrong where the
+//!   tiles stood, its buttons along the bottom.
+//!
+//! It is the classic loading screen's state ([`ClassicLoading`]) drawn another way.
+//! The world is left out under it: nothing of it shows. Positions are pixels of the
+//! SJK UI's 16:9 frame ([`Frame`]), each area fixed.
 
-use super::kit;
+use super::loading_showcase as showcase;
+use super::loading_tips::Tip;
 use super::{
-    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_button, key_hint_width, text,
-    wrap,
+    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_button, key_hint_width, kit,
+    lit, text, wrap,
 };
 use crate::menu::classic::loading::{
     CS_MESSAGE, CS_MOTD, ClassicLoading, MASTERY, Stage, WorldStage, config_text, server_info,
@@ -26,9 +36,10 @@ use crate::menu::classic::loading::{
 use crate::menu::join_failure::{
     Failure, KEEP_TRYING_TOKEN, Kind, Offers, PASSWORD_TOKEN, RECONNECT_TOKEN,
 };
-use crate::menu::levelshot::{Preview, screen_fit};
+use crate::menu::levelshot::{Preview, cover_uv, screen_fit};
 use crate::menu::{ClientMenu, ClientPhase};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
+use crate::player_menu::{ModelPreview, PreviewArea};
 use crate::server_browser::ServerEntry;
 use crate::text::Plain;
 use sjk_protocol::{GameState, InfoString};
@@ -37,23 +48,40 @@ use std::fmt::{self, Write as _};
 
 /// Seconds the levelshot takes to fade in.
 const FADE: f64 = 0.45;
-/// Where every line starts and the keys end.
+/// Where the player's name starts on the left, and where the keys end on the right.
 const LEFT: f32 = 96.0;
 const RIGHT: f32 = 1824.0;
-/// The bottom row's top: the step in words on the left, the keys on the right.
-const ROW_Y: f32 = 992.0;
-/// The load bar along the bottom once the map is known: its top and thickness.
-const BAR_Y: f32 = 1040.0;
+/// The player's model, and its name's top under it.
+const MODEL: [f32; 4] = [160.0, 40.0, 600.0, 800.0];
+const NAME_Y: f32 = 864.0;
+/// The room the camera leaves round the body (retail's framing is 1), and where the
+/// feet stand then: the preview frames the body's middle, 8 units over its origin, at
+/// the area's middle, 40 units times the room to its half height, the soles 26 under the
+/// origin (`menu_stage::preview::camera`).
+const ROOM: f32 = 0.92;
+const FEET_Y: f32 = MODEL[1] + MODEL[3] * 0.5 + MODEL[3] * 0.5 * 34.0 / (40.0 * ROOM);
+/// The map's window and its corners.
+const WINDOW: [f32; 4] = [920.0, 72.0, 904.0, 508.0];
+const WINDOW_RADIUS: f32 = 8.0;
+/// Under the window: the load line and its thickness, the step in words, the server's
+/// name, and the characters a line of its facts holds.
+const LINE_Y: f32 = 594.0;
 const BAR_HEIGHT: f32 = 3.0;
-/// The block's step line before the map is known: its top and length.
-const LINE_Y: f32 = 962.0;
-const LINE_WIDTH: f32 = 440.0;
-/// The lowest line of the destination's facts ends here.
-const FACTS_BOTTOM: f32 = 950.0;
+const STEP_Y: f32 = 608.0;
+const SERVER_Y: f32 = 650.0;
+const FACT_LINE: usize = 84;
+/// The kyber's tile, and the collection's tiles beside it.
+const KYBER: [f32; 4] = [920.0, 790.0, 420.0, 128.0];
+const TILE_WIDTH: f32 = 149.0;
+const TILE_GAP: f32 = 12.0;
+/// The tip.
+const TIP: [f32; 4] = [920.0, 930.0, 904.0, 54.0];
+/// The bottom row's top: the way out, a failure's buttons.
+const ROW_Y: f32 = 992.0;
+/// A failure's words' top, where the tiles stand while it loads.
+const FAILURE_Y: f32 = 790.0;
 /// The pointer token of the way out (the Esc key), as the classic screen's.
 const BACK_TOKEN: u16 = crate::menu::join_failure::BACK_TOKEN;
-/// Characters a line of the message of the day and of an error holds.
-const MOTD_LINE: usize = 120;
 /// A failure's advice: characters a line, the lines' pitch, the title's room
 /// above them.
 const ADVICE_LINE: usize = 84;
@@ -261,7 +289,7 @@ fn clean(text: &str) -> String {
 
 /// `text` with its first letter in capitals, for an error the network layer
 /// words in lower case.
-struct Capital<'a>(&'a str);
+pub(super) struct Capital<'a>(pub(super) &'a str);
 
 impl fmt::Display for Capital<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -277,7 +305,8 @@ impl fmt::Display for Capital<'_> {
 }
 
 /// The screen's memory across frames: which join it shows, the furthest step
-/// that join has reached and the levelshot's fade.
+/// that join has reached, the levelshot's fade, and what it shows of the player for
+/// that join (picked once as it starts).
 #[derive(Debug, Default)]
 pub(crate) struct LoadingPage {
     /// The join or map load shown ([`ClassicLoading::generation`]).
@@ -288,6 +317,22 @@ pub(crate) struct LoadingPage {
     /// The map whose levelshot is fading in, and since when (menu clock).
     shown: String,
     since: Option<f64>,
+    /// The join the player's part was picked for, and when it began (menu clock).
+    join: Option<u32>,
+    began: f64,
+    /// The player's name with its colours and their model and blade in words, as the
+    /// profile card has them ([`crate::profile_card`]).
+    name: String,
+    detail: String,
+    /// The kyber worn, the collection's tiles and the tip of this join.
+    kyber: showcase::Kyber,
+    tiles: Vec<showcase::Item>,
+    tip: Option<&'static Tip>,
+    /// The model preview has a frame to show, and since when it has (menu clock).
+    model_ready: bool,
+    model_since: Option<f64>,
+    /// The join whose sabers and outfit the model was dressed in from the settings.
+    dressed: Option<u32>,
 }
 
 impl LoadingPage {
@@ -322,18 +367,62 @@ impl LoadingPage {
         ((now - since) / FADE).clamp(0.0, 1.0) as f32
     }
 
-    /// Whether join `generation`'s levelshot of `map` covers the screen at
-    /// `now`.
-    fn covers(&self, generation: u32, map: &str, now: f64) -> bool {
-        self.generation == generation
-            && !map.is_empty()
-            && self.shown == map
-            && self.since.is_some_and(|since| now - since >= FADE)
+    /// Pick what join `generation` shows of the player as it starts at `now`: their
+    /// name, kyber, tiles and tip, read once from memory.
+    fn follow_join(&mut self, generation: u32, now: f64) {
+        if self.join == Some(generation) {
+            return;
+        }
+        self.join = Some(generation);
+        self.began = now;
+        self.model_since = None;
+        crate::profile_card::with(|card| {
+            self.name.clone_from(&card.name);
+            self.detail.clone_from(&card.detail);
+        });
+        let held = showcase::gather_now();
+        let seed = join_seed(generation);
+        self.kyber = held.kyber;
+        self.tiles = showcase::pick(&held, seed);
+        self.tip = Some(super::loading_tips::pick(seed));
+    }
+
+    /// How far the model has faded in at `now`: it comes in once the renderer has a
+    /// frame of it.
+    fn model_shown(&mut self, now: f64) -> f32 {
+        if !self.model_ready {
+            self.model_since = None;
+            return 0.0;
+        }
+        let since = *self.model_since.get_or_insert(now);
+        if !super::effects::enabled() {
+            return 1.0;
+        }
+        ((now - since) / MODEL_FADE).clamp(0.0, 1.0) as f32
+    }
+
+    /// Whether the model preview has a frame to show (`menu_stage::preview`).
+    pub(crate) fn set_model_ready(&mut self, ready: bool) {
+        self.model_ready = ready;
     }
 }
 
-/// What the screen says of the game being joined, where the bottom row's step
-/// would be.
+/// The number a join's random picks follow: its generation, mixed with the clock so a
+/// new session does not repeat the last one's (the tests keep to the generation).
+fn join_seed(generation: u32) -> u64 {
+    #[cfg(test)]
+    let clock = 0;
+    #[cfg(not(test))]
+    let clock = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos() as u64);
+    u64::from(generation) ^ clock
+}
+
+/// Seconds the model takes to fade in once it is drawn.
+const MODEL_FADE: f64 = 0.6;
+
+/// What the screen says of the game being joined, under the map's window.
 enum Status<'a> {
     Step(StepWords<'a>),
     Failed(FailedView<'a>),
@@ -347,26 +436,6 @@ struct FailedView<'a> {
     retry: Option<(u64, u32)>,
 }
 
-impl FailedView<'_> {
-    /// The advice's lines, as many as it takes up to two.
-    fn advice_lines(&self) -> usize {
-        wrap(self.failure.advice, ADVICE_LINE)
-            .take(2)
-            .count()
-            .max(1)
-    }
-
-    /// How far above the bottom row the title stands, in frame pixels.
-    fn title_top(&self) -> f32 {
-        let top = ROW_Y - ADVICE_PITCH * (self.advice_lines() - 1) as f32;
-        if self.failure.title.is_empty() {
-            top
-        } else {
-            top - TITLE_HEIGHT
-        }
-    }
-}
-
 /// The destination's rules: the gamestate's, or the server list's before it.
 enum Rules<'a> {
     None,
@@ -378,13 +447,30 @@ enum Rules<'a> {
     },
 }
 
+impl fmt::Display for Rules<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::None => Ok(()),
+            Self::Game(rules) => formatter.write_str(rules),
+            Self::Listed {
+                mode,
+                players,
+                capacity,
+            } => {
+                let comma = if mode.is_empty() { "" } else { ", " };
+                write!(formatter, "{mode}{comma}{players} of {capacity} playing")
+            }
+        }
+    }
+}
+
 /// Everything the screen shows this frame.
 struct View<'a> {
-    /// The small line over the name: "Joining", "Could not join"...
+    /// The small line over the map's name: "Joining", "Could not join"...
     kicker: &'static str,
-    /// The server's name, with its colour codes.
+    /// The server's name, with its colours.
     name: &'a str,
-    /// The address, under the name while the map is unknown.
+    /// The address, while the map is unknown.
     address: Option<&'a str>,
     /// The map without `mp/`; empty while unknown.
     map: &'a str,
@@ -393,32 +479,53 @@ struct View<'a> {
     setup: &'a str,
     motd: &'a str,
     status: Status<'a>,
-    /// How much of the line or bar is gold.
+    /// How much of the line is gold.
     progress: f32,
     /// What Escape does.
     back: &'static str,
-    /// The levelshot's opacity and texture coordinates, once it is in.
-    picture: Option<(f32, Rect, [[f32; 2]; 4])>,
-    /// The world is left out: the UI's dark ground instead.
-    ground: bool,
-    /// The menu clock, for the activity mark.
+    /// The levelshot's opacity and size, once it is in.
+    picture: Option<(f32, [u32; 2])>,
+    /// The player's part: their name, model and blade in words, the kyber, the tiles
+    /// and the tip.
+    page: &'a LoadingPage,
+    /// How far the model has faded in.
+    model: f32,
+    /// The menu clock, and seconds since the join began.
     seconds: f64,
-}
-
-impl View<'_> {
-    /// How far a failure's title and advice push the block or the
-    /// destination's facts up, in frame pixels.
-    fn lift(&self) -> f32 {
-        match &self.status {
-            Status::Failed(failed) => (FACTS_BOTTOM + 14.0 - failed.title_top()).max(0.0),
-            Status::Step(_) => 0.0,
-        }
-    }
+    since: f32,
 }
 
 /// A map's name without the `mp/` every multiplayer map starts with.
 fn short_map(map: &str) -> &str {
     map.strip_prefix("mp/").unwrap_or(map)
+}
+
+/// The model the loading screen shows: standing in its saber stance with the blades
+/// lit, the camera turning slowly round it (held at a three-quarter view with the
+/// effects off).
+fn model_preview() -> ModelPreview {
+    ModelPreview {
+        area: PreviewArea::Sjk(MODEL),
+        stance: "BOTH_STAND2",
+        sabers: true,
+        pose: None,
+        shell: None,
+        effect: None,
+        showcase: false,
+        room: ROOM,
+        angle: Some(model_angle()),
+    }
+}
+
+/// The model's angle in degrees: a three-quarter view from its front swaying gently
+/// either side (every 12 s), held still with the effects off.
+fn model_angle() -> f32 {
+    const THREE_QUARTER: f32 = -28.0;
+    if !super::effects::enabled() {
+        return THREE_QUARTER;
+    }
+    let turn = super::effects::live::seconds() * std::f32::consts::TAU / 12.0;
+    THREE_QUARTER + 26.0 * turn.sin()
 }
 
 impl ClientMenu {
@@ -427,19 +534,30 @@ impl ClientMenu {
         self.menu_style == crate::menu::style::MenuStyle::Sjk && self.is_loading_screen()
     }
 
-    /// Whether the SJK UI's loading screen leaves the world out: always on a
-    /// server's world (a map change has nothing of the menu map to show, and
-    /// the joined world waits for the game), and on the menu's map once the
-    /// destination's levelshot covers the screen.
-    pub(crate) fn sjk_loading_hides_world(&self, menu_world: bool) -> bool {
-        let map = self.loading.named_map();
-        !menu_world
-            || (self.create_game.levelshot_preview(map) == Preview::Image
-                && self.sjk_loading.covers(
-                    self.loading.generation(),
-                    map,
-                    crate::menu::art::motion::seconds(),
-                ))
+    /// Whether the SJK UI's loading screen leaves the world out: always, as it stands
+    /// on a ground of its own (the map is in its window), so the GPU draws no world
+    /// while a join loads.
+    pub(crate) fn sjk_loading_hides_world(&self) -> bool {
+        true
+    }
+
+    /// The player's model the loading screen shows, while it is on show.
+    pub(crate) fn sjk_loading_preview(&self) -> Option<ModelPreview> {
+        self.sjk_loading_on_show().then(model_preview)
+    }
+
+    /// Dress the model in the player's sabers and outfit from the settings once a
+    /// join, as the Collection's stage does, unless the player screen is open.
+    pub(crate) fn follow_loading_stage(&mut self, console: &crate::console::ViewerConsole) {
+        if !self.sjk_loading_on_show() {
+            self.sjk_loading.dressed = None;
+            return;
+        }
+        let generation = self.loading.generation();
+        if self.sjk_loading.dressed != Some(generation) {
+            self.sjk_loading.dressed = Some(generation);
+            self.player.read_for_stage(console);
+        }
     }
 
     /// Draw the SJK UI's loading screen, its text to `target`.
@@ -457,15 +575,15 @@ impl ClientMenu {
             loading.generation(),
             Step::of(loading.stage(), loading.world(), loading.joined()),
         );
+        self.sjk_loading.follow_join(loading.generation(), now);
         let levelshot = loading.named_map();
         let ready = self.create_game.levelshot_preview(levelshot) == Preview::Image;
         let opacity = self.sjk_loading.fade(levelshot, ready, now);
         let picture = ready.then(|| {
             let size = self.create_game.levelshot_size(levelshot);
-            let window = Rect::new(0.0, 0.0, viewport[0], viewport[1]);
-            let (rect, uv) = screen_fit(size.unwrap_or([4, 3]), window);
-            (opacity, rect, uv)
+            (opacity, size.unwrap_or([4, 3]))
         });
+        let model = self.sjk_loading.model_shown(now);
         let address = loading.server();
         let entry = address
             .parse::<std::net::SocketAddr>()
@@ -519,8 +637,10 @@ impl ClientMenu {
                 "cancel"
             },
             picture,
-            ground: self.world_hidden,
+            page: &self.sjk_loading,
+            model,
             seconds: now,
+            since: (now - self.sjk_loading.began).max(0.0) as f32,
         };
         draw(&mut self.ui, viewport, &view);
     }
@@ -585,269 +705,349 @@ fn push(canvas: &mut MenuCanvas, command: DrawCommand) {
     let _ = canvas.draw_list_mut().push(command);
 }
 
-/// The whole screen: the ground, the levelshot, the shade, the block or the
-/// destination, the bottom row.
+/// The whole screen: its ground with the map's picture faint over it, the player's
+/// stage on the left (model, name, blade in words), the map's window on the right
+/// with the join under it, the kyber and the collection's tiles, the tip, the way out.
 fn draw(ui: &mut MenuCanvas, viewport: [f32; 2], view: &View<'_>) {
     let frame = Frame::new(viewport);
-    let window = Rect::new(0.0, 0.0, viewport[0], viewport[1]);
     ui.begin_transparent(viewport);
-    if view.ground {
-        push(
-            ui,
-            DrawCommand::SolidRect {
-                rect: window,
-                color: color::space(),
-            },
-        );
-    }
-    if let Some((opacity, rect, uv)) = view.picture.filter(|(opacity, ..)| *opacity > 0.0) {
-        ui.push_opacity(opacity);
-        // A picture wider than the window leaves bands: the ground, not the map.
-        if rect != window {
-            push(
+    ground(ui, viewport, view);
+    draw_player(ui, &frame, view);
+    draw_window(ui, &frame, view);
+    draw_join(ui, &frame, view);
+    match &view.status {
+        Status::Step(_) => {
+            draw_showcase(ui, &frame, view);
+            let width = key_hint_width(&["Esc"], view.back, frame.s);
+            let [right, y] = frame.point(RIGHT, ROW_Y);
+            key_hint_button(
                 ui,
-                DrawCommand::SolidRect {
-                    rect: window,
-                    color: color::space(),
-                },
+                BACK_TOKEN,
+                &["Esc"],
+                view.back,
+                right - width,
+                y,
+                frame.s,
             );
         }
-        push(
-            ui,
-            DrawCommand::TexturedQuadUv {
-                rect,
-                texture: crate::ui_renderer::LEVELSHOT_TEXTURE,
-                color: Color::new(1.0, 1.0, 1.0, 1.0),
-                uv,
-            },
-        );
-        ui.pop_opacity();
+        Status::Failed(failed) => {
+            draw_failure(ui, &frame, failed, view.seconds);
+            draw_failure_buttons(ui, &frame, failed);
+        }
     }
-    if view.map.is_empty() {
-        shade_corner(ui, viewport);
-        draw_block(ui, &frame, view);
-    } else {
-        shade_picture(ui, viewport);
-        draw_destination(ui, &frame, view);
-    }
-    draw_row(ui, &frame, view);
     ui.finish(BACK_TOKEN);
 }
 
-/// The dark the block sits in: the bottom of the screen, deepest at the left.
-fn shade_corner(ui: &mut MenuCanvas, viewport: [f32; 2]) {
+/// The screen's ground: the UI's dark, the map's levelshot faint across the whole
+/// window once it is in, deeper towards the edges and the bottom.
+fn ground(ui: &mut MenuCanvas, viewport: [f32; 2], view: &View<'_>) {
     let [width, height] = viewport;
+    let window = Rect::new(0.0, 0.0, width, height);
+    push(
+        ui,
+        DrawCommand::SolidRect {
+            rect: window,
+            color: color::space(),
+        },
+    );
+    if let Some((opacity, size)) = view.picture.filter(|(opacity, _)| *opacity > 0.0) {
+        push(
+            ui,
+            DrawCommand::TexturedQuadUv {
+                rect: window,
+                texture: crate::ui_renderer::LEVELSHOT_TEXTURE,
+                color: Color::new(1.0, 1.0, 1.0, WASH * opacity),
+                uv: cover_uv(size, width / height.max(1.0)),
+            },
+        );
+    }
     let space = |alpha| color::alpha(color::space(), alpha);
     fade(
         ui,
-        Rect::new(0.0, height * 0.45, width, height * 0.55),
+        Rect::new(0.0, height * 0.55, width, height * 0.45),
         space(0.0),
         space(0.85),
     );
     fade_across(
         ui,
-        Rect::new(0.0, height * 0.45, width * 0.6, height * 0.55),
-        space(0.55),
+        Rect::new(0.0, 0.0, width * 0.18, height),
+        space(0.6),
         space(0.0),
-    );
-}
-
-/// The levelshot darkened so text stays legible over a bright one: a little
-/// all over, more towards the bottom and its left, a touch at the top.
-fn shade_picture(ui: &mut MenuCanvas, viewport: [f32; 2]) {
-    let [width, height] = viewport;
-    let space = |alpha| color::alpha(color::space(), alpha);
-    push(
-        ui,
-        DrawCommand::SolidRect {
-            rect: Rect::new(0.0, 0.0, width, height),
-            color: space(0.18),
-        },
-    );
-    fade(
-        ui,
-        Rect::new(0.0, 0.0, width, height * 0.16),
-        space(0.45),
-        space(0.0),
-    );
-    fade(
-        ui,
-        Rect::new(0.0, height * 0.38, width, height * 0.62),
-        space(0.0),
-        space(0.92),
     );
     fade_across(
         ui,
-        Rect::new(0.0, height * 0.5, width * 0.62, height * 0.5),
-        space(0.5),
+        Rect::new(width * 0.82, 0.0, width * 0.18, height),
         space(0.0),
+        space(0.6),
     );
 }
 
-/// Before the map is known: who is being joined, its address, the step line.
-fn draw_block(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
+/// How much of the levelshot shows across the ground.
+const WASH: f32 = 0.16;
+
+/// The player's side: the stage light, their model in it once it is drawn, their name
+/// resolving under it and their model and blade in words.
+fn draw_player(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
     let s = frame.s;
+    showcase::stage(ui, frame, MODEL, FEET_Y, view.since);
+    if view.model > 0.0 {
+        showcase::model(ui, frame, MODEL, view.model);
+    }
+    let page = view.page;
+    let millis = (view.since * 1000.0) as u64;
+    lit::decrypt(
+        ui,
+        frame,
+        &page.name,
+        [LEFT, NAME_Y, MODEL[0] + MODEL[2] - LEFT + 60.0, 72.0],
+        &lit::Look {
+            size: 60.0,
+            colour: color::text(),
+            carried: "",
+        },
+        0,
+        millis,
+    );
+    let shown = showcase::entrance(view.since, 0.5, 0.6);
+    if shown > 0.0 && !page.detail.is_empty() {
+        text(
+            ui,
+            TextFamily::Body,
+            format_args!("{}", page.detail),
+            frame.rect(LEFT + 2.0, NAME_Y + 76.0, 760.0, 28.0),
+            20.0 * s,
+            color::alpha(color::muted(), shown),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+    }
+}
+
+/// The map's window: a frame of dark glass with the levelshot fading in inside, shaded
+/// towards its bottom where the map's name stands (the server's while the map is not
+/// known), its edge glowing where a light slowly goes round it.
+fn draw_window(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
+    let s = frame.s;
+    let [x, y, width, height] = WINDOW;
+    let area = frame.rect(x, y, width, height);
+    push(
+        ui,
+        DrawCommand::RoundedRect {
+            rect: frame.rect(x + 6.0, y + 14.0, width, height),
+            radius: WINDOW_RADIUS * s,
+            color: color::alpha(color::space(), 0.7),
+        },
+    );
+    push(
+        ui,
+        DrawCommand::RoundedRect {
+            rect: area,
+            radius: WINDOW_RADIUS * s,
+            color: color::glass(),
+        },
+    );
+    if let Some((opacity, size)) = view.picture.filter(|(opacity, _)| *opacity > 0.0) {
+        // A 2:1 HD shot keeps its whole width (its title sits at its left edge).
+        let (rect, uv) = screen_fit(size, area);
+        push(
+            ui,
+            DrawCommand::TexturedQuadUv {
+                rect,
+                texture: crate::ui_renderer::LEVELSHOT_TEXTURE,
+                color: Color::new(1.0, 1.0, 1.0, opacity),
+                uv,
+            },
+        );
+    }
+    if view.picture.is_none_or(|(opacity, _)| opacity < 1.0) {
+        // SJK's emblem, faint, while the map's picture is not in.
+        let side = 220.0;
+        let faded = 1.0 - view.picture.map_or(0.0, |(opacity, _)| opacity);
+        push(
+            ui,
+            DrawCommand::TexturedQuad {
+                rect: frame.rect(x + (width - side) * 0.5, y + 70.0, side, side),
+                texture: crate::ui_renderer::LOGO_TEXTURE,
+                color: Color::new(1.0, 1.0, 1.0, 0.14 * faded),
+            },
+        );
+    }
+    let space = |alpha| color::alpha(color::space(), alpha);
+    fade(
+        ui,
+        frame.rect(x, y + height * 0.4, width, height * 0.6),
+        space(0.0),
+        space(0.92),
+    );
+    push(
+        ui,
+        DrawCommand::Border {
+            rect: area,
+            radius: WINDOW_RADIUS * s,
+            width: 1.5 * s,
+            color: color::alpha(color::holo(), 0.5),
+        },
+    );
+    // A light going round the frame once every 9 s, the edge glowing nearest it.
+    if super::effects::enabled() {
+        let turn = view.seconds as f32 * std::f32::consts::TAU / 9.0;
+        let light = frame.point(
+            x + width * (0.5 + 0.62 * turn.cos()),
+            y + height * (0.5 + 0.7 * turn.sin()),
+        );
+        super::effects::elements::glow_edge(ui, frame, WINDOW, WINDOW_RADIUS, light, 0.85);
+    }
+    // The caption, from the bottom up: the line under the name, the name, the kicker.
+    let left = x + 32.0;
+    let inner = width - 64.0;
+    let bottom = y + height - 28.0;
     let failed = matches!(view.status, Status::Failed(_));
-    let lift = view.lift();
+    let (large, under): (&str, Under<'_>) = if view.map.is_empty() {
+        (view.name, Under::Address(view.address.unwrap_or("")))
+    } else if view.title.is_empty() {
+        (view.map, Under::Rules(&view.rules, ""))
+    } else {
+        (view.title, Under::Rules(&view.rules, view.map))
+    };
     text(
         ui,
-        TextFamily::Display,
-        format_args!("{}", view.kicker),
-        frame.rect(LEFT, 812.0 - lift, 900.0, 30.0),
-        24.0 * s,
-        if failed {
-            color::text()
-        } else {
-            color::muted()
-        },
+        TextFamily::Body,
+        format_args!("{under}"),
+        frame.rect(left + 2.0, bottom - 26.0, inner, 26.0),
+        19.0 * s,
+        color::alpha(color::text(), 0.82),
         FontWeight::Regular,
         TextAlign::Start,
     );
-    text(
-        ui,
-        TextFamily::Display,
-        format_args!("{}", view.name),
-        frame.rect(LEFT, 842.0 - lift, 1400.0, 66.0),
-        56.0 * s,
-        color::text(),
-        FontWeight::Semibold,
-        TextAlign::Start,
-    );
-    if let Some(address) = view.address {
-        text(
-            ui,
-            TextFamily::Body,
-            format_args!("{address}"),
-            frame.rect(LEFT + 2.0, 912.0 - lift, 700.0, 28.0),
-            18.0 * s,
-            color::holo(),
-            FontWeight::Regular,
-            TextAlign::Start,
-        );
-    }
-    if !failed {
-        line(ui, frame, [LEFT, LINE_Y, LINE_WIDTH], view.progress);
-    }
-}
-
-/// Once the map is known: the map's name large, its own name, the server, its
-/// rules, setup and message of the day, stacked up from the bottom row.
-fn draw_destination(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
-    let s = frame.s;
-    let mut y = FACTS_BOTTOM - view.lift();
-    let body = |ui: &mut MenuCanvas, y: f32, value: fmt::Arguments<'_>, colour: Color| {
-        text(
-            ui,
-            TextFamily::Body,
-            value,
-            frame.rect(LEFT + 2.0, y, 1500.0, 28.0),
-            18.0 * s,
-            colour,
-            FontWeight::Regular,
-            TextAlign::Start,
-        );
-    };
-    // The message of the day takes up to two lines.
-    y -= 28.0 * wrap(view.motd, MOTD_LINE).take(2).count() as f32;
-    for (index, part) in wrap(view.motd, MOTD_LINE).take(2).enumerate() {
-        body(
-            ui,
-            y + index as f32 * 28.0,
-            format_args!("{part}"),
-            color::alpha(color::text(), 0.88),
-        );
-    }
-    if !view.setup.is_empty() {
-        y -= 28.0;
-        body(ui, y, format_args!("{}", view.setup), color::muted());
-    }
-    match view.rules {
-        Rules::None => {}
-        Rules::Game(rules) => {
-            y -= 28.0;
-            body(ui, y, format_args!("{rules}"), color::muted());
-        }
-        Rules::Listed {
-            mode,
-            players,
-            capacity,
-        } => {
-            y -= 28.0;
-            let comma = if mode.is_empty() { "" } else { ", " };
-            body(
-                ui,
-                y,
-                format_args!("{mode}{comma}{players} of {capacity} playing"),
-                color::muted(),
-            );
-        }
-    }
-    y -= 12.0 + 46.0;
-    text(
-        ui,
-        TextFamily::Display,
-        format_args!("{}", view.name),
-        frame.rect(LEFT, y, 1500.0, 46.0),
-        36.0 * s,
-        color::text(),
-        FontWeight::Semibold,
-        TextAlign::Start,
-    );
-    // The map's own name large ("Tatooine FFA"), its file name ("ffa3") small
-    // under it; the file name large when the map names itself nothing.
-    let (large, small) = if view.title.is_empty() {
-        (view.map, "")
+    // Rajdhani SemiBold sets about half its size a character: a long name steps down
+    // so it stays on the line.
+    let size = if lit::letter_count(large) > 22 {
+        48.0
     } else {
-        (view.title, view.map)
-    };
-    if !small.is_empty() {
-        y -= 34.0;
-        text(
-            ui,
-            TextFamily::Display,
-            format_args!("{small}"),
-            frame.rect(LEFT + 2.0, y, 1200.0, 34.0),
-            26.0 * s,
-            color::muted(),
-            FontWeight::Regular,
-            TextAlign::Start,
-        );
-    }
-    y -= 104.0;
-    // Rajdhani SemiBold sets about half its size a character: a long name
-    // steps down so it stays on the line.
-    let size = if large.chars().count() > 18 {
-        96.0
-    } else {
-        124.0
+        64.0
     };
     text(
         ui,
         TextFamily::Display,
         format_args!("{large}"),
-        frame.rect(LEFT - 4.0, y, 1700.0, 104.0),
+        frame.rect(left - 2.0, bottom - 30.0 - 72.0, inner, 72.0),
         size * s,
         color::text(),
         FontWeight::Semibold,
         TextAlign::Start,
     );
-    y -= 32.0;
     text(
         ui,
         TextFamily::Display,
-        format_args!("{}", view.kicker),
-        frame.rect(LEFT, y, 900.0, 32.0),
-        26.0 * s,
-        if matches!(view.status, Status::Failed(_)) {
-            color::text()
+        format_args!("{}", view.kicker.to_uppercase()),
+        frame.rect(left, bottom - 30.0 - 72.0 - 28.0, inner, 26.0),
+        19.0 * s,
+        if failed {
+            color::ember()
         } else {
-            color::muted()
+            color::gold_bright()
         },
-        FontWeight::Regular,
+        FontWeight::Semibold,
         TextAlign::Start,
     );
-    if matches!(view.status, Status::Step(_)) {
-        line(ui, frame, [LEFT, BAR_Y, RIGHT - LEFT], view.progress);
+}
+
+/// What stands under the name in the window: the address before the map is known, else
+/// the map's file name and the rules.
+enum Under<'a> {
+    Address(&'a str),
+    Rules(&'a Rules<'a>, &'a str),
+}
+
+impl fmt::Display for Under<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Address(address) => formatter.write_str(address),
+            Self::Rules(rules, map) => {
+                formatter.write_str(map)?;
+                if !map.is_empty() && !matches!(rules, Rules::None) {
+                    formatter.write_str("  \u{b7}  ")?;
+                }
+                write!(formatter, "{rules}")
+            }
+        }
+    }
+}
+
+/// Under the window: the load line with its step in words, then, once the map is
+/// known, the server's name, its setup and its message of the day.
+fn draw_join(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
+    let s = frame.s;
+    let [x, _, width, _] = WINDOW;
+    if let Status::Step(words) = &view.status {
+        line(ui, frame, [x, LINE_Y, width], view.progress);
+        activity(ui, frame, x + 10.0, STEP_Y + 12.0, view.seconds);
+        text(
+            ui,
+            TextFamily::Body,
+            format_args!("{words}"),
+            frame.rect(x + 32.0, STEP_Y, width - 32.0, 24.0),
+            18.0 * s,
+            color::text(),
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+    }
+    if view.map.is_empty() {
+        return;
+    }
+    let mut y = SERVER_Y;
+    text(
+        ui,
+        TextFamily::Display,
+        format_args!("{}", view.name),
+        frame.rect(x, y, width, 40.0),
+        32.0 * s,
+        color::text(),
+        FontWeight::Semibold,
+        TextAlign::Start,
+    );
+    y += 42.0;
+    for (value, colour) in [
+        (view.setup, color::muted()),
+        (view.motd, color::alpha(color::text(), 0.85)),
+    ] {
+        if value.is_empty() {
+            continue;
+        }
+        if let Some(part) = wrap(value, FACT_LINE).next() {
+            text(
+                ui,
+                TextFamily::Body,
+                format_args!("{part}"),
+                frame.rect(x + 2.0, y, width, 26.0),
+                18.0 * s,
+                colour,
+                FontWeight::Regular,
+                TextAlign::Start,
+            );
+            y += 26.0;
+        }
+    }
+}
+
+/// The player's things: the kyber worn and the collection's tiles rising in one after
+/// another, then the tip fading in.
+fn draw_showcase(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
+    let page = view.page;
+    let [x, y, width, height] = KYBER;
+    let rise = |index: usize| showcase::entrance(view.since, 0.35 + index as f32 * 0.09, 0.42);
+    showcase::risen(ui, frame, rise(0), |ui, frame| {
+        showcase::kyber(ui, frame, [x, y, width, height], &page.kyber);
+    });
+    for (index, item) in page.tiles.iter().enumerate() {
+        let left = x + width + TILE_GAP + index as f32 * (TILE_WIDTH + TILE_GAP);
+        showcase::risen(ui, frame, rise(index + 1), |ui, frame| {
+            showcase::tile(ui, frame, [left, y, TILE_WIDTH, height], item);
+        });
+    }
+    if let Some(tip) = page.tip {
+        showcase::tip(ui, frame, TIP, tip, view.since);
     }
 }
 
@@ -886,50 +1086,20 @@ fn line(ui: &mut MenuCanvas, frame: &Frame, at: [f32; 3], progress: f32) {
 /// Seconds between two lights sweeping along the load line.
 const SWEEP_EVERY: f32 = 1.6;
 
-/// The bottom row: the turning mark and the step in words (or what went
-/// wrong) on the left, the way out on the right.
-fn draw_row(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
-    let s = frame.s;
-    match &view.status {
-        Status::Step(words) => {
-            activity(ui, frame, LEFT + 10.0, ROW_Y + 12.0, view.seconds);
-            text(
-                ui,
-                TextFamily::Body,
-                format_args!("{words}"),
-                frame.rect(LEFT + 32.0, ROW_Y, 1100.0, 24.0),
-                18.0 * s,
-                color::text(),
-                FontWeight::Regular,
-                TextAlign::Start,
-            );
-        }
-        Status::Failed(failed) => {
-            draw_failure(ui, frame, failed, view.seconds);
-            draw_failure_buttons(ui, frame, failed);
-            return;
-        }
-    }
-    let width = key_hint_width(&["Esc"], view.back, s);
-    let [right, y] = frame.point(RIGHT, ROW_Y);
-    let x = right - width;
-    key_hint_button(ui, BACK_TOKEN, &["Esc"], view.back, x, y, s);
-}
-
-/// A failure's words at the bottom left: its title in the ember of what went
-/// wrong, the advice under it ending on the bottom row, then what the server
-/// said or, while the screen keeps trying, when it tries next.
+/// A failure's words under the window, where the player's things stand while it
+/// loads: its title in the ember of what went wrong, the advice under it, then what the
+/// server said or, while the screen keeps trying, when it tries next.
 fn draw_failure(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>, seconds: f64) {
     let s = frame.s;
     let failure = &failed.failure;
-    let mut y = failed.title_top();
-    let width = failure_text_width(failed.offers);
+    let [x, _, width, _] = WINDOW;
+    let mut y = FAILURE_Y;
     if !failure.title.is_empty() {
         text(
             ui,
             TextFamily::Display,
             format_args!("{}", failure.title),
-            frame.rect(LEFT, y, width, 44.0),
+            frame.rect(x, y, width, 44.0),
             36.0 * s,
             title_colour(failure.kind),
             FontWeight::Semibold,
@@ -944,7 +1114,7 @@ fn draw_failure(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>, sec
             ui,
             TextFamily::Body,
             format_args!("{}{rest}", Capital(first)),
-            frame.rect(LEFT + 2.0, y, width, 26.0),
+            frame.rect(x + 2.0, y, width, 26.0),
             21.0 * s,
             color::text(),
             FontWeight::Regular,
@@ -952,14 +1122,14 @@ fn draw_failure(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>, sec
         );
         y += ADVICE_PITCH;
     }
-    let below = ROW_Y + ADVICE_PITCH + 4.0;
+    let below = y + 8.0;
     if let Some((left, attempts)) = failed.retry {
-        activity(ui, frame, LEFT + 10.0, below + 11.0, seconds);
+        activity(ui, frame, x + 10.0, below + 11.0, seconds);
         text(
             ui,
             TextFamily::Body,
             format_args!("{}", RetryWords { left, attempts }),
-            frame.rect(LEFT + 32.0, below, width, 22.0),
+            frame.rect(x + 32.0, below, width, 22.0),
             18.0 * s,
             color::gold_bright(),
             FontWeight::Regular,
@@ -970,7 +1140,7 @@ fn draw_failure(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>, sec
             ui,
             TextFamily::Body,
             format_args!("The server said: {}", clean(failure.detail)),
-            frame.rect(LEFT + 2.0, below, width, 22.0),
+            frame.rect(x + 2.0, below, width, 22.0),
             17.0 * s,
             color::muted(),
             FontWeight::Regular,
@@ -1036,12 +1206,6 @@ fn failure_buttons(
     ]
     .into_iter()
     .flatten()
-}
-
-/// Room the buttons leave the failure's words, in frame pixels.
-fn failure_text_width(offers: Offers) -> f32 {
-    let buttons = failure_buttons(offers, false).count() as f32 + 1.0;
-    RIGHT - LEFT - buttons * (BUTTON_WIDTH + BUTTON_GAP) - 40.0
 }
 
 /// The buttons along the bottom row, each with its key under it.
@@ -1113,11 +1277,17 @@ pub(crate) fn activity(ui: &mut MenuCanvas, frame: &Frame, x: f32, y: f32, secon
     );
 }
 
-// The block and the destination's facts end above the bottom row, which ends
-// above the bar, inside the frame.
-const _: () = assert!(LINE_Y + BAR_HEIGHT < ROW_Y - 20.0);
-const _: () = assert!(FACTS_BOTTOM < ROW_Y - 20.0);
-const _: () = assert!(ROW_Y + 24.0 < BAR_Y && BAR_Y + BAR_HEIGHT < 1080.0);
+// The areas keep apart: the model and the name on the left, the window and what stands
+// under it on the right, each above the next, the bottom row's key under the tip.
+const _: () = assert!(MODEL[0] + MODEL[2] < WINDOW[0]);
+const _: () = assert!(LEFT + 780.0 < WINDOW[0] && NAME_Y + 104.0 < 1080.0);
+const _: () = assert!(WINDOW[1] + WINDOW[3] < LINE_Y && LINE_Y + BAR_HEIGHT < STEP_Y);
+const _: () = assert!(STEP_Y + 24.0 < SERVER_Y && SERVER_Y + 42.0 + 2.0 * 26.0 < KYBER[1]);
+const _: () = assert!(KYBER[1] + KYBER[3] < TIP[1] && TIP[1] + 2.0 * 27.0 < ROW_Y);
+const _: () = assert!(
+    KYBER[0] + KYBER[2] + 3.0 * (TILE_WIDTH + TILE_GAP) <= WINDOW[0] + WINDOW[2] + TILE_GAP
+);
+const _: () = assert!(FAILURE_Y + TITLE_HEIGHT + 2.0 * ADVICE_PITCH + 30.0 < ROW_Y - 10.0);
 
 #[cfg(test)]
 impl ClientMenu {
@@ -1283,16 +1453,12 @@ mod tests {
         let mut page = LoadingPage::default();
         page.advance(1, Step::Asking);
         assert_eq!(page.fade("mp/ffa3", false, 10.0), 0.0);
-        assert!(!page.covers(1, "mp/ffa3", 10.0));
         assert_eq!(page.fade("mp/ffa3", true, 10.0), 0.0);
         let half = page.fade("mp/ffa3", true, 10.0 + FADE * 0.5);
         assert!((half - 0.5).abs() < 1e-4);
-        assert!(!page.covers(1, "mp/ffa3", 10.0 + FADE * 0.5));
         assert_eq!(page.fade("mp/ffa3", true, 11.0), 1.0);
-        assert!(page.covers(1, "mp/ffa3", 11.0));
         // Another map, or a new join of the same map, fades in again.
         assert_eq!(page.fade("mp/duel6", true, 12.0), 0.0);
-        assert!(!page.covers(2, "mp/duel6", 20.0));
     }
 
     #[test]
@@ -1429,12 +1595,33 @@ mod tests {
     }
 
     #[test]
-    fn the_world_shows_until_the_levelshot_covers_it() {
+    fn the_world_is_left_out_and_the_model_asked_for_while_it_loads() {
         let (mut menu, _console, _profile) = menu();
+        assert!(menu.sjk_loading_preview().is_none());
         menu.loading_for_shot(Stage::Loading, true, None, false, None);
-        // The menu's map stays while no levelshot is in; a server's world
-        // never shows.
-        assert!(!menu.sjk_loading_hides_world(true));
-        assert!(menu.sjk_loading_hides_world(false));
+        // The screen stands on its own ground: no world under it, menu map or not.
+        assert!(menu.sjk_loading_hides_world());
+        let preview = menu.sjk_loading_preview().expect("the player's model");
+        assert!(preview.sabers && !preview.showcase);
+        assert_eq!(preview.area, PreviewArea::Sjk(MODEL));
+        // The model fades in once the renderer has a frame of it.
+        assert_eq!(menu.sjk_loading.model_shown(5.0), 0.0);
+        menu.sjk_loading.set_model_ready(true);
+        let _ = menu.sjk_loading.model_shown(5.0);
+        assert_eq!(menu.sjk_loading.model_shown(5.0 + MODEL_FADE), 1.0);
+    }
+
+    #[test]
+    fn a_join_picks_its_tiles_and_tip_once() {
+        let (mut menu, _console, _profile) = menu();
+        menu.loading_for_shot(Stage::Connecting, false, None, false, None);
+        menu.build_sjk_loading([1920.0, 1080.0], 1.0);
+        let tip = menu.sjk_loading.tip.map(|tip| tip.text);
+        let tiles = menu.sjk_loading.tiles.clone();
+        assert!(tip.is_some());
+        assert!(!tiles.is_empty(), "the free tags and the toys at least");
+        menu.build_sjk_loading([1920.0, 1080.0], 4.0);
+        assert_eq!(menu.sjk_loading.tip.map(|tip| tip.text), tip);
+        assert_eq!(menu.sjk_loading.tiles, tiles);
     }
 }

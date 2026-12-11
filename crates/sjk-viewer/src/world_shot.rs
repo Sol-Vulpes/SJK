@@ -456,6 +456,8 @@ mod chat_reactions_shots;
 #[path = "world_shot_chat_readability.rs"]
 mod chat_readability_shots;
 
+#[path = "world_shot_loading.rs"]
+mod loading_shots;
 #[path = "world_shot_map_change.rs"]
 mod map_change;
 
@@ -2385,6 +2387,8 @@ like this one.",
             let cvars = [
                 ("ui_menuStyle", "sjk"),
                 (crate::settings::quick::HIDE_CVAR, "1"),
+                ("name", "^1Sol^7Vulpes"),
+                ("model", "kyle/default"),
             ];
             let Some((mut gpu, _profile)) =
                 open("maps/mp/duel6.bsp", [1920, 1080], Some(menu), &cvars)
@@ -2467,7 +2471,7 @@ like this one.",
                         break;
                     }
                 }
-                println!("{}", shoot(&mut gpu, 4, name).display());
+                println!("{}", shoot(&mut gpu, 150, name).display());
             }
             // A full server the screen keeps trying.
             if let Some(menu) = gpu.client_menu.as_mut() {
@@ -2482,7 +2486,7 @@ like this one.",
             }
             println!(
                 "{}",
-                shoot(&mut gpu, 4, "duel6-loading-keep-trying").display()
+                shoot(&mut gpu, 150, "duel6-loading-keep-trying").display()
             );
             // A server's change of map, its world (not the menu's) behind:
             // the UI's ground instead, until the new map is named.
@@ -2491,7 +2495,10 @@ like this one.",
                 menu.loading_for_shot(Stage::Loading, true, None, true, None);
                 menu.map_change_for_shot();
             }
-            println!("{}", shoot(&mut gpu, 4, "duel6-loading-next-map").display());
+            println!(
+                "{}",
+                shoot(&mut gpu, 150, "duel6-loading-next-map").display()
+            );
         });
     }
 

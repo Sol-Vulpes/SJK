@@ -27,6 +27,8 @@ pub(crate) mod keycap;
 pub(crate) mod kit;
 pub(crate) mod lit;
 pub(crate) mod loading;
+pub(crate) mod loading_showcase;
+pub(crate) mod loading_tips;
 pub(crate) mod recent;
 pub(crate) mod settings;
 pub(crate) mod theme;

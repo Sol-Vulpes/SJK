@@ -357,7 +357,7 @@ each inside an area the screen already had (nothing laid out anew for them):
 | Main page's entries and servers | Press (16), lit band, [hover backdrop](#hover-backdrop) | An entry clicked sinks and springs back; the entry or server under the pointer stands on the hover backdrop's sliding pill; the server chosen by the keys is on an eased lit band (its old gold bar is gone) |
 | Settings | Lit band, glowing edge, reveal, [hover backdrop](#hover-backdrop) | The chosen category and the chosen row on a lit band (no gold pill by the rail); the category or row under the pointer on the hover backdrop's pill, sliding from one to the next (since `personal/fx-hover`; before, a fainter band); switches slide; headings appear as a page shows |
 | Chat dock's field (main page) | | Lit, its line glows softly under the words; the gold bar at its left is gone |
-| Loading screen | Shimmer (10) | A light sweeps along the gold of the load line every 1.6 s while it loads |
+| Loading screen (since `personal/loading-screen`) | Shimmer (10), lamp (1), spotlight (3), decrypt (11), glowing edge (9), rise | A light sweeps along the gold of the load line every 1.6 s while it loads; a lamp hangs over the player's model with a soft light swaying behind it; their name resolves letter by letter; the map window's edge glows where a light goes round it; the kyber and the collection's tiles rise in one after another and the tip fades in ([Loading](#loading)) |
 | Main page, servers' column | Text reveal (5) | The heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still. The lamp that hung over it went on `personal/fx-keys` (10/12/2026, Sol: "seems out of place") |
 | Every key cap ([key caps](#key-caps)) | Press (16), ripple, glowing edge (9), moving border (4) | The caps of the key the player holds sink onto their lip, flash and ripple; a clickable hint's caps glow under the pointer and sink when clicked; Key bindings' cap awaiting a key listens |
 | Collection hall (since `personal/fx-collection`) | Rise, reveal (5), number ticker (12), spotlight (3), glowing edge (9), tilt (7), focus (14), moving border (4) | When the hall shows (opened, or back after a second away) its tiles rise in one after another (45 ms apart, 420 ms each, from 22 px below, fading in), each tile's name coming in word by word as it rises, and the counts tick up from nothing over 1.1 s: "7 of 389 collected" and the bars under it, each tile's count ("7/7", "0/61"), the Kybers tile's tier counts and bars, the Achievements tile's figure. The tile under the pointer leans gently towards it (a little under half a card's tilt), takes a spotlight under it and its edge lit nearest it; the other tiles are veiled in dark glass (up to 55 %), all eased (`tile_shine::HoverEase`). The chosen tile keeps its gold frame, which steps back while the pointer lights it; with the keys moving last, a light runs round the chosen tile's edge |
@@ -1986,31 +1986,60 @@ Escape, Enter or Space return to the browser. The pointer's target is the Esc
 key cap at the bottom right only, not the whole screen as on the classic one,
 so a stray click does not end a join.
 
-- **Before the map is known** (an address typed or a recent server the list
-  does not have; the server's info answer names the map within a second): the
-  menu's map stays on show and its camera keeps touring, darkened towards the
-  bottom and its left. A block at the bottom left: "Joining" small over the
-  server's name large (Rajdhani 56, with its colours: the server list's or the
-  recent servers' name, else the address), its address in holo, then a thin
-  line 440 long that fills gold by step, and on the bottom row a slowly turning
-  gold arc with the step in words. Esc "cancel" sits at the bottom right.
-- **Once the map is known** (the browser row's map, the server's answer or the
-  gamestate): the map's levelshot fades in over the whole window, never
-  stretched (`levelshot::screen_fit`): one as wide as the window or narrower
-  covers it, cut at its top and bottom (a square retail levelshot is a 4:3
-  picture); a wider one (the HD packs' 2:1 shots, their title against the left
-  edge) keeps its whole width with dark bands above and below. It is darkened a
-  little all over, more towards the bottom and its left and a touch at the
-  top. At the bottom left, from the top: "Joining", the map's own name from its
-  worldspawn large (Rajdhani 124, 96 past 18 letters; the file name when it has
-  none), its file name without `mp/` small, the server's name (Rajdhani 36, with its colours), then
-  the classic screen's lines in words: the game type and limits ("Free for
-  all, 30 frags, 20 minutes"; before the gamestate the server list's game type
-  and players), the mod and the server's rules ("JA+ Mod v2.6 · Force mastery:
-  Jedi Master · Saber only", "No Force powers", "Force-based teams", "Cheats
-  on"), and the message of the day (up to two lines, without colour codes). The
-  bottom row has the arc and the step, and a thin gold bar runs across the
-  bottom of the frame.
+Since `personal/loading-screen` (10/12/2026, Sol: "make a new cool looking loading
+screen, where we have the map into a small window and the rest we just see our character,
+name, random stuffs of the collection or kyber used and a random tip about sjk") the
+screen is the player's own stage, every area fixed on the 16:9 frame:
+
+- **The ground**: the UI's dark all over, the destination's levelshot faint across it
+  (16 %) once it is in, deeper towards the sides and the bottom. The world is left out
+  under the screen from its first frame (`ClientMenu::sjk_loading_hides_world`), menu
+  map or not, so the GPU draws no world while a join loads.
+- **The player** on the left: their model at (160, 40), 600 by 800, drawn live by the
+  model preview (`menu_stage::preview`, as the Collection's and the in-game player
+  screen's) in their saber stance with their sabers lit in the kyber they wear and their
+  hat and cape (read from the settings once a join, `follow_loading_stage`), the camera
+  turning slowly round it (a three-quarter view held still with the effects off); it
+  fades in once the renderer has a frame of it, and until then the stage stands empty.
+  Over it a lamp (effect 1), a soft light swaying slowly across behind it (3, every
+  14 s) and a pool of gold light at its feet. Under it their name with its colours
+  (Rajdhani 60 at y 864), resolving letter by letter (11, `lit::decrypt`), and their
+  model and blade in words as the profile card has them ("kyle, Sun blade").
+- **The map's window** on the right, (920, 72), 904 by 508: dark glass with the levelshot
+  fading in inside it (cut to fill it, `levelshot::cover_uv`), shaded towards its bottom
+  where the kicker ("JOINING", "NEXT MAP", "STARTING YOUR GAME", in gold; "COULD NOT
+  JOIN" in ember), the map's own name (Rajdhani 64, 48 past 22 letters; its file name
+  when it names itself nothing) and its file name with the rules ("ffa3 · Free for all,
+  30 frags, 20 minutes"; before the gamestate the server list's game type and players)
+  stand. Before the map is known it holds the server's name (the list's or the recent
+  servers', else the address) and the address instead. Its edge glows where a light
+  goes round it every 9 s (9).
+- **Under the window**: the thin gold load line across its width, filling by step with
+  the light sweeping along it every 1.6 s (10), the turning arc and the step in words;
+  then, once the map is known, the server's name (Rajdhani 32, with its colours), its
+  setup ("JA+ Mod v2.6 · Force mastery: Jedi Master · Saber only") and the first line of
+  its message of the day.
+- **The player's things** at y 790, rising in one after another (from 22 px below,
+  fading in, 90 ms apart, from 0.35 s): the kyber they wear on a tile 420 wide in its
+  tier's light, its name in the tier's colour, its tier and number, its loop playing
+  under the words once it is in the atlas ([blade_stills.rs](../crates/sjk-viewer/src/blade_stills.rs);
+  read from the cache on disk by a thread of its own, or baked; until then the words
+  alone), or the stock blade in its colour; and three things of their collection
+  (`loading_showcase::pick`), each on a lit tile 149 wide in its colour: its kind
+  (Medal, Tag, Finisher, Kyber, Card), its name and its tier, rank or finish, each of
+  another kind where it can, chosen at random within its kind. The toys, everyone's,
+  show (with their quick wheel picture) only when the player holds too few kinds of
+  their own; without an identity the free tags and the toys do.
+- **A tip** at y 930, fading in after 0.9 s: "TIP" in gold, then up to two lines, one of
+  the table in [loading_tips.rs](../crates/sjk-viewer/src/menu/sjk/loading_tips.rs)
+  (`TIPS`, 34 short true tips about SJK, each naming the wiki page it rests on), picked
+  at random a join. A new tip is a new entry there.
+- **Cheap**: what the player holds is read once as a join starts, from the identity
+  service's snapshot in memory (`loading_showcase::gather_now`; the settings it needs are
+  followed twice a second with the profile card's); no picture is read from disk for the
+  screen but the kyber's loop, on its own thread, and anything not ready is left out. With
+  `ui_effects 0` everything shows at once and still.
+
 - **Steps** (`loading::Step`): Asking the server, Connecting, Receiving the
   game state, Joining the game (the gamestate is in), then once the session is
   in hand Loading <map>, Preparing the graphics and Entering the game; a
@@ -2019,9 +2048,9 @@ so a stray click does not end a join.
   a join: on the menu's map the browser's map is first built as a preview,
   which the session's own build replaces, so the world's steps count only for
   the session's world.
-- **A failure** keeps the layout of the state it happened in, with "Could not
-  join" (or "Connection lost" once the session was in hand) over the name and no
-  line or bar. Since 29/11/2026 the reason is worded by the table in
+- **A failure** keeps the player and the window, with "Could not join" (or
+  "Connection lost" once the session was in hand) as the window's kicker and no load
+  line; its words stand where the player's things stood, under the window. Since 29/11/2026 the reason is worded by the table in
   [join_failure.rs](../crates/sjk-viewer/src/menu/join_failure.rs) (`REASONS`,
   one entry per reason with the pieces of text that pick it): a title ("The
   server is full", "Wrong or missing password", "You were kicked", "The server
@@ -2045,21 +2074,17 @@ so a stray click does not end a join.
   over the name, and a try that fails for another reason, Back, Esc during a
   try or getting in ends it; the button reads Stop trying meanwhile, and
   Reconnect (Try now) tries at once.
-- **A server's change of map**: "Next map" over the server's name. Until the
-  new gamestate names the map, the block shows (the classic screen keeps the
-  last map's levelshot meanwhile; this one does not), and Esc says "leave the
-  server".
+- **A server's change of map**: "Next map" over the server's name in the window. Until
+  the new gamestate names the map, the window holds the server's name (the classic
+  screen keeps the last map's levelshot meanwhile; this one does not), and Esc says
+  "leave the server".
 - **Starting a hosted game**: "Starting your game" over "Your game" (or the
   game's own name once its gamestate is in), without an address.
 
-The world under the screen: on the menu's map the world keeps rendering under
-it (the join's destination loads beside it, as for the classic style) until
-the destination's levelshot has faded in, then it is left out
-(`ClientMenu::sjk_loading_hides_world`, read by
-`menu_backdrop::classic_hides_world`). On a server's world (a change of map, or
-the joined world installed before the game takes over) the world is always
-left out and the screen draws on the UI's ground ground; the levelshot fades in
-over it.
+The world under the screen is always left out (`ClientMenu::sjk_loading_hides_world`,
+read by `menu_backdrop::classic_hides_world`): the screen draws on the UI's ground, the
+map in its window. The join's destination still loads beside the menu's world as for the
+classic style.
 
 ## Scoreboard
 
