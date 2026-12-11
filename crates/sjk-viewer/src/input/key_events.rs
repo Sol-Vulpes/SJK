@@ -7,6 +7,16 @@ impl GpuState {
         if event.state == ElementState::Pressed {
             crate::menu::sjk::effects::live::note_keys();
         }
+        // The key's caps on show sink while it is held (`menu::sjk::keycap`); a held
+        // key's repeats are not new presses.
+        if !event.repeat
+            && let Some(name) = crate::input::keys::key_name(&event)
+        {
+            crate::menu::sjk::effects::live::note_key(
+                &crate::keybind_editor::sjk_view::key_label(name.as_str()),
+                event.state == ElementState::Pressed,
+            );
+        }
         // Whoever takes the release, retire it from the binding stream before
         // routing. A chord such as `SHIFT+U reply` can open the chat composer on
         // its press; the composer then owns both releases, but they must still

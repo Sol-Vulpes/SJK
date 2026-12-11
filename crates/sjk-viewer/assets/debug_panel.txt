@@ -3453,6 +3453,26 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[esc-server-once]
+area: Menus & settings
+title: Esc menu: server, map and mode shown once (PR #495)
+change: The server line shows only on Players and Report with a player chosen.
+test: Esc on a server: the match part on the right names the map and mode in white, once.
+test: Esc > Players, pick a player: the server line shows instead.
+
+[gif-tags-all]
+area: Menus & settings
+title: Collection > Tags lists every GIF tag held (PR #469)
+change: No cap on the GIF tags listed; menu tokens 8100-8299.
+test: With many credits cards, Collection > Tags: every GIF tag you hold is listed.
+
+[antikiss-allow]
+area: Gameplay
+title: JA+ anti-kiss allow list (japlus.antiAmKissAllow, empty) (PR #468)
+change: Settings > Mods: Let these players kiss (JA+); names, commas, colour and case ignored.
+test: JA+ server, Push away kiss attempts on, list empty: a kiss is pushed away.
+test: Put part of the kisser's name in the list: the kiss goes through; another name: pushed.
+
 [videographer-medal-shelved]
 area: Menus & settings
 title: Videographer medal hidden until given, as Supporter (Blep, 09/12/2026)
@@ -4497,6 +4517,12 @@ test: 301 characters: the box stops at 300; sjksay with more sends the first 300
 
 # ---- HUD ----
 
+[fps-number-only]
+area: HUD
+title: FPS readout: the number alone (cg_drawFPSDetails 0), hidden over menus (PR #496)
+change: cg_drawFPSDetails (Settings > HUD, on by default) keeps the frame times under FPS.
+test: cg_drawFPS 1, cg_drawFPSDetails 0: only the number shows. Open Esc: the readout hides.
+
 [ground-hud-drone-death]
 area: HUD
 title: Ground HUD: classic HUD stays hidden in the drone and on death (Kushina, PR #454)
@@ -4864,6 +4890,39 @@ test: Menu and Force icons look as before, edges not cut.
 
 
 # ---- Rendering & effects ----
+
+[color-moods]
+area: Rendering & effects
+title: Colour moods (r_colorMood, off) and a Soft tone curve (r_toneCurve 2) (PR #499)
+change: Ten looks in Settings > Graphics > Image, with a strength slider; Vanilla preset sets 0.
+test: Try each mood and the strength slider: colours change at once; 0 looks as before.
+test: r_toneCurve 2: a softer curve; 0 and 1 unchanged.
+
+[model-stage-words]
+area: Rendering & effects
+title: Model shader words: warmSkin, hairSheen, eyeGlint; rig roundlight (PRs #485-#489)
+change: Opt-in words in a model's shader or rig manifest; stock models unchanged.
+test: A model whose skin stage says warmSkin: shadow side warmer. hairSheen: a band on hair.
+test: eyeGlint on an eye stage: a small light. roundlight <face material> on a rig: smooth face.
+
+[rig-chain-words]
+area: Rendering & effects
+title: Rig chains: hands, taper, steps of 1/60 s at low FPS (PRs #481-#483)
+change: dynamic ... hands keeps a chain out of the hands; taper <ratio> stiffens the root.
+test: com_maxfps 30 on a rig model with hair: it swings as at 60, no flying apart.
+test: A rig line with hands: hair stays out of the fingers; taper 3: stiffer at the root.
+
+[model-install-hitch]
+area: Rendering & effects
+title: Shorter freezes when a player model or saber hilt comes in (PRs #500, #501)
+change: Hilts new to the map load off the render thread; model installs spread over frames.
+test: r_logTimings on, have a player join with a new model and hilt: no 60-140 ms stall.
+
+[rig-grip-ease]
+area: Rendering & effects
+title: Rig models: left hand eases along a two-handed hilt, elbow keeps its side (PR #477)
+change: The grip fades in from 1 to 2 units and out from 8 to 10 along the hilt.
+test: A rig model with a two-handed saber, swing: the left hand no longer snaps off the ends.
 
 [memory-line-system]
 area: Rendering & effects
@@ -11555,3 +11614,116 @@ test: Main page after start: lamp over Recent servers, heading fades in word by 
 test: Collection hall: light and glowing edge under the pointer. Profile: other tabs dim.
 test: Open a holocron: credits/shards count up with +N, prize name decrypts.
 test: ui_effects 0: all still; cg_tactical 1 in a match: all still.
+
+[fx-kit]
+area: Menus & settings
+title: No side bars: lit bands that glow near the pointer; switches slide, segments ripple
+change: Lit rows and rail entries: soft band + gold edge glowing near the pointer, no side bar.
+change: Switches slide, segments sink and ripple, headings appear word by word on page open.
+change: Main page rows glow, entries sink on click, profile card lights; loading line shimmers.
+test: Settings: hover rows and the rail; flip a switch; click a segment; open another page.
+test: Main page: hover a server row, click an entry, hover the profile card.
+
+[fx-browser]
+area: Menus & settings
+title: Browser and pages: lit rows, name decrypt, ticking counts, lit picture
+change: Chosen/focused rows: warm band + glowing gold edge, no bar (browser, pages, chat, Esc).
+change: Browser: name decrypts on choose, picture tilts/lights, players and ping tick.
+change: Create game rows/controls light and press; medal pop-up has a lamp; team marks are dots.
+test: Servers: hover rows, sources, the picture; Up/Down: name decrypts, moving border on row.
+test: Refresh: counts tick. Create game, Esc > Players, SJK chat mention: no side bar anywhere.
+
+[fx-collection]
+area: Menus & settings
+title: Collection: rising tiles, spotlight, dim the rest, ticking counts, no side bars
+change: Hall tiles rise in, names appear, counts tick; pointed tile lights, glows, leans.
+change: Every Collection page lights the tile/row under the pointer and dims the others.
+change: No coloured bar on tiles/rows: tier shows as tinted glass, edge and top glow.
+test: Open the Collection: tiles rise one by one, counts tick. Point at a tile: others dim.
+test: Kybers wall/list, Forge shop, Tags, Toys, Holocrons: hovered item lit, the rest dimmed.
+
+[fx-keys]
+area: Menus & settings
+title: Glass key caps that press with their key; Key bindings listens
+change: Every SJK UI key cap is a glass key (lighter face on a darker lip), menu/sjk/keycap.rs.
+change: Holding a key sinks its caps on screen, flashes them gold and ripples; Esc back glows.
+change: Key bindings: the waiting cap and row listen; main page lamp over servers removed.
+test: Main page: hold Up or Down: that hint cap sinks, flashes gold, springs back on release.
+test: Key bindings: Enter on a row: "Press a key" breathes, a light runs round cap and row.
+
+[fx-hud]
+area: HUD
+title: HUD without side bars; rare sheens, lit hover cards, a lamp over holocron prizes
+change: Chat mention, feats medals, player card, vote, selector: glowing edge, no side bar.
+change: Legendary/Mythical sheen is the kit's shimmer (wall, list rows, Forge, hover cards).
+change: Hover and chat name cards light and press; crate stop and prize light a lamp.
+test: In a match: get @mentioned, open a player card, start a testvote, switch weapons.
+test: Open a holocron: lamp at the crate's stop and over the prize; ui_effects 0: all still.
+
+[fx-nameplate]
+area: HUD
+title: Nameplates: new Glow style in the SJK UI look (cg_nameplateStyle 3)
+change: Glow plate: dark glass, gold edge glowing towards the crosshair, full on your target.
+change: Names resolve from gold glyphs as a plate comes into view; vouched players shimmer.
+test: Settings > HUD > Nameplate style: Glow. Turn: the lit side follows; aim at a player.
+test: ui_effects 0 or cg_tactical 1: edge still, names at once. Other styles look unchanged.
+
+[fx-hover]
+area: Menus & settings
+title: Sliding hover backdrop; Forge refresh; Key bindings key cap icon
+change: One glass pill slides behind the pointed item (main, Settings, browser, Profile, hall).
+change: Click: the pill squeezes, flashes, ripples. Forge: sliding tabs, capsules, done burst.
+change: Settings: the Key bindings icon is a single key cap.
+test: Move along Settings rows and the rail: the pill follows; click a row: squeeze + ripple.
+test: Forge: switch tabs (gold chip slides); buy or craft: burst over the result, name resolves.
+
+[loading-screen-1211]
+area: Menus & settings
+title: SJK UI loading screen: you, the map in a window, collection tiles, a tip
+change: The map's levelshot in a framed window; your model lit, sabers on, name resolving.
+change: Under the window: worn kyber, 3 random collection tiles, a random tip; no world drawn.
+test: Join a server: your model shows within a second, turning slowly; the levelshot fades in.
+test: Join again: other tiles and another tip. Wrong password: message under the window.
+test: Ultrawide and 5:4 windows: nothing overlaps; loading feels no slower than before.
+
+[radial-hud-glass]
+area: HUD
+title: SJK radial (glass) HUD vs SJK radial classic; quick wheel glass sectors
+change: cg_hudStyle radialglass: glass bands, gold edges, glowing bars, fill light, hit flash.
+change: radial stays the old look (SJK radial classic). Wheel: sliding light, lift, ripple.
+test: Pick SJK radial: take damage (white flash), pick up health (light runs up), numbers count.
+test: Open the quick wheel: sectors rise in, the light slides, a pick ripples as it fades.
+
+[holocron-models]
+area: Rendering & effects
+title: Holocron models: Jedi cube and gold engram redesigned as clean meshes
+change: Uncommon cube: steel bevels, glass panels behind green channels, jewelled corners.
+change: Mythical engram: 20 bevelled engraved gold plates, glowing seams, still breathing.
+test: Profile > Holocrons: look at both held and locked; plates breathe on the engram.
+
+[hunt-kiss-legacy]
+area: Gameplay
+title: Box hunt kiss-out and old alarm; Legacy achievements page; F8 from menus
+change: Box hunt: amkiss between the mark and a hunter takes the hunter out (Kiss of Death).
+change: Mark picked: mpalarm again. Retired achievements held: Legacy page, not in n of total.
+change: F8 opens Camera control from the game menu even when bound (the bind wins in play).
+test: Box hunt on JA+: the mark /amkiss a hunter: "Kissed out!", the hunter is out.
+test: Achievements with a retired one held: F to Legacy. Esc menu: F8 opens Camera control.
+
+[seasonal-edits]
+area: Rendering & effects
+title: Seasonal decorations: Christmas map edits on their own switch
+change: cg_mapEditsSeasonal (Settings > Gameplay > Maps and remaps, on) shows the xmas props.
+change: Off hides them (and t1_danger's snow) live; every other map edit stays.
+change: Map editor Edits page: Season row + mapedit_season.
+test: On mp/ffa3 look at the sled and gifts, turn Seasonal decorations off: they go at once.
+test: Search "christmas" or "xmas" in Settings: the row is found.
+
+[medal-shine]
+area: Menus & settings
+title: Medals shine: painted pictures lit by the mouse, flip-in pop-up; Videographer retired
+change: Big medals shine: mouse-led light, a crossing band, glints, pulsing lights, colour rim.
+change: New-medal pop-up: the medal turns once as it drops in, rocks and settles facing you.
+change: Videographer medal retired: hidden everywhere (pop-up, Honors, cards, scoreboard).
+test: Preview a medal pop-up: it turns in, then the shine comes up as it lands; glints follow.
+test: Collection > Honors: move the mouse over the big medal, the light follows; effects 0: plain.

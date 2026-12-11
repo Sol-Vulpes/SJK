@@ -1,4 +1,10 @@
 //! Viewer-owned static skin inputs and per-actor joint palette; no trace/readback consumer.
+//!
+//! The buffers are made with room to spare, as the shared geometry's are
+//! (`shared_geometry.rs`): a model that comes in during a match is written into it. They
+//! used to be made again for every model and body copy, and the copy of the old ones is a
+//! submission of its own, which waits for the frames in flight (`frame_queue.rs`): 106 ms
+//! for a body of 2704 vertices in Kushina's log of 10/12/2026.
 use crate::*;
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
@@ -65,6 +71,8 @@ pub(crate) struct Buffers {
     pub(crate) joints: wgpu::Buffer,
     // Unchanged actors keep their last uploaded rows, including gaps in a dirty span.
     staged: Vec<Joint>,
+    /// Records in `vertices`; what lies behind them is room for the next models.
+    vertex_count: usize,
     dirty: std::ops::Range<usize>,
     /// Whether this scene skins on the GPU at all; decided once at world load.
     enabled: bool,
@@ -82,6 +90,27 @@ fn buffer(device: &wgpu::Device, label: &str, bytes: &[u8]) -> wgpu::Buffer {
 const USAGE: wgpu::BufferUsages = wgpu::BufferUsages::STORAGE
     .union(wgpu::BufferUsages::COPY_DST)
     .union(wgpu::BufferUsages::COPY_SRC);
+
+/// Joints always spare: about a dozen player models with their body copies.
+const LEAST_JOINTS: u32 = 1 << 12;
+
+/// Bytes for `count` elements of `size` bytes with room to spare, as far as a binding
+/// may reach.
+fn roomy(device: &wgpu::Device, count: usize, size: usize, least: u32) -> u64 {
+    let most = device.limits().max_storage_buffer_binding_size / size as u64;
+    let spare = crate::shared_geometry::room(u32::try_from(count).unwrap_or(u32::MAX), least);
+    u64::from(spare).min(most).max(count as u64) * size as u64
+}
+
+/// The bytes [`roomy`] gives the lookup, the records and the joints.
+fn capacities(device: &wgpu::Device, shared: usize, records: usize, joints: usize) -> [u64; 3] {
+    let least = crate::shared_geometry::LEAST_VERTICES;
+    [
+        roomy(device, shared, std::mem::size_of::<u32>(), least),
+        roomy(device, records, std::mem::size_of::<Vertex>(), least),
+        roomy(device, joints, std::mem::size_of::<Joint>(), LEAST_JOINTS),
+    ]
+}
 
 /// Skin records per shared vertex range: the range and its records.
 type SkinRecords = Vec<(std::ops::Range<usize>, Vec<Vertex>)>;
@@ -201,6 +230,7 @@ impl Buffers {
             vertices: buffer(device, "empty skin vertices", &[0; 64]),
             joints: buffer(device, "empty skin joints", &[0; 64]),
             staged: vec![Joint::zeroed()],
+            vertex_count: 1,
             dirty: 0..0,
             enabled: false,
         }
@@ -230,23 +260,32 @@ impl Buffers {
                 count,
             });
         }
+        let vertex_count = vertices.len();
+        let staged = vec![Joint::zeroed(); joint_count.max(1)];
+        let [lookup_size, vertices_size, joints_size] =
+            capacities(device, lookup.len(), vertex_count, staged.len());
+        // Bytes past the contents are zero: rigid lookup entries, joints not yet posed.
+        let made = |label, contents: &[u8], size| {
+            crate::shared_geometry::buffer_with(device, label, USAGE, contents, size)
+        };
         Ok(Self {
-            lookup: buffer(device, "static skin lookup", bytemuck::cast_slice(&lookup)),
-            vertices: buffer(
-                device,
+            lookup: made(
+                "static skin lookup",
+                bytemuck::cast_slice(&lookup),
+                lookup_size,
+            ),
+            vertices: made(
                 "static skin vertices",
-                if vertices.is_empty() {
-                    &[0; 64]
-                } else {
-                    bytemuck::cast_slice(&vertices)
-                },
+                bytemuck::cast_slice(&vertices),
+                vertices_size,
             ),
-            joints: buffer(
-                device,
+            joints: made(
                 "actor joint palettes",
-                &vec![0; joint_count.max(1) * 64],
+                bytemuck::cast_slice(&staged),
+                joints_size,
             ),
-            staged: vec![Joint::zeroed(); joint_count.max(1)],
+            staged,
+            vertex_count,
             dirty: 0..0,
             enabled: false,
         })
@@ -255,8 +294,9 @@ impl Buffers {
     /// Palette-skin a mesh appended to the shared buffers after world load (a player who
     /// joined, changed model, or whose client info arrived after the gamestate). Without
     /// this every such actor was skinned on the CPU and re-uploaded each frame. The
-    /// lookup grows to `shared_vertices`; a mesh that cannot be palette skinned stays on
-    /// the CPU path by itself. The caller rebinds the geometry group.
+    /// lookup covers `shared_vertices`; a mesh that cannot be palette skinned stays on
+    /// the CPU path by itself. Written into the buffers' spare room; only past it are they
+    /// made again, with room to spare again. The caller rebinds the geometry group.
     pub(crate) fn append_actor(
         &mut self,
         device: &wgpu::Device,
@@ -269,16 +309,64 @@ impl Buffers {
         }
         let base = self.staged.len();
         let records = skin_records(mesh, base)?;
-        let first = self.vertices.size() / std::mem::size_of::<Vertex>() as u64;
+        let first = self.vertex_count;
         let appended: Vec<Vertex> = records
             .iter()
             .flat_map(|(_, r)| r.iter().copied())
             .collect();
         let bones = palette_len(mesh);
+        let shared = shared_vertices as usize;
+        let total = first + appended.len();
+        let short = |buffer: &wgpu::Buffer, count: usize, size: usize| {
+            buffer.size() < count as u64 * size as u64
+        };
+        if short(&self.lookup, shared, std::mem::size_of::<u32>())
+            || short(&self.vertices, total, std::mem::size_of::<Vertex>())
+            || short(&self.joints, base + bones, std::mem::size_of::<Joint>())
+        {
+            self.grow(
+                device,
+                queue,
+                capacities(device, shared, total, base + bones),
+            );
+        }
+        queue.write_buffer(
+            &self.vertices,
+            (first * std::mem::size_of::<Vertex>()) as u64,
+            bytemuck::cast_slice(&appended),
+        );
+        let mut record = u32::try_from(first)? + 1;
+        for (range, skinned) in &records {
+            let keys: Vec<u32> = (record..record + skinned.len() as u32).collect();
+            queue.write_buffer(
+                &self.lookup,
+                range.start as u64 * 4,
+                bytemuck::cast_slice(&keys),
+            );
+            record += skinned.len() as u32;
+        }
+        self.vertex_count = total;
+        self.staged.resize(base + bones, Joint::zeroed());
+        mesh.gpu_palette = Some(Palette {
+            offset: (base * std::mem::size_of::<Joint>()) as u64,
+            count: bones,
+        });
+        Ok(true)
+    }
+
+    /// Make the lookup, the records and the joints again with at least `sizes` bytes, the
+    /// old contents copied on the GPU. The copy is submitted here: what is written next
+    /// lands after it, and a mesh's lookup range can lie inside what it copies.
+    fn grow(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &crate::frame_queue::FrameQueue,
+        sizes: [u64; 3],
+    ) {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("SJK skinning growth"),
         });
-        let grow = |encoder: &mut wgpu::CommandEncoder, old: &wgpu::Buffer, label, size: u64| {
+        let mut grow = |old: &wgpu::Buffer, label, size: u64| {
             let new = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
                 size: size.max(old.size()),
@@ -289,45 +377,11 @@ impl Buffers {
             new
         };
         // New buffer bytes are zero: rigid lookup entries and not-yet-posed joints.
-        let lookup = grow(
-            &mut encoder,
-            &self.lookup,
-            "skin lookup",
-            u64::from(shared_vertices) * 4,
-        );
-        let vertices = grow(
-            &mut encoder,
-            &self.vertices,
-            "skin vertices",
-            self.vertices.size() + (appended.len() * std::mem::size_of::<Vertex>()) as u64,
-        );
-        let joints = grow(
-            &mut encoder,
-            &self.joints,
-            "actor joint palettes",
-            ((base + bones) * std::mem::size_of::<Joint>()) as u64,
-        );
-        // Copy first, write afterwards: queued writes land ahead of the next submission,
-        // and a mesh's lookup range can lie inside the old buffer the copy overwrites.
+        let lookup = grow(&self.lookup, "skin lookup", sizes[0]);
+        let vertices = grow(&self.vertices, "skin vertices", sizes[1]);
+        let joints = grow(&self.joints, "actor joint palettes", sizes[2]);
         queue.submit([encoder.finish()]);
-        queue.write_buffer(
-            &vertices,
-            self.vertices.size(),
-            bytemuck::cast_slice(&appended),
-        );
-        let mut record = u32::try_from(first)? + 1;
-        for (range, skinned) in &records {
-            let keys: Vec<u32> = (record..record + skinned.len() as u32).collect();
-            queue.write_buffer(&lookup, range.start as u64 * 4, bytemuck::cast_slice(&keys));
-            record += skinned.len() as u32;
-        }
         (self.lookup, self.vertices, self.joints) = (lookup, vertices, joints);
-        self.staged.resize(base + bones, Joint::zeroed());
-        mesh.gpu_palette = Some(Palette {
-            offset: (base * std::mem::size_of::<Joint>()) as u64,
-            count: bones,
-        });
-        Ok(true)
     }
 }
 

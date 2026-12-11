@@ -105,6 +105,15 @@ pub enum DrawCommand {
         texture: TextureId,
         color: Color,
     },
+    /// A painted picture made to shine ([`crate::PictureShine`], shaded as
+    /// [`crate::picture_shine_shade`]): its rim and bloom reach
+    /// [`crate::PICTURE_SHINE_MARGIN`] of its larger side past `rect`. Renderers that
+    /// cannot shade it draw the plain picture at the shine's alpha.
+    PictureShine {
+        rect: Rect,
+        texture: TextureId,
+        shine: crate::PictureShine,
+    },
     /// Textured rectangle with explicit texture coordinates at its corners
     /// (top-left, top-right, bottom-right, bottom-left), for rotated or
     /// scrolling images.
@@ -225,6 +234,7 @@ impl DrawCommand {
             | Self::Text { rect, .. }
             | Self::TexturedQuad { rect, .. }
             | Self::TexturedQuadUv { rect, .. }
+            | Self::PictureShine { rect, .. }
             | Self::CardShine { rect, .. }
             | Self::Effect { rect, .. }
             | Self::Backdrop { rect, .. }
@@ -269,6 +279,15 @@ impl DrawCommand {
             | Self::TexturedQuadTurned { rect, .. }
             | Self::CardShine { rect, .. }
             | Self::Backdrop { rect, .. } => Some(rect),
+            Self::PictureShine { rect, .. } => {
+                let reach = crate::PICTURE_SHINE_MARGIN * rect.width.max(rect.height);
+                Some(Rect::new(
+                    rect.x - reach,
+                    rect.y - reach,
+                    rect.width + reach * 2.0,
+                    rect.height + reach * 2.0,
+                ))
+            }
             Self::Effect { rect, effect } => {
                 let (pieces, count) = crate::effect_pieces(&effect, rect);
                 pieces[..count].iter().copied().reduce(Rect::union)
@@ -441,6 +460,18 @@ impl DrawList {
         self.capacity
     }
 
+    /// Move the commands from index `tail` on to stand before index `to` instead, their
+    /// order kept, the ones between `to` and `tail` after them: for a piece a screen can
+    /// only draw once it knows what stands over it (a hover's backdrop behind a list's
+    /// rows). No allocation. Out-of-range indices change nothing.
+    pub fn move_tail(&mut self, tail: usize, to: usize) {
+        let len = self.commands.len();
+        if to >= tail || tail >= len {
+            return;
+        }
+        self.commands[to..].rotate_right(len - tail);
+    }
+
     /// Move every command from index `start` on by `dx`, `dy` pixels
     /// ([`DrawCommand::translate`]): to place what one part of a screen drew.
     pub fn translate_from(&mut self, start: usize, dx: f32, dy: f32) {
@@ -538,6 +569,30 @@ mod tests {
         }
         assert_eq!(list.bounds_from(3), None);
         assert_eq!(list.bounds_between(0, 1), Some(first));
+    }
+
+    /// A tail moved forward stands before what was drawn between, in its own order.
+    #[test]
+    fn a_tail_moves_before_earlier_commands() {
+        let mut list = DrawList::new(8);
+        let rect = |x: f32| DrawCommand::SolidRect {
+            rect: Rect::new(x, 0.0, 1.0, 1.0),
+            color: WHITE,
+        };
+        for x in [0.0, 1.0, 2.0, 3.0, 4.0] {
+            list.push(rect(x));
+        }
+        list.move_tail(3, 1);
+        let order: Vec<f32> = list
+            .commands()
+            .iter()
+            .filter_map(DrawCommand::bounds)
+            .map(|bounds| bounds.x)
+            .collect();
+        assert_eq!(order, [0.0, 3.0, 4.0, 1.0, 2.0]);
+        list.move_tail(5, 0);
+        list.move_tail(2, 2);
+        assert_eq!(list.len(), 5);
     }
 
     /// An arc's box is its stroke's: a quarter turn of radius 10 from the right to the

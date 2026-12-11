@@ -24,6 +24,7 @@
 
 use super::chat_dock::{self, Dock, DockAction};
 use super::effects;
+use super::kit;
 use super::recent::Ago;
 use super::{Frame, color, fade, key_hint, key_hint_width, text};
 use crate::menu::MainDestination;
@@ -288,7 +289,7 @@ pub(crate) struct Home {
     /// The docked chat's field and sender card.
     chat: Dock,
     /// When the page first showed this session (milliseconds on the effects' clock,
-    /// `effects::live`): the servers' heading appears under its lamp then, once
+    /// `effects::live`): the servers' heading appears word by word then, once
     /// ([`servers`]). [`SETTLED`] for a page long open.
     opened: Option<u64>,
 }
@@ -657,10 +658,20 @@ pub(crate) fn build(
         seconds,
     );
 
+    // The entry under the pointer sits on the hover backdrop, sliding along the arc.
+    let mut backdrop = kit::Backdrop::begin(canvas, ENTRY_BACKDROP, 14.0);
     for (index, entry) in entries.iter().enumerate() {
         let chosen = index == home.entry;
         let lit = chosen && home.focus == Focus::Arc;
         let size = if chosen { 68.0 } else { 44.0 };
+        let [x, y] = entry_point(index, entries.len());
+        let words = crate::text::display_width(entry.label, size)
+            * crate::text::style::current().scale.max(0.5);
+        backdrop.item(
+            canvas,
+            [x - 20.0, y - size * 0.6, words + 40.0, size * 1.16],
+            ENTRY_TOKEN + index as u16,
+        );
         let colour = match (lit, chosen, entry.step) {
             // Leaving is the one thing in ember.
             (true, _, Step::Act(Action::Quit)) => color::ember(),
@@ -670,7 +681,15 @@ pub(crate) fn build(
             (false, false, Step::Page(Page::Quit)) => color::quiet(),
             (false, false, _) => color::muted(),
         };
-        let [x, y] = entry_point(index, entries.len());
+        // A clicked entry sinks and springs back about its words' start.
+        let press = (effects::enabled() && canvas.flourish.kit_moves())
+            .then(|| canvas.flourish.press_of(ENTRY_TOKEN + index as u16))
+            .flatten();
+        let pressed = effects::elements::push_press(
+            canvas,
+            frame.rect(x - 40.0, y - size * 0.62, 80.0, size * 1.2),
+            effects::elements::press_scale(press.map(|(_, since)| since)),
+        );
         text(
             canvas,
             TextFamily::Display,
@@ -681,6 +700,7 @@ pub(crate) fn build(
             FontWeight::Regular,
             TextAlign::Start,
         );
+        effects::pop_tilt(canvas, pressed);
         if chosen && !entry.hint.is_empty() {
             text(
                 canvas,
@@ -705,6 +725,8 @@ pub(crate) fn build(
         );
     }
 
+    backdrop.finish(canvas, &frame);
+
     let now = effects::live::millis();
     let since = match *home.opened.get_or_insert(now) {
         SETTLED => 1.0e6,
@@ -726,6 +748,15 @@ pub(crate) fn build(
             DOCK_TOKENS,
         );
     }
+    // The card lights as a tile does under the pointer, and stays lit for the keys.
+    kit::tile_light(
+        canvas,
+        &frame,
+        crate::profile_card::AREA,
+        18.0,
+        CARD_TOKEN,
+        home.focus == Focus::Card,
+    );
     crate::profile_card::draw(
         canvas,
         &frame,
@@ -760,17 +791,9 @@ pub(crate) fn build(
     canvas.finish(selected);
 }
 
-/// The servers' column: the ones joined last, or the suggested JoF server.
-/// The lamp over the servers' heading, in frame pixels: its area (centred over where the
-/// longer heading, "Recent servers", stands, down over the first server's name), its
-/// line under the area's top and its half width. Fixed, whichever heading shows.
-const LAMP: [f32; 4] = [COLUMN_X - 90.0, COLUMN_TOP - 56.0, 360.0, 150.0];
-const LAMP_LINE: f32 = 36.0;
-const LAMP_HALF: f32 = 105.0;
-
-/// The servers' column: the ones joined last, or the suggested JoF server. Its heading
-/// stands under a lamp and, the first time the page shows in a session (`since`
-/// seconds ago), appears word by word.
+/// The servers' column: the ones joined last, or the suggested JoF server. Its heading,
+/// the first time the page shows in a session (`since` seconds ago), appears word by
+/// word.
 fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<'_>, since: f64) {
     let s = frame.s;
     let count = view.servers.len();
@@ -799,7 +822,6 @@ fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<
         rule,
         clear,
     );
-    effects::lamp(canvas, frame, LAMP, LAMP_LINE, LAMP_HALF, since as f32);
     let heading = if suggested {
         "Start here"
     } else {
@@ -814,28 +836,26 @@ fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<
         color::text(),
         (since * 1_000.0) as u64,
     );
+    // The server under the pointer sits on the hover backdrop; the chosen one on its band.
+    let mut backdrop = kit::Backdrop::begin(canvas, SERVER_BACKDROP, 10.0);
     for (index, server) in view.servers.iter().enumerate() {
         let top = COLUMN_TOP + 64.0 + index as f32 * SERVER_HEIGHT;
         let token = SERVER_TOKEN + index as u16;
-        let focused = home.focus == Focus::Server(index) || canvas.token_hovered(token);
+        let chosen = home.focus == Focus::Server(index);
+        let row = [
+            COLUMN_X - 14.0,
+            top - 8.0,
+            COLUMN_WIDTH + 24.0,
+            SERVER_HEIGHT - 8.0,
+        ];
+        let focused = backdrop.item_chosen(canvas, row, token, chosen) || chosen;
         let target = frame.rect(
             COLUMN_X - 14.0,
             top - 8.0,
             COLUMN_WIDTH + 24.0,
             SERVER_HEIGHT - 8.0,
         );
-        if focused {
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: target,
-                radius: 10.0 * s,
-                color: color::alpha(color::holo(), 0.1),
-            });
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(COLUMN_X - 14.0, top - 2.0, 3.0, SERVER_HEIGHT - 20.0),
-                radius: 1.5 * s,
-                color: color::gold_bright(),
-            });
-        }
+        kit::band_eased(canvas, frame, row, token, chosen);
         text(
             canvas,
             TextFamily::Display,
@@ -897,7 +917,12 @@ fn servers(canvas: &mut MenuCanvas, frame: &Frame, home: &Home, view: &HomeView<
         }
         canvas.hit_region(token, target);
     }
+    backdrop.finish(canvas, frame);
 }
+
+/// The hover backdrops' groups on the main page's canvas ([`kit::Backdrop`]).
+const ENTRY_BACKDROP: u16 = 1;
+const SERVER_BACKDROP: u16 = 2;
 
 /// The launcher notice's place, top left: its left edge, its top and its height; then
 /// the width of its ×.

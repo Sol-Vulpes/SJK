@@ -532,7 +532,7 @@ impl Panel {
             let y = PLAYERS_TOP + index as f32 * PLAYER_ROW;
             let row = [LEFT_X, y, LEFT_WIDTH, PLAYER_ROW - 4.0];
             if self.focus == token || selected.as_deref() == Some(player.key_id.as_str()) {
-                kit::band(&mut self.ui, frame, row);
+                crate::menu::sjk::lit::focus_band(&mut self.ui, frame, row);
             }
             let name = if player.name.is_empty() {
                 "(no name yet)".to_owned()
@@ -788,7 +788,8 @@ impl Panel {
             MIDDLE_WIDTH,
             &crate::terms::say("Medals"),
         );
-        for medal in Medal::ALL {
+        // A retired medal is offered to no one (it is the catalogue's last).
+        for medal in Medal::listed() {
             let y = SECTION_TOP + medal.index() as f32 * MEDAL_ROW;
             let held = self.shown.medals[medal.index()];
             let rank = if held > 0 {
@@ -889,7 +890,7 @@ impl Panel {
                 self.order.push(take);
             }
         }
-        let y = SECTION_TOP + Medal::COUNT as f32 * MEDAL_ROW + 6.0;
+        let y = SECTION_TOP + Medal::listed().count() as f32 * MEDAL_ROW + 6.0;
         let line = self.gift_line();
         self.column_wrapped(frame, MIDDLE_X, y, &line);
     }

@@ -100,7 +100,12 @@ model's space, per actor (`Scratch`): the chain answers the animation (steps, ju
 turns of the hips, emotes). The player's run through the world and their turns reach it
 only through `drag`, below.
 A frame step over 0.1 s (a hitch, a teleport) starts the chain again where the
-animation puts it.
+animation puts it. Under 60 frames a second each spring takes its frame in steps of at most
+1/60 s (`SPRING_STEP`, 07/12/2026), so a chain swings and settles at 20 or 30 frames a
+second as it does at 60, and a stiff one does not fly apart: one step of a long frame on a
+spring whose natural period is under about three frames threw it further out each frame (a
+stiffness of 2000 at 15 frames a second). At 60 and above a frame is one step, as before;
+the pushes, limits and layers still run once a frame.
 
 Each `dynamic` line sets its own chain (04/11/2026): after the joint, an optional bare
 gravity (as before), then any of `gravity <n>`, `wag <units>` (0 for a cape, which
@@ -150,6 +155,18 @@ clock and the actor's facing (followed as for `drag`), so it blows the same way 
 for every player, and a player turning sees their hair blow the other way; the pattern repeats
 every 1000 seconds, which keeps the clock precise. An actor whose movement is not followed takes
 its own clock and faces +X.
+
+`taper <ratio>` (07/12/2026) makes each strand (the joints under one joint right below the
+line's anchor) stiffer at its root than at its tip, as hair holds near the scalp and flows at
+the ends: the first joint `ratio` times as stiff as the tip, the line's `stiffness` halfway on
+a log scale (`taper^(1/2 - t)` times it, `t` from 0 at the first joint to 1 at the tip; a lone
+joint keeps the line's), and the damping as the square root of that, so each joint is as
+damped as before. With `taper 4` and the default 70 the first joint takes 140 and the tip 35:
+the root follows the head closely and the tip trails and swings on further. Since the tip is
+softer, its weight and the air also hang it a little further out; `shape` still keeps the
+modelled curve. Under 1 it stiffens the tip instead. It is worked out once at load
+(`tapered` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs)) and costs nothing
+a frame. 1, the default, keeps the chain as stiff all along.
 
 `shape` keeps a chain's modelled curve as it hangs (19/11/2026). Without it each joint's spring
 pulls towards where the animation puts the joint in the model, so a strong `gravity` drags
@@ -233,12 +250,23 @@ to 2.2 with `drag` holding the hair behind the arms). A push high on a chain til
 below it, so an arm against a cape's outer column shoved its whole edge, and as the arm swings with
 the stride the edge seemed to copy the legs (measured on a five-column cape on the run: the outer
 hem rose and fell 13.6 units per stride, 2.5 without `arms`; leg capsules made no difference). Give
-`arms` to the middle columns only, or to none. The capsules are only measured for a rig with dynamic chains, at most 64 of
+`arms` to the middle columns only, or to none.
+
+`hands` on a line (07/12/2026) keeps the chain out of the hands as well (`HAND_BONES`, `lhand`
+and `rhand`), for hair a hand reaches into: in front of the chest in a two-handed stance, or
+lifted to the head in an emote. Each hand's capsule runs from its joint past the one its map entry
+aims at (the mannequin's `middle_01`) on down the joints with one child each to the fingertip, and
+is measured round the hand's vertices and its fingers' together, though the fingers are mapped
+joints of their own; the thumb, off to the side, mostly stays outside. The rest is as for `arms`:
+a chain without the word ignores them, a rig with no such chain has none, and `skip lhand rhand`
+lets a chain that asks through one. A held saber is not part of the rig's mesh, so its hilt
+does not push. The capsules are only measured for a rig with dynamic chains, at most 64 of
 them, and the check is a few vector operations per point and capsule.
 
 `skip <bone>...` on a line (01/12/2026) names body parts its chain is not kept out of, by the driver bone the capsule stands on:
 `pelvis`, `lower_lumbar`, `upper_lumbar`, `thoracic`, `lfemurYZ`, `rfemurYZ`, `ltibia`,
-`rtibia`, the arms' `lhumerus`, `rhumerus`, `lradius`, `rradius` and the head's `cranium`.
+`rtibia`, the arms' `lhumerus`, `rhumerus`, `lradius`, `rradius`, the head's `cranium` and the
+hands' `lhand`, `rhand`.
 Several may follow one `skip`, and the word may come again. Each capsule carries its
 part's bit (`part_bit`, `Capsule::part`), and a chain ignores the skipped ones as it ignores
 the arms without `arms`. Any other word after `skip` makes the line, and the manifest, fail.
@@ -363,6 +391,24 @@ turning with the eye would drag the skin round it. The turn comes after the anim
 any clip and before the dynamic chains. A joint the line names that the glTF does not have
 is logged when the model loads.
 
+### Round light (anime faces)
+
+A face modelled for anime is drawn flat in its own engine: its nose, lips and cheeks carry
+real normals, so the game's light (and toon bands, `r_toonModels`) put a hard shadow beside
+the nose and under the lips and break the face into patches. A `roundlight <material>
+[<share>]` line (07/12/2026) lights that glTF material as if it were round: at load each of its
+vertices' normals is turned by the share (0 to 1, 0.7 when left out) towards the direction
+from the middle of all that material's vertices (their bounding box's centre) out to the
+vertex (`round_normals` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs)). The face
+then shades as one smooth ball under any light, its side away from the light darker and the
+nose no longer casting its own patch, and toon bands cross it in clean curves; 1 is a ball
+outright, so a little less keeps some shape. For a whole head in one material the middle is
+the skull's; for a face shell alone it lies just behind the face, which still turns the
+cheeks out to the sides and the forehead up. A normal that would vanish (pointing straight
+back at a share of a half) is kept. The last line on a material wins, names are
+case-insensitive, and a material the glTF does not have is logged. Only the normals change,
+once at load: nothing a frame.
+
 ### Bolts on the rig
 
 The driver's bolts (`*r_hand`, `*l_hand`, `*head_top`, the feet, cosmetics, the
@@ -386,13 +432,22 @@ moved off its joints has its fingers bent about the wrong points (tried on the
 oldschoolsjk models, 3 December 2026). `RigModel::grip_hilt`
 ([rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs)) fits the rig's own arm after
 the pose, whenever the driver's left wrist is on the hilt (within 3.5 units of its
-line, fading out by 5, 1 to 10 units along it from the right hand's bolt): the rig's
+line, fading out by 5; 2 to 8 units along it from the right hand's bolt, fading out
+by 1 and by 10, so a hand sliding past either end lets go smoothly): the rig's
 wrist goes where the driver's sits from the hilt, carried onto the rig's right hand
 as the saber is (`retarget_point`, scaled by the hand's length ratio); the shoulder,
-elbow and wrist are solved to reach it (two bones, both lengths kept, the elbow on its
-side) and the hand and fingers move with the wrist without turning. It stays out of a
-rig clip (emotes) and the Ragdoll toy; bolts, sabers, traces and hits keep the
-driver's pose. The ignored lineup test writes the fitted pose as
+elbow and wrist are solved to reach it (two bones, both lengths kept) and the hand
+and fingers move with the wrist without turning. The elbow keeps the side it bends
+to; on a nearly straight arm, where that side is noise and could flip, the side the
+elbow points to in the rig's bind pose decides (its bend there, or back when the bind
+arm is straight), carried in the upper arm's frame so it turns and twists with the
+arm. The arm joints, the hilt bolt's surface and which joints move with which part of
+the arm are found once at load (`LeftGrip::new`). The fit stays out of a rig clip
+(emotes) and the Ragdoll toy. The saber, on the right hand, stays where the pose put
+it, and traces and hits keep the driver's pose; bolts and Force points are read from
+the rig's pose (`retarget_bolt`, `retarget_point`), so those on the left arm (the
+left hand's bolt, the Force effects drawn on the left arm and hand) follow the fitted hand.
+The ignored lineup test writes the fitted pose as
 `<pose>_rig_grip.obj` and prints the wrist and knuckles in the hilt's frame against
 Kyle's. On oldschoolsjkv3 in BOTH_STAND2 the rig's wrist sat 0.4 units nearer the
 hilt line and 0.45 further along than Kyle's; fitted, it is within 0.1, the middle
@@ -437,8 +492,9 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `scale <n>` or `scale auto` | game units per glTF metre | `auto` |
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
+| `roundlight <material> [<share>]` | that glTF material is lit as if round, its normals turned by the share (0 to 1) out from its middle (see [Round light](#round-light-anime-faces)) | none; share 0.7 |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
-| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no head, breeze 0, no shape |
+| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [hands] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [taper <ratio>] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms`, the hands with `hands` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no hands, no head, breeze 0, no shape, taper 1 |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -446,7 +502,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`) does not load at all,
 rather than dropping that line.
 
 ### Variants

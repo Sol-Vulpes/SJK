@@ -78,6 +78,23 @@ const GLOW_ALPHA: f32 = 0.16;
 /// 7 px round a 7 px bar makes it 3 times the stroke), so the shadow is the outermost layer.
 const GLOW_WIDTH: f32 = 2.0;
 
+/// The colour an arc widget fills with: its own, the theme's critical red pulsing for
+/// low health, a saber style's colour for the style line. Both radial looks use it.
+pub(super) fn fill_color(theme: Theme, widget: &HudWidget, context: &EmitContext<'_>) -> Color {
+    let binding = widget.binding.as_deref().unwrap_or_default();
+    let mut fill = widget.style.foreground.unwrap_or(theme.foreground);
+    if binding == "health_ratio" && context.low_health {
+        fill = theme.critical;
+        fill.a *= context.pulse;
+    }
+    if binding == "style_ratio"
+        && let Some(style) = context.data.saber_style
+    {
+        fill = saber_style_color(style);
+    }
+    fill
+}
+
 pub(super) fn emit(
     draw_list: &mut DrawList,
     theme: Theme,
@@ -91,16 +108,7 @@ pub(super) fn emit(
     let binding = widget.binding.as_deref().unwrap_or_default();
     let ratio = context.data.number(binding).unwrap_or(0.0);
     let ring = Ring::inscribed(rect, style.width * context.dpi_scale);
-    let mut fill = widget.style.foreground.unwrap_or(theme.foreground);
-    if binding == "health_ratio" && context.low_health {
-        fill = theme.critical;
-        fill.a *= context.pulse;
-    }
-    if binding == "style_ratio" {
-        if let Some(style) = context.data.saber_style {
-            fill = saber_style_color(style);
-        }
-    }
+    let fill = fill_color(theme, widget, context);
     let track = widget
         .style
         .background

@@ -8,8 +8,7 @@
 //! edge's line shape (`smaa_weights`: line, diagonal and corner searches up to 32 pixels
 //! away, the precomputed area and search tables). The resolve then blends each pixel with
 //! its neighbours by those weights (`smaa_blend` in `post_aa.wgsl`), where FXAA would run.
-use std::sync::atomic::{AtomicBool, Ordering};
-use wgpu::util::DeviceExt;
+use crate::frame_queue::FrameQueue;
 
 /// The area table: RG8, 160x560, as the reference's `AreaTex.h`.
 const AREA: &[u8] = include_bytes!("../assets/smaa/area.bin");
@@ -26,17 +25,6 @@ pub(super) struct Smaa {
     weight_pipeline: wgpu::RenderPipeline,
     edge_bind: wgpu::BindGroup,
     weight_bind: wgpu::BindGroup,
-    tables: Tables,
-}
-
-/// The two precomputed tables and their bytes, copied in by the first frame's encoder.
-struct Tables {
-    area: wgpu::Texture,
-    search: wgpu::Texture,
-    /// Rows padded to wgpu's copy alignment, area then search.
-    staging: wgpu::Buffer,
-    search_offset: u64,
-    uploaded: AtomicBool,
 }
 
 /// What the edge pass reads, as the resolve binds it (`post_aa.wgsl`'s `sample_at`).
@@ -50,22 +38,6 @@ pub(super) struct Scene<'a> {
     pub(super) hdr: bool,
     /// The scene is shown under the eye adaptation (`SCENE_EXPOSURE`).
     pub(super) exposed: bool,
-}
-
-/// Bytes a row of `width` texels of `bytes` each takes in a copy.
-fn padded_row(width: u32, bytes: u32) -> u32 {
-    (width * bytes).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-}
-
-/// `data`'s rows, each padded to [`padded_row`].
-fn padded(data: &[u8], width: u32, bytes: u32) -> Vec<u8> {
-    let row = (width * bytes) as usize;
-    let pitch = padded_row(width, bytes) as usize;
-    let mut out = vec![0; data.len() / row * pitch];
-    for (index, source) in data.chunks_exact(row).enumerate() {
-        out[index * pitch..index * pitch + row].copy_from_slice(source);
-    }
-    out
 }
 
 fn target(
@@ -91,71 +63,43 @@ fn target(
     })
 }
 
-impl Tables {
-    fn new(device: &wgpu::Device) -> Self {
-        let copy = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
-        let area = target(
-            device,
-            "SJK SMAA area table",
-            AREA_SIZE,
-            wgpu::TextureFormat::Rg8Unorm,
-            copy,
-        );
-        let search = target(
-            device,
-            "SJK SMAA search table",
-            SEARCH_SIZE,
-            wgpu::TextureFormat::R8Unorm,
-            copy,
-        );
-        let mut bytes = padded(AREA, AREA_SIZE[0], 2);
-        let search_offset = bytes.len() as u64;
-        bytes.extend(padded(SEARCH, SEARCH_SIZE[0], 1));
-        let staging = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("SJK SMAA tables"),
-            contents: &bytes,
-            usage: wgpu::BufferUsages::COPY_SRC,
-        });
-        Self {
-            area,
-            search,
-            staging,
-            search_offset,
-            uploaded: AtomicBool::new(false),
-        }
-    }
-
-    /// Copy the tables in, once: the encoder's frame is the first to read them.
-    fn upload(&self, encoder: &mut wgpu::CommandEncoder) {
-        if self.uploaded.swap(true, Ordering::Relaxed) {
-            return;
-        }
-        for (texture, offset, size, bytes) in [
-            (&self.area, 0, AREA_SIZE, 2),
-            (&self.search, self.search_offset, SEARCH_SIZE, 1),
-        ] {
-            encoder.copy_buffer_to_texture(
-                wgpu::TexelCopyBufferInfo {
-                    buffer: &self.staging,
-                    layout: wgpu::TexelCopyBufferLayout {
-                        offset,
-                        bytes_per_row: Some(padded_row(size[0], bytes)),
-                        rows_per_image: Some(size[1]),
-                    },
-                },
-                texture.as_image_copy(),
-                wgpu::Extent3d {
-                    width: size[0],
-                    height: size[1],
-                    depth_or_array_layers: 1,
-                },
-            );
-        }
-    }
+/// A precomputed table of `bytes` a texel as a texture, `data` written ahead of the next
+/// submission.
+fn table(
+    device: &wgpu::Device,
+    queue: &FrameQueue,
+    label: &str,
+    size: [u32; 2],
+    (format, bytes): (wgpu::TextureFormat, u32),
+    data: &[u8],
+) -> wgpu::TextureView {
+    let texture = target(
+        device,
+        label,
+        size,
+        format,
+        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+    );
+    queue.write_texture(
+        texture.as_image_copy(),
+        data,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(size[0] * bytes),
+            rows_per_image: Some(size[1]),
+        },
+        texture.size(),
+    );
+    texture.create_view(&Default::default())
 }
 
 impl Smaa {
-    pub(super) fn new(device: &wgpu::Device, size: [u32; 2], scene: &Scene) -> Self {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        queue: &FrameQueue,
+        size: [u32; 2],
+        scene: &Scene,
+    ) -> Self {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         let edges = target(
             device,
@@ -173,13 +117,13 @@ impl Smaa {
             usage,
         )
         .create_view(&Default::default());
-        let tables = Tables::new(device);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("SJK SMAA"),
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
                     include_str!("post_aa.wgsl"),
                     include_str!("post_hdr.wgsl"),
+                    include_str!("post_grade.wgsl"),
                     include_str!("post_smaa.wgsl")
                 )
                 .into(),
@@ -255,8 +199,22 @@ impl Smaa {
                 },
             ],
         });
-        let area = tables.area.create_view(&Default::default());
-        let search = tables.search.create_view(&Default::default());
+        let area = table(
+            device,
+            queue,
+            "SJK SMAA area table",
+            AREA_SIZE,
+            (wgpu::TextureFormat::Rg8Unorm, 2),
+            AREA,
+        );
+        let search = table(
+            device,
+            queue,
+            "SJK SMAA search table",
+            SEARCH_SIZE,
+            (wgpu::TextureFormat::R8Unorm, 1),
+            SEARCH,
+        );
         let weight_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SJK SMAA weights input"),
             layout: &weight_pipeline.get_bind_group_layout(0),
@@ -274,11 +232,10 @@ impl Smaa {
             weight_pipeline,
             edge_bind,
             weight_bind,
-            tables,
         }
     }
 
-    /// The blending weights the resolve reads at binding 11.
+    /// The blending weights the resolve reads at binding 15.
     pub(super) const fn weights(&self) -> &wgpu::TextureView {
         &self.weights
     }
@@ -286,7 +243,6 @@ impl Smaa {
     /// The edges, then the weights; both cleared first, as SMAA asks (a pixel without
     /// an edge writes nothing).
     pub(super) fn draw(&self, encoder: &mut wgpu::CommandEncoder) {
-        self.tables.upload(encoder);
         for (label, view, pipeline, bind) in [
             (
                 "SJK SMAA edges",
@@ -326,7 +282,7 @@ impl Smaa {
 
 #[cfg(test)]
 mod tests {
-    use super::{AREA, AREA_SIZE, SEARCH, SEARCH_SIZE, padded, padded_row};
+    use super::{AREA, AREA_SIZE, SEARCH, SEARCH_SIZE};
     use wgpu::naga;
 
     #[test]
@@ -334,6 +290,7 @@ mod tests {
         let source = concat!(
             include_str!("post_aa.wgsl"),
             include_str!("post_hdr.wgsl"),
+            include_str!("post_grade.wgsl"),
             include_str!("post_smaa.wgsl")
         );
         let module = naga::front::wgsl::parse_str(source)
@@ -352,9 +309,11 @@ mod tests {
         for entry in ["vs_main", "fs_main", "smaa_edges", "smaa_weights"] {
             assert!(entries.contains(&entry), "{entry}");
         }
-        // The passes' bindings stay clear of the resolve's (0 to 11).
+        // The passes' bindings stay clear of the resolve's (0 to 11, the colour mood's last,
+        // and 15).
         for binding in [
-            "@binding(11) var smaa_weights_image",
+            "@binding(11) var<uniform> color_mood",
+            "@binding(15) var smaa_weights_image",
             "@binding(12) var smaa_edges_image",
             "@binding(13) var smaa_area_image",
             "@binding(14) var smaa_search_image",
@@ -367,16 +326,5 @@ mod tests {
     fn the_tables_are_the_reference_sizes() {
         assert_eq!(AREA.len(), (AREA_SIZE[0] * AREA_SIZE[1] * 2) as usize);
         assert_eq!(SEARCH.len(), (SEARCH_SIZE[0] * SEARCH_SIZE[1]) as usize);
-    }
-
-    #[test]
-    fn copies_pad_each_row_and_keep_its_bytes() {
-        assert_eq!(padded_row(160, 2), 512);
-        assert_eq!(padded_row(64, 1), 256);
-        let rows = padded(&[1, 2, 3, 4, 5, 6], 3, 1);
-        assert_eq!(rows.len(), 512);
-        assert_eq!(&rows[..3], &[1, 2, 3]);
-        assert_eq!(&rows[256..259], &[4, 5, 6]);
-        assert!(rows[3..256].iter().all(|&byte| byte == 0));
     }
 }

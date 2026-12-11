@@ -27,8 +27,9 @@ override GLOW: bool = false;
 override SHARPEN: bool = false;
 @group(0) @binding(10) var<uniform> sharpen_controls: vec4<f32>;
 // SMAA's blending weights (`r_fxaa 2`, `post_smaa.wgsl`'s second pass), read when
-// `controls.x` is 2; the scene stands in otherwise.
-@group(0) @binding(11) var smaa_weights_image: texture_2d<f32>;
+// `controls.x` is 2; the scene stands in otherwise. Binding 11 is the colour mood's
+// (`post_grade.wgsl`), 12 to 14 the SMAA passes' own (`post_smaa.wgsl`).
+@group(0) @binding(15) var smaa_weights_image: texture_2d<f32>;
 
 @vertex fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let p = vec2<f32>(f32((index << 1u) & 2u), f32(index & 2u));
@@ -140,9 +141,18 @@ fn output_color(rgb: vec3<f32>, alpha: f32, uv: vec2<f32>) -> vec4<f32> {
     }
     if controls.y != 0.0 {
         // Narkowicz 2016 public-domain filmic fit, linear input/output. LDR, not HDR recovery.
-        linear = clamp((linear * (2.51 * linear + 0.03)) /
+        let filmic = clamp((linear * (2.51 * linear + 0.03)) /
             (linear * (2.43 * linear + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+        if controls.y == 2.0 {
+            // The soft curve: halfway between the scene and the filmic fit, the fit scaled
+            // to bring white (2.54 / 3.16) back to white.
+            linear = mix(clamp(linear, vec3<f32>(0.0), vec3<f32>(1.0)),
+                min(filmic * (3.16 / 2.54), vec3<f32>(1.0)), 0.5);
+        } else {
+            linear = filmic;
+        }
     }
+    if MOOD { linear = with_mood(linear, uv); }
     return vec4<f32>(linear, alpha);
 }
 @fragment fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {

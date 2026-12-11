@@ -204,7 +204,14 @@ impl Panel {
             text(
                 &mut self.ui,
                 TextFamily::Display,
-                format_args!("{figure}"),
+                // The sums tick up from nothing as the page opens.
+                format_args!(
+                    "{}",
+                    super::fx::Counting {
+                        text: &figure,
+                        shown: super::fx::count_share(self.page_since),
+                    }
+                ),
                 frame.rect(x + mark_width, middle - 16.0, figure_width, 32.0),
                 26.0 * s,
                 colour,
@@ -366,6 +373,17 @@ impl Panel {
             return;
         };
         let band = [LEFT_X, y + 2.0, LIST_RIGHT - LEFT_X, ROW_HEIGHT - 4.0];
+        // The flourishes: the rows come in one after another as the page opens; the one
+        // under the pointer is lit, the others veiled.
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            slot,
+            band,
+            TierSize::Row.radius(),
+            (slot, self.page_since),
+            0.0,
+        );
         kit::tier_frame(
             &mut self.ui,
             frame,
@@ -387,6 +405,7 @@ impl Panel {
                 color: color::alpha(color::gold_bright(), 0.85),
             });
         }
+        self.lights.shine(&mut self.ui, frame, &lit);
         let middle = y + ROW_HEIGHT * 0.5;
         self.inventory_picture(
             frame,
@@ -470,6 +489,7 @@ impl Panel {
             FontWeight::Semibold,
             TextAlign::End,
         );
+        self.lights.end(&mut self.ui, frame, lit);
         self.ui
             .hit_region(token, frame.rect(band[0], band[1], band[2], band[3]));
     }

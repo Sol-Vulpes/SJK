@@ -11,6 +11,7 @@ impl GpuState {
         if self.post_aa.is_some() {
             self.post_aa = crate::frame_target::aa::Runtime::configured(
                 &self.device,
+                &self.queue,
                 self.configuration.format,
                 self.context.ui_direct,
                 [size.width, size.height],

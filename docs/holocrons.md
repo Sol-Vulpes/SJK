@@ -61,10 +61,10 @@ set), not one cube in four colours:
 
 | Tier | Holocron | What moves |
 | --- | --- | --- |
-| Uncommon | The Jedi cube (Sol's sculpted model, 08/11/2026): a steel-framed cube with riveted corners, glowing green glass on each face round a raised emblem plate, baked onto a 300-triangle low poly with a normal map | nothing of its own |
+| Uncommon | The Jedi cube (designed by script since 10/12/2026): a steel cube with bevelled edges, on each face a recessed green glass panel with an engraved emblem behind a glowing channel, a bevelled cap on each corner with a glowing jewel for its tip (788 triangles, a normal map for the engravings) | nothing of its own |
 | Rare | The Great Holocron: a dodecahedron, a raised pentagon in each face with the Jedi Order's emblem and runes, lit edges | a broken halo, tilted, turning and bobbing around it |
 | Legendary | The Sith pyramid (Sol's sculpted model, 05/11/2026): a dark frustum on a carved plinth, glowing purple runes and lines down its sides, baked from a high-poly model onto a 58-triangle low poly with a normal map | its cap floats over it, turning and bobbing; a glowing eye turns between them |
-| Mythical | The engram (21/10/2026; until then the kyber prism, now the [Dormant kyber](#dormant-kybers); Sol's sculpted model since 08/11/2026): a lumpy gem of 38 engraved triangular gold plates, each its own slab (its face baked from the high poly with a normal map) with glowing seams between them and a white-hot core inside | the shell turns about its length while it slowly tumbles over; the plates breathe out and back (up to 0.4 units, the core showing between them at the top of the breath); the seams and core pulse; streaks of reflection sweep the plates as they turn; eight sparks circle it |
+| Mythical | The engram (21/10/2026; until then the kyber prism, now the [Dormant kyber](#dormant-kybers); designed by script since 10/12/2026): a gem of 20 triangular gold plates on an icosahedron stretched along its height, each its own slab with a bevelled rim and an engraved rune (the rims' slope and the engravings in a normal map) with glowing seams between them and a white-hot core inside | the shell turns about its length while it slowly tumbles over; the plates breathe out and back (up to 0.4 units, the core showing between them at the top of the breath); the seams and core pulse; streaks of reflection sweep the plates as they turn; eight sparks circle it |
 
 They are made by `scripts/holocron_assets.py` with the shapes in `scripts/holocron_forms.py`:
 a model per part (the body, which stands still against the holocron, and each moving
@@ -75,19 +75,23 @@ client includes ([holocrons/stage.rs](../crates/sjk-viewer/src/holocrons/stage.r
 client mounts (`holocron_files.rs`). The Jedi cube's face is the shipped face in the tier's
 colour; the Great Holocron's pentagon and the dormant kyber come from Sol's pictures
 (17/10/2026) in the asset folder's `art/`, fitted and painted in the tier's colours by the
-script, and the Jedi cube, the Sith pyramid and the engram are Sol's sculpted models there
-(`art/jedi_cube/`, `art/sith_pyramid/`, `art/gold_engram/`: each a low poly with its
-baked colour, glow and normal maps)
+script, the Sith pyramid is Sol's sculpted model there (`art/sith_pyramid/`), and the
+Jedi cube and the engram are designed by `scripts/holocron_sculpts.py`, which writes them
+there (`art/jedi_cube/`, `art/gold_engram/`); each is a low poly with its colour, glow and
+normal maps
 (`--art <key>=<picture>` tries another; the folder's
 [README](../crates/sjk-viewer/assets/holocron/README.md)). The four are sized to fill
 about the same room on screen.
 
-Until 08/11/2026 the Jedi cube was drawn by the script (a plateau on each face with the
-shipped face on it, a lamp over each) and the engram was thirty plates drawn by the script.
-The sculpted engram keeps that engram's life: Sol's model is split into its tiles (the
-faces of the high poly near its convex hull, cut apart by the grooves), each tile a flat
-plate of its outline, grown a little, baked from the high poly into one picture
-(`art/gold_engram/`, an object per plate). The script makes each plate a slab with walls
+Since 10/12/2026 the Jedi cube and the engram are designed in `holocron_sculpts.py` (Sol
+found the generated models "too AI gen"): clean, symmetric low polys whose engravings,
+emblems and rounded bevels are height fields baked into their normal maps, like the Sith
+pyramid's hand-made low poly. From 08/11 to 10/12/2026 they were Sol's generated models
+(Tripo) decimated and baked; before 08/11/2026 the Jedi cube was drawn by the script (a
+plateau on each face with the shipped face on it, a lamp over each) and the engram was
+thirty plates drawn by the script.
+The engram keeps that engram's life: each of its plates is an object of its own
+(`art/gold_engram/`), and holocron_assets.py makes each plate a slab with walls
 and an inner face in the seams' glow, every vertex of a plate carrying the plate's normal,
 so the shader's `deformVertexes wave` moves the whole slab out along it as one. A soft halo
 sprite was tried on the old engram (`deformVertexes autosprite`), but on the stage a
