@@ -959,7 +959,7 @@ mod tests {
             assert_eq!(
                 (arc, bar, strip),
                 match look {
-                    HudLook::Radial => (true, false, false),
+                    HudLook::Radial | HudLook::RadialGlass => (true, false, false),
                     HudLook::Classic => (false, true, false),
                     HudLook::Game => (false, false, true),
                 },

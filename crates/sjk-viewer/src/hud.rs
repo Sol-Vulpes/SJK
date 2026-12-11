@@ -34,6 +34,7 @@ pub(crate) mod placement;
 pub(crate) mod player_card;
 pub(crate) mod portrait;
 mod radial;
+mod radial_glass;
 pub(crate) mod rocket_lock;
 mod selection;
 mod sound_sonar;
@@ -314,6 +315,9 @@ pub(crate) struct HudOverlay {
     radial_base: HudLayoutDocument,
     radial_document: HudLayoutDocument,
     radial_placement: RadialPlacement,
+    /// What the glass radial look remembers between frames: the meters' last changes and
+    /// the numbers counting to their values ([`radial_glass`]).
+    glass: radial_glass::Glass,
     /// Where the player moved the elements without cvars of their own
     /// ([`placement::OFFSETS_CVAR`]).
     offsets: placement::Offsets,
@@ -434,8 +438,17 @@ pub(crate) enum HudLook {
     Game,
     /// SJK's classic layout.
     Classic,
-    /// SJK's radial layout: arcs around the crosshair.
+    /// SJK's radial layout: arcs around the crosshair ("SJK radial classic").
     Radial,
+    /// The radial layout in the SJK UI's glass ("SJK radial", [`radial_glass`]).
+    RadialGlass,
+}
+
+impl HudLook {
+    /// Whether this is one of the radial layouts, which share one document.
+    pub(crate) fn is_radial(self) -> bool {
+        matches!(self, Self::Radial | Self::RadialGlass)
+    }
 }
 
 /// Pixel-space geometry consumed by the existing fullscreen HUD renderer.
@@ -562,6 +575,7 @@ impl HudOverlay {
             radial_document: HudLayoutDocument::from_json(RADIAL_LAYOUT)
                 .expect("bundled radial HUD document is valid"),
             radial_placement: RadialPlacement::default(),
+            glass: radial_glass::Glass::default(),
             offsets: placement::Offsets::default(),
             element_bounds: placement::Bounds::default(),
             edges: crate::status_bar::Reserved::NONE,
@@ -645,8 +659,9 @@ impl HudOverlay {
                 WEAPON_FADE_MS,
             )
         });
+        self.update_glass(look, time_ms);
         let document = match look {
-            HudLook::Radial => &self.radial_document,
+            HudLook::Radial | HudLook::RadialGlass => &self.radial_document,
             HudLook::Classic => &self.classic_document,
             HudLook::Game if font.is_modern() => self
                 .override_document
@@ -715,7 +730,7 @@ impl HudOverlay {
         let logical_screen = [viewport[0] / dpi_scale, viewport[1] / dpi_scale];
         // Each widget's movable element ([`placement`]), and how far the player moved
         // it, in logical pixels.
-        let radial = look == HudLook::Radial;
+        let radial = look.is_radial();
         let mut elements = [None; WIDGET_LIMIT];
         self.tree.clear();
         for (index, widget) in document.widgets.iter().take(WIDGET_LIMIT).enumerate() {
@@ -843,6 +858,8 @@ impl HudOverlay {
                     crosshair_teammate: self.crosshair_teammate,
                     lagometer: &self.lagometer,
                     lagometer_readout: &self.lagometer_readout,
+                    glass: (look == HudLook::RadialGlass).then_some(&self.glass),
+                    time_ms,
                 },
                 &mut output,
             );
@@ -1009,6 +1026,39 @@ impl HudOverlay {
     #[cfg(test)]
     pub(crate) fn preview_speedometer(&mut self, text: &str, x: f32) {
         self.speed.preview(text, x);
+    }
+
+    /// Keep the glass look's memory up to date ([`radial_glass::Glass`]): what each
+    /// meter aims at, and the numbers counting towards their values, written into the
+    /// retained strings while they count. Another look puts the true values back.
+    fn update_glass(&mut self, look: HudLook, time_ms: u64) {
+        if look != HudLook::RadialGlass {
+            if self.glass.forget()
+                && let Some(values) = self.values
+            {
+                self.format_values(values);
+            }
+            return;
+        }
+        let targets = [
+            self.ratios[0].target(),
+            self.ratios[1].target(),
+            self.ratios[2].target(),
+            self.ammo_ratio.target(),
+        ];
+        self.glass.observe(targets, time_ms);
+        if let Some(values) = self.values {
+            self.glass.count(
+                values,
+                time_ms,
+                [
+                    &mut self.health_value,
+                    &mut self.armor_value,
+                    &mut self.force_value,
+                    &mut self.ammo_value,
+                ],
+            );
+        }
     }
 
     pub(crate) fn displayed_ratios(&self) -> [f32; 3] {

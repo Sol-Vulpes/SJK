@@ -4792,9 +4792,27 @@ itself would count as activity.
 
 `cg_hudStyle` chooses `game`, the status HUD of the game's own menu files (the
 original Jedi Academy HUD, or a custom HUD pack that replaces `ui/hud.menu`),
-or SJK's own `classic` or `radial` layout. The default is `game`, the classic
+or SJK's own `classic`, `radialglass` ("SJK radial") or `radial` ("SJK radial
+classic") layout. The default is `game`, the classic
 HUD, and a saved `cg_hudStyle` is kept (but the retired `modern`, see
-[Menu style](#menu-style)). `cg_hudFiles`
+[Menu style](#menu-style)).
+
+Since 10/12/2026 (Sol: "a SJK Radial classic for the current one and a new one, a
+bit more shiny") the radial layout comes in two looks over one layout document, so
+the spacing and height sliders, the HUD edit mode and the overflow band act on both.
+`radial` keeps the look it always had, named "SJK radial classic" in the picker: a
+player who had chosen it keeps it untouched. `radialglass`, "SJK radial"
+([radial_glass.rs](../crates/sjk-viewer/src/hud/radial_glass.rs)), draws it in the
+SJK UI's glass: each meter on a band of dark glass between two thin gold lines, the
+readout pills the same glass in a gold edge, the bars glowing softly round a lighter
+core with a bright head at their leading end that breathes gently; a meter that
+rises has a light running up it to its new end (0.65 s), one that falls flashes
+white over what it lost (0.42 s), and health, armour, Force and ammunition count to
+a new value (0.32 s) instead of jumping. The motion follows the SJK UI's effects:
+with `ui_effects 0`, or Tactical mode over a match, the glass, edges, glows and head
+stay and nothing moves, the numbers jumping. A few arc strokes a meter, nothing
+allocated per frame. Checked in snapshots (`radial_glass_hud_snapshot`), not in a
+running game. `cg_hudFiles`
 names the menu list, `ui/jahud.txt` by default; `1` gives the text-only HUD, `2` the
 Jedi Knight II HUD with its pictures built in, and EternalJK's `3`/`4` name its elegance and JoF HUD lists when those files are
 installed. `cg_hudPack` names the PK3 whose HUD to use when several replace
@@ -4900,7 +4918,8 @@ player over a retail levelshot, and its PK3 or list file under it, the HUD in
 use marked. The list holds each installed PK3 that ships `ui/hud.menu` in
 install order (the game's own archives as "Jedi Academy", others by file name
 without a `zz_` load-order prefix), every other `ui/*hud*.txt` list that
-describes a HUD, the text-only HUD, and SJK's radial and classic layouts, which
+describes a HUD, the text-only HUD, and SJK's layouts ("SJK radial", "SJK radial classic" and "SJK
+classic"), which
 the live HUD's own code draws over the same levelshot for the same player, so
 hovering their names shows them as a match does. Arrows, the wheel or the
 pointer highlight; Enter or a click uses the HUD and closes; Escape closes.
@@ -7495,6 +7514,17 @@ While the wheel is open:
 - The scroll and the left and right buttons do nothing else: no weapon change, no
   attack. Their releases are the wheel's too, while an attack held before the
   wheel opened is released as usual.
+
+Since 10/12/2026 the wheel moves with the SJK UI's effects ([ring.rs](../crates/sjk-viewer/src/quick_wheel/ring.rs),
+`ring::Motion`; the look itself is in [sjk-ui.md](sjk-ui.md#where-the-menus-use-them)):
+it fades in as it opens, its sectors rising into place one after another (0.3 s
+each, 22 ms apart); the light slides from the sector left to the one the mouse
+reaches (0.14 s) while that choice's picture grows and lifts; the name in the middle
+rises in over a gold line drawing out (0.2 s); and letting go on a choice keeps the
+wheel drawn 0.3 s more, a ring spreading from the picked picture as it fades. The
+command runs at once, as before; the fade is only drawn (`QuickWheel::is_drawn`),
+the input and the HUD are back as the key is released. With the effects off it opens
+and closes at once in its settled look.
 
 ### Force page
 

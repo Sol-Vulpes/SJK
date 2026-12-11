@@ -3197,15 +3197,49 @@ fn quick_wheels(shots: &mut Snapshot) {
         ("quick-wheel-weather", 2, [80.0, 20.0], &[0, 6, 7]),
         ("quick-wheel-weather-middle", 2, [6.0, -4.0], &[3, 6, 7]),
     ];
-    for (name, page, pointer, marked) in cases {
-        let mut state = QuickWheel::default();
-        let now = std::time::Instant::now();
-        state.open(shown(marked), page, now);
-        state.moved(pointer);
-        state.build(VIEWPORT, now);
+    let save = |state: &QuickWheel, name: &str| {
         let mut vertices = Vec::new();
         state.append_text(None, &mut vertices, &shots.font.font, VIEWPORT);
         shots.save(name, state.draw_list(), &vertices, true);
+    };
+    let ms = |millis: u64| std::time::Duration::from_millis(millis);
+    for (name, page, pointer, marked) in cases {
+        let mut state = QuickWheel::default();
+        let now = std::time::Instant::now();
+        // Opened and pointed long ago: at rest.
+        state.open(shown(marked), page, now - ms(5_000));
+        state.moved(pointer);
+        state.build(VIEWPORT, now - ms(2_000));
+        state.build(VIEWPORT, now);
+        save(&state, name);
+    }
+    // In motion (the SJK UI's effects): opening, the light sliding to the next
+    // choice, and a pick rippling as the wheel fades.
+    let now = std::time::Instant::now();
+    for opened in [50, 120, 220] {
+        let mut state = QuickWheel::default();
+        state.open(shown(&[]), 0, now - ms(opened));
+        state.build(VIEWPORT, now);
+        save(&state, &format!("quick-wheel-opening-{opened}ms"));
+    }
+    for slid in [40, 90] {
+        let mut state = QuickWheel::default();
+        state.open(shown(&[]), 0, now - ms(5_000));
+        state.moved([60.0, -60.0]);
+        state.build(VIEWPORT, now - ms(2_000));
+        state.moved([40.0, 40.0]);
+        state.build(VIEWPORT, now - ms(slid));
+        state.build(VIEWPORT, now);
+        save(&state, &format!("quick-wheel-slide-{slid}ms"));
+    }
+    for picked in [60, 160] {
+        let mut state = QuickWheel::default();
+        state.open(shown(&[]), 0, now - ms(5_000));
+        state.moved([60.0, -60.0]);
+        state.build(VIEWPORT, now - ms(2_000));
+        assert!(state.release().is_some());
+        state.build(VIEWPORT, std::time::Instant::now() + ms(picked));
+        save(&state, &format!("quick-wheel-picked-{picked}ms"));
     }
 }
 /// Only the radial HUD, for a quicker look than the whole set.
@@ -3221,9 +3255,90 @@ fn radial_hud_snapshot() {
     radial_hud(&mut shots);
 }
 
-fn radial_hud(shots: &mut Snapshot) {
-    use crate::hud::{HudLook, HudOverlay, HudVisibility};
-    let visibility = HudVisibility {
+/// Only the glass radial HUD ("SJK radial", `cg_hudStyle radialglass`): the radial
+/// states at rest, then a hit (what it took flashing, the numbers counting down), a
+/// pickup (a light running up the meters) and the same hit with the effects still.
+#[test]
+#[ignore = "reads the installed game data named by JKA_GAME_DATA"]
+fn radial_glass_hud_snapshot() {
+    let (_, vfs) = art();
+    let mut shots = Snapshot {
+        font: crate::text::load_modern(1.0, None).expect("build the menu font"),
+        icons: HashMap::from([(crate::ui_renderer::LOGO_TEXTURE.0, logo_icon())]),
+        in_match: match_backdrop(&vfs),
+    };
+    radial_hud_in(&mut shots, crate::hud::HudLook::RadialGlass, "hud-glass");
+    radial_glass_motion(&shots);
+}
+
+fn radial_glass_motion(shots: &Snapshot) {
+    use crate::hud::{HudLook, HudOverlay};
+    let viewport = [1920.0, 1080.0];
+    let state = |health: i32, armor: i32, ammo: i32| {
+        (
+            sjk_client::HudDataSource {
+                health,
+                armor,
+                force: 80,
+                weapon: 5,
+                ammo: Some(ammo),
+                saber_style: None,
+            },
+            [
+                health as f32 / 100.0,
+                armor as f32 / 100.0,
+                0.8,
+                ammo as f32 / 300.0,
+            ],
+        )
+    };
+    let shoot = |hud: &mut HudOverlay, name: &str, time: u64| {
+        let _ = hud.layout(
+            &shots.font.font,
+            HudLook::RadialGlass,
+            viewport,
+            1.0,
+            radial_visibility(),
+            time,
+        );
+        let mut vertices = Vec::new();
+        crate::ui_renderer::append_text_commands(
+            hud.draw_list(),
+            |id| hud.resolve_text(id),
+            &mut vertices,
+            &shots.font.font,
+            viewport,
+            crate::text::TextStyle::NEUTRAL,
+        );
+        shots.save_at(name, hud.draw_list(), &vertices, true, viewport);
+    };
+    for still in [false, true] {
+        crate::menu::sjk::effects::hold_still(still);
+        let mut hud = HudOverlay::new();
+        let (values, ratios) = state(100, 80, 240);
+        hud.preview_values(values, ratios);
+        shoot(&mut hud, "hud-glass-before-hit", 1_000);
+        // A hit: 55 health and 50 armour gone, five shots fired.
+        let (values, ratios) = state(45, 30, 235);
+        hud.preview_values(values, ratios);
+        if still {
+            shoot(&mut hud, "hud-glass-hit-still", 1_080);
+            continue;
+        }
+        shoot(&mut hud, "hud-glass-hit-80ms", 1_080);
+        shoot(&mut hud, "hud-glass-hit-250ms", 1_250);
+        // A pickup: health and armour back up.
+        let (values, ratios) = state(95, 75, 235);
+        hud.preview_values(values, ratios);
+        shoot(&mut hud, "hud-glass-heal-150ms", 3_150);
+        shoot(&mut hud, "hud-glass-heal-400ms", 3_400);
+    }
+    crate::menu::sjk::effects::hold_still(false);
+}
+
+/// What the radial HUD snapshots show: the status, the crosshair, no timer.
+fn radial_visibility() -> crate::hud::HudVisibility {
+    crate::hud::HudVisibility {
         hud: true,
         elements: true,
         status: true,
@@ -3236,25 +3351,26 @@ fn radial_hud(shots: &mut Snapshot) {
         lagometer: false,
         ground_hud: false,
         menu_hud: false,
-    };
+    }
+}
+
+fn radial_hud(shots: &mut Snapshot) {
+    radial_hud_in(shots, crate::hud::HudLook::Radial, "hud-radial");
+}
+
+/// The radial states in `look`, each named `prefix`-state.
+fn radial_hud_in(shots: &mut Snapshot, look: crate::hud::HudLook, prefix: &str) {
+    use crate::hud::HudOverlay;
+    let visibility = radial_visibility();
     let states = [
-        ("hud-radial-full", 100, 100, 100, 5, Some(300), None, 1.0),
-        ("hud-radial-hurt", 38, 20, 62, 5, Some(120), None, 0.4),
-        ("hud-radial-low", 18, 0, 8, 5, Some(4), None, 0.013),
-        ("hud-radial-saber", 83, 40, 100, 3, None, Some(2), 0.0),
-        ("hud-radial-strong", 61, 15, 45, 3, None, Some(3), 0.0),
-        ("hud-radial-fast", 100, 100, 100, 3, None, Some(1), 0.0),
+        ("full", 100, 100, 100, 5, Some(300), None, 1.0),
+        ("hurt", 38, 20, 62, 5, Some(120), None, 0.4),
+        ("low", 18, 0, 8, 5, Some(4), None, 0.013),
+        ("saber", 83, 40, 100, 3, None, Some(2), 0.0),
+        ("strong", 61, 15, 45, 3, None, Some(3), 0.0),
+        ("fast", 100, 100, 100, 3, None, Some(1), 0.0),
         // Just spawned (125) over a large shield picked up at 99 (199).
-        (
-            "hud-radial-overheal",
-            125,
-            199,
-            100,
-            5,
-            Some(300),
-            None,
-            1.0,
-        ),
+        ("overheal", 125, 199, 100, 5, Some(300), None, 1.0),
     ];
     // The 4:3 frame, then the same states on a 16:9 screen: the rings keep their place
     // relative to the screen's height.
@@ -3264,7 +3380,7 @@ fn radial_hud(shots: &mut Snapshot) {
             .into_iter()
             .flat_map(|state| screens.map(|screen| (state, screen)))
     {
-        let name = format!("{name}{suffix}");
+        let name = format!("{prefix}-{name}{suffix}");
         let mut hud = HudOverlay::new();
         let values = sjk_client::HudDataSource {
             health,
@@ -3283,14 +3399,7 @@ fn radial_hud(shots: &mut Snapshot) {
                 ammo_ratio,
             ],
         );
-        let _ = hud.layout(
-            &shots.font.font,
-            HudLook::Radial,
-            viewport,
-            1.0,
-            visibility,
-            0,
-        );
+        let _ = hud.layout(&shots.font.font, look, viewport, 1.0, visibility, 0);
         let mut vertices = Vec::new();
         crate::ui_renderer::append_text_commands(
             hud.draw_list(),
