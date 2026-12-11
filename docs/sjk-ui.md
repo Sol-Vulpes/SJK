@@ -3487,12 +3487,15 @@ nine moments, 1080p, 4K, 4:3, 21:9 and 720 lines, in the families and in Inter).
 10/12/2026, Sol's request ("remake the medals into 3d models, with better effects
 too"). Every medal is a 3D model built by
 [scripts/medals/build_medals.py](../scripts/medals/build_medals.py) (Blender, headless) from
-the 2D art's shapes: the ribbon a curved cloth strip in its ribbon bar's stripes on a
-bar, the bail, and the medallion in bevelled relief (Tester's bronze cog round a steel
-cog with a lightsaber hilt whose emitter is lit; Contributor's silver hexagon with a
-circuit tree whose ten nodes glow cyan; Bug Hunter's gunmetal ring and lugs round green
-glass with a glowing crosshair and a bug in relief; Supporter's and Videographer's gold
+the 2D art's shapes: the ribbon a curved cloth strip in its ribbon bar's stripes (the
+Tester's slanted as hazard tape, as its 2D art had them) on a bar, the bail, and the
+medallion in bevelled relief (Tester's bronze cog round a steel cog with a chunky
+lightsaber hilt whose emitter is lit and leaves a short orange flame; Contributor's
+silver hexagon with a circuit tree whose traces and ten nodes glow cyan; Bug Hunter's
+gunmetal ring and lugs round deep green scope glass with a glowing crosshair and a bug
+in relief; Supporter's and Videographer's gold
 and steel star round an amber or cyan gem, Videographer's with a film camera on it).
+The script bakes each vertex's occlusion (rays cast round it), so recesses are darker.
 The models are `assets/medals/models/<id>.medal` ([model.rs](../crates/sjk-viewer/src/medals/model.rs),
 the format in the script).
 
@@ -3502,8 +3505,14 @@ the screen asks for it live (`medals::model::show`, through `rank::Art::live`) a
 as it is drawn ([medal_model.rs](../crates/sjk-viewer/src/ui_renderer/medal_model.rs),
 `medal_model.wgsl`), 4x multisampled, its metals reflecting a small studio (a key
 softbox upper left, a cool fill, a rim light in the medal's own colour, the lamp over it
-and the moving band of light), cloth ribbed with a sheen, glass under a clear coat, lit
-parts glowing with a soft halo. It is framed exactly as the pictures, so every effect
+and the moving band of light). The metal is spun round the medallion's middle (rubbed
+along on the bar), with fine scratches that catch the light, grime in the recesses and
+brighter worn edges; the ribbons are a plain weave with a satin sheen; glass and gems
+glow from within, deepest at their edges, the light bent to the lower right, under a
+clear coat with a hot spot and a fresnel rim (a flat pane, as Bug Hunter's, is shaded
+as a low dome). The lit parts and the hot spots are also written to a second target,
+which the finish spreads into a halo round them (only what shines blooms). The grain
+is faded out where it is finer than a pixel. It is framed exactly as the pictures, so every effect
 laid over them (rank lights, glow, rings) still lands on the medallion. About 20 000
 triangles a medal, drawn only on frames a screen asks; the textures are let go 10 s
 after the last ask. A GPU error turns the live medals off for the session and the
