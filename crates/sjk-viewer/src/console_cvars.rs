@@ -114,6 +114,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Draw SJK's map edits: props hidden, models placed and textures swapped by the SJK team (on by default)",
         ),
         CvarDefinition::new(
+            crate::map_edits::SEASONAL_CVAR,
+            true,
+            archive,
+            "Draw the seasonal ones among SJK's map edits, such as the Christmas decorations (on by default)",
+        ),
+        CvarDefinition::new(
             "cg_remaps",
             2_i64,
             archive,
@@ -507,6 +513,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
              rate with com_maxfpsMonitor 1; 0 is uncapped",
         ),
         CvarDefinition::new("cg_drawFPS", false, archive, "Display FPS and frame time"),
+        CvarDefinition::new(
+            crate::hud::family::FPS_DETAILS_CVAR,
+            true,
+            archive,
+            "Show the frame times under the frame rate (cg_drawFPS); 0 shows the rate alone",
+        ),
         CvarDefinition::new(
             crate::frame_timings::DRAW_CVAR,
             0_i64,

@@ -26,7 +26,7 @@ The holocron drops come in four tiers, each a holocron of its own since 17/10/20
 (uncommon, green), the Great Holocron (rare, blue), the Sith pyramid (legendary, purple)
 and, since 21/10/2026, the engram (mythical, gold: triangular plates with glowing seams
 and a white-hot core, breathing).
-The cube, the pyramid and the engram are Sol's sculpted models (below). The kyber crystals (`kyber_uncommon`, `kyber_rare`,
+The pyramid is Sol's sculpted model; the cube and the engram are designed by script (below). The kyber crystals (`kyber_uncommon`, `kyber_rare`,
 `kyber_legendary`, `kyber_mythical`, 21/10/2026: the kyber prism that was the mythical
 holocron until then, in each tier's colours, plainer the commoner) are made with them
 ([holocrons.md](../../../../docs/holocrons.md#kyber-crystals)). The shapes are in
@@ -100,20 +100,31 @@ by 7 (`SITH_SCALE`), keeps the body's flat top under the eye and models the cap 
 own centre; the eye is still drawn by the script. To change the shape, edit the low poly
 in Blender, bake again and export it triangulated with normals and picture coordinates.
 
-The Jedi cube and the engram are Sol's sculpted models too (08/11/2026), in
-`art/jedi_cube/` and `art/gold_engram/` (`<folder>.obj`): Sol generated them (Tripo, about
-1.9 million triangles with an 8K picture each). The cube is one object `low_body`, the
-convex hull of the high one dissolved flat and decimated to 300 triangles. The engram is
-38 objects `plate_NN`, one per tile: the high poly's faces within 2 % of its size of the
-convex hull fall apart at the grooves into one patch per tile, and each patch's outline in
-its own plane (grown by 6 %) is a flat plate, 301 triangles in all. Each has `body.jpg` (the base colour baked
-through an emission pass, as a diffuse bake drops a metal's colour, times 60 % of the
-baked ambient occlusion), `body_glow.jpg` (the cube's green glass alone; the engram's dark
-rims round its plates, in a warm gold-white) and `body_n.png` (green flipped as above).
-The script centres each on the holocron and scales it (the engram's plates become slabs
-with walls and an inner face, `PLATE_DEPTH` deep, round a core it sizes inside them) (`JEDI_CUBE_SCALE`,
-`GOLD_ENGRAM_SCALE`); the share of each glow picture the glow stage adds is `SCULPTS` in
-holocron_assets.py.
+The Jedi cube and the engram are designed by script since 10/12/2026
+([holocron_sculpts.py](../../../../scripts/holocron_sculpts.py)), in `art/jedi_cube/` and
+`art/gold_engram/` (`<folder>.obj`, in model units). From 08/11/2026 they were Sol's
+generated models (Tripo) decimated and baked like the pyramid, which Sol found too lumpy;
+now every face is placed on purpose and the detail (engraved lines, raised emblems,
+rounded bevels) is written as height fields and baked into the pictures:
+
+- the cube is one object `low_body` (788 triangles): a steel body with bevelled edges,
+  on each face a frame with engraved lines, a glowing green channel and a recessed glass
+  panel with its emblem (a ringed four-pointed star on the sides, a hexagon in two rings
+  on top and bottom), and on each corner a bevelled cap whose cut-off tip is a glowing
+  jewel;
+- the engram is 20 objects `plate_NN` (140 triangles before its walls): the faces of an
+  icosahedron stretched a little along its height, each a slab with a bevelled rim
+  rising to its top, engraved with an inset line and three spokes into a hexagonal boss.
+  Every vertex of a plate carries the plate's normal (so its breathing moves it as one);
+  the rims' slope is in the normal map, solved against the frame the stage program builds.
+
+Each has `body.jpg` (the colour, the engravings darkened), `body_glow.jpg` (the lit
+parts alone: the cube's channels, emblem lines and jewels; the engram's engraved lines,
+warm gold-white) and `body_n.png` (green along t, down, as above). The script centres
+each on the holocron (the engram's plates become slabs with walls and an inner face,
+`PLATE_DEPTH` deep, round a core it sizes inside them); the share of each glow picture
+the glow stage adds is `SCULPTS` in holocron_assets.py. To change either, edit
+holocron_sculpts.py and run it, then the `tiers` command below.
 
 `--art <key>=<picture>` (`rare`, `kyber`) tries another picture without replacing the file:
 

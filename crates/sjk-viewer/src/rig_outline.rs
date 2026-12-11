@@ -150,6 +150,15 @@ fn place(position: [f32; 3]) -> [i32; 3] {
     position.map(|axis| (axis / WELD).round() as i32)
 }
 
+/// A vertex's normal as modelled, before a `roundlight` line turned it for the light.
+fn modelled(surface: &Surface, index: usize) -> Vec3 {
+    let normal = surface
+        .modelled_normals
+        .get(index)
+        .unwrap_or(&surface.vertices[index].normal);
+    Vec3::from_array(*normal)
+}
+
 /// The shells of `surfaces` per `outlines` ([`parse`]), in the order of their surfaces.
 /// Shells themselves are never outlined again.
 pub(crate) fn shells(surfaces: &[Surface], outlines: &[Outline]) -> Vec<Surface> {
@@ -164,11 +173,11 @@ pub(crate) fn shells(surfaces: &[Surface], outlines: &[Outline]) -> Vec<Surface>
     // Every outlined vertex's normal, by place.
     let mut normals: HashMap<[i32; 3], Vec<Vec3>> = HashMap::new();
     for (surface, _) in &outlined {
-        for vertex in &surface.vertices {
+        for (index, vertex) in surface.vertices.iter().enumerate() {
             normals
                 .entry(place(vertex.position))
                 .or_default()
-                .push(Vec3::from_array(vertex.normal));
+                .push(modelled(surface, index));
         }
     }
     outlined
@@ -177,8 +186,9 @@ pub(crate) fn shells(surfaces: &[Surface], outlines: &[Outline]) -> Vec<Surface>
             let vertices = surface
                 .vertices
                 .iter()
-                .map(|vertex| {
-                    let own = Vec3::from_array(vertex.normal);
+                .enumerate()
+                .map(|(index, vertex)| {
+                    let own = modelled(surface, index);
                     let smooth = normals
                         .get(&place(vertex.position))
                         .map_or(own, |here| {
@@ -201,6 +211,7 @@ pub(crate) fn shells(surfaces: &[Surface], outlines: &[Outline]) -> Vec<Surface>
             Surface {
                 shader: SHADER.to_owned(),
                 material: surface.material.clone(),
+                modelled_normals: Vec::new(),
                 outline: Some(line.color),
                 vertices,
                 indices,
@@ -228,6 +239,7 @@ mod tests {
         Surface {
             shader: format!("textures/{material}.png"),
             material: Some(material.to_owned()),
+            modelled_normals: Vec::new(),
             outline: None,
             indices: vec![0, 2, 1],
             vertices,
@@ -319,6 +331,24 @@ mod tests {
         assert!(super::shells(&shells, &[line("0.5")]).is_empty());
         assert!(super::shells(std::slice::from_ref(&source), &[]).is_empty());
         assert!(super::shells(std::slice::from_ref(&source), &[line("Body none")]).is_empty());
+    }
+
+    #[test]
+    fn a_face_lit_round_is_outlined_along_its_modelled_normals() {
+        let front = [0.0, -1.0, 0.0];
+        let mut face = surface(
+            "Face",
+            vec![
+                vertex([-2.0, 0.0, 10.0], front),
+                vertex([2.0, 0.0, 10.0], front),
+                vertex([0.0, 0.0, 14.0], front),
+            ],
+        );
+        let rounds = [("face".to_owned(), 1.0)];
+        super::super::round_normals(std::slice::from_mut(&mut face), &rounds);
+        assert_ne!(face.vertices[1].normal, front);
+        let shells = shells(std::slice::from_ref(&face), &[line("0.5")]);
+        assert_eq!(shells[0].vertices[1].position, [2.0, -0.5, 10.0]);
     }
 
     #[test]

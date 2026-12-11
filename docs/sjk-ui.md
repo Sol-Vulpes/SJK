@@ -204,17 +204,19 @@ snapshots, the HUD picker's picture), a backdrop draws its tint alone, opaquer
 One frame tells a thing's tier on every page that lists things (15/11/2026, idea 2 of the
 Collection's ideas round, Sol's pick): `kit::tier_frame(rect, tier, size)`
 ([tier_frame.rs](../crates/sjk-viewer/src/menu/sjk/tier_frame.rs)) at three sizes, a tile
-(the bar along its top), a list's row (the bar down its start) and a short line, each step
-up the tiers adding one touch to the one under it so the tier reads at a glance, for a
-colour-blind player too:
+a list's row and a short line, each step up the tiers adding one touch to the one under it
+so the tier reads at a glance, for a colour-blind player too. No bar along a side or the top
+(Sol, 10/12/2026: the coloured side bar read as "AI design"; until then Uncommon on drew one
+along a tile's top and down a row's start): the tier is in the whole frame, its edge and its
+mark.
 
 | Tier | Frame |
 | --- | --- |
 | Common | Plain dark glass, a holo hairline |
-| Uncommon | + the tier's bar |
-| Rare | + the edge tinted the tier's colour and a soft glow from the bar |
+| Uncommon | + the glass and its edge tinted the tier's colour |
+| Rare | + the edge stronger and a soft glow falling from the top |
 | Legendary | + corner brackets and a faint halo round the frame |
-| Mythical | + the full edge, lit inside too, the bar along the whole top, and a slow sheen crossing it now and then on the thing chosen alone (off with `ui_rarityEffects 0`) |
+| Mythical | + the full edge, lit inside too, and a slow sheen crossing it now and then on the thing chosen alone (off with `ui_rarityEffects 0`) |
 | Secret | Outside the ladder (hand-given): its red edge, an inner line of its own and its own mark |
 
 The thing chosen takes a gold wash over the glass (its page rings it gold), so a Mythical
@@ -346,14 +348,78 @@ each inside an area the screen already had (nothing laid out anew for them):
 
 | Where | Effects | How |
 | --- | --- | --- |
-| Every kit button (`kit::look_button`) | Press (16), ripple on the main (gold) button, shimmer (10) on the main button the pointer rests on, moving border (4) on the keyboard's button | A click sinks the button and springs it back; the gold one ripples from the click (from its middle when the keys activate it through the canvas). The shimmer sweeps once on arrival and every 2.4 s while the pointer stays. The moving border shows only once a key was pressed last (the pointer moving hides it again), so a pointer player never sees a light running round a button the screen merely selected |
-| Main page, servers' column | Lamp (1) + text reveal (5) | A lamp over the column's top (its area fixed from the column's rule to the right margin, over the heading and the first server's name), and the heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still under the lamp's gentle breathing |
-| Collection hall tiles | Spotlight (3) + glowing edge (9) | The tile under the pointer takes the soft light under it and its edge lit nearest it, eased in and out (`tile_shine::HoverEase`); they ease away when the keys move. The chosen tile keeps its gold frame |
+| Every kit button (`kit::look_button`) | Press (16), glowing edge (9), ripple on the main (gold) button, shimmer (10) on the main button the pointer rests on, moving border (4) on the keyboard's button | A click sinks the button and springs it back; the gold one ripples from the click (from its middle when the keys activate it through the canvas). The edge of any button the pointer rests on lights nearest it, eased in and out. The shimmer sweeps once on arrival and every 2.4 s while the pointer stays. The moving border shows only once a key was pressed last (the pointer moving hides it again), so a pointer player never sees a light running round a button the screen merely selected |
+| Every lit row or entry (`kit::band`, `kit::band_eased`, `kit::lit_band`, the lit entry of `kit::rail_lit`, `kit::list_marked`'s rows) | Glowing edge (9) + spotlight (3) | Since `personal/fx-kit` (10/12/2026) a lit row has no bar at its side (Sol: side stripes read as "AI design"). It is a soft wash of the line-work and the theme's gold under a faint gold edge; with the effects on, its edge glows brightest nearest the pointer (felt from 40 px off it) or round its middle when the keys lit it, and a soft light sits under the pointer while it is on the row. `band_eased` eases the band in and out (about a third of a second) with the row's token, so it follows the pointer or the keys down a list, the row left fading behind it. The rail keeps its thin line; its chosen entry is told by its brighter words on such a band. Off: the wash and the faint edge |
+| Segments, switches, fields, cyclers, colour chips (`kit::segments`, `kit::switch_for`, `kit::field`, `kit::cycler`, `kit::chips`) | Press (16), ripple, glowing edge (9) | A segment sinks when clicked and the one it lights ripples from the click; the segment under the pointer lights its edge. A switch given its token (`switch_for`, Settings' rows) sinks when pressed, its knob slides across when it flips (180 ms, ease-out; only the switch the player is on is followed, four at most a canvas) and its edge glows while focused or hovered. A field or cycler glows round its edge under the pointer, softer while the keys focus it; the colour chip under the pointer glows round its ring |
+| Tiles (`kit::tile_light`) | Spotlight (3) + glowing edge (9) | For any tile or card the pointer rests on: the Collection hall's light, eased with the tile's token; a selected tile keeps its edge lit round its middle. The main page's profile card takes it |
+| Pop-up cards (`kit::card`) | Spotlight (3) + glowing edge (9) | The pointer over the card: a soft light under it and the card's edge lit nearest it |
+| Sub-headings (`kit::heading_revealed`) | Text reveal (5) | A heading appearing word by word, its rule drawing out after it. Settings' headings do when a page shows (one after another, 140 ms apart; not while a search is typed) |
+| Main page's entries and servers | Press (16), lit band, [hover backdrop](#hover-backdrop) | An entry clicked sinks and springs back; the entry or server under the pointer stands on the hover backdrop's sliding pill; the server chosen by the keys is on an eased lit band (its old gold bar is gone) |
+| Settings | Lit band, glowing edge, reveal, [hover backdrop](#hover-backdrop) | The chosen category and the chosen row on a lit band (no gold pill by the rail); the category or row under the pointer on the hover backdrop's pill, sliding from one to the next (since `personal/fx-hover`; before, a fainter band); switches slide; headings appear as a page shows |
+| Chat dock's field (main page) | | Lit, its line glows softly under the words; the gold bar at its left is gone |
+| Loading screen (since `personal/loading-screen`) | Shimmer (10), lamp (1), spotlight (3), decrypt (11), glowing edge (9), rise | A light sweeps along the gold of the load line every 1.6 s while it loads; a lamp hangs over the player's model with a soft light swaying behind it; their name resolves letter by letter; the map window's edge glows where a light goes round it; the kyber and the collection's tiles rise in one after another and the tip fades in ([Loading](#loading)) |
+| Main page, servers' column | Text reveal (5) | The heading ("Recent servers" or "Start here") appearing word by word the first time the page shows in a session; after that it stands still. The lamp that hung over it went on `personal/fx-keys` (10/12/2026, Sol: "seems out of place") |
+| Every key cap ([key caps](#key-caps)) | Press (16), ripple, glowing edge (9), moving border (4) | The caps of the key the player holds sink onto their lip, flash and ripple; a clickable hint's caps glow under the pointer and sink when clicked; Key bindings' cap awaiting a key listens |
+| Collection hall (since `personal/fx-collection`) | Rise, reveal (5), number ticker (12), spotlight (3), glowing edge (9), tilt (7), focus (14), moving border (4) | When the hall shows (opened, or back after a second away) its tiles rise in one after another (45 ms apart, 420 ms each, from 22 px below, fading in), each tile's name coming in word by word as it rises, and the counts tick up from nothing over 1.1 s: "7 of 389 collected" and the bars under it, each tile's count ("7/7", "0/61"), the Kybers tile's tier counts and bars, the Achievements tile's figure. The tile under the pointer leans gently towards it (a little under half a card's tilt), takes a spotlight under it and its edge lit nearest it; the other tiles are veiled in dark glass (up to 55 %), all eased (`tile_shine::HoverEase`). The chosen tile keeps its gold frame, which steps back while the pointer lights it; with the keys moving last, a light runs round the chosen tile's edge |
+| Collection pages (since `personal/fx-collection`) | Rise, spotlight (3), glowing edge (9), tilt (7), focus (14), number ticker (12) | Every grid and list the hall opens answers alike ([collection_fx.rs](../crates/sjk-viewer/src/collection_fx.rs), `fx::Lights`): its things rise in one after another as the page shows (a wall's tiles in a diagonal sweep from its top left), the one under the pointer lit (spotlight and glowing edge) and the others veiled. Tiles lean towards the pointer: the Kybers wall's, the Tags wall's, the Forge's grid and its shop offers (gentler); rows stay flat: Toys, Inventory, History, the Forge's list, the Holocrons page's tiers and dormant kybers (whose counts tick up). The cards keep their own tilt and glare and take the glowing edge; the medals and the achievements' medallions, not tiles, fade back (to 45 %) instead of a veil, the medallion under the pointer glowing gold. Counts tick up as the page shows: the Kybers tier strip's held counts and bars, the Achievements' "n of 61 unlocked" and its bar, the Inventory's wallet. A list's chosen or hovered row (`fx::lit_row`: the Kybers list, Loadouts, the Saber Lab's editor) is a soft band over the whole row, gold-washed and ringed when chosen, its edge glowing under the pointer, never a mark down its side; the Kybers card's name rises into place on each new choice. The buttons are the kit's (press, ripple and shimmer on the gold one) |
 | Profile screen's row of tabs (and the player screen's, both `profile_hub::counted_tabs`) | Focus (14) | The tabs the pointer is not on dim while it rests on one, eased; no lift (they are words, not cards) |
 | Holocrons page and the Forge: credits and kyber shards; the status bar's credits | Number ticker (12) | After a gain (a find, a refund, a reward) the sum counts up to its new value in 1.1 s, laid out on the new sum's width so nothing beside it moves; on the Holocrons page and the Forge the gain (`+1,375`) stands in place of the word under the sum while it shows. A spend shows at once. The bar shows the count without the gain (no room) |
 | Holocron opening (a card's, a kyber's or a tag's name) and the new medal pop-up's name | Decrypt (11) | The name resolves letter by letter as it fades or rises in, on its own line |
+| Lit rows on the other pages (`lit::band`, `lit::focus_band`, `lit::hover` in [lit.rs](../crates/sjk-viewer/src/menu/sjk/lit.rs)): the server browser, Create game and its map list, the Esc menu's Players, the player menu's pages, the SJK chat panel, the scoreboard's own row and the smaller pages (debug panel, spawn panel, staff panel, keys, model sync, identity, credits...) | Glowing edge (9), spotlight (3), moving border (4) | Since `personal/fx-browser` (10/12/2026, Sol: "avoid that coloured bar on the side"), the chosen or focused row is lit as a whole instead of carrying a gold bar on its left: a warm band in a thin gold edge, the edge glowing round the pointer when it is near, else round the row's middle; the keyboard's row also takes the moving border once the keys moved last. The row under the pointer takes a faint wash, a soft spotlight and its edge lit nearest the pointer, eased in and out. Since `personal/fx-keys` this band, the kit's (`kit::lit_band`) and the Collection's
+(`collection_fx::lit_row`) are three looks of one painter, `kit::paint_band` (`kit::BandLook`:
+its washes, edge, spotlight and glowing edge), each unchanged. Team colours (the Esc menu's Players) are a dot before the name, not a bar. A chat name's card (`sender_card.rs`) marks an SJK player by a gold edge all round, not a bar along its top; a line that mentions the player is a gold band in a thin gold edge, not a bar at its side. Off: the band and its thin edge |
+| Server browser: the chosen server | Decrypt (11), tilt (7), spotlight (3), glowing edge (9), number ticker (12) | Choosing a server resolves its name letter by letter in its colours (`lit::decrypt`, left-aligned, a second line going on after the first); the pointer on the map's picture leans it towards the pointer under a soft light with its edge lit; Players and Ping in the details, and each row's players and ping, count to a new value up or down when the servers answer again and stay lit in gold a moment (`lit::Follow`) |
+| Server browser's left column and Create game's controls | Press (16), glowing edge (9) | A click on a cycler (or another control of Create game's rows) sinks it and springs it back, its edge lit round the click and fading; the pointer on a cycler lights its edge nearest it |
+| Create game's map picture, the SJK chat panel's people card | Spotlight (3) + glowing edge (9) | The pointer on them takes the soft light and their edge lit nearest it, eased (`lit::picture`) |
+| Nameplates, the Glow style (`cg_nameplateStyle 3`, [glow.rs](../crates/sjk-viewer/src/hud/nameplate/glow.rs), since `personal/fx-nameplate`) | Glowing edge (9), decrypt (11), shimmer (10) | Over a match, a plate of dark glass in a thin gold edge (grey without SJK, a team's or a duel's colour) glowing on the side facing the crosshair, all round on the player aimed at; the name resolves from gold glyphs when the plate comes into view; a vouched player's plate shimmers every 5 s. The bars are thin lines inside the glass, never a bar at its side. Still with `ui_effects 0` and under Tactical mode, like every effect over a match ([client.md](client.md#nameplates)) |
+| New medal pop-up | Lamp (1) | A lamp over the medal: its white line just above it, its gold cone falling on it, opening as the medal arrives, fading as it leaves |
+| The game's chat feed (since `personal/fx-hud`, 10/12/2026) | Glowing edge (9) | A line that mentions the player is lit as a whole, a warm gold band in a thin gold edge, its edge glowing (`hud_light::lit`); the chosen name in the list under `@` the same. No bar at either's side. Over a match with Tactical mode, the band and its edge, still |
+| The HUD's other pieces (since `personal/fx-hud`) | Glowing edge (9), shimmer (10) | Nothing over the match carries a coloured stripe any more ([hud_light.rs](../crates/sjk-viewer/src/hud_light.rs)): a feat's medal is edged all round in its family's colour, glowing over its top, a slow sheen crossing it once as it settles; the player card's edge is in its team colour, glowing where its leader comes in; the vote card glows over its heading instead of a gold mark beside it; the weapon and Force selector's chosen entry sits on a lit band; Credits' people cards glow by the name instead of a bar down their side |
+| "SJK radial" HUD (`cg_hudStyle radialglass`, since `personal/radial-hud`, [radial_glass.rs](../crates/sjk-viewer/src/hud/radial_glass.rs)) | Shimmer-like run, flash, number ticker (12) | The radial meters on bands of dark glass between thin gold lines, the readout pills the same glass in a gold edge, each bar glowing round a lighter core with a bright breathing head; a light runs up a meter that rises, what a meter loses flashes white, and the numbers count to their new value. "SJK radial classic" (`radial`) keeps the old look. Still with `ui_effects 0` and under Tactical mode: glass, edges, glows and head, no motion ([client.md](client.md#hud-style)) |
+| Quick wheel ([ring.rs](../crates/sjk-viewer/src/quick_wheel/ring.rs), since `personal/radial-hud`) | Rise, glowing light, press ripple, reveal | The band is dark glass cut into one sector a choice by faint lines, each sector's rim a thin gold line. Opening, the wheel fades in and the sectors rise into place one after another; the highlighted sector is washed in gold, brighter by its rim, and the light slides there from the sector left (0.14 s) while its picture grows and lifts outwards over a soft shadow; the name in the middle rises in over a gold line drawing out from its middle; a pick sends a gold ring out from the picture as the wheel fades (0.3 s). The Settings editor's preview draws the settled look. Off: the settled look, opening and closing at once |
+| Chat name card (`sender_card.rs`) | Spotlight (3), glowing edge (9), press (16) | The pointer on the card: a soft light under it and the edge glowing nearest it (gold for an SJK player); its buttons sink when clicked with a ring spreading from the click, their edge lit under the pointer (`hud_light::card`, `hud_light::button`) |
+| Rarity's sheen (`rarity_fx`) | Shimmer (10) | The slanted sheen a Legendary or Mythical (Secret, Unique) thing catches every four seconds is the kit's shimmer: one shaded band with a soft glow, cut to the frame's corners, slowed to the sheen's 1.4 s crossing, in the tier's colour lifted towards white (the stair of fades it was stays with the effects off). It shows wherever `rarity_fx` draws (the Kybers wall and card, the Forge's grid, offers and crafts, the Holocrons page, the player menu), and now also along a held Legendary or Mythical blade's row in the Kybers list (`rarity_fx::sheen_over`) and on its hover card |
+| Holocron opening's reveal | Lamp (1), shimmer (10) | The crate's strip coming to rest lights a lamp over the prize's tile in its colour (a grand find's tile catches a sheen as it lands); the prize arriving (a blade, a tag, kyber shards, or a card once it has turned over) lights a lamp just above it, its cone in the prize's colour falling on it, and a Legendary or Mythical prize catches a slow sheen every four seconds once it has settled (`reveal_light`). Off: the ceremony as before |
 
-Left out, and why: tilt (7) is already the Collection cards' own tilt; flip words (13)
+#### Key caps
+
+Since `personal/fx-keys` (10/12/2026, Sol: "more new cool UI elements for the keys"),
+every key the SJK UI draws is one piece, [keycap.rs](../crates/sjk-viewer/src/menu/sjk/keycap.rs):
+the hints along a page's foot and in its cards (`key_hint`, every page, pop-up and card:
+the main page, Settings, the quick wheel's editor, the emote picker and help, First setup,
+trading, the help cards...), the clickable ones (`key_hint_button`: the top bar's way
+back, the debug panel's toggle, the loading screen's Esc), the in-game menu's tool keys,
+the search pill's `/`, and Key bindings' caps (`keycap::cap`). Same sizes and places as
+before; only the cap changed. The console's caps (drawn on its own text layer) and the
+Use prompt by the crosshair over play keep their own.
+
+- **The cap**: a small glass key, a lighter top face (the line-work's wash, a white glint
+  along its top edge, its own edge) standing on a darker lip (the bottom sixth of its
+  height), so it reads as a key with a little depth rather than an outlined box.
+- **Pressed**: the key pressed last is noted by the keyboard handler (`live::note_key`,
+  its bind name as Key bindings names it, so "Escape", "Esc", "Page up" and "PgUp" are
+  one key; a held key's repeats are not new presses). Every cap showing it sinks onto
+  its lip in 70 ms and stays down while it is held, its edge flashing the theme's bright
+  gold over a gold wash (fading to a glow kept while held), its letters warming to gold,
+  and a ring spreads from its middle (the press's ripple, 650 ms). Let go, it springs
+  back past its place and settles (the press's damped spring). On a page whose key leaves
+  it (Esc, Enter), the next page's caps of that key show it instead.
+- **Clickable** (`key_hint_button`): its caps' edge glows nearest the pointer resting on
+  it, eased, and its words brighten; a click sinks it and ripples from where it landed.
+- **Key bindings**: the focused row's caps are brighter; a key that also does another
+  action has its edge in ember and an ember dot at its top right; an empty slot is a flat
+  recess with a dash; the cap awaiting a key listens (gold words breathing, a light
+  running round it, its row on a gold glow breathing and ringed by a running light too).
+  A key just bound lands: its cap sinks, flashes and ripples, as any pressed key's does.
+- **Off** (`ui_effects 0`, or Tactical over a match): the caps stand still in the same
+  glass, the listening cap and row with a still gold edge.
+
+Plain rounded rectangles, a line and text a cap, and at most one effect command (the
+ripple while it spreads, the glowing edge while hovered, the listening border); nothing
+allocated a frame (a key's name is folded into a number without a copy, `live::key_id`).
+Off-screen pictures: `fx_keys_shots` (`world_shot_fx_keys.rs`).
+
+Left out, and why: tilt (7) beyond the Collection's tiles (the cards have their own); flip words (13)
 has no tagline to roll on any page, and adding one would lay out a new area; the dock (15)
 does not fit the Esc menu's tool strip, whose tools carry their names already and whose
 spreading would push the server and clock line; the unlock banners are drawn in window
@@ -407,6 +473,43 @@ same way (10/12/2026, RTX 5080): its twelve tiles 3.9 us, with the effects 4.5 u
 The text reveal and the tilt add no shader work (a few text runs; four corners mapped),
 nor do the decrypt, ticker, flip words, focus cards, dock and press (text runs, a clip,
 opacity groups, a scale transform and a few rounded rectangles and icons).
+
+#### Hover backdrop
+
+Since `personal/fx-hover` (10/12/2026, Sol: "make backdrops of the things with hover in
+menu somehow, maybe something inspired by aceternity, do an effect when we press it too";
+Aceternity UI's "card hover effect"), the item of a list or grid the pointer rests on stands
+on one soft glass pill, and moving the pointer to the next item slides that pill there
+(a spring on its place and size, stiffness 340, damping 0.8: it arrives in about a quarter
+of a second with the faintest overshoot) instead of each item lighting on its own. It is
+[`kit::Backdrop`](../crates/sjk-viewer/src/menu/sjk/kit/backdrop.rs): a screen begins one
+before a group's items, offers each as it draws it, and finishes it after the last; the
+pill is drawn then and moved back in the canvas's commands to where the group began
+(`DrawList::move_tail`), so it stands behind the items.
+
+- **The pill**: a white-to-holo glass gradient, a faint white edge, a white glint along
+  its top, a faint gold halo just outside, and its edge glowing nearest the pointer (the
+  glowing edge, 9). Appearing, it fades in on the item (16 a second); left, it fades where
+  it was (9 a second); gone, it appears afresh on the next item rather than sliding from
+  far away.
+- **Pressed**: the pill sinks and springs back (the press, 16), a gold flash fades over it
+  (360 ms) and a ring spreads from the click (the ripple).
+- **With the lit band**: the chosen item keeps its lit band; over it the pill fades to
+  three tenths, so the two never double up. The pill hides while the keys moved last
+  (their place is the band's).
+- **Where**: the main page's entries (a pill round the words along the arc) and its
+  servers; Settings' rows and category rail; the server browser's rows and its left
+  column (sources and filters); the player screen's row of tabs (and the debug and spawn
+  panels', which share it); the Collection hall's tiles and every Collection page's tiles
+  and rows (a halo 7 px round each, behind the acrylic tiles, `fx::Lights::backdrop`);
+  the Forge's section chips. These pages' old fainter hover band (`band_eased_by` at half
+  strength, `lit::hover`) gave way to it there; elsewhere `lit::hover` stays.
+- **Off** (`ui_effects 0`, Tactical over a match): the pill stands still on the item the
+  pointer is on, no slide, glow or ring.
+
+A canvas follows six groups at once in fixed storage (`kit::Slides`); per frame a pill is
+five shapes and at most two effect commands. Off-screen pictures: `fx_hover_shots` and
+`fx_hover_forge_shots` (`world_shot_fx_hover.rs`).
 
 #### Effects gallery
 
@@ -511,12 +614,13 @@ The window outside the frame (a wider or a 4:3 window's bands) takes the edge's
 depth. The middle of the screen stays clear. The fades never follow content: no panel,
 scrim or backdrop is sized from what a page shows.
 
-The Esc menu's areas at 1920x1080, in frame pixels (`sjk_view.rs`): a top strip 84
-high (tools left, server line and time right), the left area x 0 to 730 (the dial and
-its entries, or a page's rows), a right column x 1420 to 1920 cut into the match part
-(to y 414), the vote part (to 694) and the chat part, with thin gold rules between them,
-and a bottom strip from y 984 (profile card left, keys centre, version right). At 4:3
-the frame scales whole to the window's width, so every area keeps its proportions.
+The Esc menu's areas at 1920x1080, in frame pixels (`sjk_view.rs`): a top strip 84 high
+(tools left, server line and time right over a player's card), the left area x 0 to 730
+(the dial and its entries, or a page's rows), a right column x 1420 to 1920 cut into the
+match part (to y 414), the vote part (to 694) and the chat part, with thin gold rules
+between them, and a bottom strip from y 984 (profile card left, keys centre, version
+right). At 4:3 the frame scales whole to the window's width, so every area keeps its
+proportions.
 
 ## Main page
 
@@ -628,7 +732,8 @@ open it). Bottom left on the 16:9 frame, from (84, 932), 474 by 96:
 - their name with its colours (Exo 2 at 27);
 - a line of what the SJK hub says: "Verified" (gold) or "SJK player", the medals
   given ("2 medals", left out with none) and the achievements unlocked ("12/34
-  achievements", of the obtainable ones and the retired ones held); without the hub it says "SJK identity off", "Connecting to the hub"
+  achievements", of the obtainable ones: Legacy, the retired ones held, is outside it
+  since 10/12/2026); without the hub it says "SJK identity off", "Connecting to the hub"
   or "SJK hub out of reach", still with this PC's achievements;
 - their model and blade ("Kyle, blue saber", or "Kyle, Sun blade" while they wear a
   blade skin their profile holds, [unlockables.md](unlockables.md)); when the card is
@@ -1228,7 +1333,8 @@ that mode for the visit and leaves the player's choice as it was.
   (`menu::sjk::settings::MODE_SLOT`) on the rows and on Key bindings alike; F2
   (slot 29) switches to the other mode, on the category of the same name.
 - **Rail:** the mode's categories down a lit holo line on the left, each with its
-  settings icon. The one on show is gold with a gold bar on the line; none is lit
+  settings icon. The one on show has gold words on a lit band (`kit::rail_lit`, no gold
+  bar on the line since 10/12/2026), the one under the pointer a lit band too; none is lit
   while a search shows its results.
   - Simple: Display (resolution, render scale since 25/10/2026, display mode, vertical sync, FPS cap, field of
     view, brightness), Graphics (under Preset: the graphics preset dropdown;
@@ -1292,8 +1398,12 @@ that mode for the visit and leaves the player's choice as it was.
   - Key bindings shows every action under its group's sub-heading (Movement,
     Interaction, Weapons, Force powers, Other), its picture before its name
     where it has one, its two keys as caps on the right (a dash for an empty
-    one); the cap awaiting a key turns gold ("Press a key") and the detail
-    column says what to press. The detail column names its keys, default key,
+    one), in the [key caps'](#key-caps) glass: the focused row's brighter, a key
+    that also does another action's with its edge in ember and an ember dot at its
+    top right corner (no bar at the row's side). The cap awaiting a key listens
+    ("Press a key" in gold, a light running round it and round its row, their gold
+    breathing) and the detail column says what to press; the key pressed then lands
+    in its cap, which sinks, flashes and ripples. The detail column names its keys, default key,
     console command and what else its keys do. The search finds actions by
     name, command, key or group. Enter, or a click on the row or its first cap,
     awaits its first key; a click on its second cap, its second; Backspace
@@ -1331,7 +1441,8 @@ that mode for the visit and leaves the player's choice as it was.
     highlighted one on the band, the one in use in gold with its dot), the
     highlighted HUD's picture on the right (16:9, rounded, a thin holo edge)
     with its name and origin under it, and the keys' line under the card.
-    Hovering a name shows its picture; SJK's radial and classic layouts are
+    Hovering a name shows its picture; SJK's layouts (SJK radial, SJK radial classic,
+    SJK classic) are
     drawn on it by the live HUD ([client.md](client.md#hud-style)).
   - Slider peek (since 29/10/2026, after Blep's idea; Settings > Interface,
     `ui_sliderPeek`, on): in the game, holding a slider (its track or knob, not
@@ -1344,7 +1455,8 @@ that mode for the visit and leaves the player's choice as it was.
     once, as does the console opening, a card coming up over Settings or the window
     losing the focus (each takes the release away from Settings). A quick click never fades it, nor does it happen over the main menu's map
     or in First setup's pop-up ([slider_peek.rs](../crates/sjk-viewer/src/settings/slider_peek.rs)).
-  - The focused row has a soft band and a gold bar at its left; a row changed
+  - The focused row (and the one under the pointer) has a lit band whose edge glows
+    nearest the pointer, eased in and out (`kit::band_eased`); a row changed
     from its default a gold dot after its name, and when focused the reset arrow.
     The dot is placed from the name's width as the body font draws it (the
     player's `ui_textScale` and `ui_letterSpacing` included), 8 pixels after
@@ -1374,7 +1486,9 @@ that mode for the visit and leaves the player's choice as it was.
     classic+ groups keep their own lists and headings. Page Down chooses the first
     row of the next section and Page Up of the one before. The icons are all drawn by
     `scripts/settings_icons_draw.py`
-    ([their README](../crates/sjk-viewer/assets/settings/README.md)).
+    ([their README](../crates/sjk-viewer/assets/settings/README.md)); since 10/12/2026
+    Key bindings' is a single gold key cap with a K on its top (`keycap` in the script),
+    not a keyboard (Sol: "show a single key instead").
   - Smarter controls (since 21/11/2026, Sol's request, shaped by the hub's
     [settings usage](client.md#settings-usage): 2,206 runs, 13,951 changes, 2,438
     searches). The cvars and saved values keep their numbers; only the rows differ, in
@@ -1689,8 +1803,8 @@ detail's columns:
 
 - **Pages** (x 470, 360 wide, in the wheel's order: Force, General, Toys, Weather
   by default), under a sub-heading: a row each (56 tall), its
-  name and how many choices it has, the page whose choices show in gold (a gold
-  bar at its left while the focus is elsewhere); the focused row has the band
+  name and how many choices it has, the page whose choices show in gold (on a faint lit
+  band while the focus is elsewhere); the focused row has the band
   and, at its end, Rename, up, down and remove as small round controls (remove
   turns ember while it waits for a second Delete); the Force page's count reads
   "Your powers". Then "+ Add a page" in gold, "+ Add the Force page" in gold
@@ -1748,8 +1862,8 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   server found by a player shows "Playing: " and the player's name in gold under its
   name, and the player has a gold dot in "Playing now" (Sol's request, 10/12/2026,
   "find my friend").
-- **Left:** where the servers come from down a lit rail, All servers and
-  Favourites with how many of each answered; under "Show", switches for empty,
+- **Left:** where the servers come from, All servers and Favourites with how many
+  of each answered, the one on show lit as a whole (no rail beside them); under "Show", switches for empty,
   full and locked servers and the game type as a cycler (All, then each type);
   at its foot Refresh the list, Join by address and Add a favourite (Sol's
   request, 11/10/2026): its prompt takes an address and keeps it as a favourite,
@@ -1773,8 +1887,12 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   can take: a server whose `getinfo` counts its `sv_privateClients` slots, which
   stock's does not, shows them off once the row is chosen and its `getstatus` names
   both; Kushina's and Blep's 30/32 servers that said full), four signal bars lit by the ping (four to 60 ms,
-  three to 110, two to 180, one to 400) and the ping. The chosen row has the
-  band and gold bar; favourites sort first. An empty list says why (the search,
+  three to 110, two to 180, one to 400) and the ping. The chosen row is lit as a
+  whole ([lit.rs](../crates/sjk-viewer/src/menu/sjk/lit.rs): a warm band in a thin gold
+  edge glowing round the pointer, or round its middle; no bar at its side), the
+  pointer's row takes a soft light and its edge lit near the pointer, and the
+  players and ping tick to their new values when the servers answer again; favourites
+  sort first. An empty list says why (the search,
   no favourite answered, the master server being asked, nothing answered, or
   the Show choices hiding everything).
 - **Right:** the chosen server: its map's levelshot (cropped, never stretched:
@@ -1786,8 +1904,8 @@ as Settings is, on the main page's 16:9 frame. The camera keeps touring behind i
   minutes"); Join (gold) and Add to favourites or Remove favourite; then
   "Playing now", its players with their colours and scores, bots muted, six
   at a time: past six the wheel over the list scrolls it two rows a notch (the
-  server table stays put) and a thin bar on its right shows where the rows in view
-  are; it starts at the top for each server (Creyon's request, 12/10/2026; it ended
+  server table stays put) and a slim neutral bar on its right shows where the rows in
+  view are; it starts at the top for each server (Creyon's request, 12/10/2026; it ended
   in "and n more").
 - **Keys:** bottom right, what has the keyboard's; bottom left, how the list
   stands ("12 servers answered", "Asking the master server...", "Looking for
@@ -1869,31 +1987,60 @@ Escape, Enter or Space return to the browser. The pointer's target is the Esc
 key cap at the bottom right only, not the whole screen as on the classic one,
 so a stray click does not end a join.
 
-- **Before the map is known** (an address typed or a recent server the list
-  does not have; the server's info answer names the map within a second): the
-  menu's map stays on show and its camera keeps touring, darkened towards the
-  bottom and its left. A block at the bottom left: "Joining" small over the
-  server's name large (Rajdhani 56, with its colours: the server list's or the
-  recent servers' name, else the address), its address in holo, then a thin
-  line 440 long that fills gold by step, and on the bottom row a slowly turning
-  gold arc with the step in words. Esc "cancel" sits at the bottom right.
-- **Once the map is known** (the browser row's map, the server's answer or the
-  gamestate): the map's levelshot fades in over the whole window, never
-  stretched (`levelshot::screen_fit`): one as wide as the window or narrower
-  covers it, cut at its top and bottom (a square retail levelshot is a 4:3
-  picture); a wider one (the HD packs' 2:1 shots, their title against the left
-  edge) keeps its whole width with dark bands above and below. It is darkened a
-  little all over, more towards the bottom and its left and a touch at the
-  top. At the bottom left, from the top: "Joining", the map's own name from its
-  worldspawn large (Rajdhani 124, 96 past 18 letters; the file name when it has
-  none), its file name without `mp/` small, the server's name (Rajdhani 36, with its colours), then
-  the classic screen's lines in words: the game type and limits ("Free for
-  all, 30 frags, 20 minutes"; before the gamestate the server list's game type
-  and players), the mod and the server's rules ("JA+ Mod v2.6 · Force mastery:
-  Jedi Master · Saber only", "No Force powers", "Force-based teams", "Cheats
-  on"), and the message of the day (up to two lines, without colour codes). The
-  bottom row has the arc and the step, and a thin gold bar runs across the
-  bottom of the frame.
+Since `personal/loading-screen` (10/12/2026, Sol: "make a new cool looking loading
+screen, where we have the map into a small window and the rest we just see our character,
+name, random stuffs of the collection or kyber used and a random tip about sjk") the
+screen is the player's own stage, every area fixed on the 16:9 frame:
+
+- **The ground**: the UI's dark all over, the destination's levelshot faint across it
+  (16 %) once it is in, deeper towards the sides and the bottom. The world is left out
+  under the screen from its first frame (`ClientMenu::sjk_loading_hides_world`), menu
+  map or not, so the GPU draws no world while a join loads.
+- **The player** on the left: their model at (160, 40), 600 by 800, drawn live by the
+  model preview (`menu_stage::preview`, as the Collection's and the in-game player
+  screen's) in their saber stance with their sabers lit in the kyber they wear and their
+  hat and cape (read from the settings once a join, `follow_loading_stage`), the camera
+  turning slowly round it (a three-quarter view held still with the effects off); it
+  fades in once the renderer has a frame of it, and until then the stage stands empty.
+  Over it a lamp (effect 1), a soft light swaying slowly across behind it (3, every
+  14 s) and a pool of gold light at its feet. Under it their name with its colours
+  (Rajdhani 60 at y 864), resolving letter by letter (11, `lit::decrypt`), and their
+  model and blade in words as the profile card has them ("kyle, Sun blade").
+- **The map's window** on the right, (920, 72), 904 by 508: dark glass with the levelshot
+  fading in inside it (cut to fill it, `levelshot::cover_uv`), shaded towards its bottom
+  where the kicker ("JOINING", "NEXT MAP", "STARTING YOUR GAME", in gold; "COULD NOT
+  JOIN" in ember), the map's own name (Rajdhani 64, 48 past 22 letters; its file name
+  when it names itself nothing) and its file name with the rules ("ffa3 · Free for all,
+  30 frags, 20 minutes"; before the gamestate the server list's game type and players)
+  stand. Before the map is known it holds the server's name (the list's or the recent
+  servers', else the address) and the address instead. Its edge glows where a light
+  goes round it every 9 s (9).
+- **Under the window**: the thin gold load line across its width, filling by step with
+  the light sweeping along it every 1.6 s (10), the turning arc and the step in words;
+  then, once the map is known, the server's name (Rajdhani 32, with its colours), its
+  setup ("JA+ Mod v2.6 · Force mastery: Jedi Master · Saber only") and the first line of
+  its message of the day.
+- **The player's things** at y 790, rising in one after another (from 22 px below,
+  fading in, 90 ms apart, from 0.35 s): the kyber they wear on a tile 420 wide in its
+  tier's light, its name in the tier's colour, its tier and number, its loop playing
+  under the words once it is in the atlas ([blade_stills.rs](../crates/sjk-viewer/src/blade_stills.rs);
+  read from the cache on disk by a thread of its own, or baked; until then the words
+  alone), or the stock blade in its colour; and three things of their collection
+  (`loading_showcase::pick`), each on a lit tile 149 wide in its colour: its kind
+  (Medal, Tag, Finisher, Kyber, Card), its name and its tier, rank or finish, each of
+  another kind where it can, chosen at random within its kind. The toys, everyone's,
+  show (with their quick wheel picture) only when the player holds too few kinds of
+  their own; without an identity the free tags and the toys do.
+- **A tip** at y 930, fading in after 0.9 s: "TIP" in gold, then up to two lines, one of
+  the table in [loading_tips.rs](../crates/sjk-viewer/src/menu/sjk/loading_tips.rs)
+  (`TIPS`, 34 short true tips about SJK, each naming the wiki page it rests on), picked
+  at random a join. A new tip is a new entry there.
+- **Cheap**: what the player holds is read once as a join starts, from the identity
+  service's snapshot in memory (`loading_showcase::gather_now`; the settings it needs are
+  followed twice a second with the profile card's); no picture is read from disk for the
+  screen but the kyber's loop, on its own thread, and anything not ready is left out. With
+  `ui_effects 0` everything shows at once and still.
+
 - **Steps** (`loading::Step`): Asking the server, Connecting, Receiving the
   game state, Joining the game (the gamestate is in), then once the session is
   in hand Loading <map>, Preparing the graphics and Entering the game; a
@@ -1902,9 +2049,9 @@ so a stray click does not end a join.
   a join: on the menu's map the browser's map is first built as a preview,
   which the session's own build replaces, so the world's steps count only for
   the session's world.
-- **A failure** keeps the layout of the state it happened in, with "Could not
-  join" (or "Connection lost" once the session was in hand) over the name and no
-  line or bar. Since 29/11/2026 the reason is worded by the table in
+- **A failure** keeps the player and the window, with "Could not join" (or
+  "Connection lost" once the session was in hand) as the window's kicker and no load
+  line; its words stand where the player's things stood, under the window. Since 29/11/2026 the reason is worded by the table in
   [join_failure.rs](../crates/sjk-viewer/src/menu/join_failure.rs) (`REASONS`,
   one entry per reason with the pieces of text that pick it): a title ("The
   server is full", "Wrong or missing password", "You were kicked", "The server
@@ -1928,21 +2075,17 @@ so a stray click does not end a join.
   over the name, and a try that fails for another reason, Back, Esc during a
   try or getting in ends it; the button reads Stop trying meanwhile, and
   Reconnect (Try now) tries at once.
-- **A server's change of map**: "Next map" over the server's name. Until the
-  new gamestate names the map, the block shows (the classic screen keeps the
-  last map's levelshot meanwhile; this one does not), and Esc says "leave the
-  server".
+- **A server's change of map**: "Next map" over the server's name in the window. Until
+  the new gamestate names the map, the window holds the server's name (the classic
+  screen keeps the last map's levelshot meanwhile; this one does not), and Esc says
+  "leave the server".
 - **Starting a hosted game**: "Starting your game" over "Your game" (or the
   game's own name once its gamestate is in), without an address.
 
-The world under the screen: on the menu's map the world keeps rendering under
-it (the join's destination loads beside it, as for the classic style) until
-the destination's levelshot has faded in, then it is left out
-(`ClientMenu::sjk_loading_hides_world`, read by
-`menu_backdrop::classic_hides_world`). On a server's world (a change of map, or
-the joined world installed before the game takes over) the world is always
-left out and the screen draws on the UI's ground ground; the levelshot fades in
-over it.
+The world under the screen is always left out (`ClientMenu::sjk_loading_hides_world`,
+read by `menu_backdrop::classic_hides_world`): the screen draws on the UI's ground, the
+map in its window. The join's destination still loads beside the menu's world as for the
+classic style.
 
 ## Scoreboard
 
@@ -1999,7 +2142,7 @@ and out as the classic board does, settling into place as it opens.
   player the hub knows (gold when vouched for, as elsewhere), at intermission a
   gold "Ready", then the score (as `score/deaths` when `cg_scoreDeaths` provides
   deaths), the minutes played, and the ping as the browser's signal bars and the number.
-  Your row has the UI's band with its gold bar, and its place, score, bars and
+  Your row has the UI's lit band (a warm band in a thin gold edge, no bar), and its place, score, bars and
   ping in gold. Bots and players still joining are muted, with "Bot", "Joining"
   or "Connecting" for their ping.
 - **Compact** (`cg_compactScoreboard`, Settings > HUD > Scoreboard > "Compact SJK
@@ -2188,9 +2331,11 @@ keeps its proportions.
   console pages over the menu, which shows again when they close; Report a bug opens
   the report card; Camera control its panel; Map editor turns the editor on and opens
   its panel ([Map editor](#map-editor)).
-- **Server line and time:** at the right of the top strip on every page while a
-  server is known: the server's name in its colours, the map and the mode in one muted
-  line (cut with "..." when too long), then the time left (or played) at 29.
+- **Server line and time:** at the right of the top strip on the Players and Report
+  pages while a player's card stands in the match part's place (on every page until
+  10/12/2026, saying twice what the match part says): the server's name in its colours,
+  the map and the mode in one muted line (cut with "..." when too long), then the time
+  left (or played) at 29.
 - **SJK chat:** the main page's docked chat ([Main page](#main-page),
   [hub-chat.md](hub-chat.md#in-the-menus)), in the chat part on the main page only and
   while `cl_sjkChat` is on: its caption with who is online, the lines that fit, the
@@ -2209,7 +2354,8 @@ keeps its proportions.
 - **Match part:** the top of the right column (x 1445, 450 wide, from y 105): the
   server's name with its colours (32), one line of the map without `mp/`, its mode and
   limits in words and the players ("duel6 · FFA, 30 frags, 20 minutes · 14+2 of 24",
-  or "14 playing, 2 watching" when it fits), a rule, then the numbers: the player's
+  or "14 playing, 2 watching" when it fits; the map and mode in the text colour, the rest
+  muted), a rule, then the numbers: the player's
   score and place ("3rd", "of 14"; "Tied" when tied) or, in a team game, both teams'
   scores (the player's marked "Your team") and the player's score, and the clock (time
   left of the time limit, or played); then a rule. It reads the live session each
@@ -2476,9 +2622,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the client knows hangs by its ribbon from a lit holo rail (x 96 to 1000, y 336, a
   bead at each end), up to 226 apart, the ones given first in colour on a soft gold
   glow, the others dark; under each its name (with the count for one given again) and
-  "Given dd/mm/yyyy", "Given 2 times" or "Not given yet". Supporter and Videographer (its
-  video bounties not open; Sol, 09/12/2026) hang there only once given
-  (`collection_medals::shelved`). The one chosen has a gold
+  "Given dd/mm/yyyy", "Given 2 times" or "Not given yet". Supporter hangs there only once given
+  (`collection_medals::shelved`); Videographer, retired (11/12/2026,
+  [identity.md](identity.md#medals)), never does. The one chosen has a gold
   mark on the rail at its clasp and a brighter glow; up close on the right (x 1120 to
   1824) the whole medal at 400 on its glow, its name at 54 (gold when given), when it
   was given, what it is for with the kyber it brings ("Comes with the Glitch
@@ -2495,7 +2641,13 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   "Unlocked dd/mm/yyyy"; under it "Next up", the three locked ones nearest to
   unlocking with their medallion, bar and count; and how the counts are kept. It opens
   on the locked one nearest to unlocking. The arrows choose (Up and Down to the next
-  category's, near the column).
+  category's, near the column). **Legacy** (10/12/2026): the retired achievements the
+  player holds (the removed toys', Surveyor, the Toy Master's cat) leave their pages for
+  a fourth, Legacy, at the end of the page switch (shown only to a holder), all under one
+  Legacy heading in old gold with "n kept", each medallion in its own category's colour;
+  up close the category line reads "LEGACY · Order 66 · No longer obtainable", the hover
+  card "Legacy: no longer obtainable.", and the "n of total" counts only what can still
+  be earned ([identity.md](identity.md#achievements)).
 - **Kybers** (the wall and the list since 25/10/2026,
   [collection_shaders.rs](../crates/sjk-viewer/src/collection_shaders.rs)): "14 of 166
   owned" (or why that is not known) over a line, beside the view switches (three bars:
@@ -2540,7 +2692,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
     ring of its tier's light round them (`shaders::Lift`; at once with `ui_rarityEffects
     0`); the one under the pointer lifts 2 pixels at once, lit holo and ringed in its tier's
     colour (the pointer still answers to its place on the wall, so the lift never flickers
-    at its edge); the kyber worn glows gold from its foot with a gold bar under its state,
+    at its edge); the kyber worn glows gold from its foot (a gold bar under its state until 10/12/2026),
     a second saber's own in the line-work's colour, so what is equipped reads without its
     words.
   - **The list** (from y 400): column heads (Kyber, Tier and Yours sort it; "#", the
@@ -2817,6 +2969,24 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
     "Craft the ... in the Forge" on the Cards tab does the same for its kyber. World shots:
     `world_shot::forge_shots` (`duel6_sjk_forge_shots`: every section and state, the cards
     asking; `duel6_sjk_forge_windows`: 4:3 and 4K).
+  - **Refresh** (`personal/fx-hover`, 10/12/2026, Sol: "pimp up the forge ui too"), same
+    areas: the section chips are one segmented control, a glass track round them, the
+    chosen section's gold sliding from chip to chip as the section changes (`kit::slid`,
+    the hover backdrop's spring), each chip's words darkening as the gold passes under
+    them, the chip under the pointer on the [hover backdrop](#hover-backdrop). The kyber
+    shards and credits each stand on their own glass in their colour (a white glint along
+    its top), its edge glowing under the pointer and a light sweeping across it while a
+    gain shows. The offers and the grid's tiles and list's rows take the hover backdrop's
+    halo (the Collection's, `fx::Lights::backdrop`); an offer's price ticks up from nothing
+    as the shop shows, as the hall's counts do. The countdown is a glass pill at the
+    heading's right, "New offers in" and the time in gold, a thin line of the day gone by
+    along its foot. **The moment** a purchase, a craft, a fusion or a refine comes back
+    done ([kit/burst.rs](../crates/sjk-viewer/src/menu/sjk/kit/burst.rs), 2.4 s): over the
+    offer bought or the card on the right a lamp opens over its top, a gold flash, a ring
+    spreading from its middle and eighteen sparks flying out and fading (950 ms), and its
+    name (the offer's) or the answer's words (Craft, Break down) resolve letter by letter
+    (decrypt). Off: none of the motion; the glass, track and pill stay. World shots:
+    `fx_hover_forge_shots` (`world_shot_fx_hover.rs`).
 - **Cards** ([collection_cards.rs](../crates/sjk-viewer/src/collection_cards.rs),
   [cards.md](cards.md#in-the-client), 12/10/2026; a binder since 19/10/2026): "5 of 13
   cards found" with each set's progress under it ("SJK Alpha 5 / 13"; the kyber shards
@@ -2951,7 +3121,7 @@ kyber the Kybers tab, the Forge and the trade window list carries its marks:
   is, so against an older hub nothing of them shows and nothing is asked.
 - **New:** a kyber the player holds and has not looked at since they got it
   (holocrons, gifts, trades, crafts): a gold "New" sticker, outlined in gold on the wall
-  (a gold edge down its row in the list) while it is not the one chosen (Creyon,
+  (a gold ring round its row in the list, since 10/12/2026; a gold edge down its left before) while it is not the one chosen (Creyon,
   31/10/2026), and the Kybers tab's "2 new"
   after the headline. Local, on this PC: the Collection's seen-list (below, "New on every
   kind"), its `kyber:` lines, read at start and written at each change. With no list
@@ -3085,6 +3255,13 @@ takes no input.
 | Card (a binder tile) | from opening holocrons: how many holocrons found hold a card of its rarity ([loot table](holocrons.md#loot-table)), one of how many of that rarity | its rarity, kind and set, no number (a sealed tile: picked when revealed); the copies by finish and edition and when the first was found, or "Not found yet" |
 | Holocron tier (Holocrons tab) | found by playing, the pace and the daily cap | the tier's share of drops and staff gifts; how many held |
 
+With the menus' effects on (since `personal/fx-hud`, 10/12/2026) a hover card is lit
+(`hover::draw_lit`, `hover::Lit`): a soft spotlight inside it on its thing's side at its
+title's height, its edge glowing in the thing's colour nearest the pointer, its title
+coming in word by word as it fades in (`effects::reveal_in`), and a held Legendary kyber
+or better (or a Legendary or Mythical holocron tier) catching its tier's slow sheen. A
+note a click opened stays plain. Off: the card as before.
+
 Text draws over every shape, so the card
 asks its canvas to leave out the page's glyphs under it (`MenuCanvas::cover`, dropping
 those glyph quads in the text pass); its own text draws in full. Any SJK UI screen can
@@ -3099,7 +3276,8 @@ in the classic menus; the blade skins from `SJK_TEST_PACKS`) and
 
 [shot/sjk_view.rs](../crates/sjk-viewer/src/ingame_menu/shot/sjk_view.rs): the
 panel for framing shots ([client.md](client.md#camera-control) has what it
-does), opened by the in-game menu's camera icon (its row of icons), F8, the
+does), opened by the in-game menu's camera icon (its row of icons), F8 (from the menu
+even when F8 is bound; in play only when it is not), the
 `cameracontrol` command or the quick wheel's Camera control. Sol renamed it from Shot
 controls and asked for this look on 08/10/2026. Its purpose is the scene, so the
 match draws undimmed over most of the window, and the panel is a column down the
@@ -3204,8 +3382,12 @@ the column stays drawn, its keys lines turned to the flight's.
   when off) and Turn off (Turn on) and As the map has it. Over the scene, the lights'
   bulbs (a dark ring round their colour), the nearest lamps' small squares and the chosen
   one's gold ring, a light's reach as a faint gold circle.
-- **Edits:** a list of ten rows, an edit for another server in quiet print; Delete,
-  Undo and Redo (each dimmed with nothing to do); then the Recent rows' switch ("Recent:
+- **Edits:** a list of eight rows (ten before 10/12/2026), an edit for another server in
+  quiet print, a seasonal one ending in its season (`, Christmas`); Delete, Undo and Redo
+  (each dimmed with nothing to do); then "Season" and a row of three kit buttons: Edit:
+  all year or Edit: Christmas (the chosen edit's, a gold pill while it has a season; a
+  press steps it to the next), New: all year and New: Christmas (the season new edits
+  get, the one in force a gold pill); then the Recent rows' switch ("Recent:
   remembered" or "Recent: off") and Forget recent; then "Invisible brushes (B)" and its
   four presets (Off, Play, Caulk, All), the one in force a gold pill.
 - **Weather** (05/11/2026, Sol's request): "This map's weather" heading, the map's own
@@ -3388,6 +3570,45 @@ because it arrived. Every moment stays under 260 of the canvas's 320 draw comman
 and its 32 text runs, with the button above the keys inside the window (a test
 sweeps every medal with no note and the longest ones, alone and first of several,
 nine moments, 1080p, 4K, 4:3, 21:9 and 720 lines, in the families and in Inter).
+
+With the menus' effects on (`ui_effects`), the medal also turns as it comes down: one
+whole turn about its ribbon's upright (`flip`, eased in and out over 0.05-0.62 s), its
+plain dark back passing the eye halfway, then a small rock dying away by 1.35 s; and its
+painted picture shines ([Medal shine](#medal-shine)), coming up as it lands
+(0.5-1.1 s). The entrance's band and the waiting medal's soft bands then cross it
+through the shine, riding its painted metal and flaring its glints, instead of the
+plain strips drawn over it (which stay when the effects are off, as does the still
+arrival).
+
+### Medal shine
+
+Sol, 11/12/2026, after the 3D medal models were dropped: "just redo the medals with
+the 2d pictures we had", keeping the shine shader on them. The painted pictures
+(`assets/medals`) are drawn as `DrawCommand::PictureShine`
+([picture_shine.rs](../crates/sjk-ui/src/picture_shine.rs), the reference for
+`picture_shine` in `ui_shapes.wgsl`), shaded per pixel from the picture's own texels:
+
+- **Relief:** the painted shading read as height and lit by a point of light that rests
+  above and left of the medal, drifting slowly, and follows the pointer as it rests on
+  the medal (at every rank; the lean stays rank III's and up), so engraved edges and
+  rims catch it as it moves.
+- **Band:** a diagonal band of warm light crossing every 7 s (each medal at its own
+  moment), strongest on the bright metal and faint on the ribbon.
+- **Glints:** small four-pointed stars on the brightest points (one cell of a 9 by 9
+  grid at most each), twinkling now and then and flaring as the band passes them.
+- **Painted lights:** what is painted lit (bright and saturated: a flame, a gem, lit
+  traces) pulses every 2.6 s and blooms a little past its edges.
+- **Rim:** a soft glow of the medal's colour round its shape, reaching 6 % of the
+  picture past it.
+
+The masks come from the texels (luminance, saturation, coverage) and the picture's
+alpha-weighted mip chain (its blurred levels give the bloom and the rim), so a new
+medal's picture shines without a hand-made mask. It shines where a medal is shown on its
+own: the pop-up, the Honors close-up, Profile (84 px) and Identity (104 px); the Honors
+rail and the hall's grid stay plain, so only the medal looked at moves. It is
+`ui_effects`' (`effects::enabled`: off, held still, or in a match with Tactical mode,
+the plain picture); the ranks' own looks stay `ui_rarityEffects`' and draw over and
+under it as before. The CPU snapshot renderer draws the plain picture.
 
 ## Graphics reload
 

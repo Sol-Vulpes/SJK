@@ -402,10 +402,10 @@ pub(crate) struct ProfileFacts {
     pub(crate) jkr_creator: bool,
     /// The bio's first line, empty for none.
     pub(crate) bio: String,
-    /// Achievements unlocked, of those the client knows.
+    /// Achievements unlocked, of those the client knows and still obtainable (the
+    /// retired ones held, Legacy, are outside the count, as [`crate::achievements::tally`]).
     pub(crate) unlocked: usize,
-    /// Of how many: every obtainable one and the retired ones they hold
-    /// ([`crate::achievements::total_for`]).
+    /// Of how many: every obtainable one.
     pub(crate) total: usize,
     /// The rarest unlocked ones: the highest step of their ladder first (Legend of the
     /// Arena before Centurion), the latest first among equals.
@@ -462,14 +462,13 @@ impl ProfileFacts {
                 .find(|line| !line.is_empty())
                 .unwrap_or_default()
                 .to_owned(),
-            unlocked: done.len(),
+            unlocked: done.iter().filter(|(kind, _)| !kind.retired).count(),
             // The Toy Master's found count in the total too: they are listed only then.
-            total: crate::achievements::total_for(|kind| {
-                done.iter().any(|(held, _)| held.id == kind.id)
-            }) + done
-                .iter()
-                .filter(|(kind, _)| kind.category == Category::ToyMaster)
-                .count(),
+            total: crate::achievements::OBTAINABLE
+                + done
+                    .iter()
+                    .filter(|(kind, _)| kind.category == Category::ToyMaster && !kind.retired)
+                    .count(),
             rarest: done.iter().take(RAREST).map(|(kind, _)| *kind).collect(),
             holocron,
             created: profile.created,
@@ -1299,21 +1298,26 @@ impl State {
             radius: 8.0 * unit,
             color: crate::menu::sjk::color::alpha(crate::menu::sjk::color::space(), 0.82 * a),
         });
+        // Its edge in the team's colour all round, glowing where the leader comes in (no
+        // bar at its side, `hud_light`).
         let _ = self.list.push(DrawCommand::Border {
             rect,
             radius: 8.0 * unit,
             width: unit.max(1.0),
-            color: white(0.16),
+            color: Color::new(r, g, b, 0.45 * a),
         });
-        let _ = self.list.push(DrawCommand::SolidRect {
-            rect: Rect::new(
-                rect.x + 1.0 * unit,
-                rect.y + 8.0 * unit,
-                3.0 * unit,
-                rect.height - 16.0 * unit,
-            ),
-            color: accent,
-        });
+        crate::hud_light::glow(
+            &mut self.list,
+            rect,
+            8.0 * unit,
+            accent,
+            Some([
+                if placed.right { rect.x } else { rect.right() },
+                anchor[1].clamp(rect.y, rect.bottom()),
+            ]),
+            0.85,
+            a,
+        );
         let inner = rect.width - pad * 2.0;
         let mut y = rect.y + pad;
         let left = rect.x + pad;
@@ -2307,10 +2311,11 @@ mod tests {
         assert!(card.has_marks());
     }
 
-    /// A retired achievement counts in a player's total only when they hold it, and a
-    /// secret one held shows by its goal like any other.
+    /// A retired achievement held, Legacy, is outside the "n of total" count (since
+    /// 10/12/2026; counted in before) but still among the profile's rarest, and a secret
+    /// one held shows by its goal like any other.
     #[test]
-    fn a_retired_achievement_counts_only_for_its_holders() {
+    fn a_retired_achievement_stays_outside_the_count() {
         let mut profile = full_profile();
         let total = crate::achievements::OBTAINABLE;
         assert_eq!(ProfileFacts::of(&profile).total, total);
@@ -2328,7 +2333,8 @@ mod tests {
             });
         }
         let facts = ProfileFacts::of(&profile);
-        assert_eq!((facts.unlocked, facts.total), (6, total + 1));
+        assert_eq!((facts.unlocked, facts.total), (5, total));
+        assert!(facts.rarest.iter().any(|kind| kind.id == "surveyor"));
         // Surveyor's unfinished progress, not unlocked, counts nothing.
         let mut unfinished = full_profile();
         unfinished.achievements.push(sjk_identity::Achievement {

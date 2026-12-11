@@ -225,6 +225,7 @@ impl GpuState {
                 wish.is_some_and(|wish| wish.lab.is_some()),
                 console,
             );
+            menu.follow_loading_stage(console);
         }
         if let (Some(menu), Some(console)) = (&mut self.client_menu, &mut self.console) {
             if console.model_viewer_needs_models()
@@ -656,6 +657,7 @@ impl GpuState {
             scene: flattened,
             draws: actor_draws,
             vertex_ranges,
+            textures,
             ..
         } = read;
         // The stance now, which may have changed while the worker read: the first
@@ -680,6 +682,7 @@ impl GpuState {
             &vfs,
             &self.shaders,
             &flattened.materials,
+            textures,
         )?;
         let draws = actor_draws
             .into_iter()

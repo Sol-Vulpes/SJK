@@ -31,7 +31,7 @@
 //! live, under a duel's level too. A map the player set "on" gives way as well.
 //!
 //! At every level, and with Do not disturb on in a duel, the map edits' seasonal
-//! decorations are not drawn ([`hides_decorations`], `map_edits/decorations.rs`).
+//! decorations are not drawn ([`hides_decorations`], `map_edits/seasons.rs`).
 //!
 //! The settings a level changes are put aside first, `cvar=value` pairs in
 //! [`RESTORE_CVAR`], and given back when the level drops, as `renderer vanilla` does
@@ -161,7 +161,7 @@ pub(crate) fn hides_fun() -> bool {
 }
 
 /// Whether the map edits' seasonal decorations are not drawn
-/// (`map_edits/decorations.rs`): Tactical at any level (a duel's included), or Do not
+/// (`map_edits/seasons.rs`): Tactical at any level (a duel's included), or Do not
 /// disturb on while the player duels.
 pub(crate) fn hides_decorations() -> bool {
     DECORATIONS_HIDDEN.load(Ordering::Relaxed)

@@ -70,7 +70,7 @@ fn dress(me: &mut sjk_identity::Profile, faces: &[crate::cards::faces::Face], no
             });
         }
     }
-    for medal in crate::medals::Medal::ALL {
+    for medal in crate::medals::Medal::listed() {
         if !me.medals.iter().any(|held| held.id == medal.id()) {
             me.medals.push(sjk_identity::Medal {
                 id: medal.id().to_owned(),
@@ -152,7 +152,7 @@ mod tests {
         assert_eq!(me.unlocks.len(), crate::unlockables::ALL.len());
         let sun = me.unlocks.iter().find(|unlock| unlock.id == "saber_sun");
         assert_eq!(sun.map(|sun| (sun.granted, sun.count)), Some((7, 3)));
-        assert_eq!(me.medals.len(), crate::medals::Medal::COUNT);
+        assert_eq!(me.medals.len(), crate::medals::Medal::listed().count());
         assert_eq!(me.achievements.len(), crate::achievements::ALL.len());
         assert!(me.achievements.iter().all(|held| held.unlocked > 0));
         let holdings = crate::unlockables::Holdings::of(true, Some(&dressed));

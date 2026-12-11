@@ -797,7 +797,11 @@ impl Card {
         let top = 222.0;
         let switch_focused = self.focus == 0 && self.view.is_none();
         if switch_focused {
-            kit::band(ui, &frame, [LEFT - 16.0, top, RIGHT - LEFT + 32.0, 116.0]);
+            crate::menu::sjk::lit::focus_band(
+                ui,
+                &frame,
+                [LEFT - 16.0, top, RIGHT - LEFT + 32.0, 116.0],
+            );
         }
         text(
             ui,
@@ -843,7 +847,7 @@ impl Card {
         // Automatic updates: the second opt-in, under the first.
         let auto_focused = self.focus == 1 && self.view.is_none();
         if auto_focused {
-            kit::band(
+            crate::menu::sjk::lit::focus_band(
                 ui,
                 &frame,
                 [LEFT - 16.0, AUTO_TOP, RIGHT - LEFT + 32.0, AUTO_HEIGHT],
@@ -911,7 +915,7 @@ impl Card {
                     let summary = self.summaries.get(index).copied().unwrap_or_default();
                     let fetchable = summary.files > 0;
                     if focused {
-                        kit::band(
+                        crate::menu::sjk::lit::focus_band(
                             ui,
                             &frame,
                             [LEFT - 16.0, top, RIGHT - LEFT + 32.0, ROW_HEIGHT - 4.0],
@@ -1058,7 +1062,7 @@ impl Card {
                 // The group's own row: its tick takes or leaves every file.
                 let header_focused = self.focus == 0;
                 if header_focused {
-                    kit::band(
+                    crate::menu::sjk::lit::focus_band(
                         ui,
                         &frame,
                         [LEFT - 16.0, GROUPS_TOP, RIGHT - LEFT + 32.0, 54.0],
@@ -1137,7 +1141,7 @@ impl Card {
                     let for_sjk = asset.target == Target::Base;
                     let wanted = for_sjk && self.selection.wants(group, asset);
                     if focused {
-                        kit::band(
+                        crate::menu::sjk::lit::focus_band(
                             ui,
                             &frame,
                             [LEFT - 16.0, top, RIGHT - LEFT + 32.0, FILE_ROW_HEIGHT - 4.0],
