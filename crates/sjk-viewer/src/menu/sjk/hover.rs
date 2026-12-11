@@ -6,7 +6,14 @@
 //! The card lies beside its thing, on the right when there is room, else on the left,
 //! kept inside the frame. Text draws over every shape, so the card covers the page's
 //! text under it ([`MenuCanvas::cover`]); a screen draws it last.
+//!
+//! With the menus' effects on ([`effects::enabled`]) a hover card is lit ([`Lit`]): a
+//! soft light inside it on the side of its thing, its edge glowing in its colour
+//! nearest the pointer, its title coming in word by word, and a held Legendary thing or
+//! better catching its tier's slow sheen ([`crate::rarity_fx::sheen_over`]). A note a
+//! click opened stays plain.
 
+use super::effects::{self, live};
 use super::{Frame, color, text, wrap};
 use crate::menu_widgets::{MenuCanvas, MenuToken, TextFamily};
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
@@ -73,6 +80,14 @@ pub(crate) struct Card {
     pub(crate) lines: Vec<Line>,
 }
 
+/// How a hover card is lit: how long it has shown (milliseconds since it began to fade
+/// in, for its title's reveal) and, for a thing of a tier, that tier's sheen.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Lit {
+    pub(crate) shown_ms: u64,
+    pub(crate) rare: Option<crate::rarity_fx::Item>,
+}
+
 /// Which thing the pointer rests on and since when.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Hover {
@@ -137,6 +152,18 @@ impl Hover {
         let into = rested.checked_sub(DELAY)?.as_secs_f32();
         Some((token, (into / FADE).min(1.0)))
     }
+
+    /// Milliseconds the card showing at `now` has shown, from when it began to fade in;
+    /// a pinned card (world shots) as long shown as its reveal takes.
+    pub(crate) fn shown_ms(&self, now: Instant) -> u64 {
+        #[cfg(test)]
+        if self.pinned.is_some() {
+            return 10_000;
+        }
+        now.checked_duration_since(self.since)
+            .and_then(|rested| rested.checked_sub(DELAY))
+            .map_or(0, |into| into.as_millis() as u64)
+    }
 }
 
 /// The lines of `card` as drawn, each with its colour, at the player's text size.
@@ -194,13 +221,25 @@ fn note_fill() -> Color {
 /// Draw `card` beside `anchor` (window pixels, the thing's pointer area), faded in to
 /// `alpha`.
 pub(crate) fn draw(canvas: &mut MenuCanvas, frame: &Frame, anchor: Rect, card: &Card, alpha: f32) {
-    let _ = draw_filled(canvas, frame, anchor, card, alpha, fill(), 0.0);
+    draw_lit(canvas, frame, anchor, card, alpha, Lit::default());
+}
+
+/// [`draw`], lit as `lit` says while the effects are on.
+pub(crate) fn draw_lit(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    anchor: Rect,
+    card: &Card,
+    alpha: f32,
+    lit: Lit,
+) {
+    let _ = draw_filled(canvas, frame, anchor, card, alpha, fill(), 0.0, Some(lit));
 }
 
 /// Draw `card` as a note a click opened beside `anchor` (window pixels): as a hover
 /// card, over everything, on a darker fill.
 pub(crate) fn draw_note(canvas: &mut MenuCanvas, frame: &Frame, anchor: Rect, card: &Card) {
-    let _ = draw_filled(canvas, frame, anchor, card, 1.0, note_fill(), 0.0);
+    let _ = draw_filled(canvas, frame, anchor, card, 1.0, note_fill(), 0.0, None);
 }
 
 /// Draw `card` as a note with `room` (frame pixels) left under its lines for the
@@ -213,11 +252,13 @@ pub(crate) fn draw_note_with_room(
     card: &Card,
     room: f32,
 ) -> ([f32; 4], f32) {
-    draw_filled(canvas, frame, anchor, card, 1.0, note_fill(), room)
+    draw_filled(canvas, frame, anchor, card, 1.0, note_fill(), room, None)
 }
 
 /// Draw `card` beside `anchor` on `fill`, faded in to `alpha`, `room` taller than its
-/// lines. Returns its rect and the room's top (frame pixels).
+/// lines, lit as `lit` says (a hover card; `None` for a note). Returns its rect and the
+/// room's top (frame pixels).
+#[allow(clippy::too_many_arguments)]
 fn draw_filled(
     canvas: &mut MenuCanvas,
     frame: &Frame,
@@ -226,8 +267,10 @@ fn draw_filled(
     alpha: f32,
     fill: Color,
     room: f32,
+    lit: Option<Lit>,
 ) -> ([f32; 4], f32) {
     let s = frame.s;
+    let window_anchor = anchor;
     let anchor = [
         (anchor.x - frame.origin[0]) / s,
         (anchor.y - frame.origin[1]) / s,
@@ -267,16 +310,38 @@ fn draw_filled(
             color: Color::new(card.colour.r, card.colour.g, card.colour.b, 0.55),
         },
     );
-    text(
-        canvas,
-        TextFamily::Display,
-        format_args!("{}", card.title),
-        frame.rect(x + PAD, y + PAD - 4.0, WIDTH - PAD * 2.0, TITLE_STEP),
-        TITLE * s,
-        card.colour,
-        FontWeight::Semibold,
-        TextAlign::Start,
-    );
+    let title = [x + PAD, y + PAD - 4.0, WIDTH - PAD * 2.0, TITLE_STEP];
+    match lit.filter(|_| effects::enabled()) {
+        Some(lit) => {
+            light(
+                canvas,
+                frame,
+                [x, y, size[0], size[1]],
+                window_anchor,
+                card,
+                lit,
+            );
+            effects::reveal_in(
+                canvas,
+                frame,
+                &card.title,
+                title,
+                (TITLE, FontWeight::Semibold, TextAlign::Start),
+                card.colour,
+                lit.shown_ms,
+            );
+        }
+        None => text(
+            canvas,
+            TextFamily::Display,
+            format_args!("{}", card.title),
+            frame.rect(title[0], title[1], title[2], title[3]),
+            TITLE * s,
+            card.colour,
+            FontWeight::Semibold,
+            TextAlign::Start,
+        ),
+    }
     let mut line_y = y + PAD + TITLE_STEP;
     for (words, colour, gap) in laid {
         if gap {
@@ -296,6 +361,54 @@ fn draw_filled(
     }
     canvas.pop_opacity();
     ([x, y, size[0], size[1]], line_y + LINE_GAP)
+}
+
+/// A hover card's light over `rect` (frame pixels), beside the thing at `anchor` (window
+/// pixels): a soft light inside it on its thing's side at its title's height, its edge
+/// glowing in its colour nearest the pointer (or its thing), and its tier's sheen.
+fn light(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    rect: [f32; 4],
+    anchor: Rect,
+    card: &Card,
+    lit: Lit,
+) {
+    let [x, y, width, height] = rect;
+    let area = frame.rect(x, y, width, height);
+    let thing = [
+        anchor.x + anchor.width * 0.5,
+        anchor.y + anchor.height * 0.5,
+    ];
+    // The side towards its thing, at the title.
+    let side = if thing[0] < area.x {
+        area.x
+    } else {
+        area.right()
+    };
+    let at_title = [side, area.y + (PAD + TITLE_STEP * 0.5) * frame.s];
+    effects::spotlight(canvas, frame, rect, 12.0, at_title, 0.8, live::seconds());
+    // The edge lit nearest the pointer, on the side of its thing: the point of the
+    // card's edge closest to it (the pointer itself lies on the thing, beyond the
+    // glowing edge's reach).
+    let near = live::pointer().filter(|_| !live::keys()).unwrap_or(thing);
+    let near = [
+        near[0].clamp(area.x, area.right()),
+        near[1].clamp(area.y, area.bottom()),
+    ];
+    let list = canvas.draw_list_mut();
+    crate::hud_light::glow(
+        list,
+        area,
+        12.0 * frame.s,
+        card.colour,
+        Some(near),
+        0.9,
+        1.0,
+    );
+    if let Some(item) = lit.rare {
+        crate::rarity_fx::sheen_over(list, item, area, 12.0 * frame.s, frame.s, live::seconds());
+    }
 }
 
 #[cfg(test)]

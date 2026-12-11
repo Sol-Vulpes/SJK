@@ -17,7 +17,8 @@
 //!
 //! A hidden achievement ([`Kind::hidden`]) shows as a secret until it is unlocked; a
 //! retired one ([`Kind::retired`]) can no longer be earned and shows only to those who
-//! hold it ([`Standing::listed`]).
+//! hold it ([`Standing::listed`]), on the board's Legacy page under [`Category::Legacy`]
+//! (Sol, 10/12/2026), outside the "n of total" count ([`tally`]).
 //!
 //! The Toy Master's achievements (since 30/10/2026, `docs/toy-master.md`) are not in
 //! [`ALL`]: a public catalogue cannot keep a secret. The hub alone knows them and sends
@@ -363,6 +364,10 @@ pub(crate) enum Category {
     Mining,
     /// The Toy Master's secrets, which the hub alone names ([`secret_kind`]).
     ToyMaster,
+    /// Retired achievements their holders keep (Sol, 10/12/2026), whatever their own
+    /// category: no achievement belongs to it, a board shows a retired one under it
+    /// ([`Standing::board_category`]).
+    Legacy,
 }
 
 /// A page of the achievements board.
@@ -376,10 +381,12 @@ pub(crate) enum Page {
     /// The hobbies, toys played for finds (Fishing, Mining): the Fun page's four bands
     /// were full (05/11/2026).
     Hobbies,
+    /// The retired achievements the player holds ([`Category::Legacy`]).
+    Legacy,
 }
 
 impl Page {
-    pub(crate) const ALL: [Self; 3] = [Self::General, Self::Fun, Self::Hobbies];
+    pub(crate) const ALL: [Self; 4] = [Self::General, Self::Fun, Self::Hobbies, Self::Legacy];
 
     /// The name its switch reads.
     pub(crate) const fn name(self) -> &'static str {
@@ -387,13 +394,14 @@ impl Page {
             Self::General => "General",
             Self::Fun => "Fun",
             Self::Hobbies => "Hobbies",
+            Self::Legacy => "Legacy",
         }
     }
 }
 
 impl Category {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 16] = [
+    pub(crate) const ALL: [Self; 17] = [
         Self::Combat,
         Self::Duels,
         Self::Journeys,
@@ -410,6 +418,7 @@ impl Category {
         Self::Fishing,
         Self::Mining,
         Self::ToyMaster,
+        Self::Legacy,
     ];
 
     /// The name a board reads.
@@ -431,6 +440,7 @@ impl Category {
             Self::Fishing => "Fishing",
             Self::Mining => "Mining",
             Self::ToyMaster => "Toy Master",
+            Self::Legacy => "Legacy",
         }
     }
 
@@ -441,6 +451,7 @@ impl Category {
                 Page::General
             }
             Self::Fishing | Self::Mining => Page::Hobbies,
+            Self::Legacy => Page::Legacy,
             _ => Page::Fun,
         }
     }
@@ -489,6 +500,8 @@ pub(crate) const SECRET_DESCRIPTION: &str = "A secret. Unlock it to find out wha
 pub(crate) const WAITING_NOTE: &str = "Waiting for the SJK hub";
 /// What a board says of a retired achievement its holder keeps.
 pub(crate) const RETIRED_NOTE: &str = "No longer obtainable.";
+/// What a hover card says of one: Legacy, its board category ([`Category::Legacy`]).
+pub(crate) const LEGACY_NOTE: &str = "Legacy: no longer obtainable.";
 
 const fn kind(
     id: &'static str,
@@ -549,7 +562,7 @@ use Counter as C;
 use Source::{Client, Hub};
 
 /// Every achievement, in the hub's catalogue order.
-pub(crate) const ALL: [Kind; 89] = [
+pub(crate) const ALL: [Kind; 90] = [
     kind(
         "first_blood",
         "First Blood",
@@ -1317,6 +1330,16 @@ pub(crate) const ALL: [Kind; 89] = [
         Client(C::HookBlows),
     )
     .secret(),
+    // Since 10/12/2026 (Sol): a kiss between the mark and a hunter takes the hunter out of
+    // the box hunt as a kill would; the hub counts it for both of them.
+    kind(
+        "box_hunt_kiss",
+        "Kiss of Death",
+        "Kiss the mark in the box hunt, or kiss a hunter out as the mark.",
+        1,
+        BoxHunt,
+        Hub,
+    ),
 ];
 
 /// How many achievements can still be earned (every one but the retired).
@@ -1448,6 +1471,16 @@ impl Standing {
         !self.kind.retired || self.unlocked.is_some()
     }
 
+    /// The category a board shows it under: [`Category::Legacy`] once retired, else its
+    /// own.
+    pub(crate) fn board_category(&self) -> Category {
+        if self.kind.retired {
+            Category::Legacy
+        } else {
+            self.kind.category
+        }
+    }
+
     /// The name a board shows.
     pub(crate) fn name(&self) -> std::borrow::Cow<'static, str> {
         if self.secret() {
@@ -1467,25 +1500,18 @@ impl Standing {
     }
 }
 
-/// How many of `standings` are unlocked, of how many are listed: every obtainable
-/// achievement and the retired ones held ("12 of 34").
+/// How many of `standings` are unlocked, of how many can be: every obtainable achievement
+/// ("12 of 34"). The retired ones held, Legacy, are outside it (Sol, 10/12/2026: kept and
+/// shown, but no longer part of what there is to earn; counted in until then).
 pub(crate) fn tally(standings: &[Standing]) -> (usize, usize) {
-    let listed = standings.iter().filter(|standing| standing.listed());
+    let listed = standings
+        .iter()
+        .filter(|standing| standing.listed() && !standing.kind.retired);
     let total = listed.clone().count();
     let unlocked = listed
         .filter(|standing| standing.unlocked.is_some())
         .count();
     (unlocked, total)
-}
-
-/// How many achievements a person's total counts: every obtainable one and the retired
-/// ones `holds` says they hold unlocked.
-pub(crate) fn total_for(holds: impl Fn(&Kind) -> bool) -> usize {
-    OBTAINABLE
-        + ALL
-            .iter()
-            .filter(|kind| kind.retired && holds(kind))
-            .count()
 }
 
 /// The counts the client keeps, as `achievements.json` holds them.
@@ -2176,11 +2202,12 @@ mod tests {
             assert_eq!(find(kind.id), Some(kind));
         }
         assert!(find("nope").is_none());
-        // Every category has the catalogue's, but the Toy Master's: only the hub names
-        // those (`secret_kind`).
+        // Every category has the catalogue's, but the Toy Master's (only the hub names
+        // those, `secret_kind`) and Legacy (a board's, for the retired ones).
         for category in Category::ALL {
             let held = ALL.iter().any(|kind| kind.category == category);
-            assert_eq!(held, category != Category::ToyMaster, "{category:?}");
+            let own = !matches!(category, Category::ToyMaster | Category::Legacy);
+            assert_eq!(held, own, "{category:?}");
         }
     }
 
@@ -2247,7 +2274,7 @@ mod tests {
     }
 
     /// The fourteen of 26/10/2026 and those since follow Decorated in the hub's order,
-    /// the twelve the hub counts are its own, Master Craftsman asks for every card finish,
+    /// the thirteen the hub counts are its own, Master Craftsman asks for every card finish,
     /// seven are hidden and only Surveyor retired.
     #[test]
     fn the_new_achievements_follow_the_hubs_catalogue() {
@@ -2323,11 +2350,12 @@ mod tests {
                 "zipline",
                 "zipline_25",
                 "reeled_in",
+                "box_hunt_kiss",
             ]
         );
         assert_eq!(ALL[20].id, "decorated");
         let hub = ALL[21..].iter().filter(|kind| kind.source == Hub).count();
-        assert_eq!(hub, 12);
+        assert_eq!(hub, 13);
         assert_eq!(find("craft_finishes").unwrap().goal, 3);
         assert_eq!(
             find("craft_finishes").unwrap().goal,
@@ -2482,8 +2510,8 @@ mod tests {
         assert_eq!(found.fraction(), 1.0);
     }
 
-    /// A retired achievement is listed and counted only for those who hold it, and its
-    /// unfinished progress never shows.
+    /// A retired achievement is listed only for those who hold it, under Legacy and
+    /// outside the count, and its unfinished progress never shows.
     #[test]
     fn a_retired_achievement_shows_only_to_its_holders() {
         let record = Record::default();
@@ -2496,9 +2524,11 @@ mod tests {
         let holder = record.standings(&[held("surveyor", 5, 1_791_336_225)]);
         let surveyor = holder.iter().find(|s| s.kind.id == "surveyor").unwrap();
         assert!(surveyor.listed() && !surveyor.secret());
-        assert_eq!(tally(&holder), (1, OBTAINABLE + 1));
-        assert_eq!(total_for(|_| false), OBTAINABLE);
-        assert_eq!(total_for(|kind| kind.id == "surveyor"), OBTAINABLE + 1);
+        assert_eq!(surveyor.board_category(), Category::Legacy);
+        assert_eq!(Category::Legacy.page(), Page::Legacy);
+        assert_eq!(tally(&holder), (0, OBTAINABLE));
+        let kept = holder.iter().find(|s| s.kind.id == "first_blood").unwrap();
+        assert_eq!(kept.board_category(), Combat);
     }
 
     /// Duel partners are a set like maps: the hub's count is a floor after a reinstall,

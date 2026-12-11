@@ -197,12 +197,17 @@ pub(crate) struct Manifest {
     pub(crate) layers: Vec<(String, String, Option<f32>)>,
     /// The `eyes` line's joints, which turn towards the player's look target ([`eyes`]).
     pub(crate) eyes: Vec<String>,
+    /// `roundlight` lines: a glTF material lit as if round ([`round_normals`]), and how
+    /// much (0 to 1).
+    pub(crate) rounds: Vec<(String, f32)>,
+    /// `outline` lines: the toon outline of every surface or of one material ([`outline`]).
+    pub(crate) outlines: Vec<outline::Outline>,
 }
 
 /// The driver's bones whose rig joints (from their bone map entry to the joint it
 /// aims at) become the capsules dynamic chains are kept out of: the trunk and the
-/// legs, which a tail or a cape hangs against. The head is [`HEAD_BONE`] and the arms are
-/// [`ARM_BONES`].
+/// legs, which a tail or a cape hangs against. The head is [`HEAD_BONE`], the arms are
+/// [`ARM_BONES`] and the hands [`HAND_BONES`].
 const COLLISION_BONES: &[&str] = &[
     "pelvis",
     "lower_lumbar",
@@ -223,22 +228,29 @@ const ARM_BONES: &[&str] = &["lhumerus", "rhumerus", "lradius", "rradius"];
 /// so it is no trunk capsule, and its joint aims at nothing (`dynamics::Capsule::head`).
 const HEAD_BONE: &str = "cranium";
 
-/// The bit of the body part on driver bone `bone` (a [`COLLISION_BONES`], [`ARM_BONES`] or
-/// [`HEAD_BONE`] one) in a chain's `skip` mask, `None` for another bone.
+/// The same for the hands, measured only for a rig with a chain that asks (`hands` on its
+/// `dynamic` line), each from its joint down to the fingertip it aims along and round the
+/// vertices of its fingers too: hair a hand reaches into in a two-handed stance or an
+/// emote.
+const HAND_BONES: &[&str] = &["lhand", "rhand"];
+
+/// The bit of the body part on driver bone `bone` (a [`COLLISION_BONES`], [`ARM_BONES`],
+/// [`HEAD_BONE`] or [`HAND_BONES`] one) in a chain's `skip` mask, `None` for another bone.
 fn part_bit(bone: &str) -> Option<u32> {
     COLLISION_BONES
         .iter()
         .chain(ARM_BONES)
         .chain([&HEAD_BONE])
+        .chain(HAND_BONES)
         .position(|part| *part == bone)
         .map(|at| 1 << at)
 }
 
 /// A `dynamic` line's words after the joint: `[gravity] [gravity <n>] [wag <n>]
 /// [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms]
-/// [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...]
-/// [keepside <bone>...] [drape] [inertia <share>] [noground] [nocollide]`, any order after the
-/// bare gravity.
+/// [hands] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...]
+/// [keepside <bone>...] [drape] [taper <ratio>] [inertia <share>] [noground] [nocollide]`, any
+/// order after the bare gravity.
 fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
     let mut settings = dynamics::Settings::default();
     let number = |word: &str| word.parse::<f32>().ok().filter(|n| n.is_finite());
@@ -261,6 +273,7 @@ fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
             "clearance" => settings.clearance = number(words.next()?).filter(|n| *n >= 0.0)?,
             "drag" => settings.drag = number(words.next()?).filter(|n| *n >= 0.0)?,
             "arms" => settings.arms = true,
+            "hands" => settings.hands = true,
             "head" => settings.head = true,
             "breeze" => settings.breeze = number(words.next()?).filter(|n| *n >= 0.0)?,
             "shape" => settings.shape = true,
@@ -269,6 +282,7 @@ fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
             "skip" => settings.skip |= parts(&mut words)?,
             "keepside" => settings.keep_side |= parts(&mut words)?,
             "drape" => settings.drape = true,
+            "taper" => settings.taper = number(words.next()?).filter(|n| *n > 0.0)?,
             "inertia" => settings.inertia = number(words.next()?).filter(|n| *n >= 0.0)?,
             _ => return None,
         }
@@ -338,6 +352,8 @@ impl Manifest {
             dynamic: Vec::new(),
             layers: Vec::new(),
             eyes: Vec::new(),
+            rounds: Vec::new(),
+            outlines: Vec::new(),
         };
         for (number, line) in text.lines().enumerate() {
             let line = line.split("//").next().unwrap_or("").trim();
@@ -385,9 +401,23 @@ impl Manifest {
                         .layers
                         .push(((*outer).to_owned(), (*inner).to_owned(), Some(within)));
                 }
+                ["roundlight", material] => {
+                    manifest.rounds.push(((*material).to_owned(), ROUND_SHARE));
+                }
+                ["roundlight", material, share] => {
+                    let share = share
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|share| (0.0..=1.0).contains(share))
+                        .ok_or_else(bad)?;
+                    manifest.rounds.push(((*material).to_owned(), share));
+                }
                 ["eyes", joints @ ..] if !joints.is_empty() => manifest
                     .eyes
                     .extend(joints.iter().map(|joint| (*joint).to_owned())),
+                ["outline", rest @ ..] => manifest
+                    .outlines
+                    .push(outline::parse(rest).ok_or_else(bad)?),
                 ["map", joint, bone] => manifest.map.push(entry(joint, bone, Align::Rest)),
                 ["map", joint, bone, "as", other] => {
                     manifest
@@ -636,8 +666,23 @@ pub(crate) fn sole(mesh: &Glm) -> Option<f32> {
 #[derive(Clone, Debug)]
 pub(crate) struct Surface {
     pub(crate) shader: String,
+    /// Its glTF material's name, which `outline` and `roundlight` lines name.
+    pub(crate) material: Option<String>,
+    /// The normals as modelled, where a `roundlight` line turned them; else empty. An
+    /// outline's shell is pushed out along these, or it would lean off the surface.
+    pub(crate) modelled_normals: Vec<[f32; 3]>,
+    /// For an outline's shell ([`outline`]), the outline's colour.
+    pub(crate) outline: Option<[f32; 3]>,
     pub(crate) vertices: Vec<Vertex>,
     pub(crate) indices: Vec<u32>,
+}
+
+impl Surface {
+    /// Its vertices' colour: an outline shell's, white for the others.
+    pub(crate) fn vertex_color(&self) -> [f32; 4] {
+        self.outline
+            .map_or([1.0; 4], |[red, green, blue]| [red, green, blue, 1.0])
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -685,9 +730,10 @@ pub(crate) struct RigModel {
 }
 
 /// The capsules dynamic chains are kept out of: one per bone map entry on a
-/// [`COLLISION_BONES`] bone (and [`ARM_BONES`] if a chain asks) that aims at another
-/// joint, round the bind-pose vertices whose strongest joint is that one (or an unmapped joint under it, such as a twist
-/// bone), the chains' own vertices left out. If a chain asks, the joint on [`HEAD_BONE`]
+/// [`COLLISION_BONES`] bone (and [`ARM_BONES`] or [`HAND_BONES`] if a chain asks) that aims
+/// at another joint, round the bind-pose vertices whose strongest joint is that one (or an unmapped joint under it, such as a twist
+/// bone), the chains' own vertices left out. A hand's runs on down to the fingertip below
+/// the joint it aims at, round its fingers' vertices too. If a chain asks, the joint on [`HEAD_BONE`]
 /// gets one round its vertices the same way (the face's unmapped joints and the hair's
 /// anchors under it included).
 fn body_capsules(
@@ -699,6 +745,31 @@ fn body_capsules(
     joint_index: impl Fn(&str) -> Option<usize>,
 ) -> Vec<dynamics::Capsule> {
     let arms = chains.wants_arms();
+    let hands = chains.wants_hands();
+    // A finger's last joint: on down from `joint` while each has one child.
+    let fingertip = |mut joint: usize| {
+        for _ in 0..joints.len() {
+            let mut children = (0..joints.len()).filter(|&at| joints[at].parent == Some(joint));
+            match (children.next(), children.next()) {
+                (Some(child), None) => joint = child,
+                _ => break,
+            }
+        }
+        joint
+    };
+    // Whether `joint` is `root` or under it.
+    let under = |mut joint: usize, root: usize| {
+        for _ in 0..joints.len() {
+            if joint == root {
+                return true;
+            }
+            let Some(parent) = joints.get(joint).and_then(|joint| joint.parent) else {
+                return false;
+            };
+            joint = parent;
+        }
+        false
+    };
     // The head: of the joints on the head bone (ears may follow it too), the one with no
     // other above it.
     let on_head_bone: Vec<usize> = map
@@ -728,22 +799,25 @@ fn body_capsules(
                 .find(|&joint| !under_another(joint))
         })
         .flatten();
-    let spans: Vec<(usize, usize, bool, u32)> = map
+    let spans: Vec<(usize, usize, bool, bool, u32)> = map
         .iter()
         .filter_map(|entry| {
             let bone = entry.bone.as_str();
             let arm = ARM_BONES.contains(&bone);
-            if !COLLISION_BONES.contains(&bone) && !(arms && arm) {
+            let hand = HAND_BONES.contains(&bone);
+            if !COLLISION_BONES.contains(&bone) && !(arms && arm) && !(hands && hand) {
                 return None;
             }
             let Align::Toward { joint_end, .. } = &entry.align else {
                 return None;
             };
             let part = part_bit(bone).unwrap_or(0);
+            let end = joint_index(joint_end)?;
             Some((
                 joint_index(&entry.joint)?,
-                joint_index(joint_end)?,
+                if hand { fingertip(end) } else { end },
                 arm,
+                hand,
                 part,
             ))
         })
@@ -768,7 +842,8 @@ fn body_capsules(
             continue;
         };
         for (span, points) in spans.iter().zip(carried.iter_mut()) {
-            if span.0 == joint {
+            // A hand carries its fingers, mapped joints of their own.
+            if span.0 == joint || span.3 && under(joint, span.0) {
                 points.push(Vec3A::from_array(vertex.position));
             }
         }
@@ -779,10 +854,11 @@ fn body_capsules(
     spans
         .iter()
         .zip(&carried)
-        .filter_map(|(&(from, to, arm, part), points)| {
+        .filter_map(|(&(from, to, arm, hand, part), points)| {
             let capsule = dynamics::Capsule::measure(joints, from, to, points)?;
             Some(dynamics::Capsule {
                 arm,
+                hand,
                 part,
                 ..capsule
             })
@@ -795,6 +871,62 @@ fn body_capsules(
                 }),
         )
         .collect()
+}
+
+/// How much a `roundlight` line without a share turns its material's normals.
+const ROUND_SHARE: f32 = 0.7;
+
+/// Light each `rounds` material as if round, as anime faces are drawn: each vertex's
+/// normal turned by its share towards the direction from the middle of all that material's
+/// vertices (their bounding box's centre) out to the vertex. A face then shades as one
+/// smooth ball under any light, with no hard shadow beside the nose or under the lips, and
+/// toon bands (`r_toonModels`) cross it in clean curves. A normal that would vanish (the
+/// two directions opposite at a share of a half) is kept. The last line on a material wins;
+/// names are case-insensitive.
+fn round_normals(surfaces: &mut [Surface], rounds: &[(String, f32)]) {
+    let mut last: Vec<(&str, f32)> = Vec::new();
+    for (material, share) in rounds {
+        match last
+            .iter_mut()
+            .find(|(name, _)| name.eq_ignore_ascii_case(material))
+        {
+            Some(entry) => entry.1 = *share,
+            None => last.push((material, *share)),
+        }
+    }
+    for (material, share) in last {
+        let named = |surface: &Surface| {
+            surface
+                .material
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case(material))
+        };
+        let (mut low, mut high) = (Vec3A::splat(f32::MAX), Vec3A::splat(f32::MIN));
+        for vertex in surfaces
+            .iter()
+            .filter(|surface| named(surface))
+            .flat_map(|surface| &surface.vertices)
+        {
+            let position = Vec3A::from_array(vertex.position);
+            low = low.min(position);
+            high = high.max(position);
+        }
+        if low.x > high.x {
+            continue;
+        }
+        let middle = (low + high) * 0.5;
+        for surface in surfaces.iter_mut().filter(|surface| named(surface)) {
+            surface.modelled_normals = surface.vertices.iter().map(|v| v.normal).collect();
+            for vertex in &mut surface.vertices {
+                let out = (Vec3A::from_array(vertex.position) - middle).normalize_or_zero();
+                let normal = Vec3A::from_array(vertex.normal);
+                let turned = normal.lerp(out, share).normalize_or_zero();
+                if out != Vec3A::ZERO && turned != Vec3A::ZERO {
+                    vertex.normal = turned.to_array();
+                }
+            }
+        }
+    }
 }
 
 /// glTF (+Y up, +Z front) to the GLA's model space (+Z up, -Y front): the axes a
@@ -867,6 +999,13 @@ impl RigModel {
         let mut rig = Self::fit(model, &base, manifest, driver)?
             .with_feet(driver, sole(driver_mesh))
             .with_soles(driver, driver_mesh);
+        rig.left_grip = grip::LeftGrip::new(&rig, driver, driver_mesh);
+        // After the feet: a shell's sole lies the outline's width under the surface's.
+        for problem in outline::unknown_materials(&rig.surfaces, &manifest.outlines) {
+            crate::log::progress(format_args!("rig model {directory}: {problem}"));
+        }
+        let shells = outline::shells(&rig.surfaces, &manifest.outlines);
+        rig.surfaces.extend(shells);
         rig.borrow_clips(vfs, directory, &path, driver);
         Ok(rig)
     }
@@ -1366,7 +1505,7 @@ impl RigModel {
             .into());
         }
         let normals = Mat3::from(axes);
-        let surfaces = model
+        let mut surfaces = model
             .primitives
             .into_iter()
             .map(|primitive| {
@@ -1412,6 +1551,7 @@ impl RigModel {
                     .base_color_image
                     .as_deref()
                     .map_or_else(|| UNTEXTURED_SHADER.to_owned(), |uri| join(base, uri));
+                let material = primitive.material;
                 // glTF fronts wind counter-clockwise, the game's clockwise (its
                 // default `cull front` hides the other side), so each triangle turns.
                 let mut indices = primitive.indices;
@@ -1420,11 +1560,28 @@ impl RigModel {
                 }
                 Ok(Surface {
                     shader,
+                    material,
+                    modelled_normals: Vec::new(),
+                    outline: None,
                     vertices,
                     indices,
                 })
             })
             .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+        for (material, _) in &manifest.rounds {
+            let known = surfaces.iter().any(|surface| {
+                surface
+                    .material
+                    .as_deref()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(material))
+            });
+            if !known {
+                crate::log::progress(format_args!(
+                    "rig model {base}: {MANIFEST}: no material {material:?} for roundlight"
+                ));
+            }
+        }
+        round_normals(&mut surfaces, &manifest.rounds);
         if !chains.is_empty() {
             let capsules = body_capsules(&map, &joints, &driven, &chains, &surfaces, |name| {
                 joint_index(name)
@@ -1468,7 +1625,7 @@ impl RigModel {
             .iter()
             .flatten()
             .find_map(|driven| driven.translate.map(|base| (driven.bone, base)));
-        let mut rig = Self {
+        Ok(Self {
             joints,
             order,
             driven,
@@ -1482,9 +1639,7 @@ impl RigModel {
             surfaces,
             body: None,
             left_grip: None,
-        };
-        rig.left_grip = grip::LeftGrip::new(&rig, driver);
-        Ok(rig)
+        })
     }
 
     /// This rig's body ([`body::Body`]) from its surfaces in the bind pose: each vertex
@@ -1687,6 +1842,7 @@ impl RigModel {
         scratch: &mut Scratch,
     ) -> bool {
         self.left_grip
+            .as_ref()
             .is_some_and(|grip| grip.apply(self, mesh, bones, scratch))
     }
 
@@ -2044,6 +2200,8 @@ mod dynamics;
 mod eyes;
 #[path = "rig_grip.rs"]
 mod grip;
+#[path = "rig_outline.rs"]
+pub(crate) mod outline;
 #[path = "rig_stock.rs"]
 mod stock;
 

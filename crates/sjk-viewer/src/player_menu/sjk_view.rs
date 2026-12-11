@@ -20,7 +20,8 @@ use super::rows::{
 use super::saber::{PALETTE, SaberStyle};
 use super::*;
 use crate::menu::sjk::{
-    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_width, kit, text, wrap,
+    Frame, TextTarget, color, fade, fade_across, key_hint, key_hint_button, key_hint_width, kit,
+    text, wrap,
 };
 use crate::menu_widgets::{BACK_TOKEN, TAB_BASE, TextFamily};
 use sjk_client::{ForcePower, ForceSide, LegacyCatalogStatus};
@@ -739,9 +740,7 @@ impl PlayerMenu {
             ReturnTarget::MainMenu => "Main menu",
             ReturnTarget::InGame => "Game menu",
         };
-        let end = key_hint(&mut self.canvas, &["Esc"], back, x, y, s);
-        self.canvas
-            .hit_region(BACK_TOKEN, sjk_ui::Rect::new(x, y, end - x, 24.0 * s));
+        let end = key_hint_button(&mut self.canvas, BACK_TOKEN, &["Esc"], back, x, y, s);
         let title_x = (end - frame.origin[0]) / s + 22.0;
         let name = crate::profile_hub::title(&self.draft.name);
         text(
@@ -768,7 +767,7 @@ impl PlayerMenu {
     fn sjk_row(&mut self, frame: &Frame, index: usize, area: Area, label: &str) -> bool {
         let focused = index == self.selected;
         if focused {
-            kit::band(&mut self.canvas, frame, area);
+            crate::menu::sjk::lit::focus_band(&mut self.canvas, frame, area);
         }
         let [x, y, _, height] = area;
         text(
@@ -854,7 +853,7 @@ impl PlayerMenu {
         let strip_top = ROWS_TOP + 2.0 * ROW + 6.0;
         let strip = [COLUMN_X, strip_top, COLUMN_WIDTH, STRIP];
         if rows.get(self.selected) == Some(&CharacterRow::Category) {
-            kit::band(&mut self.canvas, frame, strip);
+            crate::menu::sjk::lit::focus_band(&mut self.canvas, frame, strip);
         }
         self.canvas
             .hit_region(2, frame.rect(strip[0], strip[1], strip[2], strip[3]));
@@ -1186,7 +1185,7 @@ impl PlayerMenu {
             });
         let [x, y, width, height] = area;
         if self.selected == row {
-            kit::band(&mut self.canvas, frame, area);
+            crate::menu::sjk::lit::focus_band(&mut self.canvas, frame, area);
         }
         // The whole list first: the hilts, registered after, take the pointer.
         self.canvas
@@ -1407,7 +1406,7 @@ impl PlayerMenu {
         let area = [COLUMN_X, top, COLUMN_WIDTH, ROW];
         let focused = index == self.selected;
         if focused {
-            kit::band(&mut self.canvas, frame, area);
+            crate::menu::sjk::lit::focus_band(&mut self.canvas, frame, area);
         }
         let count = self.blade_choice.count();
         let chosen = self.blade_choice.chosen();
@@ -1720,7 +1719,7 @@ impl PlayerMenu {
         let side_top = METER_Y + 22.0;
         let picker = [COLUMN_X, side_top, COLUMN_WIDTH, SIDE_HEIGHT];
         if self.selected == FORCE_SIDE_ROW {
-            kit::band(
+            crate::menu::sjk::lit::focus_band(
                 &mut self.canvas,
                 frame,
                 [
@@ -2055,7 +2054,7 @@ impl PlayerMenu {
             );
         let limit = self.force.server_limit(index);
         if focused {
-            kit::band(&mut self.canvas, frame, area);
+            crate::menu::sjk::lit::focus_band(&mut self.canvas, frame, area);
         }
         // The whole row first: the marks, registered after, take the pointer.
         self.canvas

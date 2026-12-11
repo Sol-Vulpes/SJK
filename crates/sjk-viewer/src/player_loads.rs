@@ -4,8 +4,8 @@
 //! parsed, its textures decoded, then uploaded, which players felt as a stutter. Now a
 //! worker reads and parses the model, builds its mesh and decodes its textures
 //! ([`crate::world_materials::warm_entity_materials`]); the render thread only uploads
-//! it: one texture a frame, as models a server names and NPCs do, then its materials and
-//! geometry. All its textures in one frame cost 255 to 425 ms for an HD player model on
+//! it: one texture a frame, as models a server names and NPCs do, then its materials, its
+//! geometry and its skin, over as many frames as they need ([`super::actor_install`]). All its textures in one frame cost 255 to 425 ms for an HD player model on
 //! Slash's built-in GPU (`zzzpiza/original`, 24/10/2026). The worker also builds the
 //! model's body copy, which a later frame puts in the body pool sharing the model's
 //! materials: a player's first death with a model built it on the render thread, the
@@ -15,6 +15,7 @@
 //! them (`world_pipeline_jobs.rs`) before it is put on its player: compiled on the render
 //! thread they cost up to 85 ms.
 
+use super::actor_install::{Built, Install, Step};
 use super::*;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -23,25 +24,15 @@ const IN_FLIGHT: usize = 3;
 
 /// What a worker prepared for one player.
 pub(crate) struct Loaded {
-    pub(crate) mesh: ActorMesh,
-    pub(crate) scene: FlattenedScene,
+    pub(crate) built: Built,
     /// The skeletons the worker parsed, kept for the next loads.
     pub(crate) cache: GlaCache,
     /// Why the requested model could not be loaded; its stand-in is drawn.
     pub(crate) failed: Option<String>,
-    /// Its textures' mip chains, built here.
+    /// Its textures' mip chains and its materials, made here.
     pub(crate) textures: crate::world_materials::WarmTextures,
     /// The same model again, for the body pool.
-    pub(crate) body: Option<(ActorMesh, FlattenedScene)>,
-}
-
-/// A model's body copy waiting for a frame of its own, with where the model's
-/// materials start.
-struct Body {
-    appearance: Appearance,
-    mesh: ActorMesh,
-    scene: FlattenedScene,
-    material_base: usize,
+    pub(crate) body: Option<Built>,
 }
 
 type Prepared = Result<Loaded, String>;
@@ -77,11 +68,11 @@ struct Compiling {
     receiver: Receiver<Compiled>,
 }
 
-/// A finished model going up one texture a frame, before its materials and geometry.
+/// A finished model going up, with the body copy that follows it.
 struct Uploading {
     client: u16,
-    appearance: Appearance,
-    loaded: Loaded,
+    install: Box<Install>,
+    body: Option<Built>,
 }
 
 /// The loads of one world.
@@ -90,7 +81,8 @@ pub(crate) struct Loads {
     running: Vec<Task>,
     waiting: Vec<Request>,
     uploading: Option<Uploading>,
-    body: Option<Body>,
+    /// A model's body copy going up after it.
+    body: Option<Box<Install>>,
     compiling: Vec<Compiling>,
 }
 
@@ -114,7 +106,7 @@ impl Loads {
                 .iter()
                 .any(|request| request.client == client && request.appearance == *appearance)
             || self.uploading.as_ref().is_some_and(|uploading| {
-                uploading.client == client && uploading.appearance == *appearance
+                uploading.client == client && uploading.install.appearance() == appearance
             })
             || self.compiling.iter().any(|compiling| {
                 compiling.client == client
@@ -269,7 +261,7 @@ fn prepare(request: Request, sources: Sources) -> Prepared {
                 request.saber_names.clone(),
             )
             .ok()
-            .map(|mesh| (mesh, body_scene))
+            .map(|mesh| Built::new(mesh, body_scene))
         })
         .flatten();
     let mut scene = FlattenedScene::default();
@@ -290,8 +282,7 @@ fn prepare(request: Request, sources: Sources) -> Prepared {
         mipmapped,
     );
     Ok(Loaded {
-        mesh,
-        scene,
+        built: Built::new(mesh, scene),
         cache,
         failed,
         textures,
@@ -312,8 +303,8 @@ impl GpuState {
     }
 
     /// Once a frame: start waiting loads, put a model whose pipelines are ready on its
-    /// player, and take the model being uploaded one step: one texture, or its materials
-    /// and geometry once they are all up. Only then is the next finished model taken.
+    /// player, and take the model being uploaded one step ([`Self::step_install`]). Only
+    /// once it is in is the next finished model taken.
     pub(crate) fn poll_player_loads(&mut self) {
         let mut loads = std::mem::take(&mut self.clientinfo_watch.loads);
         loads.start(|| self.player_load_sources());
@@ -339,18 +330,8 @@ impl GpuState {
             self.install_body_copy(body);
             return;
         }
-        if let Some(mut uploading) = uploading {
-            // A texture already up (a model shown again) costs no frame of its own.
-            while let Some(texture) = uploading.loaded.textures.pop() {
-                if self
-                    .world_materials
-                    .upload_prepared_texture(&self.device, &self.queue, texture)
-                {
-                    self.clientinfo_watch.loads.uploading = Some(uploading);
-                    return;
-                }
-            }
-            self.install_player_model(uploading.client, uploading.appearance, uploading.loaded);
+        if let Some(uploading) = uploading {
+            self.install_player_model(uploading);
             return;
         }
         let Some((client, appearance, prepared)) = finished else {
@@ -379,8 +360,8 @@ impl GpuState {
         }
         self.clientinfo_watch.loads.uploading = Some(Uploading {
             client,
-            appearance,
-            loaded,
+            install: Box::new(Install::model(appearance, loaded.built, loaded.textures)),
+            body: loaded.body,
         });
     }
 
@@ -391,36 +372,49 @@ impl GpuState {
         self.catch_up_clientinfo(client);
     }
 
-    /// Put a model whose textures are all up on its player: its materials and geometry
-    /// now, its new pipelines on a worker first.
-    fn install_player_model(&mut self, client: u16, appearance: Appearance, loaded: Loaded) {
-        let (mesh, jobs, material_base) =
-            match self.upload_built_actor_with_base(loaded.mesh, loaded.scene, &appearance) {
-                Ok(uploaded) => uploaded,
-                Err(error) => {
-                    log::progress(format_args!(
-                        "client {client}: model upload failed: {error}"
-                    ));
-                    return;
-                }
-            };
+    /// Take a player's model one step; once it is in, put it on its player, its new
+    /// pipelines compiled on a worker first.
+    fn install_player_model(&mut self, uploading: Uploading) {
+        let Uploading {
+            client,
+            install,
+            body,
+        } = uploading;
+        let appearance = install.appearance().clone();
+        let installed = match self.step_install(install) {
+            Ok(Step::Running(install)) => {
+                self.clientinfo_watch.loads.uploading = Some(Uploading {
+                    client,
+                    install,
+                    body,
+                });
+                return;
+            }
+            Ok(Step::Done(installed)) => *installed,
+            Err(error) => {
+                log::progress(format_args!(
+                    "client {client}: model upload failed: {error}"
+                ));
+                return;
+            }
+        };
+        let mesh = installed.mesh;
         // One body copy per model in the pool is enough: deaths reuse it.
         let pooled = self
             .actor_meshes
             .iter()
             .any(|mesh| mesh.corpse_pool && mesh.appearance == appearance);
-        if let Some((body, scene)) = loaded.body.filter(|_| !pooled) {
-            self.clientinfo_watch.loads.body = Some(Body {
-                appearance: appearance.clone(),
-                mesh: body,
-                scene,
-                material_base,
-            });
+        if let Some(body) = body.filter(|_| !pooled) {
+            self.clientinfo_watch.loads.body = Some(Box::new(Install::body_copy(
+                appearance.clone(),
+                body,
+                installed.material_base,
+            )));
         }
-        if jobs.is_empty() {
+        let Some(jobs) = installed.jobs.filter(|jobs| !jobs.is_empty()) else {
             self.place_loaded(client, mesh, &appearance);
             return;
-        }
+        };
         let pipelines = jobs.len();
         let (sender, receiver) = mpsc::channel();
         let spawned = std::thread::Builder::new()
@@ -448,31 +442,29 @@ impl GpuState {
 }
 
 impl GpuState {
-    /// Put a model's body copy in the body pool, drawing with the model's materials, so
-    /// a death takes it rather than building one ([`Self::apply_body_commands`]).
-    fn install_body_copy(&mut self, body: Body) {
+    /// Take a model's body copy one step; once it is in, it goes in the body pool, drawing
+    /// with the model's materials, so a death takes it rather than building one
+    /// ([`Self::apply_body_commands`]).
+    fn install_body_copy(&mut self, body: Box<Install>) {
+        let appearance = body.appearance().clone();
         if self
             .actor_meshes
             .iter()
-            .any(|mesh| mesh.corpse_pool && mesh.appearance == body.appearance)
+            .any(|mesh| mesh.corpse_pool && mesh.appearance == appearance)
         {
             return;
         }
-        match self.place_actor_geometry(
-            body.mesh,
-            body.scene,
-            body.material_base,
-            &body.appearance,
-            ("body copy", std::time::Duration::ZERO),
-        ) {
-            Ok(mut mesh) => {
+        match self.step_install(body) {
+            Ok(Step::Running(body)) => self.clientinfo_watch.loads.body = Some(body),
+            Ok(Step::Done(installed)) => {
+                let mut mesh = installed.mesh;
                 mesh.corpse_pool = true;
                 mesh.entity_id = None;
                 self.add_pooled_actor(mesh, 4);
             }
             Err(error) => log::progress(format_args!(
                 "body copy of {}/{} not prepared: {error}",
-                body.appearance.model, body.appearance.variant
+                appearance.model, appearance.variant
             )),
         }
     }

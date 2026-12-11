@@ -25,7 +25,7 @@
 use super::ScoreRow;
 use super::classic::{FlagIcons, LocalStatus};
 use super::motion::Motion;
-use crate::menu::sjk::{Frame, color, fade, fade_across, kit, text};
+use crate::menu::sjk::{Frame, color, fade, fade_across, text};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
 use crate::text::{Plain, TextFace, UiFont};
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
@@ -2038,7 +2038,7 @@ impl Painter<'_> {
         let local = self.is_local(row);
         let middle = y + height * 0.5;
         if local {
-            kit::band(
+            crate::menu::sjk::lit::band(
                 self.ui,
                 &self.frame,
                 [
@@ -3274,8 +3274,7 @@ mod tests {
             medals,
             client: None,
         };
-        let every: Vec<&str> = crate::medals::Medal::ALL
-            .iter()
+        let every: Vec<&str> = crate::medals::Medal::listed()
             .map(|medal| medal.id())
             .collect();
         let side = 20.0 * 1.05;
@@ -3311,7 +3310,7 @@ mod tests {
             rows[4].name = name.to_owned();
             rows[4].identity = Some(tag(medals(&every)));
             rows[2].name = "^5Padawan^7Rexxxxxxxxxxx".to_owned();
-            rows[2].identity = Some(tag(medals(&every[..4])));
+            rows[2].identity = Some(tag(medals(&every[..3])));
             let ui = draw(&rows, &ffa, viewport);
             let score = text_rect(&ui, "9").expect("a score");
             let shown = text_rect(&ui, name).expect("the name");
@@ -3324,7 +3323,7 @@ mod tests {
                 "{name}: {end} {score:?}"
             );
             let other = text_rect(&ui, &rows[2].name).expect("the other name");
-            assert_eq!(bars_on(&ui, other.y + other.height * 0.5).0, 4, "{name}");
+            assert_eq!(bars_on(&ui, other.y + other.height * 0.5).0, 3, "{name}");
         }
     }
 
@@ -3564,10 +3563,12 @@ mod tests {
     fn a_cut_list_keeps_your_row() {
         let rows: Vec<_> = (0..32).map(|client| row(client, 2, 0)).collect();
         let ui = draw(&rows, &header(TEAM, 31), [1920.0, 1080.0]);
-        // Your row's band: the gold bar of the kit's band.
-        let gold = ui.draw_list().commands().iter().any(|command| {
-            matches!(command, DrawCommand::RoundedRect { color, .. } if *color == color::gold_bright())
-        });
+        // Your row's band: the thin gold edge round the lit band.
+        let edge = crate::menu::sjk::lit::band_edge();
+        let gold =
+            ui.draw_list().commands().iter().any(
+                |command| matches!(command, DrawCommand::Border { color, .. } if *color == edge),
+            );
         assert!(gold, "your row is drawn on its band");
     }
 

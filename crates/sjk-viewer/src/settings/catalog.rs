@@ -920,7 +920,7 @@ pub(super) const HUD: &[Setting] = &[
     Setting {
         label: "Nameplate style",
         cvar: crate::hud::nameplate::STYLE_CVAR,
-        kind: ValueKind::Choice(&["0", "1", "2"]),
+        kind: ValueKind::Choice(&["0", "1", "2", "3"]),
     },
     Setting {
         label: "Nameplate range",
@@ -1050,6 +1050,11 @@ pub(super) const HUD: &[Setting] = &[
     Setting {
         label: "FPS / frame-time readout",
         cvar: "cg_drawFps",
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Frame times under FPS",
+        cvar: crate::hud::family::FPS_DETAILS_CVAR,
         kind: ValueKind::Bool,
     },
     Setting {
@@ -1691,6 +1696,12 @@ pub(super) const GAME: &[Setting] = &[
         cvar: sjk_mod_japlus::anti_kiss::CVAR,
         kind: ValueKind::Bool,
     },
+    #[cfg(feature = "mod-japlus")]
+    Setting {
+        label: "Let these players kiss (JA+)",
+        cvar: sjk_mod_japlus::anti_kiss::ALLOW_CVAR,
+        kind: ValueKind::Text,
+    },
     Setting {
         label: "Force Seeing aura",
         cvar: "cg_auraShell",
@@ -1714,6 +1725,11 @@ pub(super) const GAME: &[Setting] = &[
     Setting {
         label: "SJK map edits",
         cvar: crate::map_edits::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Seasonal decorations",
+        cvar: crate::map_edits::SEASONAL_CVAR,
         kind: ValueKind::Bool,
     },
     Setting {
@@ -2392,9 +2408,23 @@ pub(super) const RENDER_IMAGE: &[Setting] = &[
         },
     },
     Setting {
-        label: "Filmic tone curve",
+        label: "Tone curve",
         cvar: "r_toneCurve",
-        kind: ValueKind::Bool,
+        kind: ValueKind::Choice(&["0", "1", "2"]),
+    },
+    Setting {
+        label: "Colour mood",
+        cvar: crate::frame_target::aa::color::grade::MOOD_CVAR,
+        kind: ValueKind::Choice(&crate::frame_target::aa::color::grade::CHOICES),
+    },
+    Setting {
+        label: "Colour mood strength",
+        cvar: crate::frame_target::aa::color::grade::STRENGTH_CVAR,
+        kind: ValueKind::Integer {
+            min: 0,
+            max: crate::frame_target::aa::color::grade::STRENGTH_MAX,
+            step: 5,
+        },
     },
     Setting {
         label: "Bloom",

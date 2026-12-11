@@ -243,6 +243,8 @@ impl Panel {
             radius: 2.0 * s,
             color: color::alpha(color::holo(), 0.16),
         });
+        // Filling as the hall's counts tick up.
+        let share = share * self.hall_state.counted;
         if share > 0.0 {
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect: frame.rect(x, y, (width * share.min(1.0)).max(4.0), 4.0),
@@ -400,7 +402,13 @@ impl Panel {
             text(
                 &mut self.ui,
                 TextFamily::Display,
-                format_args!("{words}"),
+                format_args!(
+                    "{}",
+                    super::super::fx::Counting {
+                        text: &words,
+                        shown: self.hall_state.counted,
+                    }
+                ),
                 frame.rect(right_x, top, right, line),
                 size * frame.s,
                 color::muted(),
@@ -810,7 +818,13 @@ impl Panel {
         text(
             &mut self.ui,
             TextFamily::Display,
-            format_args!("{figure}"),
+            format_args!(
+                "{}",
+                super::super::fx::Counting {
+                    text: &figure,
+                    shown: self.hall_state.counted,
+                }
+            ),
             frame.rect(x, top, figure_width + big, big * 1.25 * ts),
             big * frame.s,
             color::gold_bright(),

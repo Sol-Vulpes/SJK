@@ -251,6 +251,11 @@ const BACKDROP_MODE: f32 = 8.0;
 /// `parameters.y` value that selects the menu effects' shader path (`ui_shapes.wgsl`).
 const EFFECT_MODE: f32 = 9.0;
 
+/// `parameters.y` value that selects a shining picture's shader path (`ui_shapes.wgsl`):
+/// the shine's amount rides on it, `PICTURE_SHINE_MODE + PICTURE_SHINE_AMOUNT * amount`.
+const PICTURE_SHINE_MODE: f32 = 10.0;
+const PICTURE_SHINE_AMOUNT: f32 = 0.4;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(super) struct ShapeVertex {
@@ -319,7 +324,8 @@ pub(crate) fn texture_switches(lists: &[&DrawList]) -> usize {
         let texture = match command {
             DrawCommand::TexturedQuad { texture, .. }
             | DrawCommand::TexturedQuadUv { texture, .. }
-            | DrawCommand::TexturedQuadTurned { texture, .. } => *texture,
+            | DrawCommand::TexturedQuadTurned { texture, .. }
+            | DrawCommand::PictureShine { texture, .. } => *texture,
             // Acrylic samples the blurred frame.
             DrawCommand::Backdrop { .. } => {
                 if runs.len() < art::MAX_RUNS {
@@ -1115,6 +1121,44 @@ impl ShapeRenderer {
                         viewport,
                     );
                 }
+                DrawCommand::PictureShine {
+                    rect,
+                    texture,
+                    shine,
+                } => {
+                    let Some(source) = self.texture_source(queue, texture, now) else {
+                        continue;
+                    };
+                    match source {
+                        // The medals' own pictures, with their mip chains to blur from.
+                        Source::Medal(_) => {
+                            let reach = sjk_ui::PICTURE_SHINE_MARGIN * rect.width.max(rect.height);
+                            let outer = Rect::new(
+                                rect.x - reach,
+                                rect.y - reach,
+                                rect.width + reach * 2.0,
+                                rect.height + reach * 2.0,
+                            );
+                            self.push_picture_shine(
+                                rect,
+                                clipped(outer, clips[clip_depth]),
+                                shine,
+                                opacity[opacity_depth],
+                                viewport,
+                            );
+                        }
+                        // Any other picture is drawn plain.
+                        _ => icons::push_quad(
+                            &mut self.vertices,
+                            clipped(rect, clips[clip_depth]),
+                            ([0.0, 0.0], [1.0, 1.0]),
+                            Color::new(1.0, 1.0, 1.0, shine.alpha),
+                            opacity[opacity_depth],
+                            viewport,
+                            MAX_SHAPE_VERTICES,
+                        ),
+                    }
+                }
                 DrawCommand::StrafeAura { center, aura } => {
                     self.push_aura(center, aura, opacity[opacity_depth], viewport);
                 }
@@ -1724,6 +1768,56 @@ impl ShapeRenderer {
                 parameters: [shine.alpha * opacity, SHINE_MODE],
                 uv: [shown.x - rect.x, shown.y - rect.y],
             }));
+    }
+
+    /// One quad over `shown` (the picture at `rect` with its margin, cut by the clip);
+    /// `ui_shapes.wgsl` shades it per pixel as [`sjk_ui::picture_shine_shade`] does from the
+    /// picture the run binds: `local` (and `uv`) is the pixel's place as a share of `rect`,
+    /// `size` the picture's size, the shine packed in the colours.
+    fn push_picture_shine(
+        &mut self,
+        rect: Rect,
+        shown: Rect,
+        shine: sjk_ui::PictureShine,
+        opacity: f32,
+        viewport: [f32; 2],
+    ) {
+        if shown.width <= 0.0
+            || shown.height <= 0.0
+            || rect.width <= 0.0
+            || rect.height <= 0.0
+            || shine.alpha * opacity <= 0.0
+            || self.vertices.len() + 6 > MAX_SHAPE_VERTICES
+        {
+            return;
+        }
+        let corners = [
+            [shown.x, shown.y],
+            [shown.right(), shown.y],
+            [shown.right(), shown.bottom()],
+            [shown.x, shown.y],
+            [shown.right(), shown.bottom()],
+            [shown.x, shown.bottom()],
+        ];
+        let [r, g, b] = shine.colour;
+        let mode = PICTURE_SHINE_MODE + PICTURE_SHINE_AMOUNT * shine.amount.clamp(0.0, 1.0);
+        self.vertices.extend(corners.map(|[x, y]| {
+            let at = [(x - rect.x) / rect.width, (y - rect.y) / rect.height];
+            ShapeVertex {
+                position: [x / viewport[0] * 2.0 - 1.0, 1.0 - y / viewport[1] * 2.0],
+                local: at,
+                size: [rect.width, rect.height],
+                start_color: [r, g, b, shine.time],
+                end_color: [
+                    shine.sweep,
+                    shine.sweep_strength,
+                    shine.light[0],
+                    shine.light[1],
+                ],
+                parameters: [shine.alpha * opacity, mode],
+                uv: at,
+            }
+        }));
     }
 
     /// One quad over `shown` (a piece of the effect over `rect`, cut by the clip);

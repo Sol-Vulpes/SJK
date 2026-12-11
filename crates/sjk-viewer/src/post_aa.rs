@@ -60,6 +60,8 @@ pub(crate) struct Runtime {
     parameters: wgpu::Buffer,
     /// The sharpening amount (`r_sharpen`) at binding 10, when the resolve sharpens.
     sharpen: Option<wgpu::Buffer>,
+    /// The colour mood (`r_colorMood`) at binding 11, zeros without one.
+    mood: wgpu::Buffer,
     fxaa: bool,
     hdr: hdr::Settings,
     /// Applied controls, allowing steady frames to skip updates.
@@ -125,10 +127,11 @@ impl Runtime {
         if effects.is_none()
             && hdr.mode == 0
             && !fxaa
-            && !policy.tonemap
+            && policy.tonemap == 0
             && !policy.bloom
             && policy.gamma == 1.0
             && policy.sharpen == 0.0
+            && !policy.look.on()
             && ui_direct
         {
             return None;
@@ -181,9 +184,10 @@ impl Runtime {
         // As `scene_effects`: this pass resolves the scene before the HUD.
         let resolves_scene = hdr.mode != 0
             || fxaa
-            || policy.tonemap
+            || policy.tonemap != 0
             || policy.bloom
             || policy.sharpen > 0.0
+            || policy.look.on()
             || effects.is_some();
         let sample_format = scene_format.remove_srgb_suffix();
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
@@ -217,7 +221,12 @@ impl Runtime {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("SJK FXAA"),
             source: wgpu::ShaderSource::Wgsl(
-                concat!(include_str!("post_aa.wgsl"), include_str!("post_hdr.wgsl")).into(),
+                concat!(
+                    include_str!("post_aa.wgsl"),
+                    include_str!("post_hdr.wgsl"),
+                    include_str!("post_grade.wgsl")
+                )
+                .into(),
             ),
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -240,6 +249,7 @@ impl Runtime {
                         ("EFFECTS", f64::from(u8::from(effects.is_some()))),
                         ("GLOW", f64::from(u8::from(glow.is_some()))),
                         ("SHARPEN", f64::from(u8::from(policy.sharpen > 0.0))),
+                        ("MOOD", f64::from(u8::from(policy.look.on()))),
                     ],
                     ..Default::default()
                 },
@@ -277,6 +287,11 @@ impl Runtime {
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             })
         });
+        let mood = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("SJK colour mood"),
+            contents: bytemuck::cast_slice(&policy.look.uniform()),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
         let exposure = resolves_scene.then(|| {
             exposure::Exposure::new(device, &sample, &sampler, size, hdr.mode != 0, hdr.exposure)
         });
@@ -308,6 +323,7 @@ impl Runtime {
             &pipeline,
             &parameters,
             sharpen.as_ref(),
+            &mood,
             bloom.as_ref(),
             &inputs,
             layer.as_ref(),
@@ -319,6 +335,7 @@ impl Runtime {
             pipeline,
             parameters,
             sharpen,
+            mood,
             fxaa,
             hdr,
             policy,
@@ -337,6 +354,7 @@ impl Runtime {
         pipeline: &wgpu::RenderPipeline,
         parameters: &wgpu::Buffer,
         sharpen: Option<&wgpu::Buffer>,
+        mood: &wgpu::Buffer,
         bloom: Option<&bloom::Bloom>,
         inputs: &Inputs,
         effects: Option<&effects::Layer>,
@@ -387,6 +405,10 @@ impl Runtime {
                 binding: 10,
                 resource: sharpen.unwrap_or(parameters).as_entire_binding(),
             },
+            wgpu::BindGroupEntry {
+                binding: 11,
+                resource: mood.as_entire_binding(),
+            },
         ];
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SJK FXAA scene sample"),
@@ -433,6 +455,7 @@ impl Runtime {
             &self.pipeline,
             &self.parameters,
             self.sharpen.as_ref(),
+            &self.mood,
             self.bloom.as_ref(),
             &self.inputs,
             Some(&layer),
@@ -512,14 +535,15 @@ impl Runtime {
     fn scene_effects(&self) -> bool {
         self.hdr.mode != 0
             || self.fxaa
-            || self.policy.tonemap
+            || self.policy.tonemap != 0
             || self.policy.bloom
             || self.policy.sharpen > 0.0
+            || self.policy.look.on()
             || self.effects.is_some()
     }
 
-    /// Apply an edited gamma and sharpening amount whose on/off state is unchanged: 16-byte
-    /// uploads, without rebuilding pipelines or textures.
+    /// Apply an edited gamma, sharpening amount and colour mood whose on/off state is
+    /// unchanged: uploads of 80 bytes at most, without rebuilding pipelines or textures.
     pub(super) fn set_controls(
         &mut self,
         queue: &crate::frame_queue::FrameQueue,
@@ -537,6 +561,10 @@ impl Runtime {
                     bytemuck::cast_slice(&sharpen_values(policy.sharpen)),
                 );
             }
+        }
+        if policy.look != self.policy.look {
+            self.policy.look = policy.look;
+            queue.write_buffer(&self.mood, 0, bytemuck::cast_slice(&policy.look.uniform()));
         }
     }
 
@@ -598,9 +626,9 @@ fn sharpen_values(amount: f32) -> [f32; 4] {
 fn parameters(fxaa: bool, policy: color::Policy) -> [f32; 4] {
     [
         f32::from(u8::from(fxaa)),
-        f32::from(u8::from(policy.tonemap)),
+        policy.tonemap as f32,
         // A scene resolve leaves gamma to the display pass after the HUD.
-        if fxaa || policy.tonemap || policy.bloom || policy.sharpen > 0.0 {
+        if fxaa || policy.tonemap != 0 || policy.bloom || policy.sharpen > 0.0 || policy.look.on() {
             1.0
         } else {
             policy.gamma
@@ -623,6 +651,11 @@ mod tests {
         // Gamma ramps the HUD too, so a scene resolve never applies it itself.
         assert_eq!(parameters(false, policy(0.5))[2], 1.0);
         assert_eq!(parameters(false, policy(0.0))[2], 1.4);
+        let mood = color::Policy {
+            look: color::grade::Look::new(1, 100),
+            ..policy(0.0)
+        };
+        assert_eq!(parameters(false, mood)[2], 1.0);
     }
 
     #[test]

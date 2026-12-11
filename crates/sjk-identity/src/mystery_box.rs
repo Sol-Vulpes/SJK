@@ -251,6 +251,13 @@ pub enum HuntOut {
     Cheat,
     /// The mark typed in the chat too long (since 02/11/2026): it blows up.
     Chat,
+    /// Kissed by the mark on slot `by`, or kissing them (JA+'s `amkiss`; Sol, 10/12/2026):
+    /// out as if the mark had killed them. A hub before then knows no `kiss` and is told
+    /// [`HuntOut::Dead`] instead (`crate::hub`).
+    Kiss {
+        /// The mark's slot.
+        by: u8,
+    },
 }
 
 /// `POST /v1/box-hunt`: the hunt on a server as the player reads it.
@@ -265,8 +272,8 @@ pub struct HuntState {
     /// Free box openings won and not spent.
     #[serde(default)]
     pub free: u64,
-    /// Why the player is out of the current mark's chase (`dead`, `cheat`), none while
-    /// in it.
+    /// Why the player is out of the current mark's chase (`dead`, `cheat`, `kiss`), none
+    /// while in it.
     #[serde(default)]
     pub out: Option<String>,
     /// For the mark: the slots of the hunters still in the chase (since 02/11/2026).
@@ -290,13 +297,16 @@ pub enum HuntEvent {
         /// Whether it won them a free opening.
         won: bool,
     },
-    /// The hunter on `slot` is out of the chase: killed by the mark, or `cheat`ing
-    /// (`out_<slot>_dead`, `out_<slot>_cheat`).
+    /// The hunter on `slot` is out of the chase: killed by the mark, `cheat`ing, or
+    /// `kiss`ed out (`out_<slot>_dead`, `out_<slot>_cheat`, `out_<slot>_kiss`, the last
+    /// since 10/12/2026).
     Out {
         /// The hunter's slot.
         slot: u8,
         /// Caught teleporting or in noclip, not killed.
         cheat: bool,
+        /// A kiss with the mark took them out ([`HuntOut::Kiss`]).
+        kiss: bool,
     },
     /// The mark on `slot` blew up, caught cheating or typing in the chat too long, and
     /// the hunter on `to` (`None`: nobody else hunted there) was picked for a free mystery
@@ -363,13 +373,16 @@ pub fn parse_hunt_event(event: &str) -> Option<HuntEvent> {
     }
     if let Some(rest) = event.strip_prefix("out_") {
         let (slot, why) = rest.split_once('_')?;
+        let (cheat, kiss) = match why {
+            "dead" => (false, false),
+            "cheat" => (true, false),
+            "kiss" => (false, true),
+            _ => return None,
+        };
         return Some(HuntEvent::Out {
             slot: slot.parse().ok()?,
-            cheat: match why {
-                "dead" => false,
-                "cheat" => true,
-                _ => return None,
-            },
+            cheat,
+            kiss,
         });
     }
     if let Some(rest) = event.strip_prefix("survived_") {
@@ -466,14 +479,24 @@ mod tests {
             parse_hunt_event("out_5_dead"),
             Some(HuntEvent::Out {
                 slot: 5,
-                cheat: false
+                cheat: false,
+                kiss: false
             })
         );
         assert_eq!(
             parse_hunt_event("out_5_cheat"),
             Some(HuntEvent::Out {
                 slot: 5,
-                cheat: true
+                cheat: true,
+                kiss: false
+            })
+        );
+        assert_eq!(
+            parse_hunt_event("out_5_kiss"),
+            Some(HuntEvent::Out {
+                slot: 5,
+                cheat: false,
+                kiss: true
             })
         );
         assert_eq!(

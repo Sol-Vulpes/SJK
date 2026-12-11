@@ -134,8 +134,8 @@ impl ChatOverlay {
 
 impl ChatOverlay {
     /// The people the `@` being typed may name, over the feed right above the channel row
-    /// whose top is `row_y`: the best fit nearest the field, the chosen one on a gold band
-    /// with a gold bar at its left. A click on one puts it in, as Tab does.
+    /// whose top is `row_y`: the best fit nearest the field, the chosen one lit as a whole
+    /// (a warm band in a glowing gold edge). A click on one puts it in, as Tab does.
     fn build_mention_list(&mut self, font: &UiFont, g: &Geometry, row_y: f32) {
         let Some(shown) = self.mention_list() else {
             return;
@@ -163,11 +163,7 @@ impl ChatOverlay {
             let rect = Rect::new(panel.x + pad, top, panel.width - pad * 2.0, row);
             let chosen = slot == shown.chosen;
             if chosen {
-                self.ui.accent_bar(rect, crate::sjk_chat_look::gold(0.16));
-                self.ui.accent_bar(
-                    Rect::new(rect.x, rect.y, 3.0 * g.scale, rect.height),
-                    crate::sjk_chat_look::gold(1.0),
-                );
+                crate::hud_light::lit(self.ui.draw_list_mut(), rect, 5.0 * g.scale, 1.0);
             }
             let token = MENTION_ROW + slot as u16;
             self.ui.hit_region(token, rect);

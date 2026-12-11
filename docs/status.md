@@ -277,6 +277,132 @@ growing process, a machine out of commit and a full card apart
 ([rendering.md](rendering.md#host-memory)). Verified: clippy, sjk-gpu-memory's tests.
 Not run in the client.
 
+## Rig models: `roundlight`, anime faces lit round (07/12/2026)
+
+`feat/rig-round-shading`, based on `main` `d297a471d`. An anime face's real normals let the
+game's light, and toon bands more so, put hard shadows beside the nose and under the lips.
+`roundlight <material> [<share>]` ([rig-models.md](rig-models.md#round-light-anime-faces))
+turns that glTF material's normals by the share (0.7 when left out) towards the direction out
+from the middle of all its vertices, at load (`round_normals`), so the face shades as one
+smooth ball. `Surface` keeps its glTF material's name for it.
+
+Tests: four vertices round a middle, all facing front, keep their normals without the line,
+point straight out from the middle with share 1, lean half way at 0.5 (the one turned right
+round kept), the last line on a material winning and another material untouched; the default
+leans further than a half; the manifest rejects a bare, out-of-range or non-numeric line.
+Older clients reject a manifest using it. Not seen in a running client yet.
+
+## Warm skin: `warmSkin` shader keyword (07/12/2026)
+
+`feat/warm-skin`, based on `main` `d297a471d`. Skin lit as any surface looked like painted
+plastic. A model stage that says `warmSkin` ([rendering.md](rendering.md#warm-skin)) wraps its
+directed light a fifth further round and warms it where it fades, its shadow side tinted
+warm; under toon bands and real-time lighting its darker levels are warmed instead. The parser
+sets `ShaderStage::warm_skin`, the stage compile bit 32 of `wave_functions.w`
+(`world_stage::WARM_SKIN`), read by `skin_diffuse` and `skin_tint` in `model_light_grid.wgsl`
+from `vertex_result`, `generated_color` and `sun_realtime_buffer.wgsl`.
+
+Tests: the parser marks only the stage with the word. The shader programs are validated by
+the existing pipeline tests. Not seen in a running client yet.
+
+## Hair sheen: `hairSheen` shader keyword (07/12/2026)
+
+`feat/hair-sheen`, based on `main` `d297a471d`. Lit hair shaded like any surface, with no
+band of light across its strands. A model stage that says `hairSheen`
+([rendering.md](rendering.md#hair-sheen)) adds Kajiya and Kay's strand highlight in two
+shifted lobes, white and in the hair's colour, from the model's directed light on its lit
+side; the strand runs down the picture, or across it with `hairSheen across`, its direction
+from screen-space derivatives. Toon models draw the bands hard-edged. Bits 64 and 128 of
+`wave_functions.w` (`world_stage::HAIR_SHEEN`, `HAIR_SHEEN_ACROSS`); bit 32 is the warm
+skin PR's.
+
+Tests: the parser reads the word and `across`, and an `animMap`'s pictures end at the word.
+The stage programs are validated by the existing pipeline tests. Not seen in a running
+client yet.
+
+## Eye glint: `eyeGlint` shader keyword (07/12/2026)
+
+`feat/eye-glint`, based on `main` `d297a471d`. A model stage that says `eyeGlint`
+([rendering.md](rendering.md#eye-glint)) catches a small white light, the mirror image of
+one a little above and left of the viewer, soft-edged (hard under toon shading), dimmer in
+the dark. Round eyes show it as a dot. Bit 256 of `wave_functions.w`
+(`world_stage::EYE_GLINT`); 32, 64 and 128 are the warm skin and hair sheen PRs'.
+
+Tests: the parser marks the stage, and an `animMap`'s pictures end at the word. The stage
+programs are validated by the existing pipeline tests. Not seen in a running client yet.
+
+## Rig model chains: springs in steps of 1/60 s (07/12/2026)
+
+`feat/rig-chain-substeps`, based on `main` `d297a471d`. Each chain point's spring moved by the
+whole frame in one step, so at a low frame rate chains swung wider and settled differently
+than at 60, and a stiff one flew apart once a frame was longer than about a third of its
+natural period. `spring` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs) now
+cuts a frame over 1/60 s (`SPRING_STEP`) into as many equal steps, the air taken again at each.
+At 60 frames a second and above nothing changes; the pushes, limits and layers still run once
+a frame.
+
+Tests: a chain with stiffness 2000 started off to the side, run at 15 frames a second, stays
+finite and settles where it does at 60; at 30 its swing partway follows 60's. Not seen in a
+running client yet.
+
+## Rig model chains: `taper` (07/12/2026)
+
+`feat/rig-chain-taper`, based on `main` `d297a471d`. A chain's stiffness was the same at every
+joint, so a lock's root swung as freely as its tip. `dynamic ... taper <ratio>`
+([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) makes each strand's first joint
+`ratio` times as stiff as its tip, the line's stiffness halfway on a log scale and the damping
+as its square root, worked out once at load into the per-joint settings (`tapered`).
+
+Tests: with `taper 4` a two-joint strand's first joint takes twice the stiffness and its tip
+half, the damping by the square root; a lone joint and a chain without the word keep the line's;
+under an anchor carried sideways the tapered tip trails its root further than a plain one; the
+manifest reads the word and rejects a bare or non-positive one. Older clients reject a manifest
+using it. Not seen in a running client yet.
+
+## Rig model chains: `hands` (07/12/2026)
+
+`feat/rig-chain-hands`, based on `main` `d297a471d`. Chains could be kept out of the trunk,
+legs, arms (`arms`) and head (`head`), but not the hands, so hair a hand reached into, in front
+of the chest in a two-handed stance or at the head in an emote, passed through it.
+`dynamic ... hands` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) measures a
+capsule per hand (`HAND_BONES`) from the hand's joint on down to the fingertip below the joint
+its map entry aims at, round the hand's and its fingers' vertices, for chains that ask only.
+`lhand` and `rhand` are `skip` and `keepside` parts too (bits 13 and 14, after the others).
+
+Tests: a hand capsule pushes only a chain with the word, beside an arm capsule that chain
+ignores; a rig measures one only with the word, from the hand's joint to the finger below the
+joint it aims at, as the hand's part; the manifest reads the word, and `skip` and `keepside`
+take the hands. Older clients reject a manifest using it. Not seen in a running client yet.
+
+## Rig model outlines: `outline` (06/12/2026)
+
+`feat/rig-outline`, based on `main` `d297a471d`. Anime rig models had their outline only
+painted into the texture (lost at a distance, never on the silhouette) or modelled by hand
+as a shell, which doubles a pack's vertices and needs its own weights. An `outline` line
+in the manifest now has the client build the shell ([rig-models.md](rig-models.md#outlines)):
+
+- `outline <width> [#rrggbb]` for every surface, `outline <material> <width> [#rrggbb]` or
+  `outline <material> none` for one glTF material, width in game units, black by default.
+- At load, after the feet are planted, each outlined surface gets an inverted hull: its
+  vertices pushed out along their normals, smoothed over the vertices at one place (less
+  than 120 degrees apart, so a cloth's back layer keeps its own), its triangles turned, its
+  joints and weights kept, drawn with the built-in unlit `sjk/rigOutline` in the line's
+  colour, which the vertex colour carries (`Surface::vertex_color`, on the CPU and GPU
+  skinning paths alike).
+- Cost: one more draw of the outlined vertices; nothing per frame beyond it, no new pass or
+  pipeline. A line naming a material no surface has is logged.
+
+Tests: the line reads a width, a material, a colour and `none`, and rejects a bad width,
+colour or extra word; a material's own line wins over the line for every surface; a shell
+stands out along the normal, keeps the skin and turns its triangles, and shells are not
+outlined again; a seam's vertices close along their mean normal while a cloth's two layers
+keep their own; an unknown material is named; a `roundlight` material's shell is pushed along
+its normals as modelled (`Surface::modelled_normals`). Older clients reject a manifest using it.
+Tried in a game (06/12/2026, a release build of this branch) on an anime rig model with
+the line on its body and clothes (its head and hair keep a modelled outline shell, so they
+said `none`, as did its eye decals and sparkles): the outline draws and follows the model;
+0.4 read as too thick, 0.2 and 0.1 were tried through `rig_reload`, and 0.15 was kept.
+
 ## Rig model chains: `inertia` (06/12/2026)
 
 `feat/rig-chain-inertia`, based on `main` `d297a471d`. Chains move in the model's space, so the
@@ -290,7 +416,8 @@ second squared:
 - `Motion` follows the movement a second way for it, smoothed as for `drag` but taken up as
   it is on the first step (a player already running when followed is no jolt), and smooths
   its change again; the turn the same way.
-- No new per-frame work for a rig without the word; with it one vector sum per point.
+- The push is taken anew at each of the spring's steps of 1/60 s (`spring`), as the air is.
+- No new per-frame work for a rig without the word; with it one vector sum per point and step.
 
 Tests: a strand on a player who runs a second and stops swings on forward and back, and hangs
 as at rest while the run is steady; without the word the movement does not reach it; a player
@@ -834,7 +961,7 @@ stays so. Not reproduced, and every path read draws one:
 - a cut limb's `weapon_lost` is cleared once the owner is alive again
   (`dismember.rs`, `CG_ReattachLimb`);
 - an unknown or failed hilt falls back to `single_1` or keeps its blades
-  (`saber_hilts.rs`, `clientinfo_refresh.rs`).
+  (`saber_hilts.rs`, `hilt_loads.rs`).
 
 Left: `weapon_lost` stuck, no hilt name, no catalog, or no right-hand bolt
 (`saber::attachment_from_bolt` refuses a degenerate or mirrored matrix). The probe
@@ -945,8 +1072,8 @@ when the music changes); #329 and #330 investigated, not fixed (below).
   second while a mover moves; Solar presets only); outside Solar each visible range of each
   stage is its own draw (`world_material_draw.rs`, the multi-draw table needs
   `r_dayNight 1`), costly on an open map whose PVS lets most through; a joining player's new
-  saber hilt is loaded and its pipelines compiled on the render thread
-  (`clientinfo_refresh.rs` `load_hilt`); a pk3's lock is held through a whole inflate
+  saber hilt was loaded and its pipelines compiled on the render thread (on workers since
+  10/12/2026, `hilt_loads.rs`); a pk3's lock is held through a whole inflate
   (`sjk-vfs` `Pk3Source::read`), so render-thread reads wait on model workers.
 
 Verified: unit tests (the slow watch, `sound_exists` against `resolve_sound`), the timing
