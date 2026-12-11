@@ -657,6 +657,7 @@ impl GpuState {
             scene: flattened,
             draws: actor_draws,
             vertex_ranges,
+            textures,
             ..
         } = read;
         // The stance now, which may have changed while the worker read: the first
@@ -681,6 +682,7 @@ impl GpuState {
             &vfs,
             &self.shaders,
             &flattened.materials,
+            textures,
         )?;
         let draws = actor_draws
             .into_iter()

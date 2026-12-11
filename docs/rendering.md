@@ -803,7 +803,9 @@ names later) join the shared vertex, index and quad buffers
 ([shared_geometry.rs](../crates/sjk-viewer/src/shared_geometry.rs)). The buffers are
 made at map load with room to spare, a quarter more than the map and at least 128k
 vertices and 384k indices (about a dozen player models), so a model is written into
-that room; only past it are they made again, with room to spare again, the old
+that room; the GPU skin's lookup, records and joint palettes
+([gpu_skinning.rs](../crates/sjk-viewer/src/gpu_skinning.rs)) have had the same room since
+10/12/2026. Only past it are they made again, with room to spare again, the old
 contents copied on the GPU and the frame's submit waited for. Before 10/10/2026 they
 grew by exactly the new model, so every model copied the whole map's geometry.
 
@@ -850,13 +852,19 @@ loader does (`world_texture_prepare.rs`). Built on the render thread, a chain co
 182 ms hitches for two player models in Sol's log, with their pipelines already off
 the thread.
 
-The materials are still compiled twice, by the worker and on the render thread, and a
+Since 10/12/2026 the worker hands its compiled materials over with the textures
+(`WarmTextures::take`), for players, NPCs, models a server names and the menu stage; the
+render thread compiles one again only when the worker failed on it or the scripts were
+read again meanwhile. Until then the materials were compiled twice, and a
 glowing stage's emission (`world_emission.rs`: its additive mean and its area reduction)
 used to read every pixel both times. The old Creyon wolf's 4096x4096 eye glow
 (`sjk_creyonwolf`) cost 140 to 200 ms on the render thread after its warm-up, and a 719 ms
 `config-refresh` hitch in Sol's 16/11/2026 log. An image of 1024x1024 pixels or more now
 keeps those scans (`emission_memo.rs`, keyed by the decoded image and a weak reference to
-it, 64 images at most), so the render thread takes the worker's.
+it, 64 images at most), so a second compile takes the first one's. Smaller images were
+still read twice: `toadsjkv2`, with about a hundred animated glow frames, held a frame
+225 ms in Kushina's 10/12/2026 log. The worker also makes the mips of a model's normal
+map, which the render thread made until then.
 
 Players' models now go up as models a server names do: one prepared texture a frame,
 then the materials and geometry ([player_loads.rs](../crates/sjk-viewer/src/player_loads.rs)).
@@ -878,7 +886,27 @@ prepared: bodies wear the player's own model (`GpuState::body_appearance`), so u
 as before. The pool keeps one copy per appearance worn in the world, geometry only (the
 materials are the model's), until the map changes: a player cycling skins adds one each.
 An install over 4 ms logs `model install <model>: X ms (materials, geometry for N
-vertices, skin)`, a pooled body `body copy <model>: ...`. Not measured since.
+vertices, skin)`, a pooled body `body copy <model>: ...`.
+
+Once the textures are up, the rest of a player's or NPC's model goes in over as many
+frames as it needs ([actor_install.rs](../crates/sjk-viewer/src/actor_install.rs)): its
+materials, its geometry, its skin, the next one left to the next frame once a frame has
+spent 1 ms on them, so a stock model still goes in at once. The worker makes the geometry's
+quad lookup too. In Kushina's 10/12/2026 logs (GTX 1660, full public servers, 7.0 ms
+median frame) whole installs in one frame cost:
+
+| Model | Materials | Geometry | Skin |
+| --- | --- | --- | --- |
+| `toadsjkv2`, 70k vertices | 224.6 ms | 10.1 ms | 8.7 ms |
+| `alora`, its body copy | 0 | 0.2 ms | 106.0 ms |
+| `stormtrooper` | 64.1 ms | 0.2 ms | 8.0 ms |
+| `cosmicreborn/blue` | 66.7 ms | 0.2 ms | 0.6 ms |
+| `shirokosjkblack`, 144k vertices | 33.9 ms | 13.5 ms | 15.0 ms |
+
+The skin's time was its buffers made again for every model and body copy: the copy of the
+old ones is a submission of its own, which waits for the frames in flight
+(`frame_queue.rs`). The log does not say what the stock models' materials spent their time
+on. Not measured since.
 
 ## Which graphics card
 
