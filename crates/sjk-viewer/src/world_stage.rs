@@ -30,6 +30,10 @@ pub(crate) const WARM_SKIN: u32 = 32;
 /// warm skin bits.
 pub(crate) const HAIR_SHEEN: u32 = 64;
 pub(crate) const HAIR_SHEEN_ACROSS: u32 = 128;
+/// `wave_functions.w` bit of a stage that said `eyeGlint` (`eye_glint` in
+/// `stage_runtime.wgsl`); 1 to 32 are the vertex-light, debug-end, diffuse-cover,
+/// relit-shine, model normal map and warm skin bits, 64 and 128 hair sheen's.
+pub(crate) const EYE_GLINT: u32 = 256;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -246,6 +250,7 @@ fn implicit_stage(
         material: Default::default(),
         warm_skin: false,
         hair_sheen: sjk_shader::HairSheen::Off,
+        eye_glint: false,
         no_picmip: false,
     }
 }

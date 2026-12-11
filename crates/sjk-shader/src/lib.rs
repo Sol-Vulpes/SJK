@@ -150,6 +150,9 @@ pub struct ShaderStage {
     /// SJK's `hairSheen`: a lit model stage drawn as hair, a band of light running across
     /// its strands. Other renderers ignore the keyword.
     pub hair_sheen: HairSheen,
+    /// SJK's `eyeGlint`: a model stage drawn as an eye, a small light caught in it above
+    /// the viewer. Other renderers ignore the keyword.
+    pub eye_glint: bool,
     /// The shader said `nopicmip` or `nomipmaps` before this stage: its images, and
     /// rend2's material maps for it, keep their full size whatever `r_picmip`
     /// (rd-vanilla `ParseStage` passes `!shader.noPicMip` to `R_FindImageFile` as each

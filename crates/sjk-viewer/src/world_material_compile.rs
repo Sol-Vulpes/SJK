@@ -310,6 +310,10 @@ pub(in crate::world_materials) fn compile_material(
                     }
                 };
                 gpu.wave_functions[3] = (gpu.wave_functions[3] as u32 | sheen) as f32;
+                if stage.primary.eye_glint {
+                    gpu.wave_functions[3] =
+                        (gpu.wave_functions[3] as u32 | crate::world_stage::EYE_GLINT) as f32;
+                }
                 if let Some(normal) = &model_normal {
                     gpu.wave_functions[3] = (gpu.wave_functions[3] as u32
                         | crate::world_materials::material_maps::models::STAGE_FLAG)

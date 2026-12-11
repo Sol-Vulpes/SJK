@@ -422,6 +422,9 @@ fn stage_fragment(input: VertexOutput) -> vec4<f32> {
         discard;
     }
     if sheen_on { output = vec4(output.rgb + hair_sheen(input, texel.rgb), output.a); }
+    if (u32(stage.wave_functions.w) & 256u) != 0u {
+        output = vec4(output.rgb + eye_glint(input), output.a);
+    }
     // rd-vanilla blends `GL_DST_COLOR GL_ONE` on display values: the scene times one plus
     // the stage's display colour. The scene here is linear, where that factor is the sRGB
     // decode of (1 + display), extended past 1, so the stage writes that less one; blended
@@ -499,6 +502,33 @@ fn hair_sheen(input: VertexOutput, texel: vec3<f32>) -> vec3<f32> {
     }
     let lit = smoothstep(-0.1, 0.35, dot(normal, light.direction));
     return (vec3(first*SHEEN_FIRST.y) + second*SHEEN_SECOND.y*texel)*light.directed*lit;
+}
+
+// Eye glint (SJK's `eyeGlint` keyword, `world_stage::EYE_GLINT`, bit 256 of the stage's
+// `wave_functions.w`): the small light painters put in an eye, which makes it look alive.
+// It is the mirror image of a light a little above and to the left of the viewer, so it
+// stays in the eye as the viewer moves and slides over it as the eye turns. Only a round
+// eye (a ball, or a rig material under `roundlight ... 1`) shows it as a dot; a flat one
+// lights up all at once as it faces that light.
+const GLINT_FROM: vec2<f32> = vec2<f32>(-0.25, 0.45);
+const GLINT_EDGE: vec2<f32> = vec2<f32>(0.9915, 0.9965);
+
+fn eye_glint(input: VertexOutput) -> vec3<f32> {
+    if input.light_ambient.a == 0.0 { return vec3(0.0); }
+    let viewer = normalize(camera.camera_position - input.world_position);
+    let flat_forward = vec3(camera.view_forward.xy, 0.0);
+    let right = normalize(select(vec3(1.0, 0.0, 0.0),
+        cross(camera.view_forward, vec3(0.0, 0.0, 1.0)), dot(flat_forward, flat_forward) > 1e-6));
+    let up = normalize(cross(right, camera.view_forward));
+    let light = normalize(viewer + right*GLINT_FROM.x + up*GLINT_FROM.y);
+    var normal = normalize(model_shading_normal(input.world_normal));
+    if dot(normal, viewer) < 0.0 { normal = -normal; }
+    let facing = dot(normal, normalize(viewer + light));
+    var glint = smoothstep(GLINT_EDGE.x, GLINT_EDGE.y, facing);
+    if toon_model(input.light_ambient.a) { glint = step(GLINT_EDGE.x, facing); }
+    // Dimmer in the dark, never gone.
+    let around = dot(input.light_ambient.rgb + input.light_directed, vec3(0.2126, 0.7152, 0.0722));
+    return vec3(glint*clamp(around*1.5, 0.35, 1.0));
 }
 
 // A model's normal map (SJK; `models` in the material maps module): the stage's second

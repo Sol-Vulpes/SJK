@@ -320,6 +320,17 @@ Tests: the parser reads the word and `across`, and an `animMap`'s pictures end a
 The stage programs are validated by the existing pipeline tests. Not seen in a running
 client yet.
 
+## Eye glint: `eyeGlint` shader keyword (07/12/2026)
+
+`feat/eye-glint`, based on `main` `d297a471d`. A model stage that says `eyeGlint`
+([rendering.md](rendering.md#eye-glint)) catches a small white light, the mirror image of
+one a little above and left of the viewer, soft-edged (hard under toon shading), dimmer in
+the dark. Round eyes show it as a dot. Bit 256 of `wave_functions.w`
+(`world_stage::EYE_GLINT`); 32, 64 and 128 are the warm skin and hair sheen PRs'.
+
+Tests: the parser marks the stage, and an `animMap`'s pictures end at the word. The stage
+programs are validated by the existing pipeline tests. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
