@@ -143,6 +143,19 @@ prediction giving way to the interpolated origin in the free camera). An actor i
 while a chain of its rig has a `drag` or a `breeze`, and one whose origin is not read (no player
 pose, a cut-off limb) stops at once.
 
+A chain with `drag` also feels gusts (07/12/2026): the air an explosion or a Force wave moves
+round the player, which it trails along as it trails behind a run
+([effect_gusts.rs](../crates/sjk-viewer/src/effect_gusts.rs)). Every effect's camera shake
+(`CameraShake`: explosions, heavy impacts) blows out from where it went off, as far as it
+shakes the camera (its radius), at 80 units per second for each unit of its intensity, at most
+600; a Force Push or Pull blows out from its caster, 350 units per second, 300 units far, while
+its wave shows at the hand (one gust per caster, following it). Each rises over 80 ms, dies away
+over 600 ms and falls off to nothing at its edge, by the presentation time, so in a paused or
+slowed demo it stands still or slows down too; a caster's own wave does not blow it. Gusts are felt about the shoulders (24 units over the origin),
+summed and turned into the model's space by the last facing (`Motion::blow`), and taken off
+the chain's movement through the air (`Motion::wind`). At most 32 are kept, the oldest giving
+way. A chain without `drag` does not feel them.
+
 `breeze <units>` (19/11/2026) blows a chain in a gusting breeze, so hair and cloth stay alive
 while the player stands, beyond the steady `wag` (0 by default, so nothing changes without it).
 The units are how far the tip is held out at the strongest gust, as the spring balances it,

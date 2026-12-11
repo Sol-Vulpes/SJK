@@ -120,6 +120,8 @@ pub(crate) fn update(gpu: &mut GpuState, presentation_time: i64) -> Result<(), B
         gpu.forced_disintegrations
             .update(snapshot, local, presentation_time);
     }
+    // The gusts that have died away go before the actors feel the rest.
+    gpu.effect_aux.gusts.advance(presentation_time);
     let frame = steps::Frame {
         flame: crate::actor_world_submission::force_powers::flame::policy(
             game_state,
@@ -133,6 +135,7 @@ pub(crate) fn update(gpu: &mut GpuState, presentation_time: i64) -> Result<(), B
         game_state,
         presentation_time,
         collision: &collision,
+        gusts: &gpu.effect_aux.gusts,
     };
     for mesh in &mut gpu.actor_meshes {
         if let Err(error) = steps::prepare(mesh, &frame) {

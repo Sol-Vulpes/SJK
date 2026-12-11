@@ -57,6 +57,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Settings: each search result says where it lives (for example "HUD > Nameplates"), and searches of several words work in any order ("size nameplate") _(Sol)_
 - Models: a shader stage can say `warmSkin`, so skin catches light softly and warmly instead of looking like painted plastic, toon shading included _(Kushina, PR #486)_
 - Settings: the new Changed chip (or searching "changed") lists every setting you moved from its default, each with its reset _(Sol)_
+- Rig models: hair and capes with `drag` are blown by explosions and by a Force Push or Pull nearby _(Kushina)_
 - Settings: a search that finds key bindings (like "lowjump") counts them on Key bindings; Enter or a click opens them with your search _(Sol)_
 - Models: a shader stage can say `hairSheen`, so hair catches a band of light across its strands, hard-edged under toon shading _(Kushina, PR #488)_
 - Models: a shader stage can say `eyeGlint`, so an eye catches a small light that follows the viewer _(Kushina, PR #489)_

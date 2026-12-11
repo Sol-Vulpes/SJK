@@ -199,6 +199,8 @@ pub(super) struct Motion {
     turn: f32,
     /// Where it last stood: origin, facing (degrees), time (milliseconds) and source.
     last: Option<(Vec3A, f32, i64, MotionSource)>,
+    /// The air a gust moves round it, in the model's space ([`Self::blow`]).
+    gust: Vec3A,
 }
 
 impl Motion {
@@ -248,6 +250,16 @@ impl Motion {
     fn wind(&self, point: Vec3A) -> Vec3A {
         let turn = self.turn.clamp(-MAX_TURN, MAX_TURN);
         self.velocity.clamp_length_max(MAX_WIND) + Vec3A::new(-point.y, point.x, 0.0) * turn
+            - self.gust
+    }
+
+    /// The air a gust moves round the actor this frame, `world` game units per second, turned
+    /// into the model's space by its last facing: a chain with `drag` trails along it as it
+    /// trails behind a run (`crate::effect_aux::gusts`).
+    pub(super) fn blow(&mut self, world: Vec3A) {
+        let yaw = self.last.map_or(0.0, |(_, yaw, ..)| yaw);
+        // The model's -Y is the entity's +X, as in `observe`.
+        self.gust = Mat3A::from_rotation_z(-(yaw + 90.0).to_radians()) * world;
     }
 
     /// The breeze at a point `lag` seconds behind the anchor's gusts, in the model's space:
@@ -3084,6 +3096,22 @@ mod tests {
         motion.observe([5.0, 0.0, 0.0], 40.0, 199 * 8, (2, false));
         assert_eq!(motion.velocity, Vec3A::ZERO);
         assert_eq!(motion.turn, 0.0);
+    }
+
+    #[test]
+    fn a_gust_blows_a_chain_with_drag_along_it_and_no_other() {
+        // Standing facing +X (yaw 0), a gust along the world's +X blows towards the model's
+        // front (-Y).
+        let mut motion = running(0.0, 0.0);
+        motion.blow(Vec3A::X * 300.0);
+        let tip = strand_tip_in(in_air(1.0), motion, 1);
+        assert!(tip.y < -2.0 && tip.x.abs() < 0.05, "{tip:?}");
+        let still = strand_tip_in(in_air(0.0), motion, 1);
+        assert_eq!(still, strand_tip_in(in_air(0.0), Motion::default(), 1));
+        // Facing the other way, the same gust blows towards the back.
+        let mut turned = running(0.0, 180.0);
+        turned.blow(Vec3A::X * 300.0);
+        assert!(strand_tip_in(in_air(1.0), turned, 1).y > 2.0);
     }
 
     #[test]

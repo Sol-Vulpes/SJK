@@ -2046,6 +2046,13 @@ impl Scratch {
             .observe(origin, yaw_degrees, time_ms, source);
     }
 
+    /// The air a gust moves round the actor this frame (world, game units per second,
+    /// [`crate::effect_aux::gusts`]), after [`Self::observe_motion`]: its chains with `drag`
+    /// are blown by it.
+    pub(crate) fn feel_gust(&mut self, air: [f32; 3]) {
+        self.dynamics.motion.blow(Vec3A::from_array(air));
+    }
+
     /// Nobody will tell it of the actor's movement for now, so it stops: no last gust goes on
     /// acting on a body whose origin is not followed.
     pub(crate) fn halt_motion(&mut self) {

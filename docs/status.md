@@ -374,6 +374,27 @@ ignores; a rig measures one only with the word, from the hand's joint to the fin
 joint it aims at, as the hand's part; the manifest reads the word, and `skip` and `keepside`
 take the hands. Older clients reject a manifest using it. Not seen in a running client yet.
 
+## Rig model chains: gusts from explosions and Force waves (07/12/2026)
+
+`feat/rig-chain-gusts`, based on `main` `d297a471d`. Chains felt the player's own run and a
+breeze, but an explosion beside them or a Force Push at them moved nothing.
+Every effect camera shake now also starts a gust out from where it went off (`Gusts::burst`,
+from `effect_aux::Runtime::spawn_shake`, 80 units per second per unit of intensity, at most
+600, as far as its radius), and a showing Push or Pull wave one from its caster
+(`Gusts::wave`, from `force_power_submission`, 350 units per second, 300 units far). Each
+rises over 80 ms and dies away over 600 ms of presentation time, so a paused or slowed demo
+holds or slows it (`Gusts::advance`), and a caster's own wave leaves its chains alone
+(`Gust::source`). Each rig actor whose chains follow its movement
+reads the air at its shoulders (`Gusts::at`, `actor_pose_steps`), and its chains with `drag`
+trail along it (`Motion::blow`, taken off `Motion::wind`). See
+[rig-models.md](rig-models.md#dynamic-joints-tails-capes).
+
+Tests: a burst blows out from its middle, weaker further out, nothing at its edge or its
+middle, rising then dying away and expired after its life; a Force wave is one gust per
+caster following it, not felt by that caster while another's is, and past 32 the oldest goes;
+a delayed shake's starts with the shake, a held clock holds it and one going back drops it; a gust blows a chain with `drag` along it
+by the facing and leaves one without alone. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

@@ -18,6 +18,9 @@ pub(crate) mod saber_contacts;
 #[path = "saber_rain_steam.rs"]
 pub(crate) mod saber_rain_steam;
 
+#[path = "effect_gusts.rs"]
+pub(crate) mod gusts;
+
 #[path = "effect_cadence.rs"]
 pub(crate) mod cadence;
 
@@ -83,6 +86,8 @@ pub(crate) struct Runtime {
     /// JoF animation-driven chest/hand effects, owned by this rendered world.
     pub(crate) force_anim: sjk_client::LegacyForceAnimFxTimers,
     pub(crate) flame_hits: crate::actor_world_submission::force_powers::flame::Hits,
+    /// The gusts of air rig models' chains feel: camera shakes and Force waves.
+    pub(crate) gusts: gusts::Gusts,
     /// Lights a world shot holds in place every frame (`world_shot_notes.rs`).
     #[cfg(test)]
     pub(crate) held_lights: Vec<PointLight>,
@@ -104,6 +109,7 @@ impl Default for Runtime {
             continuous: cadence::Cadence::default(),
             force_anim: sjk_client::LegacyForceAnimFxTimers::default(),
             flame_hits: Default::default(),
+            gusts: gusts::Gusts::default(),
             #[cfg(test)]
             held_lights: Vec::new(),
         }
@@ -162,11 +168,7 @@ impl Runtime {
         now: Instant,
         seed: u32,
     ) {
-        if self.pending_shakes.len() == self.pending_shakes.capacity() {
-            self.dropped_primitives += 1;
-            return;
-        }
-        self.pending_shakes.push(ShakeRequest {
+        let shake = ShakeRequest {
             origin,
             spawned_at: now,
             delay: Duration::from_secs_f32(
@@ -193,7 +195,15 @@ impl Runtime {
                     / 1_000.0,
             ),
             seed,
-        });
+        };
+        // A shake blows the air out from where it went off too, wherever the viewer is.
+        self.gusts
+            .burst(origin, shake.intensity, shake.radius, shake.delay);
+        if self.pending_shakes.len() == self.pending_shakes.capacity() {
+            self.dropped_primitives += 1;
+            return;
+        }
+        self.pending_shakes.push(shake);
     }
 
     /// Set the rendered view (`theFxHelper.refdef`'s `vieworg` and `viewaxis[0]`).
