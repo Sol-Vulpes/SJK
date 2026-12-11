@@ -35,6 +35,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 = ui_effects: Menu effects: buttons that press and shimmer, a lamp and lights under the pointer, counting credits and names that resolve; off keeps the menus still.
 
 - Community holosigns (TempleNight, Qira's Lounge, The Council, Kinter) are drawn as their maps intend again, glowing signs instead of flat opaque pictures: a shortened `rgbGen wave` keeps its shader, as in base JA _(Sol)_
+- Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina)_
 - Collection > Tags lists every GIF tag you hold: with many credits cards it showed only the first few, so a GIF tag you made went missing from the wall though the hub kept it and the blank tag paid for it _(Kushina, PR #469)_
 - Shaders with a `random` wave flicker randomly as in base JA, instead of pulsing like a sine wave _(Sol, after base JA)_
 - Esc menu: the server's name, map and mode show once, in the match part at the right, the map and mode in white; the line over it is gone _(Kushina, PR #495)_

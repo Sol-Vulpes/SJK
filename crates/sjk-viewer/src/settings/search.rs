@@ -107,11 +107,14 @@ const SYNONYMS: &[(&str, &[&str])] = &[
     ("idle", &["away"]),
     ("idling", &["away"]),
     ("pov", &["field of view", "weapon fov"]),
-    ("msaa", &["supersampling", "fxaa"]),
-    ("antialiasing", &["supersampling", "fxaa"]),
-    ("anti-aliasing", &["supersampling", "fxaa"]),
-    ("aliasing", &["supersampling", "fxaa"]),
-    ("smoothing", &["supersampling", "fxaa"]),
+    ("msaa", &["supersampling", "anti-aliasing"]),
+    // The row was "FXAA" until it offered SMAA too.
+    ("fxaa", &["anti-aliasing"]),
+    ("smaa", &["anti-aliasing"]),
+    ("antialiasing", &["supersampling", "anti-aliasing"]),
+    ("anti-aliasing", &["supersampling", "anti-aliasing"]),
+    ("aliasing", &["supersampling", "anti-aliasing"]),
+    ("smoothing", &["supersampling", "anti-aliasing"]),
     ("vsync", &["vertical sync"]),
     ("fullscreen", &["display mode"]),
     ("windowed", &["display mode"]),
@@ -179,7 +182,7 @@ const SYNONYMS: &[(&str, &[&str])] = &[
     ("fsr", &["render scale"]),
     ("ssao", &["ambient occlusion"]),
     ("ao", &["ambient occlusion"]),
-    ("aa", &["supersampling", "fxaa"]),
+    ("aa", &["supersampling", "anti-aliasing"]),
     ("lens flare", &["light flares"]),
     ("reshade", &["colour mood"]),
     ("grading", &["colour mood"]),
@@ -591,6 +594,8 @@ mod tests {
         assert!(finds("afk", crate::away_emote::IDLE_CVAR));
         assert!(finds("pov", "cg_fov"));
         assert!(finds("msaa", "r_fxaa"));
+        assert!(finds("fxaa", "r_fxaa"));
+        assert!(finds("smaa", "r_fxaa"));
         assert!(finds("anti", "r_superSample"));
         assert!(finds("quite mode", crate::chat::quiet::CVAR));
         assert!(finds("vsync", "r_vsync"));

@@ -7,3 +7,5 @@
 *.wgsl text eol=lf
 # The emoji pack (scripts/twemoji_pack.py): PNG bytes and their LF index.
 crates/sjk-viewer/assets/emoji/twemoji.bin binary
+# SMAA's area and search tables (assets/smaa/README.txt): raw texels.
+crates/sjk-viewer/assets/smaa/*.bin binary

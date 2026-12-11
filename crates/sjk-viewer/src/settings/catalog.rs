@@ -2447,9 +2447,9 @@ pub(super) const RENDER_IMAGE: &[Setting] = &[
         kind: ValueKind::Choice(&["0", "1"]),
     },
     Setting {
-        label: "FXAA (reload)",
+        label: "Anti-aliasing (reload)",
         cvar: "r_fxaa",
-        kind: ValueKind::Bool,
+        kind: ValueKind::Choice(&["0", "1", "2"]),
     },
     Setting {
         label: "Sharpening",

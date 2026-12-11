@@ -698,6 +698,7 @@ when they are drawn.
 | `r_ambientFill` | Live material-lighting floor in dark areas, 0–0.2; default 0.025. Fades as existing illumination increases |
 | `r_ambientFillOcclusion` | Fraction of ambient occlusion applied to the readability fill, 0–1; default 1 preserves the previous response. Real indirect lighting keeps full occlusion |
 | `r_sceneHdr` | Scene precision: 0 display format, 1 RGBA16F (default); applies after a graphics reload |
+| `r_fxaa` | Scene anti-aliasing (Settings "Anti-aliasing"): 0 off, 1 FXAA (default), 2 SMAA; applies after a graphics reload. See [Anti-aliasing](#anti-aliasing) |
 | `r_superSample` | Scene supersampling, 1 (default, off), 2 or 3 per axis; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_renderScale` | The world's size in percent of the window per axis, 50 to 100 (default) in steps of 5, stretched to the window; ignored while `r_superSample` is above 1; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_sharpen` | Scene sharpening, 0 (default, off) to 100 %; live, the HUD and menus untouched. See [Sharpening](#sharpening) |
@@ -1050,6 +1051,38 @@ card (the `overlays+post+hud` phase). What does not shrink is drawn at a fixed s
 volumetric froxel grid, shadow maps, probes, and the post-processing at the window's size.
 A weak GPU spends a larger share of its frame on the pixels the scale removes, but no weak
 GPU has been measured yet.
+
+## Anti-aliasing
+
+`r_fxaa` (Settings > Graphics > Image, "Anti-aliasing", read when the graphics context is
+made, [post_aa.rs](../crates/sjk-viewer/src/post_aa.rs) `Mode`) picks the shared resolve's
+edge filter. 0 and 1 keep what they meant when the setting was on or off; any other
+non-zero value is FXAA too, 2 and above SMAA.
+
+- **FXAA**, 1, the default: the resolve's own edge-directed filter (`post_aa.wgsl`), a
+  diagonal luma gradient and a bounded search along it, in one pass with the resolve.
+- **SMAA**, 2 (07/12/2026, Kushina's request: supersampling's clean edges without its
+  cost): SMAA 1x, Jimenez, Echevarria, Sousa and Gutierrez, "SMAA: Enhanced Subpixel
+  Morphological Antialiasing" (2012), ported from the reference SMAA.hlsl
+  (github.com/iryoku/smaa, MIT, [assets/smaa](../crates/sjk-viewer/assets/smaa/README.txt))
+  at its Ultra preset ([post_smaa.rs](../crates/sjk-viewer/src/post_smaa.rs),
+  [post_smaa.wgsl](../crates/sjk-viewer/src/post_smaa.wgsl)). Before the resolve, at its
+  input's size, two passes: the edges, where a channel of the scene's display value
+  differs from its left or top neighbour's by 0.05 or more and no neighbouring edge is
+  more than twice as strong (colour edges, local contrast adaptation; `SJK SMAA edges`,
+  RG8), then on the edge pixels only the blending weights: each edge's line followed up
+  to 32 pixels each way and its diagonals up to 16, the crossing edges at its ends read,
+  and the share of the pixel on each side of it the line covers looked up in the
+  reference's precomputed area table, corners keeping a quarter of their shape (`SJK SMAA
+  weights`, RGBA8; the area and search tables, 179,200 and 1,024 bytes, are embedded and
+  written when the passes are made). The resolve then mixes each pixel with the neighbours
+  across those edges by their weights, in linear light (`smaa_blend`), where FXAA would
+  run; sharpening, the effect layer, glow and the rest follow as after FXAA. Text and the
+  HUD are drawn after it, so they stay sharp. The scene draws no more pixels: its cost is
+  the two passes, a few texel reads per pixel and the searches on edge pixels alone.
+
+Edges are found on the scene's display values, as the resolve shows them (`sample_at`:
+exposure, HDR's shoulder and in an HDR scene the bloom), the same values FXAA filters.
 
 ## Sharpening
 

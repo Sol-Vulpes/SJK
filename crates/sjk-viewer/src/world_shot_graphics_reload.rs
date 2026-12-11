@@ -67,7 +67,7 @@ fn graphics_reload_menu() {
         assert!(gpu.client_menu.is_some() && gpu.console.is_some());
         assert!(gpu.context.id > previous_context);
         assert_eq!(gpu.context.hdr.mode, 0, "HDR off");
-        assert!(!gpu.context.fxaa, "FXAA off");
+        assert!(!gpu.context.aa.on(), "FXAA off");
         assert!(!gpu.context.sun_shadows.day.enabled, "sun and sky off");
         assert!(!gpu.context.material_maps.normal, "normal maps off");
         assert!(

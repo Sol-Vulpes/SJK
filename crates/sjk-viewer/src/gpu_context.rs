@@ -29,8 +29,9 @@ pub(crate) struct Context {
     /// Startup `r_highDpi`: whether [`Self::render_scale`] counts the window's pixels or
     /// its points (`frame_target::scale::in_points`).
     pub(crate) high_dpi: bool,
-    /// Startup FXAA policy, preserved through background map installation.
-    pub(crate) fxaa: bool,
+    /// Startup anti-aliasing (`r_fxaa`: none, FXAA or SMAA), preserved through background
+    /// map installation.
+    pub(crate) aa: crate::frame_target::aa::Mode,
 
     /// Live color policy survives console-free background map installation.
     pub(crate) post_color: crate::frame_target::aa::color::Settings,
@@ -148,7 +149,7 @@ impl Context {
             sun_shadows: crate::world_materials::shadows::settings::Settings::sample(console),
             render_scale: crate::frame_target::scale::requested(console),
             high_dpi: console.map_or(crate::settings::HIGH_DPI_DEFAULT, crate::settings::high_dpi),
-            fxaa: crate::frame_target::aa::enabled(console),
+            aa: crate::frame_target::aa::mode(console),
 
             post_color: console.map(|c| c.post_color.clone()).unwrap_or_default(),
             dynamic_light_settings: console
@@ -201,7 +202,7 @@ impl Context {
             sun_shadows: crate::world_materials::shadows::settings::Settings::sample(console),
             render_scale: crate::frame_target::scale::requested(console),
             high_dpi: console.map_or(crate::settings::HIGH_DPI_DEFAULT, crate::settings::high_dpi),
-            fxaa: crate::frame_target::aa::enabled(console),
+            aa: crate::frame_target::aa::mode(console),
             post_color: self.post_color.clone(),
             dynamic_light_settings: self.dynamic_light_settings.clone(),
             soft_particles: self.soft_particles.clone(),

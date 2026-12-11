@@ -21,6 +21,7 @@
 //! player leaves Settings for a menu. `vid_restart force` reloads them with nothing
 //! changed too ([`wanted`]).
 
+use crate::frame_target::aa::Mode;
 use crate::frame_target::scale::NATIVE;
 use crate::gpu_context::Context;
 use crate::session_transition::{WorldInstallPoll, WorldInstallTask, WorldLoadPoll, WorldLoadTask};
@@ -52,7 +53,7 @@ fn take_notice() -> bool {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Startup {
     hdr: u32,
-    fxaa: bool,
+    aa: Mode,
     scale: u32,
     high_dpi: bool,
     day: bool,
@@ -74,7 +75,7 @@ impl Startup {
         let sun = &context.sun_shadows;
         Self {
             hdr: context.hdr.mode,
-            fxaa: context.fxaa,
+            aa: context.aa,
             scale: context.render_scale,
             high_dpi: context.high_dpi,
             day: sun.day.enabled,
@@ -102,7 +103,7 @@ impl Startup {
         let sun = crate::world_materials::shadows::settings::Settings::sample(console);
         Self {
             hdr: crate::frame_target::aa::hdr::Settings::sample(console).mode,
-            fxaa: crate::frame_target::aa::enabled(console),
+            aa: crate::frame_target::aa::mode(console),
             scale: crate::frame_target::scale::requested(console),
             high_dpi: console.map_or(crate::settings::HIGH_DPI_DEFAULT, crate::settings::high_dpi),
             day: sun.day.enabled,
@@ -129,7 +130,15 @@ impl Startup {
         let (maps, other) = (self.maps, wanted.maps);
         [
             ("HDR", self.hdr != wanted.hdr),
-            ("FXAA", self.fxaa != wanted.fxaa),
+            // Named by the filter turned on or off: FXAA, or SMAA when it is either side.
+            (
+                if self.aa == Mode::Smaa || wanted.aa == Mode::Smaa {
+                    "SMAA"
+                } else {
+                    "FXAA"
+                },
+                self.aa != wanted.aa,
+            ),
             // One number, the scene's percent of the window: named by the side it moved.
             (
                 "supersampling",

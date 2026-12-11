@@ -1596,7 +1596,10 @@ hears through the KEMAR dummy head's impulse responses measured by Bill Gardner 
 Keith Martin at the MIT Media Lab (1994, free to use with credit,
 [KEMAR-README.txt](crates/sjk-audio/data/KEMAR-README.txt); turned into minimum-phase
 filters by `scripts/hrtf_kemar.py`) and follows the ideas of Valve's Steam Audio, none of
-its code, the
+its code, the SMAA anti-aliasing is ported from the reference
+[SMAA](https://github.com/iryoku/smaa) by Jorge Jimenez, Jose I. Echevarria, Belen Masia,
+Fernando Navarro and Diego Gutierrez, whose area and search tables it carries unchanged
+under its [MIT license](crates/sjk-viewer/assets/smaa/LICENSE.txt), the
 credits' sign is the galactic credit's of the Star Wars setting, its outline after
 the one drawn on Wikipedia and redrawn by SJK from shapes, and other dependencies
 keep their respective licenses.
