@@ -22,7 +22,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// The filter's chips, Load older and the rows shown (one token to each place on screen),
-/// clear of the Tags tab's (to 8 199) and the Forge's (9 000 on).
+/// clear of the Tags tab's (to 8 299) and the Forge's (9 000 on).
 pub(super) const FILTER_BASE: u16 = 8_300;
 pub(super) const MORE_TOKEN: u16 = 8_310;
 pub(super) const ROW_BASE: u16 = 8_320;

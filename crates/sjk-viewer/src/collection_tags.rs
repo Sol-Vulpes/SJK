@@ -50,10 +50,16 @@ const CARD_PAD: f32 = 28.0;
 /// Where new tags come from: proposals on SJK's Discord, which Sol picks from
 /// (`docs/client.md`, "Tag").
 const PROPOSE: &str = "New tag ideas: SJK's Discord, #tag-proposals";
-/// Most tags and cards the wall lists: their tokens' room.
-pub(super) const MAX_ENTRIES: usize = 100;
-const _: () = assert!(TAG_BASE as usize + MAX_ENTRIES <= 8_200);
+/// Most tags, cards and GIF tags the wall lists: their tokens' room, up to the History
+/// tab's (200 since 03/12/2026: at 100 a player with 81 credits cards saw only 4 of
+/// their GIF tags, the rest made and held but never listed).
+pub(super) const MAX_ENTRIES: usize = 200;
+const _: () = assert!(TAG_BASE as usize + MAX_ENTRIES <= super::history::FILTER_BASE as usize);
 const _: () = assert!(crate::tags::CATALOGUE.len() < MAX_ENTRIES);
+/// The most GIF tags one person holds on the hub (its `gif_tags::PER_PERSON`): the wall
+/// keeps room for them all before the credits cards take theirs.
+const GIF_TAGS_ROOM: usize = 100;
+const _: () = assert!(crate::tags::CATALOGUE.len() + GIF_TAGS_ROOM < MAX_ENTRIES);
 /// The heading of the credits cards' part of the wall (the tags' are their collections').
 const CARDS_HEAD: &str = "Credits cards";
 /// The heading of the player's GIF tags.
@@ -525,13 +531,12 @@ impl Panel {
             _ => (None, None),
         };
         let cards = crate::tags::tag_cards(me);
-        let room = MAX_ENTRIES - crate::tags::CATALOGUE.len();
-        let cards_shown = cards.len().min(room);
-        let gifs: Vec<String> = crate::tags::gif_tags(me)
-            .unwrap_or_default()
+        let held_gifs = crate::tags::gif_tags(me).unwrap_or_default();
+        let (cards_shown, gifs_shown) = wall_room(cards.len(), held_gifs.len());
+        let gifs: Vec<String> = held_gifs
             .iter()
             .map(|tag| crate::tags::gif_tag_id(&tag.id))
-            .take(room - cards_shown)
+            .take(gifs_shown)
             .collect();
         let parts = wall_parts(cards_shown, gifs.len());
         self.tag_entries = crate::tags::COLLECTIONS
@@ -1430,6 +1435,17 @@ pub(super) fn finish_badge(
     );
 }
 
+/// How many of `cards` credits cards and `gifs` GIF tags the wall lists after the
+/// catalogue, within [`MAX_ENTRIES`]: the GIF tags first, the player's own and each a
+/// blank tag spent, up to [`GIF_TAGS_ROOM`] and more when the cards leave room; the cards
+/// take what is left.
+fn wall_room(cards: usize, gifs: usize) -> (usize, usize) {
+    let room = MAX_ENTRIES - crate::tags::CATALOGUE.len();
+    let gifs_first = gifs.min(GIF_TAGS_ROOM);
+    let cards_shown = cards.min(room - gifs_first);
+    (cards_shown, gifs.min(room - cards_shown))
+}
+
 /// The wall's parts: each collection's heading and how many tags it holds, then the
 /// `cards` credits cards' and the `gifs` GIF tags'.
 fn wall_parts(cards: usize, gifs: usize) -> Vec<(&'static str, usize)> {
@@ -1581,6 +1597,30 @@ mod tests {
             lines(&[(TAGS_HEAD, 3), (CARDS_HEAD, 0)]),
             [Line::Head(TAGS_HEAD), Line::Row(0, 3)]
         );
+    }
+
+    /// Every GIF tag held is listed (03/12/2026): 81 credits cards once left room for only
+    /// 4, and the fifth made stayed off the wall. The GIF tags come first, up to the hub's
+    /// most, and the cards take what is left.
+    #[test]
+    fn every_gif_tag_held_is_listed_whatever_the_cards() {
+        let room = MAX_ENTRIES - crate::tags::CATALOGUE.len();
+        assert_eq!(wall_room(81, 5), (81, 5));
+        assert_eq!(
+            wall_room(500, GIF_TAGS_ROOM),
+            (room - GIF_TAGS_ROOM, GIF_TAGS_ROOM)
+        );
+        assert_eq!(wall_room(500, 3), (room - 3, 3));
+        assert_eq!(
+            wall_room(10, 500),
+            (10, room - 10),
+            "more than the hub's most"
+        );
+        assert_eq!(wall_room(0, 0), (0, 0));
+        for (cards, gifs) in [(81, 5), (500, 500), (0, 500), (500, 0)] {
+            let (cards, gifs) = wall_room(cards, gifs);
+            assert!(crate::tags::CATALOGUE.len() + cards + gifs <= MAX_ENTRIES);
+        }
     }
 
     /// A blank tag is spent (10/11/2026) only on a hub that makes GIF tags, by a verified

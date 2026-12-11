@@ -7073,9 +7073,11 @@ sees it there.
   it, for good. Verified players only (the hub's rule; the card says why it waits: a hub
   before GIF tags, not verified, GIF tags off, no blank). The GIF tags made stand under
   their own heading, each playing its GIF, and are chosen as any tag: `cg_tag gif:<id>`,
-  no finish. They never trade, break down or craft; spare blank tags do, as any tag's
-  copies. A GIF GIPHY removes is a tag lost: its card says so, nothing is given back.
-  Staff can take a GIF tag away (undoable).
+  no finish. The wall lists every GIF tag held (the hub keeps up to 100 a person) before
+  the credits cards take the room left of its 200 places (since 03/12/2026; at 100 places
+  a player with many cards saw only a few GIF tags). They never trade, break down or
+  craft; spare blank tags do, as any tag's copies. A GIF GIPHY removes is a tag lost: its
+  card says so, nothing is given back. Staff can take a GIF tag away (undoable).
 - **GIF tags are opt-in** (`cg_toyGifTags`, off by default; the switch on a GIF tag's or
   the blank's card, Settings > Gameplay "Show GIF tags"): off, no GIF tag is fetched,
   drawn or stuck on this PC, the own included, and their sprays are not heard. On, each
