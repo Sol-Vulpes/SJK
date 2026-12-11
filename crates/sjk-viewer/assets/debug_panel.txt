@@ -11660,11 +11660,11 @@ change: Map editor Edits page: Season row + mapedit_season.
 test: On mp/ffa3 look at the sled and gifts, turn Seasonal decorations off: they go at once.
 test: Search "christmas" or "xmas" in Settings: the row is found.
 
-[medal-models]
+[medal-shine]
 area: Menus & settings
-title: Medals in 3D: pop-up arrival, sweep and glints; Honors up close live
-change: The five medals are 3D models: worn metal, glowing glass/gems, woven ribbons, lit parts.
-change: New-medal pop-up: drops in, spins to face, lamp lights, light sweep + rim glints.
-change: Honors' selected medal is live 3D; every small medal picture redrawn from the models.
-test: Get a medal (or preview the pop-up): it spins in, faces you, sweep and sparkles follow.
-test: Collection > Honors: the big medal sways and leans to the mouse; ui_effects 0: still.
+title: Medals shine: painted pictures lit by the mouse, flip-in pop-up; Videographer retired
+change: Big medals shine: mouse-led light, a crossing band, glints, pulsing lights, colour rim.
+change: New-medal pop-up: the medal turns once as it drops in, rocks and settles facing you.
+change: Videographer medal retired: hidden everywhere (pop-up, Honors, cards, scoreboard).
+test: Preview a medal pop-up: it turns in, then the shine comes up as it lands; glints follow.
+test: Collection > Honors: move the mouse over the big medal, the light follows; effects 0: plain.
