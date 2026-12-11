@@ -260,7 +260,7 @@ impl GpuState {
             }
             let requested = mesh.appearance.clone();
             let appearance = mesh.appearance.model.clone();
-            match self.upload_config_model(mesh, scene) {
+            match self.upload_config_model(mesh, scene, Some(textures)) {
                 Ok(Some((mesh, jobs))) if jobs.is_empty() => self.push_config_model(mesh),
                 Ok(Some((mesh, jobs))) => {
                     let (sender, receiver) = std::sync::mpsc::channel();

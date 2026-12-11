@@ -36,11 +36,34 @@ impl crate::GpuState {
             return;
         }
         if self.anti_emote.latch.observe(kissed)
+            && !self.kisser_allowed(session.latest_snapshot())
             && let Some(command) =
                 crate::input::generic_commands::generic_command(anti_kiss::RESPONSE)
         {
             self.pending_generic_command = command;
         }
+    }
+
+    /// Whether the player kissing the local one is on the allow list
+    /// (`japlus.antiAmKissAllow`); a kisser not found is not.
+    fn kisser_allowed(&self, snapshot: &sjk_protocol::Snapshot) -> bool {
+        use sjk_mod_japlus::anti_kiss;
+        let Some(list) = self
+            .console
+            .as_ref()
+            .and_then(|console| console.text_cvar(anti_kiss::ALLOW_CVAR).ok())
+            .filter(|list| !list.trim().is_empty())
+        else {
+            return false;
+        };
+        let players = snapshot.entities.iter().map(|entity| anti_kiss::Nearby {
+            number: entity.number(),
+            origin: entity.trajectory_base(),
+            animations: [entity.leg_animation(), entity.torso_animation()],
+        });
+        anti_kiss::kisser(snapshot.player.origin(), players)
+            .and_then(|slot| self.chat.player_name(slot))
+            .is_some_and(|name| anti_kiss::allowed(list, name))
     }
 }
 
@@ -62,6 +85,10 @@ mod tests {
         assert_eq!(
             sjk_game_jka::legacy_animation_index("BOTH_KISSEE"),
             Some(usize::from(anti_kiss::KISS_VICTIM_ANIMATION))
+        );
+        assert_eq!(
+            sjk_game_jka::legacy_animation_index("BOTH_KISSER"),
+            Some(usize::from(anti_kiss::KISSER_ANIMATION))
         );
         assert_eq!(anti_kiss::PM_SPECTATOR, sjk_game_jka::PM_SPECTATOR);
         assert_eq!(anti_kiss::PMF_FOLLOW, sjk_game_jka::follow::PMF_FOLLOW);

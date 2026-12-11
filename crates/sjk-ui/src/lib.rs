@@ -14,6 +14,7 @@ mod effects;
 mod geometry;
 mod input;
 mod layout;
+mod picture_shine;
 mod shine;
 
 mod theme;
@@ -42,6 +43,11 @@ pub use input::{AbstractAction, InputEvent, InputRouter, PointerButton, UiEvent,
 pub use layout::{
     Align, Anchor, Axis, Dimension, FlexLayout, LayoutContext, LayoutEngine, LayoutKind,
     LayoutScratch, SizeSpec,
+};
+pub use picture_shine::{
+    BLOOM_LOD, GLINT_CELLS, GLINT_PERIOD, GLINT_TIME, MARGIN as PICTURE_SHINE_MARGIN,
+    PULSE_SECONDS, PictureShine, RIM_LOD, RIM_SPREAD, diagonal as picture_shine_diagonal,
+    shade as picture_shine_shade,
 };
 pub use shine::{
     CardShine, SUN_CORE, SUN_INNER, SUN_RIM_COOL, SUN_RIM_HOT, ShineKind, shade as card_shine_shade,

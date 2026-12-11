@@ -22,6 +22,13 @@ fn camera_defaults(console: &ViewerConsole) -> [f32; 4] {
             .map_or(fallback, |v| v as f32)
     })
 }
+/// Whether F8 opens Camera control: from the game menu (`in_menu`) whatever F8 is
+/// bound to, since no bind runs in a menu; in play only when F8 is not `bound`, so the
+/// player's own bind keeps the key there.
+fn f8_opens_shot(in_menu: bool, bound: bool) -> bool {
+    in_menu || !bound
+}
+
 fn angles(sun: glam::Vec3) -> [f32; 2] {
     [
         sun.y.atan2(sun.x).to_degrees().rem_euclid(360.),
@@ -84,7 +91,10 @@ impl GpuState {
         }
     }
 
-    /// F8 opens the panel if unbound; the panel owns its navigation while visible.
+    /// F8 opens the panel from the game menu always, and in play when F8 is unbound (a
+    /// player's own bind on F8 runs in play, where binds do; in a menu no bind runs, so
+    /// F8 there was dead for a player with one: Sol's `+monitor_throw`, 10/12/2026). The
+    /// panel owns its navigation while visible.
     pub(crate) fn shot_key(&mut self, event: &KeyEvent) -> bool {
         let PhysicalKey::Code(key) = event.physical_key else {
             return false;
@@ -98,7 +108,7 @@ impl GpuState {
                 && self
                     .console
                     .as_ref()
-                    .is_some_and(|c| !c.has_key_binding("F8"))
+                    .is_some_and(|c| f8_opens_shot(self.game_menu, c.has_key_binding("F8")))
             {
                 self.open_shot_panel();
                 return true;
@@ -228,5 +238,20 @@ impl GpuState {
             self.game_menu = false;
             self.capture_pointer();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::f8_opens_shot;
+
+    /// F8 opens Camera control from a menu even when bound (no bind runs there), and in
+    /// play only when unbound, so a bind on F8 keeps the key in play.
+    #[test]
+    fn f8_opens_camera_control_from_menus_whatever_its_bind() {
+        assert!(f8_opens_shot(true, true));
+        assert!(f8_opens_shot(true, false));
+        assert!(f8_opens_shot(false, false));
+        assert!(!f8_opens_shot(false, true));
     }
 }

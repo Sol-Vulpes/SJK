@@ -87,11 +87,40 @@ impl MedalPopup {
         });
         // A click anywhere acts as the button; the button itself is drawn over it.
         ui.hit_region(SCREEN_TOKEN, screen);
+        lamp(ui, &frame, &view);
         stage(&frame, &view).draw_ranked(ui, view.t, view.exit, view.award.rank, view.seconds);
         let moment = Moment::at(view.t, view.exit);
         words(ui, &frame, body, &view, &moment);
         ui.finish(NEXT_TOKEN);
     }
+}
+
+/// The lamp over the medal (`docs/sjk-ui.md`, "Effects"): a white-hot line just over
+/// it and a cone of gold falling on it, opening out as the medal arrives and fading as it
+/// leaves. Off, the line alone.
+fn lamp(ui: &mut MenuCanvas, frame: &Frame, view: &View<'_>) {
+    let leaving = view
+        .exit
+        .map_or(1.0, |exit| 1.0 - (exit / award::EXIT).clamp(0.0, 1.0));
+    let shown = (view.t / award::SCRIM_IN).clamp(0.0, 1.0) * leaving;
+    if shown <= 0.0 {
+        return;
+    }
+    ui.push_opacity(shown);
+    crate::menu::sjk::effects::lamp(
+        ui,
+        frame,
+        [
+            CENTRE_X - MEDAL_SIZE,
+            MEDAL_TOP - 8.0,
+            MEDAL_SIZE * 2.0,
+            MEDAL_SIZE + 40.0,
+        ],
+        6.0,
+        MEDAL_SIZE * 0.42,
+        view.t,
+    );
+    ui.pop_opacity();
 }
 
 /// Where the medal stands on `frame`.
@@ -211,15 +240,22 @@ fn words(ui: &mut MenuCanvas, frame: &Frame, body: &UiFont, view: &View<'_>, mom
                 FontWeight::Semibold,
             );
         } else {
-            line(
+            // The name resolves out of changing glyphs as it rises in (`docs/sjk-ui.md`,
+            // "Effects": decrypt), on its own line's place.
+            let since = (view.t - award::words_start(Words::Name)).max(0.0);
+            crate::menu::sjk::effects::elements::decrypt(
                 ui,
                 frame,
-                TextFamily::Display,
-                format_args!("{name}"),
-                y,
+                name,
+                [
+                    CENTRE_X - COLUMN * 0.5,
+                    y - NAME_SIZE * 0.75,
+                    COLUMN,
+                    NAME_SIZE * 1.5,
+                ],
                 NAME_SIZE,
                 color::gold_bright(),
-                FontWeight::Semibold,
+                (since * 1_000.0) as u64,
             );
         }
     });

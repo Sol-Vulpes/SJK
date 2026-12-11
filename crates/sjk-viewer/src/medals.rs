@@ -10,6 +10,11 @@
 //! (512 square), and `<id>_small.png`, the medallion alone (128 square, one atlas cell)
 //! for anything under about 64 pixels, where the whole one cannot be read. Changing a
 //! medal's art is replacing those files.
+//!
+//! A medal can be retired for a while ([`Medal::retired`]): it keeps its entry and
+//! its pictures, but the client treats its id as unknown, so it shows nowhere and is
+//! never offered to give, whatever a hub still sends. Bringing it back is taking it out
+//! of that table.
 
 pub(crate) mod art;
 pub(crate) mod rank;
@@ -109,9 +114,28 @@ impl Medal {
         Self::Videographer,
     ];
 
-    /// The medal the hub's `id` names, if the client knows it.
+    /// The medal the hub's `id` names, if the client knows it and it is not retired
+    /// ([`Self::retired`]: a retired one's id reads as unknown, so it shows nowhere).
     pub(crate) fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|medal| medal.id() == id)
+        Self::listed().find(|medal| medal.id() == id)
+    }
+
+    /// Whether the medal is retired for now: its entry and pictures stay, but the
+    /// client shows it nowhere and offers it to no one ([`Self::from_id`],
+    /// [`Self::listed`]); awards already given stay on the hub. Bringing one back is
+    /// taking it out of this table.
+    pub(crate) const fn retired(self) -> bool {
+        match self {
+            // Sol, 11/12/2026: "you can retire the one for the videos for now" (its video
+            // bounties are not open).
+            Self::Videographer => true,
+            Self::Tester | Self::Contributor | Self::BugHunter | Self::Supporter => false,
+        }
+    }
+
+    /// The medals in use, in catalogue order: every one but the retired.
+    pub(crate) fn listed() -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().filter(|medal| !medal.retired())
     }
 
     /// Position in [`Self::ALL`].
@@ -468,11 +492,25 @@ mod tests {
     #[test]
     fn ids_round_trip_and_unknown_ones_are_left_out() {
         for medal in Medal::ALL {
-            assert_eq!(Medal::from_id(medal.id()), Some(medal));
+            // A retired medal's id reads as unknown ([`Medal::retired`]).
+            let known = (!medal.retired()).then_some(medal);
+            assert_eq!(Medal::from_id(medal.id()), known);
             assert_eq!(Medal::from_art(medal.art()), Some(medal));
             assert_eq!(Medal::ALL[medal.index()], medal);
         }
         assert_eq!(Medal::from_id("from_the_future"), None);
+        assert_eq!(Medal::from_id("videographer"), None, "retired 11/12/2026");
+        assert!(Medal::listed().all(|medal| !medal.retired()));
+        // A live hub still sending it: left out like an unknown id.
+        let sent = [sjk_identity::Medal {
+            id: "videographer".to_owned(),
+            count: 2,
+            awarded: 0,
+            note: String::new(),
+            rank: 1,
+        }];
+        assert!(Medals::from_wire(&sent).is_empty());
+        assert!(awards(&sent).is_empty());
         assert_eq!(Medal::from_id("supporter"), Some(Medal::Supporter));
         assert_eq!(Medal::Supporter.blade(), None);
         // Only Videographer counts (one per accepted bounty video, 09/11/2026).
