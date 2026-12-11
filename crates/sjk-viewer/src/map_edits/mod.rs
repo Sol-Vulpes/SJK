@@ -2,7 +2,8 @@
 //! props and surfaces, place models and remap shaders in game ([`editor`]); every SJK
 //! player gets the edits from the hub (the identity worker's
 //! [`sjk_identity::map_edits`] keeps them in [`FOLDER`]) and sees them while
-//! `cg_mapEdits` is on (the default).
+//! `cg_mapEdits` is on (the default); a seasonal edit (Christmas decorations) only while
+//! `cg_mapEditsSeasonal` is on too ([`seasons`]).
 //!
 //! Edits change what is drawn, never collision: the server still has a hidden prop's
 //! clip brushes, and nothing stops a player walking through a placed model. An edit
@@ -26,7 +27,6 @@
 
 pub(crate) mod align;
 pub(crate) mod clip;
-pub(crate) mod decorations;
 pub(crate) mod document;
 pub(crate) mod editor;
 pub(crate) mod face_preview;
@@ -45,6 +45,7 @@ mod panel_view;
 pub(crate) mod pictures;
 pub(crate) mod preview;
 pub(crate) mod recent;
+pub(crate) mod seasons;
 pub(crate) mod select;
 pub(crate) mod select_grow;
 pub(crate) mod suggest;
@@ -58,6 +59,8 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 /// `cg_mapEdits`: draw SJK's map edits (on by default).
 pub(crate) const CVAR: &str = "cg_mapEdits";
+/// `cg_mapEditsSeasonal`: draw the seasonal ones among them (on by default, [`seasons`]).
+pub(crate) const SEASONAL_CVAR: &str = "cg_mapEditsSeasonal";
 /// The command that asks the hub for the map edits now, for any player.
 pub(crate) const SYNC_COMMAND: &str = "mapedits_sync";
 pub(crate) const SYNC_HELP: &str =
@@ -82,7 +85,8 @@ pub(crate) struct State {
     revision: u64,
     /// What [`GpuState::refresh_map_edits`] last applied, and for what.
     applied: Applied,
-    applied_for: Option<(u64, Option<std::net::SocketAddr>, bool)>,
+    /// The document's revision, the server, `cg_mapEdits` and `cg_mapEditsSeasonal`.
+    applied_for: Option<(u64, Option<std::net::SocketAddr>, bool, bool)>,
     /// The placed models drawn now.
     placed: Vec<Placed>,
     /// The added lights drawn now ([`lights`]).
@@ -167,9 +171,8 @@ struct Placed {
     scale: [f32; 3],
     /// Its rigid mesh, once loaded.
     mesh: Option<usize>,
-    /// A seasonal decoration, hidden under Tactical or Do not disturb in a duel
-    /// ([`decorations`]).
-    decoration: bool,
+    /// Of a season, hidden under Tactical or Do not disturb in a duel ([`seasons`]).
+    seasonal: bool,
 }
 
 impl State {
@@ -400,15 +403,21 @@ impl GpuState {
             .console
             .as_ref()
             .is_none_or(|console| console.map_edits_on());
+        // The editor shows staff every edit, seasonal ones included.
+        let seasonal = self.map_edits.editor.active
+            || self
+                .console
+                .as_ref()
+                .is_none_or(|console| console.map_edits_seasonal_on());
         let server = self
             .live_session
             .as_ref()
             .filter(|session| !session.is_local())
             .map(|session| session.server());
-        let key = (self.map_edits.revision, server, enabled);
+        let key = (self.map_edits.revision, server, enabled, seasonal);
         if self.map_edits.applied_for != Some(key) {
             let server = server.map(|server| server.to_string());
-            self.apply_map_edits(server.as_deref(), enabled);
+            self.apply_map_edits(server.as_deref(), enabled, seasonal);
             self.map_edits.applied_for = Some(key);
         }
         if self.map_edits.meshes_seen != self.object_meshes.len() {
@@ -544,18 +553,24 @@ impl GpuState {
         }
     }
 
-    /// Apply the document's edits for `server` (none when `enabled` is off).
-    fn apply_map_edits(&mut self, server: Option<&str>, enabled: bool) {
+    /// Apply the document's edits for `server` (none when `enabled` is off; without the
+    /// seasonal ones when `seasonal` is off, [`seasons`]).
+    fn apply_map_edits(&mut self, server: Option<&str>, enabled: bool, seasonal: bool) {
         let mut props = BTreeSet::new();
         let mut surfaces = BTreeSet::new();
         let mut remaps = Vec::new();
         let mut placed = Vec::new();
         let mut shown_faces = Vec::new();
-        let edits = self
-            .map_edits
-            .document
-            .as_ref()
-            .filter(|_| enabled)
+        let out_of_season = (!seasonal)
+            .then(|| self.map_edits.document.as_ref().map(seasons::out_of_season))
+            .flatten();
+        let document = if seasonal {
+            self.map_edits.document.as_ref()
+        } else {
+            out_of_season.as_ref()
+        }
+        .filter(|_| enabled);
+        let edits = document
             .into_iter()
             .flat_map(|document| document.active(server));
         let surface_count = self.bsp.render().surfaces().len();
@@ -590,7 +605,8 @@ impl GpuState {
                     scale,
                 } => placed.push(Placed {
                     id: edit.id,
-                    decoration: decorations::is_decoration(model),
+                    seasonal: document
+                        .is_some_and(|document| seasons::of(edit, document).is_some()),
                     model: model.clone(),
                     instance: instance(*origin, *angles, *scale),
                     origin: *origin,
@@ -628,18 +644,10 @@ impl GpuState {
                 Kind::Weather { .. } | Kind::Light { .. } | Kind::Lamp { .. } => {}
             }
         }
-        self.map_edits.lights = self
-            .map_edits
-            .document
-            .as_ref()
-            .filter(|_| enabled)
+        self.map_edits.lights = document
             .map(|document| lights::lights(document, server))
             .unwrap_or_default();
-        let weather = self
-            .map_edits
-            .document
-            .as_ref()
-            .filter(|_| enabled)
+        let weather = document
             .and_then(|document| document.weather(server))
             .map(<[String]>::to_vec)
             .unwrap_or_default();
@@ -696,7 +704,14 @@ impl GpuState {
             checksum: document.as_ref().map(|d| d.checksum),
         };
         self.map_edits.document = document;
-        self.apply_map_edits(None, true);
+        self.apply_map_edits(None, true, true);
+    }
+
+    /// Apply the document again with the seasonal edits drawn or left out, as the
+    /// client does when `cg_mapEditsSeasonal` changes (the world shots of seasons).
+    #[cfg(test)]
+    pub(crate) fn shot_map_edits_seasonal(&mut self, seasonal: bool) {
+        self.apply_map_edits(None, true, seasonal);
     }
 
     /// Draw surface `surface` as loaded, or as nothing.
@@ -819,9 +834,9 @@ impl GpuState {
     /// Submit the placed models for this frame.
     pub(crate) fn append_map_edit_instances(&mut self) {
         // The editor's panel shows staff every placed model.
-        let hide_decorations = crate::tactical::hides_decorations() && !self.map_edit_panel_shown();
+        let hide_seasonal = crate::tactical::hides_decorations() && !self.map_edit_panel_shown();
         for placed in &self.map_edits.placed {
-            if hide_decorations && placed.decoration {
+            if hide_seasonal && placed.seasonal {
                 continue;
             }
             if let Some(group) = placed

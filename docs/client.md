@@ -970,7 +970,10 @@ that changes during the match (a join, `/model`, a forced-model or mute change) 
 read on a worker, at most three at once: its files, its mesh and its textures
 decoded there, then uploaded by the render thread, one model a frame
 ([player_loads.rs](../crates/sjk-viewer/src/player_loads.rs)); until then the player
-keeps the model they had, and a new player shows the stand-in actor. Loaded inside
+keeps the model they had, and a new player shows the stand-in actor. A saber hilt not
+shown yet on this map loads the same way
+([hilt_loads.rs](../crates/sjk-viewer/src/hilt_loads.rs)), its saber on the fallback
+hilt meanwhile. Loaded inside
 one frame before 10/10/2026, it was a stutter players felt on every join. Once a loaded
 model is on its player, their clientinfo is applied again (`catch_up_clientinfo`): a
 joiner's clientinfo comes before they spawn with no sabers, the sabers they spawn with
@@ -1157,7 +1160,7 @@ own row in Settings and can be changed again there.
 | Over the players | `cg_nameplate 0`, `cg_nameplatePlaystyle 0`, `cg_worldPings 0`, `r_toonModels 0` |
 | Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `s_saberSkinSounds 0`, `cg_finishers 0` |
 | The world | `cg_footprints 0`, `cg_jumpFootsteps 0`, the toys' sight switches (`cg_toyIlluminateShow`, `cg_toyRagdollShow`, `cg_toyDroneShow`, `cg_toyBoomboxShow`, `cg_toyMonitorShow`), `cg_toyTags` and `cg_toyGifTags` at 0 |
-| Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
+| Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_colorMood 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `r_wetPlayers 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
 
 Turning it on puts the player's value of each of those settings aside, as `cvar=value`
 pairs in `ui_ejkModeRestore` (the format `renderer vanilla` and Tactical use,
@@ -1737,7 +1740,9 @@ Camera control (named Shot controls until 08/10/2026) is a panel for framing
 screenshots and recordings in a match or a demo
 ([ingame_menu/shot.rs](../crates/sjk-viewer/src/ingame_menu/shot.rs)). The game
 menu's camera tool opens it (the SJK UI's bar of tools; the classic bar has no
-entry), as do F8 while F8 has no binding, the `cameracontrol` command (bindable
+entry), as do F8 (from the game menu always, since no bind runs in a menu; in
+play while F8 has no binding, so a bind on F8 keeps the key there; until 10/12/2026
+a bound F8 did nothing in the menu either), the `cameracontrol` command (bindable
 under Controls > Other) and the quick wheel's Camera control. It drives the
 console's presentation director, the same one as the `demo_camera` and
 `demo_sun` commands, which keep their names: nothing it does reaches the
@@ -2775,7 +2780,7 @@ does. Not compared side by side in game. Unit tests:
 ## Renderer settings
 
 SJK's own cvars have engine names: rendering ones are `r_*` (`r_sceneHdr`,
-`r_toneCurve`, `r_sceneBloom`, `r_superSample`, `r_renderScale`, `r_actorSunShadows`,
+`r_toneCurve`, `r_colorMood`, `r_sceneBloom`, `r_superSample`, `r_renderScale`, `r_actorSunShadows`,
 `r_sunShadow*`, `r_dayNight`, `r_liveLighting`, ...), the ground HUD is
 `cg_groundHud` and the dedicated server's are `g_npcNav` and `g_stockRules`.
 The ground HUD (health, shield and Force at the player's feet in third person)
@@ -2800,10 +2805,10 @@ of VIDEO is gone (10/10/2026). The groups are:
 
 | Tab | Settings |
 | --- | --- |
-| IMAGE | HDR scene and exposure, eye adaptation (`r_autoExposure`) and its range in EV, filmic tone curve, bloom, dynamic glow (`r_DynamicGlow` 0-3), No glow on sabers (`r_dynamicGlowNoSabers`) and the glow's blur style (`r_dynamicGlowStyle`), FXAA, sharpening, supersampling (`r_superSample`: Off, 2x, 3x), render scale (`r_renderScale`, also in the SJK UI's Simple Display; see [Render scale](rendering.md#render-scale-and-supersampling)); *Textures*: texture detail (`r_picmip`: Full, Half, Quarter, Eighth), largest texture, compression; *Effects*: soft particles, light flares, ambient occlusion (`r_ssao`), per-pixel model lighting, toon models (`r_toonModels`) and toon on my model (`cg_toonModel`, see [Toon models](rendering.md#toon-models)); *Materials*: normal and specular maps (`r_normalMapping`, `r_specularMapping`), parallax mapping (`r_parallaxMapping`) and its depth (`r_parallaxStrength`), emission maps (`r_emissiveMaps`), their strength (`r_emissionStrength`) and glow halo (`r_emissiveGlow`), reflection probes (`r_cubeMapping`), floor mirrors (`r_floorReflections`) |
+| IMAGE | HDR scene and exposure, eye adaptation (`r_autoExposure`) and its range in EV, tone curve (`r_toneCurve`: Off, Filmic, Soft), colour mood (`r_colorMood`, see [Colour moods](rendering.md#colour-moods)) and its strength, bloom, dynamic glow (`r_DynamicGlow` 0-3), No glow on sabers (`r_dynamicGlowNoSabers`) and the glow's blur style (`r_dynamicGlowStyle`), FXAA, sharpening, supersampling (`r_superSample`: Off, 2x, 3x), render scale (`r_renderScale`, also in the SJK UI's Simple Display; see [Render scale](rendering.md#render-scale-and-supersampling)); *Textures*: texture detail (`r_picmip`: Full, Half, Quarter, Eighth), largest texture, compression; *Effects*: soft particles, light flares, ambient occlusion (`r_ssao`), per-pixel model lighting, toon models (`r_toonModels`) and toon on my model (`cg_toonModel`, see [Toon models](rendering.md#toon-models)); *Materials*: normal and specular maps (`r_normalMapping`, `r_specularMapping`), parallax mapping (`r_parallaxMapping`) and its depth (`r_parallaxStrength`), emission maps (`r_emissiveMaps`), their strength (`r_emissionStrength`) and glow halo (`r_emissiveGlow`), reflection probes (`r_cubeMapping`), floor mirrors (`r_floorReflections`) |
 | LIGHTING (Solar Renderer lighting) | Real-time lighting (`r_dayNight`), bounced light (`r_bouncedLight`), lamp shadows (`r_lampShadows`), live lighting (`r_liveLighting`: Baked bounce, Live with casters kept, All live), sunlight brightness, ambient fill and its corner shading, indirect boost, emission-map lights (`r_emissiveLights`), glowing lamp light; *Light shafts*: light shafts (`r_volumetrics`), their clarity, sunbeam dust (`r_dustMotes`: Off, Light, Full); *Time of day*: time-of-day sky (`r_daySky`), time of day, the PC's clock (`r_dayClock`), day length (`r_dayMinutes`: holds still, 10 or 30 minutes, 1 or 24 hours) |
 | SHADOWS | World and character sun shadows, shadow resolution (Low 512 to Ultra 4096), shadow softness (`r_sunShadowTaps`: Hard 4 to Softest 32), sharp and close cascade distances (Short to Very long), slit closing, contact shadows |
-| WEATHER | Weather (`r_weather`), its density (`r_weatherDensity`: Light, Original, Double, Triple, Quadruple), quality (`r_weatherQuality`), forced weather (`r_weatherForce`), ground fog (`r_weatherFog`), volumetric clouds (`r_clouds`), lightning in storms (`r_weatherLightning`), wet reflections (`r_weatherReflections`), puddles, rain visibility, haze and spray, ground fog thickness (`r_weatherPuddles`, `r_weatherRainOpacity`, `r_weatherHaze`, `r_weatherFogDensity`) and settled snow (`r_weatherSnowCover`); see [Weather](rendering.md#weather) |
+| WEATHER | Weather (`r_weather`), its density (`r_weatherDensity`: Light, Original, Double, Triple, Quadruple), quality (`r_weatherQuality`), forced weather (`r_weatherForce`), ground fog (`r_weatherFog`), volumetric clouds (`r_clouds`), lightning in storms (`r_weatherLightning`), wet reflections (`r_weatherReflections`), puddles, rain visibility, haze and spray, ground fog thickness (`r_weatherPuddles`, `r_weatherRainOpacity`, `r_weatherHaze`, `r_weatherFogDensity`) and settled snow (`r_weatherSnowCover`), wet players (`r_wetPlayers`, off; water soaks them without weather too); see [Weather](rendering.md#weather) |
 | LOW FPS NIGHT | Low FPS Night (`r_lowFpsNight`), Night brightness (`r_lowFpsNightLevel`, 0.05 to 1 as seen), Lamp light kept (`r_lowFpsNightLamps`, 0 to 1) and Saber glow (`r_lowFpsNightSaber`, 0.01 to 1): a fixed night on baked lighting at no cost; see [Low FPS Night](rendering.md#low-fps-night) |
 
 Since 10/11/2026 (Sol: "make more dropdowns when it makes sense with explicit settings more
@@ -2870,7 +2875,8 @@ others, but does not tell which preset the settings are (`ALSO_SETS`), so a prof
 Vanilla saved before 24/11/2026, with it on, still reads as Vanilla (and Tactical's
 Medium, which takes the Vanilla preset's table, leaves it alone).
 Sharpening (`r_sharpen`) is in `ALSO_SETS` too, set to 0 by Vanilla only: the other
-presets' empty value leaves the player's (Creo, 24/11/2026).
+presets' empty value leaves the player's (Creo, 24/11/2026). So is the colour mood
+(`r_colorMood`).
 
 Profiles saved on the presets of 16/10/2026 read as their new names (a test pins it):
 the settings the Solar Renderer alone reads (bounced light, lamp shadows, the sharp
@@ -4790,9 +4796,27 @@ itself would count as activity.
 
 `cg_hudStyle` chooses `game`, the status HUD of the game's own menu files (the
 original Jedi Academy HUD, or a custom HUD pack that replaces `ui/hud.menu`),
-or SJK's own `classic` or `radial` layout. The default is `game`, the classic
+or SJK's own `classic`, `radialglass` ("SJK radial") or `radial` ("SJK radial
+classic") layout. The default is `game`, the classic
 HUD, and a saved `cg_hudStyle` is kept (but the retired `modern`, see
-[Menu style](#menu-style)). `cg_hudFiles`
+[Menu style](#menu-style)).
+
+Since 10/12/2026 (Sol: "a SJK Radial classic for the current one and a new one, a
+bit more shiny") the radial layout comes in two looks over one layout document, so
+the spacing and height sliders, the HUD edit mode and the overflow band act on both.
+`radial` keeps the look it always had, named "SJK radial classic" in the picker: a
+player who had chosen it keeps it untouched. `radialglass`, "SJK radial"
+([radial_glass.rs](../crates/sjk-viewer/src/hud/radial_glass.rs)), draws it in the
+SJK UI's glass: each meter on a band of dark glass between two thin gold lines, the
+readout pills the same glass in a gold edge, the bars glowing softly round a lighter
+core with a bright head at their leading end that breathes gently; a meter that
+rises has a light running up it to its new end (0.65 s), one that falls flashes
+white over what it lost (0.42 s), and health, armour, Force and ammunition count to
+a new value (0.32 s) instead of jumping. The motion follows the SJK UI's effects:
+with `ui_effects 0`, or Tactical mode over a match, the glass, edges, glows and head
+stay and nothing moves, the numbers jumping. A few arc strokes a meter, nothing
+allocated per frame. Checked in snapshots (`radial_glass_hud_snapshot`), not in a
+running game. `cg_hudFiles`
 names the menu list, `ui/jahud.txt` by default; `1` gives the text-only HUD, `2` the
 Jedi Knight II HUD with its pictures built in, and EternalJK's `3`/`4` name its elegance and JoF HUD lists when those files are
 installed. `cg_hudPack` names the PK3 whose HUD to use when several replace
@@ -4874,7 +4898,9 @@ The upper right stacks the readouts as JoF EJK's `CG_DrawUpperRight` does, in ev
 HUD style ([console_overlay.rs](../crates/sjk-viewer/src/console_overlay.rs)): with
 `cg_drawFPS` the frame rate ("125fps", JoF EJK's big console characters, measured over
 half a second) and, smaller under it, the frame times ("host 2.44 ms · p99 3.83 · max
-4.87 · 1% low 115"; Sol's request, 11/10/2026: the long single line, tidier); then with
+4.87 · 1% low 115"; Sol's request, 11/10/2026: the long single line, tidier), unless
+`cg_drawFPSDetails 0` (default 1; Settings > HUD > Readouts > Frame times under FPS)
+leaves the rate alone; both show over play only, not over a menu (10/12/2026); then with
 `cg_drawTimer` with `cg_drawTimerUpperRight` (off by default) the match clock ("0:04.419"
 with `cg_drawTimerMsec`, counting down with `cg_drawTimerCountdown`), right-aligned 5 of
 480 from the edge, under `cg_drawUpperRight`. Without that option the layouts keep their own
@@ -4898,7 +4924,8 @@ player over a retail levelshot, and its PK3 or list file under it, the HUD in
 use marked. The list holds each installed PK3 that ships `ui/hud.menu` in
 install order (the game's own archives as "Jedi Academy", others by file name
 without a `zz_` load-order prefix), every other `ui/*hud*.txt` list that
-describes a HUD, the text-only HUD, and SJK's radial and classic layouts, which
+describes a HUD, the text-only HUD, and SJK's layouts ("SJK radial", "SJK radial classic" and "SJK
+classic"), which
 the live HUD's own code draws over the same levelshot for the same player, so
 hovering their names shows them as a match does. Arrows, the wheel or the
 pointer highlight; Enter or a click uses the HUD and closes; Escape closes.
@@ -5026,7 +5053,7 @@ commands, [`SentCommands`](../crates/sjk-client/src/sent_commands.rs)), or calle
 (the server counts its caller's YES), the card folds to one 64-pixel row (`VoteRow`): the
 time bar along its top, the YES count, the proposal (a poll's question, on as many lines
 as it takes) over the YES / NO bar and the NO count, so it only shows what is asked and how the vote goes, and F1 / F2 are push and pull again. A team vote's card stands under the global one. It is drawn as SJK's
-menu cards are (dark plate, holo edge, gold mark and time bar), in the HUD's font even under
+menu cards are (dark plate, holo edge glowing gold over its heading, and time bar; no mark beside the heading since 10/12/2026), in the HUD's font even under
 `ui_gameFont`, and stands under the match timer. The HUD edit mode drags it during a vote.
 
 `testvote` shows a made-up vote on the panel for 30 seconds, its counts growing, for
@@ -5157,7 +5184,10 @@ the session log too.
 All of one kill's feats show at once, in the order of the table's families (HOOKED!,
 First Blood, the chain, the spree, Spree Ended, Revenge). A medal pops in, holds 2.5 s of
 server time and fades over 0.7 s; up to four stack, the newest on top, under the vote,
-timer and warmup line. It is part of the HUD's draw list, so it hides with the HUD, and
+timer and warmup line. A medal's plate is edged all round in its family's colour, the edge
+glowing over its top, and a slow sheen crosses it once as it settles (since 10/12/2026;
+no bar at its side; the glow and sheen keep still with `ui_effects 0` or Tactical mode,
+[hud_light.rs](../crates/sjk-viewer/src/hud_light.rs)). It is part of the HUD's draw list, so it hides with the HUD, and
 the HUD edit mode moves it (a sample medal shows while it is open). The pictures are
 `gfx/sjk/feats/<id>.png`, drawn by [feat_assets.py](../scripts/feat_assets.py) and bundled
 below all game data, so a PK3 replaces them; they live in their own 4 x 4 texture (the
@@ -5215,9 +5245,10 @@ dark outline (`TwoTone`). Off keeps the shadow only. It applies to the chat too 
 had): `cg_nameplateStyle` (Settings > HUD "Nameplate style"; the Collection's
 Nameplates tab offered it too until 15/11/2026) picks the plates' look,
 `hud::nameplate::Style`: 0 Holo, the holo frame below (the default, the look since
-28/10/2026); 1 Capsule; 2 Classic. What a plate says is the same in all three (the
-name and its mark, the power icons, the duel badge, the bars and the sharing and duel
-rules below); only its shape differs, and the classic plate has no picture.
+28/10/2026); 1 Capsule; 2 Classic; 3 Glow (10/12/2026). What a plate says is the same
+in all four (the name and its mark, the power icons, the duel badge, the bars and the
+sharing and duel rules below); only its shape differs, and the classic plate has no
+picture.
 
 - **Capsule** (design E of 28/10/2026, the look that morning,
   [capsule.rs](../crates/sjk-viewer/src/hud/nameplate/capsule.rs)): every plate is a pill
@@ -5232,6 +5263,33 @@ rules below); only its shape differs, and the classic plate has no picture.
   a duellist, have the pill alone. Far away the pill fades, leaving the picture and the
   name centred over the player. The power icons stand over the pill's middle in square
   cells (22.5 design pixels).
+- **Glow** (10/12/2026, Sol's request for "a nameplate version too" of the SJK UI's
+  effects, [glow.rs](../crates/sjk-viewer/src/hud/nameplate/glow.rs)): the menus' look
+  over a match, on the capsule's layout (the picture, the name with its mark, the duel
+  badge, the power icons and a sharer's bars stand where the capsule has them). One
+  plate of dark glass (the theme's glass at 62%, or the team's colour made deep in team
+  games, `capsule::team_fill`) with soft corners (7 design pixels, not a pill) and a
+  faint white sheen over its top half covers the name and, as they fade in, the bars:
+  no tray and no bar at its side. Its thin edge is the theme's gold for an SJK player,
+  grey for a player without SJK, the team's colour in team games, the duel's in a duel
+  and a paler gold on NPCs. With the effects on, the edge glows on the side facing the
+  crosshair (the menus' glowing edge, `EffectKind::GlowEdge`, lit at the plate's point
+  nearest the screen's middle, 85% strong, 45% for a grey edge), in full on the player
+  the crosshair is on, whose edge is drawn whole; a player the hub vouches for (a mark after the
+  name) has the menus' shimmer sweeping across the plate once every 5 seconds, each
+  plate on its own phase; and when a plate comes into view (drawn again after it was
+  not) its name resolves left to right from flickering gold capitals and digits (the
+  menus' decrypt: the first letter after 80 ms, then one every 45 ms, a long name
+  within about 0.6 s). The glyphs are runs of one fixed string named by their text id
+  (`glow::scramble_id`), so nothing is written per frame. With `ui_effects 0`, or
+  Tactical mode on at any level in a match (`effects::enabled`), nothing moves: the
+  edge is drawn stronger (80% instead of 55%), the aimed player's in full, and names
+  show at once.
+  Each plate adds one effect command (two while a shimmer runs), shaded only along its
+  edge or over its own small area: about what a menu tile's glowing edge costs (0.4 us
+  on an RTX 5080, [the effects' costs](sjk-ui.md#effects)), so a full 32-player FFA adds
+  around 13 us there at most. Pictures: `nameplate_snapshot` (`nameplates-glow`, `-glow-reveal`,
+  `-glow-still`).
 - **Classic** (the plates until 28/10/2026,
   [classic.rs](../crates/sjk-viewer/src/hud/nameplate/classic.rs)): no picture. The
   name is centred over the player, the duel badge before it and the mark after it,
@@ -6112,7 +6170,9 @@ are in [identity.md](identity.md).
 Look at a player, keeping the view steady, and a card appears beside their hips
 ([player_card.rs](../crates/sjk-viewer/src/hud/player_card.rs)): a leader runs from a
 dot at the player's hips (10 units above the origin, near the humanoid skeleton's
-pelvis; a crouch lowers it by half the box's drop) to the card, centred on it. While the
+pelvis; a crouch lowers it by half the box's drop) to the card, centred on it. The card's
+edge is in its accent colour all round, glowing where the leader comes in (since
+10/12/2026; no bar at its side). While the
 card is up a ring in the card's accent colour (red or blue by team, else SJK's light
 blue), fading with it, runs around the outside of the player's body and only the
 outside: no line where an arm crosses the chest
@@ -7014,9 +7074,11 @@ sees it there.
   it, for good. Verified players only (the hub's rule; the card says why it waits: a hub
   before GIF tags, not verified, GIF tags off, no blank). The GIF tags made stand under
   their own heading, each playing its GIF, and are chosen as any tag: `cg_tag gif:<id>`,
-  no finish. They never trade, break down or craft; spare blank tags do, as any tag's
-  copies. A GIF GIPHY removes is a tag lost: its card says so, nothing is given back.
-  Staff can take a GIF tag away (undoable).
+  no finish. The wall lists every GIF tag held (the hub keeps up to 100 a person) before
+  the credits cards take the room left of its 200 places (since 03/12/2026; at 100 places
+  a player with many cards saw only a few GIF tags). They never trade, break down or
+  craft; spare blank tags do, as any tag's copies. A GIF GIPHY removes is a tag lost: its
+  card says so, nothing is given back. Staff can take a GIF tag away (undoable).
 - **GIF tags are opt-in** (`cg_toyGifTags`, off by default; the switch on a GIF tag's or
   the blank's card, Settings > Gameplay "Show GIF tags"): off, no GIF tag is fetched,
   drawn or stuck on this PC, the own included, and their sprays are not heard. On, each
@@ -7460,6 +7522,17 @@ While the wheel is open:
 - The scroll and the left and right buttons do nothing else: no weapon change, no
   attack. Their releases are the wheel's too, while an attack held before the
   wheel opened is released as usual.
+
+Since 10/12/2026 the wheel moves with the SJK UI's effects ([ring.rs](../crates/sjk-viewer/src/quick_wheel/ring.rs),
+`ring::Motion`; the look itself is in [sjk-ui.md](sjk-ui.md#where-the-menus-use-them)):
+it fades in as it opens, its sectors rising into place one after another (0.3 s
+each, 22 ms apart); the light slides from the sector left to the one the mouse
+reaches (0.14 s) while that choice's picture grows and lifts; the name in the middle
+rises in over a gold line drawing out (0.2 s); and letting go on a choice keeps the
+wheel drawn 0.3 s more, a ring spreading from the picked picture as it fades. The
+command runs at once, as before; the fade is only drawn (`QuickWheel::is_drawn`),
+the input and the HUD are back as the key is released. With the effects off it opens
+and closes at once in its settled look.
 
 ### Force page
 

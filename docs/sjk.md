@@ -73,10 +73,12 @@ migrated, except where the table says so. Where each is documented:
 | `cg_teamOutline` | on (red rings on enemies, green on teammates, in team games) | [Team outlines and logos](client.md#team-outlines-and-logos) |
 | `cg_killfeed` | on, saved 0 moved to 1 once | [Kill feed](client.md#kill-feed) |
 | `cg_mapEdits` | on (SJK's own map fixes from the hub) | [Map edits](map-edits.md) |
+| `cg_mapEditsSeasonal` | on (the seasonal map edits, Kushina's Christmas decorations first; off leaves them out, 10/12/2026) | [Seasonal decorations](map-edits.md#seasonal-decorations) |
 | `cg_serverRemaps` | off (servers' shader remaps; the map's own apply), asked on the 18/10 what's-new card | [Shader remap controls](client.md#shader-remap-controls) |
 | `cg_remapsShared` | on (Sol, 05/11/2026): server remaps ignored on the maps of the creator's shared list, unless the player chose the map | [Shader remap controls](client.md#shader-remap-controls) |
 | `r_toonModels` | on (Sol, 08/11/2026): players' own toon shading choices (`cg_toonModel`, off) show; saved values reset once by the what's-new card | [Toon models](rendering.md#toon-models) |
 | `cg_statusBalloons` | 1, SJK animations (Sol, 09/11/2026, release 2026.1109.2); choices: stock, SJK, clan static or clan animated | [Status balloons](client.md#status-balloons) |
+| `r_wetPlayers` | off (rain and water leave players as stock draws them; on soaks them) | [Wet players](rendering.md#weather) |
 | `cg_hitMarker` | off (red damage-direction indicator) | [Client](client.md#launch) |
 | `cg_shieldBrightness` | 2 passes, old defaults 1 and 4 moved to 2 once | [Client](client.md#launch) |
 | `cg_duelGhost` | 1: duellists as JoF EJK's blue figures (0: dark under the bubble, as stock; 2: hidden while you are in no duel) | [Rendering](rendering.md#entity-render-effects) |

@@ -180,6 +180,7 @@ mod holocron_banners;
 mod holocrons;
 mod hud;
 mod hud_edit;
+mod hud_light;
 mod hud_runtime;
 mod impact_spawn;
 mod impacts;
@@ -2296,7 +2297,7 @@ impl GpuState {
         let hud_style = menu_hud::HudStyle::read(self.console.as_ref());
         // The radial look is laid out for the bundled font (Inter), whatever
         // `cg_classicHudFont` says: its numbers are aligned to that font's metrics.
-        let classic_hud = !matches!(hud_style, menu_hud::HudStyle::Radial)
+        let classic_hud = !hud_style.is_radial()
             && self
                 .console
                 .as_ref()
@@ -2309,8 +2310,7 @@ impl GpuState {
         };
         self.hud.weapon_select.shown = self.sample_weapon_select(intermission_view.is_some());
         // JoF EJK's Force wheel (the retail icon bar) with the retail-looking HUDs.
-        self.hud
-            .set_force_wheel_bar(hud_style != menu_hud::HudStyle::Radial);
+        self.hud.set_force_wheel_bar(!hud_style.is_radial());
         self.hud
             .set_radial_placement(hud::RadialPlacement::read(self.console.as_ref()));
         let hud_offsets = hud::placement::Offsets::read(self.console.as_ref());
@@ -2319,6 +2319,7 @@ impl GpuState {
             hud_font,
             match hud_style {
                 menu_hud::HudStyle::Radial => hud::HudLook::Radial,
+                menu_hud::HudStyle::RadialGlass => hud::HudLook::RadialGlass,
                 menu_hud::HudStyle::Classic => hud::HudLook::Classic,
                 menu_hud::HudStyle::Game => hud::HudLook::Game,
             },
@@ -2879,7 +2880,7 @@ impl GpuState {
             information_visible.then(|| &self.hud.card.list),
             self.devmap_bar.shown().then(|| self.devmap_bar.draw_list()),
             self.quick_wheel
-                .is_open()
+                .is_drawn()
                 .then(|| self.quick_wheel.draw_list()),
             information_visible.then(|| self.hud.draw_list()),
             status_bar.then(|| self.status_bar.draw_list()).flatten(),

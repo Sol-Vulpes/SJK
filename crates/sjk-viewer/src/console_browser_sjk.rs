@@ -146,8 +146,13 @@ impl Browser {
     fn sjk_filters(&mut self, frame: &Frame) {
         let s = frame.s;
         let bottom = RAIL_TOP + FILTERS.len() as f32 * FILTER_STEP;
-        let lit = RAIL_TOP + self.tab as f32 * FILTER_STEP + FILTER_HEIGHT * 0.5;
-        kit::rail(
+        let lit = [
+            RAIL_X + 14.0,
+            RAIL_TOP + self.tab as f32 * FILTER_STEP - 4.0,
+            RAIL_WIDTH - 14.0,
+            FILTER_HEIGHT,
+        ];
+        kit::rail_lit(
             &mut self.ui,
             frame,
             RAIL_X,
@@ -210,7 +215,11 @@ impl Browser {
             let token = ROW_BASE + slot as u16;
             let chosen = position == self.selected;
             if chosen {
-                kit::band(&mut self.ui, frame, [ROWS_X, top, ROWS_WIDTH, LINE - 4.0]);
+                crate::menu::sjk::lit::focus_band(
+                    &mut self.ui,
+                    frame,
+                    [ROWS_X, top, ROWS_WIDTH, LINE - 4.0],
+                );
             }
             let entry = &self.entries[self.visible[position]];
             let name_room = ROWS_WIDTH - 44.0 - VALUE_WIDTH - 16.0;

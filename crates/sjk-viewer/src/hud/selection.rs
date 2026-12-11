@@ -1,4 +1,4 @@
-//! Hero selectors: readable names, selected accent, no tinted backplate.
+//! Hero selectors: readable names, the selected one on a lit band, no tinted backplate.
 use super::HudOverlay;
 use sjk_client::force_wheel;
 use sjk_client::selection::{Selection, SelectionView};
@@ -162,15 +162,17 @@ pub(super) fn emit(
         );
         let selected = tag == view.selected;
         if selected {
-            let _ = draw.push(DrawCommand::SolidRect {
-                rect: Rect::new(
-                    rect.x - 10.0 * scale,
-                    rect.y + 3.0 * scale,
-                    3.0 * scale,
-                    20.0 * scale,
-                ),
-                color: fade(theme.accent),
-            });
+            // The chosen one on a lit band, its edge glowing (`hud_light`): no bar at
+            // its side.
+            let band = Rect::new(
+                rect.x - 12.0 * scale,
+                rect.y - 2.0 * scale,
+                rect.width,
+                rect.height,
+            );
+            let alpha = view.alpha;
+            crate::hud_light::band(draw, band, 8.0 * scale, theme.accent, alpha);
+            crate::hud_light::glow(draw, band, 8.0 * scale, theme.accent, None, 0.7, alpha);
         }
         label(
             draw,

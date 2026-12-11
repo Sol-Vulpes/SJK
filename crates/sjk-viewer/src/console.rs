@@ -333,6 +333,8 @@ pub(crate) struct ViewerConsole {
     server_remaps: console_cvars::IntegerSetting,
     /// `cg_mapEdits`: whether SJK's map edits are drawn.
     map_edits: console_cvars::IntegerSetting,
+    /// `cg_mapEditsSeasonal`: whether the seasonal ones among them are.
+    map_edits_seasonal: console_cvars::IntegerSetting,
     /// Changes of `cg_remapsBlockedMaps`, for [`crate::remap_blocked_maps`].
     remap_blocked_maps: console_cvars::RevisionSetting,
     /// Changes of `cg_remapsAllowedMaps`.
@@ -1391,6 +1393,12 @@ impl ViewerConsole {
 
     pub(crate) fn map_edits_on(&self) -> bool {
         self.map_edits.value() != 0
+    }
+
+    /// `cg_mapEditsSeasonal`: whether seasonal map edits are drawn
+    /// ([`crate::map_edits::seasons`]).
+    pub(crate) fn map_edits_seasonal_on(&self) -> bool {
+        self.map_edits_seasonal.value() != 0
     }
 
     /// How often `cg_remapsBlockedMaps`, `cg_remapsAllowedMaps`, `cg_serverRemapsMap`,

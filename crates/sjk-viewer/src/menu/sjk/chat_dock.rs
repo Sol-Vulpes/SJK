@@ -753,11 +753,12 @@ pub(crate) fn draw(
             color::alpha(color::holo(), 0.35)
         },
     });
-    if lit {
+    // Lit, the line glows softly (no stripe at the field's side, 10/12/2026).
+    if lit && super::effects::enabled() {
         let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-            rect: frame.rect(x - FIELD_OVERHANG, field_top + 6.0, 3.0, 22.0),
-            radius: 1.5 * s,
-            color: color::gold_bright(),
+            rect: frame.rect(x - FIELD_OVERHANG, field_top + 29.5, width + 24.0, 6.5),
+            radius: 3.25 * s,
+            color: color::alpha(color::gold_bright(), 0.16),
         });
     }
     let inside = frame.rect(x, field_top + 5.0, width - 4.0, 24.0);

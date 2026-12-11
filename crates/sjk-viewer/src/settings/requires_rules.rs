@@ -55,6 +55,10 @@ const RULES: &[Rule] = &[
     // The glow target exists only with dynamic glow (post_aa.rs); the emission halo
     // also needs an emission map loaded (material_maps.rs).
     rule("r_dynamicGlowStyle", &[not("r_DynamicGlow", "0")]),
+    rule(
+        crate::frame_target::aa::color::grade::STRENGTH_CVAR,
+        &[not(crate::frame_target::aa::color::grade::MOOD_CVAR, "0")],
+    ),
     rule("r_emissiveGlow", &[not("r_DynamicGlow", "0")]),
     rule("r_emissiveGlow", &[on("r_emissiveMaps")]),
     // The shafts' medium exists only with light shafts on (sun_shadows.rs); the dust
