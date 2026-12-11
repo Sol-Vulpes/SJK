@@ -11659,3 +11659,12 @@ change: Off hides them (and t1_danger's snow) live; every other map edit stays.
 change: Map editor Edits page: Season row + mapedit_season.
 test: On mp/ffa3 look at the sled and gifts, turn Seasonal decorations off: they go at once.
 test: Search "christmas" or "xmas" in Settings: the row is found.
+
+[medal-models]
+area: Menus & settings
+title: Medals in 3D: pop-up arrival, sweep and glints; Honors up close live
+change: The five medals are 3D models: worn metal, glowing glass/gems, woven ribbons, lit parts.
+change: New-medal pop-up: drops in, spins to face, lamp lights, light sweep + rim glints.
+change: Honors' selected medal is live 3D; every small medal picture redrawn from the models.
+test: Get a medal (or preview the pop-up): it spins in, faces you, sweep and sparkles follow.
+test: Collection > Honors: the big medal sways and leans to the mouse; ui_effects 0: still.
