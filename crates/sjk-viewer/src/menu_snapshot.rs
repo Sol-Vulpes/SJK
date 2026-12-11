@@ -2316,7 +2316,7 @@ fn sjk_settings_snapshot() {
         bool,
         Option<&'a str>,
     );
-    let cases: [Case; 19] = [
+    let cases: [Case; 21] = [
         // Findability (10/12/2026): a search that only key bindings answer, the
         // settings changed from their defaults, two words in any order, and a wide
         // search whose best matches say where each lives.
@@ -2343,6 +2343,22 @@ fn sjk_settings_snapshot() {
             None,
             false,
             Some("size nameplate"),
+        ),
+        (
+            "sjk-settings-search-christmas",
+            VIEWPORT_WIDE,
+            1,
+            None,
+            false,
+            Some("christmas"),
+        ),
+        (
+            "sjk-settings-search-map-edits",
+            VIEWPORT_WIDE,
+            1,
+            None,
+            false,
+            Some("map edits"),
         ),
         (
             "sjk-settings-search-places",

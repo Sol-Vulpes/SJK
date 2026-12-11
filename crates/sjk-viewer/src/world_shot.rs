@@ -309,6 +309,9 @@ mod holocron;
 #[path = "world_shot_map_edits.rs"]
 mod map_edit_shots;
 
+#[path = "world_shot_seasons.rs"]
+mod season_shots;
+
 #[path = "world_shot_ghost_editor.rs"]
 mod ghost_editor_shots;
 

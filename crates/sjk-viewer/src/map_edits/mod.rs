@@ -707,6 +707,13 @@ impl GpuState {
         self.apply_map_edits(None, true, true);
     }
 
+    /// Apply the document again with the seasonal edits drawn or left out, as the
+    /// client does when `cg_mapEditsSeasonal` changes (the world shots of seasons).
+    #[cfg(test)]
+    pub(crate) fn shot_map_edits_seasonal(&mut self, seasonal: bool) {
+        self.apply_map_edits(None, true, seasonal);
+    }
+
     /// Draw surface `surface` as loaded, or as nothing.
     fn show_surface(&mut self, surface: usize, shown: bool) {
         let Some((range, indices)) = self.decal_surfaces.surface_indices(surface) else {
