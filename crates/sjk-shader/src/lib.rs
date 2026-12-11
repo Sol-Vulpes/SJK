@@ -143,6 +143,10 @@ pub struct ShaderStage {
     pub depth_function: DepthFunction,
     /// Optional rend2 material-map keywords; ignored unless material maps are enabled.
     pub material: StageMaterial,
+    /// SJK's `warmSkin`: a lit model stage drawn as skin, its light wrapping a little past
+    /// the side turned from it and warming where it fades. Other renderers ignore the
+    /// keyword.
+    pub warm_skin: bool,
     /// The shader said `nopicmip` or `nomipmaps` before this stage: its images, and
     /// rend2's material maps for it, keep their full size whatever `r_picmip`
     /// (rd-vanilla `ParseStage` passes `!shader.noPicMip` to `R_FindImageFile` as each

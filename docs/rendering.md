@@ -2172,6 +2172,40 @@ than flat cartoon colours; there are no ink outlines yet; a player's corpse afte
 respawn is a body of its own and keeps stock shading. `world_shot_toon.rs` renders stock and toon side by
 side from a demo (`SJK_TEST_DEMO`, an ignored test).
 
+## Warm skin
+
+Skin lit as any surface looks like painted plastic: the light stops dead where the surface
+turns from it, and the shadow side is the same grey as cloth's. Light that enters skin comes
+out a little past that line, reddened. A model shader stage that says `warmSkin` (SJK's own
+keyword, 07/12/2026; other renderers skip it as an unknown keyword) is drawn that way: the
+shader parser sets `ShaderStage::warm_skin`, the stage compile sets bit 32 of its
+`wave_functions.w` (`world_stage::WARM_SKIN`), and `model_light_grid.wgsl` lights it.
+
+- **Stock lighting** (`skin_diffuse`, per vertex in `vertex_result` and per pixel with
+  `r_modelPixelLight`): the directed light wraps a fifth further round
+  (`(facing + 0.25) / 1.25`), and where it fades it takes the warm scatter colour
+  (`SKIN_SCATTER`, 1, 0.62, 0.5), full white by half lit; the ambient on the shadow side
+  is tinted `SKIN_SHADOW` (1, 0.9, 0.86).
+- **Toon bands and real-time lighting**: the light is already one sum there, so
+  `skin_tint` warms its darker levels by the same colours, lit levels unchanged.
+
+It goes on the stage lit by `rgbGen lightingDiffuse` (or `lightingDiffuseEntity`) of a
+face, arms or body texture, not on clothes or hair:
+
+```
+models/players/mymodel/skin
+{
+    {
+        map models/players/mymodel/skin
+        rgbGen lightingDiffuse
+        warmSkin
+    }
+}
+```
+
+A stage without the word is unchanged; the cost is a few arithmetic operations per vertex
+or pixel of a stage with it.
+
 ## Entity render effects
 
 NPC nameplate health uses JoF EJK

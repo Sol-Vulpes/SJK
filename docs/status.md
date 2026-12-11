@@ -292,6 +292,19 @@ round kept), the last line on a material winning and another material untouched;
 leans further than a half; the manifest rejects a bare, out-of-range or non-numeric line.
 Older clients reject a manifest using it. Not seen in a running client yet.
 
+## Warm skin: `warmSkin` shader keyword (07/12/2026)
+
+`feat/warm-skin`, based on `main` `d297a471d`. Skin lit as any surface looked like painted
+plastic. A model stage that says `warmSkin` ([rendering.md](rendering.md#warm-skin)) wraps its
+directed light a fifth further round and warms it where it fades, its shadow side tinted
+warm; under toon bands and real-time lighting its darker levels are warmed instead. The parser
+sets `ShaderStage::warm_skin`, the stage compile bit 32 of `wave_functions.w`
+(`world_stage::WARM_SKIN`), read by `skin_diffuse` and `skin_tint` in `model_light_grid.wgsl`
+from `vertex_result`, `generated_color` and `sun_realtime_buffer.wgsl`.
+
+Tests: the parser marks only the stage with the word. The shader programs are validated by
+the existing pipeline tests. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
