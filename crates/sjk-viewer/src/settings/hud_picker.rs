@@ -178,7 +178,8 @@ impl HudPicker {
         }
         match self.selected.style {
             Some(HudStyle::Classic) => "SJK classic",
-            Some(HudStyle::Radial) => "SJK radial",
+            Some(HudStyle::Radial) => "SJK radial classic",
+            Some(HudStyle::RadialGlass) => "SJK radial",
             _ => "Game HUD",
         }
         .to_owned()
@@ -696,6 +697,7 @@ impl SettingsMenu {
     fn sjk_hud_picture(&mut self, font: &UiFont, rect: Rect, style: HudStyle) {
         let look = match style {
             HudStyle::Radial => HudLook::Radial,
+            HudStyle::RadialGlass => HudLook::RadialGlass,
             _ => HudLook::Classic,
         };
         let hud = self.hud.sample.get_or_insert_with(|| {
@@ -955,6 +957,10 @@ mod tests {
             menu.adjust(&mut console, 1);
         }
         assert_eq!(menu.values[row], "SJK radial");
+        assert_eq!(console.text_value(STYLE_CVAR), Some("radialglass"));
+        // The radial's first look keeps its value.
+        menu.adjust(&mut console, 1);
+        assert_eq!(menu.values[row], "SJK radial classic");
         assert_eq!(console.text_value(STYLE_CVAR), Some("radial"));
         // SJK's classic layout, then round to the first.
         for _ in 0..2 {
@@ -1041,6 +1047,7 @@ mod tests {
         for (key, style) in [
             (KeyCode::End, HudStyle::Classic),
             (KeyCode::ArrowUp, HudStyle::Radial),
+            (KeyCode::ArrowUp, HudStyle::RadialGlass),
         ] {
             menu.hud_picker_key(key, false, &mut console);
             assert_eq!(menu.hud.choices[menu.hud.highlight].style, style);
@@ -1055,7 +1062,7 @@ mod tests {
                 })
                 .collect();
             match style {
-                HudStyle::Radial => {
+                HudStyle::Radial | HudStyle::RadialGlass => {
                     assert!(!arcs.is_empty());
                     assert!(arcs.iter().all(|&center| inside(center)));
                 }
