@@ -4,9 +4,10 @@
 //!
 //! A drawing is two passes: the model, four times multisampled with its depth, into a
 //! scratch target shared by every medal (display values straight from the shader,
-//! `medal_model.wgsl`), resolved; then `finish` into the medal's own texture, which takes
-//! the resolve's coverage back out of its colours (the UI blends straight alpha) and
-//! adds a soft glow round the brightest parts. A texture is as large as the medal is
+//! `medal_model.wgsl`, and beside them what of it shines: the lit parts and the
+//! glints), resolved; then `finish` into the medal's own texture, which takes the
+//! resolve's coverage back out of its colours (the UI blends straight alpha) and
+//! spreads what shines into a halo round it. A texture is as large as the medal is
 //! drawn ([`side_for`]), so it is sampled about one texel per pixel. Everything is made
 //! the first time a medal is asked for, inside validation and out-of-memory scopes: a
 //! failure turns the live medals off for the session (the pictures stand in) and is
@@ -34,9 +35,9 @@ const BAIL_Y: f32 = 1.07;
 const EXPOSURE: f32 = 1.2;
 /// How strong the lit parts are against their colour.
 const EMISSION: f32 = 3.2;
-/// The glow round the brightest parts: its reach in texels, and its strength.
-const GLOW_REACH: f32 = 6.0;
-const GLOW_STRENGTH: f32 = 1.1;
+/// The halo round what shines: its reach in texels, and its strength.
+const GLOW_REACH: f32 = 14.0;
+const GLOW_STRENGTH: f32 = 2.4;
 const COLOR_FORMAT: wgpu::TextureFormat = crate::ui_target::TEXTURE_FORMAT;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
@@ -149,6 +150,9 @@ struct Scratch {
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
     resolve: wgpu::TextureView,
+    /// What shines, multisampled, and resolved for `finish`.
+    shine: wgpu::TextureView,
+    shine_resolve: wgpu::TextureView,
     finish_group: wgpu::BindGroup,
 }
 
@@ -312,15 +316,26 @@ impl MedalModels {
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("SJK medal model"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &scratch.color,
-                    resolve_target: Some(&scratch.resolve),
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: wgpu::StoreOp::Discard,
-                    },
-                })],
+                color_attachments: &[
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &scratch.color,
+                        resolve_target: Some(&scratch.resolve),
+                        depth_slice: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Discard,
+                        },
+                    }),
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &scratch.shine,
+                        resolve_target: Some(&scratch.shine_resolve),
+                        depth_slice: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Discard,
+                        },
+                    }),
+                ],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &scratch.depth,
                     depth_ops: Some(wgpu::Operations {
@@ -383,21 +398,19 @@ impl Pipelines {
             label: Some("SJK medal model layout"),
             entries: &[uniform_entry(0)],
         });
+        let texture_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                multisampled: false,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            },
+            count: None,
+        };
         let finish_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("SJK medal finish layout"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        multisampled: false,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    },
-                    count: None,
-                },
-                uniform_entry(2),
-            ],
+            entries: &[texture_entry(1), uniform_entry(2), texture_entry(3)],
         });
         let attributes = wgpu::vertex_attr_array![
             0 => Float32x3,
@@ -429,11 +442,18 @@ impl Pipelines {
                 module: &shader,
                 entry_point: Some("fs_main"),
                 compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: COLOR_FORMAT,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                targets: &[
+                    Some(wgpu::ColorTargetState {
+                        format: COLOR_FORMAT,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                    Some(wgpu::ColorTargetState {
+                        format: COLOR_FORMAT,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                ],
             }),
             // Both faces: the ribbon's and the star's open shells show from behind as
             // the medal turns.
@@ -634,6 +654,22 @@ impl Scratch {
             1,
             attachment | wgpu::TextureUsages::TEXTURE_BINDING,
         );
+        let shine = texture(
+            device,
+            "SJK medal model shine",
+            side,
+            COLOR_FORMAT,
+            SAMPLES,
+            attachment,
+        );
+        let shine_resolve = texture(
+            device,
+            "SJK medal model shine resolve",
+            side,
+            COLOR_FORMAT,
+            1,
+            attachment | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
         let finish_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SJK medal finish"),
             layout: &pipelines.finish_layout,
@@ -646,6 +682,10 @@ impl Scratch {
                     binding: 2,
                     resource: pipelines.finish_uniforms.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&shine_resolve),
+                },
             ],
         });
         Self {
@@ -653,6 +693,8 @@ impl Scratch {
             color,
             depth,
             resolve,
+            shine,
+            shine_resolve,
             finish_group,
         }
     }

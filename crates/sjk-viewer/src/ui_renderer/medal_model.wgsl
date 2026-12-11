@@ -2,9 +2,11 @@
 // reflecting a small studio (a key softbox, a fill, a rim in the medal's colour, the lamp
 // over it and a moving band of light), cloth with its ribs and sheen, glass with a clear
 // coat over its glow, and lit parts. `vs_main`/`fs_main` draw it multisampled with the
-// display values already made (tone mapped, sRGB); `finish` then takes the resolved
-// picture's coverage out of its colours (the UI blends straight alpha) and adds a soft
-// glow round its brightest parts.
+// display values already made (tone mapped, sRGB) and, beside them, what shines;
+// `finish` then takes the resolved picture's coverage out of its colours (the UI blends
+// straight alpha) and spreads what shines into a halo. The metal's grain (spun or
+// rubbed, scratches, grime in the recesses, worn edges) and the cloth's weave are
+// drawn from the model-space place, faded out where finer than a pixel.
 
 struct Medal {
     view_proj: mat4x4<f32>,
@@ -40,6 +42,9 @@ struct VertexOut {
     @location(2) base: vec4<f32>,
     @location(3) surface: vec4<f32>,
     @location(4) uv: vec2<f32>,
+    // The model-space place, for the surface's grain.
+    @location(5) local: vec3<f32>,
+    @location(6) part: f32,
 };
 
 @vertex
@@ -61,6 +66,8 @@ fn vs_main(v: VertexIn) -> VertexOut {
     out.base = v.base;
     out.surface = v.surface;
     out.uv = v.uv;
+    out.local = v.position;
+    out.part = v.normal.w;
     return out;
 }
 
@@ -123,49 +130,147 @@ fn tone(c: vec3<f32>) -> vec3<f32> {
     return pow(mapped, vec3<f32>(1.0 / 2.2));
 }
 
+fn hash(p: vec2<f32>) -> f32 {
+    let q = fract(p * vec2<f32>(127.1, 311.7));
+    return fract((q.x + q.y + 19.19) * (q.x * 3.7 + q.y * 1.3 + 7.1) * 43.758);
+}
+
+fn hash2(p: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(hash(p), hash(p + vec2<f32>(17.3, 5.9)));
+}
+
+// Smooth value noise, about -1..1.
+fn noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = hash(i);
+    let b = hash(i + vec2<f32>(1.0, 0.0));
+    let c = hash(i + vec2<f32>(0.0, 1.0));
+    let d = hash(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 2.0 - 1.0;
+}
+
+// Short straight scratches, one at most per cell of `scale`, as a 0..1 coverage; `aa`
+// is the size of a pixel in model units.
+fn scratches(p: vec2<f32>, scale: f32, aa: f32) -> f32 {
+    let q = p * scale;
+    let cell = floor(q);
+    let h = hash2(cell);
+    if h.x < 0.45 {
+        return 0.0;
+    }
+    let angle = h.y * 3.14159;
+    let dir = vec2<f32>(cos(angle), sin(angle));
+    let middle = cell + vec2<f32>(0.5) + (hash2(cell + vec2<f32>(3.1, 7.7)) - vec2<f32>(0.5)) * 0.4;
+    let d = q - middle;
+    let along = dot(d, dir);
+    let across = abs(dot(d, vec2<f32>(-dir.y, dir.x))) / scale;
+    let width = 0.0016 + aa * 0.5;
+    let length_fade = smoothstep(0.42, 0.18, abs(along));
+    return smoothstep(width, width * 0.3, across) * length_fade * (0.4 + 0.6 * h.x);
+}
+
+struct Shaded {
+    @location(0) colour: vec4<f32>,
+    // What of it shines (the lit parts, glints), which `finish` spreads into a halo.
+    @location(1) shine: vec4<f32>,
+};
+
 @fragment
-fn fs_main(f: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn fs_main(f: VertexOut, @builtin(front_facing) front: bool) -> Shaded {
     var n = normalize(f.normal);
     if !front {
         n = -n;
     }
+    // Everything screen-space first, while the flow is still the same for every pixel.
+    let pixel = length(fwidth(f.local));
+    // How sharply the surface bends here: high on bevels and worn edges.
+    let bend = length(fwidth(n)) / max(pixel, 1e-5);
+    let radius = length(f.local.xy);
+    let spun = noise(vec2<f32>(radius * 620.0, 0.5)) * 0.6 + noise(vec2<f32>(radius * 1500.0, 3.5)) * 0.4;
+    let spun_fade = clamp(1.0 - fwidth(radius * 620.0) * 0.6, 0.0, 1.0);
+    let rubbed = noise(vec2<f32>(f.local.x * 900.0, f.local.y * 6.0));
+    let rubbed_fade = clamp(1.0 - fwidth(f.local.x * 900.0) * 0.6, 0.0, 1.0);
+    let scratched = max(scratches(f.local.xy, 7.0, pixel), scratches(f.local.xy + vec2<f32>(0.37, 0.11), 13.0, pixel) * 0.7);
+    let grime = noise(f.local.xy * 4.0) * 0.5 + noise(f.local.xy * 11.0) * 0.25 + 0.5;
+    let thread_fade = clamp(1.0 - fwidth(f.uv.y * 70.0) * 0.8, 0.0, 1.0);
+
+    let part = u32(round(f.part * 127.0));
     let v = normalize(medal.eye.xyz - f.world);
     // The studio's lights are near: across a flat face the reflection drifts, so the
     // face goes from lit at its upper left to shaded at its lower right, as metal
     // under a softbox does.
-    let r = normalize(reflect(-v, n) - 0.16 * vec3<f32>(f.world.x, f.world.y - 0.4, 0.0));
-    let base = to_linear(f.base.rgb);
+    let drift = 0.16 * vec3<f32>(f.world.x, f.world.y - 0.4, 0.0);
+    var base = to_linear(f.base.rgb);
     let occlusion = f.base.a;
     let metallic = f.surface.x;
-    let rough = max(f.surface.y, 0.04);
+    var rough = max(f.surface.y, 0.04);
     let emission = f.surface.z;
     let kind = u32(round(f.surface.w * 255.0));
-    let facing = clamp(dot(n, v), 0.0, 1.0);
-    let grazing = pow(1.0 - facing, 5.0);
     var colour: vec3<f32>;
+    var shine = vec3<f32>(0.0);
     if kind == 1u {
-        // Cloth: ribs across the strip, a soft sheen at the edges.
-        let ribs = 0.86 + 0.14 * sin(f.uv.y * 460.0);
-        let weave = 0.96 + 0.04 * sin(f.uv.x * 900.0);
-        colour = base * ribs * weave * irradiance(n) * 0.8;
-        colour += base * pow(1.0 - facing, 2.5) * 0.5 * mix(0.4, 1.0, medal.light.z);
-        colour += 0.03 * studio(r, f.world, 0.55);
+        // Cloth: a plain weave, warp along the strip and weft across, each thread
+        // rounded, with a satin sheen along the threads.
+        let warp = f.uv.x * 56.0;
+        let weft = f.uv.y * 70.0;
+        let over = (i32(floor(warp)) + i32(floor(weft))) & 1;
+        let warp_round = sin(3.14159 * fract(warp));
+        let weft_round = sin(3.14159 * fract(weft));
+        var thread = select(weft_round, warp_round, over == 1);
+        thread = mix(0.75, thread, thread_fade);
+        let r = normalize(reflect(-v, n) - drift);
+        let facing = clamp(dot(n, v), 0.0, 1.0);
+        colour = base * irradiance(n) * (0.55 + 0.4 * thread) * 0.85;
+        let satin = studio(r, f.world, 0.42) * (0.25 + 0.75 * thread);
+        colour += mix(base, vec3<f32>(1.0), 0.35) * satin * 0.11;
+        colour += base * pow(1.0 - facing, 2.0) * 0.45 * mix(0.4, 1.0, medal.light.z);
+        colour *= occlusion;
     } else if kind == 2u {
-        // Glass: the lit ground seen through, deepest straight on, under a clear coat.
-        let depth = mix(0.3, 1.0, facing * facing);
-        colour = base * (0.08 + emission * 2.0 * depth * depth * breath());
-        colour += (0.12 + 0.88 * grazing) * studio(r, f.world, 0.06);
-        colour += base * irradiance(n) * 0.15;
+        // Glass: a flat pane (metallic 1) is shaded as a low dome; a cut gem is curved
+        // already. Its glow is deepest at its edges and brightest within, the light
+        // bent towards the lower right, under a clear coat with a hot spot.
+        let dome = normalize(n + vec3<f32>(f.local.xy * 0.75 * metallic, 0.0));
+        let facing = clamp(dot(dome, v), 0.0, 1.0);
+        let grazing = pow(1.0 - facing, 4.0);
+        let r = normalize(reflect(-v, dome) - drift * 0.5);
+        let core = pow(facing, 2.5);
+        let bent = max(dot(dome.xy, vec2<f32>(0.55, -0.55)), 0.0);
+        let inner = base * emission * medal.glow.w * breath() * (0.1 + 0.7 * core + 1.1 * bent);
+        colour = inner + base * irradiance(dome) * 0.12;
+        colour += (0.06 + 0.94 * grazing) * studio(r, f.world, 0.05);
+        let key = normalize(vec3<f32>(-0.5, 0.62, 0.6));
+        let hot = pow(max(dot(r, key), 0.0), 900.0) * 9.0 + pow(max(dot(r, key), 0.0), 60.0) * 0.5;
+        colour += vec3<f32>(hot);
+        colour *= mix(1.0, occlusion, 0.6);
+        shine = inner * 0.45 + vec3<f32>(hot * 0.5);
     } else {
+        // Metal: spun round the middle on the medallion, rubbed along on the bar;
+        // scratches catch the light, grime sits in the recesses, edges wear bright.
+        let streak = select(rubbed * rubbed_fade, spun * spun_fade, part != 0u);
+        rough = clamp(rough + streak * 0.07 + scratched * 0.12, 0.04, 1.0);
+        let worn = smoothstep(28.0, 70.0, bend) * occlusion * (0.6 + 0.4 * grime) * metallic;
+        let dirty = (1.0 - occlusion) * (0.3 + 0.5 * grime);
+        base = base * (1.0 - 0.35 * dirty) * (0.92 + 0.16 * grime);
+        base = mix(base, min(base * 1.45 + vec3<f32>(0.06), vec3<f32>(1.0)), worn * 0.8);
+        rough = mix(rough, rough * 0.5, worn);
+        let r = normalize(reflect(-v, n) - drift);
+        let facing = clamp(dot(n, v), 0.0, 1.0);
+        let grazing = pow(1.0 - facing, 5.0);
         let f0 = mix(vec3<f32>(0.04), base, metallic);
         let fresnel = f0 + (vec3<f32>(1.0) - f0) * grazing * (1.0 - rough);
-        let specular = fresnel * studio(r, f.world, rough);
-        let diffuse = base * (1.0 - metallic) * irradiance(n);
+        var specular = fresnel * studio(r, f.world, rough);
+        // The occlusion is per vertex: on a big flat face it is only its corners', so it
+        // dims the reflection by half of it at most.
+        specular *= (1.0 + streak * 0.22) * (1.0 + scratched * 0.9) * mix(1.0, occlusion, 0.5);
+        let diffuse = base * (1.0 - metallic) * irradiance(n) * occlusion;
         colour = specular + diffuse;
-        colour += base * emission * medal.glow.w * breath();
+        let lit = base * emission * medal.glow.w * breath();
+        colour += lit;
+        shine = lit * 0.6;
     }
-    colour *= occlusion;
-    return vec4<f32>(tone(colour), 1.0);
+    return Shaded(vec4<f32>(tone(colour), 1.0), vec4<f32>(tone(shine), 1.0));
 }
 
 // The lit parts' slow breath.
@@ -174,8 +279,8 @@ fn breath() -> f32 {
 }
 
 // ---------------------------------------------------------------------------------------
-// Finish: the resolved picture (colours times coverage) into straight alpha, with a soft
-// glow round what is brightest.
+// Finish: the resolved picture (colours times coverage) into straight alpha, with what
+// shines spread into a halo round it.
 
 @group(0) @binding(1) var resolved: texture_2d<f32>;
 
@@ -192,11 +297,10 @@ fn finish_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> 
     return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
 }
 
-fn bright(at: vec2<i32>, size: vec2<i32>) -> vec4<f32> {
-    let texel = textureLoad(resolved, clamp(at, vec2<i32>(0), size - vec2<i32>(1)), 0);
-    let lum = dot(texel.rgb, vec3<f32>(0.3, 0.55, 0.15));
-    let over = max(lum - 0.78 * texel.a, 0.0);
-    return vec4<f32>(texel.rgb * over, over);
+@group(0) @binding(3) var shining: texture_2d<f32>;
+
+fn shine_at(at: vec2<i32>, size: vec2<i32>) -> vec4<f32> {
+    return textureLoad(shining, clamp(at, vec2<i32>(0), size - vec2<i32>(1)), 0);
 }
 
 @fragment
@@ -204,18 +308,20 @@ fn finish_fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let size = vec2<i32>(textureDimensions(resolved));
     let at = vec2<i32>(position.xy);
     let texel = textureLoad(resolved, at, 0);
-    // The glow: two rings of taps round the texel.
-    var glow = vec4<f32>(0.0);
+    // The halo: three rings of taps round the texel, nearer ones stronger.
+    var glow = shine_at(at, size) * 0.5;
     let reach = finish_params.glow.x;
     for (var i = 0; i < 12; i += 1) {
         let angle = f32(i) * 0.5235988 + 0.26;
         let dir = vec2<f32>(cos(angle), sin(angle));
-        glow += bright(at + vec2<i32>(round(dir * reach * 0.45)), size) * 0.6;
-        glow += bright(at + vec2<i32>(round(dir * reach)), size) * 0.3;
+        glow += shine_at(at + vec2<i32>(round(dir * reach * 0.2)), size) * 0.5;
+        glow += shine_at(at + vec2<i32>(round(dir.yx * vec2<f32>(1.0, -1.0) * reach * 0.5)), size) * 0.28;
+        glow += shine_at(at + vec2<i32>(round(dir * reach)), size) * 0.12;
     }
     glow *= finish_params.glow.y / 12.0;
     let colour = texel.rgb + glow.rgb;
-    let alpha = clamp(texel.a + glow.a * 0.8, 0.0, 1.0);
+    let halo = max(glow.r, max(glow.g, glow.b));
+    let alpha = clamp(texel.a + halo * (1.0 - texel.a), 0.0, 1.0);
     if alpha <= 0.002 {
         return vec4<f32>(0.0);
     }
