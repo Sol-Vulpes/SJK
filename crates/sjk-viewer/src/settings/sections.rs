@@ -192,6 +192,7 @@ const GAMEPLAY: &[Section] = &[
             "cg_remapsAllowedMaps",
             "cg_remapsShared",
             "cg_mapEdits",
+            "cg_mapEditsSeasonal",
             "mapedits_sync",
         ],
     ),

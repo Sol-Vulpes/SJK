@@ -3378,8 +3378,12 @@ the column stays drawn, its keys lines turned to the flight's.
   when off) and Turn off (Turn on) and As the map has it. Over the scene, the lights'
   bulbs (a dark ring round their colour), the nearest lamps' small squares and the chosen
   one's gold ring, a light's reach as a faint gold circle.
-- **Edits:** a list of ten rows, an edit for another server in quiet print; Delete,
-  Undo and Redo (each dimmed with nothing to do); then the Recent rows' switch ("Recent:
+- **Edits:** a list of eight rows (ten before 10/12/2026), an edit for another server in
+  quiet print, a seasonal one ending in its season (`, Christmas`); Delete, Undo and Redo
+  (each dimmed with nothing to do); then "Season" and a row of three kit buttons: Edit:
+  all year or Edit: Christmas (the chosen edit's, a gold pill while it has a season; a
+  press steps it to the next), New: all year and New: Christmas (the season new edits
+  get, the one in force a gold pill); then the Recent rows' switch ("Recent:
   remembered" or "Recent: off") and Forget recent; then "Invisible brushes (B)" and its
   four presets (Off, Play, Caulk, All), the one in force a gold pill.
 - **Weather** (05/11/2026, Sol's request): "This map's weather" heading, the map's own

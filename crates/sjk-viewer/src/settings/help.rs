@@ -1419,6 +1419,10 @@ const HELP: &[(&str, &str)] = &[
         "Shows the SJK team's fixes to maps: props removed, models added and textures swapped. Only what you see changes. On by default.",
     ),
     (
+        crate::map_edits::SEASONAL_CVAR,
+        "Shows the seasonal map fixes, such as Christmas decorations, snow and festive lights. Off keeps the others. On by default.",
+    ),
+    (
         crate::map_edits::SYNC_COMMAND,
         "Asks the SJK hub for its latest map fixes now. They also come by themselves within seconds on a server.",
     ),

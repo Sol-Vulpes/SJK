@@ -1648,6 +1648,45 @@ fn edits(ui: &mut MenuCanvas, frame: &Frame, panel: &mut Panel) {
         ],
     );
     y += BUTTON + GAP;
+    // Seasons (10/12/2026): the chosen edit's (gold while it has one; a press steps to
+    // the next), then the season new edits belong to.
+    let chosen = panel.facts.rows.get(panel.edit_row);
+    let chosen_season = chosen.and_then(|row| row.season.as_deref());
+    let edit_label = format!(
+        "Edit: {}",
+        chosen_season.map_or("all year", super::seasons::name)
+    );
+    let new_labels: Vec<String> = super::seasons::SEASONS
+        .iter()
+        .map(|season| format!("New: {}", season.name))
+        .collect();
+    let mut row: Vec<(u16, &str, bool, bool)> = vec![
+        (
+            SEASON_EDIT,
+            edit_label.as_str(),
+            chosen.is_some(),
+            chosen_season.is_some(),
+        ),
+        (
+            SEASON_NEW,
+            "New: all year",
+            true,
+            panel.facts.season.is_none(),
+        ),
+    ];
+    for (index, (season, label)) in super::seasons::SEASONS.iter().zip(&new_labels).enumerate() {
+        row.push((
+            SEASON_NEW + 1 + index as u16,
+            label.as_str(),
+            true,
+            panel.facts.season == Some(season.id),
+        ));
+    }
+    y += 8.0;
+    kit::heading(ui, frame, COLUMN_X, y, COLUMN_WIDTH, "Season");
+    y += 18.0;
+    marked_buttons(ui, frame, panel, y, &row);
+    y += BUTTON + GAP;
     // The Recent rows of the lists, shared with the browser editor; then the invisible
     // brushes' view (B steps through it).
     buttons(
@@ -2287,6 +2326,7 @@ mod tests {
                     id,
                     text: format!("{id}: hide surface {id} (textures/yavin/floor) [all servers]"),
                     here: id % 3 != 0,
+                    season: (id % 4 == 0).then(|| "xmas".to_owned()),
                 })
                 .collect(),
             select_key: "O".to_owned(),
@@ -2532,6 +2572,36 @@ mod tests {
         assert!(panel.shader_row < panel.shader_first + SHADER_ROWS);
     }
 
+    /// The Edits page's Season row: the chosen edit's season (stepped by a press) and
+    /// the season of new edits, the one in force marked.
+    #[test]
+    fn the_season_row_names_the_chosen_edit_and_sets_new_edits() {
+        let (_, mut panel) = states().remove(6);
+        // The fixture's edit 0 is a Christmas one, edit 1 is not.
+        panel.edit_row = 0;
+        panel.facts.season = Some("xmas");
+        let mut canvas = MenuCanvas::new();
+        build(&mut panel, &mut canvas, [1_920.0, 1_080.0]);
+        let runs: Vec<&str> = canvas.text_runs().collect();
+        for label in [
+            "Season",
+            "Edit: Christmas",
+            "New: all year",
+            "New: Christmas",
+        ] {
+            assert!(runs.contains(&label), "{label}: {runs:?}");
+        }
+        assert_eq!(panel.activate(SEASON_EDIT), Some(Action::EditSeason));
+        assert_eq!(panel.activate(SEASON_NEW), Some(Action::Season(None)));
+        assert_eq!(
+            panel.activate(SEASON_NEW + 1),
+            Some(Action::Season(Some("xmas")))
+        );
+        panel.edit_row = 1;
+        build(&mut panel, &mut canvas, [1_920.0, 1_080.0]);
+        assert!(canvas.text_runs().any(|run| run == "Edit: all year"));
+    }
+
     /// The B key and the Edits row read and set the brush view's presets.
     #[test]
     fn brush_presets_follow_the_cvars() {
@@ -2744,8 +2814,9 @@ mod tests {
         }
         // Into the list, down its 14 edits (scrolling), then the buttons and the foot.
         assert_eq!(panel.edit_row, 13);
-        assert_eq!(panel.edit_first, 4);
+        assert_eq!(panel.edit_first, 14 - EDIT_ROWS);
         assert!(visited.contains(&DELETE) && visited.contains(&PUBLISH));
+        assert!(visited.contains(&SEASON_EDIT) && visited.contains(&(SEASON_NEW + 1)));
         assert_eq!(visited.last(), Some(&EDITOR_OFF));
     }
 
