@@ -1360,6 +1360,7 @@ ideas are under [Ideas](#ideas):
 - #471 Collection > Toys: with a larger menu text size the rows grow with the text, so the
   line under a toy's name no longer falls on the row's edge.
 - #472 the compact scoreboard shows every medal bar again; the name column widens for them.
+- the moon tick's picture (10/12/2026), Sol's gift of a tick of their own.
 - #473 rig chain words: `within` on a `layer` line holds layered hair columns together,
   `keepside`, `drape`, `skip` and `noground` on a `dynamic` line.
 - #476 Snow settles: a thicker layer on level ground with drifts, lumps and glints, at

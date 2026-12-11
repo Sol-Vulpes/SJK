@@ -3329,6 +3329,12 @@ mod tests {
         .unwrap();
         assert!(profile.trusted && profile.trusted_only() && profile.can_verify());
         assert_eq!(profile.tick, crate::Tick::Trusted);
+        // A trusted player's own tick stands for the same role, verified or not.
+        let moon: crate::Tick = parse(json!("moon")).unwrap();
+        assert_eq!(moon, crate::Tick::Moon);
+        assert!(moon.is_trusted() && profile.tick.is_trusted());
+        assert!(!crate::Tick::Gold.is_trusted() && !crate::Tick::Staff.is_trusted());
+        assert_eq!(moon.shown(false), crate::Tick::Moon);
         assert!(profile.has_right(crate::Right::WorldEdit));
         assert!(profile.has_right(crate::Right::Chat));
         assert!(!profile.has_right(crate::Right::Pictures));
