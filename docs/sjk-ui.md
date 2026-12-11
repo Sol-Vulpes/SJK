@@ -3567,6 +3567,45 @@ and its 32 text runs, with the button above the keys inside the window (a test
 sweeps every medal with no note and the longest ones, alone and first of several,
 nine moments, 1080p, 4K, 4:3, 21:9 and 720 lines, in the families and in Inter).
 
+With the menus' effects on (`ui_effects`), the medal also turns as it comes down: one
+whole turn about its ribbon's upright (`flip`, eased in and out over 0.05-0.62 s), its
+plain dark back passing the eye halfway, then a small rock dying away by 1.35 s; and its
+painted picture shines ([Medal shine](#medal-shine)), coming up as it lands
+(0.5-1.1 s). The entrance's band and the waiting medal's soft bands then cross it
+through the shine, riding its painted metal and flaring its glints, instead of the
+plain strips drawn over it (which stay when the effects are off, as does the still
+arrival).
+
+### Medal shine
+
+Sol, 11/12/2026, after the 3D medal models were dropped: "just redo the medals with
+the 2d pictures we had", keeping the shine shader on them. The painted pictures
+(`assets/medals`) are drawn as `DrawCommand::PictureShine`
+([picture_shine.rs](../crates/sjk-ui/src/picture_shine.rs), the reference for
+`picture_shine` in `ui_shapes.wgsl`), shaded per pixel from the picture's own texels:
+
+- **Relief:** the painted shading read as height and lit by a point of light that rests
+  above and left of the medal, drifting slowly, and follows the pointer as it rests on
+  the medal (at every rank; the lean stays rank III's and up), so engraved edges and
+  rims catch it as it moves.
+- **Band:** a diagonal band of warm light crossing every 7 s (each medal at its own
+  moment), strongest on the bright metal and faint on the ribbon.
+- **Glints:** small four-pointed stars on the brightest points (one cell of a 9 by 9
+  grid at most each), twinkling now and then and flaring as the band passes them.
+- **Painted lights:** what is painted lit (bright and saturated: a flame, a gem, lit
+  traces) pulses every 2.6 s and blooms a little past its edges.
+- **Rim:** a soft glow of the medal's colour round its shape, reaching 6 % of the
+  picture past it.
+
+The masks come from the texels (luminance, saturation, coverage) and the picture's
+alpha-weighted mip chain (its blurred levels give the bloom and the rim), so a new
+medal's picture shines without a hand-made mask. It shines where a medal is shown on its
+own: the pop-up, the Honors close-up, Profile (84 px) and Identity (104 px); the Honors
+rail and the hall's grid stay plain, so only the medal looked at moves. It is
+`ui_effects`' (`effects::enabled`: off, held still, or in a match with Tactical mode,
+the plain picture); the ranks' own looks stay `ui_rarityEffects`' and draw over and
+under it as before. The CPU snapshot renderer draws the plain picture.
+
 ## Graphics reload
 
 [graphics_reload_card.rs](../crates/sjk-viewer/src/graphics_reload_card.rs): the pop-up
