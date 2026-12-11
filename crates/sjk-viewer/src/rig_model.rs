@@ -240,7 +240,8 @@ fn part_bit(bone: &str) -> Option<u32> {
 /// A `dynamic` line's words after the joint: `[gravity] [gravity <n>] [wag <n>]
 /// [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms]
 /// [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...]
-/// [keepside <bone>...] [drape] [noground] [nocollide]`, any order after the bare gravity.
+/// [keepside <bone>...] [drape] [taper <ratio>] [noground] [nocollide]`, any order after the
+/// bare gravity.
 fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
     let mut settings = dynamics::Settings::default();
     let number = |word: &str| word.parse::<f32>().ok().filter(|n| n.is_finite());
@@ -271,6 +272,7 @@ fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
             "skip" => settings.skip |= parts(&mut words)?,
             "keepside" => settings.keep_side |= parts(&mut words)?,
             "drape" => settings.drape = true,
+            "taper" => settings.taper = number(words.next()?).filter(|n| *n > 0.0)?,
             _ => return None,
         }
     }

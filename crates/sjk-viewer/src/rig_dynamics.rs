@@ -145,6 +145,11 @@ pub(crate) struct Settings {
     /// rather than standing off it like a board turned on the first joint pushed. Its
     /// swing still turns the chain below.
     pub(crate) drape: bool,
+    /// How many times stiffer the first joint of each strand is than its tip, the line's
+    /// `stiffness` halfway (on a log scale) and the damping as its square root, so the
+    /// root holds and the tip flows as hair does. 1, the default, is as stiff all along;
+    /// under 1 stiffens the tip instead.
+    pub(crate) taper: f32,
 }
 
 impl Default for Settings {
@@ -167,6 +172,7 @@ impl Default for Settings {
             skip: 0,
             keep_side: 0,
             drape: false,
+            taper: 1.0,
         }
     }
 }
@@ -656,7 +662,10 @@ impl Chains {
                 .collect(),
             along_step: 1.0 / deepest,
             load,
-            settings: found.iter().map(|(.., settings)| *settings).collect(),
+            settings: found
+                .iter()
+                .map(|&(index, depth, _, settings)| tapered(settings, depth, tips[index]))
+                .collect(),
             motion: found
                 .iter()
                 .any(|(.., settings)| settings.drag > 0.0 || settings.breeze > 0.0),
@@ -1469,6 +1478,27 @@ pub(super) fn simulate(
             state.points[slot] = pose[index].translation;
         }
         state.drawn[slot] = pose[index].translation;
+    }
+}
+
+/// `settings` for a joint `depth` joints under its line's anchor on a strand whose farthest
+/// tip is `tip` deep: with a [`Settings::taper`], its stiffness `taper^(1/2 - t)` times the
+/// line's, `t` 0 at the strand's first joint and 1 at its tip (a lone joint halfway), and its
+/// damping the square root of that times the line's, so it swings faster or slower as damped.
+fn tapered(settings: Settings, depth: usize, tip: usize) -> Settings {
+    if settings.taper == 1.0 {
+        return settings;
+    }
+    let along = if tip > 1 {
+        (depth - 1) as f32 / (tip - 1) as f32
+    } else {
+        0.5
+    };
+    let stiffer = settings.taper.powf(0.5 - along);
+    Settings {
+        stiffness: settings.stiffness * stiffer,
+        damping: settings.damping * stiffer.sqrt(),
+        ..settings
     }
 }
 
@@ -2929,6 +2959,67 @@ mod tests {
             (still - Vec3A::new(0.0, 0.0, 20.0)).length() < 1e-4,
             "{still:?}"
         );
+    }
+
+    #[test]
+    fn a_tapered_strand_is_stiffer_at_its_root_than_at_its_tip() {
+        // The strand of `strand_tip_in`: two joints under the anchor.
+        let top = Vec3A::new(0.0, 0.0, 40.0);
+        let middle = Vec3A::new(0.0, 0.0, 30.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, top),
+            joint(Some(0), top, middle),
+            joint(Some(1), middle, Vec3A::new(0.0, 0.0, 20.0)),
+        ];
+        let line = Settings {
+            taper: 4.0,
+            ..Settings::default()
+        };
+        let chains = Chains::under(&joints, &[0, 1, 2], &[(0, line)]);
+        let [root, tip] = [chains.settings[0], chains.settings[1]];
+        assert!((root.stiffness - STIFFNESS * 2.0).abs() < 1e-3, "{root:?}");
+        assert!((tip.stiffness - STIFFNESS / 2.0).abs() < 1e-3, "{tip:?}");
+        assert!(
+            (root.damping - DAMPING * 2.0f32.sqrt()).abs() < 1e-3,
+            "{root:?}"
+        );
+        assert!(
+            (tip.damping - DAMPING / 2.0f32.sqrt()).abs() < 1e-3,
+            "{tip:?}"
+        );
+        // A lone joint keeps the line's; without the word every joint does.
+        assert_eq!(tapered(line, 1, 1).stiffness, STIFFNESS);
+        let plain = Chains::under(&joints, &[0, 1, 2], &[(0, Settings::default())]);
+        assert_eq!(plain.settings, [Settings::default(); 2]);
+        // Under the anchor moving off to the side, the tapered tip trails further behind its
+        // root than the plain one.
+        let trail = |settings: Settings| {
+            let chains = Chains::under(&joints, &[0, 1, 2], &[(0, settings)]);
+            let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+            let mut state = State::default();
+            let mut pose = rest.clone();
+            simulate(&joints, &chains, &mut pose, &mut state, None);
+            for _ in 0..6 {
+                pose.clone_from(&rest);
+                for joint in &mut pose {
+                    joint.translation.x += 5.0;
+                }
+                simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
+            }
+            pose[1].translation.x - pose[2].translation.x
+        };
+        let still = Settings {
+            wag: 0.0,
+            ..Settings::default()
+        };
+        let (plain, tapered) = (
+            trail(still),
+            trail(Settings {
+                taper: 4.0,
+                ..still
+            }),
+        );
+        assert!(tapered > plain + 0.1, "{tapered} {plain}");
     }
 
     #[test]

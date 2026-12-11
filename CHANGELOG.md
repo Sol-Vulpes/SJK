@@ -49,6 +49,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Colour moods: turn the game's colours to Cinema, Vivid, Golden hour, Moonlight, Blossom, Aurora, Neon, Ember, Old film or Noir (`r_colorMood`, Settings > Graphics > Image), as strong as you like (`r_colorMoodStrength`); blades stay bright and the HUD keeps its colours. The tone curve gets a Soft choice, half the filmic one: its contrast without the dark corners, and white stays white (`r_toneCurve 2`) _(Kushina)_
 - Rig models: hair, tails and cloth swing the same under 60 FPS as at 60, and stiff ones no longer fly apart at a low frame rate _(Kushina)_
 - Server browser: the search finds players too: type a friend's name and the servers they play on show, with their name under the server's _(Sol, after base JA's Find Player)_
+- Rig models: a `dynamic` line can say `taper`, so a lock of hair holds near its root and flows at its tip _(Kushina)_
 - Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
 - Server browser: the list opens sorted as you left it, and server names sort without their colour codes _(Sol)_
 - Rig models: a `roundlight` line lights an anime face as if round, so it shades smoothly with no hard shadow beside the nose, toon shading included _(Kushina)_
