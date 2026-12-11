@@ -12,9 +12,9 @@ hangs from, the bail, and the medallion with bevelled relief and its emblem rais
 from the face:
 
 - early_tester: a bronze cog round a steel cog, a lightsaber hilt across it whose
-  emitter is lit;
+  emitter is lit, a short flame of blade leaving it, on a hazard-striped ribbon;
 - early_contributor: a silver hexagon in its chamfered frame, a circuit tree in relief
-  whose nodes glow cyan;
+  whose traces and nodes glow cyan;
 - bug_hunter: a gunmetal ring with four lugs round a dark green glass, a glowing green
   crosshair and a bug in relief;
 - supporter: a gold and steel sixteen-point star round a glowing amber gem;
@@ -25,7 +25,7 @@ Each medal is written as `<id>.medal`, the client's own small mesh format
 
     b"SJKM", u32 version (1), u32 vertex count, u32 index count,
     vertices: f32 x, y, z; i8 normal x, y, z, u8 part;
-              u8 base r, g, b (sRGB), u8 occlusion;
+              u8 base r, g, b (sRGB), u8 occlusion (baked here by casting rays);
               u8 metallic, roughness, emission, kind;
               f16 u, v
     indices: u16 each, three per triangle (a medal stays under 65536 vertices).
@@ -57,24 +57,26 @@ from mathutils import Matrix, Vector
 # ---------------------------------------------------------------------------
 
 MATERIALS = {
-    "bronze": (0xC09A5E, 1.0, 0.34, 0.0, 0),
-    "bronze_dark": (0x7A5E38, 1.0, 0.48, 0.0, 0),
-    "steel": (0xD2D7DE, 1.0, 0.24, 0.0, 0),
-    "steel_brushed": (0xB8BEC7, 1.0, 0.34, 0.0, 0),
-    "gunmetal": (0x6A7079, 1.0, 0.36, 0.0, 0),
-    "gunmetal_dark": (0x41454C, 1.0, 0.42, 0.0, 0),
-    "grip": (0x22252A, 0.6, 0.55, 0.0, 0),
-    "gold": (0xE8BE62, 1.0, 0.26, 0.0, 0),
-    "star_steel": (0x737A86, 1.0, 0.26, 0.0, 0),
-    "glass_green": (0x0B3B22, 0.0, 0.10, 0.18, 2),
-    "bug": (0x07140C, 0.3, 0.45, 0.0, 0),
-    "glow_green": (0x3CFF6E, 0.0, 0.5, 0.5, 0),
-    "glow_cyan": (0x5CE0FF, 0.0, 0.3, 0.5, 0),
-    "glow_orange": (0xFF9A2E, 0.0, 0.3, 0.6, 0),
-    "glow_blade": (0xFFE2A8, 0.0, 0.3, 1.0, 0),
-    "gem_amber": (0xFF9A1E, 0.0, 0.08, 0.55, 2),
-    "gem_cyan": (0x2CC6F2, 0.0, 0.08, 0.5, 2),
-    "camera": (0x0E1A24, 0.4, 0.4, 0.0, 0),
+    "bronze": (0xD09A50, 1.0, 0.30, 0.0, 0),
+    "bronze_dark": (0x6E4C28, 1.0, 0.44, 0.0, 0),
+    "steel": (0xDDE2EA, 1.0, 0.22, 0.0, 0),
+    "steel_brushed": (0xB9C3CE, 1.0, 0.30, 0.0, 0),
+    "gunmetal": (0x5C626C, 1.0, 0.32, 0.0, 0),
+    "gunmetal_dark": (0x373B42, 1.0, 0.40, 0.0, 0),
+    "grip": (0x1E2126, 0.6, 0.55, 0.0, 0),
+    "gold": (0xF4C45A, 1.0, 0.22, 0.0, 0),
+    "star_steel": (0xAEB6C2, 1.0, 0.26, 0.0, 0),
+    # glass: metallic 1 marks a flat pane, which the client shades as a low dome
+    "glass_green": (0x0A6A2C, 1.0, 0.06, 0.11, 2),
+    "bug": (0x06110A, 0.3, 0.40, 0.0, 0),
+    "glow_green": (0x38FF6A, 0.0, 0.5, 0.45, 0),
+    "glow_cyan": (0x40D4FF, 0.0, 0.3, 0.34, 0),
+    "trace_cyan": (0x3CCFFF, 0.0, 0.35, 0.6, 0),
+    "glow_orange": (0xFF6A10, 0.0, 0.3, 0.5, 0),
+    "glow_blade": (0xFFD890, 0.0, 0.3, 0.8, 0),
+    "gem_amber": (0xE85A06, 0.0, 0.05, 0.28, 2),
+    "gem_cyan": (0x0898E0, 0.0, 0.05, 0.3, 2),
+    "camera": (0x0E1A24, 0.6, 0.36, 0.0, 0),
 }
 
 # The ribbons: base colour and stripes (start, width, colour), shares of the width;
@@ -91,6 +93,10 @@ RIBBONS = {
         [(0.0, 0.1, RIBBON_GOLD), (0.45, 0.1, 0x46C8FF), (0.9, 0.1, RIBBON_GOLD)],
     ),
 }
+# Ribbons whose stripes run diagonally, as hazard tape (the 2D art's look): the
+# period (model units along x + y) and the dark stripes' share of it. The colours are
+# still the table's; the scoreboard's flat bar keeps the table's upright stripes.
+DIAGONAL = {"early_tester": (0.30, 0.42)}
 # The bar the ribbon hangs from.
 BARS = {
     "early_tester": "gunmetal",
@@ -361,13 +367,10 @@ def ribbon(medal_id):
                 return colour
         return base
 
-    names = {}
-
     def mat_for(colour):
         name = f"cloth_{colour:06X}"
         if name not in MATERIALS:
             MATERIALS[name] = (colour, 0.0, 0.72, 0.0, 1)
-        names[colour] = name
         return name
 
     bm = bmesh.new()
@@ -379,14 +382,11 @@ def ribbon(medal_id):
         for u in us:
             x = -half + 2 * half * u
             # bulge across, a slight sag lengthwise, and the fold back at the foot
-            bulge = 0.05 * math.sin(math.pi * u)
+            bulge = 0.08 * math.sin(math.pi * u)
             fold = -0.10 * max(0.0, (RIBBON_TAPER - y) / (RIBBON_TAPER - RIBBON_FOOT)) ** 2
             z = 0.06 + bulge + fold + 0.012 * math.sin(y * 7.0 + u * 2.0)
             row.append((bm.verts.new((x, y, z)), u, (RIBBON_TOP - y) / (RIBBON_TOP - RIBBON_FOOT)))
         grid.append(row)
-    obj_mesh = bpy.data.meshes.new(f"{medal_id}_ribbon")
-    slots = {}
-    faces = []
     for r in range(rows):
         for c in range(len(us) - 1):
             a, b = grid[r][c], grid[r][c + 1]
@@ -394,33 +394,57 @@ def ribbon(medal_id):
             face = bm.faces.new((d[0], e[0], b[0], a[0]))
             for loop, (_, u, v) in zip(face.loops, (d, e, b, a)):
                 loop[uv_layer].uv = (u, v)
-            middle = (us[c] + us[c + 1]) * 0.5
-            faces.append((face, mat_for(colour_at(middle))))
+    period, dark = DIAGONAL.get(medal_id, (None, 0.0))
+    if period:
+        # cut along the slanted stripes' edges
+        low = -RIBBON_HALF + RIBBON_FOOT - 0.2
+        high = RIBBON_HALF + RIBBON_TOP + 0.2
+        k = math.floor(low / period)
+        while k * period < high:
+            for edge in (0.0, dark * period):
+                c = k * period + edge
+                geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+                bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6,
+                                       plane_co=(c / 2, c / 2, 0.0), plane_no=(1.0, 1.0, 0.0))
+            k += 1
+    names = []
+    for face in bm.faces:
+        centre = face.calc_center_median()
+        if period:
+            share = ((centre.x + centre.y) / period) % 1.0
+            colour = stripes[0][2] if share < dark else base
+        else:
+            u = sum(loop[uv_layer].uv[0] for loop in face.loops) / len(face.loops)
+            colour = colour_at(u)
+        name = mat_for(colour)
+        if name not in names:
+            names.append(name)
+        face.material_index = names.index(name)
+        face.smooth = True
     # a back so it is solid from behind as it turns
-    back = bmesh.ops.duplicate(bm, geom=[f for f, _ in faces])
+    front = list(bm.faces)
+    back = bmesh.ops.duplicate(bm, geom=front)
     back_faces = [g for g in back["geom"] if isinstance(g, bmesh.types.BMFace)]
     back_verts = [g for g in back["geom"] if isinstance(g, bmesh.types.BMVert)]
     bmesh.ops.translate(bm, verts=back_verts, vec=(0, 0, -0.03))
     bmesh.ops.reverse_faces(bm, faces=back_faces)
+    obj_mesh = bpy.data.meshes.new(f"{medal_id}_ribbon")
     bm.to_mesh(obj_mesh)
+    bm.free()
     obj = bpy.data.objects.new(f"{medal_id}_ribbon", obj_mesh)
     bpy.context.scene.collection.objects.link(obj)
     obj["part"] = 0
-    order = []
-    for _, name in faces:
-        if name not in slots:
-            slots[name] = material_slot(obj, name)
-        order.append(slots[name])
-    front = len(faces)
-    for index, polygon in enumerate(obj.data.polygons):
-        polygon.material_index = order[index % front]
-        polygon.use_smooth = True
+    for name in names:
+        material_slot(obj, name)
     # the bar at the top
     bar = BARS[medal_id]
     lathe(f"{medal_id}_bar", [(0.0, 0.0), (0.0, 0.05), (0.02, 0.07), (0.98, 0.07), (1.0, 0.05),
                               (1.0, 0.0)],
           (-RIBBON_HALF - 0.09, RIBBON_TOP + 0.02), (RIBBON_HALF + 0.09, RIBBON_TOP + 0.02), bar, 0,
           z=0.07)
+    for sign in (-1, 1):
+        ellipsoid(f"{medal_id}_finial{sign}", (sign * (RIBBON_HALF + 0.1), RIBBON_TOP + 0.02, 0.07),
+                  (0.05, 0.085, 0.085), bar, 0, segments=20, rings=10)
     # the bail and the ribbon's loop through it
     torus(f"{medal_id}_bail", 0.085, 0.028, (0.0, BAIL_Y, 0.03), BAILS[medal_id], 2, axis="Z",
           squash=1.0)
@@ -442,7 +466,7 @@ def tester():
                   holes=[reverse(circle(0.66, 96))], bevel=0.035)
     disc("rim", 0.82, -0.08, 0.13, "bronze", 1, hole=0.69, bevel=0.025)
     disc("face", 0.70, -0.08, 0.03, "bronze_dark", 1, segments=96)
-    polygon_solid("inner_cog", gear(0.62, 0.53, 10, 0.4, 0.6), 0.03, 0.12, "gunmetal", 1,
+    polygon_solid("inner_cog", gear(0.62, 0.53, 10, 0.4, 0.6), 0.03, 0.12, "steel_brushed", 1,
                   holes=[reverse(circle(0.40, 80))], bevel=0.022)
     disc("hub", 0.40, 0.03, 0.07, "bronze", 1, bevel=0.015, segments=80)
     disc("hub_ring", 0.18, 0.07, 0.10, "gunmetal", 1, hole=0.12, bevel=0.012)
@@ -455,7 +479,10 @@ def tester():
         (0.40, 0.066), (0.58, 0.066), (0.60, 0.072), (0.70, 0.072),  # body
         (0.72, 0.066), (0.80, 0.066), (0.84, 0.084), (0.97, 0.092), (1.00, 0.080),  # emitter
     ]
-    lathe("hilt", profile, start, end, "steel", 1, segments=28, z=0.20)
+    # a chunky hilt, as the 2D art's
+    thick = 1.4
+    profile = [(along_share, radius * thick) for along_share, radius in profile]
+    lathe("hilt", profile, start, end, "steel", 1, segments=28, z=0.22)
     # the grip's dark wrap and the activation box
     direction = Vector((end[0] - start[0], end[1] - start[1]))
     length = direction.length
@@ -464,20 +491,24 @@ def tester():
     def along(share):
         return (start[0] + direction.x * length * share, start[1] + direction.y * length * share)
 
-    lathe("grip", [(0.0, 0.0), (0.0, 0.064), (1.0, 0.064), (1.0, 0.0)], along(0.115), along(0.37),
-          "grip", 1, segments=24, z=0.20)
+    lathe("grip", [(0.0, 0.0), (0.0, 0.064 * thick), (1.0, 0.064 * thick), (1.0, 0.0)], along(0.115),
+          along(0.37), "grip", 1, segments=24, z=0.22)
     angle = math.atan2(direction.y, direction.x)
     middle = along(0.5)
-    box("switch", (middle[0], middle[1], 0.27), (0.10, 0.045, 0.04), "gunmetal_dark", 1,
+    box("switch", (middle[0], middle[1], 0.31), (0.12, 0.06, 0.05), "gunmetal_dark", 1,
         angle=angle, bevel=0.012)
     # the lit emitter and a short spark of blade
     tip = along(1.0)
-    lathe("emitter_glow", [(0.0, 0.0), (0.0, 0.062), (1.0, 0.062), (1.0, 0.0)], along(0.985),
-          (tip[0] + direction.x * 0.02, tip[1] + direction.y * 0.02), "glow_orange", 1,
-          segments=24, z=0.20)
-    blade_end = (tip[0] + direction.x * 0.16, tip[1] + direction.y * 0.16)
-    lathe("blade", [(0.0, 0.0), (0.0, 0.045), (0.6, 0.040), (0.9, 0.028), (1.0, 0.0)], tip,
-          blade_end, "glow_blade", 1, segments=20, z=0.20)
+    lathe("emitter_glow", [(0.0, 0.0), (0.0, 0.062 * thick), (1.0, 0.062 * thick), (1.0, 0.0)],
+          along(0.985), (tip[0] + direction.x * 0.02, tip[1] + direction.y * 0.02), "glow_orange", 1,
+          segments=24, z=0.22)
+    # the lit blade leaving it: a white-hot root inside an orange flame that thins out
+    core_end = (tip[0] + direction.x * 0.10, tip[1] + direction.y * 0.10)
+    lathe("blade_core", [(0.0, 0.0), (0.0, 0.075), (0.6, 0.072), (1.0, 0.0)], tip, core_end,
+          "glow_blade", 1, segments=20, z=0.22)
+    blade_end = (tip[0] + direction.x * 0.42, tip[1] + direction.y * 0.42)
+    lathe("blade", [(0.0, 0.0), (0.0, 0.070), (0.25, 0.076), (0.55, 0.058), (0.8, 0.034),
+                    (1.0, 0.0)], tip, blade_end, "glow_orange", 1, segments=20, z=0.22)
 
 
 def hexagon_outline(radius, inset=0.0):
@@ -504,26 +535,26 @@ def contributor():
     z = 0.05
     trace = 0.020
     flat = 0.6
-    tube("trunk", [(0.0, -0.62), (0.0, 0.22)], 0.030, "steel", 1, z, flat)
+    tube("trunk", [(0.0, -0.62), (0.0, 0.22)], 0.030, "trace_cyan", 1, z, flat)
     tube("trunk_l", [(-0.05, -0.62), (-0.05, -0.05), (-0.09, 0.06), (-0.09, 0.30), (-0.16, 0.40),
-                     (-0.16, 0.58)], trace, "steel", 1, z, flat)
+                     (-0.16, 0.58)], trace, "trace_cyan", 1, z, flat)
     tube("trunk_r", [(0.05, -0.62), (0.05, -0.05), (0.09, 0.06), (0.09, 0.30), (0.16, 0.40),
-                     (0.16, 0.58)], trace, "steel", 1, z, flat)
+                     (0.16, 0.58)], trace, "trace_cyan", 1, z, flat)
     for sign in (-1, 1):
         s = sign
         tube(f"b1{s}", [(0.0, 0.10), (s * 0.18, 0.28), (s * 0.24, 0.43), (s * 0.31, 0.50)], trace,
-             "steel", 1, z, flat)
+             "trace_cyan", 1, z, flat)
         tube(f"b2{s}", [(0.0, -0.02), (s * 0.24, 0.20), (s * 0.40, 0.30), (s * 0.46, 0.36)], trace,
-             "steel", 1, z, flat)
+             "trace_cyan", 1, z, flat)
         tube(f"b3{s}", [(s * 0.05, -0.16), (s * 0.30, 0.02), (s * 0.48, 0.12), (s * 0.55, 0.12)],
-             trace, "steel", 1, z, flat)
+             trace, "trace_cyan", 1, z, flat)
         tube(f"b4{s}", [(s * 0.05, -0.34), (s * 0.26, -0.20), (s * 0.40, -0.12), (s * 0.46, -0.12)],
-             trace, "steel", 1, z, flat)
-    tube("root", [(-0.20, -0.66), (0.20, -0.66)], trace, "steel", 1, z, flat)
+             trace, "trace_cyan", 1, z, flat)
+    tube("root", [(-0.20, -0.66), (0.20, -0.66)], trace, "trace_cyan", 1, z, flat)
     for index, (x, y) in enumerate(nodes):
         disc(f"node_ring{index}", 0.060, 0.03, 0.08, "steel", 1, centre=(x, y), segments=32,
              hole=0.040, bevel=0.008, bevel_segments=2)
-        ellipsoid(f"node{index}", (x, y, 0.07), (0.042, 0.042, 0.022), "glow_cyan", 1, segments=20,
+        ellipsoid(f"node{index}", (x, y, 0.07), (0.044, 0.044, 0.026), "glow_cyan", 1, segments=20,
                   rings=10)
 
 
@@ -596,7 +627,7 @@ def star(gem):
         v_right = bm.verts.new((right[0], right[1], 0.03))
         v_root = bm.verts.new((root[0], root[1], 0.03))
         ridge_far = bm.verts.new((tip[0] * 0.86, tip[1] * 0.86, 0.06))
-        ridge_near = bm.verts.new((root[0] * 1.25, root[1] * 1.25, 0.20))
+        ridge_near = bm.verts.new((root[0] * 1.25, root[1] * 1.25, 0.13))
         bm.faces.new((v_left, ridge_far, v_tip))
         bm.faces.new((v_tip, ridge_far, v_right))
         bm.faces.new((v_left, ridge_near, ridge_far))
@@ -675,8 +706,62 @@ def to_bytes(value):
     return max(0, min(255, int(round(value * 255))))
 
 
+# Occlusion: rays over the hemisphere round each vertex's normal (a fixed spiral, so the
+# output stays the same), how many get out within OCCLUSION_REACH.
+OCCLUSION_RAYS = 32
+OCCLUSION_REACH = 0.22
+
+
+def hemisphere():
+    rays = []
+    golden = math.pi * (3 - math.sqrt(5))
+    for i in range(OCCLUSION_RAYS):
+        z = 1 - (i + 0.5) / OCCLUSION_RAYS  # cosine-ish: more rays towards the normal
+        r = math.sqrt(max(0.0, 1 - z * z))
+        a = golden * i
+        rays.append(Vector((r * math.cos(a), r * math.sin(a), z)))
+    return rays
+
+
+def scene_tree(depsgraph):
+    """Every surface of the scene in one BVH tree, to cast the occlusion's rays."""
+    from mathutils.bvhtree import BVHTree
+
+    points, triangles = [], []
+    for obj in sorted(bpy.context.scene.objects, key=lambda o: o.name):
+        if obj.type not in {"MESH", "CURVE"}:
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        mesh.calc_loop_triangles()
+        offset = len(points)
+        points.extend(evaluated.matrix_world @ v.co for v in mesh.vertices)
+        triangles.extend(tuple(offset + i for i in tri.vertices) for tri in mesh.loop_triangles)
+        evaluated.to_mesh_clear()
+    return BVHTree.FromPolygons(points, triangles)
+
+
+def occlusion(tree, rays, co, n):
+    """How open the surface at `co` facing `n` is, 0..1."""
+    basis = n.to_track_quat("Z", "Y").to_matrix()
+    start = co + n * 0.003
+    free = 0.0
+    total = 0.0
+    for ray in rays:
+        weight = ray.z
+        total += weight
+        hit = tree.ray_cast(start, basis @ ray, OCCLUSION_REACH)
+        if hit[0] is None:
+            free += weight
+        else:
+            free += weight * min(1.0, hit[3] / OCCLUSION_REACH) ** 2
+    return free / total
+
+
 def export(path):
     depsgraph = bpy.context.evaluated_depsgraph_get()
+    tree = scene_tree(depsgraph)
+    rays = hemisphere()
     vertices = []
     indices = []
     seen = {}
@@ -712,12 +797,14 @@ def export(path):
                 if index is None:
                     index = len(vertices)
                     seen[key] = index
+                    # darker recesses; never black, the studio's room light still reaches
+                    shade = 0.3 + 0.7 * occlusion(tree, rays, co, n)
                     vertices.append(
                         struct.pack(
                             "<3f3bB4B4B2e",
                             co.x, co.y, co.z,
                             key[3], key[4], key[5], part,
-                            (colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF, 255,
+                            (colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF, to_bytes(shade),
                             to_bytes(metallic), to_bytes(roughness), to_bytes(emission), kind,
                             uv[0], uv[1],
                         )
