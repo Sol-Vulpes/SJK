@@ -888,26 +888,57 @@ impl GpuState {
         if actor.current_sample == Some(key) {
             return Ok(());
         }
-        let preview = &actor.preview;
         let current = key.current();
         let from = actor.from.as_ref().map(|from| from.pose.as_slice());
-        let matrices = tracks::pose_matrices(&preview.animation, &key, "lower_lumbar", from)
-            .or_else(|_| preview.animation.frame_matrices(current.upper_frames.0))?;
-        let surfaces = preview
-            .mesh
-            .skin_pose_matrices(&preview.skin, 0, &matrices)?;
+        let matrices = tracks::pose_matrices(&actor.preview.animation, &key, "lower_lumbar", from)
+            .or_else(|_| {
+                actor
+                    .preview
+                    .animation
+                    .frame_matrices(current.upper_frames.0)
+            })?;
+        // A rig model is posed from its driver's bones and drawn as its glTF, as in the
+        // world (`actor_pose_steps`); its saber and cosmetics stay on the driver's bolts.
+        if let Some(rig) = actor.preview.rig.clone() {
+            rig.pose(&matrices, None, &mut actor.preview.rig_pose);
+            rig.grip_hilt(&actor.preview.mesh, &matrices, &mut actor.preview.rig_pose);
+        }
+        let preview = &actor.preview;
+        let surfaces = match &preview.rig {
+            Some(_) => Vec::new(),
+            None => preview
+                .mesh
+                .skin_pose_matrices(&preview.skin, 0, &matrices)?,
+        };
         for range in &actor.vertex_ranges {
-            let surface = surfaces
-                .get(range.surface_index)
-                .ok_or("stage model surface disappeared")?;
-            if surface.vertices.len() != range.vertices.len() {
+            let vertices = match &preview.rig {
+                Some(rig) => {
+                    let surface = rig
+                        .surfaces
+                        .get(range.surface_index)
+                        .ok_or("stage rig surface disappeared")?;
+                    // An outline shell keeps its line's colour.
+                    let color = surface.vertex_color();
+                    let palette = &preview.rig_pose.palette;
+                    surface
+                        .vertices
+                        .iter()
+                        .map(|vertex| {
+                            crate::actor_load::rig_gpu_vertex(vertex, Some(palette), color)
+                        })
+                        .collect::<Vec<_>>()
+                }
+                None => surfaces
+                    .get(range.surface_index)
+                    .ok_or("stage model surface disappeared")?
+                    .vertices
+                    .iter()
+                    .map(|vertex| preview_gpu_vertex(preview, vertex))
+                    .collect::<Vec<_>>(),
+            };
+            if vertices.len() != range.vertices.len() {
                 return Err("stage model vertex count changed".into());
             }
-            let vertices = surface
-                .vertices
-                .iter()
-                .map(|vertex| preview_gpu_vertex(preview, vertex))
-                .collect::<Vec<_>>();
             let byte_offset = u64::try_from(range.vertices.start)?
                 .checked_mul(u64::try_from(std::mem::size_of::<GpuVertex>())?)
                 .ok_or("stage model buffer offset overflow")?;
