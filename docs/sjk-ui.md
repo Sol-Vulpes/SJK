@@ -614,12 +614,13 @@ The window outside the frame (a wider or a 4:3 window's bands) takes the edge's
 depth. The middle of the screen stays clear. The fades never follow content: no panel,
 scrim or backdrop is sized from what a page shows.
 
-The Esc menu's areas at 1920x1080, in frame pixels (`sjk_view.rs`): a top strip 84
-high (tools left, server line and time right), the left area x 0 to 730 (the dial and
-its entries, or a page's rows), a right column x 1420 to 1920 cut into the match part
-(to y 414), the vote part (to 694) and the chat part, with thin gold rules between them,
-and a bottom strip from y 984 (profile card left, keys centre, version right). At 4:3
-the frame scales whole to the window's width, so every area keeps its proportions.
+The Esc menu's areas at 1920x1080, in frame pixels (`sjk_view.rs`): a top strip 84 high
+(tools left, server line and time right over a player's card), the left area x 0 to 730
+(the dial and its entries, or a page's rows), a right column x 1420 to 1920 cut into the
+match part (to y 414), the vote part (to 694) and the chat part, with thin gold rules
+between them, and a bottom strip from y 984 (profile card left, keys centre, version
+right). At 4:3 the frame scales whole to the window's width, so every area keeps its
+proportions.
 
 ## Main page
 
@@ -2330,9 +2331,11 @@ keeps its proportions.
   console pages over the menu, which shows again when they close; Report a bug opens
   the report card; Camera control its panel; Map editor turns the editor on and opens
   its panel ([Map editor](#map-editor)).
-- **Server line and time:** at the right of the top strip on every page while a
-  server is known: the server's name in its colours, the map and the mode in one muted
-  line (cut with "..." when too long), then the time left (or played) at 29.
+- **Server line and time:** at the right of the top strip on the Players and Report
+  pages while a player's card stands in the match part's place (on every page until
+  10/12/2026, saying twice what the match part says): the server's name in its colours,
+  the map and the mode in one muted line (cut with "..." when too long), then the time
+  left (or played) at 29.
 - **SJK chat:** the main page's docked chat ([Main page](#main-page),
   [hub-chat.md](hub-chat.md#in-the-menus)), in the chat part on the main page only and
   while `cl_sjkChat` is on: its caption with who is online, the lines that fit, the
@@ -2351,7 +2354,8 @@ keeps its proportions.
 - **Match part:** the top of the right column (x 1445, 450 wide, from y 105): the
   server's name with its colours (32), one line of the map without `mp/`, its mode and
   limits in words and the players ("duel6 · FFA, 30 frags, 20 minutes · 14+2 of 24",
-  or "14 playing, 2 watching" when it fits), a rule, then the numbers: the player's
+  or "14 playing, 2 watching" when it fits; the map and mode in the text colour, the rest
+  muted), a rule, then the numbers: the player's
   score and place ("3rd", "of 14"; "Tied" when tied) or, in a team game, both teams'
   scores (the player's marked "Your team") and the player's score, and the clock (time
   left of the time limit, or played); then a rule. It reads the live session each

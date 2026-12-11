@@ -607,11 +607,12 @@ pub(super) fn build(
     kit::fades(canvas, &frame);
     let seconds = crate::menu::art::motion::seconds();
     let main = view.page == Page::Main;
-    // The top strip: the tools on the main page, the server and its clock at the right.
+    // The top strip: the tools on the main page; the server and its clock at the right
+    // where a player's card takes the match part's place, which says them otherwise.
     if main {
         dock::tool_bar(canvas, &frame, extras, &dock::bar(extras.icons, frame.s));
     }
-    if card.known {
+    if card.known && player.is_some() {
         dock::clock_line(canvas, &frame, card);
     }
     // The left area: the dial and its entries, or the Players table.
@@ -1732,20 +1733,26 @@ enum Cell {
     Clock { millis: i32, left: bool },
 }
 
+/// The map and mode, which start [`match_line`].
+fn map_and_mode(card: &Card) -> String {
+    format!("{} \u{b7} {}", card.map, card.mode)
+}
+
 /// The map, mode, limits and players in one line for the match part, the longest
 /// form that fits [`CARD_WIDTH`] at 16 (`chars` letters): the counts in words, then
 /// in figures.
 fn match_line(card: &Card, chars: usize) -> String {
+    let map = map_and_mode(card);
     let long = format!(
-        "{} \u{b7} {}, {} \u{b7} {} playing, {} watching",
-        card.map, card.mode, card.limits, card.playing, card.watching
+        "{map}, {} \u{b7} {} playing, {} watching",
+        card.limits, card.playing, card.watching
     );
     if long.chars().count() <= chars {
         return long;
     }
     format!(
-        "{} \u{b7} {}, {} \u{b7} {}+{} of {}",
-        card.map, card.mode, card.limits, card.playing, card.watching, card.slots
+        "{map}, {} \u{b7} {}+{} of {}",
+        card.limits, card.playing, card.watching, card.slots
     )
 }
 
@@ -1782,16 +1789,23 @@ fn draw_card(canvas: &mut MenuCanvas, frame: &Frame, card: &Card) {
     );
     y += 44.0;
     let chars = (CARD_WIDTH / (kit::BODY_LETTER * 16.0 * k)).floor() as usize;
-    text(
-        canvas,
-        TextFamily::Body,
-        format_args!("{}", match_line(card, chars)),
-        frame.rect(CARD_X, y, CARD_WIDTH, 24.0),
-        16.0 * s,
-        color::muted(),
-        FontWeight::Regular,
-        TextAlign::Start,
-    );
+    // The line muted, then its start again over it in the text colour, so the map and
+    // mode read first (Kushina, 10/12/2026).
+    for (line, colour) in [
+        (match_line(card, chars), color::muted()),
+        (map_and_mode(card), color::text()),
+    ] {
+        text(
+            canvas,
+            TextFamily::Body,
+            format_args!("{line}"),
+            frame.rect(CARD_X, y, CARD_WIDTH, 24.0),
+            16.0 * s,
+            colour,
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+    }
     y += 36.0;
     rule(canvas, y);
     y += 12.0;
@@ -2698,6 +2712,30 @@ mod tests {
             assert!(rect.y >= frame.point(0.0, top)[1], "{placed:?}");
             assert!(rect.bottom() <= frame.point(0.0, bottom)[1], "{placed:?}");
         }
+    }
+
+    /// The main page says the server, its map and mode and the clock once, in the match
+    /// part (Kushina, 10/12/2026: the top strip said them again right over it).
+    #[test]
+    fn the_main_page_says_the_server_once() {
+        let card = Card::for_shot(false, false);
+        let canvas = main_page(&card, &full_card(), 0, Focus::List);
+        let texts: Vec<&str> = canvas
+            .draw_list()
+            .commands()
+            .iter()
+            .filter_map(|command| match command {
+                DrawCommand::Text { text, .. } => Some(canvas.stored_text(*text)),
+                _ => None,
+            })
+            .collect();
+        let count = |wanted: &str| texts.iter().filter(|text| text.contains(wanted)).count();
+        assert_eq!(count(&card.hostname), 1, "{texts:?}");
+        assert_eq!(count(&Clock(card.clock_ms).to_string()), 1, "{texts:?}");
+        // The whole line, and its map and mode again over it in the text colour.
+        assert_eq!(count(&map_and_mode(&card)), 2, "{texts:?}");
+        assert!(match_line(&card, 40).starts_with(&map_and_mode(&card)));
+        assert!(match_line(&card, 200).starts_with(&map_and_mode(&card)));
     }
 
     #[test]
