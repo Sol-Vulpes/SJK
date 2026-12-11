@@ -1160,7 +1160,7 @@ own row in Settings and can be changed again there.
 | Over the players | `cg_nameplate 0`, `cg_nameplatePlaystyle 0`, `cg_worldPings 0`, `r_toonModels 0` |
 | Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `s_saberSkinSounds 0`, `cg_finishers 0` |
 | The world | `cg_footprints 0`, `cg_jumpFootsteps 0`, the toys' sight switches (`cg_toyIlluminateShow`, `cg_toyRagdollShow`, `cg_toyDroneShow`, `cg_toyBoomboxShow`, `cg_toyMonitorShow`), `cg_toyTags` and `cg_toyGifTags` at 0 |
-| Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
+| Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_colorMood 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
 
 Turning it on puts the player's value of each of those settings aside, as `cvar=value`
 pairs in `ui_ejkModeRestore` (the format `renderer vanilla` and Tactical use,
@@ -2780,7 +2780,7 @@ does. Not compared side by side in game. Unit tests:
 ## Renderer settings
 
 SJK's own cvars have engine names: rendering ones are `r_*` (`r_sceneHdr`,
-`r_toneCurve`, `r_sceneBloom`, `r_superSample`, `r_renderScale`, `r_actorSunShadows`,
+`r_toneCurve`, `r_colorMood`, `r_sceneBloom`, `r_superSample`, `r_renderScale`, `r_actorSunShadows`,
 `r_sunShadow*`, `r_dayNight`, `r_liveLighting`, ...), the ground HUD is
 `cg_groundHud` and the dedicated server's are `g_npcNav` and `g_stockRules`.
 The ground HUD (health, shield and Force at the player's feet in third person)
@@ -2805,7 +2805,7 @@ of VIDEO is gone (10/10/2026). The groups are:
 
 | Tab | Settings |
 | --- | --- |
-| IMAGE | HDR scene and exposure, eye adaptation (`r_autoExposure`) and its range in EV, filmic tone curve, bloom, dynamic glow (`r_DynamicGlow` 0-3), No glow on sabers (`r_dynamicGlowNoSabers`) and the glow's blur style (`r_dynamicGlowStyle`), FXAA, sharpening, supersampling (`r_superSample`: Off, 2x, 3x), render scale (`r_renderScale`, also in the SJK UI's Simple Display; see [Render scale](rendering.md#render-scale-and-supersampling)); *Textures*: texture detail (`r_picmip`: Full, Half, Quarter, Eighth), largest texture, compression; *Effects*: soft particles, light flares, ambient occlusion (`r_ssao`), per-pixel model lighting, toon models (`r_toonModels`) and toon on my model (`cg_toonModel`, see [Toon models](rendering.md#toon-models)); *Materials*: normal and specular maps (`r_normalMapping`, `r_specularMapping`), parallax mapping (`r_parallaxMapping`) and its depth (`r_parallaxStrength`), emission maps (`r_emissiveMaps`), their strength (`r_emissionStrength`) and glow halo (`r_emissiveGlow`), reflection probes (`r_cubeMapping`), floor mirrors (`r_floorReflections`) |
+| IMAGE | HDR scene and exposure, eye adaptation (`r_autoExposure`) and its range in EV, tone curve (`r_toneCurve`: Off, Filmic, Soft), colour mood (`r_colorMood`, see [Colour moods](rendering.md#colour-moods)) and its strength, bloom, dynamic glow (`r_DynamicGlow` 0-3), No glow on sabers (`r_dynamicGlowNoSabers`) and the glow's blur style (`r_dynamicGlowStyle`), FXAA, sharpening, supersampling (`r_superSample`: Off, 2x, 3x), render scale (`r_renderScale`, also in the SJK UI's Simple Display; see [Render scale](rendering.md#render-scale-and-supersampling)); *Textures*: texture detail (`r_picmip`: Full, Half, Quarter, Eighth), largest texture, compression; *Effects*: soft particles, light flares, ambient occlusion (`r_ssao`), per-pixel model lighting, toon models (`r_toonModels`) and toon on my model (`cg_toonModel`, see [Toon models](rendering.md#toon-models)); *Materials*: normal and specular maps (`r_normalMapping`, `r_specularMapping`), parallax mapping (`r_parallaxMapping`) and its depth (`r_parallaxStrength`), emission maps (`r_emissiveMaps`), their strength (`r_emissionStrength`) and glow halo (`r_emissiveGlow`), reflection probes (`r_cubeMapping`), floor mirrors (`r_floorReflections`) |
 | LIGHTING (Solar Renderer lighting) | Real-time lighting (`r_dayNight`), bounced light (`r_bouncedLight`), lamp shadows (`r_lampShadows`), live lighting (`r_liveLighting`: Baked bounce, Live with casters kept, All live), sunlight brightness, ambient fill and its corner shading, indirect boost, emission-map lights (`r_emissiveLights`), glowing lamp light; *Light shafts*: light shafts (`r_volumetrics`), their clarity, sunbeam dust (`r_dustMotes`: Off, Light, Full); *Time of day*: time-of-day sky (`r_daySky`), time of day, the PC's clock (`r_dayClock`), day length (`r_dayMinutes`: holds still, 10 or 30 minutes, 1 or 24 hours) |
 | SHADOWS | World and character sun shadows, shadow resolution (Low 512 to Ultra 4096), shadow softness (`r_sunShadowTaps`: Hard 4 to Softest 32), sharp and close cascade distances (Short to Very long), slit closing, contact shadows |
 | WEATHER | Weather (`r_weather`), its density (`r_weatherDensity`: Light, Original, Double, Triple, Quadruple), quality (`r_weatherQuality`), forced weather (`r_weatherForce`), ground fog (`r_weatherFog`), volumetric clouds (`r_clouds`), lightning in storms (`r_weatherLightning`), wet reflections (`r_weatherReflections`), puddles, rain visibility, haze and spray, ground fog thickness (`r_weatherPuddles`, `r_weatherRainOpacity`, `r_weatherHaze`, `r_weatherFogDensity`) and settled snow (`r_weatherSnowCover`); see [Weather](rendering.md#weather) |
@@ -2875,7 +2875,8 @@ others, but does not tell which preset the settings are (`ALSO_SETS`), so a prof
 Vanilla saved before 24/11/2026, with it on, still reads as Vanilla (and Tactical's
 Medium, which takes the Vanilla preset's table, leaves it alone).
 Sharpening (`r_sharpen`) is in `ALSO_SETS` too, set to 0 by Vanilla only: the other
-presets' empty value leaves the player's (Creo, 24/11/2026).
+presets' empty value leaves the player's (Creo, 24/11/2026). So is the colour mood
+(`r_colorMood`).
 
 Profiles saved on the presets of 16/10/2026 read as their new names (a test pins it):
 the settings the Solar Renderer alone reads (bounced light, lamp shadows, the sharp

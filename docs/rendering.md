@@ -701,6 +701,8 @@ when they are drawn.
 | `r_superSample` | Scene supersampling, 1 (default, off), 2 or 3 per axis; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_renderScale` | The world's size in percent of the window per axis, 50 to 100 (default) in steps of 5, stretched to the window; ignored while `r_superSample` is above 1; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_sharpen` | Scene sharpening, 0 (default, off) to 100 %; live, the HUD and menus untouched. See [Sharpening](#sharpening) |
+| `r_toneCurve` | A curve over the finished scene: 0 off (default), 1 filmic, 2 soft; live, the HUD and menus untouched. See [Colour moods](#colour-moods) |
+| `r_colorMood`, `r_colorMoodStrength` | Colour mood of the scene, 0 off (default) or 1 to 10, and how much of it shows, 0 to 100 % (default 100); live, the HUD and menus untouched. See [Colour moods](#colour-moods) |
 | `r_highDpi` | 1 the window's size (`r_resolution`) and the world count the screen's pixels, 0 its points; default 0 on a Mac, 1 elsewhere. The window resizes at once, the world after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_hdrExposure` | World brightness (Renderer page, IMAGE tab, "World brightness"): base exposure multiplier, 0.25–4, default 1; live. The 3D view only, never the HUD or menus (`r_gamma`, "Brightness", is the whole screen's curve). Eye adaptation adjusts around it. With `r_sceneHdr 0` it only brightens, through the 8-bit shoulder; below 1 it is 1 there (`post_exposure::base_of`) |
 | `r_autoExposure` | Eye adaptation, default 1 (on); 0 holds `r_hdrExposure`. Live; see [eye adaptation](#eye-adaptation) |
@@ -1039,6 +1041,39 @@ FXAA or bloom. Moving the slider uploads the 16-byte amount
 (`post_color.rs`, `set_controls`); only turning it on or off rebuilds the resolve. With
 the render scale below 100 % the stretch's own fixed sharpen (0.5) still runs before it.
 The world shot `sharpen_shots` renders mp/ffa3 at 0, 50 and 100 %.
+
+## Colour moods
+
+`r_colorMood` (10/12/2026, Kushina; Settings > Graphics > Image) turns the finished
+scene's colours towards a ready-made look: 1 Cinema (teal shadows, warm lights), 2 Vivid,
+3 Golden hour, 4 Moonlight, 5 Blossom (lilac and pink), 6 Aurora (green-blue shadows,
+violet lights), 7 Neon, 8 Ember, 9 Old film, 10 Noir (black and white, but for colours
+that were full: blades, team outlines). `r_colorMoodStrength` blends it with the plain
+picture. A mood is a row of `MOODS` ([post_grade.rs](../crates/sjk-viewer/src/post_grade.rs)):
+a white balance, the colour black becomes, an S-curve, a tint for the dark and one for the
+bright tones, saturation, vibrance, greying and a vignette, all numbers. The cvar's value
+is the row, so new moods go last.
+
+The shared resolve applies it on display values, after the tone curve and before the HUD
+([post_grade.wgsl](../crates/sjk-viewer/src/post_grade.wgsl)): arithmetic on a pixel it
+already holds, no texture read and no pass. At 0, the default, it is compiled out (the
+`MOOD` override). What keeps the game readable under every mood: the white balance leaves
+whites alone, so a blade's core stays white; full colours (blades, team outlines) take
+only 40 % of a mood's hue, so they stay apart; the tints vanish at black and white; the
+S-curve darkens the dark half at 0.4 of its strength, and a test holds every mood to at
+least 80 % of a dark wall's brightness (corners aside). Half a display step of noise
+keeps tinted skies and dark walls from banding. Changing the mood or its strength
+uploads 80 bytes; only turning it on or off rebuilds the resolve. The Vanilla preset and
+EJK mode turn it off.
+
+`r_toneCurve 1` is the filmic fit there has always been: it halves the darkest tones and
+brings white down to 80 % of its light, which looks dark on JKA's lightmaps. 2, Soft, is
+halfway between the plain scene and that fit scaled to keep white white: the bright half
+gets the fit's punch, the darkest tones lose about a third of their light rather than
+half of it and more.
+
+The world shot `mood_shots` renders a map under every mood and curve. Not measured on a
+GPU yet.
 
 ## Host memory
 

@@ -502,6 +502,8 @@ mod footprints_shots;
 #[cfg(test)]
 #[path = "world_shot_low_fps_night.rs"]
 mod low_fps_night_shots;
+#[path = "world_shot_moods.rs"]
+mod mood_shots;
 #[cfg(test)]
 #[path = "world_shot_mover_models.rs"]
 mod mover_models_shots;

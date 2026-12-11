@@ -2402,9 +2402,23 @@ pub(super) const RENDER_IMAGE: &[Setting] = &[
         },
     },
     Setting {
-        label: "Filmic tone curve",
+        label: "Tone curve",
         cvar: "r_toneCurve",
-        kind: ValueKind::Bool,
+        kind: ValueKind::Choice(&["0", "1", "2"]),
+    },
+    Setting {
+        label: "Colour mood",
+        cvar: crate::frame_target::aa::color::grade::MOOD_CVAR,
+        kind: ValueKind::Choice(&crate::frame_target::aa::color::grade::CHOICES),
+    },
+    Setting {
+        label: "Colour mood strength",
+        cvar: crate::frame_target::aa::color::grade::STRENGTH_CVAR,
+        kind: ValueKind::Integer {
+            min: 0,
+            max: crate::frame_target::aa::color::grade::STRENGTH_MAX,
+            step: 5,
+        },
     },
     Setting {
         label: "Bloom",
