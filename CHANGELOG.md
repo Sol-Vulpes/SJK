@@ -68,6 +68,17 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Legendary and Mythical things catch a smoother, slower sheen everywhere, now also along their row in the Kybers list and on their hover card; hover cards light up with a glowing edge in the thing's colour and their name appearing word by word _(Sol)_
 - Opening a holocron: a lamp lights over the prize as the crate stops and as it arrives, and Legendary or Mythical prizes shimmer _(Sol)_
 - Nameplates: a new Glow style (Settings > HUD > Nameplate style, `cg_nameplateStyle 3`): dark glass with a gold edge that glows towards your crosshair, names that resolve as players come into view and a shimmer over vouched players; still with menu effects off or in Tactical mode _(Sol)_
+- Menus: a soft glass pill slides behind whatever you point at (main page, Settings, server browser, Profile tabs, Collection) and squeezes with a ripple when you click _(Sol, after Aceternity UI's ideas)_
+- Forge: tabs as a sliding segmented control, balances in glass capsules, prices that tick up, a countdown pill, and a burst with the name resolving when a trade completes _(Sol)_
+- Settings: the Key bindings icon is a single key cap _(Sol)_
+- SJK UI loading screen redone: the map's picture sits in a framed window and the rest is yours: your character lit under a lamp with sabers on, your name resolving, your worn kyber, three random things from your collection and a random SJK tip; the world is no longer drawn under it _(Sol)_
+- SJK radial HUD: a new glass look (`cg_hudStyle radialglass`) with gold edges, glowing bars with a bright head, a light running up a meter as it fills, a white flash on what a hit takes and counting numbers; the first look stays as "SJK radial classic" and your saved choice is kept _(Sol)_
+- Quick wheel: glass sectors with gold rims, a light that slides as you move, the icon lifting, sectors rising in as it opens, the name revealed in the middle and a ripple from your pick _(Sol)_
+- The Uncommon holocron (Jedi cube) and the Mythical holocron (engram) are redesigned as clean models: a bevelled steel cube with glass panels, glowing channels and jewelled corners, and a faceted gold gem of 20 engraved plates that still breathes around its core _(Sol)_
+- The Box hunt has a kiss of death: when the mark and a hunter share a JA+ `amkiss`, the hunter is out as if the mark had killed them, and both earn the new Kiss of Death achievement; the hunt rings the old alarm again when it picks a mark _(Sol)_
+- Retired achievements you hold have their own Legacy page on the Achievements board and no longer count in "n of total" _(Sol)_
+- F8 opens Camera control from the game menu even when F8 is bound; in play your bind still wins _(Sol)_
+- Seasonal decorations: Kushina's Christmas decorations (and t1_danger's snow) can be turned off on their own while other map fixes stay (Settings > Gameplay > Maps and remaps, `cg_mapEditsSeasonal`, on by default); the map editor gets a Season row and `mapedit_season` _(Sol, decorations by Kushina)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 

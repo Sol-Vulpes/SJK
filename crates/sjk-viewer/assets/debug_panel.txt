@@ -11608,3 +11608,54 @@ change: Glow plate: dark glass, gold edge glowing towards the crosshair, full on
 change: Names resolve from gold glyphs as a plate comes into view; vouched players shimmer.
 test: Settings > HUD > Nameplate style: Glow. Turn: the lit side follows; aim at a player.
 test: ui_effects 0 or cg_tactical 1: edge still, names at once. Other styles look unchanged.
+
+[fx-hover]
+area: Menus & settings
+title: Sliding hover backdrop; Forge refresh; Key bindings key cap icon
+change: One glass pill slides behind the pointed item (main, Settings, browser, Profile, hall).
+change: Click: the pill squeezes, flashes, ripples. Forge: sliding tabs, capsules, done burst.
+change: Settings: the Key bindings icon is a single key cap.
+test: Move along Settings rows and the rail: the pill follows; click a row: squeeze + ripple.
+test: Forge: switch tabs (gold chip slides); buy or craft: burst over the result, name resolves.
+
+[loading-screen-1211]
+area: Menus & settings
+title: SJK UI loading screen: you, the map in a window, collection tiles, a tip
+change: The map's levelshot in a framed window; your model lit, sabers on, name resolving.
+change: Under the window: worn kyber, 3 random collection tiles, a random tip; no world drawn.
+test: Join a server: your model shows within a second, turning slowly; the levelshot fades in.
+test: Join again: other tiles and another tip. Wrong password: message under the window.
+test: Ultrawide and 5:4 windows: nothing overlaps; loading feels no slower than before.
+
+[radial-hud-glass]
+area: HUD
+title: SJK radial (glass) HUD vs SJK radial classic; quick wheel glass sectors
+change: cg_hudStyle radialglass: glass bands, gold edges, glowing bars, fill light, hit flash.
+change: radial stays the old look (SJK radial classic). Wheel: sliding light, lift, ripple.
+test: Pick SJK radial: take damage (white flash), pick up health (light runs up), numbers count.
+test: Open the quick wheel: sectors rise in, the light slides, a pick ripples as it fades.
+
+[holocron-models]
+area: Rendering & effects
+title: Holocron models: Jedi cube and gold engram redesigned as clean meshes
+change: Uncommon cube: steel bevels, glass panels behind green channels, jewelled corners.
+change: Mythical engram: 20 bevelled engraved gold plates, glowing seams, still breathing.
+test: Profile > Holocrons: look at both held and locked; plates breathe on the engram.
+
+[hunt-kiss-legacy]
+area: Gameplay
+title: Box hunt kiss-out and old alarm; Legacy achievements page; F8 from menus
+change: Box hunt: amkiss between the mark and a hunter takes the hunter out (Kiss of Death).
+change: Mark picked: mpalarm again. Retired achievements held: Legacy page, not in n of total.
+change: F8 opens Camera control from the game menu even when bound (the bind wins in play).
+test: Box hunt on JA+: the mark /amkiss a hunter: "Kissed out!", the hunter is out.
+test: Achievements with a retired one held: F to Legacy. Esc menu: F8 opens Camera control.
+
+[seasonal-edits]
+area: Rendering & effects
+title: Seasonal decorations: Christmas map edits on their own switch
+change: cg_mapEditsSeasonal (Settings > Gameplay > Maps and remaps, on) shows the xmas props.
+change: Off hides them (and t1_danger's snow) live; every other map edit stays.
+change: Map editor Edits page: Season row + mapedit_season.
+test: On mp/ffa3 look at the sled and gifts, turn Seasonal decorations off: they go at once.
+test: Search "christmas" or "xmas" in Settings: the row is found.
