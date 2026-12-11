@@ -331,6 +331,20 @@ the dark. Round eyes show it as a dot. Bit 256 of `wave_functions.w`
 Tests: the parser marks the stage, and an `animMap`'s pictures end at the word. The stage
 programs are validated by the existing pipeline tests. Not seen in a running client yet.
 
+## Rig model chains: springs in steps of 1/60 s (07/12/2026)
+
+`feat/rig-chain-substeps`, based on `main` `d297a471d`. Each chain point's spring moved by the
+whole frame in one step, so at a low frame rate chains swung wider and settled differently
+than at 60, and a stiff one flew apart once a frame was longer than about a third of its
+natural period. `spring` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs) now
+cuts a frame over 1/60 s (`SPRING_STEP`) into as many equal steps, the air taken again at each.
+At 60 frames a second and above nothing changes; the pushes, limits and layers still run once
+a frame.
+
+Tests: a chain with stiffness 2000 started off to the side, run at 15 frames a second, stays
+finite and settles where it does at 60; at 30 its swing partway follows 60's. Not seen in a
+running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

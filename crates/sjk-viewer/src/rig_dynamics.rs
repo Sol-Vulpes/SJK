@@ -36,6 +36,11 @@ pub(super) const GRAVITY: f32 = 1600.0;
 /// A frame step longer than this (a hitch, a teleport, the first frame) starts the
 /// chain again at the animated pose.
 const MAX_STEP: f32 = 0.1;
+/// The longest step a spring takes at once, seconds: a longer frame is cut into as many
+/// steps of this or less, so a stiff chain at a low frame rate neither swings wider than at
+/// 60 frames a second nor, past about twice its natural period over a step, flies apart.
+/// At 60 frames a second and above a frame is one step, as it always was.
+const SPRING_STEP: f32 = 1.0 / 60.0;
 /// A bone shorter than this, in game units, has no direction to aim along: some rigs
 /// stack joints on one spot, and their offsets are only the bind matrices' rounding.
 const MIN_BONE: f32 = 0.01;
@@ -1467,8 +1472,8 @@ pub(super) fn simulate(
     }
 }
 
-/// Move `slot`'s point and velocity by `step` seconds: its spring towards `target`, its
-/// damping, its weight, and the air and the breeze on it.
+/// Move `slot`'s point and velocity by `step` seconds, in steps of at most [`SPRING_STEP`]:
+/// its spring towards `target`, its damping, its weight, and the air and the breeze on it.
 fn spring(
     chains: &Chains,
     slot: usize,
@@ -1486,11 +1491,6 @@ fn spring(
         ..
     } = chains.settings[slot];
     let along = chains.along[slot];
-    let air = if drag > 0.0 {
-        motion.wind(*point) * -drag * along
-    } else {
-        Vec3A::ZERO
-    };
     // The breeze holds the tip `breeze` units out at its strongest, as the spring
     // balances it, less towards the anchor.
     let blown = if breeze > 0.0 {
@@ -1498,10 +1498,20 @@ fn spring(
     } else {
         Vec3A::ZERO
     };
-    let pull = target - *point;
-    *velocity +=
-        (pull * stiffness - *velocity * damping + chains.weight(slot) + air + blown) * step;
-    *point += *velocity * step;
+    // A hair under a whole number of steps is that many: 60 frames a second is one.
+    let steps = (step / SPRING_STEP - 1e-3).ceil().max(1.0);
+    let step = step / steps;
+    for _ in 0..steps as usize {
+        let air = if drag > 0.0 {
+            motion.wind(*point) * -drag * along
+        } else {
+            Vec3A::ZERO
+        };
+        let pull = target - *point;
+        *velocity +=
+            (pull * stiffness - *velocity * damping + chains.weight(slot) + air + blown) * step;
+        *point += *velocity * step;
+    }
 }
 
 /// Where a point under the plane through `level` facing `up` stands on it, `length` from
@@ -2663,6 +2673,50 @@ mod tests {
             simulate(&joints, &chains, &mut pose, &mut state, Some(1.0 / 60.0));
         }
         pose[2].translation
+    }
+
+    /// A 20-unit strand's tip, hanging from the anchor at 40 units, after `seconds` of frames
+    /// `step` seconds long.
+    fn strand_tip_stepped(settings: Settings, step: f32, seconds: f32) -> Vec3A {
+        let top = Vec3A::new(0.0, 0.0, 40.0);
+        let middle = Vec3A::new(0.0, 0.0, 30.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, top),
+            joint(Some(0), top, middle),
+            joint(Some(1), middle, Vec3A::new(0.0, 0.0, 20.0)),
+        ];
+        let chains = Chains::under(&joints, &[0, 1, 2], &[(0, settings)]);
+        let mut state = State::default();
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        let mut pose = rest.clone();
+        simulate(&joints, &chains, &mut pose, &mut state, None);
+        // Started off to the side, so the spring has a swing to settle.
+        state.points.iter_mut().for_each(|point| point.x += 3.0);
+        for _ in 0..(seconds / step).round() as usize {
+            pose.clone_from(&rest);
+            simulate(&joints, &chains, &mut pose, &mut state, Some(step));
+        }
+        pose[2].translation
+    }
+
+    #[test]
+    fn a_stiff_chain_at_a_low_frame_rate_settles_as_at_sixty() {
+        // Stiff enough that one step of a 15 frames a second frame would fly apart: its
+        // natural period is 0.14 s.
+        let stiff = Settings {
+            stiffness: 2000.0,
+            damping: 20.0,
+            wag: 0.0,
+            ..Settings::default()
+        };
+        let sixty = strand_tip_stepped(stiff, 1.0 / 60.0, 2.0);
+        let fifteen = strand_tip_stepped(stiff, 1.0 / 15.0, 2.0);
+        assert!(fifteen.is_finite(), "{fifteen:?}");
+        assert!((fifteen - sixty).length() < 0.05, "{fifteen:?} {sixty:?}");
+        // Partway, a swing at 30 frames a second follows 60's closely too.
+        let early = |step| strand_tip_stepped(stiff, step, 0.1);
+        let (thirty, sixty) = (early(1.0 / 30.0), early(1.0 / 60.0));
+        assert!((thirty - sixty).length() < 0.5, "{thirty:?} {sixty:?}");
     }
 
     /// A hanging strand's tip after a second over the ground at `ground` (facing up).

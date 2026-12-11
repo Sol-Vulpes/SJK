@@ -47,6 +47,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_
 - Settings > Maps and remaps lists the maps you set without or with remaps; delete a name there to unblock it, no console needed _(Sol)_
 - Colour moods: turn the game's colours to Cinema, Vivid, Golden hour, Moonlight, Blossom, Aurora, Neon, Ember, Old film or Noir (`r_colorMood`, Settings > Graphics > Image), as strong as you like (`r_colorMoodStrength`); blades stay bright and the HUD keeps its colours. The tone curve gets a Soft choice, half the filmic one: its contrast without the dark corners, and white stays white (`r_toneCurve 2`) _(Kushina)_
+- Rig models: hair, tails and cloth swing the same under 60 FPS as at 60, and stiff ones no longer fly apart at a low frame rate _(Kushina)_
 - Server browser: the search finds players too: type a friend's name and the servers they play on show, with their name under the server's _(Sol, after base JA's Find Player)_
 - Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
 - Server browser: the list opens sorted as you left it, and server names sort without their colour codes _(Sol)_

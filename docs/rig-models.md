@@ -100,7 +100,12 @@ model's space, per actor (`Scratch`): the chain answers the animation (steps, ju
 turns of the hips, emotes). The player's run through the world and their turns reach it
 only through `drag`, below.
 A frame step over 0.1 s (a hitch, a teleport) starts the chain again where the
-animation puts it.
+animation puts it. Under 60 frames a second each spring takes its frame in steps of at most
+1/60 s (`SPRING_STEP`, 07/12/2026), so a chain swings and settles at 20 or 30 frames a
+second as it does at 60, and a stiff one does not fly apart: one step of a long frame on a
+spring whose natural period is under about three frames threw it further out each frame (a
+stiffness of 2000 at 15 frames a second). At 60 and above a frame is one step, as before;
+the pushes, limits and layers still run once a frame.
 
 Each `dynamic` line sets its own chain (04/11/2026): after the joint, an optional bare
 gravity (as before), then any of `gravity <n>`, `wag <units>` (0 for a cape, which
