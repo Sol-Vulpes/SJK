@@ -1619,8 +1619,9 @@ impl Panel {
             }
             DELETE => return Some(Action::Delete),
             SEASON_EDIT => return Some(Action::EditSeason),
-            token if (SEASON_NEW..=SEASON_NEW + super::seasons::SEASONS.len() as u16)
-                .contains(&token) =>
+            token
+                if (SEASON_NEW..=SEASON_NEW + super::seasons::SEASONS.len() as u16)
+                    .contains(&token) =>
             {
                 let index = usize::from(token - SEASON_NEW);
                 return Some(Action::Season(

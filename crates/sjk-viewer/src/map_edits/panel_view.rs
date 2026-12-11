@@ -2583,7 +2583,12 @@ mod tests {
         let mut canvas = MenuCanvas::new();
         build(&mut panel, &mut canvas, [1_920.0, 1_080.0]);
         let runs: Vec<&str> = canvas.text_runs().collect();
-        for label in ["Season", "Edit: Christmas", "New: all year", "New: Christmas"] {
+        for label in [
+            "Season",
+            "Edit: Christmas",
+            "New: all year",
+            "New: Christmas",
+        ] {
             assert!(runs.contains(&label), "{label}: {runs:?}");
         }
         assert_eq!(panel.activate(SEASON_EDIT), Some(Action::EditSeason));

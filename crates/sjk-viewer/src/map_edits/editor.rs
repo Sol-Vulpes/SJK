@@ -514,7 +514,7 @@ impl GpuState {
             }
             "mapedit_align" => self.map_edit_align(args),
             "mapedit_measure" => self.map_edit_measure(args),
-"mapedit_scope" => self.map_edit_scope(args),
+            "mapedit_scope" => self.map_edit_scope(args),
             "mapedit_season" => self.map_edit_season(args),
             "mapedit_weather" => self.map_edit_weather(args),
             "mapedit_light" => self.map_edit_light(args),
@@ -719,7 +719,9 @@ impl GpuState {
             }
         }
         if changed == 0 {
-            return Ok(vec!["Nothing to change: they are of that season already".into()]);
+            return Ok(vec![
+                "Nothing to change: they are of that season already".into(),
+            ]);
         }
         document.unpublished = true;
         let name = season.map_or("the whole year", super::seasons::name);

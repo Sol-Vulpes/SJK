@@ -194,7 +194,11 @@ mod tests {
         assert_eq!(name("xmas"), "Christmas");
         assert_eq!(next(None), Some("xmas"));
         assert_eq!(next(Some("xmas")), None, "after the last, the whole year");
-        assert_eq!(name("halloween"), "halloween", "a season this client does not know");
+        assert_eq!(
+            name("halloween"),
+            "halloween",
+            "a season this client does not know"
+        );
     }
 
     /// An edit's own field wins: a season of its own (one this client may not know), or
