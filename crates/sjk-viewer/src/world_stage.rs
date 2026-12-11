@@ -24,6 +24,12 @@ pub(crate) const SORT_OPAQUE: f32 = 3.0;
 /// in `model_light_grid.wgsl`); 1, 2, 4, 8 and 16 are the vertex-light, debug-end,
 /// diffuse-cover, relit-shine and model normal map bits.
 pub(crate) const WARM_SKIN: u32 = 32;
+/// `wave_functions.w` bits of a stage that said `hairSheen` (`hair_sheen` in
+/// `stage_runtime.wgsl`), and of one whose strands run across its picture; 1, 2, 4, 8, 16
+/// and 32 are the vertex-light, debug-end, diffuse-cover, relit-shine, model normal map and
+/// warm skin bits.
+pub(crate) const HAIR_SHEEN: u32 = 64;
+pub(crate) const HAIR_SHEEN_ACROSS: u32 = 128;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -239,6 +245,7 @@ fn implicit_stage(
         depth_function: DepthFunction::LessEqual,
         material: Default::default(),
         warm_skin: false,
+        hair_sheen: sjk_shader::HairSheen::Off,
         no_picmip: false,
     }
 }

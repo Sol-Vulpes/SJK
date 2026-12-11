@@ -304,6 +304,7 @@ pub(super) fn is_stage_directive(token: &str) -> bool {
                 | "detail"
                 | "glow"
                 | "warmskin"
+                | "hairsheen"
                 | "surfacesprites"
                 | "ssfademax"
                 | "ssfadescale"

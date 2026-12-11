@@ -302,6 +302,14 @@ pub(in crate::world_materials) fn compile_material(
                     gpu.wave_functions[3] =
                         (gpu.wave_functions[3] as u32 | crate::world_stage::WARM_SKIN) as f32;
                 }
+                let sheen = match stage.primary.hair_sheen {
+                    sjk_shader::HairSheen::Off => 0,
+                    sjk_shader::HairSheen::Down => crate::world_stage::HAIR_SHEEN,
+                    sjk_shader::HairSheen::Across => {
+                        crate::world_stage::HAIR_SHEEN | crate::world_stage::HAIR_SHEEN_ACROSS
+                    }
+                };
+                gpu.wave_functions[3] = (gpu.wave_functions[3] as u32 | sheen) as f32;
                 if let Some(normal) = &model_normal {
                     gpu.wave_functions[3] = (gpu.wave_functions[3] as u32
                         | crate::world_materials::material_maps::models::STAGE_FLAG)

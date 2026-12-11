@@ -2206,6 +2206,42 @@ models/players/mymodel/skin
 A stage without the word is unchanged; the cost is a few arithmetic operations per vertex
 or pixel of a stage with it.
 
+## Hair sheen
+
+Light on hair does not gather in a spot, as on a ball, but in a band running across the
+strands, which moves along the hair as the head turns. A model shader stage that says
+`hairSheen` (SJK's own keyword, 07/12/2026; other renderers skip it as an unknown keyword)
+draws that band: the parser sets `ShaderStage::hair_sheen`, the stage compile bit 64 of its
+`wave_functions.w` (`world_stage::HAIR_SHEEN`), and `hair_sheen` in `stage_runtime.wgsl`
+adds it per pixel after the stage's lit colour.
+
+- **Strands:** the strand runs down the stage's picture (its t axis, the usual hair card or
+  strip), or across it with `hairSheen across` (bit 128, `HAIR_SHEEN_ACROSS`). Models carry
+  no tangents, so the direction comes from the screen-space derivatives of the position and
+  the picture coordinates (`hair_sheen_prepare`), as the model normal map's frame does.
+- **Bands:** Kajiya and Kay's strand highlight in Scheuermann's two lobes, each shifted
+  along the normal: a narrow white band (exponent 90, strength 0.22) a little towards the
+  tips and a wider one in the hair's own colour (24, 0.12) a little towards the roots.
+- **Light:** the model's directed light (`r_modelPixelLight`'s spatial light where it is on),
+  only on its lit side; a stage not lit by `rgbGen lightingDiffuse` or
+  `lightingDiffuseEntity` gets none. A toon model (`r_toonModels`) draws the bands with hard
+  edges, the ring of light of anime hair.
+
+```
+models/players/mymodel/hair
+{
+    {
+        map models/players/mymodel/hair
+        rgbGen lightingDiffuse
+        hairSheen
+    }
+}
+```
+
+A stage without the word is unchanged; one with it costs two screen-space derivatives and
+two highlight lobes per pixel. Hair whose picture has no smooth run of coordinates along
+the strands (a scattered atlas) gets a broken band; such hair should not say it.
+
 ## Entity render effects
 
 NPC nameplate health uses JoF EJK

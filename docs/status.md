@@ -305,6 +305,21 @@ from `vertex_result`, `generated_color` and `sun_realtime_buffer.wgsl`.
 Tests: the parser marks only the stage with the word. The shader programs are validated by
 the existing pipeline tests. Not seen in a running client yet.
 
+## Hair sheen: `hairSheen` shader keyword (07/12/2026)
+
+`feat/hair-sheen`, based on `main` `d297a471d`. Lit hair shaded like any surface, with no
+band of light across its strands. A model stage that says `hairSheen`
+([rendering.md](rendering.md#hair-sheen)) adds Kajiya and Kay's strand highlight in two
+shifted lobes, white and in the hair's colour, from the model's directed light on its lit
+side; the strand runs down the picture, or across it with `hairSheen across`, its direction
+from screen-space derivatives. Toon models draw the bands hard-edged. Bits 64 and 128 of
+`wave_functions.w` (`world_stage::HAIR_SHEEN`, `HAIR_SHEEN_ACROSS`); bit 32 is the warm
+skin PR's.
+
+Tests: the parser reads the word and `across`, and an `animMap`'s pictures end at the word.
+The stage programs are validated by the existing pipeline tests. Not seen in a running
+client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
