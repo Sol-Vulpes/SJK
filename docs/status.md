@@ -374,6 +374,35 @@ ignores; a rig measures one only with the word, from the hand's joint to the fin
 joint it aims at, as the hand's part; the manifest reads the word, and `skip` and `keepside`
 take the hands. Older clients reject a manifest using it. Not seen in a running client yet.
 
+## Rig model outlines: `outline` (06/12/2026)
+
+`feat/rig-outline`, based on `main` `d297a471d`. Anime rig models had their outline only
+painted into the texture (lost at a distance, never on the silhouette) or modelled by hand
+as a shell, which doubles a pack's vertices and needs its own weights. An `outline` line
+in the manifest now has the client build the shell ([rig-models.md](rig-models.md#outlines)):
+
+- `outline <width> [#rrggbb]` for every surface, `outline <material> <width> [#rrggbb]` or
+  `outline <material> none` for one glTF material, width in game units, black by default.
+- At load, after the feet are planted, each outlined surface gets an inverted hull: its
+  vertices pushed out along their normals, smoothed over the vertices at one place (less
+  than 120 degrees apart, so a cloth's back layer keeps its own), its triangles turned, its
+  joints and weights kept, drawn with the built-in unlit `sjk/rigOutline` in the line's
+  colour, which the vertex colour carries (`Surface::vertex_color`, on the CPU and GPU
+  skinning paths alike).
+- Cost: one more draw of the outlined vertices; nothing per frame beyond it, no new pass or
+  pipeline. A line naming a material no surface has is logged.
+
+Tests: the line reads a width, a material, a colour and `none`, and rejects a bad width,
+colour or extra word; a material's own line wins over the line for every surface; a shell
+stands out along the normal, keeps the skin and turns its triangles, and shells are not
+outlined again; a seam's vertices close along their mean normal while a cloth's two layers
+keep their own; an unknown material is named; a `roundlight` material's shell is pushed along
+its normals as modelled (`Surface::modelled_normals`). Older clients reject a manifest using it.
+Tried in a game (06/12/2026, a release build of this branch) on an anime rig model with
+the line on its body and clothes (its head and hair keep a modelled outline shell, so they
+said `none`, as did its eye decals and sparkles): the outline draws and follows the model;
+0.4 read as too thick, 0.2 and 0.1 were tried through `rig_reload`, and 0.15 was kept.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the
