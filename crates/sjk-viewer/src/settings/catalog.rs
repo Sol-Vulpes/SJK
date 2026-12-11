@@ -1696,6 +1696,12 @@ pub(super) const GAME: &[Setting] = &[
         cvar: sjk_mod_japlus::anti_kiss::CVAR,
         kind: ValueKind::Bool,
     },
+    #[cfg(feature = "mod-japlus")]
+    Setting {
+        label: "Let these players kiss (JA+)",
+        cvar: sjk_mod_japlus::anti_kiss::ALLOW_CVAR,
+        kind: ValueKind::Text,
+    },
     Setting {
         label: "Force Seeing aura",
         cvar: "cg_auraShell",

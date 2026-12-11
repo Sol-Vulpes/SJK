@@ -213,6 +213,7 @@ Calmer weather, a chat you can size, less memory, and a steadier connection.
 - Collection > Tags: your GIF tags play again with chat GIFs turned off (`cl_sjkChatGifs` 0); their GIF was refused, so a new GIF tag showed no picture and its card said GIPHY had lost it. The GIF tags switch (`cg_toyGifTags`) alone decides now _(Sol)_
 - Model sync: a model whose file you deleted by hand is no longer marked as downloaded, so it can be downloaded again; the Model sync page has a Delete button for the models it downloaded (`deletemodel`), asked twice _(Sol)_
 - Model sync: when the SJK hub is busy or restarting it says so, instead of "the SJK hub's list of hosts is unreadable"; it also asks the hub where the Sith cloud is once every 5 minutes instead of at every step (hub #345) _(Sol)_
+- Settings > Mods: **Let these players kiss (JA+)** (`japlus.antiAmKissAllow`, empty by default) lets the players you name, separated by commas, kiss you while Push away kiss attempts is on; part of a name is enough and colours and case do not matter _(Sanji)_
 
 ## 2026.1130.1 (Beta) | 30/11/2026
 

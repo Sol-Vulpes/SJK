@@ -103,6 +103,7 @@ commands: the admin set, clan commands, duels and emotes, from EternalJK's `gcmd
 | --- | --- |
 | `japlus.loginServer1-3`, `japlus.loginPass1-3` | `japlus.autologin`'s servers and passwords |
 | `japlus.antiAmKiss` | [Anti-kiss](#anti-kiss); `cg_antiAmKiss` is its alias |
+| `japlus.antiAmKissAllow` | [Anti-kiss](#anti-kiss)'s allow list: players whose kisses are let through |
 | JA+ plugin options | Switches for bits of `cp_pluginDisable` ([Plugin options](#plugin-options)) |
 
 EternalJK's `amColor` is the core's `amcolor`: the tint is stock JKA userinfo, so it
@@ -162,6 +163,18 @@ without `mod-japlus` it does nothing (the setting does not exist in such a build
 tests cover the detection, the latch and the server table in the mod, and the client
 pins the mod's animation, follow and spectator numbers to its own tables. Lukas checked
 the push live on a JoF JA+ server before the move into the mod; not checked since.
+
+The allow list, `japlus.antiAmKissAllow` (30/11/2026, after Sanji's idea; Settings >
+Mods "Let these players kiss (JA+)", empty by default), names players whose kisses
+are let through: entries separated by commas, compared without colour codes or case,
+an entry matching anywhere in the name (`sol` lets `JoF|Sol` kiss). On the frame the
+kiss starts, the client finds the kisser, the nearest player in the snapshot within
+160 units (the quests toy's reach) in the kisser's half of the animation
+(`BOTH_KISSER`, which JA+ sets with `BOTH_KISSEE`), and reads their name from the
+roster; when an entry matches, the latch takes the kiss and no push is sent. A kisser
+not found, or a name not on the list, is pushed as before. The list is read only on
+that frame, so it costs nothing while nobody is kissing. Unit tests cover the kisser's
+choice and the name matching; checked live on 30/11/2026 with a friend kissing from SJK and from EternalJK.
 
 ### Passwords
 

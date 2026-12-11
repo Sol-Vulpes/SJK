@@ -8,6 +8,10 @@
 //! next user command as a bound `force_throw` would. One push per interaction, so
 //! the initiator's animation is not disturbed over and over. Spectators and a player
 //! following another never push.
+//!
+//! The allow list ([`ALLOW_CVAR`]) lets chosen players kiss: when the kisser beside
+//! the player ([`kisser`]) has a name an entry matches ([`allowed`]), the kiss is left
+//! alone. A kiss whose kisser is not found is pushed, as before the list.
 
 use sjk_mod::ServerKind;
 use sjk_protocol::PlayerState;
@@ -18,6 +22,10 @@ pub const CVAR: &str = "japlus.antiAmKiss";
 /// JoF EternalJK's name for it, kept as an alias so a config made for it still works.
 pub const EJK_CVAR: &str = "cg_antiAmKiss";
 
+/// Players whose kisses are let through: names separated by commas, matched without
+/// colours or case, an entry matching anywhere in the name (`sol` lets `JoF|Sol` kiss).
+pub const ALLOW_CVAR: &str = "japlus.antiAmKissAllow";
+
 /// What the client sends in response: the bind command whose `genCmds_t` value
 /// the next user command carries (`GENCMD_FORCE_THROW`).
 pub const RESPONSE: &str = "force_throw";
@@ -25,6 +33,15 @@ pub const RESPONSE: &str = "force_throw";
 /// `BOTH_KISSEE`, the victim's half of the paired kiss animation, as the wire
 /// numbers animations (`anims.h`; the client's tests pin it to its animation table).
 pub const KISS_VICTIM_ANIMATION: u16 = 1493;
+
+/// `BOTH_KISSER`, the kisser's half, which JA+ sets with the victim's.
+pub const KISSER_ANIMATION: u16 = 1494;
+
+/// How near the kisser stands: the quests toy's reach for a received emote.
+pub const KISSER_REACH: f32 = 160.0;
+
+/// `MAX_CLIENTS`: entity numbers below it are players.
+pub const MAX_CLIENTS: u16 = 32;
 
 /// `ANIM_TOGGLEBIT`: flipped when the same animation restarts.
 pub const ANIM_TOGGLEBIT: u16 = 0x800;
@@ -72,6 +89,47 @@ pub fn kiss_is_active(authoritative: &PlayerState, predicted: Option<[u16; 2]>) 
     predicted.is_some_and(|animations| animations.into_iter().any(is_kiss_victim))
         || is_kiss_victim(authoritative.leg_animation())
         || is_kiss_victim(authoritative.torso_animation())
+}
+
+/// A player in the snapshot, as [`kisser`] needs it.
+#[derive(Clone, Copy, Debug)]
+pub struct Nearby {
+    pub number: u16,
+    pub origin: [f32; 3],
+    pub animations: [u16; 2],
+}
+
+/// The player kissing the one at `own_origin`: the nearest within [`KISSER_REACH`]
+/// in the kisser's animation.
+pub fn kisser(own_origin: [f32; 3], players: impl IntoIterator<Item = Nearby>) -> Option<u16> {
+    let distance = |at: [f32; 3]| {
+        at.iter()
+            .zip(own_origin)
+            .map(|(a, b)| (a - b) * (a - b))
+            .sum::<f32>()
+            .sqrt()
+    };
+    players
+        .into_iter()
+        .filter(|player| player.number < MAX_CLIENTS)
+        .filter(|player| {
+            player
+                .animations
+                .iter()
+                .any(|animation| animation & !ANIM_TOGGLEBIT == KISSER_ANIMATION)
+        })
+        .map(|player| (distance(player.origin), player.number))
+        .filter(|(distance, _)| *distance <= KISSER_REACH)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, number)| number)
+}
+
+/// Whether `name` is on the allow list `list` ([`ALLOW_CVAR`]).
+pub fn allowed(list: &str, name: &str) -> bool {
+    let name = sjk_mod::strip_colours(name);
+    list.split(',')
+        .map(|entry| sjk_mod::strip_colours(entry.trim()))
+        .any(|entry| !entry.is_empty() && name.contains(&entry))
 }
 
 /// Pushes once per interaction: on the frame the victim animation starts.
@@ -136,6 +194,39 @@ mod tests {
             &PlayerState::default(),
             Some([toggled, toggled])
         ));
+    }
+
+    #[test]
+    fn the_kisser_is_the_nearest_player_kissing() {
+        let player = |number, x, animation| Nearby {
+            number,
+            origin: [x, 0.0, 0.0],
+            animations: [animation, animation],
+        };
+        let own = [0.0; 3];
+        assert_eq!(
+            kisser(
+                own,
+                [
+                    player(3, 100.0, KISSER_ANIMATION),
+                    player(5, 40.0, KISSER_ANIMATION | ANIM_TOGGLEBIT),
+                    player(7, 10.0, 0),
+                    player(40, 5.0, KISSER_ANIMATION),
+                ]
+            ),
+            Some(5)
+        );
+        assert_eq!(kisser(own, [player(3, 200.0, KISSER_ANIMATION)]), None);
+        assert_eq!(kisser(own, []), None);
+    }
+
+    #[test]
+    fn the_allow_list_matches_names_without_colours_or_case() {
+        assert!(allowed("sol", "^1JoF|^7Sol"));
+        assert!(allowed(" nib , ^3SOL ", "Sol"));
+        assert!(!allowed("sol", "Nib"));
+        assert!(!allowed("", "Sol"));
+        assert!(!allowed(" , ", "Sol"));
     }
 
     #[test]

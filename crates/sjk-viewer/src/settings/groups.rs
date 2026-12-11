@@ -142,6 +142,8 @@ const MODS_ROWS: &[&str] = &[
     "mod_japlus",
     #[cfg(feature = "mod-japlus")]
     sjk_mod_japlus::anti_kiss::CVAR,
+    #[cfg(feature = "mod-japlus")]
+    sjk_mod_japlus::anti_kiss::ALLOW_CVAR,
     "mod_japro",
     #[cfg(feature = "mod-japro")]
     sjk_mod_japro::movement_styles::PREDICT_ANYWAY_CVAR,
@@ -505,6 +507,8 @@ impl Group {
                 "mod_japlus",
                 #[cfg(feature = "mod-japlus")]
                 sjk_mod_japlus::anti_kiss::CVAR,
+                #[cfg(feature = "mod-japlus")]
+                sjk_mod_japlus::anti_kiss::ALLOW_CVAR,
                 "mod_japro",
                 #[cfg(feature = "mod-japro")]
                 sjk_mod_japro::movement_styles::PREDICT_ANYWAY_CVAR,
