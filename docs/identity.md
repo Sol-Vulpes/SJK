@@ -523,7 +523,15 @@ the SJK team gives them.
 | Contributor | `early_contributor` | Contributed to SJK's code. | no |
 | Bug Hunter | `bug_hunter` | Found bugs that got fixed. | no (since 21/10/2026: bug hunting is rewarded with holocrons) |
 | Supporter | `supporter` | Donated to SJK's development (more than 1 euro on Ko-fi, since 13/10/2026; [sjk.md](sjk.md#donations)): given by the hub itself when the Ko-fi message holds the donor's key id, else by the SJK team. | no |
-| Videographer | `videographer` | Filmed SJK's features for its videos: the hub counts one more each time the SJK team accepts a video sent for a video bounty ([Your SJK page](#your-sjk-page), since 09/11/2026). Its art is provisional. | yes, once per accepted video |
+| Videographer | `videographer` | Retired for now (11/12/2026). Filmed SJK's features for its videos: the hub counted one more each time the SJK team accepted a video sent for a video bounty ([Your SJK page](#your-sjk-page), since 09/11/2026). Its art is provisional. | yes, once per accepted video |
+
+A medal can be retired for a while (Sol, 11/12/2026, for Videographer: "you can retire
+the one for the videos for now"): `Medal::retired` in
+[medals.rs](../crates/sjk-viewer/src/medals.rs) and the hub's own table. Its entry and
+pictures stay; the client reads its id as unknown, so it shows nowhere (pop-up,
+Collection, cards, Profile, Identity, scoreboard ribbons, chat) and staff are not offered
+it, even from a hub that still sends it; the hub neither gives it nor lists it, and keeps
+the awards already given. Bringing it back is taking it out of both tables.
 
 Tester and Contributor were called Early Tester and Early Contributor until 27/10/2026
 (Sol's decision): the names lost "Early" and their texts "in its early days", since the

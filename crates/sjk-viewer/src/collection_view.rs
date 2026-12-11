@@ -75,7 +75,7 @@ pub(super) fn counts(inputs: &Inputs<'_>) -> [Count; 10] {
     [
         Count {
             held: medals,
-            total: crate::medals::Medal::COUNT,
+            total: crate::medals::Medal::listed().count(),
         },
         Count {
             held: Some(achievements),

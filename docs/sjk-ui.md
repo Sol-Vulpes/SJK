@@ -2618,9 +2618,9 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the client knows hangs by its ribbon from a lit holo rail (x 96 to 1000, y 336, a
   bead at each end), up to 226 apart, the ones given first in colour on a soft gold
   glow, the others dark; under each its name (with the count for one given again) and
-  "Given dd/mm/yyyy", "Given 2 times" or "Not given yet". Supporter and Videographer (its
-  video bounties not open; Sol, 09/12/2026) hang there only once given
-  (`collection_medals::shelved`). The one chosen has a gold
+  "Given dd/mm/yyyy", "Given 2 times" or "Not given yet". Supporter hangs there only once given
+  (`collection_medals::shelved`); Videographer, retired (11/12/2026,
+  [identity.md](identity.md#medals)), never does. The one chosen has a gold
   mark on the rail at its clasp and a brighter glow; up close on the right (x 1120 to
   1824) the whole medal at 400 on its glow, its name at 54 (gold when given), when it
   was given, what it is for with the kyber it brings ("Comes with the Glitch

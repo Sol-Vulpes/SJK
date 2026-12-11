@@ -3274,8 +3274,7 @@ mod tests {
             medals,
             client: None,
         };
-        let every: Vec<&str> = crate::medals::Medal::ALL
-            .iter()
+        let every: Vec<&str> = crate::medals::Medal::listed()
             .map(|medal| medal.id())
             .collect();
         let side = 20.0 * 1.05;
@@ -3311,7 +3310,7 @@ mod tests {
             rows[4].name = name.to_owned();
             rows[4].identity = Some(tag(medals(&every)));
             rows[2].name = "^5Padawan^7Rexxxxxxxxxxx".to_owned();
-            rows[2].identity = Some(tag(medals(&every[..4])));
+            rows[2].identity = Some(tag(medals(&every[..3])));
             let ui = draw(&rows, &ffa, viewport);
             let score = text_rect(&ui, "9").expect("a score");
             let shown = text_rect(&ui, name).expect("the name");
@@ -3324,7 +3323,7 @@ mod tests {
                 "{name}: {end} {score:?}"
             );
             let other = text_rect(&ui, &rows[2].name).expect("the other name");
-            assert_eq!(bars_on(&ui, other.y + other.height * 0.5).0, 4, "{name}");
+            assert_eq!(bars_on(&ui, other.y + other.height * 0.5).0, 3, "{name}");
         }
     }
 

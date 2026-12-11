@@ -80,7 +80,7 @@ pub(super) fn showing(inputs: &Inputs<'_>) -> ((String, &'static str), Vec<Showi
             award: Some(award),
         })
         .collect();
-    for medal in Medal::ALL {
+    for medal in Medal::listed() {
         if !shown.iter().any(|showing| showing.medal == medal) && !shelved(medal) {
             shown.push(Showing { medal, award: None });
         }
@@ -89,17 +89,15 @@ pub(super) fn showing(inputs: &Inputs<'_>) -> ((String, &'static str), Vec<Showi
 }
 
 /// Whether `medal` stays out of the tab until given: Supporter, whose offer for
-/// donations is shelved (14/10/2026; docs/sjk.md "Donations"), and Videographer, whose
-/// video bounties are not open (Sol, 09/12/2026: "this medal isn't even supposed to
-/// show").
+/// donations is shelved (14/10/2026; docs/sjk.md "Donations"). A retired medal
+/// (Videographer since 11/12/2026, [`Medal::retired`]) is never listed, given or not.
 fn shelved(medal: Medal) -> bool {
-    matches!(medal, Medal::Supporter | Medal::Videographer)
+    matches!(medal, Medal::Supporter)
 }
 
 /// The medals the tab lists: every one but the shelved ones not in `awards`.
 fn listed(awards: &[Award]) -> impl Iterator<Item = Medal> + '_ {
-    Medal::ALL
-        .into_iter()
+    Medal::listed()
         .filter(|&medal| !shelved(medal) || awards.iter().any(|award| award.medal == medal))
 }
 
@@ -495,10 +493,7 @@ mod tests {
             medal("early_tester", 1, ""),
         ]);
         let ((headline, _), shown) = showing(&with(true, Some(&shot)));
-        let listed = Medal::ALL
-            .into_iter()
-            .filter(|&medal| !shelved(medal))
-            .count();
+        let listed = Medal::listed().filter(|&medal| !shelved(medal)).count();
         assert_eq!(headline, format!("2 of {listed} medals"));
         assert_eq!(held(&with(true, Some(&shot))), Some(2));
         let order: Vec<(Medal, bool)> = shown
@@ -513,11 +508,15 @@ mod tests {
                 (Medal::Contributor, false),
             ]
         );
-        // Videographer is shelved as Supporter: out of the tab until given, then shown.
+        // Supporter is shelved: out of the tab until given, then shown.
+        let backed = holding(vec![medal("supporter", 1, "")]);
+        let (_, backed_shown) = showing(&with(true, Some(&backed)));
+        assert_eq!(backed_shown[0].medal, Medal::Supporter);
+        assert!(backed_shown[0].award.is_some());
+        // Videographer is retired: never listed, even given (a hub still sends it).
         let filmed = holding(vec![medal("videographer", 2, "")]);
         let (_, filmed_shown) = showing(&with(true, Some(&filmed)));
-        assert_eq!(filmed_shown[0].medal, Medal::Videographer);
-        assert!(filmed_shown[0].award.is_some());
+        assert!(filmed_shown.iter().all(|showing| showing.medal != Medal::Videographer));
         // Bug Hunter is held once since 21/10/2026: an old count of 3 reads as one.
         assert_eq!(
             given(shown[1].award.as_ref()),
@@ -569,9 +568,10 @@ mod tests {
                         if Medal::from_art(*texture).is_some())
                 })
                 .count();
-            // Each on the rail, and the chosen one up close.
-            assert_eq!(arts, Medal::COUNT + 1, "{viewport:?}");
-            for index in 0..Medal::COUNT {
+            // Each in use on the rail, and the chosen one up close.
+            let listed = Medal::listed().count();
+            assert_eq!(arts, listed + 1, "{viewport:?}");
+            for index in 0..listed {
                 assert!(panel.ui.rect_for(MEDAL_BASE + index as u16).is_some());
             }
             for command in panel.ui.draw_list().commands() {
