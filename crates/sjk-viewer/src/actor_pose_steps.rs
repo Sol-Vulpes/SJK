@@ -410,9 +410,14 @@ pub(super) fn apply(
                 .get(range.surface_index)
                 .ok_or("rig surface disappeared")?;
             mesh.pose_vertices.clear();
+            let color = surface.vertex_color();
             mesh.pose_vertices
                 .extend(surface.vertices.iter().map(|vertex| {
-                    crate::actor_load::rig_gpu_vertex(vertex, Some(&mesh.preview.rig_pose.palette))
+                    crate::actor_load::rig_gpu_vertex(
+                        vertex,
+                        Some(&mesh.preview.rig_pose.palette),
+                        color,
+                    )
                 }));
             let byte_offset = u64::try_from(range.vertices.start)?
                 .checked_mul(u64::try_from(std::mem::size_of::<GpuVertex>())?)

@@ -225,6 +225,7 @@ impl GpuState {
                 wish.is_some_and(|wish| wish.lab.is_some()),
                 console,
             );
+            menu.follow_loading_stage(console);
         }
         if let (Some(menu), Some(console)) = (&mut self.client_menu, &mut self.console) {
             if console.model_viewer_needs_models()
@@ -656,6 +657,7 @@ impl GpuState {
             scene: flattened,
             draws: actor_draws,
             vertex_ranges,
+            textures,
             ..
         } = read;
         // The stance now, which may have changed while the worker read: the first
@@ -680,6 +682,7 @@ impl GpuState {
             &vfs,
             &self.shaders,
             &flattened.materials,
+            textures,
         )?;
         let draws = actor_draws
             .into_iter()
@@ -909,16 +912,22 @@ impl GpuState {
         };
         for range in &actor.vertex_ranges {
             let vertices = match &preview.rig {
-                Some(rig) => rig
-                    .surfaces
-                    .get(range.surface_index)
-                    .ok_or("stage rig surface disappeared")?
-                    .vertices
-                    .iter()
-                    .map(|vertex| {
-                        crate::actor_load::rig_gpu_vertex(vertex, Some(&preview.rig_pose.palette))
-                    })
-                    .collect::<Vec<_>>(),
+                Some(rig) => {
+                    let surface = rig
+                        .surfaces
+                        .get(range.surface_index)
+                        .ok_or("stage rig surface disappeared")?;
+                    // An outline shell keeps its line's colour.
+                    let color = surface.vertex_color();
+                    let palette = &preview.rig_pose.palette;
+                    surface
+                        .vertices
+                        .iter()
+                        .map(|vertex| {
+                            crate::actor_load::rig_gpu_vertex(vertex, Some(palette), color)
+                        })
+                        .collect::<Vec<_>>()
+                }
                 None => surfaces
                     .get(range.surface_index)
                     .ok_or("stage model surface disappeared")?

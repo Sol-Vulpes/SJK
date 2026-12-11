@@ -103,7 +103,8 @@ pub(crate) fn list(vfs: &VirtualFileSystem) -> Vec<HudChoice> {
         "1",
         "",
     ));
-    choices.push(HudChoice::own("SJK radial", HudStyle::Radial));
+    choices.push(HudChoice::own("SJK radial", HudStyle::RadialGlass));
+    choices.push(HudChoice::own("SJK radial classic", HudStyle::Radial));
     choices.push(HudChoice::own("SJK classic", HudStyle::Classic));
     choices
 }
@@ -124,7 +125,9 @@ pub(crate) fn current(
     let position = |wanted: &dyn Fn(&HudChoice) -> bool| choices.iter().position(wanted);
     let game = |choice: &HudChoice| choice.style == HudStyle::Game;
     match style {
-        HudStyle::Classic | HudStyle::Radial => position(&|choice| choice.style == style),
+        HudStyle::Classic | HudStyle::Radial | HudStyle::RadialGlass => {
+            position(&|choice| choice.style == style)
+        }
         HudStyle::Game => match source(files) {
             Source::Text => {
                 position(&|choice| game(choice) && source(&choice.files) == Source::Text)
@@ -285,6 +288,7 @@ pub(crate) mod tests {
                 "Jedi Knight II",
                 "Text only",
                 "SJK radial",
+                "SJK radial classic",
                 "SJK classic",
             ]
         );
@@ -312,8 +316,9 @@ pub(crate) mod tests {
         assert_eq!(find(HudStyle::Game, "3", ""), Some(3));
         assert_eq!(find(HudStyle::Game, "2", ""), Some(4));
         assert_eq!(find(HudStyle::Game, "1", ""), Some(5));
-        assert_eq!(find(HudStyle::Radial, "1", ""), Some(6));
-        assert_eq!(find(HudStyle::Classic, "1", ""), Some(7));
+        assert_eq!(find(HudStyle::RadialGlass, "1", ""), Some(6));
+        assert_eq!(find(HudStyle::Radial, "1", ""), Some(7));
+        assert_eq!(find(HudStyle::Classic, "1", ""), Some(8));
         assert_eq!(find(HudStyle::Game, "ui/other.txt", ""), None);
     }
 

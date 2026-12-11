@@ -35,19 +35,32 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 = ui_effects: Menu effects: buttons that press and shimmer, a lamp and lights under the pointer, counting credits and names that resolve; off keeps the menus still.
 
 - Community holosigns (TempleNight, Qira's Lounge, The Council, Kinter) are drawn as their maps intend again, glowing signs instead of flat opaque pictures: a shortened `rgbGen wave` keeps its shader, as in base JA _(Sol)_
+- Collection > Tags lists every GIF tag you hold: with many credits cards it showed only the first few, so a GIF tag you made went missing from the wall though the hub kept it and the blank tag paid for it _(Kushina, PR #469)_
 - Shaders with a `random` wave flicker randomly as in base JA, instead of pulsing like a sine wave _(Sol, after base JA)_
+- Esc menu: the server's name, map and mode show once, in the match part at the right, the map and mode in white; the line over it is gone _(Kushina, PR #495)_
 - Surfaces whose shader uses vertex colours (`rgbGen vertex`) take their vertex transparency, as in base JA _(Sol, after base JA)_
+- Rig models: an `outline` line in the manifest gives a model a toon outline, as anime models have, round every surface or one material in its own width and colour (or none), following the silhouette from every side and moving with the hair and cloth _(Kushina)_
 - Smaller session logs: shader conflicts are summed up per archive, a stock emote rig that does not fit is tried once, and blank centre prints are no longer logged _(Sol)_
+- No more stutter when a player joins with, or picks, a saber hilt not seen yet on the map: hilts load in the background like player models, the saber on a plain hilt for that moment _(Kushina, PR #500)_
 - Status bar: your toys now stand on the left; Settings > HUD > Status bar can put them back on the right (`cg_statusBarToysSide`), make the bar smaller or larger (`cg_statusBarSize`) and pick a clear, glass or dark background (`cg_statusBarGlass`); the match's time left now sits on the left too, after your score _(Sol)_
+- FPS readout: Settings > HUD > Frame times under FPS (`cg_drawFPSDetails`) off leaves only the number, like 142fps, and the readout no longer shows over the menus _(Kushina, PR #496)_
 - Tactical mode: choose from which level servers' texture swaps (remaps) go: Minimal, Medium, Max or never (`cg_tacticalRemaps`, Settings > Game options > Tactical hides remaps). They go and come back at once, in duels too, without touching your own remap settings _(Sol, after Creo's idea)_
 - Tactical Minimal also hides playstyle badges, and Medium hides feats _(Sol)_
+- Rig models: a `dynamic` line can say `hands`, so hair and cloth are kept out of the hands and fingers as well as the arms _(Kushina, PR #481)_
 - Settings > Maps and remaps lists the maps you set without or with remaps; delete a name there to unblock it, no console needed _(Sol)_
+- Colour moods: turn the game's colours to Cinema, Vivid, Golden hour, Moonlight, Blossom, Aurora, Neon, Ember, Old film or Noir (`r_colorMood`, Settings > Graphics > Image), as strong as you like (`r_colorMoodStrength`); blades stay bright and the HUD keeps its colours. The tone curve gets a Soft choice, half the filmic one: its contrast without the dark corners, and white stays white (`r_toneCurve 2`) _(Kushina, PR #499)_
+- Rig models: hair, tails and cloth swing the same under 60 FPS as at 60, and stiff ones no longer fly apart at a low frame rate _(Kushina, PR #482)_
 - Server browser: the search finds players too: type a friend's name and the servers they play on show, with their name under the server's _(Sol, after base JA's Find Player)_
+- Rig models: a `dynamic` line can say `taper`, so a lock of hair holds near its root and flows at its tip _(Kushina, PR #483)_
 - Server browser: the search also matches game types, mods (JA+, JAPRO) and addresses, and new Mod and Ping filters under Show are kept between sessions _(Sol)_
 - Server browser: the list opens sorted as you left it, and server names sort without their colour codes _(Sol)_
+- Rig models: a `roundlight` line lights an anime face as if round, so it shades smoothly with no hard shadow beside the nose, toon shading included _(Kushina, PR #485)_
 - Settings: each search result says where it lives (for example "HUD > Nameplates"), and searches of several words work in any order ("size nameplate") _(Sol)_
+- Models: a shader stage can say `warmSkin`, so skin catches light softly and warmly instead of looking like painted plastic, toon shading included _(Kushina, PR #486)_
 - Settings: the new Changed chip (or searching "changed") lists every setting you moved from its default, each with its reset _(Sol)_
 - Settings: a search that finds key bindings (like "lowjump") counts them on Key bindings; Enter or a click opens them with your search _(Sol)_
+- Models: a shader stage can say `hairSheen`, so hair catches a band of light across its strands, hard-edged under toon shading _(Kushina, PR #488)_
+- Models: a shader stage can say `eyeGlint`, so an eye catches a small light that follows the viewer _(Kushina, PR #489)_
 - Settings: the search understands more of the words players use: American spellings (color), zoom, third person, ssao, dlss, lag, nametag, toys and more _(Sol)_
 - New Settings rows: Widescreen FOV (Display), Packets per second and Download server files (Network) _(Sol)_
 - Effects gallery: `ui_effectsGallery` shows the SJK UI's new effects (lamp, meteors, spotlight, moving border, text reveal, sparkles, tilt) side by side to choose from; Menu effects (`ui_effects`, Settings > Interface) turns them off _(Sol, after Aceternity UI's ideas)_
@@ -55,8 +68,37 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Effects gallery, page 2: `ui_effectsGallery` gets a second page (Tab, Q/E or its buttons) with eight more SJK UI elements to choose from: a tile edge glowing near the pointer, a shimmer over a button, a decrypting title, a counting number, flip words, focus cards, a dock with springing labels and a press with a ripple; the spotlight and tilt now follow only the real pointer _(Sol, after Aceternity UI's ideas)_
 - Settings, Esc menu and quick wheel icons are redrawn in colour: gold symbols on dark glass, each ringed in its section's colour (Display cyan, Sound violet, Controls blue, Gameplay red, HUD green, Chat pink, online steel, SJK's own gold), so sections are easier to find at a glance; the status bar's and Collection's toy icons follow the wheel's _(Sol)_
 - Menus come alive: buttons sink when clicked and the main one ripples and shimmers under the pointer, the keyboard's button carries a running light, a lamp lights the main page's servers' heading as it appears, Collection tiles light up under the pointer, and Profile tabs focus on the one you point at _(Sol, after Aceternity UI's ideas)_
+- Shorter freezes when a player comes in with a new model, or dies with it the first time: the model is prepared off the render thread and goes in over several frames (one model held the picture for 0.24 seconds) _(Kushina, PR #501)_
 - Credits and kyber shards count up after a gain (Holocrons, Forge, status bar), and holocron prizes and new medals' names resolve letter by letter _(Sol)_
 - Menu effects keep still over a match while Tactical mode is on; Settings > Interface > Menus > Menu effects (`ui_effects`) turns them all off _(Sol)_
+- SJK UI: chosen and focused rows no longer carry a gold bar at their side: they sit on a soft lit band whose gold edge glows nearest the pointer, easing in and out (Settings, main page, server browser, Create game, player pages, SJK chat, Esc menu, Collection and the smaller pages) _(Sol)_
+- SJK UI: buttons light their edge under the pointer, segments press and ripple, switches slide when flipped, fields, colour chips and pop-up cards glow under the pointer, Settings headings appear word by word, and a light sweeps the loading line _(Sol, after Aceternity UI's ideas)_
+- Server browser: the chosen server's name resolves letter by letter, its map picture leans towards the pointer under a soft light, and player counts and pings count to their new values _(Sol)_
+- Collection comes alive: the hall's tiles rise in one after another, names appear and counts tick up; the tile under the pointer lights, glows and leans while the others dim, on every Collection page and Holocrons too _(Sol, after Aceternity UI's ideas)_
+- Rarity no longer shows as a coloured bar on tiles or rows: Uncommon and up take a tinted glass and edge in their colour, Rare and up a soft glow from the top; a new medal arrives under a lamp _(Sol)_
+- Key caps are little glass keys now: the key you hold sinks its caps on every page, flashing gold and rippling; clickable ones (Esc back) glow under the pointer _(Sol)_
+- Key bindings: the key waiting to be bound listens with a running light and a breathing gold, a new key lands with a press, and a key that also does another action shows an ember edge _(Sol)_
+- Main page: the lamp over Recent servers is gone _(Sol)_
+- No more coloured bars on the side in the HUD: a chat line that mentions you, feats' medals, the player card, the vote card and the weapon/Force selector are lit as a whole, with a glowing edge _(Sol)_
+- Legendary and Mythical things catch a smoother, slower sheen everywhere, now also along their row in the Kybers list and on their hover card; hover cards light up with a glowing edge in the thing's colour and their name appearing word by word _(Sol)_
+- Opening a holocron: a lamp lights over the prize as the crate stops and as it arrives, and Legendary or Mythical prizes shimmer _(Sol)_
+- Nameplates: a new Glow style (Settings > HUD > Nameplate style, `cg_nameplateStyle 3`): dark glass with a gold edge that glows towards your crosshair, names that resolve as players come into view and a shimmer over vouched players; still with menu effects off or in Tactical mode _(Sol)_
+- Menus: a soft glass pill slides behind whatever you point at (main page, Settings, server browser, Profile tabs, Collection) and squeezes with a ripple when you click _(Sol, after Aceternity UI's ideas)_
+- Forge: tabs as a sliding segmented control, balances in glass capsules, prices that tick up, a countdown pill, and a burst with the name resolving when a trade completes _(Sol)_
+- Settings: the Key bindings icon is a single key cap _(Sol)_
+- SJK UI loading screen redone: the map's picture sits in a framed window and the rest is yours: your character lit under a lamp with sabers on, your name resolving, your worn kyber, three random things from your collection and a random SJK tip; the world is no longer drawn under it _(Sol)_
+- SJK radial HUD: a new glass look (`cg_hudStyle radialglass`) with gold edges, glowing bars with a bright head, a light running up a meter as it fills, a white flash on what a hit takes and counting numbers; the first look stays as "SJK radial classic" and your saved choice is kept _(Sol)_
+- Quick wheel: glass sectors with gold rims, a light that slides as you move, the icon lifting, sectors rising in as it opens, the name revealed in the middle and a ripple from your pick _(Sol)_
+- The Uncommon holocron (Jedi cube) and the Mythical holocron (engram) are redesigned as clean models: a bevelled steel cube with glass panels, glowing channels and jewelled corners, and a faceted gold gem of 20 engraved plates that still breathes around its core _(Sol)_
+- Medals keep their painted pictures and now shine: the metal catches a light that follows your mouse, a band of light crosses now and then, glints twinkle, painted lights pulse and glow, and a rim of the medal's colour glows round it (pop-up, Collection > Honors close-up, Profile, Identity; `ui_effects`) _(Sol)_
+- The new-medal pop-up turns the medal once as it drops in, then rocks and settles facing you _(Sol)_
+- The Videographer medal is retired for now: it no longer shows anywhere and is no longer given _(Sol)_
+- The Box hunt has a kiss of death: when the mark and a hunter share a JA+ `amkiss`, the hunter is out as if the mark had killed them, and both earn the new Kiss of Death achievement; the hunt rings the old alarm again when it picks a mark _(Sol)_
+- Retired achievements you hold have their own Legacy page on the Achievements board and no longer count in "n of total" _(Sol)_
+- F8 opens Camera control from the game menu even when F8 is bound; in play your bind still wins _(Sol)_
+- Seasonal decorations: Kushina's Christmas decorations (and t1_danger's snow) can be turned off on their own while other map fixes stay (Settings > Gameplay > Maps and remaps, `cg_mapEditsSeasonal`, on by default); the map editor gets a Season row and `mapedit_season` _(Sol, decorations by Kushina)_
+- Rig models' left hand eases on and off a two-handed hilt instead of snapping at its ends, and a nearly straight elbow keeps its side _(Sanjisan, PR #477)_
+- Settings > Mods: **Let these players kiss (JA+)** (`japlus.antiAmKissAllow`, empty by default) lets the players you name, separated by commas, kiss you while Push away kiss attempts is on; part of a name is enough and colours and case do not matter _(Sanjisan, PR #468)_
 
 ## 2026.1209.1 (Beta) | 09/12/2026
 

@@ -55,7 +55,30 @@ impl Panel {
         else {
             return;
         };
-        hover::draw(&mut self.ui, frame, anchor, &card, alpha);
+        let lit = hover::Lit {
+            shown_ms: self.hover.shown_ms(now),
+            rare: self.rare_of(token, inputs),
+        };
+        hover::draw_lit(&mut self.ui, frame, anchor, &card, alpha, lit);
+    }
+
+    /// The tier whose sheen the card of the thing `token` stands for catches: a blade's
+    /// on Kybers (Legendary and up, held, [`crate::rarity_fx::sheen_over`]); `None` for
+    /// anything else.
+    fn rare_of(&self, token: u16, inputs: &Inputs<'_>) -> Option<crate::rarity_fx::Item> {
+        if self.tab == Tab::Forge {
+            return None;
+        }
+        let row = usize::from(token.checked_sub(SHADER_BASE)?);
+        if row >= self.shader_count {
+            return None;
+        }
+        let skin = self.skin_at(row)?;
+        Some(crate::rarity_fx::Item::of(
+            skin.tier,
+            inputs.holdings.unlock(skin.id).is_some(),
+            crate::rarity_fx::Size::Full,
+        ))
     }
 
     /// What the card of the thing `token` stands for says; `None` for anything else (a
@@ -287,7 +310,7 @@ fn achievement_card(
     let done = standing.is_some_and(|standing| standing.unlocked.is_some());
     let secret = kind.hidden && !done;
     let counted = match kind.source {
-        _ if kind.retired => crate::achievements::RETIRED_NOTE,
+        _ if kind.retired => crate::achievements::LEGACY_NOTE,
         Source::Client(_) => "Counted by SJK in your matches on servers.",
         Source::Hub => "Counted by the SJK hub.",
     };
@@ -643,7 +666,11 @@ mod tests {
         };
         let card = achievement_card(surveyor, Some(&held));
         assert_eq!(card.title, "Surveyor");
-        assert!(card.lines[1].words.starts_with("No longer obtainable."));
+        assert!(
+            card.lines[1]
+                .words
+                .starts_with("Legacy: no longer obtainable.")
+        );
         assert_eq!(card.lines[2].words, "Unlocked 10/10/2026");
     }
 

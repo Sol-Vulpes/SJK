@@ -890,8 +890,10 @@ reported to collide.
   sync in `sjk_chat_frame.rs`) and the game server's public and team chat
   (`ChatOverlay::note_game_mention`, as a line joins the feed; a whisper notifies as one
   already, `cl_privateChatFlash`).
-- **What it does:** the line is drawn on a gold band with a gold bar at its left, in the
-  game's chat feed and on the SJK chat page; and, once per sender in 30 seconds
+- **What it does:** the line is lit as a whole: a warm gold band in a thin gold edge, the
+  edge glowing (`hud_light::lit`), in the game's chat feed and on the SJK chat page (no
+  side bar anywhere since 10/12/2026; the composer's list under `@` lights its chosen name
+  the same way); and, once per sender in 30 seconds
   (`mentions::Limiter`, by SJK key or by the game slot and name), the mention's ping plays
   (`*sjk/mention`, made from the game's talk sound a fourth higher with one bright echo,
   [sjk_chat_sound.rs](../crates/sjk-viewer/src/audio/sjk_chat_sound.rs); it replaces the
