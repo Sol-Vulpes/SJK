@@ -488,7 +488,11 @@ in the red attack `BOTH_ATTACK3`, shirokosjk 0.31 to 1.96, foshinsjk 0.13 to 1.9
 `BOTH_STAND2`, `BOTH_SABERFAST_STANCE`, `BOTH_A3__L__R`, `BOTH_STAND1`, `BOTH_STAND9`,
 `BOTH_MELEE1` and `BOTH_ENGAGETAUNT` no frame moved on any of the seven rigs.
 `BOTH_GESTURE1`, a hand brought to the face, moves the arm in a few frames on each rig,
-by at most 4 units. Not measured: how it looks in game.
+by at most 4 units. Tried in game (11/12/2026) on katsutest and nine other rig models: the
+red stance holds the blade clear of the head, hats, halos and ears included, the hand on the
+hilt. The red attacks can still pass the blade through a big head (anime and chibi
+proportions): the push moves only the arm, at most 6 units, and the swing's blade sweeps
+across the face, so keeping it out would need the swing itself changed.
 
 ### Code map
 
