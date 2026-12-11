@@ -1227,6 +1227,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Draw blades stock, in their own colour, to save GPU time: 0 off, 1 other players' blades, 2 every blade, yours too",
         ),
         CvarDefinition::new(
+            crate::camera_uniform::NEAR_FADE_CVAR,
+            false,
+            archive,
+            "Fade saber blades, their trails and heat out right in front of the camera, where they cost the most; first person keeps them whole",
+        ),
+        CvarDefinition::new(
             crate::effect_aux::saber_rain_steam::CVAR,
             1_i64,
             archive,

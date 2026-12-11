@@ -18,16 +18,24 @@ pub(crate) struct CameraUniform {
 
 /// The view flag (`CameraUniform::_padding` bit 5) that fades blades, their trails and their
 /// heat close to the camera, and skips their shading right before it (`saber.wgsl` and
-/// `saber_trail.wgsl` `near_fade`): the scene's own view sets it, unless it is first person,
-/// where the player's own blade is always that close (Kushina, 07/12/2026: a blade that
-/// filled the view cut the frame rate).
+/// `saber_trail.wgsl` `near_fade`): with [`NEAR_FADE_CVAR`] on the scene's own view sets it,
+/// unless it is first person, where the player's own blade is always that close (Kushina,
+/// 07/12/2026: a blade that filled the view cut the frame rate).
 pub(crate) const NEAR_FADE: f32 = 32.0;
 
-/// The scene view's flags: `sky_only_fog` (bit 1), and [`NEAR_FADE`] unless the camera
-/// is the player's own eyes (`first_person`).
-pub(crate) fn scene_flags(sky_only_fog: bool, first_person: bool) -> f32 {
+/// The switch for [`NEAR_FADE`] (archived, live): off by default, so blades stay whole up
+/// close as in the stock game.
+pub(crate) const NEAR_FADE_CVAR: &str = "r_saberNearFade";
+
+/// The scene view's flags: `sky_only_fog` (bit 1), and [`NEAR_FADE`] with `near_fade`
+/// ([`NEAR_FADE_CVAR`]) unless the camera is the player's own eyes (`first_person`).
+pub(crate) fn scene_flags(sky_only_fog: bool, near_fade: bool, first_person: bool) -> f32 {
     let fog = if sky_only_fog { 2.0 } else { 0.0 };
-    let near = if first_person { 0.0 } else { NEAR_FADE };
+    let near = if near_fade && !first_person {
+        NEAR_FADE
+    } else {
+        0.0
+    };
     fog + near
 }
 
@@ -89,11 +97,16 @@ mod tests {
     use super::{NEAR_FADE, scene_flags};
 
     #[test]
-    fn the_scene_view_fades_blades_near_the_eye_except_in_first_person() {
-        assert_eq!(scene_flags(false, false), NEAR_FADE);
-        assert_eq!(scene_flags(true, false), 2.0 + NEAR_FADE);
-        assert_eq!(scene_flags(false, true), 0.0);
-        assert_eq!(scene_flags(true, true), 2.0);
+    fn the_scene_view_fades_blades_near_the_eye_only_when_asked_and_not_in_first_person() {
+        assert_eq!(scene_flags(false, true, false), NEAR_FADE);
+        assert_eq!(scene_flags(true, true, false), 2.0 + NEAR_FADE);
+        assert_eq!(scene_flags(false, true, true), 0.0);
+        assert_eq!(scene_flags(true, true, true), 2.0);
+        // Off, the default: no view fades a blade.
+        for first_person in [false, true] {
+            assert_eq!(scene_flags(false, false, first_person), 0.0);
+            assert_eq!(scene_flags(true, false, first_person), 2.0);
+        }
     }
 
     #[test]
