@@ -874,6 +874,7 @@ fn moved(command: DrawCommand, offset: [f32; 2]) -> Option<DrawCommand> {
         | DrawCommand::TexturedQuad { .. }
         | DrawCommand::TexturedQuadUv { .. }
         | DrawCommand::TexturedQuadTurned { .. }
+        | DrawCommand::PictureShine { .. }
         | DrawCommand::Polygon { .. }
         | DrawCommand::StrafeAura { .. }
         | DrawCommand::CardShine { .. }

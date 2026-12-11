@@ -105,6 +105,15 @@ pub enum DrawCommand {
         texture: TextureId,
         color: Color,
     },
+    /// A painted picture made to shine ([`crate::PictureShine`], shaded as
+    /// [`crate::picture_shine_shade`]): its rim and bloom reach
+    /// [`crate::PICTURE_SHINE_MARGIN`] of its larger side past `rect`. Renderers that
+    /// cannot shade it draw the plain picture at the shine's alpha.
+    PictureShine {
+        rect: Rect,
+        texture: TextureId,
+        shine: crate::PictureShine,
+    },
     /// Textured rectangle with explicit texture coordinates at its corners
     /// (top-left, top-right, bottom-right, bottom-left), for rotated or
     /// scrolling images.
@@ -225,6 +234,7 @@ impl DrawCommand {
             | Self::Text { rect, .. }
             | Self::TexturedQuad { rect, .. }
             | Self::TexturedQuadUv { rect, .. }
+            | Self::PictureShine { rect, .. }
             | Self::CardShine { rect, .. }
             | Self::Effect { rect, .. }
             | Self::Backdrop { rect, .. }
@@ -269,6 +279,15 @@ impl DrawCommand {
             | Self::TexturedQuadTurned { rect, .. }
             | Self::CardShine { rect, .. }
             | Self::Backdrop { rect, .. } => Some(rect),
+            Self::PictureShine { rect, .. } => {
+                let reach = crate::PICTURE_SHINE_MARGIN * rect.width.max(rect.height);
+                Some(Rect::new(
+                    rect.x - reach,
+                    rect.y - reach,
+                    rect.width + reach * 2.0,
+                    rect.height + reach * 2.0,
+                ))
+            }
             Self::Effect { rect, effect } => {
                 let (pieces, count) = crate::effect_pieces(&effect, rect);
                 pieces[..count].iter().copied().reduce(Rect::union)

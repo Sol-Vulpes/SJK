@@ -25,7 +25,7 @@ use crate::menu::classic::layout::{Entry, Page, Panel, Span};
 use crate::menu::classic::panel::{Frame, PanelFrame};
 use crate::settings::SettingsMenu;
 use image::{GrayImage, Rgba, RgbaImage};
-use sjk_ui::{DrawCommand, DrawList, Rect};
+use sjk_ui::{Color, DrawCommand, DrawList, Rect};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -369,6 +369,26 @@ fn raster(
                         source,
                         uv,
                         color(*c, o),
+                        false,
+                        additive,
+                    );
+                }
+            }
+            // A shining picture is drawn plain here; the GPU shades its shine.
+            DrawCommand::PictureShine {
+                rect,
+                texture,
+                shine,
+            } => {
+                if let Some((source, _, additive)) = art(*texture) {
+                    let uv = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+                    textured(
+                        image,
+                        *rect,
+                        clip,
+                        source,
+                        uv,
+                        color(Color::new(1.0, 1.0, 1.0, shine.alpha), o),
                         false,
                         additive,
                     );
