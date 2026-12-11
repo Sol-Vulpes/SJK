@@ -53,6 +53,9 @@ const LEAN: f32 = 0.7;
 const SWAY_SECONDS: [f32; 2] = [9.0, 13.0];
 const SWAY: [f32; 2] = [0.55, 0.35];
 const SWAY_HOLD: f32 = 0.45;
+/// How far a live medal turns and leans towards the pointer at the edge of its picture
+/// (radians): the 3D model's lean, in place of the picture's.
+const LIVE_LEAN: [f32; 2] = [0.45, 0.22];
 /// The device on the whole picture's ribbon when the effects are off: its middle and
 /// its size, shares of the picture's side.
 const ART_DEVICE: [f32; 2] = [0.5, 0.2];
@@ -256,6 +259,10 @@ pub(crate) struct Art {
     pub(crate) hover: Option<Hover>,
     /// The page's clock, for the motion.
     pub(crate) seconds: f32,
+    /// Drawn live from its 3D model in this pose ([`super::model`]) rather than as its
+    /// picture: where a medal is shown largest. Its rank's lean then turns the model
+    /// itself.
+    pub(crate) live: Option<super::model::Pose>,
 }
 
 impl Art {
@@ -268,7 +275,30 @@ impl Art {
             alpha: 1.0,
             hover: None,
             seconds,
+            live: None,
         }
+    }
+
+    /// The same, drawn live from its 3D model in `pose`.
+    pub(crate) fn live(self, pose: super::model::Pose) -> Self {
+        Self {
+            live: Some(pose),
+            ..self
+        }
+    }
+
+    /// The texture it is drawn with: its live model's, asked for this frame, or its
+    /// picture. The live one leans towards `hover` (rank III and up).
+    fn texture(&self, hover: Option<Hover>) -> sjk_ui::TextureId {
+        let Some(mut pose) = self.live else {
+            return self.medal.art();
+        };
+        if let Some(hover) = hover {
+            pose.turn += LIVE_LEAN[0] * hover.at[0] * hover.hold;
+            pose.tilt += LIVE_LEAN[1] * hover.at[1] * hover.hold;
+        }
+        super::model::show(self.medal, self.rect.width.max(self.rect.height), pose);
+        self.medal.live()
     }
 
     /// The medallion's middle and radius in the picture.
@@ -311,15 +341,15 @@ pub(crate) fn draw_art_as(list: &mut DrawList, art: Art, on: bool) {
     if faded {
         let _ = list.push(DrawCommand::PushOpacity(art.alpha));
     }
-    let picture = |list: &mut DrawList| {
+    let picture = |list: &mut DrawList, texture| {
         let _ = list.push(DrawCommand::TexturedQuad {
             rect,
-            texture: art.medal.art(),
+            texture,
             color: Color::new(1.0, 1.0, 1.0, 1.0),
         });
     };
     if !on || art.rank == Rank::Issued {
-        picture(list);
+        picture(list, art.texture(None));
         if art.rank > Rank::Issued {
             device(
                 art.rank,
@@ -354,7 +384,9 @@ pub(crate) fn draw_art_as(list: &mut DrawList, art: Art, on: bool) {
             }
         })
     });
-    if let Some(hover) = hover {
+    let texture = art.texture(hover);
+    // A live medal leans in 3D ([`Art::texture`]); a picture leans in the plane.
+    if let Some(hover) = hover.filter(|_| art.live.is_none()) {
         let lean = Hover {
             at: hover.at.map(|at| at * LEAN),
             hold: hover.hold,
@@ -403,14 +435,14 @@ pub(crate) fn draw_art_as(list: &mut DrawList, art: Art, on: bool) {
             knockout: None,
         });
     }
-    picture(list);
+    picture(list, texture);
     // Polished: the sweep of metal light, in the medal's colour.
     if let Some(travel) = sheen(art.medal, seconds) {
         let tint = lit(glow, 0.55);
         crate::medal_popup::award::band(
             list,
             rect,
-            art.medal.art(),
+            texture,
             -0.3 + 1.6 * travel,
             (travel * PI).sin(),
             [1.2 + 1.3 * tint.r, 1.2 + 1.3 * tint.g, 1.2 + 1.3 * tint.b],
@@ -436,7 +468,7 @@ pub(crate) fn draw_art_as(list: &mut DrawList, art: Art, on: bool) {
             seconds,
         );
     }
-    if hover.is_some() {
+    if hover.is_some() && art.live.is_none() {
         let _ = list.push(DrawCommand::PopTransform);
     }
     if faded {

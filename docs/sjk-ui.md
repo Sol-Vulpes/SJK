@@ -2622,7 +2622,10 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   video bounties not open; Sol, 09/12/2026) hang there only once given
   (`collection_medals::shelved`). The one chosen has a gold
   mark on the rail at its clasp and a brighter glow; up close on the right (x 1120 to
-  1824) the whole medal at 400 on its glow, its name at 54 (gold when given), when it
+  1824) the whole medal at 400 on its glow, live from its 3D model
+  ([3D medals](#3d-medals)): it sways slowly on its ribbon, a band of light crosses its
+  metal every 7 s, and from rank III it turns and leans towards the pointer in 3D (a
+  medal not held is the dark model, its lamp low), its name at 54 (gold when given), when it
   was given, what it is for with the kyber it brings ("Comes with the Glitch
   blade, a kyber."; nothing for a medal that brings none, Supporter), the team's note in quotes under "From the SJK team", and
   who sees it. A dotted rail and "More medals will hang here as the SJK team adds
@@ -3540,9 +3543,11 @@ screen's one memorable thing, on the main page's 16:9 frame.
 - **Top:** "New medal" in gold (Rajdhani 24; "New medal · 1 of 3" when several
   wait; "Promoted to Holo" when its rank rose, [Medal ranks](identity.md#medal-ranks))
   over "From the SJK team" (muted, Exo 2 17).
-- **Medal:** its whole picture in its rank's light, 340 across, from y 172, centred; behind its
+- **Medal:** the whole medal in its rank's light, 340 across, from y 172, centred; behind its
   medallion a soft gold glow, a thin gold ring and a ring of holo ticks turning once
-  every four minutes, as the main page's ring does.
+  every four minutes, as the main page's ring does. Since 10/12/2026 (Sol: "remake the
+  medals into 3d models, with better effects too") it is the medal's 3D model drawn live
+  ([3D medals](#3d-medals)), its picture standing in until the model's first frame.
 - **Words:** the name with its count in gold (Rajdhani 56, centre line at y 600),
   what it is for (Exo 2 20, up to two lines), "Rank III Engraved · Given dd/mm/yyyy"
   (muted, 16), and
@@ -3559,13 +3564,64 @@ third of its size and lands a little past it (ease-out, about 0.5 s), light burs
 from the medallion (glow, two gold rings, a flash, twenty falling sparks), a gold arc
 sweeps the ring, a band of light crosses the medal, and the words fade up and rise
 into place one group after another, all within 1.8 s. Waiting, the glow breathes,
-a softer band crosses every 6 s and six sparkles twinkle. Enter, Space, Right,
+a softer band crosses every 6 s and six sparkles twinkle. The live model adds its own
+moves (`award::pose`, with the menus' effects on; off, it faces, lit, still): it comes
+down leaning back and spinning a turn and a quarter, settling face on as it lands; the
+lamp over it lights it as it comes (its metal dark until then); the bands of light are
+a strip of light running across its metal in 3D instead of the picture drawn brighter,
+and as one passes the medallion's rim a glint catches there (two four-pointed sparkles,
+upper left and upper right); waiting, it sways slowly on its ribbon (0.32 rad each way
+over 9 s, a slight nod over 13 s); leaving, it turns away a little. Enter, Space, Right,
 Escape or a click finish the entrance at once, then take the button: the medal lifts
 away and everything fades in 0.32 s. Only the medal moves on its own, and only
 because it arrived. Every moment stays under 260 of the canvas's 320 draw commands
 and its 32 text runs, with the button above the keys inside the window (a test
 sweeps every medal with no note and the longest ones, alone and first of several,
 nine moments, 1080p, 4K, 4:3, 21:9 and 720 lines, in the families and in Inter).
+
+## 3D medals
+
+10/12/2026, Sol's request ("remake the medals into 3d models, with better effects
+too"). Every medal is a 3D model built by
+[scripts/medals/build_medals.py](../scripts/medals/build_medals.py) (Blender, headless) from
+the 2D art's shapes: the ribbon a curved cloth strip in its ribbon bar's stripes (the
+Tester's slanted as hazard tape, as its 2D art had them) on a bar, the bail, and the
+medallion in bevelled relief (Tester's bronze cog round a steel cog with a chunky
+lightsaber hilt whose emitter is lit and leaves a short orange flame; Contributor's
+silver hexagon with a circuit tree whose traces and ten nodes glow cyan; Bug Hunter's
+gunmetal ring and lugs round deep green scope glass with a glowing crosshair and a bug
+in relief; Supporter's and Videographer's gold
+and steel star round an amber or cyan gem, Videographer's with a film camera on it).
+The script bakes each vertex's occlusion (rays cast round it), so recesses are darker.
+The models are `assets/medals/models/<id>.medal` ([model.rs](../crates/sjk-viewer/src/medals/model.rs),
+the format in the script).
+
+Where a medal is shown large (the new medal pop-up, the Collection's medal up close)
+the screen asks for it live (`medals::model::show`, through `rank::Art::live`) and draws
+`Medal::live`'s texture: the UI renderer draws each asked medal into a texture as large
+as it is drawn ([medal_model.rs](../crates/sjk-viewer/src/ui_renderer/medal_model.rs),
+`medal_model.wgsl`), 4x multisampled, its metals reflecting a small studio (a key
+softbox upper left, a cool fill, a rim light in the medal's own colour, the lamp over it
+and the moving band of light). The metal is spun round the medallion's middle (rubbed
+along on the bar), with fine scratches that catch the light, grime in the recesses and
+brighter worn edges; the ribbons are a plain weave with a satin sheen; glass and gems
+glow from within, deepest at their edges, the light bent to the lower right, under a
+clear coat with a hot spot and a fresnel rim (a flat pane, as Bug Hunter's, is shaded
+as a low dome). The lit parts and the hot spots are also written to a second target,
+which the finish spreads into a halo round them (only what shines blooms). The grain
+is faded out where it is finer than a pixel. It is framed exactly as the pictures, so every effect
+laid over them (rank lights, glow, rings) still lands on the medallion. About 20 000
+triangles a medal, drawn only on frames a screen asks; the textures are let go 10 s
+after the last ask. A GPU error turns the live medals off for the session and the
+pictures stand in. Motion follows `ui_effects` (`effects::enabled`): off, the medal
+faces, lit, still.
+
+Every other place (the rail of medals, the Profile, Identity, the player card, ribbon
+bars' medallions, the hall's tiles) keeps the pictures in `assets/medals`, which are
+now drawn from the same models by the same renderer (the ignored test
+`medal_model_pictures` with `SJK_WRITE_MEDAL_PICTURES=1`: the whole medal at 1024 scaled
+to 512, the medallion alone at 256 scaled to 128), so a small medal and a large one
+match. World shots: `world_shot_medal_models.rs`.
 
 ## Graphics reload
 
