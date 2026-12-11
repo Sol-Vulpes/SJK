@@ -3264,6 +3264,7 @@ like this one.",
                 gpu.open_quick_wheel(&bound("general"))
                     .expect("the wheel opens");
                 gpu.quick_wheel.moved([50.0, -50.0]);
+                gpu.quick_wheel.settle();
                 println!(
                     "{}",
                     shoot(&mut gpu, 4, &format!("{prefix}-general")).display()
@@ -3280,16 +3281,19 @@ like this one.",
                 gpu.open_quick_wheel(&bound("toys"))
                     .expect("the wheel opens");
                 gpu.quick_wheel.moved([0.0, -90.0]);
+                gpu.quick_wheel.settle();
                 println!("{}", shoot(&mut gpu, 4, "duel6-wheel-toys").display());
                 gpu.illuminate.set_on(false);
                 gpu.quick_wheel.cancel();
                 gpu.open_quick_wheel(&bound("weather"))
                     .expect("the wheel opens");
                 gpu.quick_wheel.moved([70.0, 50.0]);
+                gpu.quick_wheel.settle();
                 println!("{}", shoot(&mut gpu, 12, "duel6-wheel-weather").display());
                 gpu.quick_wheel.cancel();
                 gpu.open_quick_wheel(&bound("weather"))
                     .expect("the wheel opens");
+                gpu.quick_wheel.settle();
                 println!("{}", shoot(&mut gpu, 4, "duel6-wheel-middle").display());
                 // The second board's icons on three full pages, the last with
                 // a custom command and three of the first board's beside them.
@@ -3297,10 +3301,12 @@ like this one.",
                 let settled = Instant::now() - Duration::from_secs(1);
                 gpu.quick_wheel.open(second_board_pages(), 0, settled);
                 gpu.quick_wheel.moved([60.0, -60.0]);
+                gpu.quick_wheel.settle();
                 for page in 1..=3 {
                     let name = format!("duel6-wheel-icons-{page}");
                     println!("{}", shoot(&mut gpu, 4, &name).display());
                     gpu.quick_wheel.turn(1, settled);
+                    gpu.quick_wheel.settle();
                 }
             }
         });

@@ -120,6 +120,21 @@ struct Open {
     /// The choice highlighted when the pointer last moved or the page changed:
     /// the move cue plays only when another one is.
     highlighted: Option<usize>,
+    /// When it opened: its sectors rise in ([`ring::Motion`]).
+    opened: Instant,
+    /// The choice lit as last drawn, the one lit before it, and when the light moved
+    /// (set as it is drawn): the light slides from one to the other.
+    lit: Option<usize>,
+    lit_before: Option<usize>,
+    lit_at: Option<Instant>,
+}
+
+/// A picked choice rippling while the wheel fades out ([`ring::PICK`]).
+#[derive(Clone, Copy, Debug)]
+struct Closing {
+    open: Open,
+    picked: usize,
+    at: Instant,
 }
 
 /// The mouse buttons that change page while the wheel is open.
@@ -134,6 +149,8 @@ pub(crate) enum Button {
 /// Quick wheel state and its draw list.
 pub(crate) struct QuickWheel {
     open: Option<Open>,
+    /// The wheel just closed on a pick, still drawn a moment (effects only).
+    closing: Option<Closing>,
     pages: Vec<ShownPage>,
     /// The id of the page shown last, which a bare `+wheel` opens on.
     last: String,
@@ -157,6 +174,7 @@ impl Default for QuickWheel {
     fn default() -> Self {
         Self {
             open: None,
+            closing: None,
             pages: Vec::new(),
             last: String::new(),
             scroll: 0.0,
@@ -191,6 +209,7 @@ impl QuickWheel {
         }
         let page = page.min(pages.len() - 1);
         self.pages = pages;
+        self.closing = None;
         self.remember(page);
         match &mut self.open {
             Some(open) if open.page != page => {
@@ -207,6 +226,10 @@ impl QuickWheel {
                     pointer: [0.0; 2],
                     arrived: None,
                     highlighted: None,
+                    opened: now,
+                    lit: None,
+                    lit_before: None,
+                    lit_at: None,
                 });
             }
         }
@@ -235,9 +258,11 @@ impl QuickWheel {
     /// Close without running anything.
     pub(crate) fn cancel(&mut self) {
         self.open = None;
+        self.closing = None;
     }
 
-    /// Close and return the highlighted choice's command (its run cue played).
+    /// Close and return the highlighted choice's command (its run cue played). With
+    /// the effects on, the wheel stays drawn a moment, the choice rippling as it fades.
     pub(crate) fn release(&mut self) -> Option<String> {
         let highlighted = self.highlighted();
         let open = self.open.take()?;
@@ -247,8 +272,33 @@ impl QuickWheel {
             .map(|choice| choice.command.clone());
         if command.is_some() {
             self.cue(Cue::WheelRun);
+            self.closing = highlighted
+                .filter(|_| crate::menu::sjk::effects::enabled())
+                .map(|picked| Closing {
+                    open,
+                    picked,
+                    at: Instant::now(),
+                });
         }
         command
+    }
+
+    /// Whether the wheel is drawn: open, or fading out on a pick.
+    pub(crate) fn is_drawn(&self) -> bool {
+        self.open.is_some() || self.closing.is_some()
+    }
+
+    /// Hold the wheel's motion at rest, as if opened and pointed long ago (world shots).
+    #[cfg(test)]
+    pub(crate) fn settle(&mut self) {
+        let long_ago = Instant::now() - Duration::from_secs(5);
+        let highlighted = self.highlighted();
+        if let Some(open) = &mut self.open {
+            open.opened = long_ago;
+            open.lit = highlighted;
+            open.lit_before = None;
+            open.lit_at = Some(long_ago);
+        }
     }
 
     /// Mouse movement while open, in raw counts: moves the pointer, never past
@@ -363,8 +413,32 @@ impl QuickWheel {
 
     /// Lay the wheel out in the middle of `viewport` at time `now` ([`ring`]).
     pub(crate) fn build(&mut self, viewport: [f32; 2], now: Instant) {
-        let highlighted = self.highlighted();
-        let open = self.open;
+        if self.closing.is_some_and(|closing| {
+            now.saturating_duration_since(closing.at).as_secs_f32() >= ring::PICK
+        }) {
+            self.closing = None;
+        }
+        let mut highlighted = self.highlighted();
+        // The light moved since the last frame: it slides from where it was.
+        if let Some(open) = &mut self.open
+            && open.lit != highlighted
+        {
+            open.lit_before = open.lit;
+            open.lit = highlighted;
+            open.lit_at = Some(now);
+        }
+        let seconds = |at: Instant| now.saturating_duration_since(at).as_secs_f32();
+        let (open, picked) = match (self.open, self.closing) {
+            (Some(open), _) => (Some(open), None),
+            (None, Some(closing)) => {
+                highlighted = Some(closing.picked);
+                (
+                    Some(closing.open),
+                    Some((closing.picked, seconds(closing.at))),
+                )
+            }
+            (None, None) => (None, None),
+        };
         let Self { pages, canvas, .. } = self;
         canvas.begin_transparent(viewport);
         let shown = open.and_then(|open| Some((open, pages.get(open.page)?)));
@@ -440,6 +514,18 @@ impl QuickWheel {
                         &GIFS_EMPTY
                     } else {
                         &ring::EMPTY
+                    },
+                    motion: ring::Motion {
+                        opened: seconds(open.opened),
+                        lit: (
+                            if picked.is_some() {
+                                None
+                            } else {
+                                open.lit_before
+                            },
+                            open.lit_at.map_or(10.0, seconds),
+                        ),
+                        picked,
                     },
                 },
             );
@@ -620,7 +706,7 @@ pub(crate) fn append(gpu: &mut crate::GpuState, viewport: [f32; 2], visible: boo
     if gpu.quick_wheel.is_open() && gpu.text_has_keyboard() {
         gpu.quick_wheel.cancel();
     }
-    if !gpu.quick_wheel.is_open() {
+    if !gpu.quick_wheel.is_drawn() {
         return;
     }
     if !(visible || gpu.quick_wheel.shown_without_a_game()) {

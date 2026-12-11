@@ -659,6 +659,7 @@ impl WheelEditor {
                 arrival: (1.0, 0.0),
                 hint: false,
                 empty: &ring::EMPTY,
+                motion: ring::Motion::SETTLED,
             },
         );
         let mut y = PREVIEW[1] + ring::REACH * PREVIEW_SCALE + 30.0;
