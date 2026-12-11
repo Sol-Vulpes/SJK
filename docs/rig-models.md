@@ -672,8 +672,8 @@ loads it again from the new files, without a restart or a map load.
 - **Not read again:** the map, its sounds and the shader scripts (a new or changed
   shader script needs the next map; the images an unchanged script maps are read
   again); the menus' character grid follows (the catalogue refresh `fs_restart`
-  does), the menu stage still shows the driver. Body copies already in the corpse pool
-  keep the old model until the next map.
+  does); the menu stage keeps the model it built until it builds one again. Body
+  copies already in the corpse pool keep the old model until the next map.
 - **Check:** the world shot `rig_reload_reads_a_replaced_pack_without_a_map_load`
   (`SJK_TEST_DEMO`, `SJK_TEST_RIG`, `JKA_GAME_DATA`) dresses a demo's players in the rig
   model, swaps its pack for a copy at half the scale in a GameData of hard links and
@@ -687,8 +687,9 @@ loads it again from the new files, without a restart or a map load.
   cut hides and shows.
 - In first person, JoF's body view (the saber arm drawn) does not show a rig model's
   body: it is one surface, with no head to hide. The classic first person applies.
-- Menus (Character, Profile) still show the driver model; the character grid lists a
-  rig model with an `icon_default` picture under "High quality", and picking it
+- The menus' stage (the loading screen, Character, Collection) shows a rig model
+  posed from its driver in the stance, but plays no emotes. The character grid lists
+  a rig model with an `icon_default` picture under "High quality", and picking it
   wears it.
 - Only the player sees it: other players see the rig model only when they have the
   same folder; otherwise they see their own fallback for an unknown model, as for any
@@ -718,8 +719,8 @@ What went wrong or nearly did, so the next change does not repeat it:
   indices per triangle at load; a test pins it.
 - **Bolts stay on the driver.** Anything read through `surface_bolt_matrix` on the
   driver GLM lands where Kyle's bones are: the saber floated beside the paw. Player
-  bolts go through `PlayerPreview::bolt`; a new player bolt use must too (the menu
-  stage still reads the driver directly, which is fine while menus show the driver).
+  bolts go through `PlayerPreview::bolt`; a new player bolt use must too. The menu
+  stage poses the rig before reading its hand bolts (`menu_stage::pose_rig`).
 - **What the driver's matrices are.** The per-bone matrices are skinning matrices
   (posed times inverse base pose, the matrix that moves a base-pose vertex); a bone's
   posed position is that matrix applied to its base-pose translation.

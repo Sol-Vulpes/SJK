@@ -136,8 +136,19 @@ fn read(model: &str, stance: &'static str, sources: Sources) -> Result<Read, Str
     }
     let frame = animation_frame(&preview.sequence, 0.0);
     let mut scene = FlattenedScene::default();
-    let (draws, vertex_ranges) =
-        append_actor_mesh(&mut scene, &preview, frame).map_err(|error| error.to_string())?;
+    // A rig model draws its own mesh, not its driver's (`crate::rig_model`).
+    let (draws, vertex_ranges) = match preview.rig.clone() {
+        Some(rig) => {
+            let matrices = preview
+                .animation
+                .frame_matrices(frame)
+                .map_err(|error| error.to_string())?;
+            pose_rig(&mut preview, &rig, &matrices);
+            crate::actor_load::append_rig_mesh(&mut scene, &rig, Some(&preview.rig_pose.palette))
+        }
+        None => append_actor_mesh(&mut scene, &preview, frame),
+    }
+    .map_err(|error| error.to_string())?;
     let textures = crate::world_materials::warm_entity_materials(
         &vfs,
         &shaders,
