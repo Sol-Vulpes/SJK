@@ -374,7 +374,7 @@ mod empty_hilt_tests {
 
     /// Hub #197 (`saber saber_empty saber_left`): an empty community hilt, a model made of
     /// its blade tag alone, flattens to no vertices. In a match it is appended to the
-    /// shared buffers mid-match (`clientinfo_refresh::load_hilt`); that must raise no wgpu
+    /// shared buffers mid-match (`hilt_loads.rs`); that must raise no wgpu
     /// error, the way the menu stage's zero-sized buffer did (#214, `menu_stage::sabers`).
     #[test]
     #[ignore = "requires an available GPU; uses no installed game assets"]

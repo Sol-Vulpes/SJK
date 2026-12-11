@@ -970,7 +970,10 @@ that changes during the match (a join, `/model`, a forced-model or mute change) 
 read on a worker, at most three at once: its files, its mesh and its textures
 decoded there, then uploaded by the render thread, one model a frame
 ([player_loads.rs](../crates/sjk-viewer/src/player_loads.rs)); until then the player
-keeps the model they had, and a new player shows the stand-in actor. Loaded inside
+keeps the model they had, and a new player shows the stand-in actor. A saber hilt not
+shown yet on this map loads the same way
+([hilt_loads.rs](../crates/sjk-viewer/src/hilt_loads.rs)), its saber on the fallback
+hilt meanwhile. Loaded inside
 one frame before 10/10/2026, it was a stutter players felt on every join. Once a loaded
 model is on its player, their clientinfo is applied again (`catch_up_clientinfo`): a
 joiner's clientinfo comes before they spawn with no sabers, the sabers they spawn with
