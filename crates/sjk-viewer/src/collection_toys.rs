@@ -364,6 +364,12 @@ fn icon(name: &str) -> TextureId {
     )
 }
 
+/// Toy `toy`'s name and picture (its place in the order of [`TOYS`]), for the SJK UI's
+/// loading screen's tiles (`menu/sjk/loading_showcase.rs`); `None` past the last.
+pub(crate) fn shown(toy: usize) -> Option<(&'static str, TextureId)> {
+    TOYS.get(toy).map(|shown| (shown.name, icon(shown.icon)))
+}
+
 /// Toy `toy`'s picture (its place in the order of [`TOYS`]), for the hall's Toys tile.
 pub(super) fn picture(toy: usize) -> TextureId {
     icon(TOYS[toy.min(TOY_COUNT - 1)].icon)
