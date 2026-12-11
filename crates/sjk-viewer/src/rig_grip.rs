@@ -164,7 +164,13 @@ impl LeftGrip {
 }
 
 /// Which of the arm's three joints `joint` moves with: the nearest it hangs under.
-fn part(rig: &RigModel, joint: usize, shoulder: usize, elbow: usize, wrist: usize) -> Part {
+pub(super) fn part(
+    rig: &RigModel,
+    joint: usize,
+    shoulder: usize,
+    elbow: usize,
+    wrist: usize,
+) -> Part {
     let mut at = Some(joint);
     while let Some(current) = at {
         if current == wrist {
@@ -182,7 +188,7 @@ fn part(rig: &RigModel, joint: usize, shoulder: usize, elbow: usize, wrist: usiz
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Part {
+pub(super) enum Part {
     Other,
     Upper,
     Fore,
@@ -237,7 +243,7 @@ struct SolvedArm {
 }
 
 /// A turn by `rotation` about `centre`.
-fn about(centre: Vec3A, rotation: Quat) -> Affine3A {
+pub(super) fn about(centre: Vec3A, rotation: Quat) -> Affine3A {
     Affine3A::from_translation(centre.into())
         * Affine3A::from_quat(rotation)
         * Affine3A::from_translation((-centre).into())
