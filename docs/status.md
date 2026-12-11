@@ -277,6 +277,21 @@ growing process, a machine out of commit and a full card apart
 ([rendering.md](rendering.md#host-memory)). Verified: clippy, sjk-gpu-memory's tests.
 Not run in the client.
 
+## Rig models: `roundlight`, anime faces lit round (07/12/2026)
+
+`feat/rig-round-shading`, based on `main` `d297a471d`. An anime face's real normals let the
+game's light, and toon bands more so, put hard shadows beside the nose and under the lips.
+`roundlight <material> [<share>]` ([rig-models.md](rig-models.md#round-light-anime-faces))
+turns that glTF material's normals by the share (0.7 when left out) towards the direction out
+from the middle of all its vertices, at load (`round_normals`), so the face shades as one
+smooth ball. `Surface` keeps its glTF material's name for it.
+
+Tests: four vertices round a middle, all facing front, keep their normals without the line,
+point straight out from the middle with share 1, lean half way at 0.5 (the one turned right
+round kept), the last line on a material winning and another material untouched; the default
+leans further than a half; the manifest rejects a bare, out-of-range or non-numeric line.
+Older clients reject a manifest using it. Not seen in a running client yet.
+
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 
 Foshin's logs (hub #354, log request 16, 2026.1204.1, RTX 3060, driver 621.47): opening the

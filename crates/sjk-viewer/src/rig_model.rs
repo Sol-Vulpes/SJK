@@ -197,6 +197,9 @@ pub(crate) struct Manifest {
     pub(crate) layers: Vec<(String, String, Option<f32>)>,
     /// The `eyes` line's joints, which turn towards the player's look target ([`eyes`]).
     pub(crate) eyes: Vec<String>,
+    /// `roundlight` lines: a glTF material lit as if round ([`round_normals`]), and how
+    /// much (0 to 1).
+    pub(crate) rounds: Vec<(String, f32)>,
 }
 
 /// The driver's bones whose rig joints (from their bone map entry to the joint it
@@ -336,6 +339,7 @@ impl Manifest {
             dynamic: Vec::new(),
             layers: Vec::new(),
             eyes: Vec::new(),
+            rounds: Vec::new(),
         };
         for (number, line) in text.lines().enumerate() {
             let line = line.split("//").next().unwrap_or("").trim();
@@ -382,6 +386,17 @@ impl Manifest {
                     manifest
                         .layers
                         .push(((*outer).to_owned(), (*inner).to_owned(), Some(within)));
+                }
+                ["roundlight", material] => {
+                    manifest.rounds.push(((*material).to_owned(), ROUND_SHARE));
+                }
+                ["roundlight", material, share] => {
+                    let share = share
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|share| (0.0..=1.0).contains(share))
+                        .ok_or_else(bad)?;
+                    manifest.rounds.push(((*material).to_owned(), share));
                 }
                 ["eyes", joints @ ..] if !joints.is_empty() => manifest
                     .eyes
@@ -634,6 +649,8 @@ pub(crate) fn sole(mesh: &Glm) -> Option<f32> {
 #[derive(Clone, Debug)]
 pub(crate) struct Surface {
     pub(crate) shader: String,
+    /// Its glTF material's name, which `roundlight` lines name.
+    pub(crate) material: Option<String>,
     pub(crate) vertices: Vec<Vertex>,
     pub(crate) indices: Vec<u32>,
 }
@@ -793,6 +810,63 @@ fn body_capsules(
                 }),
         )
         .collect()
+}
+
+/// How much a `roundlight` line without a share turns its material's normals.
+const ROUND_SHARE: f32 = 0.7;
+
+/// Light each `rounds` material as if round, as anime faces are drawn: each vertex's
+/// normal turned by its share towards the direction from the middle of all that material's
+/// vertices (their bounding box's centre) out to the vertex. A face then shades as one
+/// smooth ball under any light, with no hard shadow beside the nose or under the lips, and
+/// toon bands (`r_toonModels`) cross it in clean curves. A normal that would vanish (the
+/// two directions opposite at a share of a half) is kept. The last line on a material wins;
+/// names are case-insensitive.
+fn round_normals(surfaces: &mut [Surface], rounds: &[(String, f32)]) {
+    let mut last: Vec<(&str, f32)> = Vec::new();
+    for (material, share) in rounds {
+        match last
+            .iter_mut()
+            .find(|(name, _)| name.eq_ignore_ascii_case(material))
+        {
+            Some(entry) => entry.1 = *share,
+            None => last.push((material, *share)),
+        }
+    }
+    for (material, share) in last {
+        let named = |surface: &Surface| {
+            surface
+                .material
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case(material))
+        };
+        let (mut low, mut high) = (Vec3A::splat(f32::MAX), Vec3A::splat(f32::MIN));
+        for vertex in surfaces
+            .iter()
+            .filter(|surface| named(surface))
+            .flat_map(|surface| &surface.vertices)
+        {
+            let position = Vec3A::from_array(vertex.position);
+            low = low.min(position);
+            high = high.max(position);
+        }
+        if low.x > high.x {
+            continue;
+        }
+        let middle = (low + high) * 0.5;
+        for vertex in surfaces
+            .iter_mut()
+            .filter(|surface| named(surface))
+            .flat_map(|surface| &mut surface.vertices)
+        {
+            let out = (Vec3A::from_array(vertex.position) - middle).normalize_or_zero();
+            let normal = Vec3A::from_array(vertex.normal);
+            let turned = normal.lerp(out, share).normalize_or_zero();
+            if out != Vec3A::ZERO && turned != Vec3A::ZERO {
+                vertex.normal = turned.to_array();
+            }
+        }
+    }
 }
 
 /// glTF (+Y up, +Z front) to the GLA's model space (+Z up, -Y front): the axes a
@@ -1364,7 +1438,7 @@ impl RigModel {
             .into());
         }
         let normals = Mat3::from(axes);
-        let surfaces = model
+        let mut surfaces = model
             .primitives
             .into_iter()
             .map(|primitive| {
@@ -1410,6 +1484,7 @@ impl RigModel {
                     .base_color_image
                     .as_deref()
                     .map_or_else(|| UNTEXTURED_SHADER.to_owned(), |uri| join(base, uri));
+                let material = primitive.material;
                 // glTF fronts wind counter-clockwise, the game's clockwise (its
                 // default `cull front` hides the other side), so each triangle turns.
                 let mut indices = primitive.indices;
@@ -1418,11 +1493,26 @@ impl RigModel {
                 }
                 Ok(Surface {
                     shader,
+                    material,
                     vertices,
                     indices,
                 })
             })
             .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+        for (material, _) in &manifest.rounds {
+            let known = surfaces.iter().any(|surface| {
+                surface
+                    .material
+                    .as_deref()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(material))
+            });
+            if !known {
+                crate::log::progress(format_args!(
+                    "rig model {base}: {MANIFEST}: no material {material:?} for roundlight"
+                ));
+            }
+        }
+        round_normals(&mut surfaces, &manifest.rounds);
         if !chains.is_empty() {
             let capsules = body_capsules(&map, &joints, &driven, &chains, &surfaces, |name| {
                 joint_index(name)

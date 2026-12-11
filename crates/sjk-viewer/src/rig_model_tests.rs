@@ -97,6 +97,68 @@ fn a_manifest_reads_every_key_and_rejects_nonsense() {
 }
 
 #[test]
+fn a_roundlight_line_turns_its_materials_normals_out_from_its_middle() {
+    let mut model = rig();
+    let primitive = &mut model.primitives[0];
+    primitive.material = Some("Face".into());
+    // Left, right, front and back of a middle at 1.6 m, all facing the front (glTF +Z,
+    // the game's -Y).
+    primitive.positions = vec![
+        [-0.1, 1.6, 0.0],
+        [0.1, 1.6, 0.0],
+        [0.0, 1.6, 0.1],
+        [0.0, 1.6, -0.1],
+    ];
+    primitive.normals = vec![[0.0, 0.0, 1.0]; 4];
+    primitive.texture_coordinates = vec![[0.0; 2]; 4];
+    primitive.joints = vec![[1, 0, 0, 0]; 4];
+    primitive.weights = vec![[1.0, 0.0, 0.0, 0.0]; 4];
+    let normals = |text: &str| {
+        let rig = RigModel::fit(model.clone(), "", &manifest(text), &driver()).unwrap();
+        assert_eq!(rig.surfaces[0].material.as_deref(), Some("Face"));
+        rig.surfaces[0]
+            .vertices
+            .iter()
+            .map(|vertex| Vec3A::from_array(vertex.normal))
+            .collect::<Vec<_>>()
+    };
+    let near = |a: Vec3A, b: Vec3A| (a - b).length() < 1e-4;
+    let plain = normals("");
+    assert!(
+        plain.iter().all(|normal| near(*normal, Vec3A::NEG_Y)),
+        "{plain:?}"
+    );
+    // All the way: straight out from the middle.
+    let round = normals("roundlight face 1");
+    assert!(
+        near(round[0], Vec3A::NEG_X) && near(round[1], Vec3A::X),
+        "{round:?}"
+    );
+    assert!(
+        near(round[2], Vec3A::NEG_Y) && near(round[3], Vec3A::Y),
+        "{round:?}"
+    );
+    // Half way, the sides lean out; the back, turned right round, keeps its normal.
+    let half = normals("roundlight Face 0.5");
+    let lean = Vec3A::new(-1.0, -1.0, 0.0).normalize();
+    assert!(near(half[0], lean), "{half:?}");
+    assert!(near(half[3], Vec3A::NEG_Y), "{half:?}");
+    // The last line on a material wins; another material is untouched.
+    assert_eq!(normals("roundlight face 1\nroundlight face 0.5"), half);
+    assert_eq!(normals("roundlight hair 1"), plain);
+    let default = normals("roundlight face");
+    assert!(default[0].x < lean.x, "{default:?}");
+    for bad in [
+        "roundlight",
+        "roundlight face 2",
+        "roundlight face -0.1",
+        "roundlight face x",
+    ] {
+        assert!(Manifest::parse(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn an_eyes_line_names_the_joints_that_look() {
     let parsed = manifest("eyes eye_l eye_r\n");
     assert_eq!(parsed.eyes, ["eye_l", "eye_r"]);
