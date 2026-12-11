@@ -2490,3 +2490,212 @@ fn walk_against_the_driver() {
         );
     }
 }
+
+/// The saber blade against the head in the saber stances, on installed rig models and on
+/// Kyle: how near the blade's line (the right hand bolt's +Z, 2 to 40 units out) comes to
+/// the head's vertices (the rig's carried by its head joint, Kyle's `head` and `hair`
+/// surfaces), and how many lie within a unit of it, over every frame of each stance.
+/// `SJK_TEST_RIGS` names the models, comma-separated (packs `zzz_sjk-model-<name>.pk3` or
+/// `rig_<name>.pk3` in `base`).
+#[test]
+#[ignore = "needs JKA_GAME_DATA and installed rig models"]
+fn saber_stances_keep_the_blade_out_of_the_head() {
+    let (Some(data), Ok(names)) = (
+        std::env::var_os("JKA_GAME_DATA").map(std::path::PathBuf::from),
+        std::env::var("SJK_TEST_RIGS"),
+    ) else {
+        println!("JKA_GAME_DATA or SJK_TEST_RIGS is not set: skipped");
+        return;
+    };
+    let base = data.join("base");
+    let names: Vec<String> = names
+        .split(',')
+        .map(|n| n.trim().to_ascii_lowercase())
+        .collect();
+    let mut vfs = VirtualFileSystem::new();
+    let mut packs: Vec<std::path::PathBuf> = std::fs::read_dir(&base)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let file = path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_ascii_lowercase();
+            file.starts_with("assets") && file.ends_with(".pk3")
+                || names.iter().any(|name| {
+                    file == format!("rig_{name}.pk3") || file == format!("zzz_sjk-model-{name}.pk3")
+                })
+        })
+        .collect();
+    packs.sort();
+    for pack in &packs {
+        vfs.mount_pk3(pack).unwrap();
+    }
+    let read = |path: &str| vfs.read(path).unwrap().unwrap().bytes;
+    let gla = Gla::parse(&read("models/players/_humanoid/_humanoid.gla")).unwrap();
+    let kyle = sjk_model::Glm::parse(&read("models/players/kyle/model.glm")).unwrap();
+    let kyle_skin = sjk_model::Skin::parse(&read("models/players/kyle/model_default.skin"));
+    let config =
+        sjk_model::AnimationConfig::parse(&read("models/players/_humanoid/animation.cfg")).unwrap();
+    let hand = kyle.surface_bolt_bone("*r_hand", 0).unwrap();
+    let cranium = gla.bones.iter().position(|b| b.name == "cranium").unwrap();
+    let stances = [
+        "BOTH_STAND2",
+        "BOTH_SABERFAST_STANCE",
+        "BOTH_SABERSLOW_STANCE",
+        "BOTH_A3_T__B_",
+        "BOTH_A3__L__R",
+        "BOTH_STAND1",
+        "BOTH_ATTACK1",
+        "BOTH_ATTACK3",
+        "BOTH_GESTURE1",
+        "BOTH_ENGAGETAUNT",
+        "BOTH_MELEE1",
+        "BOTH_STAND9",
+        "BOTH_SALUTE",
+    ];
+    // Nearest distance of `points` to the blade of `bolt`, and how many within a unit.
+    let measure = |bolt: &[[f32; 4]; 3], points: &mut dyn Iterator<Item = Vec3A>| {
+        let bolt = affine(bolt);
+        let axis = bolt.matrix3.z_axis.normalize();
+        let (mut nearest, mut inside) = (f32::MAX, 0);
+        for point in points {
+            let along = (point - bolt.translation).dot(axis).clamp(2.0, 40.0);
+            let distance = point.distance(bolt.translation + axis * along);
+            nearest = nearest.min(distance);
+            inside += usize::from(distance < 1.0);
+        }
+        (nearest, inside)
+    };
+    let rigs: Vec<(String, RigModel)> = names
+        .iter()
+        .filter_map(|name| {
+            let directory = format!("models/players/{name}");
+            let manifest = super::manifest(&vfs, &directory, "default").ok()??;
+            Some((
+                name.clone(),
+                RigModel::load(&vfs, &directory, &manifest, &gla, &kyle).ok()?,
+            ))
+        })
+        .collect();
+    let mut scratch = Scratch::default();
+    for stance in stances {
+        let Some(sequence) = config.get(stance) else {
+            continue;
+        };
+        let report = |who: &str, worst: (f32, usize, usize)| {
+            println!(
+                "{stance:>22} {who:>16}: nearest {:6.2} units (frame {}), {} head vertices within a unit",
+                worst.0, worst.2, worst.1
+            );
+        };
+        let mut worst = (f32::MAX, 0, 0);
+        for frame in 0..sequence.frame_count {
+            let matrices = gla.frame_matrices(sequence.first_frame + frame).unwrap();
+            let bolt = kyle
+                .surface_bolt_matrix("*r_hand", 0, &matrices)
+                .unwrap()
+                .unwrap();
+            let surfaces = kyle.skin_pose_matrices(&kyle_skin, 0, &matrices).unwrap();
+            let (nearest, inside) = measure(
+                &bolt,
+                &mut surfaces
+                    .iter()
+                    .filter(|s| s.name == "head" || s.name == "hair")
+                    .flat_map(|s| &s.vertices)
+                    .map(|v| Vec3A::from_array(v.position)),
+            );
+            if nearest < worst.0 {
+                worst = (nearest, inside, frame);
+            }
+        }
+        report("kyle", worst);
+        for (name, rig) in &rigs {
+            // The head joint: driven by the cranium with no driven ancestor on it.
+            let on_cranium = |joint: usize| rig.driven[joint].is_some_and(|d| d.bone == cranium);
+            let Some(head) = (0..rig.joints.len()).find(|&joint| {
+                on_cranium(joint) && {
+                    let mut parent = rig.joints[joint].parent;
+                    while let Some(at) = parent.filter(|&at| !on_cranium(at)) {
+                        parent = rig.joints[at].parent;
+                    }
+                    parent.is_none()
+                }
+            }) else {
+                println!("{name}: no head joint");
+                continue;
+            };
+            let under_head = |mut joint: usize| loop {
+                if joint == head {
+                    return !rig.chains.joints.contains(&joint);
+                }
+                match rig.joints[joint].parent {
+                    Some(parent) if !rig.chains.joints.contains(&joint) => joint = parent,
+                    _ => return false,
+                }
+            };
+            // Before and after the blade is kept out of the head (`rig_blade.rs`), and
+            // how many frames moved the wrist, and how far at most.
+            let wrist = rig
+                .order
+                .iter()
+                .copied()
+                .find(|&j| rig.driven[j].is_some_and(|d| gla.bones[d.bone].name == "rhand"))
+                .unwrap();
+            let (mut before, mut after, mut moved, mut most, mut slip) =
+                ((f32::MAX, 0, 0), (f32::MAX, 0, 0), 0, 0.0_f32, 0.0_f32);
+            for frame in 0..sequence.frame_count {
+                let matrices = gla.frame_matrices(sequence.first_frame + frame).unwrap();
+                rig.pose_after(&matrices, None, &mut scratch, None);
+                let driver_bolt = kyle
+                    .surface_bolt_matrix("*r_hand", 0, &matrices)
+                    .unwrap()
+                    .unwrap();
+                let mut cleared = scratch.clone();
+                if rig.clear_head(&kyle, &matrices, &mut cleared) {
+                    moved += 1;
+                    most = most.max(
+                        cleared.pose[wrist]
+                            .translation
+                            .distance(scratch.pose[wrist].translation),
+                    );
+                    // The hand keeps its place on the hilt: the wrist in the hilt bolt's frame.
+                    let in_hilt = |posed: &Scratch| {
+                        let bolt = rig.retarget_bolt(hand, &matrices, Some(posed), driver_bolt);
+                        affine(&bolt)
+                            .inverse()
+                            .transform_point3a(posed.pose[wrist].translation)
+                    };
+                    slip = slip.max(in_hilt(&scratch).distance(in_hilt(&cleared)));
+                }
+                for (posed, worst) in [(&scratch, &mut before), (&cleared, &mut after)] {
+                    let bolt = rig.retarget_bolt(hand, &matrices, Some(posed), driver_bolt);
+                    let (nearest, inside) = measure(
+                        &bolt,
+                        &mut rig
+                            .surfaces
+                            .iter()
+                            .flat_map(|s| &s.vertices)
+                            .filter(|v| under_head(usize::from(v.joints[0])))
+                            .map(|v| Vec3A::from_array(skin(v, &posed.palette).0)),
+                    );
+                    if nearest < worst.0 {
+                        *worst = (nearest, inside, frame);
+                    }
+                }
+            }
+            report(name, before);
+            report(&format!("{name} cleared"), after);
+            println!(
+                "{stance:>22} {name:>16}: wrist moved in {moved} of {} frames, at most {most:.2} units, off the hilt by {slip:.3}",
+                sequence.frame_count
+            );
+            assert!(
+                slip < 0.05,
+                "{name} {stance}: the hand slid {slip} units on the hilt"
+            );
+        }
+    }
+}

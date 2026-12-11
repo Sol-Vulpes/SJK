@@ -454,6 +454,46 @@ hilt line and 0.45 further along than Kyle's; fitted, it is within 0.1, the midd
 knuckle within 0.15. Tried in game on several models (3 December 2026), they then
 held the hilt where Kyle does.
 
+### The blade kept out of the head
+
+The saber keeps the driver's orientation from the rig's joint, so where Kyle's blade
+passes close beside his head a rig with shorter arms or a bigger or more forward head
+puts it through its own. The strong (red) stance's ready pose (`BOTH_SABERSLOW_STANCE`)
+holds the blade up past the right ear, 2.7 units from Kyle's head; on katsutest (arms
+0.40 of its pelvis height, against 0.50 on most rigs) it passed 0.1 units from the head,
+288 head vertices within a unit of it (11/12/2026, reported as on every rig model).
+`RigModel::clear_head` ([rig_blade.rs](../crates/sjk-viewer/src/rig_blade.rs)) runs after
+the pose and before the left hand's grip (which follows the right): each head is its
+vertices thinned to one per quarter unit, the rig's those carried by its head joint or
+below (dynamic chains left out) and skinned as drawn, the driver's its GLM vertices on
+`cranium` or below. When the rig's blade (the hand bolt's +Z, 2 to 40 units out) is
+nearer its head than both 2 units (`CLEARANCE`) and the driver's own blade is to the
+driver's head, the upper arm turns about the shoulder to move the elbow across the blade,
+away from the near vertices, by the difference (three rounds, 6 units at most), and the
+forearm and hand slide along with the elbow without turning. The saber hangs on the bolt
+bone's anchor, the rig's forearm joint for Kyle's `*r_hand` (on `rradius`), and keeps the
+driver's orientation, so it slides with them and the hand stays on the hilt. (Moving the
+wrist alone left the blade where it was; turning the whole arm about the shoulder took
+the hand off the hilt, seen on katsutest in game, 11/12/2026.) The test checks the
+wrist keeps its place in the hilt's frame. A blade further out is left alone, so the other stances do not move;
+a hand the driver itself holds to its head keeps at most the driver's distance. Saber
+traces and hits stay the driver's; the fit stays out of a rig clip and the Ragdoll toy.
+
+Measured with the ignored test `saber_stances_keep_the_blade_out_of_the_head`
+(`SJK_TEST_RIGS`, comma-separated, packs `zzz_sjk-model-<name>.pk3` or
+`rig_<name>.pk3`), nearest head vertex to the blade over each animation, before and
+after: in `BOTH_SABERSLOW_STANCE`, katsutest 0.12 to 1.97, foshinsjk 0.14 to 1.55,
+katsusjk 1.08 to 1.85, sanjigato_xmas 1.32 to 1.92, emisjkv2 1.64 to 1.96 (Kyle 2.71);
+in the red attack `BOTH_ATTACK3`, shirokosjk 0.31 to 1.96, foshinsjk 0.13 to 1.97. In
+`BOTH_STAND2`, `BOTH_SABERFAST_STANCE`, `BOTH_A3__L__R`, `BOTH_STAND1`, `BOTH_STAND9`,
+`BOTH_MELEE1` and `BOTH_ENGAGETAUNT` no frame moved on any of the seven rigs.
+`BOTH_GESTURE1`, a hand brought to the face, moves the arm in a few frames on each rig,
+by at most 4 units. Tried in game (11/12/2026) on katsutest and nine other rig models: the
+red stance holds the blade clear of the head, hats, halos and ears included, the hand on the
+hilt. The red attacks can still pass the blade through a big head (anime and chibi
+proportions): the push moves only the arm, at most 6 units, and the swing's blade sweeps
+across the face, so keeping it out would need the swing itself changed.
+
 ### Code map
 
 | Step | Where |
@@ -468,6 +508,7 @@ held the hilt where Kyle does.
 | Dynamic joints (tails, capes), their settings and body capsules | `Settings`, `Capsule`, `Chains`, `simulate` and `on_the_ground` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs), `ground_under` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `ground_plane` and `Scratch::stand_on` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `dynamic_settings` and `body_capsules` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `RigModel::pose_after` |
 | Feet planted on the driver's ground | `Feet`, `Soles`, `sole`, `RigModel::with_feet`, `with_soles` and `planted` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), the ignored tests `feet_against_the_driver` and `walk_against_the_driver` |
 | Left hand put on a two-handed hilt | `LeftGrip` in [rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs), `RigModel::grip_hilt`, called after the pose in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `lineup_beside_a_stock_model` |
+| Saber blade kept out of the head | `HeadClearance` in [rig_blade.rs](../crates/sjk-viewer/src/rig_blade.rs), `RigModel::clear_head`, called before `grip_hilt` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `saber_stances_keep_the_blade_out_of_the_head` |
 | Bolts and Force points moved onto the rig | `PlayerPreview::bolt`, `RigModel::retarget_bolt` and `retarget_point`, [force_bones.rs](../crates/sjk-viewer/src/force_bones.rs) |
 | Dismemberment skipped, JoF first-person body off | [dismember.rs](../crates/sjk-viewer/src/dismember.rs), [actor_world_submission.rs](../crates/sjk-viewer/src/actor_world_submission.rs) |
 | Clips (emotes): read, converted, sampled, blended | [rig_clips.rs](../crates/sjk-viewer/src/rig_clips.rs), `RigModel::pose` and `play`, `emotes::playing` in [emotes.rs](../crates/sjk-viewer/src/emotes.rs) |
@@ -777,6 +818,10 @@ JKA_GAME_DATA=<GameData> SJK_TEST_DEMO=<demo.dm_26> SJK_TEST_RIG=<model folder n
 # to compare size and proportions or find stretched faces:
 JKA_GAME_DATA=<GameData> SJK_TEST_RIG=<model folder name> SJK_TEST_STOCK=<stock folder> \
   cargo test -p sjk-viewer --bins lineup_beside_a_stock_model -- --ignored --nocapture
+# The saber blade against the head in the saber stances (and a few other animations),
+# Kyle against installed rig models, before and after RigModel::clear_head:
+JKA_GAME_DATA=<GameData> SJK_TEST_RIGS=<name>,<name> \
+  cargo test --release -p sjk-viewer --bins saber_stances_keep_the_blade_out_of_the_head -- --ignored --nocapture
 # Host cost of animating a demo's players (release build for real numbers):
 JKA_GAME_DATA=<GameData> SJK_TEST_DEMO=<demo.dm_26> \
   cargo test --release -p sjk-viewer --bins animation_cost_on_a_demo -- --ignored --nocapture
