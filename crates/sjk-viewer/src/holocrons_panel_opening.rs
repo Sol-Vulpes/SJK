@@ -784,6 +784,7 @@ impl Panel {
                     Prize::Shader(found) => self.entrance_shader(frame, found, entered, seconds),
                     Prize::Shards(pile) => self.entrance_shards(frame, pile, entered),
                 }
+                self.reveal_light(frame, &shown[*index], entered);
                 if entered >= shown[*index].entrance()[1] {
                     match &shown[*index] {
                         Prize::Card(_) => self.words(frame, shown, *index, entered),
@@ -798,6 +799,68 @@ impl Panel {
             }
         }
         self.ceremony_keys(frame, &ceremony, elapsed);
+    }
+
+    /// The grand reveal's light over the prize on show, `entered` seconds into its
+    /// entrance (`docs/sjk-ui.md`, "Where the menus use them"): a lamp lit just above it
+    /// as it arrives, its cone in the prize's colour falling on it, and once it has
+    /// settled, a Legendary prize or better catching a slow sheen every four seconds
+    /// ([`crate::hud_light::sheen`]). Off: nothing.
+    fn reveal_light(&mut self, frame: &Frame, prize: &Prize, entered: f32) {
+        // Where it stands (frame pixels), its colour, when it arrives and its rank (2
+        // Legendary, 3 Mythical and up).
+        let shader_area = [
+            CARD_X - SHADER_WIDTH * 0.5,
+            SHADER_TOP,
+            SHADER_WIDTH,
+            SHADER_HEIGHT,
+        ];
+        let (rect, tone, lit_at, rank) = match prize {
+            Prize::Card(shown) => {
+                let faces = cards::faces::current();
+                let (top, width) = shown.place(&faces);
+                let tone = cards::tone_in(&faces, shown.rarity, shown.card.as_deref()).colour;
+                let rect = [
+                    CARD_X - width * 0.5,
+                    top,
+                    width,
+                    width * cards::look::ASPECT,
+                ];
+                (rect, tone, FLIP[1], shown.rarity.index.saturating_sub(1))
+            }
+            Prize::Shader(found) => {
+                let rank = match (found.skin, found.tag) {
+                    (Some(skin), _) => skin.tier.effect_rank(),
+                    (None, Some(tag)) => tag.tier.effect_rank(),
+                    (None, None) => holocrons::slot(found.tier).index,
+                };
+                (shader_area, found.colour(), TURN[0], rank)
+            }
+            Prize::Shards(_) => (shader_area, cards::shard::KYBER, TURN[0], 0),
+        };
+        let since = entered - lit_at;
+        if since < 0.0 {
+            return;
+        }
+        let fade_in = (since / 0.35).min(1.0);
+        crate::hud_light::reveal_lamp(&mut self.ui, frame, rect, tone, since, 0.85 * fade_in);
+        if rank >= 2 {
+            let [x, y, width, height] = rect;
+            let tone = Color::new(
+                tone.r + (1.0 - tone.r) * 0.55,
+                tone.g + (1.0 - tone.g) * 0.55,
+                tone.b + (1.0 - tone.b) * 0.55,
+                1.0,
+            );
+            crate::hud_light::sheen(
+                self.ui.draw_list_mut(),
+                frame.rect(x, y, width, height),
+                22.0 * frame.s,
+                tone,
+                crate::hud_light::sheen_at(since - 0.6, 4.0, 0.0).filter(|_| since >= 0.6),
+                if rank >= 3 { 0.62 } else { 0.5 },
+            );
+        }
     }
 
     /// The page's clock in seconds, for the finishes' motion.
@@ -1123,20 +1186,23 @@ impl Panel {
         };
         let title = stack.name_in(&faces);
         let tone = stack.tone_in(&faces);
-        text(
+        // The name resolves out of changing glyphs as it fades up (`docs/sjk-ui.md`,
+        // "Effects": decrypt).
+        self.ui.push_opacity(alpha);
+        crate::menu::sjk::effects::elements::decrypt(
             &mut self.ui,
-            TextFamily::Display,
-            format_args!("{title}"),
-            frame.rect(CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0),
-            42.0 * s,
-            fade(if card.finish.index == 2 {
+            frame,
+            &title,
+            [CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0],
+            42.0,
+            if card.finish.index == 2 {
                 color::gold_bright()
             } else {
                 tone.colour
-            }),
-            FontWeight::Semibold,
-            TextAlign::Center,
+            },
+            ((elapsed - CARD_WORDS).max(0.0) * 1_000.0) as u64,
         );
+        self.ui.pop_opacity();
         let tier = holocrons::slot(card.tier);
         text(
             &mut self.ui,
@@ -1287,6 +1353,8 @@ impl Panel {
             STRIP_RIGHT - STRIP_LEFT,
             height + 60.0,
         )));
+        // Where the prize's tile stands, once it rests: the lamp's.
+        let mut won_at = None;
         for (at, tile) in tiles.iter().enumerate() {
             let x = CARD_X - strip::TILE * 0.5 + at as f32 * pitch - distance;
             if x + strip::TILE + SMEAR_MAX < STRIP_LEFT || x > STRIP_RIGHT {
@@ -1301,6 +1369,9 @@ impl Panel {
                 10.0 * near
             };
             let dim = if won { 1.0 } else { 1.0 - 0.65 * lit };
+            if won && settled {
+                won_at = Some([x, STRIP_Y - lift, strip::TILE, height]);
+            }
             self.strip_tile(
                 frame,
                 *tile,
@@ -1322,6 +1393,23 @@ impl Panel {
             height + 60.0,
         );
         let _ = self.ui.draw_list_mut().push(DrawCommand::PopOpacity);
+        // The stop's reveal: a lamp lights over the prize as it rests, and a grand find
+        // catches a sheen as it lands (`hud_light`).
+        if let Some(rect) = won_at {
+            let since = elapsed - running;
+            crate::hud_light::reveal_lamp(&mut self.ui, frame, rect, item.colour(), since, lit);
+            if item.grand() {
+                let [x, y, width, tall] = rect;
+                crate::hud_light::sheen(
+                    self.ui.draw_list_mut(),
+                    frame.rect(x, y, width, tall),
+                    12.0 * s,
+                    color::gold_bright(),
+                    Some(since - 0.15).filter(|into| *into >= 0.0),
+                    0.6,
+                );
+            }
+        }
         marker(
             &mut self.ui,
             frame,
@@ -1974,16 +2062,19 @@ impl Panel {
         let alpha = ((entered - WORDS) / 0.4).clamp(0.0, 1.0);
         let fade = |colour: Color| Color::new(colour.r, colour.g, colour.b, colour.a * alpha);
         let tier = holocrons::slot(found.tier);
-        text(
+        // The kyber's (or tag's) name resolves out of changing glyphs as it fades up
+        // (`docs/sjk-ui.md`, "Effects": decrypt).
+        self.ui.push_opacity(alpha);
+        crate::menu::sjk::effects::elements::decrypt(
             &mut self.ui,
-            TextFamily::Display,
-            format_args!("{}", found.name),
-            frame.rect(CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0),
-            42.0 * s,
-            fade(found.colour()),
-            FontWeight::Semibold,
-            TextAlign::Center,
+            frame,
+            &found.name,
+            [CARD_X - 500.0, TITLE_Y, 1_000.0, 50.0],
+            42.0,
+            found.colour(),
+            ((entered - WORDS).max(0.0) * 1_000.0) as u64,
         );
+        self.ui.pop_opacity();
         let kind = match (found.skin, found.tag) {
             (Some(skin), _) => {
                 format!("{} {} kyber", skin.tier.symbol(), skin.tier.label())

@@ -54,7 +54,7 @@ impl GpuState {
         body.appearance = self.body_appearance(u16::from(body.client_num), &body.appearance);
         let id = EntityId::new(u64::from(body.entity_num) + 1);
         for name in body.sabers.iter().flatten() {
-            self.load_hilt(name)?;
+            self.want_hilt(name);
         }
         // Reuse only storage with the same appearance. Each active body needs
         // its own vertex ranges; sharing the live mesh overwrites its pose.

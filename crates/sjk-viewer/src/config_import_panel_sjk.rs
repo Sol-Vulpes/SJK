@@ -183,7 +183,7 @@ impl Panel {
             let focused = row == self.selected;
             let middle = top + ROW * 0.5;
             if focused {
-                kit::band(
+                crate::menu::sjk::lit::focus_band(
                     &mut self.ui,
                     frame,
                     [TEXT_X - 16.0, top, TEXT_WIDTH + 32.0, ROW],
@@ -260,7 +260,7 @@ impl Panel {
             let focused = row == self.selected;
             let middle = top + ROW * 0.5;
             if focused {
-                kit::band(
+                crate::menu::sjk::lit::focus_band(
                     &mut self.ui,
                     frame,
                     [TEXT_X - 16.0, top, TEXT_WIDTH + 32.0, ROW],

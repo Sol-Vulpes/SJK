@@ -15,6 +15,13 @@
 //! it every [`GLINT_PERIOD`] seconds and a few sparkles twinkle round it. On Next or
 //! Close everything lifts away and fades in [`EXIT`] seconds.
 //!
+//! With the menus' effects on (`ui_effects`), the medal also turns as it comes: one
+//! whole turn about its ribbon's upright, its plain dark back passing the eye halfway,
+//! slowing into place and rocking a little before it settles ([`flip`]); and its
+//! painted picture shines (`medals/rank.rs`, [`sjk_ui::PictureShine`]), coming up as it
+//! lands, the bands of light crossing it riding its painted metal and flaring its
+//! glints instead of the plain strips drawn over it.
+//!
 //! Everything is a draw-list primitive whose number is fixed (no allocation, a
 //! bounded count of sparks and sparkles), sized from the medal's own size so either
 //! look can place it. Every moment is a function of the seconds since the medal
@@ -38,6 +45,15 @@ const GLINT_TIME: f32 = 0.9;
 const SWEEP: (f32, f32) = (0.95, 1.65);
 /// Seconds of one breath of the glow behind a waiting medal (the emblem's core).
 const BREATH: f32 = 4.2;
+/// The medal's turn as it comes: how many whole turns, and when it turns (seconds),
+/// then how far it rocks after (radians) and when, and when its shine comes up.
+const FLIP_TURNS: f32 = 1.0;
+const FLIP: (f32, f32) = (0.05, 0.62);
+const ROCK: f32 = 0.5;
+const ROCK_TIME: (f32, f32) = (0.62, 1.35);
+const SHINE_IN: (f32, f32) = (0.5, 1.1);
+/// The medal's back as it turns: its picture this dark.
+const BACK: Color = Color::new(0.26, 0.24, 0.22, 1.0);
 /// Seconds the ring of ticks takes to turn once: the main page's ring's four minutes.
 const RING_TURN: f32 = 240.0;
 
@@ -169,6 +185,11 @@ impl Moment {
     }
 }
 
+/// When `words` start to come in, seconds into the medal's arrival.
+pub(crate) fn words_start(words: Words) -> f32 {
+    WORD_TIMES[words as usize].0
+}
+
 /// How far the words still have to rise into place, as a share of their line, at
 /// `opacity`.
 pub(crate) fn rise(opacity: f32) -> f32 {
@@ -253,6 +274,25 @@ pub(crate) fn glint(t: f32) -> Option<(f32, f32)> {
     }
     let eased = ease_in_out_cubic(progress);
     Some((-0.3 + 1.6 * eased, strength * (PI * progress).sin()))
+}
+
+/// How far the medal has turned about its upright `t` seconds in (radians; 0 faces the
+/// eye): one whole turn unwinding as it comes down, then a small rock dying away.
+/// Nothing when `moving` is off.
+pub(crate) fn flip(t: f32, moving: bool) -> f32 {
+    if !moving {
+        return 0.0;
+    }
+    let turn = FLIP_TURNS * TAU * (1.0 - ease_in_out_cubic(span(t, FLIP.0, FLIP.1)));
+    let settle = span(t, ROCK_TIME.0, ROCK_TIME.1);
+    let rock = ROCK * (1.0 - settle).powi(2) * (settle * 3.0 * PI).sin();
+    turn + rock
+}
+
+/// The window's points squeezed to `width` of their distance from the upright at `x`
+/// (a 3x3 matrix for [`DrawCommand::PushTransform`]): a flat picture turned about it.
+fn squash(x: f32, width: f32) -> [f32; 9] {
+    [width, 0.0, x * (1.0 - width), 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
 }
 
 /// Where the medal is drawn: its picture's settled square in window pixels.
@@ -381,25 +421,48 @@ impl Stage {
             }
         }
 
-        // The medal itself at its rank, then a band of light crossing it.
+        // The medal itself at its rank, turning as it comes, then a band of light
+        // crossing it: through its shine, or as strips over it when it is still.
         let drawn = self.drawn(&moment);
-        match crate::medals::Medal::from_art(self.texture) {
-            Some(medal) => crate::medals::rank::draw_art(
+        let moving = crate::menu::sjk::effects::enabled();
+        let facing = flip(t, moving).cos();
+        let turning = facing < 0.999;
+        if turning {
+            let _ = list.push(DrawCommand::PushTransform(squash(
+                centre[0],
+                facing.abs().max(0.02),
+            )));
+        }
+        let medal = crate::medals::Medal::from_art(self.texture);
+        if facing < 0.0 {
+            let _ = list.push(DrawCommand::TexturedQuad {
+                rect: drawn,
+                texture: self.texture,
+                color: with_alpha(BACK, moment.medal),
+            });
+        } else if let Some(medal) = medal {
+            crate::medals::rank::draw_art(
                 list,
                 crate::medals::rank::Art {
                     alpha: moment.medal,
-                    ..crate::medals::rank::Art::new(medal, rank, drawn, seconds)
+                    shine: ease_out_cubic(span(t, SHINE_IN.0, SHINE_IN.1)),
+                    sweep: Some(glint(t).unwrap_or((-1.0, 0.0))),
+                    ..crate::medals::rank::Art::new(medal, rank, drawn, seconds).shining()
                 },
-            ),
-            None => {
-                let _ = list.push(DrawCommand::TexturedQuad {
-                    rect: drawn,
-                    texture: self.texture,
-                    color: Color::new(1.0, 1.0, 1.0, moment.medal),
-                });
-            }
+            );
+        } else {
+            let _ = list.push(DrawCommand::TexturedQuad {
+                rect: drawn,
+                texture: self.texture,
+                color: Color::new(1.0, 1.0, 1.0, moment.medal),
+            });
         }
-        if let Some((at, strength)) = glint(t) {
+        if turning {
+            let _ = list.push(DrawCommand::PopTransform);
+        }
+        if !(moving && medal.is_some())
+            && let Some((at, strength)) = glint(t)
+        {
             shine(list, drawn, self.texture, at, strength);
         }
         // A flash over the medallion as it lands.
@@ -690,7 +753,8 @@ mod tests {
                 line: Color::new(0.6, 0.8, 1.0, 1.0),
             },
         };
-        let most = GLOW_DISCS + TICKS + 3 + 2 + 1 + SHINE_STRIPS + 1 + SPARKS.len() * 3 + 12 + 2;
+        let most =
+            GLOW_DISCS + TICKS + 3 + 2 + 1 + SHINE_STRIPS + 1 + SPARKS.len() * 3 + 12 + 2 + 2;
         let mut canvas = MenuCanvas::with_capacities(4, 16, 512);
         let mut peak = 0;
         for step in 0..=400 {
@@ -777,5 +841,40 @@ mod tests {
         assert_eq!(count, 0);
         let (lines, count) = wrap::<3>("Ça été  très   bien", fits);
         assert_eq!(&lines[..count], ["Ça été", "très", "bien"]);
+    }
+
+    /// The medal turns once as it comes, shows its back only while turned away, rocks
+    /// a little and settles facing the eye; held still, it never turns.
+    #[test]
+    fn the_medal_flips_in_and_settles_facing() {
+        assert!((flip(0.0, true) - FLIP_TURNS * TAU).abs() < 1e-4);
+        let facing: Vec<f32> = (0..=100)
+            .map(|step| flip(step as f32 * 0.01 * ROCK_TIME.1, true).cos())
+            .collect();
+        assert!(facing.iter().any(|facing| *facing < -0.9), "the back shows");
+        assert!(facing.iter().all(|facing| facing.abs() <= 1.0 + 1e-5));
+        let rocking = (0..=50)
+            .map(|step| {
+                flip(
+                    ROCK_TIME.0 + step as f32 * 0.02 * (ROCK_TIME.1 - ROCK_TIME.0),
+                    true,
+                )
+            })
+            .fold(0.0_f32, |most, angle| most.max(angle.abs()));
+        assert!(rocking > 0.1 && rocking < ROCK, "{rocking}");
+        for t in [ROCK_TIME.1, ENTRANCE, ENTRANCE + 30.0] {
+            assert!(flip(t, true).abs() < 1e-4, "{t}");
+        }
+        for step in 0..=40 {
+            assert_eq!(flip(step as f32 * 0.05, false), 0.0);
+        }
+        assert!(SHINE_IN.1 < ENTRANCE && ROCK_TIME.1 < ENTRANCE);
+        let squeezed = squash(100.0, 0.5);
+        assert_eq!(
+            squeezed[0] * 100.0 + squeezed[2],
+            100.0,
+            "the upright stays"
+        );
+        assert_eq!(squeezed[0] * 140.0 + squeezed[2], 120.0);
     }
 }

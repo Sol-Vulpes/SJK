@@ -9,7 +9,7 @@
 use super::create_game::{BACK_TOKEN, CreateGameMenu, ROWS, Row};
 use super::create_game_catalog::{MODES, ScoreLimit};
 use super::levelshot::{Preview, cover_uv};
-use super::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text, top_bar};
+use super::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, lit, text, top_bar};
 use crate::connection::local_server::SERVER_MODS;
 use crate::menu_widgets::{MenuCanvas, TextFamily};
 use sjk_ui::{Color, DrawCommand, FontWeight, TextAlign};
@@ -45,6 +45,8 @@ const ABOUT_Y: f32 = 764.0;
 pub(super) const KEYS_Y: f32 = 992.0;
 
 /// The stock game's names for bot skills 1 to 5.
+/// The key the map picture's light eases under (no control answers to it).
+const PICTURE_LIGHT: u16 = u16::MAX - 1;
 const SKILL_NAMES: [&str; 5] = ["Initiate", "Padawan", "Jedi", "Jedi Knight", "Jedi Master"];
 
 /// How many of [`ROWS`] sit under "Match"; the rest but Start (Server mod, Server
@@ -129,14 +131,15 @@ impl CreateGameMenu {
             SERVER_TOP + (row - MATCH_ROWS) as f32 * LINE
         };
         let middle = top + LINE * 0.5;
+        // The chosen row lit as a whole (no bar at its side), a light running round it
+        // once the keys moved last; the pointer's row lit where it rests.
+        let area = [ROWS_X, top, ROWS_WIDTH, LINE];
         if focused {
-            kit::band(&mut self.ui, frame, [ROWS_X, top, ROWS_WIDTH, LINE]);
-        } else if self.ui.token_hovered(token) {
-            let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(ROWS_X, top, ROWS_WIDTH, LINE),
-                radius: 10.0 * frame.s,
-                color: color::alpha(color::holo(), 0.05),
-            });
+            lit::band(&mut self.ui, frame, area);
+            lit::keys_border(&mut self.ui, frame, area, 10.0);
+        } else {
+            let hovered = self.ui.token_hovered(token);
+            lit::hover(&mut self.ui, frame, area, token, hovered);
         }
         let mode = MODES[self.draft.mode];
         let name = match (kind, mode.score) {
@@ -164,7 +167,16 @@ impl CreateGameMenu {
             CONTROL_RIGHT - CONTROL_LEFT,
             kit::CONTROL_HEIGHT,
         ];
+        // A click sinks the control and lights its edge where it landed.
+        let pressed = lit::begin_press(&mut self.ui, frame, control, token);
         self.control(frame, kind, control, middle, focused);
+        lit::end_press(
+            &mut self.ui,
+            frame,
+            control,
+            kit::CONTROL_HEIGHT * 0.5,
+            pressed,
+        );
         // The control first: a click on a cycler steps the way the half of
         // it under the pointer points (`rect_for` gives the first target).
         let [x, y, width, height] = control;
@@ -309,6 +321,8 @@ impl CreateGameMenu {
             self.levelshots.size(map),
             map,
         );
+        // The pointer on the map's picture: a soft light under it, its edge lit.
+        lit::picture(&mut self.ui, frame, PICTURE, 0.0, PICTURE_LIGHT);
         if let Some(row) = ROWS.iter().position(|kind| *kind == Row::Map) {
             let [x, y, width, height] = PICTURE;
             self.ui

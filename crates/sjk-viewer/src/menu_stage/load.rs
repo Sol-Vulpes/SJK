@@ -28,8 +28,8 @@ pub(super) struct Read {
     pub(super) vertex_ranges: Vec<PreviewVertexRange>,
     /// The skeletons it parsed, kept for the next loads.
     cache: GlaCache,
-    /// Its textures' mip chains, built there.
-    textures: crate::world_materials::WarmTextures,
+    /// Its textures' mip chains and its materials, made there.
+    pub(super) textures: crate::world_materials::WarmTextures,
 }
 
 /// What the worker reads from.

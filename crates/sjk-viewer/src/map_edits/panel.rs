@@ -36,6 +36,11 @@ pub(crate) const TAB_PLACE: u16 = 2;
 pub(crate) const TAB_EDITS: u16 = 3;
 pub(crate) const TAB_WEATHER: u16 = 4;
 pub(crate) const TAB_LIGHTS: u16 = 5;
+/// Edits: the chosen edit's season (it steps to the next), then the season of new edits,
+/// `SEASON_NEW..SEASON_NEW + 3`: the whole year and each season of
+/// [`super::seasons::SEASONS`] (two today).
+pub(crate) const SEASON_EDIT: u16 = 6;
+pub(crate) const SEASON_NEW: u16 = 7;
 /// Selected: hide it (or remove a placed model), its whole compiled model, a copy of it.
 pub(crate) const HIDE: u16 = 10;
 pub(crate) const HIDE_GROUP: u16 = 11;
@@ -228,7 +233,7 @@ impl BrushPreset {
 pub(crate) const MODEL_ROW: u16 = 100;
 pub(crate) const MODEL_ROWS: usize = 6;
 pub(crate) const EDIT_ROW: u16 = 200;
-pub(crate) const EDIT_ROWS: usize = 10;
+pub(crate) const EDIT_ROWS: usize = 8;
 pub(crate) const SHADER_ROW: u16 = 300;
 pub(crate) const SHADER_ROWS: usize = 5;
 /// The Lights page's lists: the added lights' rows, the lamps'.
@@ -435,6 +440,10 @@ pub(crate) enum Action {
     Undo,
     Redo,
     Scope(Scope),
+    /// The season of new edits (none: the whole year), and the chosen edit's stepped to
+    /// the next (`mapedit_season`).
+    Season(Option<&'static str>),
+    EditSeason,
     Publish,
     /// Escape: back out one step ([`super::editor::escape_step`]).
     Escape,
@@ -523,6 +532,8 @@ pub(crate) struct EditRow {
     pub(crate) text: String,
     /// It applies on this server.
     pub(crate) here: bool,
+    /// Its season ([`super::seasons::of`]), none for the whole year.
+    pub(crate) season: Option<String>,
 }
 
 /// What the panel shows of the editor and the map, read again when they change.
@@ -563,6 +574,8 @@ pub(crate) struct Facts {
     /// The map's edits, newest first.
     pub(crate) rows: Vec<EditRow>,
     pub(crate) scope: Scope,
+    /// The season new edits belong to.
+    pub(crate) season: Option<&'static str>,
     /// The server new edits for this server would name, when on one.
     pub(crate) server: Option<String>,
     pub(crate) grabbing: bool,
@@ -1605,6 +1618,19 @@ impl Panel {
                 }
             }
             DELETE => return Some(Action::Delete),
+            SEASON_EDIT => return Some(Action::EditSeason),
+            token
+                if (SEASON_NEW..=SEASON_NEW + super::seasons::SEASONS.len() as u16)
+                    .contains(&token) =>
+            {
+                let index = usize::from(token - SEASON_NEW);
+                return Some(Action::Season(
+                    index
+                        .checked_sub(1)
+                        .and_then(|index| super::seasons::SEASONS.get(index))
+                        .map(|season| season.id),
+                ));
+            }
             UNDO => return Some(Action::Undo),
             REDO => return Some(Action::Redo),
             SCOPE_ALL => return Some(Action::Scope(Scope::AllServers)),
@@ -2272,6 +2298,27 @@ impl GpuState {
                     return;
                 }
             },
+            Action::Season(season) => ("mapedit_season", text(&[season.unwrap_or("none")])),
+            Action::EditSeason => {
+                let panel = &self.map_edits.panel;
+                match panel.chosen_edit() {
+                    Some(id) => {
+                        let current = panel
+                            .facts
+                            .rows
+                            .get(panel.edit_row)
+                            .and_then(|row| row.season.as_deref());
+                        let next = super::seasons::next(current).unwrap_or("none");
+                        ("mapedit_season", vec![next.to_owned(), id.to_string()])
+                    }
+                    None => {
+                        self.map_edits
+                            .panel
+                            .answer(Err("Choose an edit in the list first".into()));
+                        return;
+                    }
+                }
+            }
             Action::Frame => ("mapedit_frame", vec![]),
             Action::Measure => ("mapedit_measure", vec![]),
             Action::Ring(ring) => (
@@ -2603,10 +2650,22 @@ impl GpuState {
                 .edits
                 .iter()
                 .rev()
-                .map(|edit| EditRow {
-                    id: edit.id,
-                    text: format!("{}: {}", edit.id, edit.label()),
-                    here: edit.applies_on(server.as_deref()),
+                .map(|edit| {
+                    let season = super::seasons::of(edit, document);
+                    EditRow {
+                        id: edit.id,
+                        text: match season {
+                            Some(season) => format!(
+                                "{}: {}, {}",
+                                edit.id,
+                                edit.label(),
+                                super::seasons::name(season)
+                            ),
+                            None => format!("{}: {}", edit.id, edit.label()),
+                        },
+                        here: edit.applies_on(server.as_deref()),
+                        season: season.map(str::to_owned),
+                    }
                 })
                 .collect()
         });
@@ -2674,6 +2733,7 @@ impl GpuState {
             placed,
             rows,
             scope: state.editor.scope(),
+            season: state.editor.season(),
             server,
             grabbing: state.editor.grabbing(),
             select_key,

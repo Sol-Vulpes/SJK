@@ -544,8 +544,7 @@ pub(crate) fn standalone_menu_visible(gpu: &GpuState) -> bool {
 /// map changes alike). Over a live match, the in-game menu and the screens
 /// it opens leave the world visible, as retail's do. The SJK UI's main page
 /// sits over the live map; the classic screens it opens cover it. Its
-/// loading screen keeps the menu map under it until the destination's
-/// levelshot covers it, and leaves out a server's world.
+/// loading screen stands on its own ground and always leaves the world out.
 pub(crate) fn classic_hides_world(gpu: &GpuState) -> bool {
     // The Holocrons tab floats a 3D holocron in the world, which the page leaves clear
     // on the left, in every menu style.
@@ -554,7 +553,7 @@ pub(crate) fn classic_hides_world(gpu: &GpuState) -> bool {
     }
     gpu.client_menu.as_ref().is_some_and(|menu| {
         if menu.sjk_loading_on_show() {
-            return menu.sjk_loading_hides_world(gpu.is_menu_world);
+            return menu.sjk_loading_hides_world();
         }
         !menu.sjk_screen()
             && menu.is_visible()

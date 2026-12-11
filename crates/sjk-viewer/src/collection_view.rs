@@ -75,7 +75,7 @@ pub(super) fn counts(inputs: &Inputs<'_>) -> [Count; 10] {
     [
         Count {
             held: medals,
-            total: crate::medals::Medal::COUNT,
+            total: crate::medals::Medal::listed().count(),
         },
         Count {
             held: Some(achievements),
@@ -576,6 +576,13 @@ impl Panel {
             crate::rarity_fx::enabled(),
         );
         self.transition.now = self.transition.at(now);
+        // The page shown: the hall, or a kind (its pill too).
+        let page = if self.hall {
+            0
+        } else {
+            1 + self.tab.index() as u32 * 2 + u32::from(self.finishers_shown)
+        };
+        self.page_since = self.page_opening.update(page);
         // The hall, or the Loadouts card over it (the hall left out under it).
         if self.hall {
             // Not on show: shown again, the History tab reads the newest lines.
@@ -696,6 +703,8 @@ impl Panel {
             Tab::SaberLab => self.saber_lab(&frame, inputs),
             _ => {}
         }
+        // The page's tile or row under the pointer on the hover backdrop, behind them.
+        self.lights.backdrop(&mut self.ui, &frame);
         if self.offers_loadouts() {
             // Under the tally, clear of each tab's lead line and card.
             crate::menu::sjk::kit::button(
@@ -818,7 +827,10 @@ impl Panel {
         text(
             &mut self.ui,
             TextFamily::Display,
-            format_args!("{held} of {total} collected"),
+            format_args!(
+                "{} of {total} collected",
+                fx::counted(held as u64, fx::count_share(self.page_since))
+            ),
             frame.rect(RIGHT_X - TALLY_WIDTH, 58.0, TALLY_WIDTH, 30.0),
             22.0 * s,
             color::text(),
@@ -833,7 +845,8 @@ impl Panel {
         let radius = TALLY_HEIGHT / 2.0 * s;
         let mut x = RIGHT_X - TALLY_WIDTH;
         for count in groups {
-            let share = count.held.unwrap_or(0).min(count.total) as f32 / count.total as f32;
+            let share = count.held.unwrap_or(0).min(count.total) as f32 / count.total as f32
+                * fx::count_share(self.page_since);
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect: frame.rect(x, 98.0, stretch, TALLY_HEIGHT),
                 radius,
@@ -986,7 +999,15 @@ impl Panel {
             }
             Tab::Achievements => {
                 keys.push((&["Arrows"], "choose"));
-                keys.push((&["F"], "General or Fun"));
+                // A third page (Legacy, for a holder of a retired one): "page".
+                keys.push((
+                    &["F"],
+                    if self.achievement_pages.len() > 2 {
+                        "page"
+                    } else {
+                        "General or Fun"
+                    },
+                ));
             }
             Tab::Forge if self.forge.ask.is_some() => {
                 keys.push((&["Tab"], "switch"));
