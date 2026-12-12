@@ -79,6 +79,9 @@ impl Default for Kyber {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Held {
     pub(crate) kyber: Kyber,
+    /// The tag they wear (`cg_tag`, as the Collection's Tags tab has it), the middle
+    /// tile's ([`pick`]); `None` for one this client does not know.
+    pub(crate) tag: Option<Item>,
     /// Their things, a few of each kind at most ([`PER_KIND`]).
     pub(crate) items: Vec<Item>,
 }
@@ -94,12 +97,14 @@ pub(crate) const TILES: usize = 3;
 struct Inputs {
     enabled: bool,
     skin: String,
+    tag: String,
     word: &'static str,
 }
 
 static INPUTS: Mutex<Inputs> = Mutex::new(Inputs {
     enabled: false,
     skin: String::new(),
+    tag: String::new(),
     word: "blue",
 });
 
@@ -109,13 +114,15 @@ fn inputs() -> MutexGuard<'static, Inputs> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Follow the settings the kyber is read from (`cl_identity`, `cg_saberSkin`, `color1`);
-/// called twice a second with the profile card's refresh.
+/// Follow the settings the kyber and the tag are read from (`cl_identity`,
+/// `cg_saberSkin`, `color1`, `cg_tag`); called twice a second with the profile card's
+/// refresh.
 pub(crate) fn refresh(console: &crate::console::ViewerConsole) {
     let enabled = console.bool_cvar("cl_identity") == Some(true);
     let skin = console
         .text_value(crate::unlockables::SABER_SKIN_CVAR)
         .unwrap_or_default();
+    let tag = console.text_value(crate::tags::CVAR).unwrap_or_default();
     let word = super::blade_name(console);
     let mut inputs = inputs();
     inputs.enabled = enabled;
@@ -123,6 +130,10 @@ pub(crate) fn refresh(console: &crate::console::ViewerConsole) {
     if inputs.skin != skin {
         inputs.skin.clear();
         inputs.skin.push_str(skin);
+    }
+    if inputs.tag != tag {
+        inputs.tag.clear();
+        inputs.tag.push_str(tag);
     }
 }
 
@@ -139,9 +150,15 @@ pub(crate) fn gather_now() -> Held {
     }
     let inputs = inputs();
     crate::player_identity::with_snapshot(|snapshot| {
-        gather(inputs.enabled, Some(snapshot), &inputs.skin, inputs.word)
+        gather(
+            inputs.enabled,
+            Some(snapshot),
+            &inputs.skin,
+            &inputs.tag,
+            inputs.word,
+        )
     })
-    .unwrap_or_else(|| gather(inputs.enabled, None, &inputs.skin, inputs.word))
+    .unwrap_or_else(|| gather(inputs.enabled, None, &inputs.skin, &inputs.tag, inputs.word))
 }
 
 /// What the world shots and tests have [`gather_now`] give instead of the snapshot.
@@ -149,13 +166,16 @@ pub(crate) fn gather_now() -> Held {
 pub(crate) static PRETEND: Mutex<Option<Held>> = Mutex::new(None);
 
 /// What a player holds, with the identity `enabled` and the service's `snapshot`,
-/// wearing blade skin `skin` (`cg_saberSkin`) on a stock blade of colour `word`.
+/// wearing blade skin `skin` (`cg_saberSkin`) on a stock blade of colour `word` and tag
+/// `tag` (`cg_tag`).
 pub(crate) fn gather(
     enabled: bool,
     snapshot: Option<&sjk_identity::Snapshot>,
     skin: &str,
+    tag: &str,
     word: &'static str,
 ) -> Held {
+    let worn_tag = worn_tag(tag);
     let worn = crate::unlockables::Holdings::of(enabled, snapshot).worn_blade_skin(skin);
     let kyber = worn.map_or(Kyber::Stock { word }, |skin| Kyber::Skin {
         id: skin.id,
@@ -189,9 +209,8 @@ pub(crate) fn gather(
             );
         }
         for unlock in me.unlocks.iter().filter(|unlock| unlock.count > 0) {
-            let (kind, name, tier) = if let Some(tag) = crate::tags::get(&unlock.id) {
-                (Kind::Tag, shown_tag(tag.name), tag.tier)
-            } else if let Some(finisher) = crate::finishers::get(&unlock.id) {
+            // Tags are left out: the worn one has its own tile.
+            let (kind, name, tier) = if let Some(finisher) = crate::finishers::get(&unlock.id) {
                 (Kind::Finisher, finisher.name, finisher.tier)
             } else if let Some(blade) = crate::unlockables::blade_skin(&unlock.id)
                 && worn.is_none_or(|worn| worn.id != blade.id)
@@ -216,18 +235,7 @@ pub(crate) fn gather(
             );
         }
     }
-    // The tags every player holds, and the toys, everyone's.
-    for tag in crate::tags::CATALOGUE.iter().filter(|tag| tag.free) {
-        if !items
-            .iter()
-            .any(|item| item.kind == Kind::Tag && item.name == shown_tag(tag.name))
-        {
-            add(
-                &mut items,
-                tier_item(Kind::Tag, shown_tag(tag.name), tag.tier),
-            );
-        }
-    }
+    // The toys, everyone's.
     for (name, picture) in (0..).map_while(crate::console::collection_panel::toys::shown) {
         add(
             &mut items,
@@ -240,7 +248,60 @@ pub(crate) fn gather(
             },
         );
     }
-    Held { kyber, items }
+    Held {
+        kyber,
+        tag: worn_tag,
+        items,
+    }
+}
+
+/// The tile of the tag `cg_tag` names (`id`), the default when it is empty, as the
+/// Collection's Tags tab reads it: a tag's name, tier and picture, a card's title, kind
+/// and colour, a GIF tag as "GIF". `None` for the blank tag or an id this client does
+/// not know.
+fn worn_tag(id: &str) -> Option<Item> {
+    let id = match id.trim() {
+        "" => crate::tags::DEFAULT,
+        id => id,
+    };
+    if !crate::tags::stickable(id) {
+        return None;
+    }
+    if let Some(tag) = crate::tags::get(id) {
+        return Some(Item {
+            picture: crate::tag_icons::texture(tag.id),
+            ..tier_item(Kind::Tag, shown_tag(tag.name), tag.tier)
+        });
+    }
+    if crate::tags::gif_id(id).is_some() {
+        return Some(Item {
+            kind: Kind::Tag,
+            name: "GIF".to_owned(),
+            detail: "GIF tag",
+            colour: Rarity::Rare.colour(),
+            picture: None,
+        });
+    }
+    let faces = crate::cards::faces::current();
+    let (_, face) = faces.find(id)?;
+    Some(Item {
+        kind: Kind::Tag,
+        name: face.name.clone(),
+        detail: face.kind.name(),
+        colour: face.tone().colour,
+        picture: None,
+    })
+}
+
+/// The middle tile when no tag this client knows is worn: "Tag" over "None", unlit.
+fn no_tag() -> Item {
+    Item {
+        kind: Kind::Tag,
+        name: "None".to_owned(),
+        detail: "",
+        colour: color::quiet(),
+        picture: None,
+    }
 }
 
 /// A tag's name on its tile, which already says "Tag": "GG" for "GG tag".
@@ -258,23 +319,32 @@ fn tier_item(kind: Kind, name: &str, tier: Rarity) -> Item {
     }
 }
 
-/// The [`TILES`] things of `held` a join with `seed` shows: each of another kind where it
-/// can (the toys, everyone's, only when the player holds too few kinds of their own), at
-/// random within its kind.
+/// The [`TILES`] things of `held` a join with `seed` shows: the tag worn in the middle
+/// ("None" when no tag is), and round it the others, each of another kind where it can
+/// (the toys, everyone's, only when the player holds too few kinds of their own), at
+/// random within its kind. No other tag shows beside the worn one.
 pub(crate) fn pick(held: &Held, seed: u64) -> Vec<Item> {
+    let mut picked = pick_others(held, seed, TILES - 1);
+    let tag = held.tag.clone().unwrap_or_else(no_tag);
+    picked.insert(picked.len().min(1), tag);
+    picked
+}
+
+/// `count` things of `held` but its tags, for [`pick`].
+fn pick_others(held: &Held, seed: u64, count: usize) -> Vec<Item> {
     let mut kinds: Vec<Kind> = Vec::with_capacity(6);
-    for item in &held.items {
+    for item in held.items.iter().filter(|item| item.kind != Kind::Tag) {
         if !kinds.contains(&item.kind) {
             kinds.push(item.kind);
         }
     }
     // Shuffled by the seed, the toys last.
     kinds.sort_by_key(|kind| (*kind == Kind::Toy, mix(seed ^ ((*kind as u64) << 8))));
-    let mut picked: Vec<Item> = Vec::with_capacity(TILES);
+    let mut picked: Vec<Item> = Vec::with_capacity(count);
     let mut round = 0;
-    while picked.len() < TILES && round < TILES {
+    while picked.len() < count && round < count {
         for kind in &kinds {
-            if picked.len() == TILES {
+            if picked.len() == count {
                 break;
             }
             let of_kind: Vec<&Item> = held
@@ -651,40 +721,59 @@ mod tests {
     }
 
     #[test]
-    fn the_tiles_are_of_different_kinds_and_the_toys_come_last() {
+    fn the_worn_tag_is_in_the_middle_and_the_others_differ_and_toys_come_last() {
         let held = Held {
             kyber: Kyber::default(),
+            tag: Some(item(Kind::Tag, "Gonk")),
             items: vec![
                 item(Kind::Toy, "Ragdoll"),
                 item(Kind::Toy, "Drone"),
                 item(Kind::Medal, "Tester"),
-                item(Kind::Tag, "GG"),
-                item(Kind::Tag, "Fox"),
                 item(Kind::Card, "Sol"),
+                item(Kind::Finisher, "Disintegrate"),
             ],
         };
         for seed in 0..20 {
             let picked = pick(&held, seed);
             assert_eq!(picked.len(), TILES);
+            assert_eq!(picked[1].name, "Gonk", "{seed}");
             assert!(picked.iter().all(|item| item.kind != Kind::Toy), "{seed}");
             let kinds: std::collections::HashSet<_> = picked.iter().map(|i| i.kind).collect();
             assert_eq!(kinds.len(), TILES, "{seed}");
         }
-        // Too few kinds of their own: more of one kind, then the toys.
+        // Too few kinds of their own: the toys; with nothing, the tag alone.
         let few = Held {
             kyber: Kyber::default(),
-            items: vec![item(Kind::Tag, "GG"), item(Kind::Toy, "Drone")],
+            tag: Some(item(Kind::Tag, "GG")),
+            items: vec![item(Kind::Medal, "Tester"), item(Kind::Toy, "Drone")],
         };
         let picked = pick(&few, 3);
-        assert_eq!(picked.len(), 2);
-        assert_eq!(pick(&Held::default(), 3).len(), 0);
+        assert_eq!(picked.len(), 3);
+        assert_eq!(picked[1].name, "GG");
+        assert_eq!(picked[2].kind, Kind::Toy);
+        let alone = pick(&Held::default(), 3);
+        assert_eq!(alone.len(), 1);
+        assert_eq!((alone[0].kind, alone[0].name.as_str()), (Kind::Tag, "None"));
     }
 
     #[test]
-    fn without_an_identity_the_free_tags_and_toys_show_and_the_stock_blade() {
-        let held = gather(false, None, "saber_sun", "green");
+    fn the_worn_tag_is_read_as_the_collection_reads_it() {
+        let gonk = worn_tag("tag_gonk").unwrap();
+        assert_eq!((gonk.kind, gonk.name.as_str()), (Kind::Tag, "Gonk"));
+        assert_eq!(gonk.detail, Rarity::Uncommon.label());
+        // Nothing chosen is the default tag; the blank and unknown ids are no tag.
+        assert_eq!(worn_tag("  ").unwrap().name, "SJK");
+        assert!(worn_tag(crate::tags::BLANK).is_none());
+        assert!(worn_tag("tag_nope").is_none());
+        assert_eq!(worn_tag("gif:abc123").unwrap().name, "GIF");
+    }
+
+    #[test]
+    fn without_an_identity_the_worn_tag_and_toys_show_and_the_stock_blade() {
+        let held = gather(false, None, "saber_sun", "tag_fox", "green");
         assert_eq!(held.kyber, Kyber::Stock { word: "green" });
-        assert!(held.items.iter().any(|item| item.kind == Kind::Tag));
+        assert_eq!(held.tag.as_ref().map(|tag| tag.name.as_str()), Some("Fox"));
+        assert!(held.items.iter().all(|item| item.kind != Kind::Tag));
         assert!(held.items.iter().any(|item| item.kind == Kind::Toy));
         assert!(held.items.iter().all(|item| item.kind != Kind::Medal));
     }

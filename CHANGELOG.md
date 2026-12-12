@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Loading screen: the middle of the three small boxes now shows the tag you wear (Collection > Tags), with its picture and tier, instead of a random thing of your collection _(Sanji, after Kushina's report)_
+
 ## 2026.1212.1 (Beta) | 12/12/2026
 
 The menus come alive: glass, light under the pointer and counting numbers everywhere, with new colour moods, a smarter server browser and Settings search.

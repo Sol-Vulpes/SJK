@@ -29,7 +29,13 @@ fn held() -> crate::menu::sjk::loading_showcase::Held {
             });
         }
     }
-    crate::menu::sjk::loading_showcase::gather(true, Some(&preview.snapshot), "saber_sun", "blue")
+    crate::menu::sjk::loading_showcase::gather(
+        true,
+        Some(&preview.snapshot),
+        "saber_sun",
+        "tag_kyber",
+        "blue",
+    )
 }
 
 /// The loading screen's states at 1920x1080, and loading at two other window shapes.

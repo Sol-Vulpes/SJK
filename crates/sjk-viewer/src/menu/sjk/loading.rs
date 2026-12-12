@@ -14,8 +14,8 @@
 //!   glowing, with the map's name, the rules and the gold load line under it, the
 //!   step in words, the server's name, setup and message of the day; before the map
 //!   is known the window holds the server's name and address.
-//! - Under them the kyber the player wears, three things of their collection as lit
-//!   tiles rising in, and a tip about SJK ([`super::loading_tips`]), picked once a
+//! - Under them the kyber the player wears, three lit tiles rising in (the tag they
+//!   wear in the middle, two things of their collection either side), and a tip about SJK ([`super::loading_tips`]), picked once a
 //!   join ([`super::loading_showcase`]).
 //! - A failed join keeps the stage and the window and says what went wrong where the
 //!   tiles stood, its buttons along the bottom.

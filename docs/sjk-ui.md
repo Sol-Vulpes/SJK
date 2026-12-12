@@ -2025,12 +2025,15 @@ screen is the player's own stage, every area fixed on the 16:9 frame:
   tier's light, its name in the tier's colour, its tier and number, its loop playing
   under the words once it is in the atlas ([blade_stills.rs](../crates/sjk-viewer/src/blade_stills.rs);
   read from the cache on disk by a thread of its own, or baked; until then the words
-  alone), or the stock blade in its colour; and three things of their collection
-  (`loading_showcase::pick`), each on a lit tile 149 wide in its colour: its kind
-  (Medal, Tag, Finisher, Kyber, Card), its name and its tier, rank or finish, each of
-  another kind where it can, chosen at random within its kind. The toys, everyone's,
-  show (with their quick wheel picture) only when the player holds too few kinds of
-  their own; without an identity the free tags and the toys do.
+  alone), or the stock blade in its colour; and three tiles 149 wide, each lit in its
+  colour (`loading_showcase::pick`). In the middle the tag they wear (Sanji's
+  idea after Kushina's report, 12/12/2026): `cg_tag`, the default tag when it is empty, read as the Collection's Tags
+  tab reads it (a tag's name, tier and picture, a card's title and kind, a GIF tag as
+  "GIF"), or "None", unlit, for the blank tag or one this client does not know. Either
+  side of it two things of their collection: their kind (Medal, Finisher, Kyber, Card),
+  name and tier, rank or finish, each of another kind where it can, chosen at random
+  within its kind. The toys, everyone's, show (with their quick wheel picture) only when
+  the player holds too few kinds of their own, and without an identity.
 - **A tip** at y 930, fading in after 0.9 s: "TIP" in gold, then up to two lines, one of
   the table in [loading_tips.rs](../crates/sjk-viewer/src/menu/sjk/loading_tips.rs)
   (`TIPS`, 34 short true tips about SJK, each naming the wiki page it rests on), picked
