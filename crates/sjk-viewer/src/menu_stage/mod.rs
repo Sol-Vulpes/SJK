@@ -888,26 +888,51 @@ impl GpuState {
         if actor.current_sample == Some(key) {
             return Ok(());
         }
-        let preview = &actor.preview;
         let current = key.current();
         let from = actor.from.as_ref().map(|from| from.pose.as_slice());
-        let matrices = tracks::pose_matrices(&preview.animation, &key, "lower_lumbar", from)
-            .or_else(|_| preview.animation.frame_matrices(current.upper_frames.0))?;
-        let surfaces = preview
-            .mesh
-            .skin_pose_matrices(&preview.skin, 0, &matrices)?;
+        let matrices = tracks::pose_matrices(&actor.preview.animation, &key, "lower_lumbar", from)
+            .or_else(|_| {
+                actor
+                    .preview
+                    .animation
+                    .frame_matrices(current.upper_frames.0)
+            })?;
+        // A rig model is posed from the driver's bones and its own mesh skinned
+        // (`crate::rig_model`); the hand bolts below then read its pose.
+        let rig = actor.preview.rig.clone();
+        if let Some(rig) = &rig {
+            pose_rig(&mut actor.preview, rig, &matrices);
+        }
+        let preview = &actor.preview;
+        let surfaces = match &rig {
+            Some(_) => Vec::new(),
+            None => preview
+                .mesh
+                .skin_pose_matrices(&preview.skin, 0, &matrices)?,
+        };
         for range in &actor.vertex_ranges {
-            let surface = surfaces
-                .get(range.surface_index)
-                .ok_or("stage model surface disappeared")?;
-            if surface.vertices.len() != range.vertices.len() {
+            let vertices = match &rig {
+                Some(rig) => rig
+                    .surfaces
+                    .get(range.surface_index)
+                    .ok_or("stage rig surface disappeared")?
+                    .vertices
+                    .iter()
+                    .map(|vertex| {
+                        crate::actor_load::rig_gpu_vertex(vertex, Some(&preview.rig_pose.palette))
+                    })
+                    .collect::<Vec<_>>(),
+                None => surfaces
+                    .get(range.surface_index)
+                    .ok_or("stage model surface disappeared")?
+                    .vertices
+                    .iter()
+                    .map(|vertex| preview_gpu_vertex(preview, vertex))
+                    .collect::<Vec<_>>(),
+            };
+            if vertices.len() != range.vertices.len() {
                 return Err("stage model vertex count changed".into());
             }
-            let vertices = surface
-                .vertices
-                .iter()
-                .map(|vertex| preview_gpu_vertex(preview, vertex))
-                .collect::<Vec<_>>();
             let byte_offset = u64::try_from(range.vertices.start)?
                 .checked_mul(u64::try_from(std::mem::size_of::<GpuVertex>())?)
                 .ok_or("stage model buffer offset overflow")?;
@@ -924,6 +949,17 @@ impl GpuState {
         self.menu_stage.cosmetics_dirty = true;
         Ok(())
     }
+}
+
+/// Pose `preview`'s rig model from the driver's `matrices`, its left hand back on a
+/// two-handed hilt as in the game (`actor_pose_steps`). The stage plays no emotes.
+fn pose_rig(
+    preview: &mut PlayerPreview,
+    rig: &crate::rig_model::RigModel,
+    matrices: &[[[f32; 4]; 3]],
+) {
+    rig.pose(matrices, None, &mut preview.rig_pose);
+    rig.grip_hilt(&preview.mesh, matrices, &mut preview.rig_pose);
 }
 
 /// How long `sequence` takes to reach its last frame, in seconds: one frame less than
