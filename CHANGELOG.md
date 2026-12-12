@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+
+## Unreleased
+
+- Larger text, cleaner menus: if you play with a bigger menu text size or wider letter spacing (Settings > Interface), the main menu's highlight now grows to fit every word, and the line under it moves down to stay clear, instead of letters spilling out of the bubble _(Sanji, after Kushina's report)_
 ## 2026.1212.1 (Beta) | 12/12/2026
 
 The menus come alive: glass, light under the pointer and counting numbers everywhere, with new colour moods, a smarter server browser and Settings search.
