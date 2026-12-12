@@ -91,7 +91,7 @@ pub(crate) fn build_actor_mesh(
     // Only the first upload of a loaded mesh changes it: the copies share the revealed one.
     let default_flags = crate::dismember::reveal_shared_caps(&mut preview.mesh);
     let (draws, vertex_ranges) = match preview.rig.clone() {
-        Some(rig) => append_rig_mesh(scene, &rig)?,
+        Some(rig) => append_rig_mesh(scene, &rig, None)?,
         None => append_actor_mesh(scene, &preview, frame)?,
     };
     // A rig model draws none of its driver's surfaces, so no surface hides a draw.
@@ -146,11 +146,12 @@ pub(crate) fn build_actor_mesh(
     })
 }
 
-/// Append a rig model's surfaces in their bind pose; each range's `surface_index`
-/// is the rig surface it holds.
-fn append_rig_mesh(
+/// Append a rig model's surfaces in their bind pose, or skinned with `palette`; each
+/// range's `surface_index` is the rig surface it holds.
+pub(crate) fn append_rig_mesh(
     scene: &mut FlattenedScene,
     rig: &crate::rig_model::RigModel,
+    palette: Option<&[[[f32; 4]; 3]]>,
 ) -> Result<(Vec<ActorDraw>, Vec<PreviewVertexRange>), Box<dyn Error>> {
     let mut draws = Vec::with_capacity(rig.surfaces.len());
     let mut vertex_ranges = Vec::with_capacity(rig.surfaces.len());
@@ -162,7 +163,7 @@ fn append_rig_mesh(
             surface
                 .vertices
                 .iter()
-                .map(|vertex| rig_gpu_vertex(vertex, None)),
+                .map(|vertex| rig_gpu_vertex(vertex, palette)),
         );
         for index in &surface.indices {
             scene.indices.push(

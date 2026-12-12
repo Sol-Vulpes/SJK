@@ -3453,6 +3453,14 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[stage-rig-model]
+area: Menus & settings
+title: Rig models (Solfox) on the loading screen and menu stage, not Kyle
+change: The stage skins the rig's own glTF mesh, posed from the driver like in game.
+test: Wear solfox, join a server: the loading screen shows Solfox, not Kyle.
+test: Collection / Character page stage: Solfox in its saber stance, blades in its paws.
+test: Switch to a GLM model (kyle) and back: both show right.
+
 [esc-server-once]
 area: Menus & settings
 title: Esc menu: server, map and mode shown once (PR #495)
