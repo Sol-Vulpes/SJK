@@ -68,6 +68,10 @@ const UNITS: &[(&str, Unit)] = &[
         crate::frame_target::aa::color::SHARPEN_CVAR,
         Unit::Suffix("%"),
     ),
+    (
+        crate::frame_target::aa::color::grade::STRENGTH_CVAR,
+        Unit::Suffix("%"),
+    ),
     (crate::frame_target::scale::CVAR, Unit::Suffix("%")),
     // Sizes and strengths kept as a scale, 1 being the stock size.
     ("cg_hudScale", Unit::Percent),

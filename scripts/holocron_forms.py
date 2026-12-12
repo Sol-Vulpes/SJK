@@ -2,16 +2,18 @@
 
 Each tier is its own object (Sol's pick, 17/10/2026, from the proposals' second set):
 
-- uncommon, the Jedi cube: Sol's sculpted model (08/11/2026), a steel-framed cube with
-  glowing green glass round an emblem plate on each face (a low poly with its detail
-  baked into pictures);
+- uncommon, the Jedi cube (designed in holocron_sculpts.py since 10/12/2026): a steel
+  cube with bevelled edges, a glass panel on each face behind a glowing green channel
+  with an engraved emblem, and a corner cap on each corner, its tip a glowing jewel (a
+  low poly with its detail baked into pictures);
 - rare, the Great Holocron: a dodecahedron with a raised pentagon in each face, lit
   edges, and a broken halo turning around it;
 - legendary, the Sith pyramid: Sol's sculpted model (05/11/2026), a dark frustum on a
   plinth with glowing runes carved down its sides, its cap floating free over a glowing
   eye, both bobbing and turning (a low poly with its detail baked into pictures);
-- mythical, the engram (21/10/2026, Sol: "make a cool shader of it like Destiny"; Sol's
-  sculpted model since 08/11/2026): a lumpy gem of 38 engraved triangular gold plates,
+- mythical, the engram (21/10/2026, Sol: "make a cool shader of it like Destiny";
+  designed in holocron_sculpts.py since 10/12/2026): a gem of 20 engraved, bevelled
+  triangular gold plates on a stretched icosahedron,
   each a slab apart from the next with glowing seams between them and a white-hot core
   showing through, the plates breathing outward and back (their shader's `deformVertexes
   wave`), the shell turning and slowly tumbling, a sheen running over the plates, eight
@@ -309,9 +311,8 @@ ART = Path(__file__).resolve().parent.parent / "crates/sjk-viewer/assets/holocro
 
 
 def sculpted_body(tier: str, folder: str, scale: float) -> Mesh:
-    """A sculpted form's body: the low poly `low_body` of `art/<folder>/<folder>.obj`
-    (Blender's units, baked from Sol's model), scaled and centred on the holocron's
-    centre, in the tier's face material."""
+    """A sculpted form's body: the low poly `low_body` of `art/<folder>/<folder>.obj`,
+    scaled and centred on the holocron's centre, in the tier's face material."""
     triangles = read_obj(ART / folder / f"{folder}.obj")["low_body"]
     points = np.array([p for triangle in triangles for p, _, _ in triangle])
     centre = (points.min(0) + points.max(0)) / 2
@@ -322,17 +323,18 @@ def sculpted_body(tier: str, folder: str, scale: float) -> Mesh:
     return mesh
 
 
-# The sculpted forms' folders in `art/` and their scales (Blender's metre to model units),
-# so the four fill about the same room on screen.
+# The sculpted forms' folders in `art/` and their scales to model units (both are drawn
+# in model units by holocron_sculpts.py, sized so the four fill about the same room on
+# screen).
 JEDI_CUBE = "jedi_cube"
-JEDI_CUBE_SCALE = 6.4
+JEDI_CUBE_SCALE = 1.0
 GOLD_ENGRAM = "gold_engram"
-GOLD_ENGRAM_SCALE = 7.4
+GOLD_ENGRAM_SCALE = 1.0
 
 
 def jedi_cube(tier: str) -> dict:
-    """The Jedi cube: Sol's sculpted cube (08/11/2026), steel framing glowing green glass
-    with an emblem plate on each face."""
+    """The Jedi cube (holocron_sculpts.py): a bevelled steel cube, a glass panel in a
+    glowing channel on each face, a cap with a glowing jewel on each corner."""
     return {"body": sculpted_body(tier, JEDI_CUBE, JEDI_CUBE_SCALE)}
 
 
@@ -463,14 +465,15 @@ def icosahedron(mesh: Mesh, material: str, radius: float) -> None:
 
 def engram_plates(tier: str) -> list:
     """The engram's plates: each plate's triangles (scaled and centred on the holocron's
-    centre) and its normal (the area-weighted mean of its triangles')."""
+    centre) and its normal (the one its vertices carry in the model: the plate's own,
+    which its bevelled rims share, their slope being in the normal map)."""
     objects = read_obj(ART / GOLD_ENGRAM / f"{GOLD_ENGRAM}.obj")
     points = np.array([p for triangles in objects.values() for triangle in triangles for p, _, _ in triangle])
     centre = (points.min(0) + points.max(0)) / 2
     plates = []
     for name in sorted(objects):
         triangles = [[((p - centre) * GOLD_ENGRAM_SCALE, uv) for p, _, uv in triangle] for triangle in objects[name]]
-        normal = sum(np.cross(t[1][0] - t[0][0], t[2][0] - t[0][0]) for t in triangles)
+        normal = objects[name][0][0][1]
         plates.append((triangles, normal / np.linalg.norm(normal)))
     return plates
 
@@ -502,8 +505,8 @@ def engram_plate(mesh: Mesh, face: str, seam: str, triangles, normal) -> None:
 
 
 def engram(tier: str) -> dict:
-    """The engram: Sol's sculpted gold puzzle (08/11/2026) split into its plates, a
-    white-hot core inside them, and its sparks."""
+    """The engram (holocron_sculpts.py): its gold plates, a white-hot core inside them,
+    and its sparks."""
     face = f"holocron_{tier}"
     shell = Mesh()
     plates = engram_plates(tier)

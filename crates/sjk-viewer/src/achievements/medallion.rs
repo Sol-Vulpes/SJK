@@ -34,6 +34,8 @@ pub(crate) fn tint(category: Category) -> Color {
         Category::Fishing => Color::new(0.3, 0.72, 0.86, 1.0),
         Category::Mining => Color::new(0.78, 0.6, 0.42, 1.0),
         Category::ToyMaster => Color::new(1.0, 0.84, 0.36, 1.0),
+        // Old gold, a shade dimmer than the board's: kept, no longer earned.
+        Category::Legacy => Color::new(0.78, 0.68, 0.5, 1.0),
     }
 }
 

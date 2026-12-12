@@ -104,14 +104,13 @@ impl CreateGameMenu {
             let top = ROWS_TOP + slot as f32 * ROW;
             let token = slot as u16;
             let chosen = position == selected;
+            // The chosen map lit as a whole, the pointer's lit where it rests: no bar.
+            let area = [LIST_X, top, LIST_WIDTH, ROW];
             if chosen {
-                kit::band(ui, &frame, [LIST_X, top, LIST_WIDTH, ROW]);
-            } else if ui.token_hovered(token) {
-                let _ = ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                    rect: frame.rect(LIST_X, top, LIST_WIDTH, ROW),
-                    radius: 10.0 * s,
-                    color: color::alpha(color::holo(), 0.05),
-                });
+                crate::menu::sjk::lit::focus_band(ui, &frame, area);
+            } else {
+                let hovered = ui.token_hovered(token);
+                crate::menu::sjk::lit::hover(ui, &frame, area, token, hovered);
             }
             if entry.name == self.draft.map {
                 kit::changed_dot(ui, &frame, MARK_X, top + ROW * 0.5);

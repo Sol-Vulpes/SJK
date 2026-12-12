@@ -10,7 +10,8 @@
 //! receives dirty client indices from the session and rebuilds that player's
 //! mesh and missing hilts on a change, appending
 //! the geometry and materials to the shared buffers. The model itself is read on
-//! a worker ([`player_loads`]); the slot keeps its mesh until the new one is in.
+//! a worker ([`player_loads`]); the slot keeps its mesh until the new one is in. Hilts
+//! are too ([`hilt_loads`]).
 
 use super::*;
 use crate::actor_load::{build_actor_mesh, client_saber_names};
@@ -19,15 +20,16 @@ use crate::shared_geometry::relocate;
 use crate::world_materials::pipeline_jobs::{Compiled, Jobs as PipelineJobs};
 use sjk_client::legacy_client_appearance_with_policy;
 
+#[path = "actor_install.rs"]
+pub(crate) mod actor_install;
 #[path = "corpse_actors.rs"]
 mod corpse_actors;
 #[path = "clientinfo_forcing.rs"]
 mod forcing;
+#[path = "hilt_loads.rs"]
+mod hilt_loads;
 #[path = "player_loads.rs"]
 pub(crate) mod player_loads;
-
-/// A model install on the render thread this long (seconds) is logged with its parts.
-const INSTALL_REPORT: f64 = 0.004;
 
 /// Per-world appearance loading caches used by dirty clientinfo notifications.
 pub(crate) struct ClientInfoWatch {
@@ -54,6 +56,8 @@ pub(crate) struct ClientInfoWatch {
     pub(crate) downloaded: BTreeSet<String>,
     /// Players' models being read on workers.
     loads: player_loads::Loads,
+    /// Saber hilts being loaded (`hilt_loads.rs`).
+    hilt_loads: hilt_loads::Loads,
     /// The NPC model being read on a worker (`npc_loads.rs`).
     pub(crate) npc_loads: crate::npc_refresh::npc_loads::Load,
     /// Each actor material list appended in this world, where it starts and the
@@ -87,6 +91,7 @@ impl ClientInfoWatch {
             reload: BTreeSet::new(),
             downloaded: BTreeSet::new(),
             loads: player_loads::Loads::default(),
+            hilt_loads: hilt_loads::Loads::default(),
             npc_loads: Default::default(),
             appended: Vec::new(),
         }
@@ -304,7 +309,7 @@ impl GpuState {
             }
         };
         for name in saber_names.iter().flatten() {
-            self.load_hilt(name)?;
+            self.want_hilt(name);
         }
         let entity_id = EntityId::new(u64::from(client) + 1);
         let index = self
@@ -476,185 +481,5 @@ impl GpuState {
             saber_names,
         )?;
         self.upload_built_actor(mesh, scene, appearance)
-    }
-
-    /// Upload a mesh built from a preview ([`build_actor_mesh`]): its materials, its
-    /// geometry into the shared buffers and its GPU skin; its new pipelines compile now.
-    pub(crate) fn upload_built_actor(
-        &mut self,
-        mesh: ActorMesh,
-        scene: FlattenedScene,
-        appearance: &Appearance,
-    ) -> Result<ActorMesh, Box<dyn Error>> {
-        let (mesh, jobs) = self.upload_built_actor_deferred(mesh, scene, appearance)?;
-        self.world_materials.install_pipelines(jobs.compile());
-        Ok(mesh)
-    }
-
-    /// [`Self::upload_built_actor`], leaving its new pipelines to the returned jobs: the
-    /// mesh must not be drawn before they are installed, or its first draw compiles them.
-    pub(crate) fn upload_built_actor_deferred(
-        &mut self,
-        mesh: ActorMesh,
-        scene: FlattenedScene,
-        appearance: &Appearance,
-    ) -> Result<(ActorMesh, PipelineJobs), Box<dyn Error>> {
-        self.upload_built_actor_with_base(mesh, scene, appearance)
-            .map(|(mesh, jobs, _)| (mesh, jobs))
-    }
-
-    /// [`Self::upload_built_actor_deferred`], with where its materials start: a copy of
-    /// the same model ([`Self::place_actor_geometry`]) draws with them.
-    pub(crate) fn upload_built_actor_with_base(
-        &mut self,
-        mesh: ActorMesh,
-        scene: FlattenedScene,
-        appearance: &Appearance,
-    ) -> Result<(ActorMesh, PipelineJobs, usize), Box<dyn Error>> {
-        let started = Instant::now();
-        let appended = self
-            .clientinfo_watch
-            .appended
-            .iter()
-            .find(|appended| appended.materials == scene.materials);
-        let (material_base, jobs) = match appended {
-            // Still compiling for the first install, they are compiled for this one too.
-            Some(appended) => (
-                appended.base,
-                self.world_materials.reused_pipeline_jobs(
-                    appended.keys.clone(),
-                    appended.base,
-                    appended.materials.len(),
-                ),
-            ),
-            None => {
-                let vfs = self.vfs.clone().ok_or("no VFS")?;
-                let keys = self.world_materials.pipeline_key_count();
-                let (base, jobs) = self.world_materials.append_entity_materials_deferred(
-                    &self.device,
-                    &self.queue,
-                    &vfs,
-                    &self.shaders,
-                    &scene.materials,
-                )?;
-                self.clientinfo_watch.appended.push(Appended {
-                    materials: scene.materials.clone(),
-                    base,
-                    keys: keys..self.world_materials.pipeline_key_count(),
-                });
-                (base, jobs)
-            }
-        };
-        let materials = started.elapsed();
-        let mesh = self.place_actor_geometry(
-            mesh,
-            scene,
-            material_base,
-            appearance,
-            ("model install", materials),
-        )?;
-        Ok((mesh, jobs, material_base))
-    }
-
-    /// Write `mesh`'s geometry into the shared buffers and its GPU skin, drawing with the
-    /// materials from `material_base` on. An install that takes long says where its time
-    /// went, named `what` ("model install", "body copy") with the time its materials
-    /// took before, for the hitch lines it causes.
-    pub(crate) fn place_actor_geometry(
-        &mut self,
-        mut mesh: ActorMesh,
-        scene: FlattenedScene,
-        material_base: usize,
-        appearance: &Appearance,
-        (what, materials): (&str, std::time::Duration),
-    ) -> Result<ActorMesh, Box<dyn Error>> {
-        let started = Instant::now();
-        let placement =
-            self.geometry
-                .append(&self.device, &self.queue, &scene.vertices, &scene.indices)?;
-        self.world_materials.bind_geometry(&self.geometry);
-        relocate(
-            &mut mesh.draws,
-            &mut mesh.vertex_ranges,
-            placement,
-            material_base,
-        );
-        let geometry = started.elapsed();
-        // Palette-skin the new mesh like the actors known at world load; on a topology
-        // mismatch this one mesh keeps the CPU path.
-        match self
-            .geometry
-            .append_actor_skin(&self.device, &self.queue, &mut mesh)
-        {
-            Ok(true) => self.world_materials.bind_geometry(&self.geometry),
-            Ok(false) => {}
-            Err(error) => log::progress(format_args!(
-                "GPU skinning unavailable for {}: {error}",
-                appearance.model
-            )),
-        }
-        let skin = started.elapsed() - geometry;
-        let total = materials + started.elapsed();
-        if total.as_secs_f64() >= INSTALL_REPORT {
-            log::progress(format_args!(
-                "{what} {}/{}: {:.1} ms (materials {:.1}, geometry {:.1} for {} vertices, \
-                 skin {:.1})",
-                appearance.model,
-                appearance.variant,
-                total.as_secs_f64() * 1e3,
-                materials.as_secs_f64() * 1e3,
-                geometry.as_secs_f64() * 1e3,
-                scene.vertices.len(),
-                skin.as_secs_f64() * 1e3
-            ));
-        }
-        Ok(mesh)
-    }
-
-    /// Make sure the hilt catalog can answer for `name`, loading the `.sab`
-    /// model into the shared buffers if it never was.
-    pub(crate) fn load_hilt(&mut self, name: &str) -> Result<(), Box<dyn Error>> {
-        let Some(catalog) = &mut self.saber_hilts else {
-            return Ok(());
-        };
-        if catalog.is_resolved(name) {
-            return Ok(());
-        }
-        let vfs = self.vfs.clone().ok_or("no VFS")?;
-        let mut scene = FlattenedScene::default();
-        if !catalog.load(&vfs, name, &mut scene, &mut self.object_meshes) {
-            return Ok(());
-        }
-        // The catalog appended one object mesh; give it a group slot even if
-        // the upload fails, so `mesh_index` stays valid (an empty draw list
-        // is an invisible hilt, not a crash).
-        self.object_groups
-            .push(crate::saber_hilts::instance_group());
-        let materials = &scene.materials;
-        let uploaded = self
-            .world_materials
-            .append_entity_materials(&self.device, &self.queue, &vfs, &self.shaders, materials)
-            .and_then(|material_base| {
-                let placement = self.geometry.append(
-                    &self.device,
-                    &self.queue,
-                    &scene.vertices,
-                    &scene.indices,
-                )?;
-                self.world_materials.bind_geometry(&self.geometry);
-                Ok((placement, material_base))
-            });
-        let mesh = self.object_meshes.last_mut().ok_or("hilt mesh vanished")?;
-        match uploaded {
-            Ok((placement, material_base)) => {
-                relocate(&mut mesh.draws, &mut [], placement, material_base);
-                log::progress(format_args!("loaded saber hilt {name} mid-match"));
-                Ok(())
-            }
-            Err(error) => {
-                mesh.draws.clear();
-                Err(error)
-            }
-        }
     }
 }

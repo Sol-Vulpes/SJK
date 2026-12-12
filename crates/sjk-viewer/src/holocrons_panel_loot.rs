@@ -805,8 +805,9 @@ impl Panel {
         );
     }
 
-    /// A row's faint ground over the table's width, with a bar in `bar` at its left.
-    fn loot_row_back(&mut self, frame: &Frame, y: f32, ground: Color, bar: Color) {
+    /// A row's faint ground over the table's width, its edge a hairline of `edge` (no bar
+    /// down its side, 10/12/2026).
+    fn loot_row_back(&mut self, frame: &Frame, y: f32, ground: Color, edge: Color) {
         let s = frame.s;
         let list = self.ui.draw_list_mut();
         let _ = list.push(DrawCommand::RoundedRect {
@@ -814,10 +815,11 @@ impl Panel {
             radius: 6.0 * s,
             color: ground,
         });
-        let _ = list.push(DrawCommand::RoundedRect {
-            rect: frame.rect(LEFT, y + 8.0, 4.0, ROW_HEIGHT - 16.0),
-            radius: 2.0 * s,
-            color: bar,
+        let _ = list.push(DrawCommand::Border {
+            rect: frame.rect(LEFT, y, WIDTH, ROW_HEIGHT),
+            radius: 6.0 * s,
+            width: s,
+            color: Color::new(edge.r, edge.g, edge.b, edge.a * 0.35),
         });
     }
 

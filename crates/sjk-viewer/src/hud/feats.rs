@@ -20,8 +20,9 @@ use sjk_ui::{
 
 /// Medals shown at most.
 pub(crate) const CAPACITY: usize = 4;
-/// Draw commands one medal takes: its plate, accent bar, picture and name.
-pub(crate) const ENTRY_COMMANDS: usize = 4;
+/// Draw commands one medal takes: its plate, its edge in the feat's colour, the edge's
+/// glow, the sheen crossing it as it arrives, its picture and its name.
+pub(crate) const ENTRY_COMMANDS: usize = 6;
 /// First text id of the medals, one per ring slot.
 pub(crate) const TEXT_FIRST: u32 = 520;
 /// Last text id of the medals.
@@ -55,7 +56,9 @@ const PAD_Y: f32 = 6.0;
 const SPACE: f32 = 12.0;
 const ROW_GAP: f32 = 8.0;
 const RADIUS: f32 = 6.0;
-const ACCENT: f32 = 4.0;
+/// The sheen crossing a medal as it arrives starts this long after it (milliseconds),
+/// once its pop has settled.
+const SHEEN_AFTER_MS: i32 = POP_MS;
 
 /// Register the feats' options.
 pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarError> {
@@ -348,8 +351,7 @@ impl Feats {
                 0.0,
             );
             let row = icon.max(size) + 2.0 * PAD_Y * k;
-            let width =
-                2.0 * PAD_X * k + ACCENT * k + picture.map_or(0.0, |_| icon + SPACE * k) + label;
+            let width = 2.0 * PAD_X * k + picture.map_or(0.0, |_| icon + SPACE * k) + label;
             let plate = Rect::new(centre - width * 0.5, y, width, row);
             let [r, g, b] = medal.feat.accent();
             let _ = list.push(DrawCommand::RoundedRect {
@@ -357,12 +359,28 @@ impl Feats {
                 radius: RADIUS * k,
                 color: Color::new(0.02, 0.02, 0.03, 0.62 * alpha),
             });
-            let _ = list.push(DrawCommand::RoundedRect {
-                rect: Rect::new(plate.x, plate.y, ACCENT * k, row),
-                radius: (ACCENT * 0.5 * k).min(RADIUS * k),
-                color: Color::new(r, g, b, alpha),
+            // Its feat's colour all round its edge, glowing, and a sheen crossing it
+            // once as it arrives: no bar at its side (`hud_light`).
+            let tone = Color::new(r, g, b, 1.0);
+            let _ = list.push(DrawCommand::Border {
+                rect: plate,
+                radius: RADIUS * k,
+                width: (1.5 * k).max(1.0),
+                color: Color::new(r, g, b, 0.85 * alpha),
             });
-            let mut x = plate.x + ACCENT * k + PAD_X * k;
+            // Lit from above its middle, a medal held up to the light.
+            let top = Some([plate.x + plate.width * 0.5, plate.y]);
+            crate::hud_light::glow(list, plate, RADIUS * k, tone, top, 0.9, alpha);
+            let sheen = (age - SHEEN_AFTER_MS) as f32 / 1_000.0;
+            crate::hud_light::sheen(
+                list,
+                plate,
+                RADIUS * k,
+                tone,
+                (sheen >= 0.0).then_some(sheen),
+                alpha,
+            );
+            let mut x = plate.x + PAD_X * k;
             if let Some(texture) = picture {
                 let _ = list.push(DrawCommand::TexturedQuad {
                     rect: Rect::new(x, y + (row - icon) * 0.5, icon, icon),

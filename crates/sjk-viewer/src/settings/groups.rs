@@ -142,6 +142,8 @@ const MODS_ROWS: &[&str] = &[
     "mod_japlus",
     #[cfg(feature = "mod-japlus")]
     sjk_mod_japlus::anti_kiss::CVAR,
+    #[cfg(feature = "mod-japlus")]
+    sjk_mod_japlus::anti_kiss::ALLOW_CVAR,
     "mod_japro",
     #[cfg(feature = "mod-japro")]
     sjk_mod_japro::movement_styles::PREDICT_ANYWAY_CVAR,
@@ -471,6 +473,7 @@ impl Group {
                 crate::duel_visibility::CORPSES_CVAR,
                 crate::duel_visibility::PICKUPS_CVAR,
                 crate::map_edits::CVAR,
+                crate::map_edits::SEASONAL_CVAR,
                 crate::map_edits::SYNC_COMMAND,
                 crate::remap_blocked_maps::SERVER_CVAR,
                 crate::remap_blocked_maps::SHARED_CVAR,
@@ -504,6 +507,8 @@ impl Group {
                 "mod_japlus",
                 #[cfg(feature = "mod-japlus")]
                 sjk_mod_japlus::anti_kiss::CVAR,
+                #[cfg(feature = "mod-japlus")]
+                sjk_mod_japlus::anti_kiss::ALLOW_CVAR,
                 "mod_japro",
                 #[cfg(feature = "mod-japro")]
                 sjk_mod_japro::movement_styles::PREDICT_ANYWAY_CVAR,
@@ -638,6 +643,7 @@ impl Group {
                 crate::world_ping::SHOW_CVAR,
                 crate::world_ping::SOUND_CVAR,
                 "cg_drawFps",
+                crate::hud::family::FPS_DETAILS_CVAR,
                 crate::frame_timings::DRAW_CVAR,
                 crate::frame_timings::LOG_CVAR,
                 "cg_drawTimer",

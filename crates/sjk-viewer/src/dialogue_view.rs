@@ -57,8 +57,13 @@ impl Panel {
             let rect = frame.rect(180.0, y, 1560.0, 44.0);
             self.canvas.hit_region(index as u16 + 1, rect);
             if index == self.node.selected {
-                self.canvas
-                    .accent_bar(frame.rect(168.0, y + 6.0, 3.0, 30.0), color::gold());
+                sjk::kit::lit_band(
+                    &mut self.canvas,
+                    &frame,
+                    [168.0, y, 1572.0, 44.0],
+                    10.0,
+                    1.0,
+                );
             }
             sjk::text(
                 &mut self.canvas,

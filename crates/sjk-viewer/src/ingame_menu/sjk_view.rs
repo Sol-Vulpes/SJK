@@ -607,11 +607,12 @@ pub(super) fn build(
     kit::fades(canvas, &frame);
     let seconds = crate::menu::art::motion::seconds();
     let main = view.page == Page::Main;
-    // The top strip: the tools on the main page, the server and its clock at the right.
+    // The top strip: the tools on the main page; the server and its clock at the right
+    // where a player's card takes the match part's place, which says them otherwise.
     if main {
         dock::tool_bar(canvas, &frame, extras, &dock::bar(extras.icons, frame.s));
     }
-    if card.known {
+    if card.known && player.is_some() {
         dock::clock_line(canvas, &frame, card);
     }
     // The left area: the dial and its entries, or the Players table.
@@ -875,10 +876,10 @@ fn entries(canvas: &mut MenuCanvas, frame: &Frame, view: &View<'_>, rows: &Rows<
             );
         }
         if let Some(team) = rows.marks.get(row).copied().flatten() {
-            let height = size * 0.62;
+            // The team's colour as a dot before the entry, not a bar at its side.
             let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(x - 14.0, y - height * 0.5, 5.0, height),
-                radius: 2.5 * s,
+                rect: frame.rect(x - 17.0, y - 4.0, 8.0, 8.0),
+                radius: 4.0 * s,
                 color: team_colour(team),
             });
         }
@@ -1064,19 +1065,15 @@ fn players_table(
     for (row, label) in rows.labels.iter().enumerate() {
         let y = TABLE_TOP + row as f32 * TABLE_PITCH;
         let chosen = row == view.selected_row;
+        let area = [TABLE_X, y, TABLE_WIDTH, TABLE_PITCH - 3.0];
         let band = frame.rect(TABLE_X, y, TABLE_WIDTH, TABLE_PITCH - 3.0);
+        // The chosen row lit as a whole (no bar at its side), the pointer's lit where it
+        // rests.
         if chosen {
-            fade_across(
-                canvas,
-                band,
-                color::alpha(color::gold(), 0.2),
-                color::alpha(color::gold(), 0.03),
-            );
-            let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(TABLE_X, y + 4.0, 4.0, TABLE_PITCH - 11.0),
-                radius: 2.0 * s,
-                color: color::gold_bright(),
-            });
+            crate::menu::sjk::lit::focus_band(canvas, frame, area);
+        } else {
+            let hovered = canvas.token_hovered(row as u16);
+            crate::menu::sjk::lit::hover(canvas, frame, area, row as u16, hovered);
         }
         let cell = |x: f32, width: f32| frame.rect(TABLE_X + x, y + 2.0, width, TABLE_PITCH - 6.0);
         match shown.get(row) {
@@ -1118,9 +1115,11 @@ fn table_row(
     let s = frame.s;
     let watching = player.team == 3;
     if team_game && matches!(player.team, 1 | 2) {
+        // The team's colour as a dot before the name, not a bar at the row's side.
+        let middle = y + (TABLE_PITCH - 3.0) * 0.5;
         let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-            rect: frame.rect(TABLE_X + 14.0, y + 9.0, 4.0, TABLE_PITCH - 21.0),
-            radius: 2.0 * s,
+            rect: frame.rect(TABLE_X + 7.0, middle - 4.0, 8.0, 8.0),
+            radius: 4.0 * s,
             color: team_colour(player.team),
         });
     }
@@ -1734,20 +1733,26 @@ enum Cell {
     Clock { millis: i32, left: bool },
 }
 
+/// The map and mode, which start [`match_line`].
+fn map_and_mode(card: &Card) -> String {
+    format!("{} \u{b7} {}", card.map, card.mode)
+}
+
 /// The map, mode, limits and players in one line for the match part, the longest
 /// form that fits [`CARD_WIDTH`] at 16 (`chars` letters): the counts in words, then
 /// in figures.
 fn match_line(card: &Card, chars: usize) -> String {
+    let map = map_and_mode(card);
     let long = format!(
-        "{} \u{b7} {}, {} \u{b7} {} playing, {} watching",
-        card.map, card.mode, card.limits, card.playing, card.watching
+        "{map}, {} \u{b7} {} playing, {} watching",
+        card.limits, card.playing, card.watching
     );
     if long.chars().count() <= chars {
         return long;
     }
     format!(
-        "{} \u{b7} {}, {} \u{b7} {}+{} of {}",
-        card.map, card.mode, card.limits, card.playing, card.watching, card.slots
+        "{map}, {} \u{b7} {}+{} of {}",
+        card.limits, card.playing, card.watching, card.slots
     )
 }
 
@@ -1784,16 +1789,23 @@ fn draw_card(canvas: &mut MenuCanvas, frame: &Frame, card: &Card) {
     );
     y += 44.0;
     let chars = (CARD_WIDTH / (kit::BODY_LETTER * 16.0 * k)).floor() as usize;
-    text(
-        canvas,
-        TextFamily::Body,
-        format_args!("{}", match_line(card, chars)),
-        frame.rect(CARD_X, y, CARD_WIDTH, 24.0),
-        16.0 * s,
-        color::muted(),
-        FontWeight::Regular,
-        TextAlign::Start,
-    );
+    // The line muted, then its start again over it in the text colour, so the map and
+    // mode read first (Kushina, 10/12/2026).
+    for (line, colour) in [
+        (match_line(card, chars), color::muted()),
+        (map_and_mode(card), color::text()),
+    ] {
+        text(
+            canvas,
+            TextFamily::Body,
+            format_args!("{line}"),
+            frame.rect(CARD_X, y, CARD_WIDTH, 24.0),
+            16.0 * s,
+            colour,
+            FontWeight::Regular,
+            TextAlign::Start,
+        );
+    }
     y += 36.0;
     rule(canvas, y);
     y += 12.0;
@@ -2622,12 +2634,12 @@ mod tests {
         assert!((first_mark - at(0)).abs() < 1e-4);
         assert!((last_mark - at(count - 1)).abs() < 1e-4);
         assert!(((at(count - 1) - at(0)).to_degrees() - DIAL_STEP * 6.0).abs() < 1e-3);
-        // The drift adds little between two frames.
+        // The drift adds little between two frames. It follows the clock, so the ring's
+        // angle may pass half a turn between the two readings: whole turns do not count.
         let spun = last_ring - first_ring;
-        assert!(
-            (spun - DIAL_SPIN * (last_mark - first_mark)).abs() < 0.01,
-            "{spun}"
-        );
+        let off = spun - DIAL_SPIN * (last_mark - first_mark);
+        let off = off - (off / std::f32::consts::TAU).round() * std::f32::consts::TAU;
+        assert!(off.abs() < 0.01, "{spun}");
     }
 
     /// A match with a vote on, a team game (the player on blue) or not.
@@ -2700,6 +2712,30 @@ mod tests {
             assert!(rect.y >= frame.point(0.0, top)[1], "{placed:?}");
             assert!(rect.bottom() <= frame.point(0.0, bottom)[1], "{placed:?}");
         }
+    }
+
+    /// The main page says the server, its map and mode and the clock once, in the match
+    /// part (Kushina, 10/12/2026: the top strip said them again right over it).
+    #[test]
+    fn the_main_page_says_the_server_once() {
+        let card = Card::for_shot(false, false);
+        let canvas = main_page(&card, &full_card(), 0, Focus::List);
+        let texts: Vec<&str> = canvas
+            .draw_list()
+            .commands()
+            .iter()
+            .filter_map(|command| match command {
+                DrawCommand::Text { text, .. } => Some(canvas.stored_text(*text)),
+                _ => None,
+            })
+            .collect();
+        let count = |wanted: &str| texts.iter().filter(|text| text.contains(wanted)).count();
+        assert_eq!(count(&card.hostname), 1, "{texts:?}");
+        assert_eq!(count(&Clock(card.clock_ms).to_string()), 1, "{texts:?}");
+        // The whole line, and its map and mode again over it in the text colour.
+        assert_eq!(count(&map_and_mode(&card)), 2, "{texts:?}");
+        assert!(match_line(&card, 40).starts_with(&map_and_mode(&card)));
+        assert!(match_line(&card, 200).starts_with(&map_and_mode(&card)));
     }
 
     #[test]

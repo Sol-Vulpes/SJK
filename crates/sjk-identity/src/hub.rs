@@ -2539,14 +2539,26 @@ impl Hub for HttpHub {
         server: &str,
         out: crate::mystery_box::HuntOut,
     ) -> Result<bool, HubError> {
-        let body = match out {
-            crate::mystery_box::HuntOut::Dead { by } => {
-                json!({ "server": server, "why": "dead", "by": by })
-            }
-            crate::mystery_box::HuntOut::Cheat => json!({ "server": server, "why": "cheat" }),
-            crate::mystery_box::HuntOut::Chat => json!({ "server": server, "why": "chat" }),
+        use crate::mystery_box::HuntOut;
+        let body = |out: HuntOut| match out {
+            HuntOut::Dead { by } => json!({ "server": server, "why": "dead", "by": by }),
+            HuntOut::Kiss { by } => json!({ "server": server, "why": "kiss", "by": by }),
+            HuntOut::Cheat => json!({ "server": server, "why": "cheat" }),
+            HuntOut::Chat => json!({ "server": server, "why": "chat" }),
         };
-        let answer = self.send(Some(identity), "POST", "/v1/box-hunt/out", Some(body))?;
+        let sent = self.send(Some(identity), "POST", "/v1/box-hunt/out", Some(body(out)));
+        let answer = match (sent, out) {
+            // A hub before 10/12/2026 knows no kiss (`bad_why`): out as killed by the mark.
+            (Err(HubError::Rejected { code, .. }), HuntOut::Kiss { by }) if code == "bad_why" => {
+                self.send(
+                    Some(identity),
+                    "POST",
+                    "/v1/box-hunt/out",
+                    Some(body(HuntOut::Dead { by })),
+                )?
+            }
+            (answer, _) => answer?,
+        };
         Ok(answer
             .get("counted")
             .and_then(Value::as_bool)

@@ -26,6 +26,14 @@
 //! places (ribbon bars, medallions under about 64 pixels) show the device: none for I,
 //! a bronze, silver or gold pip for II to IV and a small sun for V, as a real ribbon's
 //! devices ([`device`]). Text names a rank "Rank III Engraved" ([`Rank::title`]).
+//!
+//! Under every rank, where a medal is shown on its own (the pop-up, the Honors close-up,
+//! Profile, Identity), the painted picture itself shines ([`Art::shining`],
+//! [`sjk_ui::PictureShine`]; `docs/sjk-ui.md`, "Medal shine"): its metal catches a light
+//! that follows the pointer, a band of light crosses it now and then, glints twinkle on
+//! its brightest points, what is painted lit pulses and blooms, and a rim of its colour
+//! glows round it. That is `ui_effects`' (`crate::menu::sjk::effects::enabled`); the
+//! rank's own looks stay `ui_rarityEffects`'.
 
 use super::Medal;
 use crate::medal_popup::award::{MEDALLION, MEDALLION_RADIUS};
@@ -53,6 +61,18 @@ const LEAN: f32 = 0.7;
 const SWAY_SECONDS: [f32; 2] = [9.0, 13.0];
 const SWAY: [f32; 2] = [0.55, 0.35];
 const SWAY_HOLD: f32 = 0.45;
+/// The shine's own band of light: seconds between two crossings, how long one takes,
+/// how bright it is, and how far apart the medals' crossings fall so a row of them does
+/// not flash at once.
+const SWEEP_PERIOD: f32 = 7.0;
+const SWEEP_TIME: f32 = 1.3;
+const SWEEP_STRENGTH: f32 = 0.75;
+const SWEEP_STAGGER: f32 = 1.9;
+/// Where the shine's light rests with no pointer on the medal (a share of the picture,
+/// above and left of it), how far it drifts each way and in how many seconds.
+const REST_LIGHT: [f32; 2] = [0.32, 0.24];
+const REST_DRIFT: [f32; 2] = [0.1, 0.05];
+const REST_SECONDS: [f32; 2] = [11.0, 7.0];
 /// The device on the whole picture's ribbon when the effects are off: its middle and
 /// its size, shares of the picture's side.
 const ART_DEVICE: [f32; 2] = [0.5, 0.2];
@@ -256,6 +276,11 @@ pub(crate) struct Art {
     pub(crate) hover: Option<Hover>,
     /// The page's clock, for the motion.
     pub(crate) seconds: f32,
+    /// How much the painted picture shines ([`sjk_ui::PictureShine`]), 0 (plain) to 1.
+    pub(crate) shine: f32,
+    /// The shine's band of light, where it lies along the picture's slant and how bright
+    /// it is; `None` for the medal's own crossings every [`SWEEP_PERIOD`] seconds.
+    pub(crate) sweep: Option<(f32, f32)>,
 }
 
 impl Art {
@@ -268,6 +293,51 @@ impl Art {
             alpha: 1.0,
             hover: None,
             seconds,
+            shine: 0.0,
+            sweep: None,
+        }
+    }
+
+    /// It with its painted picture shining.
+    pub(crate) fn shining(self) -> Self {
+        Self { shine: 1.0, ..self }
+    }
+
+    /// The picture, plain or shining, its light where `hover` puts it (eased from where
+    /// it rests as the pointer holds).
+    fn picture(&self, hover: Option<Hover>) -> DrawCommand {
+        let texture = self.medal.art();
+        if self.shine <= 0.0 {
+            return DrawCommand::TexturedQuad {
+                rect: self.rect,
+                texture,
+                color: Color::new(1.0, 1.0, 1.0, 1.0),
+            };
+        }
+        let seconds = self.seconds;
+        let rest = [0, 1].map(|axis| {
+            REST_LIGHT[axis] + REST_DRIFT[axis] * (seconds / REST_SECONDS[axis] * TAU).sin()
+        });
+        let light = hover.map_or(rest, |hover| {
+            let hold = hover.hold.clamp(0.0, 1.0);
+            let to = hover.light();
+            [0, 1].map(|axis| rest[axis] + (to[axis] - rest[axis]) * hold)
+        });
+        let (sweep, sweep_strength) = self.sweep.unwrap_or_else(|| own_sweep(self.medal, seconds));
+        let glow = self.medal.glow();
+        DrawCommand::PictureShine {
+            rect: self.rect,
+            texture,
+            shine: sjk_ui::PictureShine {
+                // Kept small for the shader's precision; the twinkles repeat anyway.
+                time: seconds.rem_euclid(sjk_ui::GLINT_PERIOD * sjk_ui::PULSE_SECONDS * 50.0),
+                sweep,
+                sweep_strength,
+                light,
+                colour: [glow.r, glow.g, glow.b],
+                amount: self.shine.clamp(0.0, 1.0),
+                alpha: 1.0,
+            },
         }
     }
 
@@ -297,6 +367,11 @@ const ART_COMMANDS: usize = 4 // opacity, transform and their ends
 /// light (nothing more for Issued); with them off, the picture still and its rank's
 /// device on its ribbon.
 pub(crate) fn draw_art(list: &mut DrawList, art: Art) {
+    let art = if crate::menu::sjk::effects::enabled() {
+        art
+    } else {
+        Art { shine: 0.0, ..art }
+    };
     draw_art_as(list, art, crate::rarity_fx::enabled());
 }
 
@@ -311,15 +386,11 @@ pub(crate) fn draw_art_as(list: &mut DrawList, art: Art, on: bool) {
     if faded {
         let _ = list.push(DrawCommand::PushOpacity(art.alpha));
     }
-    let picture = |list: &mut DrawList| {
-        let _ = list.push(DrawCommand::TexturedQuad {
-            rect,
-            texture: art.medal.art(),
-            color: Color::new(1.0, 1.0, 1.0, 1.0),
-        });
+    let picture = |list: &mut DrawList, hover: Option<Hover>| {
+        let _ = list.push(art.picture(hover));
     };
     if !on || art.rank == Rank::Issued {
-        picture(list);
+        picture(list, art.hover);
         if art.rank > Rank::Issued {
             device(
                 art.rank,
@@ -403,7 +474,8 @@ pub(crate) fn draw_art_as(list: &mut DrawList, art: Art, on: bool) {
             knockout: None,
         });
     }
-    picture(list);
+    // The shine's light follows the pointer itself, not the sway.
+    picture(list, art.hover);
     // Polished: the sweep of metal light, in the medal's colour.
     if let Some(travel) = sheen(art.medal, seconds) {
         let tint = lit(glow, 0.55);
@@ -451,6 +523,19 @@ fn sheen(medal: Medal, seconds: f32) -> Option<f32> {
     crate::rarity_fx::sheen_travel_from(medal.index() as f32 * 0.29, seconds)
 }
 
+/// The shine's own band of light over `medal` at `seconds`: where it lies along the
+/// picture's slant and how bright it is, crossing once every [`SWEEP_PERIOD`] seconds,
+/// each medal at its own moment.
+fn own_sweep(medal: Medal, seconds: f32) -> (f32, f32) {
+    let phase = (seconds + medal.index() as f32 * SWEEP_STAGGER).rem_euclid(SWEEP_PERIOD);
+    let progress = (phase / SWEEP_TIME).clamp(0.0, 1.0);
+    if progress >= 1.0 {
+        return (-1.0, 0.0);
+    }
+    let eased = progress * progress * (3.0 - 2.0 * progress);
+    (-0.25 + 1.5 * eased, SWEEP_STRENGTH * (PI * progress).sin())
+}
+
 /// An Engraved medal's sway while no pointer rests on it: a slow drift of its lean and
 /// light, as though it turned on its ribbon.
 fn sway(seconds: f32) -> Hover {
@@ -474,7 +559,8 @@ mod tests {
             .iter()
             .filter_map(|command| match command {
                 DrawCommand::TexturedQuad { texture, .. }
-                | DrawCommand::TexturedQuadUv { texture, .. } => Some(*texture),
+                | DrawCommand::TexturedQuadUv { texture, .. }
+                | DrawCommand::PictureShine { texture, .. } => Some(*texture),
                 _ => None,
             })
             .collect()
@@ -626,5 +712,62 @@ mod tests {
         };
         assert_ne!(metal(Rank::Polished), metal(Rank::Engraved));
         assert_ne!(metal(Rank::Engraved), metal(Rank::Holo));
+    }
+
+    /// A shining medal draws its picture as a [`DrawCommand::PictureShine`] at every
+    /// rank, with the effects on or off, and keeps its rank's looks round it.
+    #[test]
+    fn a_shining_medal_shines_at_every_rank_and_keeps_its_rank() {
+        for rank in Rank::ALL {
+            for on in [true, false] {
+                let plain = drawn(rank, on, 3.0);
+                let mut list = DrawList::new(256);
+                draw_art_as(
+                    &mut list,
+                    Art::new(Medal::Tester, rank, RECT, 3.0).shining(),
+                    on,
+                );
+                let shining = list.commands().to_vec();
+                assert_eq!(plain.len(), shining.len(), "{rank:?} {on}");
+                assert_eq!(pictures(&plain), pictures(&shining), "{rank:?} {on}");
+                let shine = shining.iter().find_map(|command| match command {
+                    DrawCommand::PictureShine { rect, shine, .. } => Some((*rect, *shine)),
+                    _ => None,
+                });
+                let (rect, shine) = shine.expect("the picture shines");
+                assert_eq!(rect, RECT);
+                assert_eq!(shine.amount, 1.0);
+                let glow = Medal::Tester.glow();
+                assert_eq!(shine.colour, [glow.r, glow.g, glow.b]);
+            }
+        }
+        // The light rests above and left, and follows a pointer held on the medal.
+        let light = |hover: Option<Hover>| {
+            let art = Art {
+                hover,
+                ..Art::new(Medal::Tester, Rank::Issued, RECT, 0.0).shining()
+            };
+            match art.picture(hover) {
+                DrawCommand::PictureShine { shine, .. } => shine.light,
+                _ => unreachable!(),
+            }
+        };
+        let rest = light(None);
+        assert!(rest[0] < 0.5 && rest[1] < 0.5, "{rest:?}");
+        let held = light(Some(Hover::held([0.8, 0.6])));
+        assert!((held[0] - 0.9).abs() < 1e-4 && (held[1] - 0.8).abs() < 1e-4);
+        // Its own band crosses now and then, each medal at its own moment.
+        let crossing = |medal| {
+            (0..140)
+                .map(|step| own_sweep(medal, step as f32 * 0.05).1)
+                .filter(|strength| *strength > 0.0)
+                .count()
+        };
+        let share = crossing(Medal::Tester) as f32 / 140.0;
+        assert!((share - SWEEP_TIME / SWEEP_PERIOD).abs() < 0.03, "{share}");
+        assert_ne!(
+            own_sweep(Medal::Tester, 0.5),
+            own_sweep(Medal::BugHunter, 0.5)
+        );
     }
 }

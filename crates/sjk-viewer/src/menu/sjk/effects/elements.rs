@@ -50,7 +50,7 @@ const DOCK_GROW: f32 = 0.65;
 const DOCK_REACH: f32 = 1.6;
 /// The press: milliseconds the sink takes, how deep it goes, and the ripple's spread.
 const PRESS_SINK_MS: f32 = 90.0;
-const PRESS_DEPTH: f32 = 0.05;
+pub(crate) const PRESS_DEPTH: f32 = 0.05;
 pub(crate) const RIPPLE_MS: f32 = 650.0;
 
 /// A small integer hash, 0 to 1, for the decrypt's glyphs.

@@ -524,7 +524,7 @@ impl Panel {
                 let hovered = canvas.token_hovered(*token);
                 let row = [rect.x, rect.y, rect.width, rect.height];
                 if hovered {
-                    kit::band(canvas, &c, row);
+                    crate::menu::sjk::lit::focus_band(canvas, &c, row);
                 }
                 fold_mark(
                     canvas,
@@ -646,7 +646,7 @@ impl Panel {
                 thread(canvas, &c, rect.x, rect.y, rect.height);
                 let row = [rect.x + 36.0, rect.y, rect.width - 36.0, rect.height];
                 if hovered {
-                    kit::band(canvas, &c, row);
+                    crate::menu::sjk::lit::focus_band(canvas, &c, row);
                 } else if open {
                     let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
                         rect: c.rect(row[0], row[1], row[2], row[3]),
@@ -787,7 +787,7 @@ impl Panel {
                     rect.height,
                 ];
                 if hovered {
-                    kit::band(canvas, &c, row);
+                    crate::menu::sjk::lit::focus_band(canvas, &c, row);
                 }
                 let first = rect.y + 2.0 + COMMIT_LINE * 0.5;
                 dot(
@@ -1076,13 +1076,18 @@ impl Panel {
         self.rail_first = rows.first;
         let bottom = RAIL_TOP + rows.shown.saturating_sub(1) as f32 * rows.step + rows.height;
         if rows.shown > 0 {
-            kit::rail(
+            kit::rail_lit(
                 &mut self.ui,
                 frame,
                 RAIL_X,
                 RAIL_TOP - 14.0,
                 bottom + 14.0,
-                Some(RAIL_TOP + (current - rows.first) as f32 * rows.step + rows.height * 0.5),
+                Some([
+                    RAIL_X + 14.0,
+                    RAIL_TOP + (current - rows.first) as f32 * rows.step,
+                    RAIL_WIDTH - 14.0,
+                    rows.height,
+                ]),
             );
             let shown = rows.first..rows.first + rows.shown;
             for (row, index) in shown.enumerate() {

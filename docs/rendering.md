@@ -701,6 +701,8 @@ when they are drawn.
 | `r_superSample` | Scene supersampling, 1 (default, off), 2 or 3 per axis; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_renderScale` | The world's size in percent of the window per axis, 50 to 100 (default) in steps of 5, stretched to the window; ignored while `r_superSample` is above 1; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_sharpen` | Scene sharpening, 0 (default, off) to 100 %; live, the HUD and menus untouched. See [Sharpening](#sharpening) |
+| `r_toneCurve` | A curve over the finished scene: 0 off (default), 1 filmic, 2 soft; live, the HUD and menus untouched. See [Colour moods](#colour-moods) |
+| `r_colorMood`, `r_colorMoodStrength` | Colour mood of the scene, 0 off (default) or 1 to 10, and how much of it shows, 0 to 100 % (default 100); live, the HUD and menus untouched. See [Colour moods](#colour-moods) |
 | `r_highDpi` | 1 the window's size (`r_resolution`) and the world count the screen's pixels, 0 its points; default 0 on a Mac, 1 elsewhere. The window resizes at once, the world after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_hdrExposure` | World brightness (Renderer page, IMAGE tab, "World brightness"): base exposure multiplier, 0.25–4, default 1; live. The 3D view only, never the HUD or menus (`r_gamma`, "Brightness", is the whole screen's curve). Eye adaptation adjusts around it. With `r_sceneHdr 0` it only brightens, through the 8-bit shoulder; below 1 it is 1 there (`post_exposure::base_of`) |
 | `r_autoExposure` | Eye adaptation, default 1 (on); 0 holds `r_hdrExposure`. Live; see [eye adaptation](#eye-adaptation) |
@@ -801,7 +803,9 @@ names later) join the shared vertex, index and quad buffers
 ([shared_geometry.rs](../crates/sjk-viewer/src/shared_geometry.rs)). The buffers are
 made at map load with room to spare, a quarter more than the map and at least 128k
 vertices and 384k indices (about a dozen player models), so a model is written into
-that room; only past it are they made again, with room to spare again, the old
+that room; the GPU skin's lookup, records and joint palettes
+([gpu_skinning.rs](../crates/sjk-viewer/src/gpu_skinning.rs)) have had the same room since
+10/12/2026. Only past it are they made again, with room to spare again, the old
 contents copied on the GPU and the frame's submit waited for. Before 10/10/2026 they
 grew by exactly the new model, so every model copied the whole map's geometry.
 
@@ -815,8 +819,17 @@ materials are appended without them (`append_entity_materials_deferred`),
 compiles them (`world_pipeline_jobs.rs`), and the model is put on its player once
 `install_pipelines` has filled the slots. Before, a model bringing new pipeline keys
 cost 30 to 85 ms in one frame in Sol's 10/10/2026 logs (3 to 6 ms a pipeline); the fog
-pipelines are now compiled on first use like the others. Hilts, NPCs and models a
-server names later still compile on the render thread.
+pipelines are now compiled on first use like the others. NPCs (`npc_loads.rs`), models a
+server names later (`model_demand.rs`) and saber hilts
+([hilt_loads.rs](../crates/sjk-viewer/src/hilt_loads.rs)) go the same way.
+
+A hilt the world has not shown yet (a joiner's, another saber picked) was the last of
+them read, decoded and compiled on the render thread, in the frame the clientinfo came
+in: `config-refresh` frames of 60, 113 and 139 ms at joins in logs of 10/12/2026 (GTX
+1660, 1080p). One hilt loads at a time; until it is in, `HiltCatalog::want` answers with
+the saber's own blade count, lengths and traits on the fallback hilt's mesh, so a staff
+is carried as one. Two sabers on one model share its mesh. A hilt that cannot be read
+leaves the plain fallback and is not tried again in this world. Not measured since.
 
 The menu stage's model (the model picker, the profile's pages, the classic preview
 and the Collection's) loads the same way since 05/11/2026
@@ -839,13 +852,19 @@ loader does (`world_texture_prepare.rs`). Built on the render thread, a chain co
 182 ms hitches for two player models in Sol's log, with their pipelines already off
 the thread.
 
-The materials are still compiled twice, by the worker and on the render thread, and a
+Since 10/12/2026 the worker hands its compiled materials over with the textures
+(`WarmTextures::take`), for players, NPCs, models a server names and the menu stage; the
+render thread compiles one again only when the worker failed on it or the scripts were
+read again meanwhile. Until then the materials were compiled twice, and a
 glowing stage's emission (`world_emission.rs`: its additive mean and its area reduction)
 used to read every pixel both times. The old Creyon wolf's 4096x4096 eye glow
 (`sjk_creyonwolf`) cost 140 to 200 ms on the render thread after its warm-up, and a 719 ms
 `config-refresh` hitch in Sol's 16/11/2026 log. An image of 1024x1024 pixels or more now
 keeps those scans (`emission_memo.rs`, keyed by the decoded image and a weak reference to
-it, 64 images at most), so the render thread takes the worker's.
+it, 64 images at most), so a second compile takes the first one's. Smaller images were
+still read twice: `toadsjkv2`, with about a hundred animated glow frames, held a frame
+225 ms in Kushina's 10/12/2026 log. The worker also makes the mips of a model's normal
+map, which the render thread made until then.
 
 Players' models now go up as models a server names do: one prepared texture a frame,
 then the materials and geometry ([player_loads.rs](../crates/sjk-viewer/src/player_loads.rs)).
@@ -867,7 +886,27 @@ prepared: bodies wear the player's own model (`GpuState::body_appearance`), so u
 as before. The pool keeps one copy per appearance worn in the world, geometry only (the
 materials are the model's), until the map changes: a player cycling skins adds one each.
 An install over 4 ms logs `model install <model>: X ms (materials, geometry for N
-vertices, skin)`, a pooled body `body copy <model>: ...`. Not measured since.
+vertices, skin)`, a pooled body `body copy <model>: ...`.
+
+Once the textures are up, the rest of a player's or NPC's model goes in over as many
+frames as it needs ([actor_install.rs](../crates/sjk-viewer/src/actor_install.rs)): its
+materials, its geometry, its skin, the next one left to the next frame once a frame has
+spent 1 ms on them, so a stock model still goes in at once. The worker makes the geometry's
+quad lookup too. In Kushina's 10/12/2026 logs (GTX 1660, full public servers, 7.0 ms
+median frame) whole installs in one frame cost:
+
+| Model | Materials | Geometry | Skin |
+| --- | --- | --- | --- |
+| `toadsjkv2`, 70k vertices | 224.6 ms | 10.1 ms | 8.7 ms |
+| `alora`, its body copy | 0 | 0.2 ms | 106.0 ms |
+| `stormtrooper` | 64.1 ms | 0.2 ms | 8.0 ms |
+| `cosmicreborn/blue` | 66.7 ms | 0.2 ms | 0.6 ms |
+| `shirokosjkblack`, 144k vertices | 33.9 ms | 13.5 ms | 15.0 ms |
+
+The skin's time was its buffers made again for every model and body copy: the copy of the
+old ones is a submission of its own, which waits for the frames in flight
+(`frame_queue.rs`). The log does not say what the stock models' materials spent their time
+on. Not measured since.
 
 ## Which graphics card
 
@@ -1030,6 +1069,39 @@ FXAA or bloom. Moving the slider uploads the 16-byte amount
 (`post_color.rs`, `set_controls`); only turning it on or off rebuilds the resolve. With
 the render scale below 100 % the stretch's own fixed sharpen (0.5) still runs before it.
 The world shot `sharpen_shots` renders mp/ffa3 at 0, 50 and 100 %.
+
+## Colour moods
+
+`r_colorMood` (10/12/2026, Kushina; Settings > Graphics > Image) turns the finished
+scene's colours towards a ready-made look: 1 Cinema (teal shadows, warm lights), 2 Vivid,
+3 Golden hour, 4 Moonlight, 5 Blossom (lilac and pink), 6 Aurora (green-blue shadows,
+violet lights), 7 Neon, 8 Ember, 9 Old film, 10 Noir (black and white, but for colours
+that were full: blades, team outlines). `r_colorMoodStrength` blends it with the plain
+picture. A mood is a row of `MOODS` ([post_grade.rs](../crates/sjk-viewer/src/post_grade.rs)):
+a white balance, the colour black becomes, an S-curve, a tint for the dark and one for the
+bright tones, saturation, vibrance, greying and a vignette, all numbers. The cvar's value
+is the row, so new moods go last.
+
+The shared resolve applies it on display values, after the tone curve and before the HUD
+([post_grade.wgsl](../crates/sjk-viewer/src/post_grade.wgsl)): arithmetic on a pixel it
+already holds, no texture read and no pass. At 0, the default, it is compiled out (the
+`MOOD` override). What keeps the game readable under every mood: the white balance leaves
+whites alone, so a blade's core stays white; full colours (blades, team outlines) take
+only 40 % of a mood's hue, so they stay apart; the tints vanish at black and white; the
+S-curve darkens the dark half at 0.4 of its strength, and a test holds every mood to at
+least 80 % of a dark wall's brightness (corners aside). Half a display step of noise
+keeps tinted skies and dark walls from banding. Changing the mood or its strength
+uploads 80 bytes; only turning it on or off rebuilds the resolve. The Vanilla preset and
+EJK mode turn it off.
+
+`r_toneCurve 1` is the filmic fit there has always been: it halves the darkest tones and
+brings white down to 80 % of its light, which looks dark on JKA's lightmaps. 2, Soft, is
+halfway between the plain scene and that fit scaled to keep white white: the bright half
+gets the fit's punch, the darkest tones lose about a third of their light rather than
+half of it and more.
+
+The world shot `mood_shots` renders a map under every mood and curve. Not measured on a
+GPU yet.
 
 ## Host memory
 
@@ -2162,6 +2234,108 @@ Limits: JA skins have shading painted in, so the result reads as stylized JA rat
 than flat cartoon colours; there are no ink outlines yet; a player's corpse after they
 respawn is a body of its own and keeps stock shading. `world_shot_toon.rs` renders stock and toon side by
 side from a demo (`SJK_TEST_DEMO`, an ignored test).
+
+## Warm skin
+
+Skin lit as any surface looks like painted plastic: the light stops dead where the surface
+turns from it, and the shadow side is the same grey as cloth's. Light that enters skin comes
+out a little past that line, reddened. A model shader stage that says `warmSkin` (SJK's own
+keyword, 07/12/2026; other renderers skip it as an unknown keyword) is drawn that way: the
+shader parser sets `ShaderStage::warm_skin`, the stage compile sets bit 32 of its
+`wave_functions.w` (`world_stage::WARM_SKIN`), and `model_light_grid.wgsl` lights it.
+
+- **Stock lighting** (`skin_diffuse`, per vertex in `vertex_result` and per pixel with
+  `r_modelPixelLight`): the directed light wraps a fifth further round
+  (`(facing + 0.25) / 1.25`), and where it fades it takes the warm scatter colour
+  (`SKIN_SCATTER`, 1, 0.62, 0.5), full white by half lit; the ambient on the shadow side
+  is tinted `SKIN_SHADOW` (1, 0.9, 0.86).
+- **Toon bands and real-time lighting**: the light is already one sum there, so
+  `skin_tint` warms its darker levels by the same colours, lit levels unchanged.
+
+It goes on the stage lit by `rgbGen lightingDiffuse` (or `lightingDiffuseEntity`) of a
+face, arms or body texture, not on clothes or hair:
+
+```
+models/players/mymodel/skin
+{
+    {
+        map models/players/mymodel/skin
+        rgbGen lightingDiffuse
+        warmSkin
+    }
+}
+```
+
+A stage without the word is unchanged; the cost is a few arithmetic operations per vertex
+or pixel of a stage with it.
+
+## Hair sheen
+
+Light on hair does not gather in a spot, as on a ball, but in a band running across the
+strands, which moves along the hair as the head turns. A model shader stage that says
+`hairSheen` (SJK's own keyword, 07/12/2026; other renderers skip it as an unknown keyword)
+draws that band: the parser sets `ShaderStage::hair_sheen`, the stage compile bit 64 of its
+`wave_functions.w` (`world_stage::HAIR_SHEEN`), and `hair_sheen` in `stage_runtime.wgsl`
+adds it per pixel after the stage's lit colour.
+
+- **Strands:** the strand runs down the stage's picture (its t axis, the usual hair card or
+  strip), or across it with `hairSheen across` (bit 128, `HAIR_SHEEN_ACROSS`). Models carry
+  no tangents, so the direction comes from the screen-space derivatives of the position and
+  the picture coordinates (`hair_sheen_prepare`), as the model normal map's frame does.
+- **Bands:** Kajiya and Kay's strand highlight in Scheuermann's two lobes, each shifted
+  along the normal: a narrow white band (exponent 90, strength 0.22) a little towards the
+  tips and a wider one in the hair's own colour (24, 0.12) a little towards the roots.
+- **Light:** the model's directed light (`r_modelPixelLight`'s spatial light where it is on),
+  only on its lit side; a stage not lit by `rgbGen lightingDiffuse` or
+  `lightingDiffuseEntity` gets none. A toon model (`r_toonModels`) draws the bands with hard
+  edges, the ring of light of anime hair.
+
+```
+models/players/mymodel/hair
+{
+    {
+        map models/players/mymodel/hair
+        rgbGen lightingDiffuse
+        hairSheen
+    }
+}
+```
+
+A stage without the word is unchanged; one with it costs two screen-space derivatives and
+two highlight lobes per pixel. Hair whose picture has no smooth run of coordinates along
+the strands (a scattered atlas) gets a broken band; such hair should not say it.
+
+## Eye glint
+
+Painters put a small light in an eye, and an eye without one looks dead. A model shader
+stage that says `eyeGlint` (SJK's own keyword, 07/12/2026; other renderers skip it as an
+unknown keyword) draws one: the parser sets `ShaderStage::eye_glint`, the stage compile bit
+256 of its `wave_functions.w` (`world_stage::EYE_GLINT`), and `eye_glint` in
+`stage_runtime.wgsl` adds it per pixel after the stage's colour.
+
+- It is the mirror image of a light a little above and to the left of the viewer
+  (`GLINT_FROM`, in the camera's right and up), so it stays in the eye as the viewer
+  moves and slides over it as the eye turns: white where the eye's normal (its normal
+  map's, where it has one) faces half way between the viewer and that light, with a soft
+  edge (`GLINT_EDGE`), hard under toon shading.
+- It is dimmer in the dark (the model's ambient and directed light), never below 35%.
+- Only an entity-lit stage gets it. Only a round eye shows it as a dot: an eyeball, or a
+  rig model's eye material under `roundlight <material> 1` (the rig manifest's round
+  light, once it is in); a flat eye lights up all at once
+  as it faces the light.
+
+```
+models/players/mymodel/eyes
+{
+    {
+        map models/players/mymodel/eyes
+        rgbGen lightingDiffuse
+        eyeGlint
+    }
+}
+```
+
+A stage without the word is unchanged.
 
 ## Entity render effects
 

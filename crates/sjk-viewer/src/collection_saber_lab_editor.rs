@@ -580,13 +580,15 @@ impl Panel {
             let top = list_top + slot as f32 * ROW_HEIGHT;
             let middle = top + ROW_HEIGHT * 0.5;
             let index = first + slot;
-            if index == chosen {
-                kit::band(
-                    &mut self.ui,
-                    frame,
-                    [column_x - 12.0, top, column_width + 12.0, ROW_HEIGHT],
-                );
-            }
+            let hovered = self.ui.token_hovered(ROW_BASE + slot as u16);
+            super::fx::lit_row(
+                &mut self.ui,
+                frame,
+                [column_x - 12.0, top, column_width + 12.0, ROW_HEIGHT],
+                10.0,
+                index == chosen,
+                hovered,
+            );
             self.ui.hit_region(
                 ROW_BASE + slot as u16,
                 frame.rect(column_x - 12.0, top, column_width + 12.0, ROW_HEIGHT),

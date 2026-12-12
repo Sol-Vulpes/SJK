@@ -3,32 +3,31 @@
 //! `$tauntaun`, a humanoid NPC's model) used to be read, parsed, skinned and its
 //! textures decoded inside one frame: logs showed 36 to 70 ms, and 965 ms for a
 //! community model with large textures. Now a worker reads the model, builds its mesh
-//! and decodes its textures; the render thread uploads them one a frame, then the
-//! model, and its new pipelines compile on another worker before it is drawn
-//! (`world_pipeline_jobs.rs`). One NPC
-//! loads at a time; the NPC shows nothing until its model is in, as before a frame
-//! built it.
+//! and prepares its textures and materials; the render thread uploads them one a frame,
+//! then the model (`actor_install.rs`), and its new pipelines compile on another worker
+//! before it is drawn (`world_pipeline_jobs.rs`). One NPC loads at a time; the NPC shows
+//! nothing until its model is in, as before a frame built it.
 
 use super::*;
 use crate::actor_load::build_actor_mesh;
+use crate::clientinfo_refresh::actor_install::{Built, Install, Step};
 use crate::player_assets::{GlaCache, load_npc_appearance_with};
 use crate::world_materials::pipeline_jobs::Compiled;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 /// What the worker prepared for one NPC.
 struct Read {
-    mesh: ActorMesh,
-    scene: FlattenedScene,
+    built: Built,
     cache: GlaCache,
     textures: crate::world_materials::WarmTextures,
 }
 
 enum Stage {
     Reading(Receiver<Result<Read, String>>),
-    /// Read; its textures go up one a frame (`model_demand.rs` says why).
-    Uploading(Read),
+    /// Read; it goes up over some frames (`actor_install.rs`).
+    Uploading(Box<Install>),
     /// Uploaded; drawn once its pipelines are compiled.
-    Compiling(Option<ActorMesh>, Receiver<Compiled>),
+    Compiling(Option<Box<ActorMesh>>, Receiver<Compiled>),
 }
 
 struct Pending {
@@ -85,8 +84,7 @@ fn read(
         mipmapped,
     );
     Ok(Read {
-        mesh,
-        scene,
+        built: Built::new(mesh, scene),
         cache,
         textures,
     })
@@ -101,7 +99,7 @@ impl GpuState {
         saber_names: [Option<String>; 2],
     ) -> Result<(), Box<dyn Error>> {
         for name in saber_names.iter().flatten() {
-            self.load_hilt(name)?;
+            self.want_hilt(name);
         }
         let sources = self.player_load_sources().ok_or("no VFS")?;
         let (sender, receiver) = mpsc::sync_channel(1);
@@ -129,7 +127,12 @@ impl GpuState {
         match pending.stage {
             Stage::Reading(receiver) => match receiver.try_recv() {
                 Ok(Ok(read)) => {
-                    pending.stage = Stage::Uploading(read);
+                    self.clientinfo_watch.gla_cache.absorb(read.cache);
+                    pending.stage = Stage::Uploading(Box::new(Install::model(
+                        pending.appearance.clone(),
+                        read.built,
+                        read.textures,
+                    )));
                     self.clientinfo_watch.npc_loads.pending = Some(pending);
                 }
                 Err(TryRecvError::Empty) => {
@@ -147,25 +150,18 @@ impl GpuState {
                     );
                 }
             },
-            Stage::Uploading(mut read) => {
-                if let Some(texture) = read.textures.pop() {
-                    self.world_materials.upload_prepared_texture(
-                        &self.device,
-                        &self.queue,
-                        texture,
-                    );
-                    pending.stage = Stage::Uploading(read);
-                    self.clientinfo_watch.npc_loads.pending = Some(pending);
-                    return;
-                }
-                self.clientinfo_watch.gla_cache.absorb(read.cache);
-                let uploaded =
-                    self.upload_built_actor_deferred(read.mesh, read.scene, &pending.appearance);
-                match uploaded {
-                    Ok((mesh, jobs)) if jobs.is_empty() => {
-                        self.place_npc_mesh(pending.entity_id, mesh, &pending.appearance);
+            Stage::Uploading(install) => {
+                match self.step_install(install) {
+                    Ok(Step::Running(install)) => {
+                        pending.stage = Stage::Uploading(install);
+                        self.clientinfo_watch.npc_loads.pending = Some(pending);
                     }
-                    Ok((mesh, jobs)) => {
+                    Ok(Step::Done(installed)) => {
+                        let mesh = installed.mesh;
+                        let Some(jobs) = installed.jobs.filter(|jobs| !jobs.is_empty()) else {
+                            self.place_npc_mesh(pending.entity_id, mesh, &pending.appearance);
+                            return;
+                        };
                         let (sender, receiver) = mpsc::channel();
                         let spawned = std::thread::Builder::new()
                             .name("sjk-model-pipelines".into())
@@ -177,7 +173,7 @@ impl GpuState {
                             self.place_npc_mesh(pending.entity_id, mesh, &pending.appearance);
                             return;
                         }
-                        pending.stage = Stage::Compiling(Some(mesh), receiver);
+                        pending.stage = Stage::Compiling(Some(Box::new(mesh)), receiver);
                         self.clientinfo_watch.npc_loads.pending = Some(pending);
                     }
                     Err(error) => self.npc_load_failed(
@@ -199,7 +195,7 @@ impl GpuState {
                     Err(TryRecvError::Disconnected) => {}
                 }
                 if let Some(mesh) = mesh {
-                    self.place_npc_mesh(pending.entity_id, mesh, &pending.appearance);
+                    self.place_npc_mesh(pending.entity_id, *mesh, &pending.appearance);
                 }
             }
         }

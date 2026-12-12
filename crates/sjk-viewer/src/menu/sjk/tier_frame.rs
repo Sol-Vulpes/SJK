@@ -5,12 +5,15 @@
 //! for a colour-blind player too:
 //!
 //! - **Common:** plain glass and a holo hairline.
-//! - **Uncommon:** the tier's bar (along a tile's top, down a row's start).
-//! - **Rare:** the edge tinted the tier's colour and a soft glow from the bar.
+//! - **Uncommon:** the glass and its edge tinted the tier's colour.
+//! - **Rare:** the edge stronger and a soft glow falling from the top.
 //! - **Legendary:** corner brackets and a faint halo round the frame.
-//! - **Mythical:** the full edge in the tier's colour, lit inside too, the bar along the
-//!   whole top and, only on the thing chosen, a slow sheen crossing it now and then (off
-//!   with `ui_rarityEffects 0`, [`crate::rarity_fx`]).
+//! - **Mythical:** the full edge in the tier's colour, lit inside too and, only on the
+//!   thing chosen, a slow sheen crossing it now and then (off with `ui_rarityEffects 0`,
+//!   [`crate::rarity_fx`]).
+//!
+//! No bar or stripe along a side or the top (Sol, 10/12/2026: a coloured side bar reads
+//! as "AI design"): the tier is in the whole frame, its edge and its mark.
 //! - **Secret:** outside the ladder (hand-given, never dropped): a red edge and an inner
 //!   line of its own, and its own mark.
 //!
@@ -30,11 +33,11 @@ use sjk_ui::{Color, DrawCommand, FontWeight, Gradient, TextAlign};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum TierSize {
     /// A tile or a card (the Cards, Tags and Forge grids, the Holocrons tab's tiles, the
-    /// Inventory's item card): the bar along its top.
+    /// Inventory's item card).
     Tile,
-    /// A list's row (Inventory, History, the Forge's list): the bar down its start.
+    /// A list's row (Inventory, History, the Forge's list).
     Row,
-    /// A short line (a summary's line): a bar, the tint and the mark only.
+    /// A short line (a summary's line): the tint, the edge and the mark only.
     Line,
 }
 
@@ -206,28 +209,33 @@ pub(crate) fn tier_frame(
             );
         }
     }
-    // The glow from the bar (Rare on), under everything else.
+    // The tint (Uncommon on): the glass washed faintly in the tier's colour.
+    if step >= 1 {
+        push(
+            canvas,
+            DrawCommand::RoundedRect {
+                rect: area,
+                radius: radius * s,
+                color: faded(colour, 0.06 * ink),
+            },
+        );
+    }
+    // The glow falling from the top (Rare on), under everything else.
     if step >= 2 && size != TierSize::Line {
         let glow = faded(colour, 0.16 * ink);
-        let (rect, vertical) = match size {
-            TierSize::Tile => (
-                frame.rect(x + 1.0, y + 1.0, width - 2.0, (height * 0.42).min(64.0)),
-                true,
-            ),
-            _ => (
-                frame.rect(x + 1.0, y + 1.0, (width * 0.32).min(220.0), height - 2.0),
-                false,
-            ),
+        let depth = match size {
+            TierSize::Tile => (height * 0.42).min(64.0),
+            _ => height * 0.6,
         };
         push(
             canvas,
             DrawCommand::GradientRect {
-                rect,
+                rect: frame.rect(x + 1.0, y + 1.0, width - 2.0, depth),
                 radius: radius * s,
                 gradient: Gradient {
                     start: glow,
                     end: faded(colour, 0.0),
-                    vertical,
+                    vertical: true,
                 },
             },
         );
@@ -245,11 +253,15 @@ pub(crate) fn tier_frame(
             },
         );
     }
-    // The edge: holo below Rare, the tier's colour from Rare on, full at Mythical.
+    // The edge: holo for Common, the tier's colour from Uncommon on, full at Mythical.
     let (edge, edge_width) = match tier {
-        Rarity::Common | Rarity::Uncommon => (
+        Rarity::Common => (
             super::color::alpha(super::color::holo(), if look.hovered { 0.34 } else { 0.18 }),
             1.0,
+        ),
+        Rarity::Uncommon => (
+            faded(colour, if look.hovered { 0.5 } else { 0.36 } * ink),
+            1.1,
         ),
         Rarity::Rare | Rarity::Legendary => (faded(colour, 0.5 * ink), 1.2),
         Rarity::Mythical => (faded(colour, 0.95 * ink), 1.6),
@@ -273,24 +285,6 @@ pub(crate) fn tier_frame(
                 radius: (radius - 2.0) * s,
                 width: s,
                 color: faded(colour, 0.35 * ink),
-            },
-        );
-    }
-    // The bar (Uncommon on): along a tile's top, down a row's or a line's start; at
-    // Mythical the tile's runs its whole top.
-    if step >= 1 {
-        let bar = match size {
-            TierSize::Tile if step == 4 => frame.rect(x + radius, y, width - radius * 2.0, 3.0),
-            TierSize::Tile => frame.rect(x + 16.0, y, width - 32.0, 3.0),
-            TierSize::Row => frame.rect(x + 7.0, y + height * 0.22, 4.0, height * 0.56),
-            TierSize::Line => frame.rect(x + 4.0, y + height * 0.25, 3.0, height * 0.5),
-        };
-        push(
-            canvas,
-            DrawCommand::RoundedRect {
-                rect: bar,
-                radius: bar.width.min(bar.height) * 0.5,
-                color: faded(colour, ink),
             },
         );
     }
@@ -526,7 +520,7 @@ mod tests {
         list.iter().filter(|command| kind(command)).count()
     }
 
-    /// Each step up the ladder adds its touch to the one under it: the bar from Uncommon,
+    /// Each step up the ladder adds its touch to the one under it: the tint from Uncommon,
     /// the glow from Rare, the brackets and halo from Legendary, the full edge at
     /// Mythical; Secret has its inner line and no brackets.
     #[test]
@@ -548,6 +542,16 @@ mod tests {
             })
         };
         assert_eq!(gradients(Rarity::Uncommon), 0);
+        // No bar along a side or the top: no thin filled strip at any tier or size.
+        for tier in TIERS {
+            for size in [TierSize::Tile, TierSize::Row, TierSize::Line] {
+                let strips = count(&commands(tier, size, look), |c| {
+                    matches!(c, DrawCommand::RoundedRect { rect, .. }
+                        if rect.width.min(rect.height) < 8.0)
+                });
+                assert_eq!(strips, 0, "{tier:?} {size:?}");
+            }
+        }
         assert_eq!(gradients(Rarity::Rare), 1, "the top glow");
         assert_eq!(lines(Rarity::Rare), 0);
         assert_eq!(lines(Rarity::Legendary), 8, "four corners, two arms each");

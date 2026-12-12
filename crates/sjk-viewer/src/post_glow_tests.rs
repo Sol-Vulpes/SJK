@@ -226,7 +226,11 @@ fn blur_program_validates_with_every_pass() {
 
 #[test]
 fn resolve_program_validates_with_the_glow_composite() {
-    let source = concat!(include_str!("post_aa.wgsl"), include_str!("post_hdr.wgsl"));
+    let source = concat!(
+        include_str!("post_aa.wgsl"),
+        include_str!("post_hdr.wgsl"),
+        include_str!("post_grade.wgsl")
+    );
     validate("post_aa", source);
     // Glow joins after the effect layer and before the r_gamma ramp.
     let output = &source[source.find("fn output_color").unwrap()..];

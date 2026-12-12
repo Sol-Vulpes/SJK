@@ -139,7 +139,8 @@ impl Panel {
                     medal.award.rank,
                     frame.rect(SJK_X, y, SJK_ART, SJK_ART),
                     seconds,
-                ),
+                )
+                .shining(),
             );
             let mut line_y = y;
             text(

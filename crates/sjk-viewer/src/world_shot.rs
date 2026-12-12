@@ -309,6 +309,9 @@ mod holocron;
 #[path = "world_shot_map_edits.rs"]
 mod map_edit_shots;
 
+#[path = "world_shot_seasons.rs"]
+mod season_shots;
+
 #[path = "world_shot_ghost_editor.rs"]
 mod ghost_editor_shots;
 
@@ -415,6 +418,10 @@ mod status_bar_shots;
 mod emote_help_shots;
 #[path = "world_shot_emote_picker.rs"]
 mod emote_picker_shots;
+#[path = "world_shot_fx_browser.rs"]
+mod fx_browser_shots;
+#[path = "world_shot_fx_collection.rs"]
+mod fx_collection_shots;
 #[path = "world_shot_menu_effects.rs"]
 mod menu_effects_shots;
 #[path = "world_shot_ui_effects.rs"]
@@ -425,6 +432,17 @@ mod alpha_notice_shots;
 
 #[path = "world_shot_official.rs"]
 mod official_shots;
+
+#[path = "world_shot_fx_hover.rs"]
+mod fx_hover_shots;
+#[path = "world_shot_fx_hud.rs"]
+mod fx_hud_shots;
+#[path = "world_shot_fx_keys.rs"]
+mod fx_keys_shots;
+#[path = "world_shot_fx_kit.rs"]
+mod fx_kit_shots;
+#[path = "world_shot_medal_shine.rs"]
+mod medal_shine_shots;
 
 #[path = "world_shot_chat_gifs.rs"]
 mod chat_gifs_shots;
@@ -443,6 +461,8 @@ mod chat_reactions_shots;
 #[path = "world_shot_chat_readability.rs"]
 mod chat_readability_shots;
 
+#[path = "world_shot_loading.rs"]
+mod loading_shots;
 #[path = "world_shot_map_change.rs"]
 mod map_change;
 
@@ -482,6 +502,8 @@ mod footprints_shots;
 #[cfg(test)]
 #[path = "world_shot_low_fps_night.rs"]
 mod low_fps_night_shots;
+#[path = "world_shot_moods.rs"]
+mod mood_shots;
 #[cfg(test)]
 #[path = "world_shot_mover_models.rs"]
 mod mover_models_shots;
@@ -2372,6 +2394,8 @@ like this one.",
             let cvars = [
                 ("ui_menuStyle", "sjk"),
                 (crate::settings::quick::HIDE_CVAR, "1"),
+                ("name", "^1Sol^7Vulpes"),
+                ("model", "kyle/default"),
             ];
             let Some((mut gpu, _profile)) =
                 open("maps/mp/duel6.bsp", [1920, 1080], Some(menu), &cvars)
@@ -2454,7 +2478,7 @@ like this one.",
                         break;
                     }
                 }
-                println!("{}", shoot(&mut gpu, 4, name).display());
+                println!("{}", shoot(&mut gpu, 150, name).display());
             }
             // A full server the screen keeps trying.
             if let Some(menu) = gpu.client_menu.as_mut() {
@@ -2469,7 +2493,7 @@ like this one.",
             }
             println!(
                 "{}",
-                shoot(&mut gpu, 4, "duel6-loading-keep-trying").display()
+                shoot(&mut gpu, 150, "duel6-loading-keep-trying").display()
             );
             // A server's change of map, its world (not the menu's) behind:
             // the UI's ground instead, until the new map is named.
@@ -2478,7 +2502,10 @@ like this one.",
                 menu.loading_for_shot(Stage::Loading, true, None, true, None);
                 menu.map_change_for_shot();
             }
-            println!("{}", shoot(&mut gpu, 4, "duel6-loading-next-map").display());
+            println!(
+                "{}",
+                shoot(&mut gpu, 150, "duel6-loading-next-map").display()
+            );
         });
     }
 
@@ -3253,6 +3280,7 @@ like this one.",
                 gpu.open_quick_wheel(&bound("general"))
                     .expect("the wheel opens");
                 gpu.quick_wheel.moved([50.0, -50.0]);
+                gpu.quick_wheel.settle();
                 println!(
                     "{}",
                     shoot(&mut gpu, 4, &format!("{prefix}-general")).display()
@@ -3269,16 +3297,19 @@ like this one.",
                 gpu.open_quick_wheel(&bound("toys"))
                     .expect("the wheel opens");
                 gpu.quick_wheel.moved([0.0, -90.0]);
+                gpu.quick_wheel.settle();
                 println!("{}", shoot(&mut gpu, 4, "duel6-wheel-toys").display());
                 gpu.illuminate.set_on(false);
                 gpu.quick_wheel.cancel();
                 gpu.open_quick_wheel(&bound("weather"))
                     .expect("the wheel opens");
                 gpu.quick_wheel.moved([70.0, 50.0]);
+                gpu.quick_wheel.settle();
                 println!("{}", shoot(&mut gpu, 12, "duel6-wheel-weather").display());
                 gpu.quick_wheel.cancel();
                 gpu.open_quick_wheel(&bound("weather"))
                     .expect("the wheel opens");
+                gpu.quick_wheel.settle();
                 println!("{}", shoot(&mut gpu, 4, "duel6-wheel-middle").display());
                 // The second board's icons on three full pages, the last with
                 // a custom command and three of the first board's beside them.
@@ -3286,10 +3317,12 @@ like this one.",
                 let settled = Instant::now() - Duration::from_secs(1);
                 gpu.quick_wheel.open(second_board_pages(), 0, settled);
                 gpu.quick_wheel.moved([60.0, -60.0]);
+                gpu.quick_wheel.settle();
                 for page in 1..=3 {
                     let name = format!("duel6-wheel-icons-{page}");
                     println!("{}", shoot(&mut gpu, 4, &name).display());
                     gpu.quick_wheel.turn(1, settled);
+                    gpu.quick_wheel.settle();
                 }
             }
         });

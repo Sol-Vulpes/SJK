@@ -212,7 +212,7 @@ impl Browser {
             let top = 330.0 + slot as f32 * 43.0;
             let selected = self.first + slot == self.selected;
             if selected {
-                kit::band(&mut self.ui, &frame, [444.0, top, 1024.0, 41.0]);
+                crate::menu::sjk::lit::focus_band(&mut self.ui, &frame, [444.0, top, 1024.0, 41.0]);
             }
             text(
                 &mut self.ui,

@@ -186,8 +186,8 @@ const VALUES: &[(&str, [&str; 6])] = &[
 /// Vanilla turns it off, for the look EternalJK draws (the graphics EJK mode sets, Creo's
 /// report of 23/11/2026 that Vanilla did not look like the original game); every other
 /// preset turns it back on, its default. Vanilla also turns sharpening off, which the
-/// original game never had (Creo, 24/11/2026); the others leave it as the player set it
-/// (an empty value: not set).
+/// original game never had (Creo, 24/11/2026), and the colour mood; the others leave both
+/// as the player set them (an empty value: not set).
 const ALSO_SETS: &[(&str, [&str; 6])] = &[
     (
         crate::frame_target::aa::exposure::ENABLED,
@@ -195,6 +195,10 @@ const ALSO_SETS: &[(&str, [&str; 6])] = &[
     ),
     (
         crate::frame_target::aa::color::SHARPEN_CVAR,
+        ["0", "", "", "", "", ""],
+    ),
+    (
+        crate::frame_target::aa::color::grade::MOOD_CVAR,
         ["0", "", "", "", "", ""],
     ),
 ];

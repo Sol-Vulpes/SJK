@@ -22,7 +22,9 @@
 use super::*;
 use crate::hud::{HudLook, HudOverlay, HudVisibility};
 use crate::menu::levelshot::LevelshotImage;
-use crate::menu::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text};
+use crate::menu::sjk::{
+    Frame, TextTarget, color, key_hint, key_hint_button, key_hint_width, kit, text,
+};
 use crate::menu_hud::choices::{self, HudChoice};
 use crate::menu_hud::preview::{self, PreviewText};
 use crate::menu_hud::{FILES_CVAR, HudStyle, PACK_CVAR};
@@ -176,7 +178,8 @@ impl HudPicker {
         }
         match self.selected.style {
             Some(HudStyle::Classic) => "SJK classic",
-            Some(HudStyle::Radial) => "SJK radial",
+            Some(HudStyle::Radial) => "SJK radial classic",
+            Some(HudStyle::RadialGlass) => "SJK radial",
             _ => "Game HUD",
         }
         .to_owned()
@@ -694,6 +697,7 @@ impl SettingsMenu {
     fn sjk_hud_picture(&mut self, font: &UiFont, rect: Rect, style: HudStyle) {
         let look = match style {
             HudStyle::Radial => HudLook::Radial,
+            HudStyle::RadialGlass => HudLook::RadialGlass,
             _ => HudLook::Classic,
         };
         let hud = self.hud.sample.get_or_insert_with(|| {
@@ -762,12 +766,11 @@ impl SettingsMenu {
         let [centre, top] = frame.point(CARD[0] + CARD[2] * 0.5, y);
         let mut x = centre - width * 0.5;
         for (keys, action) in KEYS {
-            let start = x;
-            x = key_hint(&mut self.ui, keys, action, x, top, s);
-            if keys == ["Esc"] {
-                self.ui
-                    .hit_region(BACK_TOKEN, Rect::new(start, top, x - start, 24.0 * s));
-            }
+            x = if keys == ["Esc"] {
+                key_hint_button(&mut self.ui, BACK_TOKEN, keys, action, x, top, s)
+            } else {
+                key_hint(&mut self.ui, keys, action, x, top, s)
+            };
             x += KEY_GAP * s;
         }
     }
@@ -871,6 +874,7 @@ fn moved(command: DrawCommand, offset: [f32; 2]) -> Option<DrawCommand> {
         | DrawCommand::TexturedQuad { .. }
         | DrawCommand::TexturedQuadUv { .. }
         | DrawCommand::TexturedQuadTurned { .. }
+        | DrawCommand::PictureShine { .. }
         | DrawCommand::Polygon { .. }
         | DrawCommand::StrafeAura { .. }
         | DrawCommand::CardShine { .. }
@@ -954,6 +958,10 @@ mod tests {
             menu.adjust(&mut console, 1);
         }
         assert_eq!(menu.values[row], "SJK radial");
+        assert_eq!(console.text_value(STYLE_CVAR), Some("radialglass"));
+        // The radial's first look keeps its value.
+        menu.adjust(&mut console, 1);
+        assert_eq!(menu.values[row], "SJK radial classic");
         assert_eq!(console.text_value(STYLE_CVAR), Some("radial"));
         // SJK's classic layout, then round to the first.
         for _ in 0..2 {
@@ -1040,6 +1048,7 @@ mod tests {
         for (key, style) in [
             (KeyCode::End, HudStyle::Classic),
             (KeyCode::ArrowUp, HudStyle::Radial),
+            (KeyCode::ArrowUp, HudStyle::RadialGlass),
         ] {
             menu.hud_picker_key(key, false, &mut console);
             assert_eq!(menu.hud.choices[menu.hud.highlight].style, style);
@@ -1054,7 +1063,7 @@ mod tests {
                 })
                 .collect();
             match style {
-                HudStyle::Radial => {
+                HudStyle::Radial | HudStyle::RadialGlass => {
                     assert!(!arcs.is_empty());
                     assert!(arcs.iter().all(|&center| inside(center)));
                 }

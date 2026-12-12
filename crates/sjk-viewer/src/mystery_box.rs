@@ -9,6 +9,7 @@
 //! box is drawn by SJK clients only and has no collision.
 
 mod hunt;
+mod hunt_kiss;
 mod hunt_watch;
 pub(crate) mod label;
 
@@ -73,8 +74,9 @@ const JACKPOT: &str = "sound/interface/secret_area.mp3";
 /// Played as the roll stops on nothing.
 const EMPTY: &str = "sound/weapons/force/noforce.mp3";
 /// Played to every hunter, the mark too, when the box hunt picks a new mark (Sol's
-/// pick, 28/10/2026).
-const HUNT_MARK: &str = "sound/weapons/force/rage.mp3";
+/// pick, 28/10/2026; Force rage's roar from 23/11/2026, the alarm again since
+/// 10/12/2026 at Sol's asking).
+const HUNT_MARK: &str = "sound/effects/mpalarm.wav";
 /// Played, with [`BLAST_EFFECT`], where a box's opener stands when it blows up.
 const BLAST_SOUND: &str = "sound/weapons/detpack/explode.mp3";
 const BLAST_EFFECT: &str = "detpack/explosion";

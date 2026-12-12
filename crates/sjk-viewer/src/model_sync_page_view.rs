@@ -224,7 +224,11 @@ impl Page {
             };
             let chosen = self.first + slot == self.selected;
             if chosen {
-                kit::band(&mut self.ui, frame, [LEFT_X, top, WIDTH, ROW_HEIGHT - 4.0]);
+                crate::menu::sjk::lit::focus_band(
+                    &mut self.ui,
+                    frame,
+                    [LEFT_X, top, WIDTH, ROW_HEIGHT - 4.0],
+                );
             }
             let row = &self.rows[index];
             text(

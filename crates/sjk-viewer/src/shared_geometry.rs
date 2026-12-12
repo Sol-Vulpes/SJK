@@ -55,11 +55,11 @@ pub(crate) fn room(count: u32, least: u32) -> u32 {
     count.saturating_add((count / 4).max(least))
 }
 /// Vertices and indices always spare.
-const LEAST_VERTICES: u32 = 1 << 17;
+pub(crate) const LEAST_VERTICES: u32 = 1 << 17;
 const LEAST_INDICES: u32 = 3 << 17;
 
 /// A buffer of `capacity` bytes starting with `contents`.
-fn buffer_with(
+pub(crate) fn buffer_with(
     device: &wgpu::Device,
     label: &str,
     usage: wgpu::BufferUsages,
@@ -192,6 +192,23 @@ impl SharedGeometry {
         vertices: &[GpuVertex],
         indices: &[u32],
     ) -> Result<Placement, Box<dyn std::error::Error>> {
+        let quads = quads::references(vertices.len(), indices, 0);
+        self.append_prepared(device, queue, vertices, indices, quads)
+    }
+
+    /// [`Self::append`] with the mesh's quad lookup already made by a worker, for its own
+    /// vertices ([`quads::references`] from 0).
+    pub(crate) fn append_prepared(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &crate::frame_queue::FrameQueue,
+        vertices: &[GpuVertex],
+        indices: &[u32],
+        mut refs: Vec<quads::QuadRef>,
+    ) -> Result<Placement, Box<dyn std::error::Error>> {
+        if refs.len() != vertices.len() {
+            return Err("the quad lookup is not this mesh's".into());
+        }
         let placement = Placement {
             vertex_base: self.vertex_count,
             index_base: self.index_count,
@@ -205,7 +222,7 @@ impl SharedGeometry {
                     .ok_or("shared geometry index overflow")
             })
             .collect::<Result<Vec<u32>, _>>()?;
-        let refs = quads::references(vertices.len(), indices, placement.vertex_base);
+        quads::rebase(&mut refs, placement.vertex_base);
         let vertex_size = std::mem::size_of::<GpuVertex>() as u64;
         let quad_size = std::mem::size_of::<quads::QuadRef>() as u64;
         let vertex_total = self
@@ -374,7 +391,7 @@ mod empty_hilt_tests {
 
     /// Hub #197 (`saber saber_empty saber_left`): an empty community hilt, a model made of
     /// its blade tag alone, flattens to no vertices. In a match it is appended to the
-    /// shared buffers mid-match (`clientinfo_refresh::load_hilt`); that must raise no wgpu
+    /// shared buffers mid-match (`hilt_loads.rs`); that must raise no wgpu
     /// error, the way the menu stage's zero-sized buffer did (#214, `menu_stage::sabers`).
     #[test]
     #[ignore = "requires an available GPU; uses no installed game assets"]

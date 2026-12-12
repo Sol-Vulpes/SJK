@@ -322,7 +322,8 @@ MARK" (with the hunters left) over the name, or, blood red, "THE TOMB HAS CHOSEN
 "YOU ARE THE MARK". It arrives as an alert: 1.9 times its size and 120 pixels lower for
 2.6 seconds, then it shrinks up into its place in half a second, its edge flashing for
 the first 2; on the mark's own screen the four edges flush red meanwhile. The alarm is
-Force rage's roar (`sound/weapons/force/rage.mp3`, retail; `mpalarm` before). Over the
+the game's alarm again (`sound/effects/mpalarm.wav`) since 10/12/2026 at Sol's asking
+(Force rage's roar, `sound/weapons/force/rage.mp3`, from 23/11/2026). Over the
 mark's head the word is "MARKED", and the arrow to them is a barbed blade. The centre
 print reads "The tomb has marked you!", the hunters' chat line "the tomb has marked
 <name>". The toy keeps its name, Box hunt. What follows describes the hunt as it was
@@ -367,6 +368,22 @@ and the hunt rests as after a kill. A hunter who left the server, took the toy o
 away a minute stands in nobody's way and is not counted. The card counts the hunters
 left ("2 OF 3 HUNTERS LEFT", from the hub's read). Hunters out only for cheating hand the
 mark nothing: one must have been killed.
+
+**The kiss** (Sol, 10/12/2026: "if you amkiss someone that is hunter or as the hunter, it
+takes them out"): a kiss between the mark and a hunter (JA+'s `amkiss`, whoever kissed
+whom) takes the hunter out as if the mark had killed them. The hub never sees an emote, so
+the hunter's own client watches for it
+([hunt_kiss.rs](../crates/sjk-viewer/src/mystery_box/hunt_kiss.rs)): its player and the
+mark within 160 units, both in the kiss's paired animations (`BOTH_KISSER`,
+`BOTH_KISSER1STOP` for the one kissing, `BOTH_KISSEE` for the one kissed, set by the server
+and never predicted; a view of someone else followed says nothing). It tells the hub
+`POST /v1/box-hunt/out` with `kiss` and the mark's slot; a hub that does not know `kiss`
+yet (`bad_why`) is told `dead` instead, so the kiss still takes the hunter out. The kissed
+hunter reads "Kissed out!" in the centre, the others "<name> shared a kiss with the mark and
+is out. Kiss of death!" (event `out_<slot>_kiss`; a client before then skips it). It counts
+for the mark's win as a kill does, and the hub counts Kiss of Death (`box_hunt_kiss`) for
+the hunter and the mark. Only the mark and a hunter: a hunter kissing another hunter, or
+the mark kissing a player not in the hunt, changes nothing.
 
 A player's report that they are out (killed by the mark, a cheat, or the mark's chat) is
 kept by their client until the hub shows it counted: a read of the hunt at least 5 seconds

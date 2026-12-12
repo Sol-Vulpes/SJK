@@ -192,6 +192,7 @@ const GAMEPLAY: &[Section] = &[
             "cg_remapsAllowedMaps",
             "cg_remapsShared",
             "cg_mapEdits",
+            "cg_mapEditsSeasonal",
             "mapedits_sync",
         ],
     ),
@@ -353,6 +354,7 @@ const HUD: &[Section] = &[
         "Readouts",
         &[
             "cg_drawFps",
+            "cg_drawFPSDetails",
             "r_drawTimings",
             "r_logTimings",
             "cg_lagometer",

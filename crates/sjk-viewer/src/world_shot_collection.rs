@@ -11,6 +11,8 @@ use super::*;
 use crate::player_menu::ReturnTarget;
 use crate::profile_hub::{Screen, Tab};
 
+#[path = "world_shot_legacy_achievements.rs"]
+mod legacy_shots;
 #[path = "world_shot_collection_new.rs"]
 mod new_shots;
 #[path = "world_shot_collection_qa.rs"]

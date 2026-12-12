@@ -12,7 +12,9 @@
 use super::pointer::{BACK_TOKEN, DETAIL_TICK_TOKEN, PANE_WHEEL_TOKEN, ROW_BASE, ROW_LIMIT};
 use super::pointer::{SCROLLBAR_TOKEN, TAB_BASE, TOGGLE_TOKEN, list_tokens};
 use super::{Panel, TABS};
-use crate::menu::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, text, top_bar};
+use crate::menu::sjk::{
+    Frame, TextTarget, color, key_hint, key_hint_button, key_hint_width, kit, text, top_bar,
+};
 use crate::menu_widgets::TextFamily;
 use crate::sjk_chat_look::{Measure, flow_each};
 use crate::text::TextFace;
@@ -191,7 +193,11 @@ impl Panel {
         let (row_token, tick_token) = list_tokens(slot);
         let hovered = self.ui.token_hovered(row_token) || self.ui.token_hovered(tick_token);
         if chosen {
-            kit::band(&mut self.ui, frame, [LIST_X, top, LIST_WIDTH, ROW_BAND]);
+            crate::menu::sjk::lit::focus_band(
+                &mut self.ui,
+                frame,
+                [LIST_X, top, LIST_WIDTH, ROW_BAND],
+            );
         } else if hovered {
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect: frame.rect(LIST_X, top, LIST_WIDTH, ROW_BAND),
@@ -378,7 +384,7 @@ impl Panel {
             let room = (((DETAIL_BOTTOM - y - 30.0) / line).floor().max(0.0)) as usize;
             let shown = in_section.min(room);
             if note {
-                // The notes on a soft gold band with a gold bar, so they stand out.
+                // The notes on a soft gold band with a gold edge, so they stand out.
                 let height = 30.0 + shown as f32 * line + 12.0;
                 let band = frame.rect(DETAIL_X - 16.0, y - 20.0, DETAIL_WIDTH + 32.0, height);
                 let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
@@ -386,10 +392,11 @@ impl Panel {
                     radius: 12.0 * s,
                     color: color::alpha(color::gold(), 0.08),
                 });
-                let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                    rect: frame.rect(DETAIL_X - 16.0, y - 8.0, 4.0, height - 24.0),
-                    radius: 2.0 * s,
-                    color: color::gold_bright(),
+                let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
+                    rect: band,
+                    radius: 12.0 * s,
+                    width: s,
+                    color: color::alpha(color::gold(), 0.4),
                 });
                 kit::heading_in(
                     &mut self.ui,
@@ -515,11 +522,11 @@ impl Panel {
         let start = right - width;
         let mut x = start;
         for (number, (caps, action)) in keys.into_iter().enumerate() {
-            let end = key_hint(&mut self.ui, caps, action, x, y, s);
-            if number == 0 {
-                self.ui
-                    .hit_region(TOGGLE_TOKEN, Rect::new(x, y, end - x, 24.0 * s));
-            }
+            let end = if number == 0 {
+                key_hint_button(&mut self.ui, TOGGLE_TOKEN, caps, action, x, y, s)
+            } else {
+                key_hint(&mut self.ui, caps, action, x, y, s)
+            };
             x = end + gap;
         }
         start

@@ -1,7 +1,7 @@
 //! The SJK UI's in-game main page beyond its list (`docs/sjk-ui.md`, In-game menu):
-//! the tools in the top strip with the server and clock at its right, and the right
-//! column's controls (the side's two buttons in the match part, the vote part). The
-//! model, the order and the keys are [`super::super::sjk_focus`]'s.
+//! the tools in the top strip, the server and clock at its right over a player's card,
+//! and the right column's controls (the side's two buttons in the match part, the vote
+//! part). The model, the order and the keys are [`super::super::sjk_focus`]'s.
 //!
 //! Positions are pixels of the SJK UI's 16:9 frame ([`Frame`]).
 
@@ -240,7 +240,9 @@ pub(super) fn tool_bar(canvas: &mut MenuCanvas, frame: &Frame, extras: &Extras<'
 }
 
 /// The server, map and mode in one line at the right of the top strip, and the
-/// clock (time left of the time limit, or played) after them, large.
+/// clock (time left of the time limit, or played) after them, large: where a player's
+/// card stands in the match part's place (the Players pages). Over the match part it
+/// said the same twice (Kushina, 10/12/2026).
 pub(super) fn clock_line(canvas: &mut MenuCanvas, frame: &Frame, card: &Card) {
     let s = frame.s;
     let k = crate::text::style::current().scale.max(0.5);

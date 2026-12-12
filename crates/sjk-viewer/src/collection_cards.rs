@@ -583,6 +583,17 @@ impl Panel {
             .map_or(0.0, |id| {
                 self.first_look(crate::collection_seen::Kind::Card, id)
             });
+        // The flourishes: the cards come in one after another as the page opens; the one
+        // under the pointer has its edge lit, the others veiled.
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            index,
+            [x - 4.0, y - 4.0, CARD_WIDTH + 8.0, height + 8.0],
+            CARD_WIDTH * 0.07 + 4.0,
+            (slot, self.page_since),
+            0.0,
+        );
         // The tier's frame round the card, one look everywhere (15/11/2026), gold round the
         // one chosen.
         crate::menu::sjk::kit::tier_frame(
@@ -697,6 +708,8 @@ impl Panel {
                 TextAlign::Center,
             );
         }
+        self.lights.edge(&mut self.ui, frame, &lit);
+        self.lights.end(&mut self.ui, frame, lit);
         self.ui.hit_region(
             token,
             frame.rect(x - 5.0, y - 5.0, CARD_WIDTH + 10.0, height + 10.0),

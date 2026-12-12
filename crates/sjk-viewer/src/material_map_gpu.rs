@@ -314,31 +314,38 @@ fn upload(
     srgb: bool,
     picmip: u32,
 ) -> wgpu::TextureView {
-    create(device, queue, image, srgb, picmip).create_view(&wgpu::TextureViewDescriptor::default())
+    let chain = mip_chain(image, mips::skipped(image.width(), image.height(), picmip));
+    create(device, queue, &chain, srgb).create_view(&wgpu::TextureViewDescriptor::default())
 }
 
 /// A model's normal map ([`super::models`]) for the stage program's second slot: linear,
-/// box-filtered like the world's, viewed as the one-layer array that slot reads.
+/// box-filtered like the world's ([`model_normal_chain`]), viewed as the one-layer array
+/// that slot reads.
 pub(in crate::world_materials) fn upload_model_normal(
     device: &wgpu::Device,
     queue: &crate::frame_queue::FrameQueue,
-    image: &RgbaImage,
-    picmip: u32,
+    chain: &[RgbaImage],
 ) -> wgpu::TextureView {
-    create(device, queue, image, false, picmip).create_view(&wgpu::TextureViewDescriptor {
+    create(device, queue, chain, false).create_view(&wgpu::TextureViewDescriptor {
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
     })
 }
 
+/// The levels [`upload_model_normal`] takes, less those `picmip` leaves off. CPU only.
+pub(in crate::world_materials) fn model_normal_chain(
+    image: &RgbaImage,
+    picmip: u32,
+) -> Vec<RgbaImage> {
+    mip_chain(image, mips::skipped(image.width(), image.height(), picmip))
+}
+
 fn create(
     device: &wgpu::Device,
     queue: &crate::frame_queue::FrameQueue,
-    image: &RgbaImage,
+    chain: &[RgbaImage],
     srgb: bool,
-    picmip: u32,
 ) -> wgpu::Texture {
-    let chain = mip_chain(image, mips::skipped(image.width(), image.height(), picmip));
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("SJK material map"),
         size: wgpu::Extent3d {

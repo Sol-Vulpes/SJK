@@ -364,6 +364,12 @@ fn icon(name: &str) -> TextureId {
     )
 }
 
+/// Toy `toy`'s name and picture (its place in the order of [`TOYS`]), for the SJK UI's
+/// loading screen's tiles (`menu/sjk/loading_showcase.rs`); `None` past the last.
+pub(crate) fn shown(toy: usize) -> Option<(&'static str, TextureId)> {
+    TOYS.get(toy).map(|shown| (shown.name, icon(shown.icon)))
+}
+
 /// Toy `toy`'s picture (its place in the order of [`TOYS`]), for the hall's Toys tile.
 pub(super) fn picture(toy: usize) -> TextureId {
     icon(TOYS[toy.min(TOY_COUNT - 1)].icon)
@@ -530,6 +536,17 @@ impl Panel {
         let height = row_height(k);
         let area = frame.rect(x, y, ROWS_WIDTH, height);
         let hovered = self.ui.token_hovered(toy.token);
+        // The flourishes: the row rises in with the page, lit by the pointer resting on it
+        // while the others are veiled.
+        let lit = self.lights.begin(
+            &mut self.ui,
+            frame,
+            index,
+            [x, y, ROWS_WIDTH, height],
+            12.0,
+            (index, self.page_since),
+            0.0,
+        );
         let _ = self.ui.draw_list_mut().push(DrawCommand::Backdrop {
             rect: area,
             radius: 12.0 * s,
@@ -556,6 +573,7 @@ impl Panel {
                 color::alpha(color::holo(), if hovered { 0.35 } else { 0.16 })
             },
         });
+        self.lights.shine(&mut self.ui, frame, &lit);
         let art = ROW_ART;
         let _ = self.ui.draw_list_mut().push(DrawCommand::TexturedQuad {
             rect: frame.rect(x + 14.0, y + (height - art) * 0.5, art, art),
@@ -641,6 +659,7 @@ impl Panel {
         // The switch answers before the row, so a click on it is the switch's.
         let switch_right = right - 18.0;
         let left = kit::switch(&mut self.ui, frame, switch_right, middle, on, false);
+        self.lights.end(&mut self.ui, frame, lit);
         let switch_token = TOY_SWITCH_BASE + index as u16;
         self.ui.hit_region(
             switch_token,

@@ -326,7 +326,7 @@ impl Panel {
             let top = LIST_Y + slot as f32 * ROW_HEIGHT;
             let entry = &self.entries[index];
             if self.first + slot == self.selected {
-                kit::band(
+                crate::menu::sjk::lit::focus_band(
                     &mut self.ui,
                     &frame,
                     [LEFT_X, top, LIST_WIDTH, ROW_HEIGHT - 4.0],

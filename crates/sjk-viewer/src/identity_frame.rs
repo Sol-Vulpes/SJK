@@ -156,6 +156,7 @@ impl GpuState {
         let (packs_revision, assets_note) = player_identity::packs();
         crate::sjk_packs::follow_identity(packs_revision, assets_note);
         profile_card::refresh(console);
+        crate::menu::sjk::loading_showcase::refresh(console);
         self.offer_medals();
         self.offer_holocrons();
         self.follow_official();

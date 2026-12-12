@@ -25,6 +25,10 @@ pub(super) struct EmitContext<'a> {
     pub(super) lagometer: &'a sjk_client::LagometerSamples,
     /// What `cg_lagometer` 2 and 3 add ([`super::lagometer`]).
     pub(super) lagometer_readout: &'a super::lagometer::Readout,
+    /// The glass radial look's memory, while that look draws ([`super::radial_glass`]).
+    pub(super) glass: Option<&'a super::radial_glass::Glass>,
+    /// Presentation time, milliseconds: the glass look's lights move by it.
+    pub(super) time_ms: u64,
 }
 
 pub(super) fn emit(
@@ -54,6 +58,9 @@ pub(super) fn emit(
     }
     let radius = widget.style.radius.unwrap_or(theme.radii.sm);
     match widget.kind {
+        HudWidgetKind::Panel if context.glass.is_some() => {
+            super::radial_glass::emit_pill(draw_list, rect, radius)
+        }
         HudWidgetKind::Panel => emit_panel(draw_list, theme, widget, rect, radius),
         HudWidgetKind::Text if binding == Some("crosshair_name") => {
             emit_crosshair_name(draw_list, theme, widget, rect, context)
@@ -194,7 +201,12 @@ pub(super) fn emit(
         // games show teammates by their logos and outlines instead. A repeater left in
         // a `hud.json` with that or another binding draws nothing.
         HudWidgetKind::Repeater => {}
-        HudWidgetKind::Arc => super::radial::emit(draw_list, theme, widget, rect, context),
+        HudWidgetKind::Arc => match context.glass {
+            Some(glass) => {
+                super::radial_glass::emit(draw_list, theme, widget, rect, context, glass)
+            }
+            None => super::radial::emit(draw_list, theme, widget, rect, context),
+        },
         HudWidgetKind::Image => {
             let _ = draw_list.push(DrawCommand::TexturedQuad {
                 rect,

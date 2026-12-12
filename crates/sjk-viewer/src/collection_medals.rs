@@ -80,7 +80,7 @@ pub(super) fn showing(inputs: &Inputs<'_>) -> ((String, &'static str), Vec<Showi
             award: Some(award),
         })
         .collect();
-    for medal in Medal::ALL {
+    for medal in Medal::listed() {
         if !shown.iter().any(|showing| showing.medal == medal) && !shelved(medal) {
             shown.push(Showing { medal, award: None });
         }
@@ -89,17 +89,15 @@ pub(super) fn showing(inputs: &Inputs<'_>) -> ((String, &'static str), Vec<Showi
 }
 
 /// Whether `medal` stays out of the tab until given: Supporter, whose offer for
-/// donations is shelved (14/10/2026; docs/sjk.md "Donations"), and Videographer, whose
-/// video bounties are not open (Sol, 09/12/2026: "this medal isn't even supposed to
-/// show").
+/// donations is shelved (14/10/2026; docs/sjk.md "Donations"). A retired medal
+/// (Videographer since 11/12/2026, [`Medal::retired`]) is never listed, given or not.
 fn shelved(medal: Medal) -> bool {
-    matches!(medal, Medal::Supporter | Medal::Videographer)
+    matches!(medal, Medal::Supporter)
 }
 
 /// The medals the tab lists: every one but the shelved ones not in `awards`.
 fn listed(awards: &[Award]) -> impl Iterator<Item = Medal> + '_ {
-    Medal::ALL
-        .into_iter()
+    Medal::listed()
         .filter(|&medal| !shelved(medal) || awards.iter().any(|award| award.medal == medal))
 }
 
@@ -209,6 +207,15 @@ impl Panel {
         let held = showing.award.is_some();
         let chosen = index == self.medal;
         let token = MEDAL_BASE + index as u16;
+        // The flourishes: the medals come in one after another as the page opens; the
+        // others fade back while the pointer rests on one (focus).
+        let (_, item) = self.lights.begin_item(
+            &mut self.ui,
+            frame,
+            index,
+            [centre - art * 0.5, RAIL_Y - 10.0, art, art + 70.0],
+            (index, self.page_since),
+        );
         if held {
             glow(
                 &mut self.ui,
@@ -220,11 +227,12 @@ impl Panel {
             );
         }
         let rect = frame.rect(centre - art * 0.5, RAIL_Y - art * 0.04, art, art);
-        self.medal_art(showing, rect, LEAN_KEY + index, seconds, 0.4);
+        self.medal_art(showing, rect, LEAN_KEY + index, seconds, 0.4, false);
         if chosen {
+            // Its pin on the rail, a gold dot (no bar).
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                rect: frame.rect(centre - 2.0, RAIL_Y - 9.0, 4.0, 18.0),
-                radius: 2.0 * s,
+                rect: frame.rect(centre - 4.0, RAIL_Y - 4.0, 8.0, 8.0),
+                radius: 4.0 * s,
                 color: color::gold_bright(),
             });
         }
@@ -262,6 +270,7 @@ impl Panel {
             FontWeight::Regular,
             TextAlign::Center,
         );
+        self.lights.end_item(&mut self.ui, item);
         self.ui.hit_region(
             token,
             frame.rect(centre - art * 0.5, RAIL_Y - 10.0, art, art + 70.0),
@@ -269,8 +278,9 @@ impl Panel {
     }
 
     /// `showing`'s whole picture over `rect` (window pixels) at `seconds`: a medal held
-    /// in its rank's light, leaning towards the pointer under `key`; one not held dark,
-    /// at `dim` opacity.
+    /// in its rank's light, leaning towards the pointer under `key` (and its painted
+    /// picture `shining`, its light following the pointer: the close-up's); one not held
+    /// dark, at `dim` opacity.
     fn medal_art(
         &mut self,
         showing: &Showing,
@@ -278,6 +288,7 @@ impl Panel {
         key: usize,
         seconds: f32,
         dim: f32,
+        shining: bool,
     ) {
         let Some(award) = &showing.award else {
             let _ = self.ui.draw_list_mut().push(DrawCommand::TexturedQuad {
@@ -287,15 +298,16 @@ impl Panel {
             });
             return;
         };
-        let hover = (award.rank >= crate::medals::Rank::Engraved)
+        let hover = (shining || award.rank >= crate::medals::Rank::Engraved)
             .then(|| self.tilt.update(key, rect, self.pointer, seconds))
             .flatten();
+        let art = crate::medals::rank::Art {
+            hover,
+            ..crate::medals::rank::Art::new(award.medal, award.rank, rect, seconds)
+        };
         crate::medals::rank::draw_art(
             self.ui.draw_list_mut(),
-            crate::medals::rank::Art {
-                hover,
-                ..crate::medals::rank::Art::new(award.medal, award.rank, rect, seconds)
-            },
+            if shining { art.shining() } else { art },
         );
     }
 
@@ -316,7 +328,7 @@ impl Panel {
             );
         }
         let rect = frame.rect(middle - BIG_ART * 0.5, top, BIG_ART, BIG_ART);
-        self.medal_art(showing, rect, LEAN_KEY_CLOSE, seconds, 0.45);
+        self.medal_art(showing, rect, LEAN_KEY_CLOSE, seconds, 0.45, true);
         let name = showing
             .award
             .as_ref()
@@ -484,10 +496,7 @@ mod tests {
             medal("early_tester", 1, ""),
         ]);
         let ((headline, _), shown) = showing(&with(true, Some(&shot)));
-        let listed = Medal::ALL
-            .into_iter()
-            .filter(|&medal| !shelved(medal))
-            .count();
+        let listed = Medal::listed().filter(|&medal| !shelved(medal)).count();
         assert_eq!(headline, format!("2 of {listed} medals"));
         assert_eq!(held(&with(true, Some(&shot))), Some(2));
         let order: Vec<(Medal, bool)> = shown
@@ -502,11 +511,19 @@ mod tests {
                 (Medal::Contributor, false),
             ]
         );
-        // Videographer is shelved as Supporter: out of the tab until given, then shown.
+        // Supporter is shelved: out of the tab until given, then shown.
+        let backed = holding(vec![medal("supporter", 1, "")]);
+        let (_, backed_shown) = showing(&with(true, Some(&backed)));
+        assert_eq!(backed_shown[0].medal, Medal::Supporter);
+        assert!(backed_shown[0].award.is_some());
+        // Videographer is retired: never listed, even given (a hub still sends it).
         let filmed = holding(vec![medal("videographer", 2, "")]);
         let (_, filmed_shown) = showing(&with(true, Some(&filmed)));
-        assert_eq!(filmed_shown[0].medal, Medal::Videographer);
-        assert!(filmed_shown[0].award.is_some());
+        assert!(
+            filmed_shown
+                .iter()
+                .all(|showing| showing.medal != Medal::Videographer)
+        );
         // Bug Hunter is held once since 21/10/2026: an old count of 3 reads as one.
         assert_eq!(
             given(shown[1].award.as_ref()),
@@ -555,12 +572,14 @@ mod tests {
                 .iter()
                 .filter(|command| {
                     matches!(command, DrawCommand::TexturedQuad { texture, .. }
+                        | DrawCommand::PictureShine { texture, .. }
                         if Medal::from_art(*texture).is_some())
                 })
                 .count();
-            // Each on the rail, and the chosen one up close.
-            assert_eq!(arts, Medal::COUNT + 1, "{viewport:?}");
-            for index in 0..Medal::COUNT {
+            // Each in use on the rail, and the chosen one up close (shining).
+            let listed = Medal::listed().count();
+            assert_eq!(arts, listed + 1, "{viewport:?}");
+            for index in 0..listed {
                 assert!(panel.ui.rect_for(MEDAL_BASE + index as u16).is_some());
             }
             for command in panel.ui.draw_list().commands() {

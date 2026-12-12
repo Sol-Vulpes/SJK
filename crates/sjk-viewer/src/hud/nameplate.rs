@@ -1,8 +1,9 @@
 //! MMO-style nameplates over players (and, optionally, NPCs).
 //!
 //! Players choose how a plate looks (`cg_nameplateStyle`, [`Style`], 31/10/2026): the
-//! holo frame, the capsule or the classic plate, the three designs SJK has had. All
-//! three share what a plate says; only its shape differs.
+//! holo frame, the capsule or the classic plate, the three designs SJK has had, or since
+//! 10/12/2026 the glow plate in the SJK UI's look. All share what a plate says; only its
+//! shape differs.
 //!
 //! - **Holo frame** (the default, design C, Sol's pick of 28/10/2026): a hexagon holding
 //!   the player's picture (their SJK hub picture, else their initial on their colour, or
@@ -16,6 +17,9 @@
 //!   the name, with a sharer's bars on a tray tucked under it.
 //! - **Classic** ([`classic`], the plates before 28/10/2026): the name over a framed plate
 //!   of rounded bars, gold-edged for a sharer, grey bars for a player who does not share.
+//! - **Glow** ([`glow`], 10/12/2026): the capsule's layout on a plate of dark glass whose
+//!   gold edge glows towards the crosshair, the name resolving as the plate comes into
+//!   view and a shimmer over vouched players, as the SJK UI's menus move.
 //!
 //! No weapon since 28/10/2026. The Force powers a player has on stand over the plate in
 //! square cells. A dark name (black `^0`) is edged in a light halo so it reads on the
@@ -46,6 +50,7 @@ use sjk_ui::{
 
 pub(crate) mod capsule;
 pub(crate) mod classic;
+pub(crate) mod glow;
 pub(crate) mod playstyle_badges;
 
 /// Text ids below this are player slots; above it, `NPC_TEXT + class_t`.
@@ -143,7 +148,8 @@ impl Mode {
 }
 
 /// The nameplates' look (`cg_nameplateStyle`, 31/10/2026): the three designs SJK has
-/// had, for players to choose from. Out-of-range values read as the holo frame.
+/// had, and the glow plate (10/12/2026), for players to choose from. Out-of-range values
+/// read as the holo frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Style {
     /// The holo frame (design C, 28/10/2026), the default.
@@ -153,18 +159,22 @@ pub(crate) enum Style {
     Capsule,
     /// The plates before 28/10/2026: the name over a framed plate of bars.
     Classic,
+    /// The SJK UI's look (10/12/2026): dark glass, a gold edge glowing towards the
+    /// crosshair, the name resolving into view ([`glow`]).
+    Glow,
 }
 
 impl Style {
     /// Every style, in `cg_nameplateStyle`'s order.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 3] = [Self::Holo, Self::Capsule, Self::Classic];
+    pub(crate) const ALL: [Self; 4] = [Self::Holo, Self::Capsule, Self::Classic, Self::Glow];
 
     /// The style `cg_nameplateStyle` names.
     pub(crate) fn of(value: i64) -> Self {
         match value {
             1 => Self::Capsule,
             2 => Self::Classic,
+            3 => Self::Glow,
             _ => Self::Holo,
         }
     }
@@ -451,7 +461,7 @@ pub(super) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
         STYLE_CVAR,
         0_i64,
         CvarFlags::ARCHIVE,
-        "Nameplate look: 0 the holo frame, 1 the capsule, 2 the classic plate",
+        "Nameplate look: 0 the holo frame, 1 the capsule, 2 the classic plate, 3 the glow plate (dark glass, a gold edge glowing towards the crosshair)",
     ))?;
     cvars.register(CvarDefinition::new(
         "cg_nameplateOutline",
@@ -603,6 +613,9 @@ struct Entry {
     initial: Initial,
     /// The SJK hub knows them on this server: a player without SJK has a grey frame.
     sjk: bool,
+    /// When their plate last came into view (the update's clock, [`Fade::since`]): the
+    /// glow plate's name resolves from then.
+    since: i64,
 }
 
 impl Entry {
@@ -620,6 +633,8 @@ impl Entry {
 struct Fade {
     alpha: f32,
     seen: i64,
+    /// When the plate last came into view: the last update it was not drawn at.
+    since: i64,
 }
 
 /// Fixed-capacity plate state: at most 32 clients and 16 NPCs, no owned name strings.
@@ -1029,8 +1044,16 @@ impl State {
             fade.alpha = 0.0;
         }
         fade.seen = now;
+        if fade.alpha < 0.02 {
+            fade.since = now;
+        }
         fade.alpha += (target - fade.alpha).clamp(-step, step);
         fade.alpha
+    }
+
+    /// When entity `number`'s plate last came into view.
+    fn since(&self, number: u16) -> i64 {
+        self.fades[usize::from(number) % ENTITY_SLOTS].since
     }
 
     /// The team logos' vertical ranges this frame, by client slot.
@@ -1291,6 +1314,7 @@ impl State {
                 picture: Picture::Nothing,
                 initial: Initial::default(),
                 sjk: false,
+                since: self.since(number),
             });
             if self.entries.len() == MAX_TAGS {
                 break;
@@ -1507,6 +1531,7 @@ impl State {
                 picture: Picture::Nothing,
                 initial: Initial::default(),
                 sjk: false,
+                since: self.since(number),
             });
         }
     }
@@ -1597,6 +1622,7 @@ impl State {
             picture: Picture::Nothing,
             initial: Initial::default(),
             sjk: false,
+            since: self.since(local),
         };
         let (powers, power_count) = if settings.icons {
             icon_powers(player.force_powers_active())
@@ -1726,6 +1752,7 @@ impl State {
                 Style::Holo => self.holo(&entry, place, label, icons, font, viewport),
                 Style::Capsule => self.capsule(&entry, place, label, icons, font, viewport),
                 Style::Classic => self.classic(&entry, place, label, icons, font, viewport),
+                Style::Glow => self.glow(&entry, place, label, icons, font, viewport),
             };
             self.playstyle_row(&entry, [centre, top], place.size, label, font, viewport);
             let _ = self.list.push(DrawCommand::PopOpacity);
@@ -2673,6 +2700,9 @@ fn label(chat: &ChatOverlay, id: TextId) -> &str {
     if id.0 == UNKNOWN_TEXT {
         return "?";
     }
+    if let Some(glyphs) = glow::scramble(id) {
+        return glyphs;
+    }
     if let Some(words) = playstyle_badges::words(id) {
         return words;
     }
@@ -2765,12 +2795,15 @@ impl State {
                     .stand_in
                     .map_or_else(Initial::default, |(initial, _)| Initial::new(initial)),
                 sjk: plate.sjk,
+                since: 0,
             });
         }
         let initials = self.initials();
         let label = |id: TextId| {
             if id.0 == UNKNOWN_TEXT {
                 "?"
+            } else if let Some(glyphs) = glow::scramble(id) {
+                glyphs
             } else if let Some(words) = playstyle_badges::words(id) {
                 words
             } else if let Some(initial) = initial(&initials, id) {
@@ -2786,6 +2819,13 @@ impl State {
     /// Draw the previews in `style`.
     pub(crate) fn set_style(&mut self, style: Style) {
         self.settings.style = style;
+    }
+
+    /// Lay the previews out `millis` after their plates came into view (the glow plate's
+    /// name resolving), with the crosshair on slot `aimed`.
+    pub(crate) fn set_preview_clock(&mut self, millis: i64, aimed: Option<u16>) {
+        self.last_update = millis;
+        self.focus = aimed.map(|slot| (slot, millis));
     }
 }
 

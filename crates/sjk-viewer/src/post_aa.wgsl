@@ -106,9 +106,18 @@ fn output_color(rgb: vec3<f32>, alpha: f32, uv: vec2<f32>) -> vec4<f32> {
     }
     if controls.y != 0.0 {
         // Narkowicz 2016 public-domain filmic fit, linear input/output. LDR, not HDR recovery.
-        linear = clamp((linear * (2.51 * linear + 0.03)) /
+        let filmic = clamp((linear * (2.51 * linear + 0.03)) /
             (linear * (2.43 * linear + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+        if controls.y == 2.0 {
+            // The soft curve: halfway between the scene and the filmic fit, the fit scaled
+            // to bring white (2.54 / 3.16) back to white.
+            linear = mix(clamp(linear, vec3<f32>(0.0), vec3<f32>(1.0)),
+                min(filmic * (3.16 / 2.54), vec3<f32>(1.0)), 0.5);
+        } else {
+            linear = filmic;
+        }
     }
+    if MOOD { linear = with_mood(linear, uv); }
     return vec4<f32>(linear, alpha);
 }
 @fragment fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {

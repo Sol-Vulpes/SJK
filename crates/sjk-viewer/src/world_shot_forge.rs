@@ -23,7 +23,7 @@ use crate::player_menu::ReturnTarget;
 use crate::profile_hub::Tab;
 
 /// A made-up copy of `id`, held `count` times.
-fn held(id: &str, count: u32) -> sjk_identity::Unlock {
+pub(super) fn held(id: &str, count: u32) -> sjk_identity::Unlock {
     sjk_identity::Unlock {
         holo: 0,
         solar: 0,
@@ -38,7 +38,7 @@ fn held(id: &str, count: u32) -> sjk_identity::Unlock {
 
 /// The made-up holdings: duplicates of a few shaders, single copies of others, a medal's
 /// blade (never traded).
-fn holdings() -> Vec<sjk_identity::Unlock> {
+pub(super) fn holdings() -> Vec<sjk_identity::Unlock> {
     vec![
         held("saber_sun", 1),
         held("saber_phoenix", 2),
@@ -56,7 +56,7 @@ fn holdings() -> Vec<sjk_identity::Unlock> {
 
 /// The Forge's made-up data: `shards` and 300 credits, the shop read with an hour left,
 /// the hub's abilities as `abilities`.
-fn data(shards: u64, abilities: bool) -> ForgeData {
+pub(super) fn data(shards: u64, abilities: bool) -> ForgeData {
     let mut data = forge::sample_data(shards, 300, 5 * 3_600 + 12 * 60, abilities);
     if let Some(shop) = data.shop.as_mut() {
         // The Uncommon was bought today.
@@ -66,7 +66,7 @@ fn data(shards: u64, abilities: bool) -> ForgeData {
     data
 }
 
-fn sjk_cvars() -> [(&'static str, &'static str); 5] {
+pub(super) fn sjk_cvars() -> [(&'static str, &'static str); 5] {
     [
         // No Discord status from a test.
         (crate::discord_presence::CVAR, "0"),
@@ -86,7 +86,7 @@ fn overflowed(gpu: &GpuState) -> bool {
 
 /// The main menu over duel6 in `size`, the Collection open on the Forge's `section` with
 /// `unlocks` and `data`.
-fn open_forge(
+pub(super) fn open_forge(
     size: [u32; 2],
     unlocks: Vec<sjk_identity::Unlock>,
     data: ForgeData,
@@ -114,7 +114,7 @@ fn open_forge(
 /// Change what the Forge shows: the section, the holdings, the data, then the state a
 /// shot wants ([`crate::console::ViewerConsole::forge_for_shot`]).
 #[allow(clippy::too_many_arguments)]
-fn set(
+pub(super) fn set(
     gpu: &mut GpuState,
     section: Section,
     unlocks: Vec<sjk_identity::Unlock>,
@@ -188,7 +188,7 @@ fn holo_copy(id: &str) -> sjk_identity::CardStack {
 }
 
 /// A trade's made-up outcome.
-fn outcome(
+pub(super) fn outcome(
     trade: sjk_identity::Trade,
     id: &str,
     amount: u64,

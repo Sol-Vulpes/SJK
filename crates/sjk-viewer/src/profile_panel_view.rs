@@ -1178,7 +1178,8 @@ impl Panel {
                     award.rank,
                     frame.rect(RIGHT_X, y, 84.0, 84.0),
                     seconds,
-                ),
+                )
+                .shining(),
             );
             text(
                 &mut self.ui,

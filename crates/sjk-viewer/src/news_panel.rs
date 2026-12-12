@@ -977,19 +977,9 @@ impl Panel {
             let token = ENTRY_BASE + index as u16;
             let selected = index == self.selected;
             let hovered = ui.token_hovered(token);
-            if selected || hovered {
-                let _ = ui.draw_list_mut().push(DrawCommand::RoundedRect {
-                    rect: frame.rect(row[0], row[1], row[2], row[3]),
-                    radius: 8.0 * s,
-                    color: color::alpha(color::holo(), if selected { 0.16 } else { 0.08 }),
-                });
-            }
-            if selected {
-                let _ = ui.draw_list_mut().push(DrawCommand::SolidRect {
-                    rect: frame.rect(row[0], row[1] + 8.0, 3.0, row[3] - 16.0),
-                    color: color::gold(),
-                });
-            }
+            // The chosen entry on a lit band, the one under the pointer on a softer
+            // one (no bar at its side since 10/12/2026).
+            kit::band_eased(ui, &frame, row, token, selected || hovered);
             ui.hit_region(token, frame.rect(row[0], row[1], row[2], row[3]));
             text(
                 ui,

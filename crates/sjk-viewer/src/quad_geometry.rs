@@ -56,6 +56,14 @@ pub(crate) fn references(count: usize, indices: &[u32], base: u32) -> Vec<QuadRe
     result
 }
 
+/// Move `references` made for a mesh's own vertices (`base` 0, on a loader's worker) to
+/// where the mesh landed in the shared buffer.
+pub(crate) fn rebase(references: &mut [QuadRef], base: u32) {
+    for entry in references.iter_mut().filter(|entry| entry.valid != 0) {
+        entry.vertices = entry.vertices.map(|vertex| vertex + base);
+    }
+}
+
 pub(crate) fn upload(
     device: &wgpu::Device,
     count: usize,
@@ -184,4 +192,20 @@ pub(crate) fn empty_binding(device: &wgpu::Device) -> wgpu::BindGroup {
         usage: wgpu::BufferUsages::STORAGE,
     });
     bind(device, &zero, &zero)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lookup_made_for_a_mesh_alone_moves_to_where_the_mesh_lands() {
+        // A quad, a lone triangle and the mirrored quad: five, six, then eleven vertices.
+        let indices = [0, 1, 2, 2, 1, 3, 4, 5, 6, 7, 9, 8, 8, 9, 10];
+        let mut moved = references(11, &indices, 0);
+        assert!(moved.iter().any(|entry| entry.valid != 0));
+        assert!(moved.iter().any(|entry| entry.valid == 0));
+        rebase(&mut moved, 70_000);
+        assert_eq!(moved, references(11, &indices, 70_000));
+    }
 }

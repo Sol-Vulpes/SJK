@@ -937,17 +937,17 @@ impl Panel {
                 let card = &self.sections[section].cards[card];
                 let canvas = &mut self.ui;
                 glass(canvas, rect, palette, pulse, 18.0 * s, s);
-                // A light bar down the left edge, brightest at the name.
-                let bar = Rect::new(rect.x + 1.5 * s, rect.y + 22.0 * s, 4.0 * s, *head);
-                let _ = canvas.draw_list_mut().push(DrawCommand::GradientRect {
-                    rect: bar,
-                    radius: 2.0 * s,
-                    gradient: Gradient {
-                        start: alpha(palette.shine, 0.55 + 0.35 * pulse),
-                        end: alpha(palette.accent, 0.0),
-                        vertical: true,
-                    },
-                });
+                // The card's edge glowing by the name, breathing with the pulse (no bar
+                // down its side, `hud_light`).
+                crate::hud_light::glow(
+                    canvas.draw_list_mut(),
+                    rect,
+                    18.0 * s,
+                    palette.shine,
+                    Some([rect.x, rect.y + 22.0 * s + *head * 0.25]),
+                    0.55 + 0.35 * pulse,
+                    1.0,
+                );
                 let x = rect.x + HERO_PAD * s;
                 let width = rect.width - HERO_PAD * 2.0 * s;
                 let name_size = HERO_NAME[usize::from(!featured)] * s;

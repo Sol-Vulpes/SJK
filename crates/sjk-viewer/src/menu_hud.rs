@@ -73,9 +73,15 @@ const INCLUDE_DEPTH: usize = 4;
 pub(crate) enum HudStyle {
     /// SJK's classic layout in either font.
     Classic,
-    /// SJK's radial layout: health, armor, Force and ammunition as arcs around the
-    /// crosshair, drawn by the engine (the TheRisqe Radial HUD, without its PK3).
+    /// SJK's radial layout as it first shipped, "SJK radial classic" since
+    /// 10/12/2026: health, armor, Force and ammunition as arcs around the crosshair,
+    /// drawn by the engine (the TheRisqe Radial HUD, without its PK3). It keeps the
+    /// `radial` value, so a player who chose it keeps the look they had.
     Radial,
+    /// "SJK radial" (`radialglass`, 10/12/2026): the same layout in the SJK UI's glass,
+    /// its arcs glowing, their heads bright, a light running up a meter as it fills
+    /// and flashing on what it loses, the numbers counting ([`crate::hud::HudLook`]).
+    RadialGlass,
     /// The game-data HUD of `cg_hudFiles`: SJK's default, the retail HUD
     /// unless a HUD pack is installed.
     Game,
@@ -83,7 +89,7 @@ pub(crate) enum HudStyle {
 
 impl HudStyle {
     /// Settings choices, in [`HudStyle`] order.
-    pub(crate) const NAMES: [&'static str; 3] = ["classic", "game", "radial"];
+    pub(crate) const NAMES: [&'static str; 4] = ["classic", "game", "radial", "radialglass"];
     /// The style of a fresh profile.
     pub(crate) const DEFAULT: Self = Self::Game;
 
@@ -93,6 +99,7 @@ impl HudStyle {
             Self::Classic => Self::NAMES[0],
             Self::Game => Self::NAMES[1],
             Self::Radial => Self::NAMES[2],
+            Self::RadialGlass => Self::NAMES[3],
         }
     }
 
@@ -103,8 +110,14 @@ impl HudStyle {
             Some(text) if text.eq_ignore_ascii_case("classic") => Self::Classic,
             Some(text) if text.eq_ignore_ascii_case("game") => Self::Game,
             Some(text) if text.eq_ignore_ascii_case("radial") => Self::Radial,
+            Some(text) if text.eq_ignore_ascii_case("radialglass") => Self::RadialGlass,
             _ => Self::DEFAULT,
         }
+    }
+
+    /// Whether this is one of SJK's radial layouts, the glass one or the classic one.
+    pub(crate) fn is_radial(self) -> bool {
+        matches!(self, Self::Radial | Self::RadialGlass)
     }
 
     pub(crate) fn read(console: Option<&crate::console::ViewerConsole>) -> Self {
@@ -154,7 +167,8 @@ pub(crate) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
         STYLE_CVAR,
         HudStyle::DEFAULT.name(),
         CvarFlags::ARCHIVE,
-        "HUD: game (the game's menu-file HUD, cg_hudFiles), classic or radial (SJK layouts)",
+        "HUD: game (the game's menu-file HUD, cg_hudFiles), classic, radialglass (SJK radial) \
+         or radial (SJK radial classic), SJK's layouts",
     ))?;
     cvars.register(CvarDefinition::new(
         FILES_CVAR,
@@ -773,12 +787,21 @@ mod tests {
         assert_eq!(HudStyle::from_cvar(Some("GAME")), HudStyle::Game);
         assert_eq!(HudStyle::from_cvar(Some("classic")), HudStyle::Classic);
         assert_eq!(HudStyle::from_cvar(Some(" Radial")), HudStyle::Radial);
+        assert_eq!(
+            HudStyle::from_cvar(Some("RadialGlass")),
+            HudStyle::RadialGlass
+        );
         assert_eq!(HudStyle::from_cvar(Some("retro")), HudStyle::Game);
         assert_eq!(HudStyle::from_cvar(Some(" Modern ")), HudStyle::Game);
         let parsed = HudStyle::NAMES.map(|name| HudStyle::from_cvar(Some(name)));
         assert_eq!(
             parsed,
-            [HudStyle::Classic, HudStyle::Game, HudStyle::Radial]
+            [
+                HudStyle::Classic,
+                HudStyle::Game,
+                HudStyle::Radial,
+                HudStyle::RadialGlass
+            ]
         );
         for style in parsed {
             assert_eq!(HudStyle::from_cvar(Some(style.name())), style);

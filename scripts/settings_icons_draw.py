@@ -90,6 +90,40 @@ def saber_swirl(draw):
     pen.arc([N * 0.12, N * 0.12, N * 0.88, N * 0.88], 350, 120, fill=255, width=width)
 
 
+def keycap(draw):
+    """One keyboard key seen from the front and a little above, a K on its top: Key
+    bindings' symbol (10/12/2026, Sol: "show a single key instead"). Its sides are
+    dimmer ink than its top, so the gold reads as a lit face on a shaded key."""
+    pen = ImageDraw.Draw(draw)
+
+    def rounded(points, radius, fill):
+        """A convex polygon with its corners rounded by `radius` (share of N)."""
+        layer = Image.new("L", (N, N), 0)
+        # The whole key at 0.92 of its drawn size, so it weighs as the other symbols.
+        points = [(0.5 + (x - 0.5) * 0.92, 0.5 + (y - 0.5) * 0.92) for x, y in points]
+        ImageDraw.Draw(layer).polygon([(x * N, y * N) for x, y in points], fill=255)
+        r = int(radius * N)
+        layer = layer.filter(ImageFilter.MinFilter(2 * (r // 2) + 1))
+        layer = layer.filter(ImageFilter.MaxFilter(2 * (r // 2) + 1))
+        layer = layer.filter(ImageFilter.GaussianBlur(r * 0.5)).point(lambda v: 255 if v > 127 else 0)
+        draw.paste(fill, mask=layer)
+
+    # The key's body: wider at its foot, as a key's sides slope out.
+    rounded([(0.20, 0.17), (0.80, 0.17), (0.88, 0.83), (0.12, 0.83)], 0.10, 150)
+    # Its front skirt a touch darker than the sides.
+    rounded([(0.20, 0.62), (0.80, 0.62), (0.88, 0.83), (0.12, 0.83)], 0.08, 120)
+    # A dark gap round the top, then the top face itself, dished a little lower.
+    rounded([(0.235, 0.165), (0.765, 0.165), (0.795, 0.675), (0.205, 0.675)], 0.09, 0)
+    rounded([(0.26, 0.19), (0.74, 0.19), (0.765, 0.645), (0.235, 0.645)], 0.08, 255)
+    # The letter, cut into the top face.
+    width = int(N * 0.064)
+    left, top, bottom = 0.412 * N, 0.31 * N, 0.54 * N
+    middle = (top + bottom) / 2
+    pen.line([(left, top), (left, bottom)], fill=0, width=width)
+    pen.line([(left + width * 0.4, middle + width * 0.1), (0.595 * N, top)], fill=0, width=width)
+    pen.line([(left + width * 1.1, middle - width * 0.35), (0.605 * N, bottom)], fill=0, width=width)
+
+
 def disc_ring(draw):
     """Seven discs round a ring, one in the middle: the quick wheel's own."""
     pen = ImageDraw.Draw(draw)
@@ -111,7 +145,7 @@ ICONS = {
     "graphics": "desktop",
     "sound": "speaker-high",
     "mouse_joystick": "mouse",
-    "key_bindings": "keyboard",
+    "key_bindings": keycap,
     "gameplay": sabers,
     "game_options": "cube",
     "interface": "browsers",

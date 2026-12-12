@@ -366,6 +366,7 @@ impl Panel {
                 0.0
             },
         );
+        self.since = self.opening.update(0);
         self.header(&frame);
         self.tiers(&frame);
         self.crystals(&frame);
@@ -399,7 +400,14 @@ impl Panel {
             return;
         };
         let card = tier_card(index, &self.data);
-        crate::menu::sjk::hover::draw(&mut self.ui, frame, anchor, &card, alpha);
+        let lit = crate::menu::sjk::hover::Lit {
+            shown_ms: self.hover.shown_ms(now),
+            rare: Some(crate::rarity_fx::Item::holocron(
+                holocrons::slot(index),
+                crate::rarity_fx::Size::Full,
+            )),
+        };
+        crate::menu::sjk::hover::draw_lit(&mut self.ui, frame, anchor, &card, alpha, lit);
     }
 
     /// How many holocrons the player holds, or why that is not known.
@@ -492,6 +500,17 @@ impl Panel {
             let count = self.data.count(index);
             let held = count.is_some_and(|count| count > 0);
             let rect = frame.rect(RIGHT_X, y, RIGHT_WIDTH, ROW_HEIGHT);
+            // The flourishes (`collection_fx.rs`): the rows come in one after another as
+            // the page opens; the one under the pointer is lit, the others veiled.
+            let lit = self.lights.begin(
+                &mut self.ui,
+                frame,
+                index,
+                [RIGHT_X, y, RIGHT_WIDTH, ROW_HEIGHT],
+                kit::TierSize::Row.radius(),
+                (index, self.since),
+                0.0,
+            );
             // The tier's frame, one look everywhere (15/11/2026); its effects stay
             // `rarity_fx`'s, over it.
             kit::tier_frame(
@@ -529,6 +548,7 @@ impl Panel {
                 s,
                 crate::menu::art::motion::seconds() as f32,
             );
+            self.lights.shine(&mut self.ui, frame, &lit);
             self.ui.hit_region(token, rect);
             picture(
                 &mut self.ui,
@@ -565,7 +585,13 @@ impl Panel {
                     text(
                         &mut self.ui,
                         TextFamily::Display,
-                        format_args!("{count}"),
+                        format_args!(
+                            "{}",
+                            crate::console::collection_panel::fx::counted(
+                                u64::from(count),
+                                crate::console::collection_panel::fx::count_share(self.since),
+                            )
+                        ),
                         frame.rect(right - 130.0 + 60.0, y + 1.0, 70.0, 36.0),
                         32.0 * s,
                         if held { color::text() } else { color::quiet() },
@@ -604,6 +630,7 @@ impl Panel {
                     TextAlign::End,
                 ),
             }
+            self.lights.end(&mut self.ui, frame, lit);
         }
     }
 
@@ -647,6 +674,15 @@ impl Panel {
             let count = self.data.count(tier.slot);
             let held = count.is_some_and(|count| count > 0);
             let rect = frame.rect(x, y, CRYSTAL_WIDTH, CRYSTAL_HEIGHT);
+            let lit = self.lights.begin(
+                &mut self.ui,
+                frame,
+                tier.slot,
+                [x, y, CRYSTAL_WIDTH, CRYSTAL_HEIGHT],
+                12.0,
+                (holocrons::TIERS.len() + index, self.since),
+                0.5,
+            );
             // The tier's frame, one look everywhere (15/11/2026).
             kit::tier_frame(
                 &mut self.ui,
@@ -682,6 +718,7 @@ impl Panel {
                 s,
                 crate::menu::art::motion::seconds() as f32,
             );
+            self.lights.shine(&mut self.ui, frame, &lit);
             self.ui.hit_region(token, rect);
             picture(
                 &mut self.ui,
@@ -723,6 +760,7 @@ impl Panel {
                 FontWeight::Semibold,
                 TextAlign::End,
             );
+            self.lights.end(&mut self.ui, frame, lit);
         }
     }
 

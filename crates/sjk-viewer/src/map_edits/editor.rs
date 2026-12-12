@@ -48,6 +48,7 @@ const CHANGES: &[&str] = &[
     "mapedit_light",
     "mapedit_light_set",
     "mapedit_lamp",
+    "mapedit_season",
     super::gizmo::COMMAND,
 ];
 
@@ -172,6 +173,9 @@ pub(crate) struct Editor {
     pub(crate) active: bool,
     /// Where new edits apply.
     scope: Scope,
+    /// The season new edits belong to (an id of [`super::seasons::SEASONS`]); none: the
+    /// whole year, or their placed model's folder's season.
+    season: Option<&'static str>,
     /// The placed model `mapedit_turn`, `_move`, `_scale` and `_grab` act on.
     current: Option<u32>,
     /// `mapedit_grab`: the current placed model follows the crosshair.
@@ -186,6 +190,7 @@ impl Default for Editor {
         Self {
             active: false,
             scope: Scope::AllServers,
+            season: None,
             current: None,
             grabbing: false,
             on_surface: false,
@@ -207,6 +212,11 @@ impl Editor {
     /// Where new edits apply.
     pub(crate) fn scope(&self) -> Scope {
         self.scope
+    }
+
+    /// The season new edits belong to.
+    pub(crate) fn season(&self) -> Option<&'static str> {
+        self.season
     }
 
     /// Whether models placed and grabbed stand along the surface's normal.
@@ -321,6 +331,10 @@ pub(crate) const COMMANDS: &[(&str, &str)] = &[
     (
         "mapedit_scope",
         "Map editor: new edits for all servers or only this server",
+    ),
+    (
+        "mapedit_season",
+        "Map editor: the season new edits belong to (none, or xmas: drawn only while Seasonal decorations is on); with edit ids after it, those edits' season instead",
     ),
     (
         "mapedit_undo",
@@ -501,6 +515,7 @@ impl GpuState {
             "mapedit_align" => self.map_edit_align(args),
             "mapedit_measure" => self.map_edit_measure(args),
             "mapedit_scope" => self.map_edit_scope(args),
+            "mapedit_season" => self.map_edit_season(args),
             "mapedit_weather" => self.map_edit_weather(args),
             "mapedit_light" => self.map_edit_light(args),
             "mapedit_light_set" => self.map_edit_light_set(args),
@@ -555,7 +570,8 @@ impl GpuState {
             "  mapedit_hide [group], mapedit_place [model], mapedit_remap <shader|->".into(),
             "  mapedit_link plane|surface, mapedit_fill [shader]".into(),
             "  mapedit_turn [deg], mapedit_move <up|x y z>, mapedit_scale <f>, mapedit_grab".into(),
-            "  mapedit_scope [all|server], mapedit_list, mapedit_delete <id>".into(),
+            "  mapedit_scope [all|server], mapedit_season [none|xmas] [ids]".into(),
+            "  mapedit_list, mapedit_delete <id>".into(),
             "  mapedit_undo, mapedit_redo step through this map's changes".into(),
             "  mapedit_publish sends the map's edits to every SJK player".into(),
         ];
@@ -641,6 +657,78 @@ impl GpuState {
             _ => return Err("usage: mapedit_scope [all|server]".into()),
         };
         Ok(vec![self.map_edit_scope_text()])
+    }
+
+    /// `mapedit_season [none|<season>] [<id> ...]`: the season new edits belong to (alone:
+    /// the next one), or, with ids, the season of those edits, one step to undo. `none`
+    /// on an edit of a season's folder keeps it the whole year.
+    fn map_edit_season(&mut self, args: &[String]) -> Result<Vec<String>, String> {
+        let usage = || {
+            format!(
+                "usage: mapedit_season [none|{}] [edit ids]",
+                super::seasons::SEASONS
+                    .iter()
+                    .map(|season| season.id)
+                    .collect::<Vec<_>>()
+                    .join("|")
+            )
+        };
+        let Some((word, ids)) = args.split_first() else {
+            let editor = &mut self.map_edits.editor;
+            editor.season = super::seasons::next(editor.season);
+            return Ok(vec![season_text(editor.season)]);
+        };
+        let season = match word.as_str() {
+            "none" | "-" => None,
+            id => Some(super::seasons::find(id).ok_or_else(usage)?.id),
+        };
+        if ids.is_empty() {
+            self.map_edits.editor.season = season;
+            return Ok(vec![season_text(season)]);
+        }
+        let ids = ids
+            .iter()
+            .map(|id| id.parse::<u32>().map_err(|_| format!("not an id: {id}")))
+            .collect::<Result<Vec<_>, _>>()?;
+        let document = self.map_edit_document()?;
+        for id in &ids {
+            if !document.edits.iter().any(|edit| edit.id == *id) {
+                return Err(format!("No edit {id}"));
+            }
+        }
+        let mut changed = 0;
+        for id in &ids {
+            let derived = document
+                .edits
+                .iter()
+                .find(|edit| edit.id == *id)
+                .and_then(|edit| super::seasons::derived(edit, document));
+            // The field is written only where the folder or a pinned entry does not say
+            // it already.
+            let field = match season {
+                Some(season) if derived == Some(season) => None,
+                Some(season) => Some(season.to_owned()),
+                None if derived.is_some() => Some(String::new()),
+                None => None,
+            };
+            if let Some(edit) = document.get_mut(*id)
+                && edit.season != field
+            {
+                edit.season = field;
+                changed += 1;
+            }
+        }
+        if changed == 0 {
+            return Ok(vec![
+                "Nothing to change: they are of that season already".into(),
+            ]);
+        }
+        document.unpublished = true;
+        let name = season.map_or("the whole year", super::seasons::name);
+        self.map_edit_saved(match ids.as_slice() {
+            [id] => format!("Edit {id}: {name}"),
+            _ => format!("{changed} edits: {name}"),
+        })
     }
 
     /// The server new edits are for, by the scope.
@@ -811,10 +899,14 @@ impl GpuState {
             .map()
             .map(|(map, checksum)| (map.to_owned(), checksum))
             .ok_or("The map's checksum is still being read: try again in a moment")?;
-        Ok(self
+        let season = self.map_edits.editor.season;
+        let document = self
             .map_edits
             .document
-            .get_or_insert_with(|| super::Document::new(&map, checksum)))
+            .get_or_insert_with(|| super::Document::new(&map, checksum));
+        // New edits take the editor's season.
+        document.new_season = super::document::NewSeason(season.map(str::to_owned));
+        Ok(document)
     }
 
     /// Save the document after an edit and answer `line`.
@@ -1711,7 +1803,10 @@ impl GpuState {
             } else {
                 " (not on this server)"
             };
-            format!("  {}{shown}", edit.describe())
+            let season = super::seasons::of(edit, document)
+                .map(|season| format!(" ({})", super::seasons::name(season)))
+                .unwrap_or_default();
+            format!("  {}{season}{shown}", edit.describe())
         }));
         lines
     }
@@ -1720,9 +1815,11 @@ impl GpuState {
         let document = self
             .map_edits
             .document
-            .as_ref()
+            .as_mut()
             .ok_or("No edits on this map")?;
         document.check()?;
+        // What is published says each edit's season itself.
+        super::seasons::stamp(document);
         let edits = serde_json::to_value(&document.edits).map_err(|error| error.to_string())?;
         crate::player_identity::publish_map_edits(document.map.clone(), document.checksum, edits)?;
         Ok(vec![format!(
@@ -1830,6 +1927,17 @@ impl GpuState {
             .into_iter()
             .next()
             .map(|top| top.shader)
+    }
+}
+
+/// What `mapedit_season` answers about the season of new edits.
+fn season_text(season: Option<&str>) -> String {
+    match season {
+        Some(id) => format!(
+            "New edits: {} (drawn only while Seasonal decorations is on)",
+            super::seasons::name(id)
+        ),
+        None => "New edits: the whole year (a seasonal pack's models stay seasonal)".into(),
     }
 }
 

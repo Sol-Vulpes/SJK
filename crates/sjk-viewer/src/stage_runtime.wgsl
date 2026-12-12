@@ -91,8 +91,10 @@ fn vertex_result(input: VertexInput, position: vec3<f32>, normal: vec3<f32>,
     output.light_ambient = vec4(light.ambient, select(0.0, 1.0, entity_lit));
     output.light_directed = light.directed;
     output.light_direction = light.direction;
+    var diffuse = diffuse_light(normal, light);
+    if warm_skin() { diffuse = skin_diffuse(normal, light); }
     output.lighting_diffuse = vec4(
-        select(input.color.rgb, diffuse_light(normal, light), entity_lit),
+        select(input.color.rgb, diffuse, entity_lit),
         specular_alpha(position, normal, light, entity_lit));
     var uv = select(input.texture_coordinates, input.lightmap_coordinates,
         i32(stage.animation.w) == 1);
@@ -310,6 +312,9 @@ fn generated_color(input: VertexOutput) -> vec4<f32> {
         let normal = model_shading_normal(input.world_normal);
         if toon {
             diffuse = toon_diffuse(input.world_position, normal, light);
+            if warm_skin() { diffuse = skin_tint(diffuse); }
+        } else if warm_skin() {
+            diffuse = skin_diffuse(normal, light);
         } else {
             diffuse = diffuse_light(normal, light);
         }
@@ -380,6 +385,8 @@ fn stage_fragment(input: VertexOutput) -> vec4<f32> {
     // flag is the stage's, so the whole draw takes the same side.
     model_normal_on = false;
     if (u32(stage.wave_functions.w) & 16u) != 0u { model_normal_prepare(input); }
+    sheen_on = false;
+    if (u32(stage.wave_functions.w) & 64u) != 0u { hair_sheen_prepare(input); }
     let uv = input.stage_uv;
     // Uploaded BSP lightmaps (including the fallback) have alpha one. In these
     // modes the composition hook replaces their RGB, so sampling them is wasted.
@@ -414,6 +421,10 @@ fn stage_fragment(input: VertexOutput) -> vec4<f32> {
     if input.entity_control.x > 2.5 && input.entity_control.x < 3.5 && output.a < 0.5 {
         discard;
     }
+    if sheen_on { output = vec4(output.rgb + hair_sheen(input, texel.rgb), output.a); }
+    if (u32(stage.wave_functions.w) & 256u) != 0u {
+        output = vec4(output.rgb + eye_glint(input), output.a);
+    }
     // rd-vanilla blends `GL_DST_COLOR GL_ONE` on display values: the scene times one plus
     // the stage's display colour. The scene here is linear, where that factor is the sRGB
     // decode of (1 + display), extended past 1, so the stage writes that less one; blended
@@ -429,6 +440,95 @@ fn stage_fragment(input: VertexOutput) -> vec4<f32> {
         output = vec4(output.rgb * (vec3(1.0) + dynamic_light_modulation(input)), output.a);
     }
     return output;
+}
+
+// Hair sheen (SJK's `hairSheen` keyword, `world_stage::HAIR_SHEEN`, bit 64 of the stage's
+// `wave_functions.w`): light on hair gathers in a band across the strands, not in a spot
+// (Kajiya and Kay's strand highlight, Scheuermann's two shifted lobes). The strand runs
+// down the picture (its t axis), or across it with bit 128 (`hairSheen across`); it comes
+// from the screen-space derivatives, as the model normal map's frame does, since models
+// carry no tangents.
+var<private> sheen_strand: vec3<f32>;
+var<private> sheen_on: bool;
+
+fn hair_sheen_prepare(input: VertexOutput) {
+    let uv_dx = dpdx(input.stage_uv);
+    let uv_dy = dpdy(input.stage_uv);
+    let geometric = normalize(input.world_normal);
+    let across_dy = cross(dpdy(input.world_position), geometric);
+    let across_dx = cross(geometric, dpdx(input.world_position));
+    var strand = across_dy*uv_dx.y + across_dx*uv_dy.y;
+    if (u32(stage.wave_functions.w) & 128u) != 0u {
+        strand = across_dy*uv_dx.x + across_dx*uv_dy.x;
+    }
+    let length_squared = dot(strand, strand);
+    sheen_on = length_squared > 1e-20;
+    sheen_strand = strand*inverseSqrt(max(length_squared, 1e-20));
+}
+
+// The first lobe, white, sits a little towards the tips, the second, wider and in the
+// hair's own colour, a little towards the roots.
+const SHEEN_SHIFT: f32 = 0.08;
+const SHEEN_FIRST: vec2<f32> = vec2<f32>(90.0, 0.22);
+const SHEEN_SECOND: vec2<f32> = vec2<f32>(24.0, 0.12);
+
+// How bright a band of `exponent` is where the strand, leant along the normal by `shift`,
+// crosses the half-way direction: brightest where the strand is square to it.
+fn strand_highlight(strand: vec3<f32>, normal: vec3<f32>, shift: f32, half_way: vec3<f32>,
+                    exponent: f32) -> f32 {
+    let along = dot(normalize(strand + normal*shift), half_way);
+    return smoothstep(-1.0, 0.0, along)*pow(sqrt(max(1.0 - along*along, 0.0)), exponent);
+}
+
+// The sheen a lit (`rgbGen lightingDiffuse`/`lightingDiffuseEntity`) hair stage adds to its
+// colour, from the model's directed light and only on its lit side. A toon model draws
+// the bands with hard edges, the anime hair's ring of light.
+fn hair_sheen(input: VertexOutput, texel: vec3<f32>) -> vec3<f32> {
+    let rgb_kind = i32(stage.generators.x);
+    if input.light_ambient.a == 0.0 || !(rgb_kind == 4 || rgb_kind == 9) { return vec3(0.0); }
+    var light = EntityLight(input.light_ambient.rgb, input.light_directed, input.light_direction);
+    if (point_lights.metadata.y & 1u) != 0u && model_grid.bounds.w != 0u {
+        light = spatial_model_light(input.world_position);
+    }
+    let viewer = normalize(camera.camera_position - input.world_position);
+    var normal = normalize(input.world_normal);
+    if dot(normal, viewer) < 0.0 { normal = -normal; }
+    let half_way = normalize(light.direction + viewer);
+    var first = strand_highlight(sheen_strand, normal, SHEEN_SHIFT, half_way, SHEEN_FIRST.x);
+    var second = strand_highlight(sheen_strand, normal, -SHEEN_SHIFT, half_way, SHEEN_SECOND.x);
+    if toon_model(input.light_ambient.a) {
+        first = step(0.45, first);
+        second = step(0.6, second);
+    }
+    let lit = smoothstep(-0.1, 0.35, dot(normal, light.direction));
+    return (vec3(first*SHEEN_FIRST.y) + second*SHEEN_SECOND.y*texel)*light.directed*lit;
+}
+
+// Eye glint (SJK's `eyeGlint` keyword, `world_stage::EYE_GLINT`, bit 256 of the stage's
+// `wave_functions.w`): the small light painters put in an eye, which makes it look alive.
+// It is the mirror image of a light a little above and to the left of the viewer, so it
+// stays in the eye as the viewer moves and slides over it as the eye turns. Only a round
+// eye (a ball, or a rig material under `roundlight ... 1`) shows it as a dot; a flat one
+// lights up all at once as it faces that light.
+const GLINT_FROM: vec2<f32> = vec2<f32>(-0.25, 0.45);
+const GLINT_EDGE: vec2<f32> = vec2<f32>(0.9915, 0.9965);
+
+fn eye_glint(input: VertexOutput) -> vec3<f32> {
+    if input.light_ambient.a == 0.0 { return vec3(0.0); }
+    let viewer = normalize(camera.camera_position - input.world_position);
+    let flat_forward = vec3(camera.view_forward.xy, 0.0);
+    let right = normalize(select(vec3(1.0, 0.0, 0.0),
+        cross(camera.view_forward, vec3(0.0, 0.0, 1.0)), dot(flat_forward, flat_forward) > 1e-6));
+    let up = normalize(cross(right, camera.view_forward));
+    let light = normalize(viewer + right*GLINT_FROM.x + up*GLINT_FROM.y);
+    var normal = normalize(model_shading_normal(input.world_normal));
+    if dot(normal, viewer) < 0.0 { normal = -normal; }
+    let facing = dot(normal, normalize(viewer + light));
+    var glint = smoothstep(GLINT_EDGE.x, GLINT_EDGE.y, facing);
+    if toon_model(input.light_ambient.a) { glint = step(GLINT_EDGE.x, facing); }
+    // Dimmer in the dark, never gone.
+    let around = dot(input.light_ambient.rgb + input.light_directed, vec3(0.2126, 0.7152, 0.0722));
+    return vec3(glint*clamp(around*1.5, 0.35, 1.0));
 }
 
 // A model's normal map (SJK; `models` in the material maps module): the stage's second

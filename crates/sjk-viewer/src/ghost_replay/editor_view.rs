@@ -228,14 +228,14 @@ fn list(ui: &mut MenuCanvas, frame: &Frame, editor: &mut Editor) {
                 },
             );
         }
+        // The chosen row on a lit band (no bar at its side since 10/12/2026).
         if chosen {
-            push(
+            kit::lit_band(
                 ui,
-                DrawCommand::RoundedRect {
-                    rect: frame.rect(COLUMN_X + 6.0, top + 6.0, 3.0, LIST_ROW - 12.0),
-                    radius: 1.5 * s,
-                    color: color::gold_bright(),
-                },
+                frame,
+                [COLUMN_X + 6.0, top, COLUMN_WIDTH - 12.0, LIST_ROW],
+                8.0,
+                1.0,
             );
         }
         let here = ghost
@@ -547,7 +547,7 @@ fn handle_row(
 ) -> Rect {
     let s = frame.s;
     if focused {
-        kit::band(
+        crate::menu::sjk::lit::focus_band(
             ui,
             frame,
             [COLUMN_X - 16.0, y - 2.0, COLUMN_WIDTH + 32.0, ROW],
@@ -597,7 +597,7 @@ fn foot(ui: &mut MenuCanvas, frame: &Frame, editor: &Editor) {
     let loaded = editor.loaded.as_ref();
     let focused = editor.focus == BUBBLES;
     if focused {
-        kit::band(
+        crate::menu::sjk::lit::focus_band(
             ui,
             frame,
             [COLUMN_X - 16.0, BUBBLES_Y - 22.0, COLUMN_WIDTH + 32.0, 44.0],

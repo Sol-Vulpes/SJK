@@ -92,6 +92,32 @@ fn toon_lit(position: vec3<f32>, normal: vec3<f32>, lit: vec3<f32>) -> vec3<f32>
     return banded + toon_rim(position, normal) * 0.5 * max(banded, vec3(0.1));
 }
 
+// Warm skin: a lit model stage that said `warmSkin` (`world_stage::WARM_SKIN`, bit 32 of
+// its `wave_functions.w`), so skin does not look like painted plastic. Light scattered
+// under skin comes out a little past where the surface turns from the light, reddened:
+// the light wraps a fifth further round, and where it fades it is warm.
+fn warm_skin() -> bool {
+    return (u32(stage.wave_functions.w) & 32u) != 0u;
+}
+
+// The colour light takes as it fades into the shadow of skin, and the shadow side's tint.
+const SKIN_SCATTER: vec3<f32> = vec3<f32>(1.0, 0.62, 0.5);
+const SKIN_SHADOW: vec3<f32> = vec3<f32>(1.0, 0.9, 0.86);
+
+// RB_CalcDiffuseColor's light on skin: wrapped and warmed where it fades.
+fn skin_diffuse(normal: vec3<f32>, light: EntityLight) -> vec3<f32> {
+    let facing = dot(normalize(normal), light.direction);
+    let wrapped = clamp((facing + 0.25) / 1.25, 0.0, 1.0);
+    let warmth = mix(SKIN_SCATTER, vec3(1.0), smoothstep(0.0, 0.5, wrapped));
+    return min(light.ambient * SKIN_SHADOW + wrapped * warmth * light.directed, vec3(1.0));
+}
+
+// Light already summed (toon bands, the real-time light) on skin: its darker levels warmed.
+fn skin_tint(lit: vec3<f32>) -> vec3<f32> {
+    let level = clamp(dot(lit, vec3(0.2126, 0.7152, 0.0722)) * 1.5, 0.0, 1.0);
+    return lit * mix(SKIN_SHADOW * mix(SKIN_SCATTER, vec3(1.0), 0.6), vec3(1.0), level);
+}
+
 // The textured result of a toon-lit stage, a fifth more saturated.
 fn toon_colour(rgb: vec3<f32>) -> vec3<f32> {
     let grey = dot(rgb, vec3(0.2126, 0.7152, 0.0722));

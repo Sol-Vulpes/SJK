@@ -616,9 +616,14 @@ impl Card {
         let top = ROWS_Y + row as f32 * ROW_HEIGHT;
         let chosen = row == self.row;
         let height = ROW_HEIGHT - 8.0;
-        if chosen {
-            kit::band(ui, frame, [left - 12.0, top, width + 24.0, height]);
-        }
+        super::fx::lit_row(
+            ui,
+            frame,
+            [left - 12.0, top, width + 24.0, height],
+            10.0,
+            chosen,
+            ui.token_hovered(ROW_BASE + row as u16),
+        );
         ui.hit_region(
             ROW_BASE + row as u16,
             frame.rect(left - 12.0, top, width - 420.0, height),

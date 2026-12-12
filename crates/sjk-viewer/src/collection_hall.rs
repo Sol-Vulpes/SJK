@@ -39,6 +39,8 @@ pub(crate) const CVAR: &str = "ui_collectionHall";
 
 /// The tiles' tokens, by their place in [`tiles`]; clear of the breadcrumb's.
 pub(super) const TILE_BASE: u16 = 2_100;
+/// The hall's hover backdrop's group on its canvas ([`crate::menu::sjk::kit::Backdrop`]).
+const HALL_BACKDROP: u16 = 1;
 const TILES_MAX: usize = 16;
 const _: () = assert!(TILE_BASE > crate::profile_hub::HALL_TOKEN);
 const _: () = assert!(TILE_BASE as usize + TILES_MAX <= 2_400);
@@ -375,9 +377,14 @@ pub(crate) struct Hall {
     summaries: Vec<Summary>,
     /// When the summaries were made (the page's seconds): made again four times a second.
     built_at: Option<f32>,
-    /// The pointer's light over the tiles (a spotlight and a glowing edge), eased in and
-    /// out tile by tile.
-    light: crate::tile_shine::HoverEase,
+    /// The pointer's light over the tiles (a spotlight and a glowing edge, the others
+    /// veiled), eased in and out tile by tile.
+    lights: super::fx::Lights,
+    /// Milliseconds since the hall was shown, this frame: its tiles rise in, their names
+    /// come in and the counts tick up after it.
+    pub(super) since: u64,
+    /// How far its counts have ticked up this frame, 0 to 1 ([`super::fx::count_share`]).
+    pub(super) counted: f32,
 }
 
 impl Hall {
@@ -886,6 +893,8 @@ impl Panel {
             self.hall_state.summaries = self.summaries(inputs, &counts);
             self.hall_state.built_at = Some(seconds);
         }
+        self.hall_state.since = self.page_since;
+        self.hall_state.counted = super::fx::count_share(self.hall_state.since);
         self.hall_scrims(&frame, viewport, &layout);
         let labels: Vec<String> = counts.iter().map(|count| count.label()).collect();
         let back = if self.hub {
@@ -919,10 +928,15 @@ impl Panel {
         // Taken while the tiles draw, so none is copied a frame.
         let summaries = std::mem::take(&mut self.hall_state.summaries);
         let blank = Summary::default();
+        // The tile under the pointer stands on the hover backdrop, a glass halo round it
+        // that slides from tile to tile.
+        let mut backdrop =
+            crate::menu::sjk::kit::Backdrop::begin(&self.ui, HALL_BACKDROP, 22.0).padded(8.0, 8.0);
         for (index, tile) in tiles().iter().enumerate() {
             let Some(rect) = layout.rect(index, first) else {
                 continue;
             };
+            backdrop.item(&self.ui, rect, TILE_BASE + index as u16);
             if index == self.hall_state.chosen {
                 // Where an opening grows from and a closing lands.
                 self.transition.tile = Some(frame.rect(rect[0], rect[1], rect[2], rect[3]));
@@ -931,6 +945,7 @@ impl Panel {
             let looks = (style.scale, seconds, inputs.stock);
             self.tile(&frame, *tile, index, rect, summary, looks);
         }
+        backdrop.finish(&mut self.ui, &frame);
         self.hall_state.summaries = summaries;
         if fading.is_some() {
             let _ = self.ui.draw_list_mut().push(DrawCommand::PopOpacity);
@@ -996,6 +1011,25 @@ impl Panel {
         let token = TILE_BASE + index as u16;
         let chosen = index == self.hall_state.chosen;
         let hovered = self.ui.token_hovered(token);
+        let area = [x, y, width, height];
+        // The flourishes (`docs/sjk-ui.md`, "Where the menus use them"): the tile rises in
+        // after the hall shows, leans towards the pointer resting on it under a spotlight
+        // with its edge lit nearest it, and the others are veiled meanwhile.
+        let since = self.hall_state.since;
+        let risen = super::fx::push_rise(&mut self.ui, frame, super::fx::rise(index, since));
+        let hover = self.hall_state.lights.hover(frame, index, area);
+        let tilted = super::fx::tilt(
+            &mut self.ui,
+            frame,
+            area,
+            hover.map(|hover| {
+                // A gentle lean: the hall's tiles are wide, a card's full lean would swing them.
+                crate::tile_shine::Hover {
+                    at: hover.at.map(|at| at * 0.45),
+                    hold: hover.hold,
+                }
+            }),
+        );
         // Acrylic glass (18/11/2026): the scene behind the hall blurred under the glass's
         // tint (lit for the chosen tile), the chosen washed gold, the hovered lit holo.
         let _ = self.ui.draw_list_mut().push(DrawCommand::Backdrop {
@@ -1021,54 +1055,51 @@ impl Panel {
                 },
             });
         }
+        let lit = hover.map_or(0.0, |hover| hover.hold);
         let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
             rect: frame.rect(x, y, width, height),
             radius: 16.0 * s,
             width: if chosen { 2.0 } else { 1.2 } * s,
             color: if chosen {
-                color::gold_bright()
+                // Under the pointer the glowing edge says it: the gold ring steps back.
+                color::alpha(color::gold_bright(), 1.0 - 0.45 * lit)
             } else if hovered {
                 color::alpha(color::holo(), 0.55)
             } else {
                 color::alpha(color::holo(), 0.22)
             },
         });
-        // The pointer's light (`docs/sjk-ui.md`, "Effects"): a soft spotlight under it
-        // and the tile's edge lit nearest it, easing out when it leaves or the keys move.
-        let window = frame.rect(x, y, width, height);
-        let pointer = effects::live::pointer().filter(|_| !effects::live::keys());
-        if let Some(hover) = self
-            .hall_state
-            .light
-            .update(index, window, pointer, seconds)
-        {
+        if let Some(hover) = hover {
+            let window = frame.rect(x, y, width, height);
             let [across, down] = hover.light();
             let at = [
                 window.x + across * window.width,
                 window.y + down * window.height,
             ];
-            let area = [x, y, width, height];
             effects::spotlight(&mut self.ui, frame, area, 16.0, at, hover.hold, seconds);
             effects::elements::glow_edge(&mut self.ui, frame, area, 16.0, at, hover.hold);
+        } else if chosen && effects::enabled() && effects::live::keys() {
+            // The keys on it: a light runs round its edge.
+            effects::moving_border(&mut self.ui, frame, area, 16.0, effects::live::seconds());
         }
         let pad = 22.0;
         let ts = text_scale.max(0.1);
         let label = tile.label();
         let name_size = 26.0;
         let name_width = super::view::label_width(&label, name_size, self.widen);
-        text(
+        // The name comes in word by word as the tile rises.
+        effects::reveal_in(
             &mut self.ui,
-            TextFamily::Display,
-            format_args!("{label}"),
-            frame.rect(x + pad, y + 18.0, name_width + 20.0, 34.0),
-            name_size * s,
+            frame,
+            &label,
+            [x + pad, y + 18.0, name_width + 20.0, 34.0],
+            (name_size, FontWeight::Semibold, TextAlign::Start),
             if chosen {
                 color::gold_bright()
             } else {
                 color::text()
             },
-            FontWeight::Semibold,
-            TextAlign::Start,
+            since.saturating_sub(index as u64 * 45 + 120),
         );
         if summary.alert {
             kit::attention_dot(&mut self.ui, frame, [x + pad - 11.0, y + 35.0]);
@@ -1088,7 +1119,13 @@ impl Panel {
             text(
                 &mut self.ui,
                 TextFamily::Display,
-                format_args!("{}", summary.count),
+                format_args!(
+                    "{}",
+                    super::fx::Counting {
+                        text: &summary.count,
+                        shown: self.hall_state.counted,
+                    }
+                ),
                 frame.rect(left, y + 22.0, (x + width - pad - left).max(0.0), 26.0),
                 17.0 * s,
                 if chosen {
@@ -1139,6 +1176,7 @@ impl Panel {
                 radius: 2.0 * s,
                 color: color::alpha(color::holo(), 0.18),
             });
+            let share = share * self.hall_state.counted;
             if share > 0.0 {
                 let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                     rect: frame.rect(bar[0], bar[1], (bar[2] * share).max(bar[3]), bar[3]),
@@ -1147,6 +1185,11 @@ impl Panel {
                 });
             }
         }
+        self.hall_state
+            .lights
+            .veil(&mut self.ui, frame, index, area, 16.0);
+        effects::pop_tilt(&mut self.ui, tilted);
+        super::fx::pop_rise(&mut self.ui, risen);
         self.ui.hit_region(token, frame.rect(x, y, width, height));
     }
 

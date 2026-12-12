@@ -27,7 +27,10 @@ still draws them (`--style grey`, pixel for pixel as they were):
 - the symbol is a glyph of the [Phosphor Icons](https://phosphoricons.com) "fill"
   font, by the Phosphor Icons authors, under the MIT License
   ([Phosphor-LICENSE.txt](Phosphor-LICENSE.txt)), laid on the disc as a raised white
-  plate with a soft shadow; the crossed lightsabers are drawn by the script itself.
+  plate with a soft shadow; the crossed lightsabers are drawn by the script itself,
+  and since 10/12/2026 Key bindings' single key (`keycap`: one rounded key seen from the
+  front and a little above, a K on its top, its sides in dimmer gold; Sol: "show a
+  single key instead" of Phosphor's keyboard).
 - since 03/12/2026 each symbol is centred on its visible shape, its ink box, not on the
   font's box (which left some up to 8 pixels off at 128: the eye, the camera, the play
   triangle); the lopsided ones (play, the sign-in and sign-out arrows, the thumbs, the

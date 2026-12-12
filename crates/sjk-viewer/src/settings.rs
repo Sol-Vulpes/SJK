@@ -291,6 +291,9 @@ enum Section {
 }
 
 pub(crate) struct SettingsMenu {
+    /// The page whose headings appeared last (its line count and first heading) and
+    /// when, menu milliseconds: a new page's headings appear one after another.
+    headings_shown: Option<((usize, Option<usize>), u64)>,
     section: Section,
     tab: usize,
     selected: usize,
@@ -408,6 +411,7 @@ impl SettingsMenu {
 
     pub(crate) fn new() -> Self {
         Self {
+            headings_shown: None,
             section: Section::General,
             tab: 0,
             selected: 0,
@@ -1692,10 +1696,12 @@ mod tests {
     fn the_renderer_tabs_hold_every_engine_rendering_cvar() {
         // Bookkeeping, diagnostics, the ground HUD (on the HUD tab) and exclusive
         // fullscreen (the Video tab's display-mode row) are not listed.
-        const RENDERER: [&str; 31] = [
+        const RENDERER: [&str; 33] = [
             "r_sceneHdr",
             "r_hdrExposure",
             "r_toneCurve",
+            "r_colorMood",
+            "r_colorMoodStrength",
             "r_sceneBloom",
             "r_fxaa",
             "r_sharpen",

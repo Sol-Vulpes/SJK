@@ -148,6 +148,24 @@ pub(crate) fn draw(
     draw_always(list, item, rect, radius, px, seconds);
 }
 
+/// Only `item`'s sheen over `rect` (corners rounded by `radius`): for a held Legendary
+/// thing or better shown somewhere its frame is not (a list's row, a hover card's
+/// face), so it catches the same slow light now and then. Nothing below Legendary, for
+/// a thing not held, or with the effects off.
+pub(crate) fn sheen_over(
+    list: &mut DrawList,
+    item: Item,
+    rect: Rect,
+    radius: f32,
+    px: f32,
+    seconds: f32,
+) {
+    if !enabled() || item.rank < 2 || !item.owned || rect.width <= 2.0 || rect.height <= 2.0 {
+        return;
+    }
+    sheen(list, item, rect, radius, px.max(0.25), seconds);
+}
+
 /// [`draw`] whatever the setting says (tests, and the setting's own check).
 fn draw_always(list: &mut DrawList, item: Item, rect: Rect, radius: f32, px: f32, seconds: f32) {
     if item.rank == 0 || rect.width <= 2.0 || rect.height <= 2.0 {
@@ -159,7 +177,7 @@ fn draw_always(list: &mut DrawList, item: Item, rect: Rect, radius: f32, px: f32
         return;
     }
     if item.rank >= 2 {
-        sheen(list, item, rect, px, seconds);
+        sheen(list, item, rect, radius, px, seconds);
     }
     if item.rank >= 3 {
         spark(list, item, rect, radius, px, seconds);
@@ -243,11 +261,29 @@ pub(crate) fn sheen_travel_from(offset: f32, seconds: f32) -> Option<f32> {
 }
 
 /// Legendary and up: a slanted band of light crossing the frame left to right, then a
-/// rest.
-fn sheen(list: &mut DrawList, item: Item, rect: Rect, px: f32, seconds: f32) {
+/// rest. With the menus' effects on ([`crate::menu::sjk::effects::enabled`]) it is the
+/// effects kit's shimmer (one shaded command, a soft core in a glow, cut to the frame's
+/// corners), slowed to the sheen's crossing; off, a stair of fades.
+fn sheen(list: &mut DrawList, item: Item, rect: Rect, radius: f32, px: f32, seconds: f32) {
     let Some(travel) = sheen_travel(rect, seconds) else {
         return;
     };
+    if crate::menu::sjk::effects::enabled() {
+        let tone = lit(item.colour, 0.55);
+        let _ = list.push(DrawCommand::Effect {
+            rect,
+            effect: sjk_ui::Effect {
+                kind: sjk_ui::EffectKind::Shimmer,
+                time: travel * sjk_ui::SHIMMER_SWEEP,
+                colour: [tone.r, tone.g, tone.b],
+                radius,
+                focus: [0.0; 2],
+                amount: 1.0,
+                alpha: if item.rank >= 3 { 0.62 } else { 0.5 },
+            },
+        });
+        return;
+    }
     let slices = if item.size == Size::Full {
         SHEEN_SLICES_FULL
     } else {

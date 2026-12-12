@@ -166,7 +166,7 @@ impl WheelEditor {
             if focused {
                 kit::band(&mut self.ui, frame, [PAGES_X, top, PAGES_WIDTH, LINE]);
             } else if shown {
-                bar(&mut self.ui, frame, PAGES_X, top);
+                bar(&mut self.ui, frame, [PAGES_X, top, PAGES_WIDTH, LINE]);
             }
             self.ui.hit_region(
                 PAGE_BASE + index as u16,
@@ -442,7 +442,7 @@ impl WheelEditor {
             if focused {
                 kit::band(&mut self.ui, frame, [CHOICES_X, top, CHOICES_WIDTH, LINE]);
             } else if picked {
-                bar(&mut self.ui, frame, CHOICES_X, top);
+                bar(&mut self.ui, frame, [CHOICES_X, top, CHOICES_WIDTH, LINE]);
             }
             self.ui.hit_region(
                 CHOICE_BASE + index as u16,
@@ -659,6 +659,7 @@ impl WheelEditor {
                 arrival: (1.0, 0.0),
                 hint: false,
                 empty: &ring::EMPTY,
+                motion: ring::Motion::SETTLED,
             },
         );
         let mut y = PREVIEW[1] + ring::REACH * PREVIEW_SCALE + 30.0;
@@ -1265,14 +1266,11 @@ fn page_buttons_width() -> f32 {
     3.0 * BUTTON + 84.0 + 3.0 * BUTTON_GAP + 12.0
 }
 
-/// The gold bar at a row's left that marks the page shown (or the choice being
-/// changed) while the focus is elsewhere.
-fn bar(canvas: &mut MenuCanvas, frame: &Frame, x: f32, top: f32) {
-    let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
-        rect: frame.rect(x, top + LINE * 0.25, 4.0, LINE * 0.5),
-        radius: 2.0 * frame.s,
-        color: color::alpha(color::gold(), 0.8),
-    });
+/// The faint lit band over the row at `rect` that marks the page shown (or the choice
+/// being changed) while the focus is elsewhere: the focused row's band, fainter (no bar
+/// at its side since 10/12/2026).
+fn bar(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4]) {
+    kit::lit_band(canvas, frame, rect, 10.0, 0.45);
 }
 
 /// A choice's picture `size` across centred on (`x`, `y`), or a holo ring for

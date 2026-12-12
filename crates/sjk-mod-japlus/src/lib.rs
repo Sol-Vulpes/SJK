@@ -96,6 +96,11 @@ const SETTINGS: &[Setting] = &[
         default: sjk_mod::SettingValue::Bool(false),
         help: "Push when a JA+ player puts you in the amkiss victim animation",
     },
+    Setting {
+        name: anti_kiss::ALLOW_CVAR,
+        default: sjk_mod::SettingValue::Text(""),
+        help: "Players anti-kiss lets kiss you: names separated by commas (part of a name is enough)",
+    },
 ];
 
 /// Settings renamed into `japlus.`, under the names configs may still use.

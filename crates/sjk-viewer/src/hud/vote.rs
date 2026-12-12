@@ -622,17 +622,16 @@ fn emit_row(draw: &mut DrawList, row: &VoteRow, meter: Meter, card: u32, scale: 
 fn emit_card(draw: &mut DrawList, layout: &VoteLayout, meter: Meter, card: u32, scale: f32) {
     let text = |index: u32| TextId(CARD_TEXT_FIRST + card * CARD_TEXTS + index);
     emit_plate(draw, layout.plate, 18.0 * scale, scale);
-    // The gold mark beside the heading, as SJK's menu bands have.
-    let _ = draw.push(DrawCommand::RoundedRect {
-        rect: Rect::new(
-            layout.label.x - 10.0 * scale,
-            layout.label.y + 5.0 * scale,
-            4.0 * scale,
-            layout.label.height - 10.0 * scale,
-        ),
-        radius: 2.0 * scale,
-        color: color::gold_bright(),
-    });
+    // The card's edge glowing over its heading (`hud_light`), no mark beside it.
+    crate::hud_light::glow(
+        draw,
+        layout.plate,
+        18.0 * scale,
+        color::gold_bright(),
+        Some([layout.label.x, layout.plate.y]),
+        0.8,
+        1.0,
+    );
     emit_text(
         draw,
         layout.label,

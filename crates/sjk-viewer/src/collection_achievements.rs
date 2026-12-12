@@ -6,7 +6,8 @@
 //! goal inside and the name under it; the one chosen is shown up close on the right with
 //! what to do and how far the player is, and under it the three nearest to unlocking.
 //! A hidden achievement not unlocked yet stands as a secret (`?`, no count); a retired
-//! one stands only once held, with "No longer obtainable".
+//! one stands only once held, on its own Legacy page under the Legacy heading (Sol,
+//! 10/12/2026), marked Legacy up close, outside the page's "n of total".
 
 use super::view::{LEAD_Y, LEFT_X, SHOWCASE_WIDTH, SHOWCASE_X, centred_lines, glow, label_width};
 use super::*;
@@ -76,9 +77,9 @@ fn name_lines(name: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
     lines
 }
 
-/// Whether `standing` is on `page` of the board.
+/// Whether `standing` is on `page` of the board: a retired one on Legacy's.
 fn on_page(standing: &Standing, page: Page) -> bool {
-    standing.kind.category.page() == page
+    standing.board_category().page() == page
 }
 
 /// The board's pages that list something ([`Standing::listed`]), in their own order:
@@ -106,7 +107,7 @@ pub(super) fn groups(standings: &[Standing], page: Page) -> Vec<Group> {
         if !standing.listed() || !on_page(standing, page) {
             continue;
         }
-        let category = standing.kind.category;
+        let category = standing.board_category();
         match categories.iter_mut().find(|(other, _)| *other == category) {
             Some((_, members)) => members.push(index),
             None => categories.push((category, vec![index])),
@@ -272,8 +273,11 @@ impl Panel {
         }
         let s = frame.s;
         let (unlocked, total) = crate::achievements::tally(standings);
-        self.lead(frame, &format!("{unlocked} of {total} unlocked"), "");
-        let fraction = unlocked as f32 / total.max(1) as f32;
+        // The count ticks up and the bar fills as the page opens.
+        let ticked = super::fx::count_share(self.page_since);
+        let shown = super::fx::counted(unlocked as u64, ticked);
+        self.lead(frame, &format!("{shown} of {total} unlocked"), "");
+        let fraction = unlocked as f32 / total.max(1) as f32 * ticked;
         bar(
             &mut self.ui,
             frame,
@@ -335,9 +339,11 @@ impl Panel {
                 // a bare font measure left out, so counts ran into the names (24/11/2026).
                 let name_width = label_width(group.category.name(), 22.0, self.widen);
                 // The Toy Master's are listed only once found: their count is all held.
-                // A category with every one held says so in gold.
+                // So are Legacy's, kept. A category with every one held says so in gold.
                 let (count, shade) = if group.category == Category::ToyMaster {
                     (format!("{held} found"), color::muted())
+                } else if group.category == Category::Legacy {
+                    (format!("{held} kept"), color::muted())
                 } else if held == members.len() {
                     ("Completed".to_owned(), color::gold())
                 } else {
@@ -398,6 +404,23 @@ impl Panel {
         let chosen = index == self.achievement;
         let done = standing.unlocked.is_some();
         let centre = [x + CELL * 0.5 - 4.0, top + RADIUS + 4.0];
+        // The flourishes: the wall comes in as the page opens; the medallion under the
+        // pointer glows, the others fade back (focus).
+        let cell = [centre[0] - CELL * 0.5, top, CELL - 4.0, RADIUS * 2.0 + 52.0];
+        let order = (x / CELL + top / (RADIUS * 2.0 + 52.0)).max(0.0) as usize % 40;
+        let (hover, item) =
+            self.lights
+                .begin_item(&mut self.ui, frame, index, cell, (order, self.page_since));
+        if let Some(hover) = hover {
+            glow(
+                &mut self.ui,
+                frame,
+                centre,
+                RADIUS * 1.9,
+                color::gold_bright(),
+                0.32 * hover.hold,
+            );
+        }
         if done {
             glow(
                 &mut self.ui,
@@ -464,6 +487,7 @@ impl Panel {
             );
             y += 17.0;
         }
+        self.lights.end_item(&mut self.ui, item);
         self.ui.hit_region(
             ACHIEVEMENT_BASE + index as u16,
             frame.rect(centre[0] - CELL * 0.5, top, CELL - 4.0, RADIUS * 2.0 + 52.0),
@@ -512,16 +536,20 @@ impl Panel {
             TextAlign::Center,
         );
         y += 60.0;
-        let retired = if kind.retired {
-            crate::achievements::RETIRED_NOTE.trim_end_matches('.')
+        // A retired one: "LEGACY · Fishing · No longer obtainable", the mark first.
+        let (legacy, retired) = if kind.retired {
+            (
+                "LEGACY \u{b7} ",
+                crate::achievements::RETIRED_NOTE.trim_end_matches('.'),
+            )
         } else {
-            ""
+            ("", "")
         };
         let dot = if kind.retired { " \u{b7} " } else { "" };
         text(
             &mut self.ui,
             TextFamily::Body,
-            format_args!("{}{dot}{retired}", kind.category.name()),
+            format_args!("{legacy}{}{dot}{retired}", kind.category.name()),
             frame.rect(SHOWCASE_X, y, SHOWCASE_WIDTH, 22.0),
             16.0 * s,
             hue,
@@ -771,8 +799,8 @@ mod tests {
     }
 
     /// The Toy Master's found ones are on the Fun page and take its first band with room
-    /// (beside Order 66), not a fifth band below the wall, and the wall still reads band
-    /// by band.
+    /// (beside the Boombox; beside Order 66 until the removed toys' went to Legacy), not
+    /// a fifth band below the wall, and the wall still reads band by band.
     #[test]
     fn the_toy_masters_take_the_first_band_with_room() {
         let found = |id: &str| sjk_identity::Achievement {
@@ -803,12 +831,12 @@ mod tests {
             .iter()
             .find(|group| group.category == Category::ToyMaster)
             .expect("on the wall");
-        let order66 = groups
+        let boombox = groups
             .iter()
-            .find(|group| group.category == Category::Order66)
+            .find(|group| group.category == Category::Boombox)
             .unwrap();
-        assert_eq!(master.band, order66.band);
-        assert_eq!(master.column, order66.column + order66.members.len() + 1);
+        assert_eq!(master.band, boombox.band);
+        assert_eq!(master.column, boombox.column + boombox.members.len() + 1);
         assert_eq!(master.members.len(), 2);
         assert!(groups.iter().all(|group| group.band <= 3));
         assert!(
@@ -821,8 +849,10 @@ mod tests {
     /// General's five categories fit four bands of twelve: Combat alone, Duels and flags
     /// on a band of its own and four more (the style grandmasters, 09/12/2026) beside
     /// Journeys, Community beside Collection;
-    /// a retired achievement not held is left out and one held takes its place. Fun's
-    /// seven toys and the grapple fit four too, two to a band; Hobbies' two share one. Every listed achievement is on one page.
+    /// a retired achievement not held is left out. Fun's toys and the grapple fit three.
+    /// The retired ones held go to the Legacy page, all under Legacy (10/12/2026), and
+    /// Hobbies (Fishing's and Mining's, all retired) lists nothing. Every listed
+    /// achievement is on one page.
     #[test]
     fn the_wall_packs_the_categories_into_bands() {
         // A new player: the removed toys' achievements are not there (Force Throw's
@@ -839,15 +869,16 @@ mod tests {
                 ("Drone", 0, 0, 2),
                 ("Boombox", 0, 3, 3),
                 ("Force Throw", 1, 0, 6),
-                ("Box hunt", 1, 7, 4),
+                ("Box hunt", 1, 7, 5),
                 ("Grapple", 2, 0, 4)
             ]
         );
         assert!(groups(&new, Page::Hobbies).is_empty());
+        assert!(groups(&new, Page::Legacy).is_empty());
         assert_eq!(pages(&new), [Page::General, Page::Fun]);
-        // One who earned them all keeps every one, as before they were retired.
+        // One who earned them all keeps every one, under Legacy.
         let standings = standings_holding(&removed_toys());
-        assert_eq!(pages(&standings), Page::ALL);
+        assert_eq!(pages(&standings), [Page::General, Page::Fun, Page::Legacy]);
         let layout = |page: Page| -> Vec<(&str, usize, usize, usize)> {
             groups(&standings, page)
                 .iter()
@@ -865,22 +896,15 @@ mod tests {
                 ("Collection", 3, 4, 7),
             ]
         );
+        assert_eq!(layout(Page::Fun), fun);
+        assert!(layout(Page::Hobbies).is_empty());
         assert_eq!(
-            layout(Page::Fun),
+            layout(Page::Legacy),
             [
-                ("Cardboard box", 0, 0, 5),
-                ("Order 66", 0, 6, 3),
-                ("Hax", 1, 0, 7),
-                ("Drone", 1, 8, 2),
-                ("Boombox", 2, 0, 3),
-                ("Force Throw", 2, 4, 6),
-                ("Box hunt", 3, 0, 4),
-                ("Grapple", 3, 5, 4),
+                ("Legacy", 0, 0, 12),
+                ("Legacy", 1, 0, 12),
+                ("Legacy", 2, 0, 3)
             ]
-        );
-        assert_eq!(
-            layout(Page::Hobbies),
-            [("Fishing", 0, 0, 7), ("Mining", 1, 0, 5)]
         );
         let all = |standings: &[Standing]| -> Vec<Slot> {
             Page::ALL
@@ -1023,7 +1047,8 @@ mod tests {
                 assert!(!panel.ui.overflowed(), "{viewport:?}");
                 let frame = Frame::new(viewport);
                 let keys = frame.point(0.0, super::super::view::KEYS_Y)[1];
-                for token in ACHIEVEMENT_PAGE_BASE..ACHIEVEMENT_PAGE_BASE + Page::ALL.len() as u16 {
+                let shown = pages(&standings).len() as u16;
+                for token in ACHIEVEMENT_PAGE_BASE..ACHIEVEMENT_PAGE_BASE + shown {
                     let rect = panel.ui.rect_for(token).expect("a page's switch");
                     assert!(rect.right() <= frame.point(SHOWCASE_X, 0.0)[0]);
                 }

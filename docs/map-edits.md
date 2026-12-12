@@ -88,15 +88,44 @@ publish sky covers once a release carries them. Sky swaps already work on older 
 
 ## Seasonal decorations
 
-Placed models from a seasonal pack (the folders listed in
-[decorations.rs](../crates/sjk-viewer/src/map_edits/decorations.rs), one entry per pack
-with why: today `models/map_objects/sjk_xmas/`, Kushina's Christmas props) are not drawn
-while [Tactical](client.md#tactical-mode) is on at any level, `cg_tacticalDuel`'s in a duel
-included, or while Do not disturb is on in a duel (Creo, 09/12/2026: "it blocks part of
-the duelling area and my camera"). They are never solid, so only the view changes. The
-rest of the map's edits stays, the lights staff put by the props included, and the
-editor's panel, while shown, draws them all. Another season's pack is a new entry of the
-table, not code.
+Since 10/12/2026 (Sol: "make all the stuffs Kushina pushed recently on map edit a new
+thing, seasonal edits (xmas theme), allow an ez toggle for people to just toggle off that
+part of the edits") an edit belongs to a season or to the whole year. Every SJK player
+sees the seasonal ones while `cg_mapEditsSeasonal` is on (Settings > Game > Maps and
+remaps, "Seasonal decorations", on by default; the search finds it as christmas, xmas,
+snow, holiday or decorations). Off, the seasonal edits are left out live, without a
+reconnect: placed props not drawn, seasonal hides, remaps, shown faces, weather and lights
+not applied, while the map's other edits stay. A seasonal lamp edit follows the setting
+from the map's next load, as every lamp edit. The editor, while on, draws every edit.
+
+The seasons are a table, [seasons.rs](../crates/sjk-viewer/src/map_edits/seasons.rs), one
+entry per season with why (today `xmas`, "Christmas"): a new season is an entry, not code.
+An edit's season is, first, its own `"season"` field (`"xmas"`; `""` keeps an edit of a
+season's folder all year); else the season of its placed model's folder (`xmas`:
+`models/map_objects/sjk_xmas/`, Kushina's hub pack `sjk_xmas`); else an entry of the
+season's list of edits published before the field existed, by map, checksum and id. So
+the live hub's documents, which carry no field yet, are seasonal today. Read from the live
+hub on 10/12/2026 (read only), Kushina's Christmas sessions from 04/12/2026
+published 509 `sjk_xmas` props on 12 maps and one other edit, t1_danger's snow and wind
+weather (edit 1, the document's first, its 32 others her props): that one is the list's
+entry. Her other edits of those days, before her props (vjun3's `basemetal3` remap, caulk
+faces on several maps), are texture fixes kept all year.
+
+Publishing writes each derived season into its edit's field (`seasons::stamp`), so the
+hub's copies say it themselves; the hub keeps the list as given and needs no change. A
+client from before seasons ignores the field and draws every edit, as before.
+
+Placed models of a season are also not drawn while [Tactical](client.md#tactical-mode) is
+on at any level, `cg_tacticalDuel`'s in a duel included, or while Do not disturb is on in a
+duel (Creo, 09/12/2026: "it blocks part of the duelling area and my camera"). They are
+never solid, so only the view changes. The rest of the map's edits stays, and the editor's
+panel, while shown, draws them all.
+
+In the editor, `mapedit_season [none|xmas]` sets the season new edits belong to (alone:
+the next one), and `mapedit_season <none|xmas> <id> ...` sets those edits' season, one
+step to undo; the panel's Edits page has both ([below](#the-panel)). A new model of a
+season's folder is of its season whatever the choice. `mapedit_list` names each edit's
+season.
 
 ## Weather
 
@@ -366,7 +395,7 @@ all takes everything. The [gizmo](#gizmos) stands at the set's middle.
 | Place | every MD3 of the game data outside the player models, the Recent rows first, narrowed by a search, six rows; Surface (beside Things, gold while on: `mapedit_surface`) stands placed and grabbed models along the surface under the pointer; Place where you aimed (or a second click on the chosen row); Duplicate (`mapedit_duplicate`, also on Selected for placed models) and Select all (`mapedit_select placed`, Shift: added) beside it; the current placed model's Turn left and right (15 degrees), Up and Down (8 units), Left, Right, Away and Closer (8 units along the world axis nearest the view's right and ahead, so steps add up straight), Smaller and Bigger (by 1.1), Grab and Remove. Shift held makes the steps 1 degree, 1 unit and a tenth of the growth. Things (beside the search) swaps the models for the things standing on the map, as the page's World: the boomboxes, mystery boxes and Toy Master toys listed; Your boombox, Mystery box and Toy stand one where the next click meets the floor, facing the view (`place_boombox_at`, `mystery_box_place_at`, `toy_master_place_at`, the page's code; boxes and toys SJK's creator's on a game server, for this server only when New edits for says so), Toy: <kind> steps through the hub's kinds, Escort shows the next toy only where you are, Remove takes the chosen one away (`mysterybox_remove`, `toymaster_remove`, the boombox back on the shoulder). No move for a box or a toy, as in the page |
 | Lights | the added lights (each `20: #ffd9a6 r320 x1.00` with a dot of its colour; how many of the 8 drawn), Add: click (the next click on the scene puts a light 12 units in front of what it meets, `mapedit_light`; Esc stops), At view centre (what the view's centre meets, then `mapedit_light`), Delete (`mapedit_delete`; on a lamp, its reset); eight colour swatches, Smaller and Bigger (the reach by 1.25), Dimmer and Brighter (the strength by 1.25), each one `mapedit_light_set`; then the map's lamp fixtures, nearest the view first (`light_blue (surface:1043) off (on reload)`), Turn off or on and As the map has it (`mapedit_lamp off\|on\|reset`); without Experimental it says lamps are found there only |
 | Weather | the map's own weather and what an edit keeps here; Drizzle, Rain, Storm and Snow (`r_weatherForce`'s four, keeping the fog), Fog (`mist` on, or every fog off) and Wind (`wind` on, or every wind off), Keep what I see (`mapedit_weather`) and Map's own (`mapedit_weather -`); an ember line while your own `r_weatherForce` hides it |
-| Edits | the map's edits, newest first, ten rows (a double click flies to one that has a place), named shortly (`3: Placed: crate.md3`, `Hidden surface: floor (1043)`, `Remap: wall -> wall2`, a server's address when for one), those for another server dimmed; choosing a placed model makes it the one Place's buttons move; Delete the chosen one, Undo and Redo; the Recent rows' switch ("Recent: remembered" or off) and Forget recent; Invisible brushes: Off, Play, Caulk and All, the browser editor's presets (`r_showBrushes 0`, `1`, `2` with `r_showBrushesTypes caulk nodraw solid`, `2`; B steps through them) |
+| Edits | the map's edits, newest first, eight rows (a double click flies to one that has a place), named shortly (`3: Placed: crate.md3`, `Hidden surface: floor (1043)`, `Remap: wall -> wall2`, a server's address when for one, its season's name when it has one: `, Christmas`), those for another server dimmed; choosing a placed model makes it the one Place's buttons move; Delete the chosen one, Undo and Redo; Season: Edit: <season> (gold while the chosen edit has one; a press steps it to the next, `mapedit_season <next> <id>`), New: all year and New: Christmas (the season new edits get, `mapedit_season none\|xmas`); the Recent rows' switch ("Recent: remembered" or off) and Forget recent; Invisible brushes: Off, Play, Caulk and All, the browser editor's presets (`r_showBrushes 0`, `1`, `2` with `r_showBrushesTypes caulk nodraw solid`, `2`; B steps through them) |
 
 ### Texture guesses and selections
 
