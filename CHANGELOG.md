@@ -32,10 +32,22 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina)_
+
+## 2026.1212.1 (Beta) | 12/12/2026
+
+The menus come alive: glass, light under the pointer and counting numbers everywhere, with new colour moods, a smarter server browser and Settings search.
+
+> Menus: Buttons press and ripple, a soft light follows the pointer, numbers count up and names resolve; Settings > Interface > Menu effects turns it all off.
+> Colour moods: Give the game a look, from Cinema and Golden hour to Neon and Noir, as strong as you like.
+> Server browser: The search now finds your friends by name, plus game types, mods and addresses.
+> Settings: Search with the words you use, see where each result lives, and list every setting you changed.
+> Tactical mode: Choose how much of a server's texture swaps go, from Minimal to Max.
+> Fewer stutters: New player models and saber hilts load in the background instead of freezing the game.
+
 = ui_effects: Menu effects: buttons that press and shimmer, a lamp and lights under the pointer, counting credits and names that resolve; off keeps the menus still.
 
 - Community holosigns (TempleNight, Qira's Lounge, The Council, Kinter) are drawn as their maps intend again, glowing signs instead of flat opaque pictures: a shortened `rgbGen wave` keeps its shader, as in base JA _(Sol)_
-- Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina)_
 - Collection > Tags lists every GIF tag you hold: with many credits cards it showed only the first few, so a GIF tag you made went missing from the wall though the hub kept it and the blank tag paid for it _(Kushina, PR #469)_
 - Shaders with a `random` wave flicker randomly as in base JA, instead of pulsing like a sine wave _(Sol, after base JA)_
 - Esc menu: the server's name, map and mode show once, in the match part at the right, the map and mode in white; the line over it is gone _(Kushina, PR #495)_
@@ -58,6 +70,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Settings: each search result says where it lives (for example "HUD > Nameplates"), and searches of several words work in any order ("size nameplate") _(Sol)_
 - Models: a shader stage can say `warmSkin`, so skin catches light softly and warmly instead of looking like painted plastic, toon shading included _(Kushina, PR #486)_
 - Settings: the new Changed chip (or searching "changed") lists every setting you moved from its default, each with its reset _(Sol)_
+- Rig models (Solfox and the other glTF models) show on the loading screen and in the menus' stage instead of Kyle, the model that drives them _(Sol)_
 - Settings: a search that finds key bindings (like "lowjump") counts them on Key bindings; Enter or a click opens them with your search _(Sol)_
 - Models: a shader stage can say `hairSheen`, so hair catches a band of light across its strands, hard-edged under toon shading _(Kushina, PR #488)_
 - Models: a shader stage can say `eyeGlint`, so an eye catches a small light that follows the viewer _(Kushina, PR #489)_
