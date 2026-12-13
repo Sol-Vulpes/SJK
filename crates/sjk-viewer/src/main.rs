@@ -2022,6 +2022,7 @@ impl GpuState {
         timing: &mut frame_pacing::budget::Timer,
     ) -> FrameStatus {
         use frame_pacing::budget::Phase;
+        gpu_guard::end_if_lost(&self.device);
         timing.mark(Phase::Shell);
         self.prepare_timed_frame(game_audio);
         // Before anything spawns this frame: trail puffs and impacts always fit.

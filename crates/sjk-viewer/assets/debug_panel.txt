@@ -4899,6 +4899,15 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[gpu-device-lost]
+area: Rendering & effects
+title: A lost GPU device is reported as such, not as an invalid buffer (13/12/2026)
+change: SJK now listens for wgpu's device-lost callback: the loss is logged with video memory,
+change: and the crash that follows is one "GPU device lost" report, not "Buffer ... is invalid".
+test: Play as usual: nothing should change while the device lives.
+test: If the game ends on a lost device, the log shows "GPU device lost: reason ...".
+note: Not reproduced on real hardware; small cards near their VRAM budget hit it (Senkyr, Angel).
+
 [color-moods]
 area: Rendering & effects
 title: Colour moods (r_colorMood, off) and a Soft tone curve (r_toneCurve 2) (PR #499)
