@@ -122,6 +122,7 @@ fn connect(crash_dir: &Path, uptime: u64) -> std::io::Result<sjk_crash_guard::Gu
 
 /// Whether `config` (a `config.cfg`) turns `cl_crashReports` off: its last line
 /// setting it, as when the game runs the file.
+#[cfg(any(windows, test))] // the crash guard runs on Windows only
 fn reports_off(config: &str) -> bool {
     let value = config.lines().rev().find_map(|line| {
         let rest = ["seta ", "set "]
@@ -135,6 +136,7 @@ fn reports_off(config: &str) -> bool {
 }
 
 /// The report text for a game that ended without a crash the guard caught.
+#[cfg(any(windows, test))] // the crash guard runs on Windows only
 fn exit_message(code: u32, uptime: u64, no_dump: Option<&str>) -> String {
     let mut message = format!(
         "SJK closed with {}, caught by the crash guard after {uptime} s",

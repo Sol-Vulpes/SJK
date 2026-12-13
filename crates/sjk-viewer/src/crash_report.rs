@@ -461,6 +461,7 @@ fn marker_alive(path: &Path) -> bool {
 /// went down after `uptime` seconds: what its marker knew (graphics adapter, map,
 /// server) when it has one, and the newest lines of its session log, which are fresher
 /// than the marker's (written every 30 s). The caller sets the message.
+#[cfg(any(windows, test))] // the crash guard runs on Windows only
 pub(crate) fn guarded_report(dir: &Path, pid: u32, uptime: u64) -> CrashReport {
     let mut report = std::fs::read(marker_path(dir, pid))
         .ok()
