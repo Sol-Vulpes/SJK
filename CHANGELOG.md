@@ -30,6 +30,17 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## 2026.1213.1 (Beta) | 13/12/2026
+
+Better crash reports: crashes that used to say nothing now say where they happened, so they can be fixed.
+
+> Crash reports: When SJK crashes in a graphics driver, in Windows or in sound, the report now names where, instead of "stopped without reporting an error".
+> Graphics cards: When a graphics card gives up, often a small one with a full memory, the report says so and how full it was.
+> Privacy: The memory picture taken at a crash is read on your PC and deleted at once; only the place of the crash is sent, and Settings still turns crash reports off.
+
+- Crash guard (Windows): SJK starts a small hidden helper beside the game. When the game crashes outside its own code (an access violation, a driver, an abort), the helper reads a memory dump, sends the exception, the module and the stack's offsets with the crash report, and deletes the dump; when the game ends with no report, it sends the exit code. `cl_crashReports` still decides whether anything is sent _(Sol)_
+- A lost graphics card (the driver resetting it, mostly a small card at the end of its video memory) is logged and reported as "GPU device lost" with how full the card was, instead of as a "Buffer ... is invalid" crash _(Sol)_
+
 ## 2026.1212.1 (Beta) | 12/12/2026
 
 The menus come alive: glass, light under the pointer and counting numbers everywhere, with new colour moods, a smarter server browser and Settings search.

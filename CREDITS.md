@@ -382,7 +382,10 @@ includes:
   the player's game asks them before it sends the console lines of this session and
   the last (no chat), and staff read every player's crash reports by kind; a crash
   from a full graphics card names the texture it could not make, and the logs keep
-  the last crash's message;
+  the last crash's message; the crash guard (13/12/2026) reads a native crash (a
+  graphics driver, Windows, sound) from a memory dump on the player's PC, sends
+  only where it happened and deletes the dump, and a lost graphics card is
+  reported as such;
 - ghost replay (`ghost`): a run recorded once and replayed on the same server to film
   a showcase, walking to its start and correcting drift through the movement keys;
 - map edits (18/10/2026): SJK's own fixes to maps, made in game by staff (props and
