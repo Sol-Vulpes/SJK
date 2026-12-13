@@ -352,6 +352,8 @@ fn on_panic(info: &std::panic::PanicHookInfo<'_>) {
         .location()
         .map(|place| format!("{}:{}:{}", place.file(), place.line(), place.column()))
         .unwrap_or_default();
+    // After a lost device, whatever failed first is reported as the loss.
+    let (message, location) = crate::gpu_guard::lost_report(message, location);
     let mut state = try_lock(&STATE);
     if let Some(state) = state.as_mut() {
         if state.reported.len() >= SESSION_MAX || state.reported.contains(&location) {
