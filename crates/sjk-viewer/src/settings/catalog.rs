@@ -2019,6 +2019,12 @@ pub(super) const GAME: &[Setting] = &[
     },
     #[cfg(feature = "mod-japlus")]
     Setting {
+        label: "Single-player cartwheel (JA+)",
+        cvar: "japlus.plugin 13",
+        kind: ValueKind::Bool,
+    },
+    #[cfg(feature = "mod-japlus")]
+    Setting {
         label: "Holstered sabers (JA+)",
         cvar: "japlus.plugin 15",
         kind: ValueKind::Bool,
