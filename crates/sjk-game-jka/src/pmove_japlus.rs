@@ -8,7 +8,7 @@
 //! servers, SJK's own included, keep the stock rules ([`JaPlusRules::default`]).
 //!
 //! Not predicted: the `jp_cinfo` options EternalJK never reads outside its
-//! `serverconfig` listing (single-player attacks, the new DFA, model scale, kata,
+//! `serverconfig` listing (single-player attacks but the cartwheel, the new DFA, model scale, kata,
 //! the auto replier, ledge grab, the alternate dimension, macro scan); the Jedi
 //! Outcast red DFA (`jp_jk2RedDFA`, off by default), whose jump-hack start sets a saber
 //! move from the jump code (`bg_pmove.c:3165-3203`); and the animation stiffening for
@@ -33,6 +33,13 @@ pub struct JaPlusRules {
     /// `JAPLUS_CINFO_YELLOWDFA` (`jp_improveYellowDFA`): the medium style's flip over
     /// leaps 60 forward instead of 150 and does not spin or lock the view.
     pub yellow_dfa: bool,
+    /// `JAPLUS_CINFO_SPATTACKS` (`jp_allowSPattacks`): the server allows the single player
+    /// game's saber attacks, among them the cartwheel ([`Self::sp_cartwheel`]).
+    pub sp_attacks: bool,
+    /// The player's own `cp_pluginDisable` bit 13 ([`PLUGIN_NO_SP_CARTWHEEL`], EJK's
+    /// `plugin 13`): no single-player cartwheel for them. Not the server's: refreshed
+    /// from the player's setting and kept across serverinfo refreshes.
+    pub player_no_sp_cartwheel: bool,
     /// The server leaves the view free through knockdowns and their get-ups, where
     /// EternalJK's cgame (`CG_JAPlusViewLockedState`) holds it, as some JA+ servers do.
     /// No serverinfo says which: the client sets it from its table of server families
@@ -60,6 +67,8 @@ impl Default for JaPlusRules {
             flip_kick: false,
             head_slide: false,
             yellow_dfa: false,
+            sp_attacks: false,
+            player_no_sp_cartwheel: false,
             free_knockdown_view: false,
             old_collision: false,
             grip_speed: JP_GRIP_SPEED_SCALE,
@@ -68,6 +77,9 @@ impl Default for JaPlusRules {
     }
 }
 
+/// `cp_pluginDisable` bit 13 (`JAPRO_PLUGIN_NOSPCARTWHEEL`, EJK's `plugin 13`): the
+/// player wants no single-player cartwheel.
+pub const PLUGIN_NO_SP_CARTWHEEL: u32 = 1 << 13;
 /// The `dmflags` bit with which a JA+ server keeps the original collision boxes.
 const JP_DF_OLD_COLLISION: i32 = 256;
 /// `jp_gripSpeedScale`'s default (VisionJK `codemp/game/japlus/g_japlus_xcvar.h:102`).
@@ -84,6 +96,8 @@ impl JaPlusRules {
             flip_kick: capabilities.contains(JaPlusCapabilities::FLIP_KICK),
             head_slide: capabilities.contains(JaPlusCapabilities::HEAD_SLIDE),
             yellow_dfa: capabilities.contains(JaPlusCapabilities::YELLOW_DFA),
+            sp_attacks: capabilities.contains(JaPlusCapabilities::SINGLE_PLAYER_ATTACKS),
+            player_no_sp_cartwheel: false,
             free_knockdown_view: false,
             old_collision: false,
             grip_speed: JP_GRIP_SPEED_SCALE,
@@ -137,6 +151,16 @@ impl JaPlusRules {
     /// jaPRO's 50 for JA+ too; a JA+ 2.4 server launches it at 60.
     pub(crate) fn flip_over_forward_speed(self) -> f32 {
         if self.yellow_dfa { 60.0 } else { 150.0 }
+    }
+
+    /// Whether a side jump attack near the ground is the single player game's cartwheel
+    /// (`LS_JUMPATTACK_CART_*`, a hand on the ground) rather than the aerial: on a JA+
+    /// server that allows the single player attacks, for a player whose
+    /// `cp_pluginDisable` leaves bit 13 clear. JA+ is closed; this follows ja++'s
+    /// `SP_CARTWHEEL` branch (Razish/japp `game/bg_saber.cpp:1798-1806, 1842-1850`): the
+    /// aerial's push and lift, the cartwheel within 25 units of the ground.
+    pub(crate) fn sp_cartwheel(self) -> bool {
+        self.enabled && self.sp_attacks && !self.player_no_sp_cartwheel
     }
 
     /// Whether the flip over turns and locks the view (`bg_pmove.c:12119-12135`).
@@ -608,6 +632,20 @@ mod tests {
         assert_eq!(japlus.delta_angles, state.delta_angles);
         // Still frozen in place.
         assert_eq!(command.forward_move, 0);
+    }
+
+    #[test]
+    fn the_sp_cartwheel_needs_the_server_and_the_player() {
+        // JA+ 2.4 B7's default jp_cinfo allows the single player attacks.
+        let mut japlus = rules("JA+ Mod v2.4 B7", 196_819);
+        assert!(japlus.sp_attacks && japlus.sp_cartwheel());
+        // The player's plugin 13 turns it off for them.
+        japlus.player_no_sp_cartwheel = true;
+        assert!(!japlus.sp_cartwheel());
+        // A server without SP attacks, and any other server, keep the aerial.
+        assert!(!rules("JA+ Mod v2.4 B7", 196_819 & !(1 << 6)).sp_cartwheel());
+        assert!(!rules("basejka", u32::MAX).sp_cartwheel());
+        assert!(!rules("TaystJK", u32::MAX).sp_cartwheel());
     }
 
     #[test]

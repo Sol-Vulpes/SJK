@@ -155,11 +155,14 @@ pub const OPTIONS: PluginOptions = PluginOptions {
         PluginOption {
             bit: 13,
             name: "Single-player cartwheel",
-            help: "The single player game's cartwheel.",
+            help: "The single player game's cartwheel, a hand on the ground, for the side \
+                   jump attack near the ground, where the server allows single player attacks.",
             polarity: Polarity::SetTurnsOff,
-            offer: Offer::Hidden(MOVES_YOU),
+            offer: Offer::Offered,
             evidence: "JAPRO_PLUGIN_NOSPCARTWHEEL (by its name), a server move EternalJK's \
-                       own code does not read",
+                       own code does not read; ja++'s CPD_NOSPCARTWHEEL and SP_CARTWHEEL \
+                       branch (bg_saber.cpp:1798-1806). SJK predicts it: \
+                       JaPlusRules::sp_cartwheel (pmove_japlus.rs)",
             row: "japlus.plugin 13",
         },
         PluginOption {
@@ -230,6 +233,7 @@ mod tests {
                 ("Black sabers", true),
                 ("New Force effects", true),
                 ("Staff on the back", false),
+                ("Single-player cartwheel", true),
                 ("Holstered sabers", true),
             ]
         );
@@ -257,12 +261,7 @@ mod tests {
 
     #[test]
     fn movement_bits_stay_hidden() {
-        for name in [
-            "Ledge grab",
-            "New DFA (attack)",
-            "New DFA (alt attack)",
-            "Single-player cartwheel",
-        ] {
+        for name in ["Ledge grab", "New DFA (attack)", "New DFA (alt attack)"] {
             assert_eq!(named(name).offer, Offer::Hidden(MOVES_YOU), "{name}");
         }
     }
@@ -271,16 +270,25 @@ mod tests {
     fn the_listing_numbers_options_as_ejk_does() {
         let lines = OPTIONS.listing(DEFAULT);
         assert_eq!(
-            lines[1..6],
+            lines[1..7],
             [
                 "^5 1 ^7See others in duels: ^1Off",
                 "^5 3 ^7Black sabers: ^2On",
                 "^5 5 ^7New Force effects: ^2On",
                 "^5 9 ^7Staff on the back: ^1Off",
+                "^513 ^7Single-player cartwheel: ^2On",
                 "^515 ^7Holstered sabers: ^2On",
             ]
         );
-        assert!(lines[6].contains("10 Ledge grab"));
+        assert!(lines[7].contains("10 Ledge grab"));
+        // EJK's `plugin 13` sets bit 13, the cartwheel off.
+        assert_eq!(
+            OPTIONS.switch(DEFAULT, "13"),
+            Ok((
+                DEFAULT | 1 << 13,
+                "^5Single-player cartwheel^7: ^1Off".to_owned()
+            ))
+        );
         // EJK's `plugin 15` is bit 29 on JA+.
         assert_eq!(
             OPTIONS.switch(DEFAULT, "15"),

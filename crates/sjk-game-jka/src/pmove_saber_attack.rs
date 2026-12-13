@@ -376,10 +376,14 @@ pub(crate) fn attack_for_movement(saber: &mut Lightsaber, current: u16) -> u16 {
             } else if cartwheels {
                 saber.event(EV_JUMP, 0);
                 saber.state.velocity[2] = if right { 300.0 } else { 350.0 };
-                next = if right {
-                    LS_JUMPATTACK_ARIAL_RIGHT
-                } else {
-                    LS_JUMPATTACK_ARIAL_LEFT
+                // JA+'s single player cartwheel near the ground (ja++ `SP_CARTWHEEL`,
+                // `JaPlusRules::sp_cartwheel`), else the aerial.
+                let cartwheel = saber.ja_plus.sp_cartwheel() && ground_distance(saber) < 25.0;
+                next = match (right, cartwheel) {
+                    (true, true) => LS_JUMPATTACK_CART_RIGHT,
+                    (false, true) => LS_JUMPATTACK_CART_LEFT,
+                    (true, false) => LS_JUMPATTACK_ARIAL_RIGHT,
+                    (false, false) => LS_JUMPATTACK_ARIAL_LEFT,
                 };
             }
         } else if command.forward_move > 0 {

@@ -30,6 +30,24 @@ from the hub's answers already held (claims, profiles, the chat's readers); no h
 Verified: unit tests (style parsing, faces' sources and retries), the chat tests, and a
 world shot at 1080p and 4K (`chat::marks::tests::game_lines_with_pictures`) with a hub
 picture, a head icon and two initials. Not verified in a live game.
+## JA+ single-player cartwheel, plugin 13 (13/12/2026)
+
+`feat/japlus-sp-cartwheel`, based on `main` `2b1143c32` (Sanjisan). JA+'s plugin 13
+(`cp_pluginDisable` bit 13) was hidden because SJK's prediction only knew the aerial. On a
+JA+ server whose `jp_cinfo` allows the single-player attacks (bit 6, `jp_allowSPattacks`),
+a player who leaves bit 13 clear now gets the side jump attack as the single-player
+cartwheel (`LS_JUMPATTACK_CART_*`) within 25 units of the ground and the aerial above it,
+with the aerial's push and lift (`JaPlusRules::sp_cartwheel`,
+[pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs)). JA+ is closed source: the
+rule is ja++'s `SP_CARTWHEEL` branch (Razish/japp `game/bg_saber.cpp:1798-1806, 1842-1850`,
+a `RAZTODO` there), and Sanjisan saw the move look as it does in JoF EJK. The player's bit
+reaches the prediction with jaPRO's bhop bit and survives serverinfo refreshes; Settings >
+Mods and `japlus.plugin 13` now switch it ([mods.md](mods.md#plugin-options)). SJK's own
+JA+ server still does not announce bit 6, so nothing changes there.
+Verified: unit tests (`the_sp_cartwheel_needs_the_server_and_the_player`, the plugin
+listing, switching and offered options), `sjk-game-jka` and `sjk-mod-japlus` suites,
+`cargo check -p sjk-viewer`; a release build played on a JA+ server by Sanjisan with
+`japlus.plugin 13` switched on, side jump attacks near the ground without a snap.
 
 ## Crash guard: native crashes with their code and stack (13/12/2026)
 

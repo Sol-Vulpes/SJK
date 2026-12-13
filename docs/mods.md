@@ -415,7 +415,7 @@ EternalJK's `plugin` command.
 | JA+ | 9 | 9 | Staff on the back (clear) | Yes ([holstered_sabers.rs](../crates/sjk-viewer/src/holstered_sabers.rs)); the JA+ server then plays the reach over the shoulder |
 | JA+ | 10 | 10 | Ledge grab (clear) | No: movement |
 | JA+ | 11, 12 | 11, 12 | New DFA, attack and alt attack (clear) | No: movement |
-| JA+ | 13 | 13 | Single-player cartwheel (clear) | No: movement |
+| JA+ | 13 | 13 | Single-player cartwheel (clear) | Yes, since 13/12/2026: the prediction follows it where the server allows single-player attacks (`jp_cinfo` bit 6), after ja++'s `SP_CARTWHEEL` branch ([pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs), Sanjisan) |
 | JA+ | 14 | 14 | Download redirect (clear; name and label disagree, unverified) | No: SJK downloads from the game server only |
 | JA+ | 15 | 29 | Holstered sabers (clear) | Yes ([holstered_sabers.rs](../crates/sjk-viewer/src/holstered_sabers.rs)) |
 | jaPRO | 0 | 3 | Black sabers (clear) | Yes |
