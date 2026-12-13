@@ -11,6 +11,8 @@ pub struct PoseAngleState {
     pub correct_animation_motion: bool,
     /// Keep the rendered root at view yaw while retaining its internal swing history.
     pub hold_view_yaw: bool,
+    /// Keep the spine out of the view's pitch and the neck and head out of the view.
+    pub still_spine: bool,
     /// Retain existing joint commands when taking a forced root path.
     pub preserve_overrides: bool,
     /// Optional entity whose interpolated position supplies the head-look direction.

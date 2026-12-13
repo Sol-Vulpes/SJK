@@ -2604,6 +2604,8 @@ mod dual_jump_hull;
 #[path = "pmove_dual_jump_hull_tests.rs"]
 mod dual_jump_hull_tests;
 
+#[path = "pmove_japlus_ledge.rs"]
+pub(crate) mod japlus_ledge;
 #[path = "pmove_wall_moves.rs"]
 mod wall_moves;
 pub(crate) use wall_moves::back_flip as in_back_flip;

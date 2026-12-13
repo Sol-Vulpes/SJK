@@ -481,10 +481,17 @@ Stock and other servers, SJK's dedicated server included, keep the stock rules.
 | Dual jump hull | Every JA+ server (`dmflags` 256: every window) | The dual sabers' forward jump attack raises the feet to 0 in its stock windows only when another player stands within 70 units ahead along the view, so the attacker is not sunk into the floor when nobody is there |
 
 Not predicted: the options EternalJK never reads outside its `serverconfig`
-listing (single-player attacks, new DFA, model scale, kata, auto replier, ledge
-grab, alternate dimension, macro scan), the Jedi Outcast red DFA
+listing (single-player attacks but the cartwheel, new DFA, model scale, kata, auto
+replier, alternate dimension, macro scan), the Jedi Outcast red DFA
 (`jp_jk2RedDFA`, off by default), a changed `jp_gripSpeedScale` (not published)
 and the animation holds for JA+'s extra GLA animations.
+
+Ledge grab is predicted when the server allows it (`jp_cinfo` bits 16 and 15), the
+player's `cp_pluginDisable` leaves bit 10 clear and the client has JA+'s animations
+(`japlus_gla_anims.pk3`, whose lengths time the grab): the catch in the air wall jump,
+the hang, shimmy, climb and drop, after VisionJK's rebuild of the JA+ module
+([pmove_japlus_ledge.rs](../crates/sjk-game-jka/src/pmove_japlus_ledge.rs)). While it is
+predicted, EternalJK's hold of the ledge animations gives way to it.
 
 ### Wall-move view holds
 

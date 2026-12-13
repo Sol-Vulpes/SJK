@@ -9,7 +9,8 @@
 //!
 //! Not predicted: the `jp_cinfo` options EternalJK never reads outside its
 //! `serverconfig` listing (single-player attacks, the new DFA, model scale, kata,
-//! the auto replier, ledge grab, the alternate dimension, macro scan); the Jedi
+//! the auto replier, the alternate dimension, macro scan; ledge grab is predicted, after
+//! VisionJK, in [`crate::pmove::japlus_ledge`]); the Jedi
 //! Outcast red DFA (`jp_jk2RedDFA`, off by default), whose jump-hack start sets a saber
 //! move from the jump code (`bg_pmove.c:3165-3203`); and the animation stiffening for
 //! JA+'s extra GLA animations, which stock animation tables lack.
@@ -42,6 +43,13 @@ pub struct JaPlusRules {
     /// (`sjk_client::japlus_plugin_version`, VisionJK's `BG_pluginVersion`). Plugin moves
     /// need 1.3. The player's, kept across serverinfo refreshes like the bit above.
     pub player_plugin_version: f32,
+    /// `JAPLUS_CINFO_LEDGEGRAB` with `JAPLUS_CINFO_GLA_ANIMS` (`jp_ledgeGrab`,
+    /// `jp_newGLAAnims`): the server lets plugin clients grab ledges
+    /// ([`Self::ledge_grab`], [`crate::pmove::japlus_ledge`]).
+    pub ledge_grab_allowed: bool,
+    /// The player's own `cp_pluginDisable` bit 10 ([`PLUGIN_NO_LEDGE_GRAB`], EJK's
+    /// `plugin 10`): no ledge grab for them. Kept as bit 13 is.
+    pub player_no_ledge_grab: bool,
     /// The server leaves the view free through knockdowns and their get-ups, where
     /// EternalJK's cgame (`CG_JAPlusViewLockedState`) holds it, as some JA+ servers do.
     /// No serverinfo says which: the client sets it from its table of server families
@@ -71,6 +79,8 @@ impl Default for JaPlusRules {
             yellow_dfa: false,
             player_cartwheel_attacks: false,
             player_plugin_version: SJK_PLUGIN_VERSION,
+            ledge_grab_allowed: false,
+            player_no_ledge_grab: false,
             free_knockdown_view: false,
             old_collision: false,
             grip_speed: JP_GRIP_SPEED_SCALE,
@@ -82,10 +92,12 @@ impl Default for JaPlusRules {
 /// `cp_pluginDisable` bit 13 (`JAPRO_PLUGIN_NOSPCARTWHEEL`, EJK's `plugin 13`): set, the
 /// player may attack out of aerials and cartwheels (VisionJK `PM_JPSpecialJumpFree`).
 pub const PLUGIN_CARTWHEEL_ATTACKS: u32 = 1 << 13;
+/// `cp_pluginDisable` bit 10 (EJK's `plugin 10`): the player wants no ledge grab.
+pub const PLUGIN_NO_LEDGE_GRAB: u32 = 1 << 10;
 /// The plugin version of SJK's own `cjp_client`, `1.4 SJK`.
 pub const SJK_PLUGIN_VERSION: f32 = 1.4;
 /// The first plugin version JA+ serves its plugin moves to (`BG_pluginVersion(...) >= 1.3f`).
-const PLUGIN_MOVES_VERSION: f32 = 1.3;
+pub(crate) const PLUGIN_MOVES_VERSION: f32 = 1.3;
 /// The `dmflags` bit with which a JA+ server keeps the original collision boxes.
 const JP_DF_OLD_COLLISION: i32 = 256;
 /// `jp_gripSpeedScale`'s default (VisionJK `codemp/game/japlus/g_japlus_xcvar.h:102`).
@@ -104,6 +116,9 @@ impl JaPlusRules {
             yellow_dfa: capabilities.contains(JaPlusCapabilities::YELLOW_DFA),
             player_cartwheel_attacks: false,
             player_plugin_version: SJK_PLUGIN_VERSION,
+            ledge_grab_allowed: capabilities.contains(JaPlusCapabilities::LEDGE_GRAB)
+                && capabilities.contains(JaPlusCapabilities::GLA_ANIMATIONS),
+            player_no_ledge_grab: false,
             free_knockdown_view: false,
             old_collision: false,
             grip_speed: JP_GRIP_SPEED_SCALE,
@@ -169,6 +184,13 @@ impl JaPlusRules {
         self.enabled
             && self.player_cartwheel_attacks
             && self.player_plugin_version >= PLUGIN_MOVES_VERSION
+    }
+
+    /// Whether the server grabs a ledge for this player: a JA+ server with ledge grab and
+    /// its animations, for a player whose `cp_pluginDisable` leaves bit 10 clear (VisionJK
+    /// `PM_CheckGrab`; SJK reports a 1.4 plugin, past its 1.3 floor).
+    pub(crate) fn ledge_grab(self) -> bool {
+        self.enabled && self.ledge_grab_allowed && !self.player_no_ledge_grab
     }
 
     /// Whether the flip over turns and locks the view (`bg_pmove.c:12119-12135`).

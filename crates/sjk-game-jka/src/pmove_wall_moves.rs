@@ -251,7 +251,7 @@ mod definition_tests {
 }
 
 /// `AngleVectors` of `(0, yaw, 0)`: the flat forward and right axes.
-fn yaw_axes(yaw: f32) -> (Vec3, Vec3) {
+pub(super) fn yaw_axes(yaw: f32) -> (Vec3, Vec3) {
     super::flight::flight_axes([0.0, yaw, 0.0])
 }
 
@@ -336,7 +336,7 @@ fn hold_view(state: &mut MovementState, command: &UserCommand) {
 /// Turn to face `yaw` and hold the view there, as each wall move does:
 /// `ps->viewangles[YAW] = ...; PM_SetPMViewAngle(...); ucmd->angles[YAW] = ANGLE2SHORT(...)
 /// - ps->delta_angles[YAW]`.
-fn face(state: &mut MovementState, command: &mut UserCommand, yaw: f32) {
+pub(super) fn face(state: &mut MovementState, command: &mut UserCommand, yaw: f32) {
     state.view_angles[1] = yaw;
     hold_view(state, command);
     command.angles[1] = crate::npc_think::angle_to_short(yaw).wrapping_sub(state.delta_angles[1]);
@@ -345,7 +345,7 @@ fn face(state: &mut MovementState, command: &mut UserCommand, yaw: f32) {
 impl Predictor {
     /// `PM_SetAnim` for the wall moves: a predictor without an animation table has no
     /// timers to run them by, and leaves the animations alone.
-    fn wall_animation(&mut self, parts: u8, animation: u16, flags: u8) {
+    pub(super) fn wall_animation(&mut self, parts: u8, animation: u16, flags: u8) {
         if let Some(lengths) = self.animation_lengths.clone() {
             set_animation(&mut self.state, parts, animation, flags, &*lengths);
         }
@@ -420,6 +420,8 @@ impl Predictor {
         self.hold_wall(command, collision);
         self.run_up_wall(command, collision);
         self.run_along_wall(command, collision);
+        // JA+'s `PM_AdjustAngleForWallGrap`, after the stock three.
+        self.hold_ledge(command, collision);
     }
 
     /// `PM_AdjustAngleForWallJump` (`bg_pmove.c:1576-1732`): a grabbed wall is held,
@@ -430,6 +432,11 @@ impl Predictor {
     /// JA+ the held wall does not turn the view, which follows the mouse
     /// ([`crate::pmove_debug_melee`]).
     fn hold_wall(&mut self, command: &mut UserCommand, collision: &impl MovementCollision) {
+        // A JA+ server's ledge has its own handling (`BG_InLedgeMove` first thing in its
+        // `PM_AdjustAngleForWallJump`), which keeps its wall flag.
+        if self.ledge_moves_known() && super::japlus_ledge::in_ledge_move(self.state.legs_anim) {
+            return;
+        }
         let rebounding = |animation| rebound_jump(animation) || rebound_hold(animation);
         let state = &self.state;
         if !(rebounding(state.legs_anim) && rebounding(state.torso_anim)
@@ -834,9 +841,13 @@ impl Predictor {
             )
             && self.state.origin[2] - self.state.force_jump_start_height
                 < JUMP_HEIGHT_MAX_3 - WALL_JUMP_STRENGTH / 2.0
-            && rules.wall_grabs
         {
-            self.grab_wall(command, bounds, collision, context);
+            // A JA+ server tries its ledge grab first for a 1.4 plugin, which SJK reports
+            // (VisionJK `bg_pmove.c:2919-2921`); the wall grab only if none was caught.
+            if self.check_ledge_grab(command, bounds, collision) {
+            } else if rules.wall_grabs {
+                self.grab_wall(command, bounds, collision, context);
+            }
         }
     }
 

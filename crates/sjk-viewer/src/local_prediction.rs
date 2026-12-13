@@ -448,22 +448,26 @@ impl LocalPrediction {
     }
 
     /// Refresh the player's plugin movement preferences: their `cp_pluginDisable`
-    /// (jaPRO's only-bhop, JA+'s attacks out of cartwheels) and the JA+ plugin version
-    /// their `cjp_client` reports, without enabling either mod on a foreign server.
-    /// Serverinfo refresh preserves them.
+    /// (jaPRO's only-bhop, JA+'s attacks out of cartwheels and no ledge grab) and the JA+
+    /// plugin version their `cjp_client` reports, without enabling either mod on a
+    /// foreign server. Serverinfo refresh preserves them.
     pub(crate) fn set_ja_pro_plugin_disable(&mut self, bits: u32, plugin_version: f32) {
+        use sjk_game_jka::pmove_japlus::{PLUGIN_CARTWHEEL_ATTACKS, PLUGIN_NO_LEDGE_GRAB};
         let player_bhop = bits & sjk_game_jka::pmove_japro::PLUGIN_BHOP != 0;
-        let cartwheel_attacks = bits & sjk_game_jka::pmove_japlus::PLUGIN_CARTWHEEL_ATTACKS != 0;
+        let cartwheel_attacks = bits & PLUGIN_CARTWHEEL_ATTACKS != 0;
+        let no_ledge_grab = bits & PLUGIN_NO_LEDGE_GRAB != 0;
         let ja_plus = &self.movement_config.ja_plus;
         if self.movement_config.ja_pro.player_bhop == player_bhop
             && ja_plus.player_cartwheel_attacks == cartwheel_attacks
             && ja_plus.player_plugin_version == plugin_version
+            && ja_plus.player_no_ledge_grab == no_ledge_grab
         {
             return;
         }
         self.movement_config.ja_pro.player_bhop = player_bhop;
         self.movement_config.ja_plus.player_cartwheel_attacks = cartwheel_attacks;
         self.movement_config.ja_plus.player_plugin_version = plugin_version;
+        self.movement_config.ja_plus.player_no_ledge_grab = no_ledge_grab;
         for predictor in self.predictor.iter_mut().chain(self.preview.iter_mut()) {
             predictor.set_config(self.movement_config);
         }

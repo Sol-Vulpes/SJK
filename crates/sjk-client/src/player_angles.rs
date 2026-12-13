@@ -216,6 +216,14 @@ impl LegacyPlayerAngleController {
                 .filter(|_| pose.angle.correct_animation_motion);
             let look = self.look.update(view, inputs.look_target_angles, time);
             self.last_commands = spine::commands(spine_view, motion, look);
+            if pose.angle.still_spine {
+                // JA+'s ledge: no spine pitch, and the neck and head left alone.
+                for bone in &mut self.last_commands[..3] {
+                    bone[0] = 0.0;
+                }
+                self.last_commands[3] = [0.0; 3];
+                self.last_commands[4] = [0.0; 3];
+            }
         }
         let [lower_lumbar, upper_lumbar, thoracic, cervical, cranium] = self.last_commands;
         LegacyPlayerAngleSample {
@@ -275,4 +283,32 @@ fn legs_destination(pose: PoseState, origin: [f32; 3]) -> f32 {
         destination += difference;
     }
     destination
+}
+
+#[cfg(test)]
+mod ledge_tests {
+    use super::*;
+
+    /// JA+'s ledge: looking up or down bends neither the spine nor the head.
+    #[test]
+    fn a_still_spine_ignores_the_view_pitch() {
+        let sample = |still_spine: bool, pitch: f32| {
+            let mut controller = LegacyPlayerAngleController::new();
+            let mut pose = PoseState {
+                view_angles_degrees: [pitch, 90.0, 0.0],
+                ..PoseState::default()
+            };
+            pose.angle.still_spine = still_spine;
+            controller
+                .evaluate_with_inputs(pose, 0, LegacyPlayerAngleInputs::default())
+                .commands()
+        };
+        let bent = sample(false, 60.0);
+        assert!(bent[..3].iter().any(|bone| bone[0] != 0.0));
+        for pitch in [-60.0, 0.0, 60.0] {
+            let still = sample(true, pitch);
+            assert!(still[..3].iter().all(|bone| bone[0] == 0.0), "{still:?}");
+            assert_eq!(still[3..], [[0.0; 3]; 2], "{pitch}");
+        }
+    }
 }
