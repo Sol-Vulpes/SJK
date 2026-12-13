@@ -155,8 +155,8 @@ pub const OPTIONS: PluginOptions = PluginOptions {
         PluginOption {
             bit: 13,
             name: "Single-player cartwheel",
-            help: "The single player game's cartwheel, a hand on the ground, for the side \
-                   jump attack near the ground, where the server allows single player attacks.",
+            help: "The single player cartwheel for the side jump attack near the ground, \
+                   where the server allows single player attacks.",
             polarity: Polarity::SetTurnsOff,
             offer: Offer::Offered,
             evidence: "JAPRO_PLUGIN_NOSPCARTWHEEL (by its name), a server move EternalJK's \
