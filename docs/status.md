@@ -1,3 +1,21 @@
+## Crash guard: native crashes with their code and stack (13/12/2026)
+
+`personal/crash-guard`, based on `main` `26aa0302a`. A native crash on Windows used to leave
+only "SJK stopped without reporting an error" (Shirathra, RTX 5070, NVIDIA 610.62: five in a
+row 3 to 30 s after start, in the main menu). The game now starts itself again as a hidden
+helper, the crash guard ([identity.md](identity.md#crash-reports),
+[sjk-crash-guard](../crates/sjk-crash-guard/src/lib.rs)): on a crash it writes a minidump,
+reads the exception code and the crashing thread's stack (`module+0xoffset`, unwound with the
+modules' own tables), deletes the dump and keeps an `unclean` report before the game ends; a
+game that ends without one (fast fail, killed) gets a report with its exit code. The release
+workflow keeps each Windows release's `sjk.pdb` as a workflow artifact for 90 days.
+Verified: unit tests for the message, backtrace and exit-code texts; a test that starts a
+child process, has it write to address 0x10 and checks the guard's report (code 0xC0000005,
+write to 0x10, eleven frames unwound without scanning, the dump deleted); the guard mode of a
+debug `sjk.exe` run by hand against a throwaway process; the startup stack check. Not
+verified: a real game crash, a driver crash, a stack overflow inside the game, or the release
+workflow's symbol upload (no tag pushed).
+
 ## SJK UI effects in the real menus (10/12/2026)
 
 `personal/menu-effects`, based on `main` `b03171c92`. Sol's picks from the effects gallery
