@@ -123,7 +123,24 @@ jobs:
           key: release-${{ matrix.target }}
       - name: Build optimized client and dedicated server
         working-directory: source
-        run: cargo build --locked --release --target ${{ matrix.target }} -p sjk-viewer -p sjk-dedicated
+        shell: bash
+        run: |
+          # Windows keeps line tables in a separate sjk.pdb (never in the ZIP; the
+          # program only gains its name and id), so the sjk.exe+0x... frames of the
+          # crash guard's reports can be read back to functions and lines later
+          # (docs/identity.md, "Crash reports"). The code built is the same.
+          if [ "${{ runner.os }}" = Windows ]; then
+            export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only
+          fi
+          cargo build --locked --release --target ${{ matrix.target }} -p sjk-viewer -p sjk-dedicated
+      - name: Keep the client's debug symbols (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: SJK-${{ env.VERSION }}-windows-x64-symbols
+          path: source/target/${{ matrix.target }}/release/sjk.pdb
+          if-no-files-found: error
+          retention-days: 90
       - name: Package and smoke-check extracted executables
         run: >-
           python source/scripts/package_client.py

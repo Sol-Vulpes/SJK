@@ -7,11 +7,15 @@
 //! - a panic, on any thread: the hook [`install`] sets writes it with its message,
 //!   place, backtrace and the last lines of the trail, as the panic happens;
 //! - a fatal error `main` reports before closing ([`fatal_error`]);
-//! - an exit that said nothing (killed, an abort, a stack overflow, a driver taking
-//!   the process down): each session keeps a marker, `crashes/running-<pid>.json`,
-//!   written again every 30 s with where the player was and the last lines; a clean
-//!   exit removes it ([`clean_exit`]). The next start that finds one from a process
-//!   that wrote no report turns it into an `unclean` report.
+//! - a native crash (an access violation, a stack overflow, an abort in C code, a
+//!   driver taking the process down): on Windows the crash guard, a helper process
+//!   ([`crate::crash_guard`]), reads it from a minidump and writes an `unclean` report
+//!   with the exception code and the crashing stack before the game ends; when the
+//!   game ends without one (a fast fail, or killed), it writes one with the exit code;
+//! - an exit that said nothing else: each session keeps a marker,
+//!   `crashes/running-<pid>.json`, written again every 30 s with where the player was
+//!   and the last lines; a clean exit removes it ([`clean_exit`]). The next start that
+//!   finds one from a process that wrote no report turns it into an `unclean` report.
 //!
 //! The trail is the console's lines as they are kept (chat left out) and the
 //! diagnostics `log::progress` prints. Every report is also written as plain text to
@@ -231,6 +235,7 @@ pub(crate) fn set_directory(config_directory: &Path) {
         return;
     }
     state.marker = open_marker(&dir);
+    crate::crash_guard::start(&dir);
     state.dir = Some(dir);
 }
 
@@ -281,7 +286,7 @@ fn unix_now() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
-fn uptime() -> u64 {
+pub(crate) fn uptime() -> u64 {
     STARTED
         .get()
         .map_or(0, |started| started.elapsed().as_secs())
@@ -322,7 +327,7 @@ fn report_dir(state: Option<&State>) -> Option<PathBuf> {
 }
 
 /// Keep `report` in `dir`: as plain text for the player, and to be sent if `send`.
-fn keep(dir: &Path, report: &CrashReport, send: bool) {
+pub(crate) fn keep(dir: &Path, report: &CrashReport, send: bool) {
     let home = home();
     let mut report = report.clone();
     for text in [&mut report.message, &mut report.backtrace, &mut report.log] {
@@ -398,7 +403,7 @@ pub(crate) fn clean_exit() {
     }
 }
 
-fn marker_path(dir: &Path, pid: u32) -> PathBuf {
+pub(crate) fn marker_path(dir: &Path, pid: u32) -> PathBuf {
     dir.join(format!("running-{pid}.json"))
 }
 
@@ -450,6 +455,34 @@ fn marker_alive(path: &Path) -> bool {
         let _ = path;
         false
     }
+}
+
+/// The report the crash guard writes for game `pid` (in crash folder `dir`) that
+/// went down after `uptime` seconds: what its marker knew (graphics adapter, map,
+/// server) when it has one, and the newest lines of its session log, which are fresher
+/// than the marker's (written every 30 s). The caller sets the message.
+pub(crate) fn guarded_report(dir: &Path, pid: u32, uptime: u64) -> CrashReport {
+    let mut report = std::fs::read(marker_path(dir, pid))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<CrashReport>(&bytes).ok())
+        .unwrap_or_default();
+    report.kind = Kind::Unclean;
+    if report.build.is_empty() {
+        crate::build_info::VERSION.clone_into(&mut report.build);
+    }
+    if report.os.is_empty() {
+        report.os = os();
+    }
+    if let Some(lines) = dir
+        .parent()
+        .and_then(|config| crate::session_log::last_lines(config, TRAIL_LINES))
+    {
+        report.log = lines;
+    }
+    report.uptime = uptime;
+    report.crashed = unix_now();
+    report.pid = pid;
+    report
 }
 
 /// Turn the markers earlier sessions left into reports, once: what this start found.
@@ -507,6 +540,7 @@ impl crate::GpuState {
             return;
         };
         let send = console.bool_cvar(CVAR) != Some(false);
+        crate::crash_guard::follow(send);
         let map = if self.resident.exploring() {
             self.resident.map.clone()
         } else {

@@ -158,6 +158,15 @@ pub(crate) fn write(line: &str) {
     }
 }
 
+/// The last `lines` lines of the session log in `config_directory` (the crash guard
+/// reads the crashed game's from its own process). `None` when there is none.
+pub(crate) fn last_lines(config_directory: &Path, lines: usize) -> Option<String> {
+    let (text, _) = tail(&config_directory.join(FOLDER).join(CURRENT), 64 * 1024)?;
+    let kept: Vec<&str> = text.lines().collect();
+    let kept = &kept[kept.len().saturating_sub(lines)..];
+    (!kept.is_empty()).then(|| kept.join("\n"))
+}
+
 /// The last `max` bytes of `path`, from the first whole line in them, and whether
 /// earlier lines were left out. `None` when it cannot be read.
 fn tail(path: &Path, max: u64) -> Option<(String, bool)> {

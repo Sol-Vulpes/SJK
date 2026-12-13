@@ -6231,6 +6231,16 @@ test: s_language english, snd_restart: they are English again.
 
 # ---- Gameplay ----
 
+[crash-guard]
+area: Gameplay
+title: Crash guard: native crashes report their module and stack (Windows, 13/12/2026)
+change: sjk.exe starts a hidden helper (sjk.exe --crash-guard). On a native crash it reads a
+change: minidump, sends the code, module and stack offsets (never the dump), then deletes it.
+test: Start the game: one more sjk.exe runs (no window) and leaves when the game closes.
+test: Quit normally: no crash report, no leftover guard-*.dmp in GameData/SJK/crashes.
+test: Kill sjk.exe in Task Manager: next start says a report was kept, with an exit code.
+note: A real native crash was not run (the test crashes a throwaway child process).
+
 [sith-hunt]
 area: Gameplay
 title: Box hunt: Sith card and alert; nobody away or typing is ever tagged

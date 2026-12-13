@@ -331,6 +331,48 @@ since 11/10/2026. A crash leaves a report in `crashes/` beside the configuration
   Windows a running game holds its marker open without sharing deletion, so a second
   game cannot take a live one's; elsewhere a marker written in the last 90 s counts as
   live.
+- `unclean` from the crash guard (Windows, since 13/12/2026): a native crash with its
+  exception code and stack, below.
+
+**The crash guard.** [crash_guard.rs](../crates/sjk-viewer/src/crash_guard.rs) and the
+[sjk-crash-guard](../crates/sjk-crash-guard/src/lib.rs) crate (EmbarkStudios'
+`crash-handler` and `minidumper`, rust-minidump's `minidump` and `minidump-unwind`). Once
+the game knows its crash folder, a background thread starts `sjk.exe` again, hidden and
+with no console, as the guard (`sjk --crash-guard <crash folder> <pid> <socket>
+<uptime>`; `main` checks for that first and runs nothing else), connects to it over a
+local socket in the temp folder and attaches a handler for exceptions nothing else
+handles. The game's start does not wait for any of it. When the game crashes (an access
+violation, a stack overflow, an abort or a C++ exception in a driver), the handler asks
+the guard for a minidump and waits. The guard writes the dump to
+`crashes/guard-<pid>.dmp`, reads it at once, walking the crashing thread's stack with the
+unwind tables of the modules' own files on this PC, and deletes it: the dump holds the
+game's memory (chat, the identity key), so it never leaves the PC and is never kept. It
+keeps an `unclean` report before the game is let go, so neither the launcher nor the next
+start writes a vaguer one:
+
+```text
+Exception 0xC0000005 in nvoglv64.dll: a memory error (access violation)
+At nvoglv64.dll+0x123456 (version 32.0.15.6110), reading address 0x10, on thread 4321 "main".
+Caught by SJK's crash guard; the memory dump was read on this PC, then deleted.
+```
+
+The first line has no offset, so the hub groups crashes in one module under one code.
+The backtrace lists the crashing thread's frames as `module+0xoffset` (at most 64; a frame
+found by scanning the stack rather than unwound says so), then the modules they are in
+with their file versions; module names lose their folder. The thread field carries the
+thread's name, when it had one; the log is the newest 150 lines of the session log, and
+the map, server and graphics adapter come from the marker. The game's own frames are
+`sjk.exe+0x...`: the release workflow keeps each Windows release's `sjk.pdb` (line
+tables, not in the ZIP) as the `SJK-<version>-windows-x64-symbols` workflow artifact for
+90 days, to turn them into functions and lines.
+
+When the game ends, the guard reads its exit code. If the marker is still there and no
+report was written (a fast fail `0xC0000409`, which no handler sees, a crash the handler
+could not report, or the game killed), it keeps a report `SJK closed with exit code
+0xC0000409: it stopped itself on an error it could not recover from, caught by the crash
+guard after 12 s` (the launcher's words for the codes). Then it removes the marker and
+ends. The guard follows `cl_crashReports`: it reads `config.cfg` and the game tells it
+each change. Not on Linux or macOS, where the marker alone still tells an unclean exit.
 
 The trail is every console line as it is kept (through `Shell::set_line_tap`), colour
 codes removed, except chat lines (`push_chat_line` keeps them out) and the echo of a
