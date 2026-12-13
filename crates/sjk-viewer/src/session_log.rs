@@ -160,6 +160,7 @@ pub(crate) fn write(line: &str) {
 
 /// The last `lines` lines of the session log in `config_directory` (the crash guard
 /// reads the crashed game's from its own process). `None` when there is none.
+#[cfg(any(windows, test))] // the crash guard runs on Windows only
 pub(crate) fn last_lines(config_directory: &Path, lines: usize) -> Option<String> {
     let (text, _) = tail(&config_directory.join(FOLDER).join(CURRENT), 64 * 1024)?;
     let kept: Vec<&str> = text.lines().collect();
