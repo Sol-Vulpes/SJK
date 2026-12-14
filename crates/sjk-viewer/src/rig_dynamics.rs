@@ -45,6 +45,14 @@ const SPRING_STEP: f32 = 1.0 / 60.0;
 /// How far out of step, seconds either way, [`Settings::vary`] 1 puts a strand's wag and
 /// breeze: as far as the breeze takes to run down a chain ([`BREEZE_TRAVEL`]).
 const VARY_LATE: f32 = 0.5;
+/// Under water a chain with [`Settings::float`] rises instead of hanging: this many game
+/// units per second squared up at the tip, less towards the anchor, whatever its gravity.
+const WATER_RISE: f32 = 400.0;
+/// The water's damping on a floating chain, per second, on top of its own.
+const WATER_DAMPING: f32 = 10.0;
+/// The water's drag on a floating chain, as `drag` is the air's: per second squared for
+/// each unit per second the player swims, at the tip.
+const WATER_DRAG: f32 = 3.0;
 /// A bone shorter than this, in game units, has no direction to aim along: some rigs
 /// stack joints on one spot, and their offsets are only the bind matrices' rounding.
 const MIN_BONE: f32 = 0.01;
@@ -174,6 +182,11 @@ pub(crate) struct Settings {
     /// apart. Where each hangs at rest, in the air or in the breeze stays the same. 0, the
     /// default, moves every strand of the line alike.
     pub(crate) vary: f32,
+    /// Whether the chain floats in water: a point under the water's surface ([`State::water`])
+    /// rises gently rather than hanging ([`WATER_RISE`]), is damped as in water
+    /// ([`WATER_DAMPING`]), trails as the player swims ([`WATER_DRAG`]) and feels neither the
+    /// breeze nor its inertia.
+    pub(crate) float: bool,
 }
 
 impl Default for Settings {
@@ -200,6 +213,7 @@ impl Default for Settings {
             taper: 1.0,
             inertia: 0.0,
             vary: 0.0,
+            float: false,
         }
     }
 }
@@ -769,7 +783,10 @@ impl Chains {
             tempo,
             late,
             motion: found.iter().any(|(.., settings)| {
-                settings.drag > 0.0 || settings.breeze > 0.0 || settings.inertia > 0.0
+                settings.drag > 0.0
+                    || settings.breeze > 0.0
+                    || settings.inertia > 0.0
+                    || settings.float
             }),
             anchor: found.iter().map(|(_, _, anchor, _)| *anchor).collect(),
             ignored: vec![0; found.len()],
@@ -1057,13 +1074,17 @@ impl Chains {
     /// Gravity on `slot`'s point: more towards the tip, or for a chain that keeps its shape,
     /// more towards the root ([`Self::load`]).
     fn weight(&self, slot: usize) -> Vec3A {
-        let settings = &self.settings[slot];
-        let share = if settings.shape {
+        Vec3A::NEG_Z * self.settings[slot].gravity * self.share(slot)
+    }
+
+    /// How much of the chain's weight `slot` takes: by how much of its chain hangs from it
+    /// if it keeps its shape, else by how far along it is.
+    fn share(&self, slot: usize) -> f32 {
+        if self.settings[slot].shape {
             self.load[slot]
         } else {
             self.along[slot]
-        };
-        Vec3A::NEG_Z * settings.gravity * share
+        }
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -1078,8 +1099,13 @@ impl Chains {
             .any(|settings| settings.collide && settings.ground)
     }
 
-    /// Whether a chain feels the air, the breeze or its inertia, so the actor's movement and
-    /// facing need following at all.
+    /// Whether a chain floats in water, so the water's surface needs finding at all.
+    pub(super) fn wants_water(&self) -> bool {
+        self.settings.iter().any(|settings| settings.float)
+    }
+
+    /// Whether a chain feels the air, the breeze, its inertia or the water, so the actor's
+    /// movement and facing need following at all.
     pub(super) fn wants_motion(&self) -> bool {
         self.motion
     }
@@ -1205,6 +1231,9 @@ pub(crate) struct State {
     /// The ground under the player in the model's space, a point on it and its upward
     /// normal: colliding chains stay above it.
     pub(super) ground: Option<(Vec3A, Vec3A)>,
+    /// The height of the water's surface over the player in the model's space (`f32::MAX`
+    /// when it is over the head): floating chains below it are in water.
+    pub(super) water: Option<f32>,
     /// Where each chain joint was drawn last frame: the bones of chains not yet moved this
     /// frame, which others keep off ([`Chains::apart`]).
     drawn: Vec<Vec3A>,
@@ -1264,7 +1293,7 @@ pub(super) fn simulate(
             spring(
                 chains,
                 slot,
-                &state.motion,
+                (&state.motion, state.water),
                 state.time,
                 target(slot, pose),
                 (&mut state.points[slot], &mut state.velocities[slot]),
@@ -1362,7 +1391,7 @@ pub(super) fn simulate(
                 spring(
                     chains,
                     slot,
-                    &state.motion,
+                    (&state.motion, state.water),
                     state.time,
                     held + shaped_wag(slot),
                     (&mut state.points[slot], &mut state.velocities[slot]),
@@ -1632,11 +1661,12 @@ fn strand_draw(root: usize) -> (f32, f32) {
 
 /// Move `slot`'s point and velocity by `step` seconds, in steps of at most [`SPRING_STEP`]:
 /// its spring towards `target`, its damping, its weight, the air and the breeze on it, and its
-/// inertia, at its strand's tempo.
+/// inertia, at its strand's tempo. A step that starts under `water` (the surface's height)
+/// lifts, damps and trails a floating chain's point as in water instead.
 fn spring(
     chains: &Chains,
     slot: usize,
-    motion: &Motion,
+    (motion, water): (&Motion, Option<f32>),
     time: f32,
     target: Vec3A,
     (point, velocity): (&mut Vec3A, &mut Vec3A),
@@ -1648,6 +1678,7 @@ fn spring(
         drag,
         breeze,
         inertia,
+        float,
         ..
     } = chains.settings[slot];
     let along = chains.along[slot];
@@ -1664,19 +1695,26 @@ fn spring(
     let steps = (step / SPRING_STEP - 1e-3).ceil().max(1.0);
     let step = step / steps;
     for _ in 0..steps as usize {
-        let air = if drag > 0.0 {
-            motion.wind(*point) * -drag * along
-        } else {
-            Vec3A::ZERO
-        };
-        let left = if inertia > 0.0 {
-            motion.inertia(*point) * inertia * along
-        } else {
-            Vec3A::ZERO
-        };
         let pull = target - *point;
-        let pulled = pull * stiffness + chains.weight(slot) + air + blown + left;
-        *velocity += (pulled * tempo - *velocity * damping) * step;
+        let wet = float && water.is_some_and(|surface| point.z < surface);
+        let (pushed, damping) = if wet {
+            let rise = Vec3A::Z * WATER_RISE * chains.share(slot);
+            let flow = motion.wind(*point) * -WATER_DRAG * along;
+            (rise + flow, damping + WATER_DAMPING)
+        } else {
+            let air = if drag > 0.0 {
+                motion.wind(*point) * -drag * along
+            } else {
+                Vec3A::ZERO
+            };
+            let left = if inertia > 0.0 {
+                motion.inertia(*point) * inertia * along
+            } else {
+                Vec3A::ZERO
+            };
+            (chains.weight(slot) + air + blown + left, damping)
+        };
+        *velocity += ((pull * stiffness + pushed) * tempo - *velocity * damping) * step;
         *point += *velocity * step;
     }
 }
@@ -3276,6 +3314,87 @@ mod tests {
             }),
         );
         assert!(tapered > plain + 0.1, "{tapered} {plain}");
+    }
+
+    /// The tip of a 20-unit strand standing straight out along +X from the anchor at 40
+    /// units, after two seconds with the water's surface at `water`.
+    fn level_strand_tip(settings: Settings, water: Option<f32>) -> Vec3A {
+        level_strand_tip_stepped(settings, water, 1.0 / 60.0)
+    }
+
+    /// [`level_strand_tip`] in frames `step` seconds long.
+    fn level_strand_tip_stepped(settings: Settings, water: Option<f32>, step: f32) -> Vec3A {
+        let top = Vec3A::new(0.0, 0.0, 40.0);
+        let middle = Vec3A::new(10.0, 0.0, 40.0);
+        let joints = vec![
+            joint(None, Vec3A::ZERO, top),
+            joint(Some(0), top, middle),
+            joint(Some(1), middle, Vec3A::new(20.0, 0.0, 40.0)),
+        ];
+        let chains = Chains::under(&joints, &[0, 1, 2], &[(0, settings)]);
+        assert_eq!(chains.wants_water(), settings.float);
+        let mut state = State {
+            water,
+            ..State::default()
+        };
+        let rest: Vec<Affine3A> = joints.iter().map(|joint| joint.bind).collect();
+        let mut pose = rest.clone();
+        simulate(&joints, &chains, &mut pose, &mut state, None);
+        for _ in 0..(2.0 / step).round() as usize {
+            pose.clone_from(&rest);
+            simulate(&joints, &chains, &mut pose, &mut state, Some(step));
+        }
+        pose[2].translation
+    }
+
+    #[test]
+    fn a_floating_chain_rises_under_water_and_hangs_above_it() {
+        let still = Settings {
+            wag: 0.0,
+            ..Settings::default()
+        };
+        let floats = Settings {
+            float: true,
+            ..still
+        };
+        let dry = level_strand_tip(still, None);
+        // Its weight hangs it below level in the air.
+        assert!(dry.z < 35.0, "{dry:?}");
+        // Under water it rises above level, though its gravity is the same.
+        let wet = level_strand_tip(floats, Some(f32::MAX));
+        assert!(wet.z > 41.0, "{wet:?}");
+        // With no word, or water below it, the water changes nothing.
+        assert_eq!(level_strand_tip(still, Some(f32::MAX)), dry);
+        let shallow = level_strand_tip(floats, Some(0.0));
+        assert!((shallow - dry).length() < 1e-4, "{shallow:?} {dry:?}");
+        // A chain with no gravity still rises.
+        let weightless = level_strand_tip(
+            Settings {
+                gravity: 0.0,
+                ..floats
+            },
+            Some(f32::MAX),
+        );
+        assert!(weightless.z > 41.0, "{weightless:?}");
+        assert!(Chains::under(&leg_and_pendulum(), &[0, 1, 2, 3], &[(2, floats)]).wants_motion());
+    }
+
+    #[test]
+    fn a_stiff_floating_chain_at_a_low_frame_rate_settles_as_at_sixty() {
+        // Under water the spring is cut into the same steps as in the air: one step of a 15
+        // frames a second frame would throw this one apart.
+        let stiff = Settings {
+            stiffness: 2000.0,
+            damping: 20.0,
+            wag: 0.0,
+            float: true,
+            ..Settings::default()
+        };
+        let under = Some(f32::MAX);
+        let sixty = level_strand_tip_stepped(stiff, under, 1.0 / 60.0);
+        let fifteen = level_strand_tip_stepped(stiff, under, 1.0 / 15.0);
+        assert!(fifteen.is_finite(), "{fifteen:?}");
+        assert!((fifteen - sixty).length() < 0.05, "{fifteen:?} {sixty:?}");
     }
 
     #[test]

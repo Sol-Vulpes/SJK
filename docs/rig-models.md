@@ -198,6 +198,19 @@ so it is the same on every client and every load of the model, and locks next to
 do not draw alike. 0.2 to 0.4 suits hair; 1 halves or doubles the tempo. It costs a multiply
 per point. 0, the default, moves every strand alike.
 
+`float` (07/12/2026) lets a chain float in water. Each frame an actor whose rig has such a
+chain looks for the water's surface over it (`water_over` in
+[actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs)): nothing if its feet,
+24 units under the origin, are dry; over everything if the water reaches 64 units over the
+origin (`WATER_REACH`); else the surface found to under 1.5 units by halving between the two,
+seven point-content checks in all, turned into the model's space as the ground is. A point of
+the chain under it rises instead of hanging, 400 units per second squared at the tip and less
+towards the anchor whatever its `gravity` (so weightless hair rises too), is damped 10 per
+second more, trails as the player swims as `drag 3` would and feels neither the breeze nor
+`inertia`; above it, it hangs as before. Whether it is under is asked at each of the spring's
+steps of 1/60 s. With the default stiffness the tip rises about 6 units over where it hangs
+with no weight. Without the word, or with dry feet, nothing changes.
+
 `shape` keeps a chain's modelled curve as it hangs (19/11/2026). Without it each joint's spring
 pulls towards where the animation puts the joint in the model, so a strong `gravity` drags
 every point down on its own and a styled strand hangs flat, while `gravity 0` keeps the
@@ -569,7 +582,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `roundlight <material> [<share>]` | that glTF material is lit as if round, its normals turned by the share (0 to 1) out from its middle (see [Round light](#round-light-anime-faces)) | none; share 0.7 |
 | `outline <width> [#rrggbb]`, `outline <material> <width> [#rrggbb]`, `outline <material> none` | a toon outline round every surface, or one glTF material's own, width in game units (see [Outlines](#outlines)) | none; black |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
-| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [hands] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [taper <ratio>] [inertia <share>] [vary <share>] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms`, the hands with `hands` and the head with `head`, trailing behind the player's movement with `drag`, swinging on as the player starts, stops, lands or turns with `inertia`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no hands, no head, breeze 0, no shape, taper 1, inertia 0, vary 0 |
+| `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [hands] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [taper <ratio>] [inertia <share>] [vary <share>] [float] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms`, the hands with `hands` and the head with `head`, trailing behind the player's movement with `drag`, swinging on as the player starts, stops, lands or turns with `inertia`, blown by a gusting breeze with `breeze`, floating in water with `float`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no hands, no head, breeze 0, no shape, taper 1, inertia 0, vary 0, no float |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -577,7 +590,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`, `float`) does not load at all,
 rather than dropping that line.
 
 ### Variants
