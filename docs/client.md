@@ -3789,6 +3789,19 @@ JediofFreedom/JoF_EJK `beta` 10b940314; [EJK mode](#ejk-mode) sets it. The chat 
 branches on the style and on nothing else, and the SJK style draws what it drew before.
 The Settings search finds the row by `classic`, `composer`, `messagemode` and `say`.
 
+`pictures` (Sol, 14/12/2026; [chat/faces.rs](../crates/sjk-viewer/src/chat/faces.rs)) is
+SJK's chat with each sender's round picture where SJK's emblem goes, then the name, its
+emoji and the tick; no SJK emblem, client icon (JoF EternalJK's) or clan emblem (JoF's),
+and the box, composer, labels and behaviour of `sjk`. The picture is the one the sender
+picked at the hub; without one (no SJK, or none picked) their model's head icon cut round,
+as their nameplate shows it; without that either (an SJK chat sender not on this server, a
+model this PC lacks) the initial of their name on a colour of their own, as the cards
+draw it; an empty disc while it loads. The versions come from what the hub already sends
+(the claims on this server, the player's profile, the profiles fetched, the SJK chat's
+readers), read every 2 s; one head icon is cut a frame, by the frame
+(`hud_runtime::cut_head`, shared with the nameplates). Holocron drops and the SJK team's
+lines keep their own look.
+
 Lengths below are the game's virtual 640x480 units. With `cl_ratioFix` (on by default)
 JoF EJK multiplies every horizontal one by `widthRatioCoef`, so a unit is a 480th of the
 frame's height both ways (2.25 px at 1080 lines); the classic style does the same

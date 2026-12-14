@@ -1,3 +1,17 @@
+## Chat style `pictures`: senders' pictures instead of emblems (14/12/2026)
+
+`personal/chat-pictures`, based on `main` `2b1143c32`. Sol's request: a chat look with
+just each sender's picture and tick, without SJK's, JoF EternalJK's or JoF's emblems.
+`cg_chatStyle` gained a third value, `pictures` (Settings > Chat > Chat style; `sjk` and
+`classic` unchanged): SJK's chat with a round picture where the emblem goes, the hub
+picture first, else the model's head icon (cut as the nameplates cut it, now
+`hud_runtime::cut_head` for both), else the initial on the cards' stand-in colour
+([client.md](client.md#chat-style), `chat/faces.rs`). The SJK chat lines' versions come
+from the hub's answers already held (claims, profiles, the chat's readers); no hub change.
+Verified: unit tests (style parsing, faces' sources and retries), the chat tests, and a
+world shot at 1080p and 4K (`chat::marks::tests::game_lines_with_pictures`) with a hub
+picture, a head icon and two initials. Not verified in a live game.
+
 ## Crash guard: native crashes with their code and stack (13/12/2026)
 
 `personal/crash-guard`, based on `main` `26aa0302a`. A native crash on Windows used to leave
