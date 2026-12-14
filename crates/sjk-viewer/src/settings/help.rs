@@ -1104,7 +1104,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::chat::style::CVAR,
-        "Classic is JoF EJK's chat: the message field at the top left, Tab changing channel, plain names, no pointer. Pictures is SJK's chat with each sender's picture (else their model's head icon) and tick, without the SJK, client or clan emblems.",
+        "Classic is JoF EJK's chat, its field at the top left. Pictures shows each sender's picture in place of the emblems.",
     ),
     (
         "cg_chatBoxFontSize",
