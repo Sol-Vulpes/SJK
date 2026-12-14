@@ -3453,6 +3453,13 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[home-bubble-text-size]
+area: Menus & settings
+title: Main menu: the highlight bubble fits a larger text size (PR #506)
+change: The entry bubble grows with ui_textScale and ui_letterSpacing; the hint line moves down.
+test: Settings > Interface, text size 1.4 and wide spacing: no letters outside the bubble.
+test: Default size: the hint line sits a few pixels lower, clear of the bubble.
+
 [stage-rig-model]
 area: Menus & settings
 title: Rig models (Solfox) on the loading screen and menu stage, not Kyle
@@ -4907,6 +4914,24 @@ change: and the crash that follows is one "GPU device lost" report, not "Buffer 
 test: Play as usual: nothing should change while the device lives.
 test: If the game ends on a lost device, the log shows "GPU device lost: reason ...".
 note: Not reproduced on real hardware; small cards near their VRAM budget hit it (Senkyr, Angel).
+
+[rig-outline-chains-1214]
+area: Rendering & effects
+title: Rig models: toon outline; chains with inertia, vary, float, gusts (PRs #478-#487)
+change: Opt-in manifest words: outline, and dynamic ... inertia / vary / float; stock unchanged.
+change: Chains with drag now also blow from explosions and Force Push or Pull (not your own).
+test: A rig with an outline line: a dark edge round the silhouette from every side.
+test: inertia: start, stop and turn; hair swings on. vary: strands no longer move as one.
+test: float: walk into deep water, hair rises and drifts. Push near a rig with drag: it blows.
+note: Only #478 was seen in game (Kushina's build); the rest is untested in a running client.
+
+[rig-blade-head]
+area: Rendering & effects
+title: Rig models: the blade stays out of the head in the red stance (PR #503)
+change: The rig's right arm moves the saber aside when the blade would cross its own head.
+test: Wear katsutest (or any rig), strong stance: blade beside the head, hand on the hilt.
+test: Blue and yellow stances look as before.
+note: Big heads in the red attacks can still touch the blade (known limit).
 
 [color-moods]
 area: Rendering & effects
