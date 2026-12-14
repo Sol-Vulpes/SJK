@@ -882,6 +882,34 @@ impl ChatOverlay {
         }
     }
 
+    /// Whether the chat's style is `pictures` (`chat/faces.rs`), which the SJK
+    /// scoreboard follows.
+    pub(crate) fn pictures(&self) -> bool {
+        self.options.style == style::Style::Pictures
+    }
+
+    /// The picture of the player in `slot` named `name`, with the `pictures` style
+    /// (none otherwise), for the SJK scoreboard: as their chat lines show it.
+    pub(crate) fn slot_face(
+        &mut self,
+        slot: u8,
+        name: &str,
+        now: std::time::Instant,
+    ) -> Option<faces::Face> {
+        if !self.pictures() {
+            return None;
+        }
+        let slot = usize::from(slot);
+        let mark = self.slot_marks.get(slot).filter(|mark| mark.sjk);
+        Some(self.faces.face(
+            mark.map_or("", |mark| mark.key_id.as_str()),
+            mark.map_or("", |mark| mark.avatar.as_str()),
+            Some(slot),
+            name,
+            now,
+        ))
+    }
+
     /// The model head icon the pictures style wants cut this frame, taken: its slot and
     /// the key to keep it under ([`crate::avatars::insert_local`]). The frame cuts it or
     /// says it could not with [`Self::head_missing`].

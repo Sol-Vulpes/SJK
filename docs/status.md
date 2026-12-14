@@ -1,3 +1,12 @@
+## Scoreboard pictures with the chat's `pictures` style (15/12/2026)
+
+`personal/scoreboard-pictures`, based on `main` `39de0187d`. Sol's request: the chat's
+`pictures` look on the Tab scoreboard too. With `cg_chatStyle pictures`, the SJK look's
+board puts each player's picture (hub picture, else model head icon, else initial, as
+their chat lines) before the name instead of the JoF emblem, on rows and duel cards, and
+the tick stands alone after the name without SJK's emblem or the client icon; medal bars
+unchanged ([client.md](client.md#chat-style)). The classic scoreboard is unchanged.
+
 ## Chat style `pictures`: senders' pictures instead of emblems (14/12/2026)
 
 `personal/chat-pictures`, based on `main` `2b1143c32`. Sol's request: a chat look with

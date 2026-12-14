@@ -217,6 +217,7 @@ impl Scoreboard {
         options: Option<&crate::console::ViewerConsole>,
         flags: classic::FlagIcons,
         fps: Option<u32>,
+        chat: &mut crate::chat::ChatOverlay,
         vertices: &mut Vec<TextVertex>,
         font: &UiFont,
         viewport: [f32; 2],
@@ -270,6 +271,20 @@ impl Scoreboard {
             .then_some(self.killer_name.as_str());
         if self.style == style::ScoreboardStyle::Sjk {
             let game = session.game_state();
+            // The chat's `pictures` style puts each player's picture before their name.
+            let now = std::time::Instant::now();
+            let mut faces = Vec::new();
+            for row in &self.rows {
+                let Some(face) = chat.slot_face(row.client_num, &row.name, now) else {
+                    break;
+                };
+                let slot = usize::from(row.client_num);
+                if faces.len() <= slot {
+                    faces.resize(slot + 1, crate::chat::faces::Face::Blank);
+                }
+                faces[slot] = face;
+            }
+            let pictures = chat.pictures();
             let header = sjk::SjkHeader {
                 map: &self.map,
                 gametype: self.gametype,
@@ -291,6 +306,7 @@ impl Scoreboard {
                 ids: style::client_ids(options),
                 deaths_rank: style::deaths_rank(options),
                 fps: fps.filter(|_| style::fps(options)),
+                faces: pictures.then_some(faces.as_slice()),
             };
             // Measured in the families that will draw the text.
             let measure = match fonts.sjk_metrics() {
@@ -713,6 +729,7 @@ pub(crate) fn append_overlay(gpu: &mut crate::GpuState, viewport: [f32; 2], scal
         options,
         flags,
         fps,
+        &mut gpu.chat,
         &mut gpu.text_vertices,
         &gpu.ui_font,
         viewport,

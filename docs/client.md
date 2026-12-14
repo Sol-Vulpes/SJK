@@ -3802,6 +3802,13 @@ readers), read every 2 s; one head icon is cut a frame, by the frame
 (`hud_runtime::cut_head`, shared with the nameplates). Holocron drops and the SJK team's
 lines keep their own look.
 
+The SJK look's scoreboard follows it (Sol, 15/12/2026): each row's picture, the same
+one its chat lines show (`ChatOverlay::slot_face`), stands before the name where the JoF
+emblem went, on the rows and on the duel cards, and after the name the tick or trust
+mark stands alone where SJK's emblem (or the client icon) carried it, then the medal
+bars as before (`scoreboard/identity_mark.rs`, plain marks). The classic scoreboard
+keeps its own (its model icons are `cg_drawScoreboardIcons`).
+
 Lengths below are the game's virtual 640x480 units. With `cl_ratioFix` (on by default)
 JoF EJK multiplies every horizontal one by `widthRatioCoef`, so a unit is a 480th of the
 frame's height both ways (2.25 px at 1080 lines); the classic style does the same
