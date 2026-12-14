@@ -36,6 +36,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Rig models: a `dynamic` line can say `inertia`, so hair, tails and cloth swing on when the player stops from a run, are left behind as they start, jump or cut sideways, drop on and bounce as they land and fly out as they turn _(Kushina, PR #479)_
 - Rig models: a `dynamic` line can say `vary`, so its locks of hair no longer swing in lockstep: each takes its own tempo and comes in a little earlier or later, while still resting where it did _(Kushina, PR #480)_
 - Rig models: a `dynamic` line can say `float`, so hair and cloth float up and drift in water _(Kushina, PR #484)_
+- Rig models: hair and capes with `drag` are blown by explosions and by a Force Push or Pull nearby _(Kushina, PR #487)_
 
 ## 2026.1213.1 (Beta) | 13/12/2026
 
