@@ -321,12 +321,9 @@ fn the_climb_and_the_shimmy_move_at_their_animation_points() {
     assert_eq!(velocity(BOTH_LEDGE_RIGHT, 100), [0.0; 3]);
 }
 
-/// The whole move through `predict_command`: a Force jump at the wall with jump pressed
-/// again catches the ledge (`PM_CheckJump`), the grab settles into the hang, and forward
-/// climbs onto the top.
-#[test]
-fn predicted_commands_grab_hang_and_climb() {
-    let mut predictor = jumper(ja_plus(), true);
+/// A player Force jumping at the block, as the wall jump wants them.
+fn force_jumper(rules: JaPlusRules) -> Predictor {
+    let mut predictor = jumper(rules, true);
     predictor.state.health = 100;
     predictor.state.gravity = 800.0;
     predictor.state.weapon = 3;
@@ -336,40 +333,133 @@ fn predicted_commands_grab_hang_and_climb() {
     predictor.state.legs_anim = 1_139;
     predictor.state.torso_anim = 1_139;
     predictor.state.force_jump_start_height = 45.0;
-    let mut time = 0;
-    let mut run = |predictor: &mut Predictor, forward_move: i8, up_move: i8, count: usize| {
-        for _ in 0..count {
-            time += 8;
-            predictor.predict_command(
-                UserCommand {
-                    server_time: time,
-                    forward_move,
-                    up_move,
-                    weapon: 3,
-                    ..UserCommand::default()
-                },
-                &Block,
-            );
-        }
+    predictor
+}
+
+/// Commands of `step` milliseconds for `millis`, from `clock` on.
+fn run(
+    predictor: &mut Predictor,
+    clock: &mut i32,
+    step: i32,
+    millis: i32,
+    forward_move: i8,
+    up_move: i8,
+) {
+    let end = *clock + millis;
+    while *clock < end {
+        *clock += step;
+        predictor.predict_command(
+            UserCommand {
+                server_time: *clock,
+                forward_move,
+                up_move,
+                weapon: 3,
+                ..UserCommand::default()
+            },
+            &Block,
+        );
+    }
+}
+
+/// The whole move through `predict_command` at 8, 7, 4 and 3 ms commands: a Force jump
+/// at the wall with jump pressed again catches the ledge (`PM_CheckJump`), the grab
+/// settles into the hang, and forward climbs onto the top; the climb's speed windows are
+/// sampled per command.
+#[test]
+fn predicted_commands_grab_hang_and_climb_at_every_step() {
+    for step in [8, 7, 4, 3] {
+        let mut predictor = force_jumper(ja_plus());
+        let mut clock = 0;
+        run(&mut predictor, &mut clock, step, step, 127, 127);
+        assert_eq!(predictor.state().legs_anim, BOTH_LEDGE_GRAB, "{step} ms");
+        assert_ne!(predictor.state().movement_flags & PMF_STUCK_TO_WALL, 0);
+        let caught = predictor.state().origin;
+        // Over half a second of the grab, then hanging: still on the wall, not sinking.
+        run(&mut predictor, &mut clock, step, 640, 0, 0);
+        assert_eq!(predictor.state().legs_anim, BOTH_LEDGE_HOLD, "{step} ms");
+        assert_ne!(predictor.state().movement_flags & PMF_STUCK_TO_WALL, 0);
+        let hanging = predictor.state().origin;
+        assert!(
+            (hanging[2] - caught[2]).abs() < 0.5,
+            "{step} ms: {hanging:?}"
+        );
+        // Forward: the climb, two seconds, onto the top.
+        run(&mut predictor, &mut clock, step, step, 127, 0);
+        assert_eq!(
+            predictor.state().legs_anim,
+            BOTH_LEDGE_MERCPULL,
+            "{step} ms"
+        );
+        run(&mut predictor, &mut clock, step, 2_080, 0, 0);
+        assert_eq!(
+            predictor.state().movement_flags & PMF_STUCK_TO_WALL,
+            0,
+            "{step} ms"
+        );
+        let top = predictor.state().origin;
+        assert!(top[2] > 100.0 && top[0] > 40.0, "{step} ms: {top:?}");
+    }
+}
+
+/// The plugin version the player reports: none before 1.3; at 1.3 JA+ tries the grab after
+/// every air move's jump check, jump pressed or not; from 1.4 only in the wall jump.
+#[test]
+fn the_plugin_version_picks_where_the_grab_is_tried() {
+    let version = |player_plugin_version| JaPlusRules {
+        player_plugin_version,
+        ..ja_plus()
     };
-    run(&mut predictor, 127, 127, 1);
-    assert_eq!(predictor.state().legs_anim, BOTH_LEDGE_GRAB);
-    assert_ne!(predictor.state().movement_flags & PMF_STUCK_TO_WALL, 0);
-    let caught = predictor.state().origin;
-    // Half a second of the grab, then hanging: still on the wall, not sinking.
-    run(&mut predictor, 0, 0, 80);
-    assert_eq!(predictor.state().legs_anim, BOTH_LEDGE_HOLD);
-    assert_ne!(predictor.state().movement_flags & PMF_STUCK_TO_WALL, 0);
-    assert!(
-        (predictor.state().origin[2] - caught[2]).abs() < 0.5,
-        "{:?}",
-        predictor.state().origin
-    );
-    // Forward: the climb, two seconds, onto the top.
-    run(&mut predictor, 127, 0, 1);
-    assert_eq!(predictor.state().legs_anim, BOTH_LEDGE_MERCPULL);
-    run(&mut predictor, 0, 0, 260);
-    assert_eq!(predictor.state().movement_flags & PMF_STUCK_TO_WALL, 0);
-    let top = predictor.state().origin;
-    assert!(top[2] > 100.0 && top[0] > 40.0, "{top:?}");
+    for step in [8, 7, 4, 3] {
+        let caught = |rules: JaPlusRules, up_move: i8| {
+            let mut predictor = force_jumper(rules);
+            let mut clock = 0;
+            run(&mut predictor, &mut clock, step, step, 127, up_move);
+            predictor.state().legs_anim == BOTH_LEDGE_GRAB
+        };
+        assert!(!caught(version(1.2), 127), "1.2 at {step} ms");
+        assert!(caught(version(1.3), 0), "1.3 without jump at {step} ms");
+        assert!(caught(version(1.3), 127), "1.3 at {step} ms");
+        assert!(!caught(version(1.4), 0), "1.4 without jump at {step} ms");
+        assert!(caught(version(1.4), 127), "1.4 at {step} ms");
+    }
+}
+
+/// JA+ 2.4 restarts the shimmy only once it has finished: a torso still in it keeps its
+/// timer, a finished one starts again.
+#[test]
+fn the_shimmy_restarts_only_once_finished() {
+    let strafe = |torso_timer: i32| {
+        let mut predictor = hanging(BOTH_LEDGE_HOLD, 50);
+        predictor.state.torso_anim = BOTH_LEDGE_LEFT;
+        predictor.state.torso_timer = torso_timer;
+        predictor.hold_ledge(
+            &mut UserCommand {
+                right_move: -127,
+                ..UserCommand::default()
+            },
+            &Block,
+        );
+        (predictor.state.legs_anim, predictor.state.torso_timer)
+    };
+    assert_eq!(strafe(200), (BOTH_LEDGE_LEFT, 200));
+    // Started again, to its length less the hold-less part.
+    let (legs, timer) = strafe(0);
+    assert!(legs == BOTH_LEDGE_LEFT && timer > 400, "{timer}");
+}
+
+/// On JA+, the stock wall hold leaves any ledge animation alone, even without the
+/// animations to predict the ledge with; elsewhere it is the stock hold.
+#[test]
+fn the_wall_hold_leaves_a_ledge_alone_on_ja_plus() {
+    for (rules, kept) in [(ja_plus(), true), (JaPlusRules::default(), false)] {
+        let mut predictor = hanging(BOTH_LEDGE_HOLD, 50);
+        predictor.config.ja_plus = rules;
+        predictor.animation_lengths = None;
+        predictor.hold_wall(&mut UserCommand::default(), &Block);
+        assert_eq!(
+            predictor.state.movement_flags & PMF_STUCK_TO_WALL != 0,
+            kept,
+            "{rules:?}"
+        );
+    }
 }

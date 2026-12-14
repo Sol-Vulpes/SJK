@@ -33,16 +33,22 @@ picture, a head icon and two initials. Not verified in a live game.
 
 ## JA+ ledge grab, plugin 10 (13/12/2026)
 
-`feat/japlus-ledge-grab`, on `feat/japlus-sp-cartwheel` (Sanjisan). JA+'s ledge grab
+`feat/japlus-ledge-grab`, on `feat/japlus-sp-cartwheel` (Sanjisan, PR #508, stacked on
+#507 for the plugin version it carries). JA+'s ledge grab
 (`jp_ledgeGrab`, `jp_cinfo` bit 16 with the GLA animations' bit 15; the JoF public server
 publishes both, `jp_cinfo` 118227) is now predicted, so `japlus.plugin 10` and Settings >
 Mods switch it. JA+ is closed source: the move is VisionJK's rebuild of the JA+ module
 (Blackwolf1337/visionjk `codemp/game/bg/bg_pmove.c`, `LedgeTrace`, `PM_CheckGrab`,
 `PM_SetVelocityforLedgeMove`, `PM_AdjustAngleForWallGrap`), which VisionJK says it never
 saw a human player use ([pmove_japlus_ledge.rs](../crates/sjk-game-jka/src/pmove_japlus_ledge.rs)).
-A JA+ server offers it to plugin clients of 1.3 or later; SJK reports 1.4, so the grab is
-tried in the air wall jump before the wall grab. The hang, shimmy, climb and drop run
-after the stock wall holds, which leave a ledge alone on JA+, and EternalJK's freeze of
+A JA+ server offers it to plugin clients of 1.3 or later, by the version the `cjp_client`
+sent reports (`JaPlusRules::player_plugin_version`, from #507): from 1.4, SJK's own, the
+grab is tried in the air wall jump before the wall grab; at 1.3 after every air move's jump
+check, as JA+ does for older plugins (VisionJK `PM_AirMove`). The hang, shimmy, climb and
+drop run after the stock wall holds, which leave any ledge animation alone on JA+, with or
+without the animations to predict it. The shimmy restarts its animation only once it has
+finished, as JA+ 2.4's pace flag does (VisionJK restarts it outright; from Sol's review),
+which only a torso still in the shimmy can tell apart. EternalJK's freeze of
 the ledge animations gives way while the ledge is predicted. Their timing is the length of
 JA+'s ledge animations, which only JA+'s `_humanoid` has (`japlus_gla_anims.pk3`, mounted
 over the retail one by name): without it nothing is predicted. The climb's speed windows
@@ -53,10 +59,14 @@ neck and head their angles, through the pose's `still_spine`. Sanjisan's first t
 JoF showed the upper body swinging into and away from the wall with the camera.
 Verified: unit tests in `pmove::japlus_ledge` (the ordinals, the point comparison, the grab
 against a block, the server, player and animation conditions, the hang's keys, the end of
-the grab, a missing wall, the climb's and shimmy's speeds, and grab, hang and climb onto
-the top through `predict_command`), the plugin listing and Settings rows, the still spine. Tested in game by Sanjisan on the
+the grab, a missing wall, the climb's and shimmy's speeds, the shimmy's restart, the wall
+hold on JA+, and through `predict_command` at 8, 7, 4 and 3 ms commands grab, hang and climb
+onto the top and the grab by plugin version 1.2, 1.3 and 1.4), the preference test with
+bit 10, the plugin listing and Settings rows, the still spine. Tested in game by Sanjisan on the
 JoF JA+ server: the grab, hang and climb, and the body held still looking straight up and
-down. Not verified: the shimmy and the drop seen by another client.
+down; after the review, again at `com_maxfps` 125, 142, 250 and 333 (8, 7, 4 and 3 ms
+commands): grab, hang, shimmy, climb and drop. Not verified: the shimmy and the drop seen
+by another client.
 
 ## JA+ attacks out of cartwheels, plugin 13 (14/12/2026)
 

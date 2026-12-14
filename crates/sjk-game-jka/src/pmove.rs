@@ -2209,6 +2209,12 @@ impl Predictor {
         context: &MoveContext,
     ) {
         self.check_jump(command, bounds, ground, collision, context);
+        // JA+ tries the ledge grab here for plugins before 1.4, and the move goes on after
+        // a grab (VisionJK `bg_pmove.c` `PM_AirMove`, about line 3425); 1.4 tries it in
+        // the air wall jump instead.
+        if !self.config.ja_plus.ledge_grab_in_wall_jump() {
+            self.check_ledge_grab(command, bounds, collision);
+        }
         self.friction_for_command(seconds, ground, command);
         let style = self.japro_style();
         let surf = style.is_some_and(|rules| rules.style == japro_movement::Style::Surf);

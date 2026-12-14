@@ -98,6 +98,8 @@ pub const PLUGIN_NO_LEDGE_GRAB: u32 = 1 << 10;
 pub const SJK_PLUGIN_VERSION: f32 = 1.4;
 /// The first plugin version JA+ serves its plugin moves to (`BG_pluginVersion(...) >= 1.3f`).
 pub(crate) const PLUGIN_MOVES_VERSION: f32 = 1.3;
+/// The plugin version from which JA+ checks the ledge grab inside the air wall jump.
+const LEDGE_IN_WALL_JUMP_VERSION: f32 = 1.4;
 /// The `dmflags` bit with which a JA+ server keeps the original collision boxes.
 const JP_DF_OLD_COLLISION: i32 = 256;
 /// `jp_gripSpeedScale`'s default (VisionJK `codemp/game/japlus/g_japlus_xcvar.h:102`).
@@ -190,7 +192,17 @@ impl JaPlusRules {
     /// its animations, for a player whose `cp_pluginDisable` leaves bit 10 clear (VisionJK
     /// `PM_CheckGrab`; SJK reports a 1.4 plugin, past its 1.3 floor).
     pub(crate) fn ledge_grab(self) -> bool {
-        self.enabled && self.ledge_grab_allowed && !self.player_no_ledge_grab
+        self.enabled
+            && self.ledge_grab_allowed
+            && !self.player_no_ledge_grab
+            && self.player_plugin_version >= PLUGIN_MOVES_VERSION
+    }
+
+    /// Whether JA+ tries the ledge grab in the air wall jump, before the wall grab (a 1.4
+    /// plugin or later, VisionJK `bg_pmove.c` about line 2919), or else after the jump
+    /// check of the air move (about line 3425).
+    pub(crate) fn ledge_grab_in_wall_jump(self) -> bool {
+        self.player_plugin_version >= LEDGE_IN_WALL_JUMP_VERSION
     }
 
     /// Whether the flip over turns and locks the view (`bg_pmove.c:12119-12135`).

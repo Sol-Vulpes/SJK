@@ -344,13 +344,18 @@ impl Predictor {
                 } else {
                     BOTH_LEDGE_RIGHT
                 };
+                // VisionJK restarts the shimmy outright; JA+ 2.4 restarts it only once it
+                // has finished (its own pace flag, Sol's review of #508). The legs come
+                // from the hang, so only a torso still in the shimmy can differ.
+                let restart = if self.state.torso_timer <= 0 {
+                    SETANIM_FLAG_RESTART
+                } else {
+                    0
+                };
                 self.wall_animation(
                     SETANIM_BOTH,
                     shimmy,
-                    SETANIM_FLAG_OVERRIDE
-                        | SETANIM_FLAG_HOLD
-                        | SETANIM_FLAG_HOLDLESS
-                        | SETANIM_FLAG_RESTART,
+                    SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD | SETANIM_FLAG_HOLDLESS | restart,
                 );
                 self.state.weapon_time = self.state.legs_timer;
             }

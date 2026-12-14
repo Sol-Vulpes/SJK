@@ -431,10 +431,15 @@ impl Predictor {
     /// holding jump keeps a wall until letting go (`:1621-1641`, from level 2 on JA+); on
     /// JA+ the held wall does not turn the view, which follows the mouse
     /// ([`crate::pmove_debug_melee`]).
-    fn hold_wall(&mut self, command: &mut UserCommand, collision: &impl MovementCollision) {
+    pub(super) fn hold_wall(
+        &mut self,
+        command: &mut UserCommand,
+        collision: &impl MovementCollision,
+    ) {
         // A JA+ server's ledge has its own handling (`BG_InLedgeMove` first thing in its
-        // `PM_AdjustAngleForWallJump`), which keeps its wall flag.
-        if self.ledge_moves_known() && super::japlus_ledge::in_ledge_move(self.state.legs_anim) {
+        // `PM_AdjustAngleForWallJump`), which keeps its wall flag: on any ledge animation,
+        // whether or not this client has the animations to predict the ledge with.
+        if self.config.ja_plus.enabled && super::japlus_ledge::in_ledge_move(self.state.legs_anim) {
             return;
         }
         let rebounding = |animation| rebound_jump(animation) || rebound_hold(animation);
@@ -844,7 +849,9 @@ impl Predictor {
         {
             // A JA+ server tries its ledge grab first for a 1.4 plugin, which SJK reports
             // (VisionJK `bg_pmove.c:2919-2921`); the wall grab only if none was caught.
-            if self.check_ledge_grab(command, bounds, collision) {
+            if self.config.ja_plus.ledge_grab_in_wall_jump()
+                && self.check_ledge_grab(command, bounds, collision)
+            {
             } else if rules.wall_grabs {
                 self.grab_wall(command, bounds, collision, context);
             }
