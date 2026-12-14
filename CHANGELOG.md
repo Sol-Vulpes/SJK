@@ -30,7 +30,15 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1215.1 (Beta) | 15/12/2026
+
+Livelier rig models: hair and cloth that swing, float and blow, toon outlines, and a new chat style with players' pictures.
+
+> Rig model hair: Rig models can make hair, tails and capes swing on as you stop or turn, float in water and blow in explosions and Force pushes.
+> Rig outlines: Rig models can draw a toon outline round their silhouette, as anime models have.
+> Saber stance: Rig models in the strong (red) stance keep the blade beside their head, not through it.
+> Chat pictures: A new chat style, `cg_chatStyle pictures`, shows each sender's picture in place of the SJK, client and clan emblems.
+> Larger text: The main menu's highlight grows to fit a larger menu text size or wider letter spacing.
 
 - Rig models: an `outline` line in the manifest gives a model a toon outline, as anime models have, round every surface or one material in its own width and colour (or none), following the silhouette from every side and moving with the hair and cloth _(Kushina, PR #478)_
 - Rig models: a `dynamic` line can say `inertia`, so hair, tails and cloth swing on when the player stops from a run, are left behind as they start, jump or cut sideways, drop on and bounce as they land and fly out as they turn _(Kushina, PR #479)_
@@ -38,6 +46,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Rig models: a `dynamic` line can say `float`, so hair and cloth float up and drift in water _(Kushina, PR #484)_
 - Rig models: hair and capes with `drag` are blown by explosions and by a Force Push or Pull nearby _(Kushina, PR #487)_
 - Rig models keep the saber blade out of their own head in the strong (red) stance: the right arm moves the blade aside and the hand stays on the hilt _(Sanjisan, PR #503)_
+- SJK chat: a third chat style, `cg_chatStyle pictures` (Settings > Chat > Chat style), shows each sender's round picture where SJK's emblem goes (their hub picture, else their model's head, else their initial), keeps their tick, and leaves out the SJK, client and clan emblems _(Sol)_
 - Larger text, cleaner menus: if you play with a bigger menu text size or wider letter spacing (Settings > Interface), the main menu's highlight now grows to fit every word, and the line under it moves down to stay clear, instead of letters spilling out of the bubble _(Sanjisan, PR #506, after Kushina's report)_
 
 ## 2026.1213.1 (Beta) | 13/12/2026
