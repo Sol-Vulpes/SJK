@@ -409,6 +409,49 @@ back at a share of a half) is kept. The last line on a material wins, names are
 case-insensitive, and a material the glTF does not have is logged. Only the normals change,
 once at load: nothing a frame.
 
+### Outlines
+
+An `outline <width> [#rrggbb]` line gives every surface a toon outline (06/12/2026), as
+anime models have, `width` in game units, the colour black unless named. Tried in a game
+on a player-sized anime model: 0.4 read as a thick line, 0.15 as the fine one wanted; much
+under that (0.1) a line can drop under a pixel at a distance. `outline <material> <width> [#rrggbb]`
+gives one glTF material its own, and `outline <material> none` none; a material's own
+line wins over the line for every surface, and of two lines for the same, the later.
+Material names are matched ignoring case; a line naming a material no surface has is
+logged when the model loads.
+
+```
+outline 0.15 #2a1a1a    // every surface: a dark brown line
+outline Hair 0.1 #3a2030
+outline Eyes none       // eyes, mouth, lashes: no line
+```
+
+It is drawn as an inverted hull, the way such models draw theirs, built at load in
+[rig_outline.rs](../crates/sjk-viewer/src/rig_outline.rs): each outlined surface gets a
+shell, its vertices pushed out along their normals by the width, its triangles turned
+the other way round, drawn with the shader `sjk/rigOutline` (unlit, the vertex colour,
+which carries the line's colour). The game's culling hides the shell's side facing the
+camera, so it shows only round the surface's edge, where it stands out behind it: a line
+that follows the silhouette from every side, and where an arm crosses the body, along the
+arm. The shell keeps every vertex's joints and weights, so it is skinned, swung by the
+chains and planted with its surface; it costs one more draw of the outlined vertices and
+nothing more per frame. Lines inside a surface (folds, the nose) are not drawn: they stay
+in the texture.
+
+The vertices at one place (a UV seam, a hard edge, where two surfaces meet) are pushed
+along their normals' mean, or the shell would split open there; only normals less than
+120 degrees apart are averaged, so a cloth's front and back layers, modelled as two at
+one place, each keep their own. A material lit round ([Round light](#round-light-anime-faces))
+is pushed along its normals as modelled, not as turned for the light. The shells are built after the feet are planted, so a
+sole's shell, the width below it, does not lift the model. It replaces the outline
+shells some packs model by hand, which need their own weights (copied from the skin
+under them, or the chin shows black marks) and double the pack's vertices.
+
+What wants `none`: a cut-out or see-through surface (hair cards, lashes, a veil) outlines
+its whole triangles, not what its texture shows; a one-sided sheet drawn from both sides
+(`cull disable`) shows its shell from behind as a dark layer, where a sheet modelled with
+its back faces (as the add-on's two-sided cloth is) is fine.
+
 ### Bolts on the rig
 
 The driver's bolts (`*r_hand`, `*l_hand`, `*head_top`, the feet, cosmetics, the
@@ -467,6 +510,7 @@ held the hilt where Kyle does.
 | Eyes on the look target | `Eyes` and `turn` in [rig_eyes.rs](../crates/sjk-viewer/src/rig_eyes.rs), `look_point` and `Scratch::look_at` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs) |
 | Dynamic joints (tails, capes), their settings and body capsules | `Settings`, `Capsule`, `Chains`, `simulate` and `on_the_ground` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs), `ground_under` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `ground_plane` and `Scratch::stand_on` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `dynamic_settings` and `body_capsules` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `RigModel::pose_after` |
 | Feet planted on the driver's ground | `Feet`, `Soles`, `sole`, `RigModel::with_feet`, `with_soles` and `planted` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), the ignored tests `feet_against_the_driver` and `walk_against_the_driver` |
+| Outlines: lines, shells, their shader | `parse`, `shells` and `mount` in [rig_outline.rs](../crates/sjk-viewer/src/rig_outline.rs), `RigModel::load`, the vertex colour in `rig_gpu_vertex` ([actor_load.rs](../crates/sjk-viewer/src/actor_load.rs)) |
 | Left hand put on a two-handed hilt | `LeftGrip` in [rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs), `RigModel::grip_hilt`, called after the pose in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `lineup_beside_a_stock_model` |
 | Bolts and Force points moved onto the rig | `PlayerPreview::bolt`, `RigModel::retarget_bolt` and `retarget_point`, [force_bones.rs](../crates/sjk-viewer/src/force_bones.rs) |
 | Dismemberment skipped, JoF first-person body off | [dismember.rs](../crates/sjk-viewer/src/dismember.rs), [actor_world_submission.rs](../crates/sjk-viewer/src/actor_world_submission.rs) |
@@ -493,6 +537,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
 | `roundlight <material> [<share>]` | that glTF material is lit as if round, its normals turned by the share (0 to 1) out from its middle (see [Round light](#round-light-anime-faces)) | none; share 0.7 |
+| `outline <width> [#rrggbb]`, `outline <material> <width> [#rrggbb]`, `outline <material> none` | a toon outline round every surface, or one glTF material's own, width in game units (see [Outlines](#outlines)) | none; black |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
 | `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [hands] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [taper <ratio>] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms`, the hands with `hands` and the head with `head`, trailing behind the player's movement with `drag`, blown by a gusting breeze with `breeze`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no hands, no head, breeze 0, no shape, taper 1 |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
@@ -502,7 +547,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`) does not load at all,
 rather than dropping that line.
 
 ### Variants

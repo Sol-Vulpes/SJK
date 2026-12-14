@@ -200,6 +200,8 @@ pub(crate) struct Manifest {
     /// `roundlight` lines: a glTF material lit as if round ([`round_normals`]), and how
     /// much (0 to 1).
     pub(crate) rounds: Vec<(String, f32)>,
+    /// `outline` lines: the toon outline of every surface or of one material ([`outline`]).
+    pub(crate) outlines: Vec<outline::Outline>,
 }
 
 /// The driver's bones whose rig joints (from their bone map entry to the joint it
@@ -350,6 +352,7 @@ impl Manifest {
             layers: Vec::new(),
             eyes: Vec::new(),
             rounds: Vec::new(),
+            outlines: Vec::new(),
         };
         for (number, line) in text.lines().enumerate() {
             let line = line.split("//").next().unwrap_or("").trim();
@@ -411,6 +414,9 @@ impl Manifest {
                 ["eyes", joints @ ..] if !joints.is_empty() => manifest
                     .eyes
                     .extend(joints.iter().map(|joint| (*joint).to_owned())),
+                ["outline", rest @ ..] => manifest
+                    .outlines
+                    .push(outline::parse(rest).ok_or_else(bad)?),
                 ["map", joint, bone] => manifest.map.push(entry(joint, bone, Align::Rest)),
                 ["map", joint, bone, "as", other] => {
                     manifest
@@ -659,10 +665,23 @@ pub(crate) fn sole(mesh: &Glm) -> Option<f32> {
 #[derive(Clone, Debug)]
 pub(crate) struct Surface {
     pub(crate) shader: String,
-    /// Its glTF material's name, which `roundlight` lines name.
+    /// Its glTF material's name, which `outline` and `roundlight` lines name.
     pub(crate) material: Option<String>,
+    /// The normals as modelled, where a `roundlight` line turned them; else empty. An
+    /// outline's shell is pushed out along these, or it would lean off the surface.
+    pub(crate) modelled_normals: Vec<[f32; 3]>,
+    /// For an outline's shell ([`outline`]), the outline's colour.
+    pub(crate) outline: Option<[f32; 3]>,
     pub(crate) vertices: Vec<Vertex>,
     pub(crate) indices: Vec<u32>,
+}
+
+impl Surface {
+    /// Its vertices' colour: an outline shell's, white for the others.
+    pub(crate) fn vertex_color(&self) -> [f32; 4] {
+        self.outline
+            .map_or([1.0; 4], |[red, green, blue]| [red, green, blue, 1.0])
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -895,16 +914,15 @@ fn round_normals(surfaces: &mut [Surface], rounds: &[(String, f32)]) {
             continue;
         }
         let middle = (low + high) * 0.5;
-        for vertex in surfaces
-            .iter_mut()
-            .filter(|surface| named(surface))
-            .flat_map(|surface| &mut surface.vertices)
-        {
-            let out = (Vec3A::from_array(vertex.position) - middle).normalize_or_zero();
-            let normal = Vec3A::from_array(vertex.normal);
-            let turned = normal.lerp(out, share).normalize_or_zero();
-            if out != Vec3A::ZERO && turned != Vec3A::ZERO {
-                vertex.normal = turned.to_array();
+        for surface in surfaces.iter_mut().filter(|surface| named(surface)) {
+            surface.modelled_normals = surface.vertices.iter().map(|v| v.normal).collect();
+            for vertex in &mut surface.vertices {
+                let out = (Vec3A::from_array(vertex.position) - middle).normalize_or_zero();
+                let normal = Vec3A::from_array(vertex.normal);
+                let turned = normal.lerp(out, share).normalize_or_zero();
+                if out != Vec3A::ZERO && turned != Vec3A::ZERO {
+                    vertex.normal = turned.to_array();
+                }
             }
         }
     }
@@ -981,6 +999,12 @@ impl RigModel {
             .with_feet(driver, sole(driver_mesh))
             .with_soles(driver, driver_mesh);
         rig.left_grip = grip::LeftGrip::new(&rig, driver, driver_mesh);
+        // After the feet: a shell's sole lies the outline's width under the surface's.
+        for problem in outline::unknown_materials(&rig.surfaces, &manifest.outlines) {
+            crate::log::progress(format_args!("rig model {directory}: {problem}"));
+        }
+        let shells = outline::shells(&rig.surfaces, &manifest.outlines);
+        rig.surfaces.extend(shells);
         rig.borrow_clips(vfs, directory, &path, driver);
         Ok(rig)
     }
@@ -1536,6 +1560,8 @@ impl RigModel {
                 Ok(Surface {
                     shader,
                     material,
+                    modelled_normals: Vec::new(),
+                    outline: None,
                     vertices,
                     indices,
                 })
@@ -2173,6 +2199,8 @@ mod dynamics;
 mod eyes;
 #[path = "rig_grip.rs"]
 mod grip;
+#[path = "rig_outline.rs"]
+pub(crate) mod outline;
 #[path = "rig_stock.rs"]
 mod stock;
 

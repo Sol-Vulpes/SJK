@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Rig models: an `outline` line in the manifest gives a model a toon outline, as anime models have, round every surface or one material in its own width and colour (or none), following the silhouette from every side and moving with the hair and cloth _(Kushina, PR #478)_
+
 ## 2026.1213.1 (Beta) | 13/12/2026
 
 Better crash reports: crashes that used to say nothing now say where they happened, so they can be fixed.

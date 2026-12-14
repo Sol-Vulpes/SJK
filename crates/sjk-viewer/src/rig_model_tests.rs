@@ -167,6 +167,36 @@ fn an_eyes_line_names_the_joints_that_look() {
 }
 
 #[test]
+fn outline_lines_are_read_in_order_and_a_bad_one_rejects_the_manifest() {
+    let parsed = manifest("outline 0.4 #2a1a1a\noutline Hair 0.3\noutline Eyes none\n");
+    let named: Vec<_> = parsed
+        .outlines
+        .iter()
+        .map(|line| (line.material.as_deref(), line.width))
+        .collect();
+    assert_eq!(
+        named,
+        [(None, 0.4), (Some("Hair"), 0.3), (Some("Eyes"), 0.0)]
+    );
+    assert!(manifest("").outlines.is_empty());
+    assert!(Manifest::parse("outline").is_err());
+    assert!(Manifest::parse("outline 0.4 black").is_err());
+}
+
+#[test]
+fn a_surface_keeps_its_materials_name_and_an_outline_shell_its_colour() {
+    let mut model = rig();
+    model.primitives[0].material = Some("Body".into());
+    let rig = RigModel::fit(model, "", &manifest(""), &driver()).unwrap();
+    let body = &rig.surfaces[0];
+    assert_eq!(body.material.as_deref(), Some("Body"));
+    assert_eq!(body.vertex_color(), [1.0; 4]);
+    let shells = outline::shells(&rig.surfaces, &manifest("outline 0.5 #ff0000").outlines);
+    assert_eq!(shells[0].shader, outline::SHADER);
+    assert_eq!(shells[0].vertex_color(), [1.0, 0.0, 0.0, 1.0]);
+}
+
+#[test]
 fn a_look_target_comes_into_the_model_space_at_its_eyes() {
     // An actor at the origin facing the world's +X: the model's front is -Y.
     let point = Vec3A::from_array(look_point([0.0; 3], 0.0, [100.0, 0.0, 0.0]));
