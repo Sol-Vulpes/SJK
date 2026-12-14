@@ -33,6 +33,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - Rig models: an `outline` line in the manifest gives a model a toon outline, as anime models have, round every surface or one material in its own width and colour (or none), following the silhouette from every side and moving with the hair and cloth _(Kushina, PR #478)_
+- Rig models: a `dynamic` line can say `inertia`, so hair, tails and cloth swing on when the player stops from a run, are left behind as they start, jump or cut sideways, drop on and bounce as they land and fly out as they turn _(Kushina, PR #479)_
 
 ## 2026.1213.1 (Beta) | 13/12/2026
 
