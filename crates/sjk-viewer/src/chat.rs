@@ -5,6 +5,7 @@ mod card;
 mod editing;
 mod editor;
 pub(crate) mod emoji;
+pub(crate) mod faces;
 mod feed_gif;
 pub(crate) mod find_blade;
 pub(crate) mod incoming_color;
@@ -195,6 +196,8 @@ pub(crate) struct ChatOverlay {
     spoken: [u32; sjk_protocol::PLAYER_CAPACITY],
     /// What the marks were worked out from.
     marks_key: Option<marks::MarksKey>,
+    /// The senders' pictures' sources, for `cg_chatStyle pictures` (`chat/faces.rs`).
+    faces: faces::Faces,
     layout_viewport: [f32; 2],
     scoreboard_layout: crate::scoreboard::behavior::ChatLayout,
     /// The room the status bars keep at the screen's edges: the feed stays inside it.
@@ -399,6 +402,7 @@ impl ChatOverlay {
             slot_marks: Vec::new(),
             spoken: [0; sjk_protocol::PLAYER_CAPACITY],
             marks_key: None,
+            faces: faces::Faces::default(),
             layout_viewport: [0.0; 2],
             scoreboard_layout: crate::scoreboard::behavior::ChatLayout::Normal,
             edges: crate::status_bar::Reserved::NONE,
@@ -852,6 +856,48 @@ impl ChatOverlay {
         to.unread = 0;
         // Already open: no fade-in on the new world's clock.
         to.opened_ms = 0;
+    }
+
+    /// Keep the senders' pictures' sources in step, for `cg_chatStyle pictures`
+    /// (`chat/faces.rs`): each slot's model in `game` (none outside a game) and, every
+    /// [`faces::VERSIONS_EVERY`], the pictures' versions the hub gave. Another style
+    /// keeps nothing.
+    pub(crate) fn follow_faces(
+        &mut self,
+        game: Option<&sjk_protocol::GameState>,
+        now: std::time::Instant,
+    ) {
+        if game.is_none() && self.shown_for_shot() {
+            // A world shot has no session; it sets its pictures itself.
+            return;
+        }
+        if self.options.style != style::Style::Pictures {
+            self.faces.clear();
+            return;
+        }
+        self.faces
+            .set_heads(game.map(faces::heads).unwrap_or_default());
+        if self.faces.versions_due(now) {
+            self.faces.set_versions(faces::versions());
+        }
+    }
+
+    /// The model head icon the pictures style wants cut this frame, taken: its slot and
+    /// the key to keep it under ([`crate::avatars::insert_local`]). The frame cuts it or
+    /// says it could not with [`Self::head_missing`].
+    pub(crate) fn head_to_cut(&mut self) -> Option<(u16, u64)> {
+        self.faces.take_wanted()
+    }
+
+    /// The head icon under `key` could not be had: its senders show their initial.
+    pub(crate) fn head_missing(&mut self, key: u64) {
+        self.faces.head_missing(key);
+    }
+
+    /// Each slot's model head key, as the frame sets it (world shots).
+    #[cfg(test)]
+    pub(crate) fn set_heads_for_shot(&mut self, heads: Vec<u64>) {
+        self.faces.set_heads(heads);
     }
 
     /// What SJK knows of each slot's player, as the frame sets it (world shots).

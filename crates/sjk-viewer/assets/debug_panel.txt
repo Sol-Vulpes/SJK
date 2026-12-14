@@ -24,6 +24,16 @@
 
 # ---- Console & chat ----
 
+[chat-pictures]
+area: Console & chat
+title: Chat style "pictures": sender pictures instead of SJK/EJK/JoF emblems (14/12/2026)
+change: Settings > Chat > Chat style now offers sjk, classic and pictures (cg_chatStyle).
+change: pictures: hub picture, else model head icon, else initial; tick kept; no emblems.
+test: cg_chatStyle pictures on a server: SJK players show their picture, others their head.
+test: An SJK chat line from someone off this server shows their picture (or initial).
+test: Switch back to sjk and classic: both look as before.
+note: Holocron drops and SJK team lines keep their own look.
+
 [mentions]
 area: Console & chat
 title: @mentions: gold line, ping, flash and banner; @ lists people (headshots, 09/12/2026)

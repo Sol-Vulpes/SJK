@@ -204,6 +204,9 @@ impl ChatOverlay {
 
     fn build_feed(&mut self, font: &UiFont, g: &Geometry, ms: u64) {
         let active = self.is_typing() || self.options.history;
+        // Each sender's picture in place of the emblems (`chat/faces.rs`).
+        let pictures = self.options.style == style::Style::Pictures;
+        let now = std::time::Instant::now();
         let limit = self.options.lines;
         self.follow_gif_switch();
         // The links' places, for Ctrl+C on one while the pointer is free (`links.rs`).
@@ -233,9 +236,10 @@ impl ChatOverlay {
                 continue;
             }
             // A line with a sender flows from its name's row ([`sjk_line`]).
-            let indent = line_marks(line, &self.slot_marks).map_or(0.0, |(name, marks)| {
-                sjk_line::Prefix::new(name, marks, font, g).width()
-            });
+            let indent = line_marks(line, &self.slot_marks, pictures)
+                .map_or(0.0, |(name, marks)| {
+                    sjk_line::Prefix::new(name, marks, font, g).width()
+                });
             let wrap_width = g.width - 12.0 * g.scale;
             // An SJK line's GIF under its text takes room of its own (`feed_gif.rs`).
             let gif = self.gif_shown(index);
@@ -275,7 +279,7 @@ impl ChatOverlay {
         if self.options.backdrop > 0.0 {
             for (&origin, &(index, _, alpha, _)) in origins.iter().zip(&visible[..count]) {
                 let line = &self.lines[index];
-                let prefix = line_marks(line, &self.slot_marks)
+                let prefix = line_marks(line, &self.slot_marks, pictures)
                     .map(|(name, marks)| sjk_line::Prefix::new(name, marks, font, g));
                 backdrop::draw(
                     &mut self.ui,
@@ -304,7 +308,7 @@ impl ChatOverlay {
         for (token, (index, _, alpha, gif)) in visible[..count].iter().copied().enumerate().rev() {
             let [x, y] = origins[token];
             let line = &self.lines[index];
-            let Some((name, marks)) = line_marks(line, &self.slot_marks) else {
+            let Some((name, marks)) = line_marks(line, &self.slot_marks, pictures) else {
                 // No sender: the server's own words, as one text.
                 for (row, range) in line.wrap.rows[..line.wrap.len].iter().enumerate() {
                     let truncated = row + 1 == line.wrap.len && range.end < line.body.len();
@@ -349,6 +353,16 @@ impl ChatOverlay {
                 }
                 continue;
             };
+            let mut marks = marks;
+            if marks.face.is_some() {
+                marks.face = Some(line_face(
+                    &mut self.faces,
+                    &self.slot_marks,
+                    line,
+                    name,
+                    now,
+                ));
+            }
             let prefix = sjk_line::Prefix::new(name, marks, font, g);
             let hovered = active && self.ui.token_hovered(token as u16);
             // The only difference between the two chats: the SJK chat's gold (or a
@@ -466,7 +480,39 @@ impl ChatOverlay {
 /// with no sender (a server's words). A game line's sender the hub knows in that slot
 /// gets SJK's emblem, the verified tick and the name as they wear it
 /// (`chat/marks.rs`).
+///
+/// With `pictures` (`cg_chatStyle pictures`, `chat/faces.rs`) a person's line gets a
+/// picture in place of SJK's emblem, their client's icon and their clan's emblem: its
+/// [`sjk_line::Marks::face`] is a stand-in here, which [`line_face`] fills where the
+/// line is drawn. A drop and the SJK team's lines keep their own look.
 fn line_marks<'a>(
+    line: &'a ChatLine,
+    slots: &'a [super::marks::SlotMark],
+    pictures: bool,
+) -> Option<(&'a str, sjk_line::Marks<'a>)> {
+    let found = person_marks(line, slots)?;
+    let person = line
+        .hub
+        .as_ref()
+        .is_none_or(|hub| hub.tier.is_none() && !hub.official);
+    Some(if pictures && person {
+        let (name, marks) = found;
+        (
+            name,
+            sjk_line::Marks {
+                sjk: false,
+                icon: None,
+                face: Some(super::faces::Face::Blank),
+                ..marks
+            },
+        )
+    } else {
+        found
+    })
+}
+
+/// [`line_marks`] in SJK's look.
+fn person_marks<'a>(
     line: &'a ChatLine,
     slots: &'a [super::marks::SlotMark],
 ) -> Option<(&'a str, sjk_line::Marks<'a>)> {
@@ -488,6 +534,7 @@ fn line_marks<'a>(
             emoji: &hub.emoji,
             accent: hub.official,
             blade: hub.prize.and_then(|prize| prize.skin),
+            face: None,
         };
         return Some((&line.name, marks));
     }
@@ -539,11 +586,46 @@ fn line_marks<'a>(
         emoji: mark.map_or("", |mark| mark.emoji.as_str()),
         accent: false,
         blade: None,
+        face: None,
     };
     let name = mark
         .and_then(|mark| mark.name.as_deref())
         .unwrap_or(&line.name);
     Some((name, marks))
+}
+
+/// The picture of `line`'s sender, shown as `name` (`chat/faces.rs`): an SJK chat line's
+/// by its key (and the slot that key holds here, for the model's head), a game line's by
+/// its sender's slot, the player's own encrypted whisper's by its recipient's.
+fn line_face(
+    faces: &mut super::faces::Faces,
+    slots: &[super::marks::SlotMark],
+    line: &ChatLine,
+    name: &str,
+    now: std::time::Instant,
+) -> super::faces::Face {
+    if let Some(hub) = &line.hub {
+        let slot = (!hub.key_id.is_empty())
+            .then(|| slots.iter().position(|mark| mark.key_id == hub.key_id))
+            .flatten();
+        let version = slot.map_or("", |slot| slots[slot].avatar.as_str());
+        return faces.face(&hub.key_id, version, slot, name, now);
+    }
+    let slot = if line.encrypted && line.sender.is_none() {
+        line.recipient.map(usize::from)
+    } else {
+        line.sender.map(|target| usize::from(target.slot()))
+    };
+    let mark = slot
+        .and_then(|slot| slots.get(slot))
+        .filter(|mark| mark.sjk);
+    faces.face(
+        mark.map_or("", |mark| mark.key_id.as_str()),
+        mark.map_or("", |mark| mark.avatar.as_str()),
+        slot,
+        name,
+        now,
+    )
 }
 
 /// One wrapped row of a message body and the emojis its marks stand for.
@@ -1063,7 +1145,7 @@ mod tests {
         assert!(chat.receive_encrypted(None, (4, "Creyon"), "hi", false, now));
         let mut slots = vec![SlotMark::default(); crate::chat_mutes::SLOTS];
         let line = chat.lines.back().expect("the line");
-        let (name, marks) = super::line_marks(line, &slots).expect("marks");
+        let (name, marks) = super::line_marks(line, &slots, false).expect("marks");
         assert_eq!((name, marks.label), ("To Creyon", "ENCRYPTED"));
         assert!(
             marks.mark.is_none() && marks.emoji.is_empty(),
@@ -1075,7 +1157,7 @@ mod tests {
             emoji: "x".to_owned(),
             ..Default::default()
         };
-        let (_, marks) = super::line_marks(line, &slots).expect("marks");
+        let (_, marks) = super::line_marks(line, &slots, false).expect("marks");
         assert!(marks.sjk && marks.mark.is_some());
         assert_eq!(marks.emoji, "x");
     }

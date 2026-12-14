@@ -1384,7 +1384,7 @@ that mode for the visit and leaves the player's choice as it was.
     readout opening its Readouts (moved there from Video, as the first-person
     weapon moved to Gameplay's camera rows), and the scoreboard's rows under a
     Scoreboard heading; Chat the chat box (Chat box: visibility, the chat's style
-    (`cg_chatStyle`, sjk or classic, since 23/11/2026, [client.md](client.md#chat-style)), text size,
+    (`cg_chatStyle`, sjk or classic since 23/11/2026, pictures since 14/12/2026, [client.md](client.md#chat-style)), text size,
     emojis, remembered channel, letter spacing and sender card size) and the SJK chat (SJK
     chat, its game-feed and console visibility, its GIFs, its video clips opt-in and
     the GIPHY key); Mods the asset browser (Packs), JA+ and

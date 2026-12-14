@@ -29,6 +29,9 @@ const LOGO_SIDE: f32 = 1.12;
 /// in the emblem's box: those icons are full discs, which at the starburst's side looked
 /// much bigger than SJK's emblem (Sol, 14/11/2026: the same size, the EJK one smaller).
 const ICON_SIDE: f32 = 0.9;
+/// A sender's picture's side against the text size (`cg_chatStyle pictures`,
+/// `chat/faces.rs`): a full disc as the client icons are, a touch larger so a face reads.
+const FACE_SIDE: f32 = 1.12;
 /// The channel label's size against the text size (10 pixels beside 16, as the name
 /// rows' labels were).
 const LABEL_SIZE: f32 = 0.625;
@@ -68,6 +71,9 @@ pub(in crate::chat) struct Marks<'a> {
     pub(in crate::chat) accent: bool,
     /// A grand find of this blade skin: it is drawn after the holocron's picture.
     pub(in crate::chat) blade: Option<&'static crate::unlockables::Unlockable>,
+    /// The sender's picture (`cg_chatStyle pictures`, `chat/faces.rs`), drawn where the
+    /// emblem goes; with one, no emblem at all. Measuring needs only that there is one.
+    pub(in crate::chat) face: Option<crate::chat::faces::Face>,
 }
 
 /// What a line's first row holds before its message, measured in the feed's font.
@@ -102,6 +108,8 @@ pub(in crate::chat) struct Prefix<'a> {
     /// A find's blade ([`Marks::blade`]) and the room it takes, its gap included.
     pub(in crate::chat) blade: Option<&'static crate::unlockables::Unlockable>,
     blade_width: f32,
+    /// The sender's picture in the emblem's box ([`Marks::face`]).
+    face: Option<crate::chat::faces::Face>,
 }
 
 impl<'a> Prefix<'a> {
@@ -112,7 +120,13 @@ impl<'a> Prefix<'a> {
         let label_size = size * LABEL_SIZE;
         Self {
             size,
-            logo: if marks.sjk { size * LOGO_SIDE } else { 0.0 },
+            logo: if marks.face.is_some() {
+                size * FACE_SIDE
+            } else if marks.sjk {
+                size * LOGO_SIDE
+            } else {
+                0.0
+            },
             logo_ink: if crate::chat::client_icons::texture(marks.icon)
                 == crate::ui_renderer::LOGO_TEXTURE
             {
@@ -134,7 +148,9 @@ impl<'a> Prefix<'a> {
             } else {
                 0.0
             },
-            jof: crate::jof_tag::clan(name),
+            // The pictures style shows no clan emblem.
+            jof: crate::jof_tag::clan(name).filter(|_| marks.face.is_none()),
+            face: marks.face,
             label: marks.label,
             label_width: if marks.label.is_empty() {
                 0.0
@@ -241,6 +257,60 @@ pub(in crate::chat) struct Line<'a> {
     pub(in crate::chat) prize: Option<(std::ops::Range<usize>, Color)>,
 }
 
+/// A sender's picture ([`crate::chat::faces::Face`]), `side` across, its left at `x`
+/// and centred on `middle`.
+fn draw_face(
+    ui: &mut MenuCanvas,
+    font: &UiFont,
+    face: crate::chat::faces::Face,
+    x: f32,
+    middle: f32,
+    side: f32,
+    alpha: f32,
+) {
+    use crate::chat::faces::Face;
+    let rect = Rect::new(x, middle - side * 0.5, side, side);
+    match face {
+        Face::Texture(texture) => {
+            let _ = ui.draw_list_mut().push(DrawCommand::TexturedQuad {
+                rect,
+                texture,
+                color: Color::new(1.0, 1.0, 1.0, alpha),
+            });
+        }
+        Face::StandIn(colour, initial) => {
+            let _ = ui.draw_list_mut().push(DrawCommand::RoundedRect {
+                rect,
+                radius: side * 0.5,
+                color: Color { a: alpha, ..colour },
+            });
+            let mut bytes = [0; 4];
+            let size = side * 0.6;
+            ui.text_aligned(
+                initial.encode_utf8(&mut bytes),
+                Rect::new(
+                    x,
+                    middle - font.capital_middle(size / font.height.max(1.0)),
+                    side,
+                    size * 1.15,
+                ),
+                size,
+                Color::new(1.0, 1.0, 1.0, alpha),
+                FontWeight::Semibold,
+                0.0,
+                sjk_ui::TextAlign::Center,
+            );
+        }
+        Face::Blank => {
+            let _ = ui.draw_list_mut().push(DrawCommand::RoundedRect {
+                rect,
+                radius: side * 0.5,
+                color: Color::new(1.0, 1.0, 1.0, 0.12 * alpha),
+            });
+        }
+    }
+}
+
 /// Draw `line` with its first row's top-left at `origin`, at `alpha`; returns the
 /// shown name's rectangle.
 pub(in crate::chat) fn draw(
@@ -255,7 +325,9 @@ pub(in crate::chat) fn draw(
     let [x, y] = origin;
     let size = prefix.size;
     let middle = y + font.capital_middle(size / font.height.max(1.0));
-    if prefix.logo > 0.0 {
+    if let Some(face) = prefix.face {
+        draw_face(ui, font, face, x, middle, prefix.logo, alpha);
+    } else if prefix.logo > 0.0 {
         let ink = prefix.logo_ink;
         let _ = ui.draw_list_mut().push(DrawCommand::TexturedQuad {
             rect: Rect::new(x + (prefix.logo - ink) * 0.5, middle - ink * 0.5, ink, ink),
@@ -751,6 +823,7 @@ mod tests {
             emoji: String::new(),
             name: Some("^5JoF^7 Sol 🦊".to_owned()),
             key_id: String::new(),
+            avatar: String::new(),
         };
         chat.receive(
             ServerEventKind::Chat,
