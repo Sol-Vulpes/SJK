@@ -38,6 +38,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Rig models: a `dynamic` line can say `float`, so hair and cloth float up and drift in water _(Kushina, PR #484)_
 - Rig models: hair and capes with `drag` are blown by explosions and by a Force Push or Pull nearby _(Kushina, PR #487)_
 - Rig models keep the saber blade out of their own head in the strong (red) stance: the right arm moves the blade aside and the hand stays on the hilt _(Sanjisan, PR #503)_
+- Larger text, cleaner menus: if you play with a bigger menu text size or wider letter spacing (Settings > Interface), the main menu's highlight now grows to fit every word, and the line under it moves down to stay clear, instead of letters spilling out of the bubble _(Sanjisan, PR #506, after Kushina's report)_
 
 ## 2026.1213.1 (Beta) | 13/12/2026
 
