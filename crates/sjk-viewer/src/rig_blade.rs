@@ -13,10 +13,8 @@
 //! `rradius`) with the driver's orientation, so it slides with them: the hand keeps its
 //! grip. A blade further out is left alone, so the other stances
 //! keep their pose; traces and hits keep the driver's.
-use glam::{Affine3A, Vec3A};
+use glam::{Affine3A, Quat, Vec3A};
 use sjk_model::{GLM_SURFACE_BOLT, GLM_SURFACE_OFF, Gla, Glm};
-
-use glam::Quat;
 
 use super::grip::{Part, about, part};
 use super::{RigModel, Scratch, Vertex, affine, dynamics, skin};
@@ -38,11 +36,11 @@ const MIN_POINTS: usize = 8;
 /// blade's core. The driver's own distance wins when it is less, so a hand the driver
 /// itself holds at its head (a gesture) is not pushed off further than the driver's.
 const CLEARANCE: f32 = 2.0;
-/// The saber's joint moves at most this far, so a pose that cannot clear does not fling
-/// the arm.
 /// How far a skinned head vertex may sit outside the ball round its bind-pose places (a
 /// jaw opened, the neck's blend), for the quick miss.
 const SKIN_SLACK: f32 = 2.0;
+/// The saber's joint moves at most this far, so a pose that cannot clear does not fling
+/// the arm.
 const MAX_PUSH: f32 = 6.0;
 /// Rounds of measure and push a frame: later ones take up what the arm's reach and the
 /// head's shape left of the first.
