@@ -66,8 +66,10 @@ impl GpuState {
             .set_show_miss(console.bool_cvar("cg_showMiss").unwrap_or(false));
         self.local_prediction
             .set_free_knockdown_view(crate::held_view::free_knockdown_view(Some(console)));
-        self.local_prediction
-            .set_ja_pro_plugin_disable(console.plugin_disable_bits());
+        self.local_prediction.set_ja_pro_plugin_disable(
+            console.plugin_disable_bits(),
+            console.japlus_plugin_version(),
+        );
         self.local_prediction.set_predict_legacy(
             console
                 .integer_cvar("cg_predictLegacy")

@@ -39,17 +39,27 @@ impl ViewerConsole {
             .and_then(|bits| u32::try_from(bits).ok());
         self.force_profile.apply_to_userinfo(&mut userinfo);
         // The player's plugin name, where the server profile sends one.
-        let identity = sjk_client::PLUGIN_IDENTITY_KEY;
-        if let Some(value) = self
-            .text_value(identity)
-            .map(str::trim)
-            .filter(|value| staff && !value.is_empty())
-        {
+        if let Some(value) = self.plugin_identity_as(staff) {
             userinfo
                 .extension_overrides
-                .push((identity.to_owned(), value.to_owned()));
+                .push((sjk_client::PLUGIN_IDENTITY_KEY.to_owned(), value.to_owned()));
         }
         Ok(userinfo)
+    }
+
+    /// The player's own `cjp_client`, which replaces the profile's only for staff.
+    fn plugin_identity_as(&self, staff: bool) -> Option<&str> {
+        self.text_value(sjk_client::PLUGIN_IDENTITY_KEY)
+            .map(str::trim)
+            .filter(|value| staff && !value.is_empty())
+    }
+
+    /// The JA+ plugin version the `cjp_client` sent reports, SJK's 1.4 unless a staff
+    /// key names another (`sjk_client::japlus_plugin_version`).
+    pub(crate) fn japlus_plugin_version(&self) -> f32 {
+        sjk_client::japlus_plugin_version(
+            self.plugin_identity_as(crate::player_identity::is_staff()),
+        )
     }
 
     /// `rate` and `snaps` as sent: clamped to what a server accepts (OpenJK's

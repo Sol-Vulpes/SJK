@@ -154,15 +154,16 @@ pub const OPTIONS: PluginOptions = PluginOptions {
         },
         PluginOption {
             bit: 13,
-            name: "Single-player cartwheel",
-            help: "The single player cartwheel for the side jump attack near the ground, \
-                   where the server allows single player attacks.",
-            polarity: Polarity::SetTurnsOff,
+            name: "Cartwheel attacks",
+            help: "Swing out of aerials and cartwheels instead of waiting for them to \
+                   end, on JA+ servers.",
+            polarity: Polarity::SetTurnsOn,
             offer: Offer::Offered,
-            evidence: "JAPRO_PLUGIN_NOSPCARTWHEEL (by its name), a server move EternalJK's \
-                       own code does not read; ja++'s CPD_NOSPCARTWHEEL and SP_CARTWHEEL \
-                       branch (bg_saber.cpp:1798-1806). SJK predicts it: \
-                       JaPlusRules::sp_cartwheel (pmove_japlus.rs)",
+            evidence: "JAPRO_PLUGIN_NOSPCARTWHEEL, named for single-player cartwheels, but \
+                       JA+ always plays the aerial (VisionJK bg_saber.c 2298-2307: if (1)); \
+                       set, a 1.3 plugin attacks out of PM_InCartwheel animations (VisionJK \
+                       bg_pmove.c PM_JPSpecialJumpFree). SJK predicts it: \
+                       JaPlusRules::cartwheel_attacks (pmove_japlus.rs)",
             row: "japlus.plugin 13",
         },
         PluginOption {
@@ -233,7 +234,7 @@ mod tests {
                 ("Black sabers", true),
                 ("New Force effects", true),
                 ("Staff on the back", false),
-                ("Single-player cartwheel", true),
+                ("Cartwheel attacks", false),
                 ("Holstered sabers", true),
             ]
         );
@@ -249,6 +250,7 @@ mod tests {
             ("New Force effects", 5, false),
             ("Force Sense screen effect", 7, true),
             ("Staff on the back", 9, false),
+            ("Cartwheel attacks", 13, true),
             ("Ledge grab", 10, false),
             ("Holstered sabers", 29, false),
         ] {
@@ -276,18 +278,15 @@ mod tests {
                 "^5 3 ^7Black sabers: ^2On",
                 "^5 5 ^7New Force effects: ^2On",
                 "^5 9 ^7Staff on the back: ^1Off",
-                "^513 ^7Single-player cartwheel: ^2On",
+                "^513 ^7Cartwheel attacks: ^1Off",
                 "^515 ^7Holstered sabers: ^2On",
             ]
         );
         assert!(lines[7].contains("10 Ledge grab"));
-        // EJK's `plugin 13` sets bit 13, the cartwheel off.
+        // EJK's `plugin 13` sets bit 13: attacks out of cartwheels on.
         assert_eq!(
             OPTIONS.switch(DEFAULT, "13"),
-            Ok((
-                DEFAULT | 1 << 13,
-                "^5Single-player cartwheel^7: ^1Off".to_owned()
-            ))
+            Ok((DEFAULT | 1 << 13, "^5Cartwheel attacks^7: ^2On".to_owned()))
         );
         // EJK's `plugin 15` is bit 29 on JA+.
         assert_eq!(

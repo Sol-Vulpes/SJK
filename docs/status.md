@@ -30,24 +30,37 @@ from the hub's answers already held (claims, profiles, the chat's readers); no h
 Verified: unit tests (style parsing, faces' sources and retries), the chat tests, and a
 world shot at 1080p and 4K (`chat::marks::tests::game_lines_with_pictures`) with a hub
 picture, a head icon and two initials. Not verified in a live game.
-## JA+ single-player cartwheel, plugin 13 (13/12/2026)
 
-`feat/japlus-sp-cartwheel`, based on `main` `2b1143c32` (Sanjisan). JA+'s plugin 13
-(`cp_pluginDisable` bit 13) was hidden because SJK's prediction only knew the aerial. On a
-JA+ server whose `jp_cinfo` allows the single-player attacks (bit 6, `jp_allowSPattacks`),
-a player who leaves bit 13 clear now gets the side jump attack as the single-player
-cartwheel (`LS_JUMPATTACK_CART_*`) within 25 units of the ground and the aerial above it,
-with the aerial's push and lift (`JaPlusRules::sp_cartwheel`,
-[pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs)). JA+ is closed source: the
-rule is ja++'s `SP_CARTWHEEL` branch (Razish/japp `game/bg_saber.cpp:1798-1806, 1842-1850`,
-a `RAZTODO` there), and Sanjisan saw the move look as it does in JoF EJK. The player's bit
-reaches the prediction with jaPRO's bhop bit and survives serverinfo refreshes; Settings >
-Mods and `japlus.plugin 13` now switch it ([mods.md](mods.md#plugin-options)). SJK's own
-JA+ server still does not announce bit 6, so nothing changes there.
-Verified: unit tests (`the_sp_cartwheel_needs_the_server_and_the_player`, the plugin
-listing, switching and offered options), `sjk-game-jka` and `sjk-mod-japlus` suites,
-`cargo check -p sjk-viewer`; a release build played on a JA+ server by Sanjisan with
-`japlus.plugin 13` switched on, side jump attacks near the ground without a snap.
+## JA+ attacks out of cartwheels, plugin 13 (14/12/2026)
+
+`feat/japlus-sp-cartwheel`, based on `main` `ddf7fb2f5` (Sanjisan, PR #507). JA+'s plugin 13
+(`cp_pluginDisable` bit 13, `JAPRO_PLUGIN_NOSPCARTWHEEL`) was hidden because it changes a
+server move. Its name says single-player cartwheels, but JA+ always plays the aerial for
+the side jump attack: VisionJK's rebuild of the module tests nothing there
+(`codemp/game/bg_saber.c` 2298-2307 and 2363-2372, `if (1)`). What the bit does: set, by
+a plugin of 1.3 or later, it frees the weapon in the aerials and cartwheels
+(`PM_InCartwheel`) that a special jump otherwise holds as long as the legs, so the player
+can swing out of them (VisionJK `codemp/game/bg_pmove.c` `PM_JPSpecialJumpFree`, about line
+7120). No `jp_cinfo` bit gates it. SJK now predicts that (`JaPlusRules::cartwheel_attacks`,
+[pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs); the hold in
+[pmove_weapon.rs](../crates/sjk-game-jka/src/pmove_weapon.rs)), and Settings > Mods and
+`japlus.plugin 13` switch it as "Cartwheel attacks" ([mods.md](mods.md#plugin-options)).
+The default mask (1536) leaves the bit clear, so nothing changes for a player who touched
+nothing. The plugin version is the one the `cjp_client` sent reports
+(`sjk_client::japlus_plugin_version`: SJK's `1.4 SJK`, or a staff key's own name), carried
+to the prediction with the player's bits and kept across serverinfo refreshes.
+
+The first version of this PR followed ja++'s `SP_CARTWHEEL` branch (Razish/japp), a
+different mod, and predicted the cartwheel near the ground for every default player;
+Sol's review found JA+ plays the aerial. Sanjisan had seen the swing out of cartwheels in
+game with bit 13 set, which is the rule now predicted.
+Verified: unit tests (`cartwheel_attacks_need_ja_plus_the_players_bit_and_plugin_1_3`;
+through `predict_command` at 8, 7, 4 and 3 ms, each `PM_InCartwheel` animation held with
+the bit clear, free with it set and an attack starting, held for a plugin before 1.3, a
+wall flip and a stock server unchanged; the preference surviving serverinfo refreshes; the
+plugin version read from `cjp_client`; the plugin listing, switching and Settings rows).
+Tested in game by Sanjisan on a JA+ server at `com_maxfps` 125, 142, 250 and 333 (8, 7, 4
+and 3 ms commands): the aerial with the bit clear, the swing out of it with the bit set.
 
 ## Crash guard: native crashes with their code and stack (13/12/2026)
 

@@ -64,6 +64,24 @@ pub const PLUGIN_IDENTITY_KEY: &str = "cjp_client";
 /// the player's `cjp_client` replaces it.
 const SJK_CLIENT: &str = "1.4 SJK";
 
+/// The plugin version a JA+ server reads from the `cjp_client` sent (VisionJK's
+/// `BG_pluginVersion`, gating plugin moves at 1.3 and 1.4): the number it starts
+/// with, as C's `atof` reads it (`1.4 SJK` is 1.4, `1.6.5 JoF` 1.6, `1.4B4` 1.4).
+/// `None` is SJK's own name; a name with no leading number is 0, no plugin.
+pub fn japlus_plugin_version(identity: Option<&str>) -> f32 {
+    let name = identity.unwrap_or(SJK_CLIENT).trim_start();
+    let mut end = 0;
+    let mut point = false;
+    for (index, character) in name.char_indices() {
+        match character {
+            '0'..='9' => end = index + 1,
+            '.' if !point => point = true,
+            _ => break,
+        }
+    }
+    name[..end].parse().unwrap_or(0.0)
+}
+
 /// `cp_pluginDisable` sent to plugin servers when the player has not set one:
 /// EternalJK's value (`codemp/cgame/cg_xcvar.h:166`) rather than the JA+
 /// plugin's 0. Bits 9 (holstered saber) and 10 (ledge grab) opt out of JA+
@@ -219,6 +237,22 @@ mod tests {
 
     fn info(text: &str) -> InfoString {
         InfoString::parse(text).unwrap()
+    }
+
+    #[test]
+    fn the_plugin_version_is_the_names_leading_number() {
+        for (name, version) in [
+            (None, 1.4),
+            (Some("1.4 SJK"), 1.4),
+            (Some("1.6.5 JoF"), 1.6),
+            (Some("1.4B4"), 1.4),
+            (Some("1.4JAPRO"), 1.4),
+            (Some(" 1.2"), 1.2),
+            (Some("SJK"), 0.0),
+            (Some(""), 0.0),
+        ] {
+            assert_eq!(japlus_plugin_version(name), version, "{name:?}");
+        }
     }
 
     #[test]

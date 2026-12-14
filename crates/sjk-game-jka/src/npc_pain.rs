@@ -144,7 +144,7 @@ pub(crate) fn named(animation: u16, names: &[&str]) -> bool {
 }
 
 /// `PM_InCartwheel` (`bg_panimate.c:1014-1027`).
-fn in_cartwheel(animation: u16) -> bool {
+pub(crate) fn in_cartwheel(animation: u16) -> bool {
     named(
         animation,
         &[
