@@ -731,6 +731,8 @@ pub(crate) struct RigModel {
     body: Option<body::Body>,
     /// The left arm, for the hand on a two-handed hilt ([`grip`]).
     left_grip: Option<grip::LeftGrip>,
+    /// The right arm, for the saber blade kept out of the head ([`blade`]).
+    head_clearance: Option<blade::HeadClearance>,
 }
 
 /// The capsules dynamic chains are kept out of: one per bone map entry on a
@@ -1004,6 +1006,7 @@ impl RigModel {
             .with_feet(driver, sole(driver_mesh))
             .with_soles(driver, driver_mesh);
         rig.left_grip = grip::LeftGrip::new(&rig, driver, driver_mesh);
+        rig.head_clearance = blade::HeadClearance::new(&rig, driver, driver_mesh);
         // After the feet: a shell's sole lies the outline's width under the surface's.
         for problem in outline::unknown_materials(&rig.surfaces, &manifest.outlines) {
             crate::log::progress(format_args!("rig model {directory}: {problem}"));
@@ -1643,6 +1646,7 @@ impl RigModel {
             surfaces,
             body: None,
             left_grip: None,
+            head_clearance: None,
         })
     }
 
@@ -1855,6 +1859,21 @@ impl RigModel {
         self.left_grip
             .as_ref()
             .is_some_and(|grip| grip.apply(self, mesh, bones, scratch))
+    }
+
+    /// Keep the saber blade out of the rig's head in `scratch`'s pose, posed from `bones`
+    /// (the driver's, whose mesh `mesh` holds the saber bolt), by moving the right arm:
+    /// see [`blade`]. `false`, the pose untouched, when the blade is clear. Call it before
+    /// [`Self::grip_hilt`], whose left hand follows the right.
+    pub(crate) fn clear_head(
+        &self,
+        mesh: &Glm,
+        bones: &[[[f32; 4]; 3]],
+        scratch: &mut Scratch,
+    ) -> bool {
+        self.head_clearance
+            .as_ref()
+            .is_some_and(|clearance| clearance.apply(self, mesh, bones, scratch))
     }
 
     /// Where the driver's soles are now (its lowest sole point) and how far the rig in
@@ -2230,6 +2249,8 @@ fn topological(joints: &[Joint]) -> Result<Vec<usize>, Box<dyn Error>> {
     Ok(order)
 }
 
+#[path = "rig_blade.rs"]
+mod blade;
 #[path = "rig_body.rs"]
 mod body;
 #[path = "rig_clips.rs"]
