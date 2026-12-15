@@ -32,7 +32,9 @@ change: pictures: hub picture, else model head icon, else initial; tick kept; no
 test: cg_chatStyle pictures on a server: SJK players show their picture, others their head.
 test: An SJK chat line from someone off this server shows their picture (or initial).
 test: Switch back to sjk and classic: both look as before.
+test: Hold Tab (SJK scoreboard): pictures before names, ticks and medal bars after, no emblems.
 note: Holocron drops and SJK team lines keep their own look.
+note: 15/12: the SJK Tab scoreboard follows it: picture before the name, tick alone after.
 
 [mentions]
 area: Console & chat

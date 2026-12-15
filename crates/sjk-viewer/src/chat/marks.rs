@@ -307,7 +307,7 @@ mod tests {
                     crate::avatars::insert_for_shot(
                         "00000000000000ab",
                         "0a1b2c3d4e5f6a7b",
-                        &shot_face(),
+                        &crate::avatars::shot_picture(),
                     );
                     // The heads the frame would cut, cut here: no session runs the frame's.
                     let heads = crate::chat::faces::heads(&game);
@@ -404,32 +404,5 @@ mod tests {
                 println!("{}", path.display());
             });
         }
-    }
-
-    /// A made-up picture for the shot, [`sjk_identity::avatar::SIZE`] square: a warm
-    /// gradient with a light head and shoulders.
-    fn shot_face() -> Vec<u8> {
-        let size = sjk_identity::avatar::SIZE;
-        let edge = size as f32;
-        let mut rgba = Vec::with_capacity((size * size * 4) as usize);
-        for y in 0..size {
-            for x in 0..size {
-                let (fx, fy) = (x as f32 / edge, y as f32 / edge);
-                let head = (fx - 0.5).powi(2) + (fy - 0.4).powi(2) < 0.04;
-                let shoulders = fy > 0.68 && (fx - 0.5).abs() < 0.36 - (1.0 - fy) * 0.3;
-                let pixel = if head || shoulders {
-                    [240, 226, 210, 255]
-                } else {
-                    [
-                        (220.0 - 90.0 * fy) as u8,
-                        (120.0 - 40.0 * fy) as u8,
-                        (40.0 + 60.0 * fy) as u8,
-                        255,
-                    ]
-                };
-                rgba.extend_from_slice(&pixel);
-            }
-        }
-        rgba
     }
 }

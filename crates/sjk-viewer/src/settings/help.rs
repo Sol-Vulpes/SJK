@@ -1104,7 +1104,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::chat::style::CVAR,
-        "Classic is JoF EJK's chat, its field at the top left. Pictures shows each sender's picture in place of the emblems.",
+        "Classic is JoF EJK's chat, its field at the top left. Pictures shows each sender's picture in place of the emblems, on the SJK scoreboard too.",
     ),
     (
         "cg_chatBoxFontSize",
