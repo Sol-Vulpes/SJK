@@ -1,3 +1,13 @@
+## Auto-accept duels (17/12/2026)
+
+`personal/auto-accept-duel`, based on `main` `6d63b0dfd`. Sol's request: accept a private
+duel challenge on its own. `cg_autoAcceptDuel` (off by default, Settings > Chat) reads the
+challenge centre print, turns the view to the challenger so `Cmd_EngageDuel_f`'s trace
+strikes them and sends `engage_duel`, only while the player is idle, three a minute at most
+([client.md](client.md#joining-and-changing-maps), `auto_duel.rs`). Client only, so it works on every server.
+Verified: unit tests (challenge lines, the aim against the server's trace, blocking players,
+the cap, the turn). Not verified in a live game.
+
 ## Scoreboard pictures with the chat's `pictures` style (15/12/2026)
 
 `personal/scoreboard-pictures`, based on `main` `39de0187d`. Sol's request: the chat's

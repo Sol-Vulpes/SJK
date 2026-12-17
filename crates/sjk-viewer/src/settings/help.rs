@@ -1334,6 +1334,10 @@ const HELP: &[(&str, &str)] = &[
         "Do not disturb turns on as each duel starts and off as it ends.",
     ),
     (
+        crate::auto_duel::CVAR,
+        "On: when someone challenges you, your view turns to them and accepts. Only while idle, never mid-fight, three a minute at most.",
+    ),
+    (
         crate::duel_lines::START_CVAR,
         "Whispered to your opponent as a private duel starts, once a duel. Empty: nothing is sent.",
     ),

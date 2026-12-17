@@ -3716,6 +3716,22 @@ is: substitutions, colours, encrypted to an SJK player who takes encrypted whisp
 it: its choices are console commands of any kind (emotes, toys, weather), not lines of text,
 and running one by itself at a duel's start would run whatever the slot holds.
 
+**Auto-accept duels** (`cg_autoAcceptDuel`, Sol's request 17/12/2026, off by default,
+Settings > Chat next to the duel lines): a private duel challenge is accepted without a key.
+The challenged player reads `cp "<challenger> @@@PLDUELCHALLENGE"` (JA+'s Full Force:
+`"<challenger> \n^7 is challenging you in ^5Full Force"`), its name matched against
+`CS_PLAYERS` as the duel badges match theirs (a name two players share answers nobody).
+`engage_duel` names no one: the server traces 256 units from the origin to the eye plus
+the view, and accepts for whoever it strikes, so after 300 ms the view turns to the
+challenger over 150 ms, aimed so that trace passes through them, then the `engage_duel`
+`generic_cmd` goes on the next user command, as the key sends it. The view stays on the
+challenger. Only while idle: alive, saber in hand and not thrown, not swinging
+(`weaponTime`), not hurt in the last two seconds, not duelling, not in the free camera.
+A challenger out of reach, out of the snapshot, behind another player or blocked on this PC
+is not answered, nor any past 4.5 s (the challenge stands 5 s), and three a minute at most,
+so challenges cannot be used to pull a player's view around. The console says
+"Auto-accepted <name>'s duel." ([auto_duel.rs](../crates/sjk-viewer/src/auto_duel.rs)).
+
 Chat remains connected to the real server during intermission, including
 global/team/private composer messages and console/bound chat commands. Messages
 received during background loading are retained; its loading notice hides the HUD. The scoreboard reserves a separate left column for messages and the

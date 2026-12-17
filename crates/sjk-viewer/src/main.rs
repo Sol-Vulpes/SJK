@@ -19,6 +19,7 @@ mod assets;
 mod audio;
 mod audio_mute;
 mod audio_output;
+mod auto_duel;
 mod auto_switch;
 mod avatar_command;
 mod avatars;
@@ -933,6 +934,8 @@ struct GpuState {
     /// (`cl.gcmdSentValue`): it rides on every command until the packet leaves.
     generic_command_sent: u8,
     anti_emote: anti_emote::State,
+    /// `cg_autoAcceptDuel`'s standing challenge (`auto_duel`).
+    auto_duel: auto_duel::AutoDuel,
     vfs: Option<Arc<VirtualFileSystem>>,
     pending_map_reload: bool,
     world_load_task: Option<session_transition::WorldLoadTask>,
@@ -1940,6 +1943,7 @@ impl GpuState {
             pending_generic_command: 0,
             generic_command_sent: 0,
             anti_emote: anti_emote::State::default(),
+            auto_duel: auto_duel::AutoDuel::default(),
             effects,
             sound_prefetch,
             vfs: Some(vfs),

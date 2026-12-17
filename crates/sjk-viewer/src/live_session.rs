@@ -205,6 +205,8 @@ impl GpuState {
         };
         self.refresh_force_support();
         self.apply_anti_emote();
+        // `cg_autoAcceptDuel` turns to a challenger and accepts (`auto_duel`).
+        self.apply_auto_duel();
         let Some(session) = &mut self.live_session else {
             return;
         };
