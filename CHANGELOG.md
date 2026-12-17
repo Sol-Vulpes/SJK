@@ -30,11 +30,18 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1217.1 (Beta) | 17/12/2026
+
+Duels that start on their own, and players' pictures on the scoreboard.
+
+> Auto-accept duels: Turn on `cg_autoAcceptDuel` and a duel challenge is accepted for you, your view turning to the challenger.
+> Never mid-fight: It answers only while you are idle, never a player you blocked, and three challenges a minute at most.
+> Scoreboard pictures: With `cg_chatStyle pictures`, the Tab scoreboard shows each player's picture before their name too.
 
 = cg_autoAcceptDuel: Auto-accept duels: when someone challenges you to a private duel, your view turns to them and accepts, only while you are idle.
 
 - Auto-accept duels (`cg_autoAcceptDuel`, Settings > Chat, off by default): a private duel challenge is accepted on its own, your view turning to the challenger, only while you are idle (not swinging or hurt), three a minute at most _(Sol)_
+- SJK scoreboard: with `cg_chatStyle pictures`, the Tab board puts each player's picture before their name (hub picture, else model head, else initial), on rows and duel cards, with their tick alone after the name _(Sol)_
 
 ## 2026.1215.1 (Beta) | 15/12/2026
 
