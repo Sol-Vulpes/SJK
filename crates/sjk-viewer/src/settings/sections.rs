@@ -481,8 +481,9 @@ const CHAT: &[Section] = &[
         &["cg_doNotDisturb", "cg_doNotDisturbDuel"],
     ),
     section(
-        "Duel lines",
+        "Private duels",
         &[
+            "cg_autoAcceptDuel",
             "cg_duelStartLine",
             "cg_duelWinLine",
             "cg_duelLoseLine",

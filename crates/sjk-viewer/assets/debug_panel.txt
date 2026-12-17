@@ -6268,6 +6268,16 @@ test: s_language english, snd_restart: they are English again.
 
 # ---- Gameplay ----
 
+[auto-accept-duel]
+area: Gameplay
+title: Auto-accept duels: the view turns to a challenger and engages (17/12/2026)
+change: cg_autoAcceptDuel (Settings > Chat > Private duels, off by default).
+change: A challenge is answered after 300 ms: 150 ms turn, then engage_duel. Idle only, 3 a minute.
+test: Turn it on, stand idle with saber out, have someone challenge you: the duel starts.
+test: Swing or get hit just before the challenge: it is not accepted.
+test: Console says "Auto-accepted <name>'s duel."; JA+ Full Force challenge works too.
+note: Nothing on a challenger behind another player, out of reach or blocked.
+
 [crash-guard]
 area: Gameplay
 title: Crash guard: native crashes report their module and stack (Windows, 13/12/2026)

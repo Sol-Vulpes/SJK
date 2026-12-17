@@ -542,6 +542,13 @@ impl ChatOverlay {
                 .any(|name| chat_body(text, name).0.len() < text.len())
     }
 
+    /// Whether the player in client `slot` is blocked on this PC.
+    pub(crate) fn slot_blocked(&self, slot: u8) -> bool {
+        self.roster
+            .target(Some(u16::from(slot)))
+            .is_some_and(|target| self.slot_muted(target))
+    }
+
     /// Whether server chat `text` (from `sender`, when the server named one) comes from
     /// a player blocked on this PC, decided as the chat box decides it: the console
     /// leaves the line out too (hub report #191, 28/10/2026: a blocked player's name

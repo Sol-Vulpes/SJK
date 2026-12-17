@@ -30,6 +30,12 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+= cg_autoAcceptDuel: Auto-accept duels: when someone challenges you to a private duel, your view turns to them and accepts, only while you are idle.
+
+- Auto-accept duels (`cg_autoAcceptDuel`, Settings > Chat, off by default): a private duel challenge is accepted on its own, your view turning to the challenger, only while you are idle (not swinging or hurt), three a minute at most _(Sol)_
+
 ## 2026.1215.1 (Beta) | 15/12/2026
 
 Livelier rig models: hair and cloth that swing, float and blow, toon outlines, and a new chat style with players' pictures.
