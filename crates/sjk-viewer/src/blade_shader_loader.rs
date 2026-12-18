@@ -466,8 +466,13 @@ impl crate::GpuState {
         if !active() {
             return false;
         }
-        let in_game = self.live_session.is_some();
-        if loading() && !in_game {
+        // In a game it neither shows nor loads (joining paused it), and once closed with
+        // nothing loading there is nothing to count: no work in those frames.
+        if self.live_session.is_some() || (CLOSED.load(Ordering::Relaxed) && !loading()) {
+            self.blade_loader_card.set_open(false);
+            return false;
+        }
+        if loading() {
             self.saber_gpu.loader_ask();
         }
         let (loaded, total) = self.saber_gpu.loader_count();
@@ -479,11 +484,10 @@ impl crate::GpuState {
             ));
         }
         self.blade_loader_card.progress = progress;
-        let main_menu = !in_game
-            && self
-                .client_menu
-                .as_ref()
-                .is_some_and(|menu| menu.is_visible() && menu.on_main_menu());
+        let main_menu = self
+            .client_menu
+            .as_ref()
+            .is_some_and(|menu| menu.is_visible() && menu.on_main_menu());
         let console_open = self
             .console
             .as_ref()
