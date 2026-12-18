@@ -82,7 +82,6 @@ migrated, except where the table says so. Where each is documented:
 | `s_muteDuels` | off (the players duelling are heard, as in the stock game; on, a player in no duel does not hear them) | [Private duels](client.md) |
 | `cg_hitMarker` | off (red damage-direction indicator) | [Client](client.md#launch) |
 | `cg_shieldBrightness` | 2 passes, old defaults 1 and 4 moved to 2 once | [Client](client.md#launch) |
-| `r_saberNearFade` | off (blades stay whole right in front of the camera, as in the stock game, and glow at full size; on fades them out there and draws their glow in a half-size layer) | [Blades close to the camera](rendering.md#blades-close-to-the-camera) |
 | `cg_duelGhost` | 1: duellists as JoF EJK's blue figures (0: dark under the bubble, as stock; 2: hidden while you are in no duel) | [Rendering](rendering.md#entity-render-effects) |
 | `cg_duelHideOthers` | 1, Auto: in a private duel, players outside it hidden on JA+ (unless `cp_pluginDisable` bit 1) and jaPRO, as JoF EJK | [Client](client.md#nameplates) |
 | `cg_nameplateStyle` | 0, Holo (the holo frame; 1 the capsule, 2 the classic plate) | [Nameplates](client.md#nameplates) |

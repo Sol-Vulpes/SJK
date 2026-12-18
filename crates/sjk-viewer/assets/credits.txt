@@ -698,7 +698,7 @@ did: #484 Rig chains: float, so hair and cloth drift up under water
 did: #487 Explosions and Force waves blow rig chains with drag
 did: #490 Wet players: rain and water soak players and their rig chains
 did: #492 SMAA anti-aliasing beside FXAA (r_fxaa 2)
-did: #494 Sabers fade close to the camera (r_saberNearFade)
+did: #494 Sabers fade close to the camera (r_saberNearFade, taken out again 18/12)
 did: #498 The moon tick, Sol's gift: a tick of their own
 did: #510 Mute others' duels (s_muteDuels)
 did: #511 A pit fall's death scream plays out whole

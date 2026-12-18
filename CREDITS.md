@@ -1392,7 +1392,8 @@ ideas are under [Ideas](#ideas):
   their rig chains, which dry out slowly.
 - #492 SMAA anti-aliasing beside FXAA (`r_fxaa 2`).
 - #494 sabers fade close to the camera (`r_saberNearFade`, off by default), so a blade
-  filling the view no longer cuts the frame rate.
+  filling the view no longer cuts the frame rate (taken out again on 18/12/2026: its
+  shader change made every blade build again, which froze joins).
 - #510 mute others' duels (`s_muteDuels`, off by default).
 - #511 a pit fall's death scream plays out whole.
 - #512 the AT-ST's head turns up and down with the pilot's aim.

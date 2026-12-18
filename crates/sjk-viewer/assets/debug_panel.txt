@@ -4954,13 +4954,6 @@ test: Leave the rain: it dries slowly. A new map or a new player in a slot start
 test: Off: players are drawn as before.
 note: Untested in a running client by the reviewer.
 
-[saber-near-fade]
-area: Rendering & effects
-title: Fade sabers near camera (r_saberNearFade, off by default) (PR #494)
-change: On, a blade, its trail and its heat fade out within 52 units of a third-person camera.
-test: Settings > Graphics > Image, on: bring a blade up to the camera: it fades, FPS holds.
-test: Off: blades are drawn whole up close, as before. First person is never faded.
-
 [smaa]
 area: Rendering & effects
 title: Anti-aliasing: SMAA beside FXAA (r_fxaa 2) (PR #492)

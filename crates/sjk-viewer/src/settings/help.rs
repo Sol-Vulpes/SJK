@@ -2077,10 +2077,6 @@ const HELP: &[(&str, &str)] = &[
         "Saber blades and trails get no glow halo, so each saber's details show; the rest still glows.",
     ),
     (
-        crate::camera_uniform::NEAR_FADE_CVAR,
-        "Blades and trails fade out right before the camera, so one filling the view costs far less. Not in first person.",
-    ),
-    (
         "r_dynamicGlowStyle",
         "How the glow is blurred: like the original renderer, or like EternalJK's Vulkan one.",
     ),

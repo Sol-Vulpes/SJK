@@ -2469,11 +2469,6 @@ pub(super) const RENDER_IMAGE: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
-        label: "Fade sabers near camera",
-        cvar: crate::camera_uniform::NEAR_FADE_CVAR,
-        kind: ValueKind::Bool,
-    },
-    Setting {
         label: "Glow style",
         cvar: "r_dynamicGlowStyle",
         kind: ValueKind::Choice(&["0", "1"]),

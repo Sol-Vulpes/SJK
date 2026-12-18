@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Joining a server no longer freezes the game after updating to 2026.1218.1: that release changed the blade shaders, so every blade had to be built again, and those builds stalled the game until Windows closed it. Fade sabers near camera (`r_saberNearFade`) is taken out again for now, which brings back the blade shaders you already had built _(Sol, after SimpleSmokie's, Creo's and Groark's reports)_
+
 ## 2026.1218.1 (Beta) | 18/12/2026
 
 Quieter duels, a cleaner picture, wet players and JA+ moves without the stutter.
