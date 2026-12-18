@@ -310,6 +310,7 @@ mod tests {
             emoji: String::new(),
             name: None,
             key_id: key.to_owned(),
+            avatar: String::new(),
         };
         // Our own slot's mark is not there yet: our key still counts.
         chat.set_slot_marks(vec![mark(""), mark(""), mark("partner"), mark("other")]);

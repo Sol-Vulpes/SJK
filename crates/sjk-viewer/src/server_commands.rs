@@ -142,6 +142,7 @@ pub(crate) fn consume_messages(
     chat.observe_duel(&snapshot.player, i64::from(snapshot.server_time));
     // Duel starts, read once the events are drained (they borrow the session).
     let mut duel_starts = Vec::new();
+    let mut challenges = Vec::new();
     // The server's copy of an SJK chat message waits for the message while the SJK chat
     // reads (`chat/server_copy.rs`); one whose message did not come shows as it came.
     let now = Instant::now();
@@ -182,6 +183,9 @@ pub(crate) fn consume_messages(
             && event.text.contains(crate::hud::duel_pairs::ACCEPT)
         {
             duel_starts.push(event.text.clone());
+        }
+        if event.kind == sjk_client::ServerEventKind::CenterPrint {
+            challenges.push(event.text.clone());
         }
         if let Some(console) = &mut console {
             console.log_chat(&event.kind, &text);
@@ -261,6 +265,9 @@ pub(crate) fn consume_messages(
     }
     for text in &duel_starts {
         duels.observe_print(text, session.game_state());
+    }
+    for text in &challenges {
+        duels.observe_centre_print(text, session.game_state());
     }
 }
 

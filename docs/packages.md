@@ -107,3 +107,9 @@ archives are named `SJK-<version>-<platform>.zip` (with
 `SJK-<version>-SHA256SUMS-<platform>.txt`) and the bundled instructions point at
 SJK's source. The programs packaged are the `[[bin]]` names the crates declare
 (`sjk` and `sjk-server`; `--client-bin`/`--server-bin` override them).
+
+The Windows build keeps line tables (`CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`) in a
+separate `sjk.pdb`, uploaded as the workflow artifact `SJK-<version>-windows-x64-symbols`
+(kept 90 days) and never put in the ZIP, so the `sjk.exe+0x...` frames of crash reports
+([identity.md](identity.md#crash-reports)) can be read back to functions and lines. The
+code built is the same; `sjk.exe` only gains the PDB's name and id.

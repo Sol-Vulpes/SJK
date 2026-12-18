@@ -32,7 +32,50 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
-- Kushina's name carries a tick of its own, a moon among clouds, a gift from Sol: in chat, on nameplates, the scoreboard, cards and profiles, once the hub sends it _(Kushina)_
+- Kushina's name carries a tick of its own, a moon among clouds, a gift from Sol: in chat, on nameplates, the scoreboard, cards and profiles, once the hub sends it _(Kushina, PR #498)_
+
+## 2026.1217.1 (Beta) | 17/12/2026
+
+Duels that start on their own, and players' pictures on the scoreboard.
+
+> Auto-accept duels: Turn on `cg_autoAcceptDuel` and a duel challenge is accepted for you, your view turning to the challenger.
+> Never mid-fight: It answers only while you are idle, never a player you blocked, and three challenges a minute at most.
+> Scoreboard pictures: With `cg_chatStyle pictures`, the Tab scoreboard shows each player's picture before their name too.
+
+= cg_autoAcceptDuel: Auto-accept duels: when someone challenges you to a private duel, your view turns to them and accepts, only while you are idle.
+
+- Auto-accept duels (`cg_autoAcceptDuel`, Settings > Chat, off by default): a private duel challenge is accepted on its own, your view turning to the challenger, only while you are idle (not swinging or hurt), three a minute at most _(Sol)_
+- SJK scoreboard: with `cg_chatStyle pictures`, the Tab board puts each player's picture before their name (hub picture, else model head, else initial), on rows and duel cards, with their tick alone after the name _(Sol)_
+
+## 2026.1215.1 (Beta) | 15/12/2026
+
+Livelier rig models: hair and cloth that swing, float and blow, toon outlines, and a new chat style with players' pictures.
+
+> Rig model hair: Rig models can make hair, tails and capes swing on as you stop or turn, float in water and blow in explosions and Force pushes.
+> Rig outlines: Rig models can draw a toon outline round their silhouette, as anime models have.
+> Saber stance: Rig models in the strong (red) stance keep the blade beside their head, not through it.
+> Chat pictures: A new chat style, `cg_chatStyle pictures`, shows each sender's picture in place of the SJK, client and clan emblems.
+> Larger text: The main menu's highlight grows to fit a larger menu text size or wider letter spacing.
+
+- Rig models: an `outline` line in the manifest gives a model a toon outline, as anime models have, round every surface or one material in its own width and colour (or none), following the silhouette from every side and moving with the hair and cloth _(Kushina, PR #478)_
+- Rig models: a `dynamic` line can say `inertia`, so hair, tails and cloth swing on when the player stops from a run, are left behind as they start, jump or cut sideways, drop on and bounce as they land and fly out as they turn _(Kushina, PR #479)_
+- Rig models: a `dynamic` line can say `vary`, so its locks of hair no longer swing in lockstep: each takes its own tempo and comes in a little earlier or later, while still resting where it did _(Kushina, PR #480)_
+- Rig models: a `dynamic` line can say `float`, so hair and cloth float up and drift in water _(Kushina, PR #484)_
+- Rig models: hair and capes with `drag` are blown by explosions and by a Force Push or Pull nearby _(Kushina, PR #487)_
+- Rig models keep the saber blade out of their own head in the strong (red) stance: the right arm moves the blade aside and the hand stays on the hilt _(Sanjisan, PR #503)_
+- SJK chat: a third chat style, `cg_chatStyle pictures` (Settings > Chat > Chat style), shows each sender's round picture where SJK's emblem goes (their hub picture, else their model's head, else their initial), keeps their tick, and leaves out the SJK, client and clan emblems _(Sol)_
+- Larger text, cleaner menus: if you play with a bigger menu text size or wider letter spacing (Settings > Interface), the main menu's highlight now grows to fit every word, and the line under it moves down to stay clear, instead of letters spilling out of the bubble _(Sanjisan, PR #506, after Kushina's report)_
+
+## 2026.1213.1 (Beta) | 13/12/2026
+
+Better crash reports: crashes that used to say nothing now say where they happened, so they can be fixed.
+
+> Crash reports: When SJK crashes in a graphics driver, in Windows or in sound, the report now names where, instead of "stopped without reporting an error".
+> Graphics cards: When a graphics card gives up, often a small one with a full memory, the report says so and how full it was.
+> Privacy: The memory picture taken at a crash is read on your PC and deleted at once; only the place of the crash is sent, and Settings still turns crash reports off.
+
+- Crash guard (Windows): SJK starts a small hidden helper beside the game. When the game crashes outside its own code (an access violation, a driver, an abort), the helper reads a memory dump, sends the exception, the module and the stack's offsets with the crash report, and deletes the dump; when the game ends with no report, it sends the exit code. `cl_crashReports` still decides whether anything is sent _(Sol)_
+- A lost graphics card (the driver resetting it, mostly a small card at the end of its video memory) is logged and reported as "GPU device lost" with how full the card was, instead of as a "Buffer ... is invalid" crash _(Sol)_
 
 ## 2026.1212.1 (Beta) | 12/12/2026
 

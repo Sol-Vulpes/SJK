@@ -24,6 +24,18 @@
 
 # ---- Console & chat ----
 
+[chat-pictures]
+area: Console & chat
+title: Chat style "pictures": sender pictures instead of SJK/EJK/JoF emblems (14/12/2026)
+change: Settings > Chat > Chat style now offers sjk, classic and pictures (cg_chatStyle).
+change: pictures: hub picture, else model head icon, else initial; tick kept; no emblems.
+test: cg_chatStyle pictures on a server: SJK players show their picture, others their head.
+test: An SJK chat line from someone off this server shows their picture (or initial).
+test: Switch back to sjk and classic: both look as before.
+test: Hold Tab (SJK scoreboard): pictures before names, ticks and medal bars after, no emblems.
+note: Holocron drops and SJK team lines keep their own look.
+note: 15/12: the SJK Tab scoreboard follows it: picture before the name, tick alone after.
+
 [mentions]
 area: Console & chat
 title: @mentions: gold line, ping, flash and banner; @ lists people (headshots, 09/12/2026)
@@ -3453,6 +3465,13 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[home-bubble-text-size]
+area: Menus & settings
+title: Main menu: the highlight bubble fits a larger text size (PR #506)
+change: The entry bubble grows with ui_textScale and ui_letterSpacing; the hint line moves down.
+test: Settings > Interface, text size 1.4 and wide spacing: no letters outside the bubble.
+test: Default size: the hint line sits a few pixels lower, clear of the bubble.
+
 [stage-rig-model]
 area: Menus & settings
 title: Rig models (Solfox) on the loading screen and menu stage, not Kyle
@@ -4899,6 +4918,33 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[gpu-device-lost]
+area: Rendering & effects
+title: A lost GPU device is reported as such, not as an invalid buffer (13/12/2026)
+change: SJK now listens for wgpu's device-lost callback: the loss is logged with video memory,
+change: and the crash that follows is one "GPU device lost" report, not "Buffer ... is invalid".
+test: Play as usual: nothing should change while the device lives.
+test: If the game ends on a lost device, the log shows "GPU device lost: reason ...".
+note: Not reproduced on real hardware; small cards near their VRAM budget hit it (Senkyr, Angel).
+
+[rig-outline-chains-1214]
+area: Rendering & effects
+title: Rig models: toon outline; chains with inertia, vary, float, gusts (PRs #478-#487)
+change: Opt-in manifest words: outline, and dynamic ... inertia / vary / float; stock unchanged.
+change: Chains with drag now also blow from explosions and Force Push or Pull (not your own).
+test: A rig with an outline line: a dark edge round the silhouette from every side.
+test: inertia: start, stop and turn; hair swings on. vary: strands no longer move as one.
+test: float: walk into deep water, hair rises and drifts. Push near a rig with drag: it blows.
+note: Only #478 was seen in game (Kushina's build); the rest is untested in a running client.
+
+[rig-blade-head]
+area: Rendering & effects
+title: Rig models: the blade stays out of the head in the red stance (PR #503)
+change: The rig's right arm moves the saber aside when the blade would cross its own head.
+test: Wear katsutest (or any rig), strong stance: blade beside the head, hand on the hilt.
+test: Blue and yellow stances look as before.
+note: Big heads in the red attacks can still touch the blade (known limit).
+
 [color-moods]
 area: Rendering & effects
 title: Colour moods (r_colorMood, off) and a Soft tone curve (r_toneCurve 2) (PR #499)
@@ -6221,6 +6267,26 @@ test: s_language francais, snd_restart: taunts and the bots' pain and death voic
 test: s_language english, snd_restart: they are English again.
 
 # ---- Gameplay ----
+
+[auto-accept-duel]
+area: Gameplay
+title: Auto-accept duels: the view turns to a challenger and engages (17/12/2026)
+change: cg_autoAcceptDuel (Settings > Chat > Private duels, off by default).
+change: A challenge is answered after 300 ms: 150 ms turn, then engage_duel. Idle only, 3 a minute.
+test: Turn it on, stand idle with saber out, have someone challenge you: the duel starts.
+test: Swing or get hit just before the challenge: it is not accepted.
+test: Console says "Auto-accepted <name>'s duel."; JA+ Full Force challenge works too.
+note: Nothing on a challenger behind another player, out of reach or blocked.
+
+[crash-guard]
+area: Gameplay
+title: Crash guard: native crashes report their module and stack (Windows, 13/12/2026)
+change: sjk.exe starts a hidden helper (sjk.exe --crash-guard). On a native crash it reads a
+change: minidump, sends the code, module and stack offsets (never the dump), then deletes it.
+test: Start the game: one more sjk.exe runs (no window) and leaves when the game closes.
+test: Quit normally: no crash report, no leftover guard-*.dmp in GameData/SJK/crashes.
+test: Kill sjk.exe in Task Manager: next start says a report was kept, with an exit code.
+note: A real native crash was not run (the test crashes a throwaway child process).
 
 [sith-hunt]
 area: Gameplay

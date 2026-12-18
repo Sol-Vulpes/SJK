@@ -9,8 +9,26 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 14/12/2026 | - | Credits and debug panel: PRs #478 #479 #480 #484 #487 #503 #506
+- a6c953d |  | Credits and debug panel: PRs #478 #479 #480 #484 #487 #503 #506
++ 14/12/2026 | - | Rig blade: changelog line for #503, MAX_PUSH keeps its own doc
+- a0977cb |  | Rig blade: changelog line for #503, MAX_PUSH keeps its own doc
++ 13/12/2026 | - | Crash guard: guarded_report and last_lines on Windows only
+- b4f6037 |  | Crash guard: guarded_report and last_lines on Windows only
++ 13/12/2026 | - | Crash guard: keep its Windows-only helpers out of other platforms' builds
+- a969624 |  | Crash guard: keep its Windows-only helpers out of other platforms' builds
++ 13/12/2026 | - | Release 2026.1213.1
+- 5f58655 |  | Release 2026.1213.1
++ 13/12/2026 | - | Crash guard: native crashes reported with their exception code and stack
+- d04096b |  | Crash guard: native crashes reported with their exception code and stack
++ 13/12/2026 | - | Name a lost GPU device in logs and crash reports
+- 0947a66 |  | Name a lost GPU device in logs and crash reports
++ 12/12/2026 | - | Release 2026.1212.1
+- 26aa030 |  | Release 2026.1212.1
++ 11/12/2026 | - | Menu stage: rig models show their own mesh, not the Kyle driver
+- 1abc6ed |  | Menu stage: rig models show their own mesh, not the Kyle driver
 + 11/12/2026 | - | Batch 11/12/2026: changelog credits, credits cards, CREDITS.md and debug panel for the merged PRs
-- f0d74a5 |  | Batch 11/12/2026: changelog credits, credits cards, CREDITS.md and debug panel for the merged PRs
+- 2ea740e |  | Batch 11/12/2026: changelog credits, credits cards, CREDITS.md and debug panel for the merged PRs
 + 11/12/2026 | - | Medal shine: changelog and test list replace the 3D medal entries
 - 19c890f |  | Medal shine: changelog and test list replace the 3D medal entries
 + 11/12/2026 | - | Medals: the painted pictures shine, and the pop-up's medal turns in
@@ -3965,6 +3983,25 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 14/12/2026 | SJK #487 | Rig chains: explosions and Force waves blow chains with drag
+- 408a307 |  | Rig chains: explosions and Force waves blow chains with drag
++ 14/12/2026 | SJK #484 | Rig chains: float, so a chain rises and drifts under water
+- 131b83f |  | Rig chains: float lets a chain rise and drift under water
+- 50c0e21 |  | Run CI again: the macOS job got no runner
+- 6100671 |  | Run CI again: the macOS job got no runner
++ 14/12/2026 | SJK #480 | Rig chains: vary, so the strands of a line stop moving in lockstep
+- 02df77c |  | Rig chains: vary gives each strand of a line its own tempo and timing
+- 7e65b95 |  | Rig chains vary: the out-of-step test hangs each strand from its own anchor
++ 14/12/2026 | SJK #479 | Rig chains: inertia, so a chain swings on as the player starts, stops, lands or turns
+- 6352214 |  | Rig chains: inertia lets a chain swing on as the player starts, stops, lands or turns
+- 92be3ee |  | Run CI again: the macOS job got no runner
+- 1821130 |  | Run CI again: the macOS job got no runner
++ 14/12/2026 | SJK #478 | Rig models: outline lines draw a toon outline
+- bf171a8 |  | Rig models: outline lines draw a toon outline as an inverted hull
+- f5132be |  | Rig outlines: tried in a game; widths in the docs from it
+- 2319dfd |  | Run CI again: the macOS job got no runner
+- 5e1e2a1 |  | Run CI again: the macOS job got no runner
+- bb48c8d |  | Run CI again: the macOS job got no runner
 + 11/12/2026 | SJK #481 | Rig chains: hands, so a chain is kept out of the hands and fingers
 - 6de4124 |  | Rig chains: hands keeps a chain out of the hands and fingers
 + 11/12/2026 | SJK #483 | Rig chains: taper, so a strand is stiffer at its root than its tip
@@ -4489,6 +4526,12 @@
 - fed9acd |  | Hide duel opponents' bars and send nothing while duelling
 
 = Sanjisan
++ 14/12/2026 | SJK #506 | Main menu: the entry bubble fits larger text styles
+- f8e52b2 |  | Main menu: the entry bubble fits larger text styles
++ 14/12/2026 | SJK #503 | Rig models: keep the saber blade out of the head in the red stance
+- 3e82293 |  | Rig models: keep the saber blade out of the head in the red stance
+- 07ce368 |  | Rig models: slide the forearm and hand with the elbow, so the right hand stays on the hilt
+- 18b09b3 |  | Rig models: note the red attacks still cross a big head
 + 11/12/2026 | SJK #468 | Anti-kiss: an allow list lets chosen players kiss
 - 8dc3872 |  | Anti-kiss: an allow list lets chosen players kiss
 + 11/12/2026 | SJK #477 | Ease the rig grip fit along the hilt and steady the elbow

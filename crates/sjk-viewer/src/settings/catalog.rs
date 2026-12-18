@@ -1181,6 +1181,11 @@ pub(super) const HUD: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Auto-accept duels",
+        cvar: crate::auto_duel::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Duel start line",
         cvar: crate::duel_lines::START_CVAR,
         kind: ValueKind::Text,

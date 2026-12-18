@@ -35,6 +35,9 @@ pub(crate) struct SlotMark {
     /// Their identity key, so the server's copy of an SJK chat message is hidden only
     /// when it comes from its sender (`chat/server_copy.rs`); empty when unknown.
     pub(crate) key_id: String,
+    /// Their picture's version (`cg_chatStyle pictures`, `chat/faces.rs`); empty for
+    /// none.
+    pub(crate) avatar: String,
 }
 
 /// Whether `worn` is `shown` with characters the game server dropped put back: the
@@ -85,6 +88,7 @@ pub(crate) fn marks<'a>(
                     emoji: sjk_identity::name_emoji::for_display(&me.emoji).to_owned(),
                     name: restores(worn, name).then(|| worn.to_owned()),
                     key_id: me.key_id.clone(),
+                    avatar: me.avatar.clone(),
                 };
             }
             continue;
@@ -112,6 +116,7 @@ pub(crate) fn marks<'a>(
             emoji: sjk_identity::name_emoji::for_display(&player.emoji).to_owned(),
             name: restores(&player.claimed_name, name).then(|| player.claimed_name.clone()),
             key_id: player.key_id.clone(),
+            avatar: player.avatar.clone(),
         };
     }
     marks
@@ -241,28 +246,47 @@ mod tests {
     #[test]
     #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
     fn game_lines_with_marks() {
+        game_lines_shot(false);
+    }
+
+    /// The same chat with `cg_chatStyle pictures` (`chat/faces.rs`): Solol's hub picture
+    /// (on their game lines and their SJK chat line), a model head icon for
+    /// Figo, initials for dart_mario (`jedi_hm` has no `icon_default`) and Davy Jones (a
+    /// model this PC lacks).
+    #[test]
+    #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+    fn game_lines_with_pictures() {
+        game_lines_shot(true);
+    }
+
+    fn game_lines_shot(pictures: bool) {
         for (size, suffix) in [([1920, 1080], "1080p"), ([3840, 2160], "4k")] {
             crate::world_shot::on_big_stack(move || {
+                let style = if pictures { "pictures" } else { "sjk" };
                 let Some((mut gpu, _profile)) = crate::world_shot::open(
                     "maps/mp/duel6.bsp",
                     size,
                     None,
-                    &[("cg_chatbox", "60000"), ("cg_chatboxlines", "8")],
+                    &[
+                        ("cg_chatbox", "60000"),
+                        ("cg_chatboxlines", "8"),
+                        (super::super::style::CVAR, style),
+                    ],
                 ) else {
                     return;
                 };
                 gpu.chat.for_shot = true;
                 let mut game = sjk_protocol::GameState::empty_local(0);
                 let names = [
-                    (0, "^0JoF J S^7olol "),
-                    (3, "^0(^9JoF^8A^0)^0Fi^7go^0(^8A^0)"),
-                    (5, "dart_mario"),
-                    (7, "^3D^5avy ^3J^5ones"),
+                    (0, "^0JoF J S^7olol ", "kyle/default"),
+                    (3, "^0(^9JoF^8A^0)^0Fi^7go^0(^8A^0)", "reborn/default"),
+                    (5, "dart_mario", "jedi_hm/default"),
+                    (7, "^3D^5avy ^3J^5ones", "no_such_model/default"),
                 ];
-                for (slot, name) in names {
+                for (slot, name, model) in names {
                     game.replace_config_string(
                         1131 + slot,
-                        format!("n\\{name}\\t\\0").into_bytes(),
+                        format!("n\\{name}\\t\\0\\model\\{model}").into_bytes(),
                     )
                     .unwrap();
                 }
@@ -276,8 +300,32 @@ mod tests {
                     trust: None,
                     emoji: "⚔️".to_owned(),
                     name: Some("^0JoF J S^7olol 🦊".to_owned()),
-                    key_id: String::new(),
+                    key_id: "00000000000000ab".to_owned(),
+                    avatar: "0a1b2c3d4e5f6a7b".to_owned(),
                 };
+                if pictures {
+                    crate::avatars::insert_for_shot(
+                        "00000000000000ab",
+                        "0a1b2c3d4e5f6a7b",
+                        &crate::avatars::shot_picture(),
+                    );
+                    // The heads the frame would cut, cut here: no session runs the frame's.
+                    let heads = crate::chat::faces::heads(&game);
+                    for (slot, &key) in heads.iter().enumerate() {
+                        if key != 0
+                            && !crate::hud_runtime::cut_head(
+                                slot as u16,
+                                key,
+                                gpu.vfs.as_deref(),
+                                &gpu.shaders,
+                                &game,
+                            )
+                        {
+                            gpu.chat.head_missing(key);
+                        }
+                    }
+                    gpu.chat.set_heads_for_shot(heads);
+                }
                 // JoF EternalJK: Figo claims (icon and tick), dart_mario reads SJK chat
                 // without claiming (icon alone).
                 let ejk = crate::chat::client_icons::find("ejk");
@@ -302,6 +350,7 @@ mod tests {
                     emoji: "🐺".to_owned(),
                     name: None,
                     key_id: String::new(),
+                    avatar: String::new(),
                 };
                 let now = std::time::Instant::now();
                 let state = |messages| sjk_identity::ChatState {
@@ -350,7 +399,8 @@ mod tests {
                 };
                 gpu.chat
                     .sync_sjk(&state(vec![message].into_iter().collect()), |_| false, now);
-                let path = crate::world_shot::shoot(&mut gpu, 10, &format!("chat-marks-{suffix}"));
+                let path =
+                    crate::world_shot::shoot(&mut gpu, 10, &format!("chat-{style}-{suffix}"));
                 println!("{}", path.display());
             });
         }
