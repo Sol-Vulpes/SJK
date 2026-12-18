@@ -30,7 +30,19 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1218.1 (Beta) | 18/12/2026
+
+Quieter duels, a cleaner picture, wet players and JA+ moves without the stutter.
+
+> Quiet duels: With `s_muteDuels` on, the players duelling near you are not heard while you are in no duel yourself.
+> Cleaner picture: `r_fxaa 2` is SMAA, smoother edges than FXAA; small menu icons are smooth, and `r_saberNearFade` fades a blade right at the camera.
+> Wet players: With `r_wetPlayers` on, rain and water soak players, who darken and glisten, then dry out slowly.
+> JA+ moves: Cartwheel attacks and the ledge grab are predicted, so they start without a stutter. Both are in Settings > Mods, off by default.
+> Join as spectator: With `cl_joinAsSpectator` on, you join a server watching, the team menu open, and are not put into the match.
+> Vehicles and falls: The AT-ST's head follows the pilot's aim, the tauntaun camera settles when you stop, and a pit fall's scream plays out.
+
+= s_muteDuels: Mute others' duels: while you are in no private duel, the players duelling are not heard; they stay in view.
+= cl_joinAsSpectator: Join as spectator: joining a server you start watching with the team menu open, and pick a team when you want.
 
 - Style Grandmaster achievements: a count that stops at 99 now says why. The Collection shows how many of the 10 different players you have beaten in that style ("3 / 10 different players") instead of "1 more to go" _(Sol, after Dante's and SimpleSmokie's reports)_
 - Your death animation plays once: pressing jump or attack while dead no longer makes your body fall again _(Kushina, PR #513)_
@@ -44,7 +56,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Graphics: Fade sabers near camera (`r_saberNearFade`, off by default, Settings > Graphics > Image) fades a saber blade, its trail and its heat out right in front of the camera, and draws the blades' dynamic glow at half size, so a blade filling the view no longer cuts the frame rate; first person keeps them whole _(Kushina, PR #494)_
 - Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina, PR #492)_
 - Menu icons drawn small, like the Esc menu's tools at the top left, are smooth instead of jagged: the icon pictures now have smaller versions to draw from _(Sanjisan, PR #504, after Kushina's report)_
-- Tick skins: the hub can give a person's tick a look of its own, whatever their role, drawn in place of the tick in chat, on nameplates, the scoreboard, cards and profiles. The first is Kushina's, a moon among clouds, a gift from Sol, once the hub sends it _(Kushina, PR #498)_
+- Tick skins: the hub can give a person's tick a look of its own, whatever their role, drawn in place of the tick in chat, on nameplates, the scoreboard, cards and profiles. The first is Kushina's, a moon among clouds, a gift from Sol _(Kushina, PR #498)_
 - Tags: where tags overlap, the one placed last is now drawn on top, the same every frame (tags already up when you join keep their old order) _(Sol, after rollembones' idea)_
 - Join as spectator (`cl_joinAsSpectator`, Settings > Network > Connection, off by default): joining a server you start as a spectator with the team menu open, instead of being put into the match going on _(Sol, after AraLovesPlay's idea)_
 
