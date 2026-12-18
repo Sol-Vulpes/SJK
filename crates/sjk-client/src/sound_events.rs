@@ -1947,7 +1947,6 @@ impl LegacySoundAdapter {
         );
     }
 
-    /// A `CS_SOUNDS` slot's sound: a plain path, or a `*name` in the speaker's voice.
     /// A fall to death's scream plays out whole: `trigger_hurt` voices `*falling1` on
     /// the player's `CHAN_VOICE` (`G_EntitySound`), and the body hitting the pit's floor
     /// then sent `EV_FALL` (the `fallsplat` impact and the `*land1` cry, on the same
@@ -1987,6 +1986,7 @@ impl LegacySoundAdapter {
         }
     }
 
+    /// A `CS_SOUNDS` slot's sound: a plain path, or a `*name` in the speaker's voice.
     fn configured_sound(&self, parameter: u8, voice: npc_sounds::Voice) -> Option<u16> {
         self.cs_sounds[usize::from(parameter)].or_else(|| match voice {
             npc_sounds::Voice::Player(client) => self.cs_custom[usize::from(parameter)]
