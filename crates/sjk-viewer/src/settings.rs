@@ -1696,13 +1696,14 @@ mod tests {
     fn the_renderer_tabs_hold_every_engine_rendering_cvar() {
         // Bookkeeping, diagnostics, the ground HUD (on the HUD tab) and exclusive
         // fullscreen (the Video tab's display-mode row) are not listed.
-        const RENDERER: [&str; 33] = [
+        const RENDERER: [&str; 34] = [
             "r_sceneHdr",
             "r_hdrExposure",
             "r_toneCurve",
             "r_colorMood",
             "r_colorMoodStrength",
             "r_sceneBloom",
+            "r_saberNearFade",
             "r_fxaa",
             "r_sharpen",
             "r_superSample",

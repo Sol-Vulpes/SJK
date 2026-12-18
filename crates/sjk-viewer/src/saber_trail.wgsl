@@ -1,11 +1,29 @@
 struct Camera {
     view_projection: mat4x4<f32>,
     position: vec3<f32>,
-    _padding: f32,
+    shader_time: f32,
+    view_forward: vec3<f32>,
+    // The view's flags (`camera_uniform.rs` `CameraUniform::_padding`).
+    flags: f32,
 }
 
 @group(0) @binding(0)
 var<uniform> camera: Camera;
+
+// A view whose blades fade close to the camera (`camera_uniform::NEAR_FADE`): the scene's own
+// view, unless it is first person. A blade's trails and heat wakes right before the
+// eye covered much of the picture with their costliest shading, and the frame rate fell whenever
+// one came that close (Kushina, 07/12/2026). Within NEAR_GONE units of the eye nothing of them is
+// drawn or shaded (discarded before the work); they come in fully by NEAR_FULL.
+const NEAR_FADE_VIEW: u32 = 32u;
+const NEAR_GONE: f32 = 16.0;
+const NEAR_FULL: f32 = 52.0;
+
+// How much of a trail's fragment at `world` is drawn: 0 to 1 (`saber.wgsl` `near_fade`).
+fn near_fade(world: vec3<f32>) -> f32 {
+    if (u32(camera.flags) & NEAR_FADE_VIEW) == 0u { return 1.0; }
+    return smoothstep(NEAR_GONE, NEAR_FULL, distance(world, camera.position));
+}
 
 @group(1) @binding(0)
 var blur_glow: texture_2d<f32>;
@@ -878,12 +896,14 @@ fn starfall_trail(input: VertexOutput, tint: vec3<f32>) -> vec3<f32> {
 // as a thin line standing past the tip in a swing (Creyon, 4/11/2026).
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
+    let eye_fade = near_fade(input.world);
+    if eye_fade <= 0.0 { discard; }
     let c = trail_colour(input);
     // The ink is the blur trail's (style 3) with its stroke, so it keeps its edge.
     if (input.style & STYLE) >= 10u && (input.style & STYLE) != 53u {
-        return vec4(c.rgb * smoothstep(0.0, 0.16, clamp(input.uv.y, 0.0, 1.0)), c.a);
+        return vec4(c.rgb * smoothstep(0.0, 0.16, clamp(input.uv.y, 0.0, 1.0)) * eye_fade, c.a);
     }
-    return c;
+    return vec4(c.rgb * eye_fade, c.a);
 }
 
 fn trail_colour(input: VertexOutput) -> vec4<f32> {
@@ -1049,10 +1069,11 @@ fn fragment_black(input: VertexOutput) -> @location(0) vec4<f32> {
     // Explicit gradients keep sampling valid for mixed ordinary/black vertices.
     let dx = dpdx(input.uv);
     let dy = dpdy(input.uv);
-    if input.style != 2u { discard; }
+    let eye_fade = near_fade(input.world);
+    if input.style != 2u || eye_fade <= 0.0 { discard; }
     let texel = textureSampleGrad(black_trail, trail_sampler, input.uv, dx, dy);
     // EJK's blacktrail shader draws the same alpha stage twice.
-    return vec4(texel.rgb, 1.0 - (1.0 - texel.a) * (1.0 - texel.a));
+    return vec4(texel.rgb, (1.0 - (1.0 - texel.a) * (1.0 - texel.a)) * eye_fade);
 }
 
 // A heat wake (a slice with `WAKE`, the Sun's extra): what is behind the trail shimmers,
@@ -1065,15 +1086,17 @@ fn fragment_wake(input: VertexOutput) -> @location(0) vec4<f32> {
     // Taken before any branch (uniform control flow): world units across a pixel.
     let dx = dpdx(input.world);
     let dy = dpdy(input.world);
-    if (input.style & WAKE) == 0u { discard; }
+    // Unbent close to the eye: the layer there keeps the scene as it is.
+    let eye_fade = near_fade(input.world);
+    if (input.style & WAKE) == 0u || eye_fade <= 0.0 { discard; }
     let size = vec2<f32>(textureDimensions(wake_scene));
     let fresh = 1.0 - clamp(input.uv.x, 0.0, 1.0);
     let along = clamp(input.uv.y, 0.0, 1.0);
     if (input.style & BLAZE) != 0u {
-        return blaze_wake(input, size, fresh, along);
+        return blaze_wake(input, size, fresh, along, eye_fade);
     }
     // Gone at both edges along the blade and toward the slice's end.
-    let fade = sin(along * 3.14159) * smoothstep(0.0, 0.45, fresh);
+    let fade = sin(along * 3.14159) * smoothstep(0.0, 0.45, fresh) * eye_fade;
     let age = input.color.a;
     let p = input.world * 0.09 - vec3(0.0, 0.0, age * 6.0);
     let n = vec2(trail_noise(p), trail_noise(p + vec3(19.1, 7.3, 3.7))) - 0.5;
@@ -1095,9 +1118,9 @@ fn fragment_wake(input: VertexOutput) -> @location(0) vec4<f32> {
 // a wake (up to `effect_bounds::BLAZE_REACH` of the screen) in rolling waves that rise as it
 // cools, over the slice's whole life; its densest folds catch the heat's light, a faint gold
 // shimmer and thin bright ripple lines, so it shows in front of a plain wall too.
-fn blaze_wake(input: VertexOutput, size: vec2<f32>, fresh: f32, along: f32) -> vec4<f32> {
+fn blaze_wake(input: VertexOutput, size: vec2<f32>, fresh: f32, along: f32, eye_fade: f32) -> vec4<f32> {
     let age = input.color.a;
-    let fade = pow(sin(along * 3.14159), 0.6) * smoothstep(0.0, 0.35, fresh);
+    let fade = pow(sin(along * 3.14159), 0.6) * smoothstep(0.0, 0.35, fresh) * eye_fade;
     // rolling: two octaves laid in the world alone, so slices of different ages crossing on
     // the screen bend alike and only their strength differs (an age in the noise tore them)
     let p = input.world * 0.055;
