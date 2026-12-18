@@ -772,6 +772,7 @@ impl Group {
                 "snaps",
                 "cl_maxpackets",
                 "cl_allowDownload",
+                crate::join_spectator::CVAR,
                 "cl_master",
                 "cl_master2",
             ],

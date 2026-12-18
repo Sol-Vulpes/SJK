@@ -1,3 +1,28 @@
+## Newest tag on top (18/12/2026)
+
+`personal/discord-1218`, based on `main` `c55d2889b`. rollembones' idea (Discord #ideas,
+10/12/2026): "make the most recently placed tag appear on top of all others". Tags never
+write depth, so where two overlap the one drawn last shows; they were drawn by player
+slot. The decal store now keeps the slots in the order it saw each tag placed and the tag
+pass draws them so ([rendering.md](rendering.md#tags), `DecalStore::set_tag`): the list is
+reordered only when a tag changes, never per frame, and a tag hidden and shown again keeps
+its place. The hub sends no placement time (`PlacedTag` has none, the presence roster no
+order), so tags already up when the player joins keep the slots' order; a placement time
+or sequence in `PlacedTag` from the hub would order those too. Verified: a unit test of
+the order. Not seen in a game.
+
+## Join as spectator (18/12/2026)
+
+`personal/discord-1218`, based on `main` `c55d2889b`. AraLovesPlay's idea (Discord #ideas,
+13/12/2026): joining during a TDM match put them into it. SJK's own join did
+(`enter_play`'s `forcechanged "FREE"`, which a team game's `SetTeam` turns into the smaller
+team), not the server, which holds a new client as a spectator unless it sets
+`g_teamAutoJoin`. `cl_joinAsSpectator` (off by default, Settings > Network > Connection)
+sends the bare `forcechanged` instead and leaves later `nfr` replies teamless until the
+player picks a team ([client.md](client.md#join-as-spectator)). Verified: unit tests of the
+join's commands (off unchanged in every game type) and of the switch. Not tried on a
+server; a JA+ server's answer to a bare `forcechanged` is unknown.
+
 ## Auto-accept duels (17/12/2026)
 
 `personal/auto-accept-duel`, based on `main` `6d63b0dfd`. Sol's request: accept a private

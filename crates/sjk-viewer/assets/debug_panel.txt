@@ -4964,6 +4964,15 @@ title: Anti-aliasing: SMAA beside FXAA (r_fxaa 2) (PR #492)
 change: r_fxaa 0 and 1 keep their meaning; 2 is SMAA, with its MIT area and search tables.
 test: Settings > Graphics, anti-aliasing SMAA: edges cleaner than FXAA, text stays sharp.
 test: Switch between off, FXAA and SMAA in game: each applies without a restart.
+[tags-newest-on-top]
+area: Rendering & effects
+title: Overlapping tags: the one placed last is drawn on top, no flicker (18/12/2026)
+change: Tags draw in the order this client saw them placed (before: by player slot).
+change: The hub sends no placement time: tags already up when you join keep the slot order.
+test: Two clients on a server: A tags a wall, B tags over it: B's tag is on top for both.
+test: A tags the same spot again: A's is now on top. Walk round it: no flicker either way.
+test: cg_toyTags 0 then 1: the tags come back in the same order, nothing jumps on top.
+note: rollembones' idea (Discord #ideas, 10/12/2026).
 
 [gpu-device-lost]
 area: Rendering & effects
@@ -6367,6 +6376,17 @@ change: Settings > Mods > Ledge grab (JA+), still off by default; needs japlus_g
 test: JA+ server that allows it, switch on: jump at a ledge, hang, shimmy, climb, drop.
 test: No stutter at com_maxfps 125, 142, 250 and 333. Off: no grab, as before.
 note: Shimmy and drop were not checked from another client's view.
+[join-as-spectator]
+area: Gameplay
+title: Join as spectator: SJK no longer puts you into the match on joining (18/12/2026)
+change: cl_joinAsSpectator (Settings > Network > Connection, off): the join asks for no team.
+change: Off, the join still sends forcechanged "FREE" and drops you into a team as before.
+test: Turn it on, join a TDM or CTF server mid-match: you watch, the team menu is open.
+test: Join red from the menu: you play. Die, map change: you stay in the game, not kicked out.
+test: Join an FFA and a duel server with it on: spectating, no Force menu, team menu open.
+test: Turn it off and join again: you are put into the game at once, as before.
+note: A server with g_teamAutoJoin still places you itself. JA+ server reply not yet seen.
+note: AraLovesPlay's idea (Discord #ideas, 13/12/2026).
 
 [auto-accept-duel]
 area: Gameplay

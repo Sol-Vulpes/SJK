@@ -257,6 +257,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             archive,
             "Allow verified UDP pak downloads",
         ),
+        CvarDefinition::new(
+            crate::join_spectator::CVAR,
+            false,
+            archive,
+            "Join servers as a spectator: SJK asks for no team, the team menu opens over the match (SJK)",
+        ),
         CvarDefinition::new("developer", 0_i64, CvarFlags::NONE, "Debug server commands"),
         CvarDefinition::new(
             "pmove_fixed",

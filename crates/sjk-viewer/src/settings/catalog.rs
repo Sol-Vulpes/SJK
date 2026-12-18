@@ -2309,6 +2309,11 @@ pub(super) const NETWORK: &[Setting] = &[
         cvar: "cl_allowDownload",
         kind: ValueKind::Bool,
     },
+    Setting {
+        label: "Join as spectator",
+        cvar: crate::join_spectator::CVAR,
+        kind: ValueKind::Bool,
+    },
 ];
 /// Text size and spacing, and the console's style and feed. Menu rows keep their layout.
 pub(super) const TEXT: &[Setting] = &[
