@@ -338,6 +338,15 @@ pub(crate) fn display_width(text: &str, size: f32) -> f32 {
     advances / line * size
 }
 
+/// [`display_width`] as the menus draw it this frame: at the player's text size
+/// (`ui_textScale`) with their letter spacing (`ui_letterSpacing`) after every
+/// letter, for a box that must hold the words whatever the style.
+pub(crate) fn styled_display_width(text: &str, size: f32) -> f32 {
+    let style = style::current();
+    let styled = size * style.scale;
+    display_width(text, styled) + style.tracking * styled * text.chars().count() as f32
+}
+
 /// Rasterize `family`'s two faces at the current monitor DPI into one atlas,
 /// as [`load_modern`] does Inter's.
 pub(crate) fn load_family(

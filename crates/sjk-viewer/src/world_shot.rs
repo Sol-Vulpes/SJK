@@ -2242,6 +2242,84 @@ like this one.",
         });
     }
 
+    /// The SJK scoreboard with the chat's `pictures` style (`chat/faces.rs`): a hub
+    /// picture for slot 0, model head icons for the slots with a model this PC has, the
+    /// initial for the rest; ticks alone after the names, no SJK or JoF emblem.
+    #[test]
+    #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+    fn duel6_sjk_scoreboard_pictures() {
+        use crate::scoreboard::shot::Match;
+        on_big_stack(|| {
+            let cvars = [
+                ("ui_menuStyle", "sjk"),
+                ("cg_scoreboardStyle", "sjk"),
+                ("cg_chatStyle", "pictures"),
+            ];
+            let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1920, 1080], None, &cvars)
+            else {
+                return;
+            };
+            let tour = menu_backdrop::tour_for("Yavin Training Grounds").expect("duel6's tour");
+            let (yaw, pitch) = look(tour[0].from, tour[0].at);
+            aim(&mut gpu, tour[0].from, yaw, pitch);
+            gpu.chat.for_shot = true;
+            let mut game = sjk_protocol::GameState::empty_local(0);
+            let models = [
+                "kyle/default",
+                "reborn/default",
+                "tavion/default",
+                "jan/default",
+                "luke/default",
+                "desann/default",
+                "jedi_hm/default",
+                "no_such_model/default",
+            ];
+            for slot in 0..16 {
+                game.replace_config_string(
+                    1131 + slot,
+                    format!("n\\p{slot}\\t\\0\\model\\{}", models[slot % models.len()])
+                        .into_bytes(),
+                )
+                .unwrap();
+            }
+            let mut marks = vec![crate::chat::marks::SlotMark::default(); crate::chat_mutes::SLOTS];
+            marks[0].sjk = true;
+            marks[0].key_id = "00000000000000ab".to_owned();
+            marks[0].avatar = "0a1b2c3d4e5f6a7b".to_owned();
+            gpu.chat.set_slot_marks(marks);
+            crate::avatars::insert_for_shot(
+                "00000000000000ab",
+                "0a1b2c3d4e5f6a7b",
+                &crate::avatars::shot_picture(),
+            );
+            let heads = crate::chat::faces::heads(&game);
+            for (slot, &key) in heads.iter().enumerate() {
+                if key != 0
+                    && !crate::hud_runtime::cut_head(
+                        slot as u16,
+                        key,
+                        gpu.vfs.as_deref(),
+                        &gpu.shaders,
+                        &game,
+                    )
+                {
+                    gpu.chat.head_missing(key);
+                }
+            }
+            gpu.chat.set_heads_for_shot(heads);
+            let _ = frame(&mut gpu, 20);
+            for (game, name) in [
+                (Match::Free, "duel6-scoreboard-pictures-ffa"),
+                (Match::Capture, "duel6-scoreboard-pictures-ctf"),
+                (Match::Duel, "duel6-scoreboard-pictures-duel"),
+            ] {
+                gpu.scoreboard.show_for_shot(game);
+                println!("{}", shoot(&mut gpu, 16, name).display());
+            }
+            gpu.scoreboard.end_shot();
+        });
+    }
+
     /// The new medal pop-up over the main page on the live duel6, in the SJK UI's look
     /// at moments of its ceremony (the flight, the landing, the burst, the band of
     /// light, standing still, a soft glint, leaving), each held still, then in the

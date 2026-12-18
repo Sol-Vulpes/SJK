@@ -358,7 +358,7 @@ impl ChatOverlay {
     /// draft with no menu or list of whisperers open.
     fn arrows_walk_tabs(&self) -> bool {
         self.modifiers.is_empty()
-            && self.options.style == super::style::Style::Sjk
+            && self.options.style.sjk_look()
             && self.input.as_ref().is_some_and(|input| {
                 input.text.is_empty() && input.menu.is_none() && !input.pm_list
             })

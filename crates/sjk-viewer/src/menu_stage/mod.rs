@@ -915,13 +915,21 @@ impl GpuState {
                 Some(rig) => rig
                     .surfaces
                     .get(range.surface_index)
-                    .ok_or("stage rig surface disappeared")?
-                    .vertices
-                    .iter()
-                    .map(|vertex| {
-                        crate::actor_load::rig_gpu_vertex(vertex, Some(&preview.rig_pose.palette))
-                    })
-                    .collect::<Vec<_>>(),
+                    .ok_or("stage rig surface disappeared")
+                    .map(|surface| {
+                        let color = surface.vertex_color();
+                        surface
+                            .vertices
+                            .iter()
+                            .map(|vertex| {
+                                crate::actor_load::rig_gpu_vertex(
+                                    vertex,
+                                    Some(&preview.rig_pose.palette),
+                                    color,
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                    })?,
                 None => surfaces
                     .get(range.surface_index)
                     .ok_or("stage model surface disappeared")?

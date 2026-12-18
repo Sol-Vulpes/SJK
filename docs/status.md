@@ -1,3 +1,54 @@
+## Auto-accept duels (17/12/2026)
+
+`personal/auto-accept-duel`, based on `main` `6d63b0dfd`. Sol's request: accept a private
+duel challenge on its own. `cg_autoAcceptDuel` (off by default, Settings > Chat) reads the
+challenge centre print, turns the view to the challenger so `Cmd_EngageDuel_f`'s trace
+strikes them and sends `engage_duel`, only while the player is idle, three a minute at most
+([client.md](client.md#joining-and-changing-maps), `auto_duel.rs`). Client only, so it works on every server.
+Verified: unit tests (challenge lines, the aim against the server's trace, blocking players,
+the cap, the turn). Not verified in a live game.
+
+## Scoreboard pictures with the chat's `pictures` style (15/12/2026)
+
+`personal/scoreboard-pictures`, based on `main` `39de0187d`. Sol's request: the chat's
+`pictures` look on the Tab scoreboard too. With `cg_chatStyle pictures`, the SJK look's
+board puts each player's picture (hub picture, else model head icon, else initial, as
+their chat lines) before the name instead of the JoF emblem, on rows and duel cards, and
+the tick stands alone after the name without SJK's emblem or the client icon; medal bars
+unchanged ([client.md](client.md#chat-style)). The classic scoreboard is unchanged.
+
+## Chat style `pictures`: senders' pictures instead of emblems (14/12/2026)
+
+`personal/chat-pictures`, based on `main` `2b1143c32`. Sol's request: a chat look with
+just each sender's picture and tick, without SJK's, JoF EternalJK's or JoF's emblems.
+`cg_chatStyle` gained a third value, `pictures` (Settings > Chat > Chat style; `sjk` and
+`classic` unchanged): SJK's chat with a round picture where the emblem goes, the hub
+picture first, else the model's head icon (cut as the nameplates cut it, now
+`hud_runtime::cut_head` for both), else the initial on the cards' stand-in colour
+([client.md](client.md#chat-style), `chat/faces.rs`). The SJK chat lines' versions come
+from the hub's answers already held (claims, profiles, the chat's readers); no hub change.
+Verified: unit tests (style parsing, faces' sources and retries), the chat tests, and a
+world shot at 1080p and 4K (`chat::marks::tests::game_lines_with_pictures`) with a hub
+picture, a head icon and two initials. Not verified in a live game.
+
+## Crash guard: native crashes with their code and stack (13/12/2026)
+
+`personal/crash-guard`, based on `main` `26aa0302a`. A native crash on Windows used to leave
+only "SJK stopped without reporting an error" (Shirathra, RTX 5070, NVIDIA 610.62: five in a
+row 3 to 30 s after start, in the main menu). The game now starts itself again as a hidden
+helper, the crash guard ([identity.md](identity.md#crash-reports),
+[sjk-crash-guard](../crates/sjk-crash-guard/src/lib.rs)): on a crash it writes a minidump,
+reads the exception code and the crashing thread's stack (`module+0xoffset`, unwound with the
+modules' own tables), deletes the dump and keeps an `unclean` report before the game ends; a
+game that ends without one (fast fail, killed) gets a report with its exit code. The release
+workflow keeps each Windows release's `sjk.pdb` as a workflow artifact for 90 days.
+Verified: unit tests for the message, backtrace and exit-code texts; a test that starts a
+child process, has it write to address 0x10 and checks the guard's report (code 0xC0000005,
+write to 0x10, eleven frames unwound without scanning, the dump deleted); the guard mode of a
+debug `sjk.exe` run by hand against a throwaway process; the startup stack check. Not
+verified: a real game crash, a driver crash, a stack overflow inside the game, or the release
+workflow's symbol upload (no tag pushed).
+
 ## SJK UI effects in the real menus (10/12/2026)
 
 `personal/menu-effects`, based on `main` `b03171c92`. Sol's picks from the effects gallery
@@ -392,6 +443,115 @@ Tests: the setting is off by default; rain soaks a player in about 6 s and dry a
 a long frame counts short; a paused demo holds a level and a seek back drops it; a player out
 of view stays wet while one who left, or another on the number, is dry; the level fits three bits over the toon flag; a soaked chain
 trails less behind a run, a dry one as before. Not seen in a running client yet.
+
+## Rig model outlines: `outline` (06/12/2026)
+
+`feat/rig-outline`, based on `main` `d297a471d`. Anime rig models had their outline only
+painted into the texture (lost at a distance, never on the silhouette) or modelled by hand
+as a shell, which doubles a pack's vertices and needs its own weights. An `outline` line
+in the manifest now has the client build the shell ([rig-models.md](rig-models.md#outlines)):
+
+- `outline <width> [#rrggbb]` for every surface, `outline <material> <width> [#rrggbb]` or
+  `outline <material> none` for one glTF material, width in game units, black by default.
+- At load, after the feet are planted, each outlined surface gets an inverted hull: its
+  vertices pushed out along their normals, smoothed over the vertices at one place (less
+  than 120 degrees apart, so a cloth's back layer keeps its own), its triangles turned, its
+  joints and weights kept, drawn with the built-in unlit `sjk/rigOutline` in the line's
+  colour, which the vertex colour carries (`Surface::vertex_color`, on the CPU and GPU
+  skinning paths alike).
+- Cost: one more draw of the outlined vertices; nothing per frame beyond it, no new pass or
+  pipeline. A line naming a material no surface has is logged.
+
+Tests: the line reads a width, a material, a colour and `none`, and rejects a bad width,
+colour or extra word; a material's own line wins over the line for every surface; a shell
+stands out along the normal, keeps the skin and turns its triangles, and shells are not
+outlined again; a seam's vertices close along their mean normal while a cloth's two layers
+keep their own; an unknown material is named; a `roundlight` material's shell is pushed along
+its normals as modelled (`Surface::modelled_normals`). Older clients reject a manifest using it.
+Tried in a game (06/12/2026, a release build of this branch) on an anime rig model with
+the line on its body and clothes (its head and hair keep a modelled outline shell, so they
+said `none`, as did its eye decals and sparkles): the outline draws and follows the model;
+0.4 read as too thick, 0.2 and 0.1 were tried through `rig_reload`, and 0.15 was kept.
+
+## Rig model chains: `inertia` (06/12/2026)
+
+`feat/rig-chain-inertia`, based on `main` `d297a471d`. Chains move in the model's space, so the
+player's run through the world reached them only through `drag`, the air, by speed: a stop
+from a run let the hair settle back rather than swing on, and a start, a jump, a landing or a
+turn gave it no jolt at all. `dynamic ... inertia <share>` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes))
+adds the model's space's own acceleration turned round, the turn's outward pull and its start
+or stop to each point's spring, times the share, more towards the tip, at most 3000 units per
+second squared:
+
+- `Motion` follows the movement a second way for it, smoothed as for `drag` but taken up as
+  it is on the first step (a player already running when followed is no jolt), and smooths
+  its change again; the turn the same way.
+- The push is taken anew at each of the spring's steps of 1/60 s (`spring`), as the air is.
+- No new per-frame work for a rig without the word; with it one vector sum per point and step.
+
+Tests: a strand on a player who runs a second and stops swings on forward and back, and hangs
+as at rest while the run is steady; without the word the movement does not reach it; a player
+followed already running gives no push; a turn flings a point out by about spin squared times
+its reach and leaves it behind as it starts; the manifest reads the word and rejects a bare or
+negative one; a chain with it asks for the movement. Older clients reject a manifest using it.
+Not seen in a running client yet.
+
+## Rig model chains: `vary` (06/12/2026)
+
+`feat/rig-chain-vary`, based on `main` `d297a471d`. One `dynamic` line's settings move all its
+strands alike, so a curtain of ten locks set swinging by a stop, a push or a gust swung as one
+board and settled together. `dynamic ... vary <share>` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes))
+gives each strand its own tempo, `1 / (1 + share)` to `1 + share` times the line's (spring,
+weight, air and breeze times it, damping times its square root: the same damping, faster or
+slower), and its wag and breeze up to `share` times half a second out of step. Where a strand
+rests, hangs in the air of a run or leans in the breeze does not change. The draw is a hash of
+the strand's joint index, the same on every client.
+
+Tests: two strands of a line with the word take different tempos within the range, a strand's
+joints the same, and the same again on another load; without it every tempo is 1 and nothing
+is late; a varied chain hangs in the air of a run where it would without; two strands carried
+sideways swing exactly alike without the word and apart with it; the manifest reads the word
+and rejects a bare, negative or over 1 one. Older clients reject a manifest using it. Not seen
+in a running client yet.
+
+## Rig model chains: `float` (07/12/2026)
+
+`feat/rig-chain-float`, based on `main` `d297a471d`. Under water chains hung and swung as in the
+air. `dynamic ... float` ([rig-models.md](rig-models.md#dynamic-joints-tails-capes)) makes a
+chain's points under the water's surface rise (400 units per second squared at the tip, whatever
+the gravity), damped 10 per second more, trailing as the player swims (as `drag 3`) and out of
+the breeze. The surface is found per actor only for a rig with such a chain: seven
+`point_contents` checks between the feet and 64 units over the origin, halving
+(`water_over` in `actor_pose_steps.rs`), carried into the model's space as the ground is
+(`Scratch::swim_in`, `State::water`). `ground_under`'s scale and lift moved into `drawn_scale`
+for both. Whether a point is in water is asked at each of the
+spring's steps of 1/60 s, so a long frame under water is cut up as one in the air is.
+
+Tests: a level strand that hangs below level in the air rises above level under water with the
+word, a weightless one too; without the word, or with the surface below it, the water changes
+nothing; a floating chain asks for the movement; the manifest reads the word. Older clients
+reject a manifest using it. Not seen in a running client yet.
+
+## Rig model chains: gusts from explosions and Force waves (07/12/2026)
+
+`feat/rig-chain-gusts`, based on `main` `d297a471d`. Chains felt the player's own run and a
+breeze, but an explosion beside them or a Force Push at them moved nothing.
+Every effect camera shake now also starts a gust out from where it went off (`Gusts::burst`,
+from `effect_aux::Runtime::spawn_shake`, 80 units per second per unit of intensity, at most
+600, as far as its radius), and a showing Push or Pull wave one from its caster
+(`Gusts::wave`, from `force_power_submission`, 350 units per second, 300 units far). Each
+rises over 80 ms and dies away over 600 ms of presentation time, so a paused or slowed demo
+holds or slows it (`Gusts::advance`), and a caster's own wave leaves its chains alone
+(`Gust::source`). Each rig actor whose chains follow its movement
+reads the air at its shoulders (`Gusts::at`, `actor_pose_steps`), and its chains with `drag`
+trail along it (`Motion::blow`, taken off `Motion::wind`). See
+[rig-models.md](rig-models.md#dynamic-joints-tails-capes).
+
+Tests: a burst blows out from its middle, weaker further out, nothing at its edge or its
+middle, rising then dying away and expired after its life; a Force wave is one gust per
+caster following it, not felt by that caster while another's is, and past 32 the oldest goes;
+a delayed shake's starts with the shake, a held clock holds it and one going back drops it; a gust blows a chain with `drag` along it
+by the facing and leaves one without alone. Not seen in a running client yet.
 
 ## Blade shader warm-up, no Collection compile storm (04/12/2026)
 

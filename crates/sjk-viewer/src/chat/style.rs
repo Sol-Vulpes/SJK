@@ -1,6 +1,7 @@
 //! The chat's style, `cg_chatStyle` (Sol, 23/11/2026): `sjk`, SJK's chat (the composer
 //! with its channel buttons, sender cards, emblems and labels, lines that slide and
-//! fade), or `classic`, JoF EJK's (EternalJK's): the message field at the top left
+//! fade), `pictures`, SJK's chat with each sender's picture before their name in place
+//! of the emblems (Sol, 14/12/2026, `chat/faces.rs`), or `classic`, JoF EJK's (EternalJK's): the message field at the top left
 //! under the notify lines, the chat box laid out as `CG_ChatBox_DrawStrings` lays it,
 //! plain names, retail's drop shadow, no pointer. The chat code branches on this and
 //! nothing else: EJK mode (`ejk_mode.rs`) only sets the cvar.
@@ -21,21 +22,33 @@ pub(crate) enum Style {
     Sjk,
     /// JoF EJK's chat.
     Classic,
+    /// SJK's chat with the senders' pictures (`chat/faces.rs`): their hub picture, else
+    /// their model's head icon, then the tick; no SJK, client or clan emblem.
+    Pictures,
 }
 
 impl Style {
     /// The values the cvar and its Settings row take.
-    pub(crate) const NAMES: [&'static str; 2] = ["sjk", "classic"];
+    /// In the variants' order.
+    pub(crate) const NAMES: [&'static str; 3] = ["sjk", "classic", "pictures"];
     /// A new profile's.
     pub(crate) const DEFAULT_NAME: &'static str = Self::NAMES[0];
 
     /// The style `value` names, whatever its case; anything else is SJK's.
     pub(crate) fn parse(value: &str) -> Self {
-        if value.trim().eq_ignore_ascii_case(Self::NAMES[1]) {
+        let value = value.trim();
+        if value.eq_ignore_ascii_case(Self::NAMES[1]) {
             Self::Classic
+        } else if value.eq_ignore_ascii_case(Self::NAMES[2]) {
+            Self::Pictures
         } else {
             Self::Sjk
         }
+    }
+
+    /// SJK's chat, with its emblems or its pictures: everything but the classic box.
+    pub(crate) fn sjk_look(self) -> bool {
+        self != Self::Classic
     }
 
     /// The style [`CVAR`] names in `console`; SJK's without one.
@@ -120,21 +133,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_style_is_sjk_unless_classic_is_named() {
+    fn the_style_is_sjk_unless_classic_or_pictures_is_named() {
         for (value, style) in [
             ("sjk", Style::Sjk),
             ("classic", Style::Classic),
             (" Classic ", Style::Classic),
             ("CLASSIC", Style::Classic),
+            ("pictures", Style::Pictures),
+            (" Pictures", Style::Pictures),
             ("", Style::Sjk),
             ("1", Style::Sjk),
             ("ejk", Style::Sjk),
         ] {
             assert_eq!(Style::parse(value), style, "{value:?}");
         }
-        for style in [Style::Sjk, Style::Classic] {
+        for style in [Style::Sjk, Style::Classic, Style::Pictures] {
             assert_eq!(Style::parse(style.name()), style);
         }
+        assert!(Style::Sjk.sjk_look() && Style::Pictures.sjk_look());
+        assert!(!Style::Classic.sjk_look());
         assert_eq!(Style::default(), Style::Sjk);
         assert_eq!(Style::DEFAULT_NAME, "sjk");
     }

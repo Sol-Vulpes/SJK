@@ -202,6 +202,24 @@ impl GpuState {
             live.is_some(),
             unclaimed,
         );
+        // The senders' pictures (`cg_chatStyle pictures`, `chat/faces.rs`), and the one
+        // model head icon they want cut this frame.
+        self.chat.follow_faces(
+            live.map(|session| session.game_state()),
+            std::time::Instant::now(),
+        );
+        if let Some((slot, key)) = self.chat.head_to_cut()
+            && let Some(session) = live
+            && !crate::hud_runtime::cut_head(
+                slot,
+                key,
+                self.vfs.as_deref(),
+                &self.shaders,
+                session.game_state(),
+            )
+        {
+            self.chat.head_missing(key);
+        }
     }
 
     /// Hand the identity the player models the game has and the one the player wears,
