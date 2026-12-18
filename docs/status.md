@@ -1,3 +1,16 @@
+## Newest tag on top (18/12/2026)
+
+`personal/discord-1218`, based on `main` `c55d2889b`. rollembones' idea (Discord #ideas,
+10/12/2026): "make the most recently placed tag appear on top of all others". Tags never
+write depth, so where two overlap the one drawn last shows; they were drawn by player
+slot. The decal store now keeps the slots in the order it saw each tag placed and the tag
+pass draws them so ([rendering.md](rendering.md#tags), `DecalStore::set_tag`): the list is
+reordered only when a tag changes, never per frame, and a tag hidden and shown again keeps
+its place. The hub sends no placement time (`PlacedTag` has none, the presence roster no
+order), so tags already up when the player joins keep the slots' order; a placement time
+or sequence in `PlacedTag` from the hub would order those too. Verified: a unit test of
+the order. Not seen in a game.
+
 ## Auto-accept duels (17/12/2026)
 
 `personal/auto-accept-duel`, based on `main` `6d63b0dfd`. Sol's request: accept a private

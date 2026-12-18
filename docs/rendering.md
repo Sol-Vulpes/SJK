@@ -4952,7 +4952,12 @@ stretched over 56 units of wall.
   z-fought with their walls from afar, where the polygon offset alone is less than a
   depth step); depth-tested with the marks' polygon offset
   (`qglPolygonOffset(-1, -2)`), never writing depth, alpha blended, fullbright as the marks
-  are. The main view's effect rectangle takes them in (`effect_bounds.rs`); mirror and
+  are. Where tags overlap, the one drawn last lies on top, and since 18/12/2026
+  (rollembones' idea) they are drawn in the order they were placed, the newest last, the
+  same every frame (before, by the players' slots). The hub sends no placement time, so
+  the order is the one the client saw them in (`DecalStore::set_tag`): a tag placed while
+  the player is on the server goes over those under it, while those already up when they
+  join keep the slots' order. A tag hidden and shown again keeps its place. The main view's effect rectangle takes them in (`effect_bounds.rs`); mirror and
   portal views draw them too.
 
 GIF tags (10/11/2026) take the chat's decoded GIF (`chat_gifs::wall`, at most 480

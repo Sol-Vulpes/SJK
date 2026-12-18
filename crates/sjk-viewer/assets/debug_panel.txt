@@ -4918,6 +4918,16 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[tags-newest-on-top]
+area: Rendering & effects
+title: Overlapping tags: the one placed last is drawn on top, no flicker (18/12/2026)
+change: Tags draw in the order this client saw them placed (before: by player slot).
+change: The hub sends no placement time: tags already up when you join keep the slot order.
+test: Two clients on a server: A tags a wall, B tags over it: B's tag is on top for both.
+test: A tags the same spot again: A's is now on top. Walk round it: no flicker either way.
+test: cg_toyTags 0 then 1: the tags come back in the same order, nothing jumps on top.
+note: rollembones' idea (Discord #ideas, 10/12/2026).
+
 [gpu-device-lost]
 area: Rendering & effects
 title: A lost GPU device is reported as such, not as an invalid buffer (13/12/2026)

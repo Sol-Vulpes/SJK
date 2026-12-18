@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Tags: where tags overlap, the one placed last is now drawn on top, the same every frame (tags already up when you join keep their old order) _(Sol, after rollembones' idea)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.
