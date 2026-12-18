@@ -745,7 +745,7 @@ when they are drawn.
 | `r_DynamicGlow` | Halo around `glow` shader stages: 0 off, 1 on (default), 2 saber blades only, 3 the glow alone (debug); live. See [Dynamic glow](#dynamic-glow) |
 | `r_dynamicGlowStyle` | Glow blur: 1 EternalJK rd-vulkan's (default), 0 retail rd-vanilla's; live |
 | `r_dynamicGlowNoSabers` | 1 keeps saber blades and trails out of the dynamic glow, everything else keeps it; default 0, live, archived |
-| `r_saberNearFade` | 1 fades saber blades, their trails and heat out right in front of the camera, first person excepted, and draws the blades' dynamic glow at half size; default 0, live, archived; the graphics presets Vanilla, Vanilla Plus, Solar Low and Medium set it to 1, High and Ultra to 0 (`graphics_quality.rs` `ALSO_SETS`, Sanji's idea, 18/12/2026). See [Blades close to the camera](#blades-close-to-the-camera) |
+| `r_saberNearFade` | 1 fades saber blades, their trails and heat out right in front of the camera, first person excepted, and draws the blades' dynamic glow at half size; default 0, live, archived; the graphics presets Vanilla Plus, Solar Low and Medium set it to 1, High and Ultra to 0, Vanilla leaves it (`graphics_quality.rs` `ALSO_SETS`, Sanji's idea, 18/12/2026). See [Blades close to the camera](#blades-close-to-the-camera) |
 | `r_dynamicLightShadows` | Walls stop dynamic lights (sabers, bolts, explosions) in real-time lighting, 1 (default, SJK) or 0 (they light through, as retail); live, console only, archived. See [Dynamic lights and walls](#dynamic-lights-and-walls) |
 
 See [day_night.rs](../crates/sjk-viewer/src/day_night.rs),

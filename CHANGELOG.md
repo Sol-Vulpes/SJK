@@ -32,7 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
-- Fade sabers near camera (`r_saberNearFade`) is back, taken out in 2026.1218.2 while the join freeze was looked for (it was not the cause): a blade right in front of a third-person camera fades out and its glow is drawn at half size, so it no longer cuts the frame rate. The lighter graphics presets (Vanilla, Vanilla Plus, Solar Renderer Low and Medium) now turn it on; High and Ultra turn it off; the setting itself stays off until you choose _(Kushina, PR #494; on in the lighter presets after Sanji's idea)_
+- Fade sabers near camera (`r_saberNearFade`) is back, taken out in 2026.1218.2 while the join freeze was looked for (it was not the cause): a blade right in front of a third-person camera fades out and its glow is drawn at half size, so it no longer cuts the frame rate. The lighter graphics presets (Vanilla Plus, Solar Renderer Low and Medium) now turn it on; High and Ultra turn it off, and Vanilla leaves it as you set it; the setting itself stays off until you choose _(Kushina, PR #494; on in the lighter presets after Sanji's idea)_
 - After an update was installed, Quit to desktop quits again instead of starting the game anew: only Restart starts the new version, and quitting leaves it for your next start _(Sol, after Groark's report)_
 - The free camera (`freecam`) no longer keeps the zoom of the disruptor's scope you were looking through when it started: it sees at your own field of view _(Sol, after Instructor's report)_
 - Opening a mystery box no longer tells you the holocron or dormant kyber inside before the roll stops: its notification waits for the end of the roll _(Sol, after Groark's report)_
