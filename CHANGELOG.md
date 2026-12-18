@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Your death animation plays once: pressing jump or attack while dead no longer makes your body fall again _(Kushina)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.

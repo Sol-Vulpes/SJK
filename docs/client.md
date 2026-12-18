@@ -1437,6 +1437,11 @@ and a JA+ 2.5 server restarts the kick with no stand and no flip (a demo of 30/1
 then kept the finished kick's clock, the legs started their kick on its frame, and the
 kick stood frozen while the server kept kicking (Slash, 30/10/2026). Other players are
 shown the server's animation, which carries no timers, so this does not reach them.
+A dead player (`PM_DEAD`) is left out of that rule: pressing jump or attack while dead
+still asks for an animation, which the death keeps (`BG_StartLegsAnim` and
+`BG_StartTorsoAnim` refuse a dead player) while `BG_SetAnimFinal` raises its timer all
+the same, and that alone read as a restart, so the body fell again at every press
+(Kushina, 18/12/2026). The death now plays once.
 
 ## Blinking and facial expressions
 
