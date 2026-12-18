@@ -4,7 +4,7 @@
 //!
 //! - **Other players led.** At a ping of [`FROM_PING`] or more every other player is
 //!   drawn half the ping ahead (at most [`MAX_LEAD`]), carried on past the newest snapshot
-//!   at their last speed ([`sjk_runtime::World::lead_actors`]). The server decides hits
+//!   at their last speed for at most [`sjk_runtime::MAX_LEAD_PAST_NEWEST`] ([`sjk_runtime::World::lead_actors`]). The server decides hits
 //!   and blocks on where it has players when our commands reach it, about half a ping
 //!   after we drew them; drawn this much later they stand nearer to that. A player who
 //!   turns sharply is drawn on the old line for that long, then caught up. Our own
@@ -125,13 +125,13 @@ impl crate::GpuState {
         let player = &session.latest_snapshot().player;
         let own = sjk_runtime::EntityId::new(u64::from(player.client_num()) + 1);
         let vehicle = player.vehicle_entity_num();
-        let ridden = (vehicle != 0).then(|| sjk_runtime::EntityId::new(u64::from(vehicle) + 1));
-        let exempt: &[sjk_runtime::EntityId] = match ridden {
-            Some(ridden) => &[own, ridden],
-            None => &[own],
+        let ridden = if vehicle == 0 {
+            own
+        } else {
+            sjk_runtime::EntityId::new(u64::from(vehicle) + 1)
         };
         self.live_world
-            .lead_actors(self.high_ping_helper.lead_millis(), exempt);
+            .lead_actors(self.high_ping_helper.lead_millis(), &[own, ridden]);
         self.local_prediction
             .set_error_decay_millis(self.high_ping_helper.error_decay(set_decay));
     }

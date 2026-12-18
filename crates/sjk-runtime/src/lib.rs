@@ -211,7 +211,7 @@ pub struct MotionSample {
 pub const MOTION_HISTORY: usize = 4;
 
 /// The furthest an actor is drawn past its newest sample while led ([`World::lead_actors`]).
-pub const MAX_LEAD_PAST_NEWEST: i64 = 150;
+pub const MAX_LEAD_PAST_NEWEST: i64 = 50;
 /// A newest sample older than this past the led time is not extrapolated from: the actor
 /// stopped being sent (out of view), and holds where it was last seen.
 const STALE_AFTER: i64 = MAX_LEAD_PAST_NEWEST + 100;
