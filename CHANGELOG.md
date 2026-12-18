@@ -33,6 +33,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - After an update was installed, Quit to desktop quits again instead of starting the game anew: only Restart starts the new version, and quitting leaves it for your next start _(Sol, after hub report #372)_
+- The free camera (`freecam`) no longer keeps the zoom of the disruptor's scope you were looking through when it started: it sees at your own field of view _(Sol, after hub report #370)_
 
 ## 2026.1218.3 (Beta) | 18/12/2026
 

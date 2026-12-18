@@ -251,7 +251,10 @@ impl GpuState {
             .as_ref()
             .filter(|_| crate::local_prediction::predicts_local_view(player.movement_flags()))
             .and_then(|_| self.local_prediction.predicted_state());
-        let mode = predicted.map_or(player.zoom_mode(), |state| state.zoom_mode);
+        let mode = view_zoom_mode(
+            predicted.map_or(player.zoom_mode(), |state| state.zoom_mode),
+            self.free_camera_active(),
+        );
         let base = self
             .console
             .as_ref()
@@ -343,6 +346,13 @@ impl GpuState {
     }
 }
 
+/// The zoom the view takes from the player's `mode`: none while the free camera flies
+/// (`/freecam`), as the body it left behind may still look through the disruptor's scope
+/// (hub report #370: the camera kept the scope's zoom).
+pub(crate) fn view_zoom_mode(mode: u8, free_camera: bool) -> u8 {
+    if free_camera { 0 } else { mode }
+}
+
 /// Whether the crosshair and the crosshair names draw while zoomed in `mode` with
 /// `cg_crosshairscope` `scope_style`, or with the quick wheel open (its middle shows
 /// its names where the crosshair would be). A zoom's mask replaces the crosshair
@@ -368,6 +378,21 @@ mod tests {
         assert_eq!(crosshair_visibility(2, 0, false), [false, false]);
         assert_eq!(crosshair_visibility(0, 0, false), [true, true]);
         assert_eq!(crosshair_visibility(0, 0, true), [false, false]);
+    }
+
+    #[test]
+    fn the_free_camera_sees_at_the_players_fov_whatever_the_scope() {
+        let base = 90.0;
+        let mut zoom = Zoom::default();
+        // Zoomed in through the disruptor's scope for a second.
+        zoom.frame(1000, base, view_zoom_mode(1, false), false, 0, base);
+        let (zoomed, _) = zoom.frame(2000, base, view_zoom_mode(1, false), false, 0, base);
+        assert!(zoomed < 50.0, "{zoomed}");
+        // The free camera starts while the body still zooms: the view is at cg_fov.
+        let (free, _) = zoom.frame(2016, base, view_zoom_mode(1, true), false, 0, base);
+        assert_eq!(free, base);
+        assert_eq!(zoom.sensitivity, 1.0);
+        assert_eq!(zoom.mode, 0);
     }
 
     const WP_BRYAR_PISTOL: u8 = 4;
