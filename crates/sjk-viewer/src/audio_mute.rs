@@ -5,22 +5,44 @@
 //! command they gave, the chat beep of their message) and the hum of a saber they
 //! threw. The test is a bit test over entity numbers, rebuilt once a snapshot and only
 //! while someone is muted, so it costs nothing otherwise.
+//!
+//! With `s_muteDuels` on ([`DUELS_CVAR`]) a player in no private duel does not hear the
+//! players who duel either: every sound of a player whose `bolt1` says it duels, of its
+//! thrown saber and its events, as `cg_duelGhost 2` hides them
+//! ([`sjk_client::DuelHide::duellists`]), and the hits, blocks and voice commands they
+//! cause. Their chat still beeps. In the duel, the two hear each other as before.
 
 use sjk_audio::SourceId;
-use sjk_protocol::EntityState;
+use sjk_client::DuelHideScope;
+use sjk_protocol::{GameState, Snapshot};
 
 /// Every entity number a connection can use (2048 with `jofents`).
 const ENTITIES: usize = sjk_protocol::ENTITY_CAPACITY;
 /// Game slots the muted mask holds, one bit each.
 const CLIENTS: usize = u64::BITS as usize;
 
+/// Archived player preference: a player in no private duel does not hear the players
+/// who duel. Off by default.
+pub(crate) const DUELS_CVAR: &str = "s_muteDuels";
+/// [`DUELS_CVAR`]'s default.
+pub(crate) const DEFAULT_DUELS: bool = false;
+
 /// Which sound sources are silenced.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct AudioMute {
     /// Muted client slots, as bits.
     clients: u64,
-    /// Silenced entity numbers, as bits: the muted clients' own and their thrown sabers.
+    /// Silenced entity numbers, as bits: the muted clients' own and their thrown sabers,
+    /// and what the duellists bring ([`Self::observe`]).
     entities: [u32; ENTITIES / 32],
+    /// [`DUELS_CVAR`].
+    duels: bool,
+    /// The server's family, for whether its missiles carry their owner.
+    profile: Option<sjk_client::CompatProfile>,
+    /// The players duelling as of the last snapshot, as bits, while [`Self::duels`].
+    duellists: u64,
+    /// The viewer of the last snapshot: its chat beeps name the sender as their cause.
+    own: u16,
 }
 
 impl Default for AudioMute {
@@ -28,6 +50,10 @@ impl Default for AudioMute {
         Self {
             clients: 0,
             entities: [0; ENTITIES / 32],
+            duels: DEFAULT_DUELS,
+            profile: None,
+            duellists: 0,
+            own: 0,
         }
     }
 }
@@ -42,14 +68,59 @@ impl AudioMute {
         self.entities = self.own_entities();
     }
 
-    /// Note the entities the muted players own among a snapshot's `entities` (their
-    /// thrown sabers).
-    pub(crate) fn observe(&mut self, entities: &[EntityState]) {
+    /// [`DUELS_CVAR`], read once a frame.
+    pub(crate) fn set_duels(&mut self, duels: bool) {
+        self.duels = duels;
+    }
+
+    /// The game state of each snapshot: its family says whether a duellist's missiles
+    /// can be told by their owner.
+    pub(crate) fn observe_game(&mut self, game: &GameState) {
+        if self.duels {
+            self.profile = Some(sjk_client::CompatProfile::from_game_state(game));
+        }
+    }
+
+    /// Note the entities the muted players own among `snapshot`'s (their thrown
+    /// sabers) and, with [`DUELS_CVAR`] on and the viewer in no duel, everything of the
+    /// players who duel.
+    pub(crate) fn observe(&mut self, snapshot: &Snapshot) {
+        let hide = self
+            .duels
+            .then(|| {
+                let profile = self
+                    .profile
+                    .get_or_insert_with(|| sjk_client::CompatProfile::Unknown(String::new()));
+                sjk_client::DuelHide::duellists(
+                    snapshot,
+                    profile,
+                    sjk_client::DuelHideSettings {
+                        hide_duellists: true,
+                        ..Default::default()
+                    },
+                )
+            })
+            .flatten();
+        let duellists = match hide.map(|hide| hide.scope) {
+            Some(DuelHideScope::Duellists(bits)) => bits,
+            _ => 0,
+        };
+        self.own = snapshot.player.client_num();
+        if self.clients == 0 && duellists == 0 && self.duellists == 0 {
+            return;
+        }
+        self.duellists = duellists;
+        self.entities = self.own_entities();
+        for state in &snapshot.entities {
+            let number = usize::from(state.number());
+            if number < ENTITIES && hide.is_some_and(|hide| hide.hides(state)) {
+                self.entities[number / 32] |= 1 << (number % 32);
+            }
+        }
         if self.clients == 0 {
             return;
         }
-        self.entities = self.own_entities();
-        for state in entities {
+        for state in &snapshot.entities {
             let number = usize::from(state.number());
             if (sjk_protocol::player_slots()..ENTITIES).contains(&number)
                 && sjk_client::legacy_thrown_saber_owner(state)
@@ -60,11 +131,13 @@ impl AudioMute {
         }
     }
 
-    /// The muted clients' own entities (a client's entity number is its slot).
+    /// The muted clients' and the duellists' own entities (a client's entity number is
+    /// its slot).
     fn own_entities(&self) -> [u32; ENTITIES / 32] {
+        let clients = self.clients | self.duellists;
         let mut entities = [0; ENTITIES / 32];
-        entities[0] = self.clients as u32;
-        entities[1] = (self.clients >> 32) as u32;
+        entities[0] = clients as u32;
+        entities[1] = (clients >> 32) as u32;
         entities
     }
 
@@ -74,19 +147,58 @@ impl AudioMute {
 
     /// Whether a sound from `source`, caused by `cause`, is silenced.
     pub(crate) fn silences(&self, source: SourceId, cause: Option<u16>) -> bool {
-        if self.clients == 0 {
+        if self.clients == 0 && self.duellists == 0 {
             return false;
         }
         let number = source.0 as usize;
         (number < ENTITIES && self.entities[number / 32] & (1 << (number % 32)) != 0)
-            || cause.is_some_and(|cause| self.client(cause))
+            || cause.is_some_and(|cause| {
+                self.client(cause)
+                    // A duellist's chat beep (the viewer's own source) still sounds.
+                    || (usize::from(cause) < CLIENTS
+                        && self.duellists & (1 << cause) != 0
+                        && source.0 != u32::from(self.own))
+            })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sjk_protocol::{EntityState, LEGACY_ENTITY_FIELDS};
+    use sjk_protocol::{EntityState, LEGACY_ENTITY_FIELDS, PlayerState};
+
+    /// A snapshot seen by client 0, in no duel, holding `entities`.
+    fn seen(entities: Vec<EntityState>) -> Snapshot {
+        Snapshot {
+            message_sequence: 1,
+            reliable_acknowledge: 0,
+            server_commands: Vec::new(),
+            server_time: 1_000,
+            delta_from: None,
+            flags: 0,
+            area_mask: Vec::new(),
+            player: PlayerState::default(),
+            vehicle_player: None,
+            entities,
+            consumed_bits: 0,
+        }
+    }
+
+    /// Player `number`, duelling (`bolt1`) when `duels`.
+    fn player(number: u16, duels: bool) -> EntityState {
+        let mut state = EntityState::zero(number, &LEGACY_ENTITY_FIELDS);
+        state.set_raw_field(8, 1);
+        state.set_raw_field(91, u32::from(duels));
+        state
+    }
+
+    /// A temporary `EV_SABER_HIT` (18 + 30) made by `owner`.
+    fn saber_hit(number: u16, owner: u16) -> EntityState {
+        let mut state = EntityState::zero(number, &LEGACY_ENTITY_FIELDS);
+        state.set_raw_field(8, 48);
+        state.set_raw_field(39, u32::from(owner));
+        state
+    }
 
     /// A saber thrown by `owner`, as `w_saber.c` marks it (`genericenemyindex`).
     fn thrown_saber(number: u16, owner: u16) -> EntityState {
@@ -132,7 +244,7 @@ mod tests {
     fn a_saber_they_throw_is_silent_too() {
         let mut mute = AudioMute::default();
         mute.set_clients(1 << 2);
-        mute.observe(&[thrown_saber(200, 2), thrown_saber(201, 3)]);
+        mute.observe(&seen(vec![thrown_saber(200, 2), thrown_saber(201, 3)]));
         assert!(mute.silences(SourceId(200), None));
         assert!(
             !mute.silences(SourceId(201), None),
@@ -141,5 +253,66 @@ mod tests {
         assert!(mute.silences(SourceId(2), None), "the player still");
         mute.set_clients(0);
         assert!(!mute.silences(SourceId(200), None));
+    }
+
+    /// `s_muteDuels`: clients 1 and 2 duel, client 3 does not, client 0 looks on.
+    #[test]
+    fn the_players_who_duel_are_not_heard_with_the_switch_on() {
+        let duel = || {
+            seen(vec![
+                player(1, true),
+                player(2, true),
+                player(3, false),
+                thrown_saber(200, 1),
+                saber_hit(300, 2),
+            ])
+        };
+        let mut mute = AudioMute::default();
+        mute.observe(&duel());
+        assert!(!mute.silences(SourceId(1), None), "off by default");
+        mute.set_duels(true);
+        mute.observe(&duel());
+        // Their bodies, thrown saber, hits and what they cause.
+        assert!(mute.silences(SourceId(1), None));
+        assert!(mute.silences(SourceId(2), None));
+        assert!(mute.silences(SourceId(200), None));
+        assert!(mute.silences(SourceId(300), None));
+        assert!(mute.silences(SourceId(301), Some(2)), "a voice command");
+        // Their chat still beeps, on the viewer's own source.
+        assert!(!mute.silences(SourceId(0), Some(1)));
+        // The others, and the viewer.
+        assert!(!mute.silences(SourceId(3), None));
+        assert!(!mute.silences(SourceId(0), None));
+        // The duel ends: heard again.
+        mute.observe(&seen(vec![player(1, false), player(2, false)]));
+        assert!(!mute.silences(SourceId(1), None));
+        assert!(!mute.silences(SourceId(300), None));
+    }
+
+    /// In the duel, the viewer hears its partner (and nothing changes for it).
+    #[test]
+    fn a_duellist_hears_its_partner() {
+        let mut mute = AudioMute::default();
+        mute.set_duels(true);
+        let mut snapshot = seen(vec![player(1, true), player(3, false)]);
+        snapshot.player.set_raw_field(119, 1);
+        snapshot.player.set_raw_field(44, 1);
+        mute.observe(&snapshot);
+        assert!(!mute.silences(SourceId(1), None));
+        assert!(!mute.silences(SourceId(3), None));
+    }
+
+    /// A player muted on this PC stays silent with the switch on and the duel over.
+    #[test]
+    fn a_muted_player_stays_silent_after_a_duel() {
+        let mut mute = AudioMute::default();
+        mute.set_duels(true);
+        mute.set_clients(1 << 4);
+        mute.observe(&seen(vec![player(1, true), player(4, false)]));
+        assert!(mute.silences(SourceId(1), None));
+        assert!(mute.silences(SourceId(4), None));
+        mute.observe(&seen(vec![player(1, false), player(4, false)]));
+        assert!(!mute.silences(SourceId(1), None));
+        assert!(mute.silences(SourceId(4), None));
     }
 }

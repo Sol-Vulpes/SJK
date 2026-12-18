@@ -138,7 +138,8 @@ pub(crate) struct GameAudio {
     holster_sync: holstered_staff::Sync,
     /// `SJK_TRACE_AUDIO=1`: when the next level line is due.
     trace_due: Option<Instant>,
-    /// Players muted on this PC, whose sounds are not played (`audio_mute.rs`).
+    /// Players muted on this PC, and with `s_muteDuels` the players duelling, whose
+    /// sounds are not played (`audio_mute.rs`).
     mute: crate::audio_mute::AudioMute,
     /// The blade skins whose sounds the gamestate's tables get (`saber_skins.rs`).
     blade_skins: Arc<crate::saber_skins::LoadedSkins>,
@@ -429,7 +430,8 @@ impl GameAudio {
             self.voice_throttle.observe_time(snapshot.server_time);
             self.voice_throttle.observe_clients(game_state);
             self.holster_sync.observe(snapshot);
-            self.mute.observe(&snapshot.entities);
+            self.mute.observe_game(game_state);
+            self.mute.observe(snapshot);
             let footsteps = self.footsteps;
             for decision in adapter.decisions() {
                 if let Some(handle) = self.transitions.handle(decision, snapshot.server_time)
@@ -497,7 +499,7 @@ impl GameAudio {
             adapter.observe_snapshot(&snapshot);
             self.last_server_time = Some(snapshot.server_time);
             self.voice_throttle.observe_time(snapshot.server_time);
-            self.mute.observe(&snapshot.entities);
+            self.mute.observe(&snapshot);
             let latency = queued_at.elapsed().as_secs_f64() * 1_000.0;
             // Advance all latches, but never compress loading history into one audio block.
             if !self.deferred_snapshots.is_empty() || latency > 300.0 {

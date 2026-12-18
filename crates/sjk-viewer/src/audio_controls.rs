@@ -241,6 +241,11 @@ impl GameAudio {
         self.footsteps = console
             .and_then(|console| console.bool_cvar("cg_footsteps"))
             .unwrap_or(true);
+        self.mute.set_duels(
+            console
+                .and_then(|console| console.bool_cvar(crate::audio_mute::DUELS_CVAR))
+                .unwrap_or(crate::audio_mute::DEFAULT_DUELS),
+        );
         let sonar = console
             .and_then(|console| console.bool_cvar(crate::sound_sonar::CVAR))
             .unwrap_or(false);

@@ -323,6 +323,11 @@ pub(super) const AUDIO: &[Setting] = &[
         kind: ValueKind::Text,
     },
     Setting {
+        label: "Mute others' duels",
+        cvar: crate::audio_mute::DUELS_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Sound sonar",
         cvar: crate::sound_sonar::CVAR,
         kind: ValueKind::Bool,
