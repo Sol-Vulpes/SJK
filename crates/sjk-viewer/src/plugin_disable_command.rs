@@ -110,10 +110,10 @@ pub(crate) fn run(
             Ok((vec![line], Some(bits)))
         }
         ([number], None) => Err(format!(
-            "Not on a JA+ or jaPRO server: name the list, as {} {number}",
+            "Not on a JA+ or jaPRO server: name the list, as {}",
             FAMILIES
                 .iter()
-                .map(|(id, _, _)| family_command(id))
+                .map(|(id, _, _)| format!("{} {number}", family_command(id)))
                 .collect::<Vec<_>>()
                 .join(" or ")
         )),
