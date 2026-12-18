@@ -490,6 +490,7 @@ impl Group {
                 crate::toy_sight::DRONE,
                 crate::toy_sight::BOOMBOX,
                 crate::boombox::RANGE_CVAR,
+                crate::fake_noclip::SPECTATOR_FLIGHT_CVAR,
                 crate::camera::STYLE_CVAR,
                 "cg_drawGun",
                 "cg_fovViewmodel",

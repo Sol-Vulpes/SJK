@@ -212,6 +212,7 @@ const GAMEPLAY: &[Section] = &[
     section(
         "Camera",
         &[
+            "cg_spectatorFreeFly",
             "cg_cameraStyle",
             "cg_drawGun",
             "cg_fovViewmodel",
@@ -225,7 +226,6 @@ const GAMEPLAY: &[Section] = &[
             "cg_thirdPersonTargetDamp",
             "cg_wallGrabLock",
             "cg_heldViewLook",
-            "cg_spectatorFreeFly",
         ],
     ),
     section("Prediction", &["cg_predictLegacy", "cg_errorDecay"]),
