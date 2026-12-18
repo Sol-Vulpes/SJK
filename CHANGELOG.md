@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Mute others' duels (`s_muteDuels`, Settings > Sound > Game sounds, off by default): while you are in no private duel, the players duelling are not heard (sabers, Force, voice, their hits); they stay in view, their chat still beeps _(Kushina)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.

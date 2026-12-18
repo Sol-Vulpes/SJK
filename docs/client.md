@@ -5460,6 +5460,14 @@ command new for them (`DrawCommand::Polygon`, [rendering.md](rendering.md#submis
   [Entity render effects](rendering.md#entity-render-effects)); with `cg_duelGhost 2`
   (Duel figures (JoF): Hidden) a player in no duel does not see the duellists, their
   plates or their sounds at all.
+- `s_muteDuels` (off; Settings > Sound > Game sounds > Mute others' duels) keeps the
+  duellists in view but not heard: while you, or the player you follow, are in no
+  private duel, nothing of a player whose `bolt1` says it duels plays, the duellists
+  `cg_duelGhost 2` hides ([audio_mute.rs](../crates/sjk-viewer/src/audio_mute.rs)):
+  their footsteps, voice, saber swings and hum, Force sounds and loops, their thrown
+  saber, the hits, blocks and events they make and their voice commands. Their chat
+  still beeps. In the duel the two hear each other as before; when it ends they are
+  heard again. It is local: nothing is sent to the server.
 - `cg_duelHideOthers` (1, Auto; Settings > Advanced > Gameplay > Hide others in
   duel) hides everyone but you and your duel partner while you, or the player you
   follow, are in a private duel, as JoF EJK does (EternalJK `CG_Player`,

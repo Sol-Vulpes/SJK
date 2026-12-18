@@ -691,6 +691,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Internal migration marker for the emote volume apart from s_volume",
         ),
         CvarDefinition::new(
+            crate::audio_mute::DUELS_CVAR,
+            crate::audio_mute::DEFAULT_DUELS,
+            archive,
+            "The players in a private duel are not heard while you are in none (SJK)",
+        ),
+        CvarDefinition::new(
             crate::emotes::DUEL_MUTE_CVAR,
             crate::emotes::DEFAULT_DUEL_MUTE,
             archive,

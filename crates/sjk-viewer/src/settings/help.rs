@@ -725,6 +725,10 @@ const HELP: &[(&str, &str)] = &[
         "Words, such as ysalamiri hacking: no sound whose file name holds one plays. mutesounds <player> mutes a player.",
     ),
     (
+        crate::audio_mute::DUELS_CVAR,
+        "On: while you are in no duel, players in a private duel are not heard (sabers, Force, voice); their chat still beeps.",
+    ),
+    (
         "cg_hitsounds",
         "A sound each time you hit a player (another for a teammate), as in EJK. Saber: only changes saber hit sounds.",
     ),
