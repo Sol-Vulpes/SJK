@@ -402,6 +402,34 @@ pub(crate) fn insert_for_shot(key_id: &str, version: &str, rgba: &[u8]) {
     avatars.adopt_preview(key_id, version);
 }
 
+#[cfg(test)]
+/// A made-up picture for world shots, [`sjk_identity::avatar::SIZE`] square: a warm
+/// gradient with a light head and shoulders.
+pub(crate) fn shot_picture() -> Vec<u8> {
+    let size = sjk_identity::avatar::SIZE;
+    let edge = size as f32;
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let (fx, fy) = (x as f32 / edge, y as f32 / edge);
+            let head = (fx - 0.5).powi(2) + (fy - 0.4).powi(2) < 0.04;
+            let shoulders = fy > 0.68 && (fx - 0.5).abs() < 0.36 - (1.0 - fy) * 0.3;
+            let pixel = if head || shoulders {
+                [240, 226, 210, 255]
+            } else {
+                [
+                    (220.0 - 90.0 * fy) as u8,
+                    (120.0 - 40.0 * fy) as u8,
+                    (40.0 + 60.0 * fy) as u8,
+                    255,
+                ]
+            };
+            rgba.extend_from_slice(&pixel);
+        }
+    }
+    rgba
+}
+
 /// Whether the preview is in the current renderer's atlas.
 pub(crate) fn preview_ready() -> bool {
     let avatars = lock();

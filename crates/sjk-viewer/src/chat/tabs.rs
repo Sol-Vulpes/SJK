@@ -190,7 +190,7 @@ impl ChatOverlay {
         let Some(input) = self
             .input
             .as_ref()
-            .filter(|_| self.options.tabs.filter && self.options.style == super::style::Style::Sjk)
+            .filter(|_| self.options.tabs.filter && self.options.style.sjk_look())
         else {
             return true;
         };

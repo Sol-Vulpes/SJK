@@ -789,6 +789,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "JA+ knockdowns and get-ups: -1 hold the view or not as SJK knows the server (JoF's leave it free), 0 the server holds it (EternalJK), 1 the view stays free (SJK)",
         ),
         CvarDefinition::new(
+            crate::auto_duel::CVAR,
+            false,
+            archive,
+            "Accept a private duel challenge on your own: the view turns to the challenger and engages, only while you are idle (SJK)",
+        ),
+        CvarDefinition::new(
             crate::emotes::ATTACK_STOP_CVAR,
             crate::emotes::DEFAULT_ATTACK_STOP,
             archive,

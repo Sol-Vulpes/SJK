@@ -68,11 +68,27 @@ fn cut_nameplate_head(
     let Some((slot, key)) = nameplate.head_to_cut() else {
         return;
     };
+    if !cut_head(slot, key, vfs, shaders, game) {
+        nameplate.head_missing(slot, key, game);
+    }
+}
+
+/// Cut the head icon of slot `slot`'s model in `game` round and keep it in the pictures'
+/// cache under `key` ([`crate::avatars::insert_local`]), for the nameplates and the
+/// chat's pictures (`chat/faces.rs`). False when it could not be had: no icon, or a
+/// model this PC does not have. True without the game data too, to ask again later.
+pub(crate) fn cut_head(
+    slot: u16,
+    key: u64,
+    vfs: Option<&sjk_vfs::VirtualFileSystem>,
+    shaders: &sjk_shader::ShaderCatalog,
+    game: &sjk_protocol::GameState,
+) -> bool {
     if crate::avatars::has_local(key) {
-        return;
+        return true;
     }
     let Some(vfs) = vfs else {
-        return;
+        return true;
     };
     let model = crate::player_info::player_info(game, usize::from(slot))
         .and_then(|info| sjk_client::LegacyClientInfo::new(info).bytes("model"))
@@ -84,8 +100,9 @@ fn cut_nameplate_head(
             let mut rgba = icon.into_raw();
             crate::avatars::picture::round(&mut rgba, crate::ui_renderer::ICON_SIZE);
             crate::avatars::insert_local(key, rgba);
+            true
         }
-        None => nameplate.head_missing(slot, key, game),
+        None => false,
     }
 }
 

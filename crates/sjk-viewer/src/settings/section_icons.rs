@@ -69,7 +69,7 @@ const ICONS: &[(&str, &str)] = &[
     ("Chat look", "chat_look"),
     ("Chat tabs", "chat_tabs"),
     ("Do not disturb", "dnd"),
-    ("Duel lines", "duel_lines"),
+    ("Private duels", "duel_lines"),
     ("SJK chat", "sjk_chat"),
     ("Translation", "translation"),
     ("Privacy and blocks", "privacy"),

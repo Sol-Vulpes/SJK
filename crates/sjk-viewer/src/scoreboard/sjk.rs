@@ -205,7 +205,17 @@ pub(super) struct SjkHeader<'a> {
     /// The frame rate to show left of the clock (`cg_scoreboardFps`), when on and
     /// measured.
     pub(super) fps: Option<u32>,
+    /// With the chat's `pictures` style (`chat/faces.rs`), each slot's picture, by
+    /// client number: it stands before the name instead of the JoF emblem, and the
+    /// marks after it drop SJK's emblem (`identity_mark::head_width`).
+    pub(super) faces: Option<&'a [Face]>,
 }
+
+use crate::chat::faces::Face;
+
+/// A picture's side, as a share of its name's size, and the gap after it.
+const FACE_SIDE: f32 = 1.12;
+const FACE_GAP: f32 = 0.35;
 
 /// What a team's head shows before its name.
 #[derive(Clone, Copy)]
@@ -921,6 +931,7 @@ impl Painter<'_> {
         count: usize,
     ) {
         let emblem = self.frame.rect(x, middle - side * 0.5, side, side);
+        let plain = self.pictures();
         let list = self.ui.draw_list_mut();
         super::identity_mark::draw_marks(
             emblem.x,
@@ -928,10 +939,85 @@ impl Painter<'_> {
             emblem.width,
             tag,
             count,
+            plain,
             |command| {
                 let _ = list.push(command);
             },
         );
+    }
+
+    /// Whether the rows wear pictures ([`SjkHeader::faces`]).
+    fn pictures(&self) -> bool {
+        self.header.faces.is_some()
+    }
+
+    /// The width of `tag`'s marks after a name with `count` bars, the emblem `side`
+    /// across ([`identity_mark::width_after`](super::identity_mark::width_after)).
+    fn marks_width(&self, tag: crate::player_identity::Tag, side: f32, count: usize) -> f32 {
+        let head = super::identity_mark::head_width(tag, side, self.pictures());
+        super::identity_mark::width_after(head, side, count)
+    }
+
+    /// How many of `tag`'s medals show as bars in `room`, the emblem `side` across.
+    fn ribbons(&self, tag: crate::player_identity::Tag, side: f32, room: f32) -> usize {
+        let head = super::identity_mark::head_width(tag, side, self.pictures());
+        super::identity_mark::ribbons_after(tag.medals, head, side, room)
+    }
+
+    /// The room before `row`'s name set at `size`: its picture's with the pictures
+    /// style, else its JoF emblem's ([`jof_room`]).
+    fn lead_room(&self, row: &ScoreRow, size: f32) -> f32 {
+        if self.pictures() {
+            size * (FACE_SIDE + FACE_GAP)
+        } else {
+            jof_room(&row.name, size)
+        }
+    }
+
+    /// What stands before `row`'s name set at `size`, from `x`, centred on `middle`:
+    /// its picture or its JoF emblem ([`Self::lead_room`]).
+    fn lead(&mut self, row: &ScoreRow, x: f32, middle: f32, size: f32) {
+        let Some(faces) = self.header.faces else {
+            self.jof(&row.name, x, middle, crate::jof_tag::side(size));
+            return;
+        };
+        let face = faces
+            .get(usize::from(row.client_num))
+            .copied()
+            .unwrap_or(Face::Blank);
+        let side = size * FACE_SIDE;
+        let rect = self.frame.rect(x, middle - side * 0.5, side, side);
+        let alpha = if row.away.is_some() { AWAY_ALPHA } else { 1.0 };
+        match face {
+            Face::Texture(texture) => self.push(DrawCommand::TexturedQuad {
+                rect,
+                texture,
+                color: Color::new(1.0, 1.0, 1.0, alpha),
+            }),
+            Face::StandIn(colour, initial) => {
+                self.push(DrawCommand::RoundedRect {
+                    rect,
+                    radius: rect.width * 0.5,
+                    color: Color { a: alpha, ..colour },
+                });
+                self.run(
+                    TextFamily::Body,
+                    format_args!("{initial}"),
+                    x,
+                    middle,
+                    side,
+                    side * 0.6,
+                    Color::new(1.0, 1.0, 1.0, alpha),
+                    FontWeight::Semibold,
+                    TextAlign::Center,
+                );
+            }
+            Face::Blank => self.push(DrawCommand::RoundedRect {
+                rect,
+                radius: rect.width * 0.5,
+                color: Color::new(1.0, 1.0, 1.0, 0.12 * alpha),
+            }),
+        }
     }
 
     /// The JoF emblem ([`crate::jof_tag`]) `side` tall with its ink from `x`, centred
@@ -1144,13 +1230,13 @@ impl Painter<'_> {
                     &shown_name(row),
                     size,
                     FontWeight::Regular,
-                ) + jof_room(&row.name, size)
+                ) + self.lead_room(row, size)
                     // A pixel to spare, so rounding never costs a letter or a bar.
                     + 1.0)
                     .min(COMPACT_NAME_MOST);
                 let marks = row.identity.map_or(0.0, |tag| {
-                    let bars = super::identity_mark::ribbon_count(tag.medals, side, f32::MAX);
-                    super::identity_mark::marks_width(side, bars) + 10.0
+                    let bars = self.ribbons(tag, side, f32::MAX);
+                    gap_after(self.marks_width(tag, side, bars))
                 });
                 name + marks + if self.is_ready(row) { 60.0 } else { 0.0 }
             })
@@ -1684,7 +1770,7 @@ impl Painter<'_> {
         // in the room the name leaves for it.
         // The JoF emblem comes before the name, on its left.
         let room = width - 50.0;
-        let jof = jof_room(&row.name, name_size);
+        let jof = self.lead_room(row, name_size);
         let text_width = self
             .width(
                 TextFamily::Display,
@@ -1714,18 +1800,14 @@ impl Painter<'_> {
             } else {
                 x + width - text_width - jof
             };
-            self.jof(&row.name, start, name_y, crate::jof_tag::side(name_size));
+            self.lead(row, start, name_y, name_size);
         }
         let name_width = text_width + jof;
         if let Some(tag) = row.identity {
             let side = name_size * 0.62;
             // The bars go where the name leaves room on the card.
-            let count = super::identity_mark::ribbon_count(
-                tag.medals,
-                side,
-                (width - name_width - 12.0).max(0.0),
-            );
-            let marks = super::identity_mark::marks_width(side, count);
+            let count = self.ribbons(tag, side, (width - name_width - 12.0).max(0.0));
+            let marks = self.marks_width(tag, side, count);
             let at = if right {
                 x + name_width + 12.0
             } else {
@@ -2134,8 +2216,8 @@ impl Painter<'_> {
         let quiet_mark = self.is_quiet(row);
         let ready_width =
             if ready { 60.0 } else { 0.0 } + if quiet_mark { QUIET_WIDTH } else { 0.0 };
-        // The JoF emblem first, on the name's left.
-        let jof = jof_room(&row.name, name_size);
+        // The JoF emblem (or the picture) first, on the name's left.
+        let jof = self.lead_room(row, name_size);
         let full_name = self.width(
             TextFamily::Body,
             &shown_name(row),
@@ -2156,21 +2238,15 @@ impl Painter<'_> {
             } else {
                 0.0
             };
-            super::identity_mark::ribbon_count(tag.medals, side, (room / 3.0).max(left).max(past))
+            self.ribbons(tag, side, (room / 3.0).max(left).max(past))
         });
-        let marks = if row.identity.is_some() {
-            super::identity_mark::marks_width(side, ribbons) + 10.0
-        } else {
-            0.0
-        } + ready_width;
+        let marks = row
+            .identity
+            .map_or(0.0, |tag| gap_after(self.marks_width(tag, side, ribbons)))
+            + ready_width;
         let name_width = full_name.min((room - marks).max(0.0));
         if jof > 0.0 {
-            self.jof(
-                &row.name,
-                columns.name,
-                middle,
-                crate::jof_tag::side(name_size),
-            );
+            self.lead(row, columns.name, middle, name_size);
         }
         self.run(
             TextFamily::Body,
@@ -2193,7 +2269,7 @@ impl Painter<'_> {
         let mut after = columns.name + name_width + 10.0;
         if let Some(tag) = row.identity {
             self.marks(after, middle, side, tag, ribbons);
-            after += super::identity_mark::marks_width(side, ribbons) + 10.0;
+            after += gap_after(self.marks_width(tag, side, ribbons));
         }
         if ready {
             self.run(
@@ -2427,6 +2503,11 @@ fn shown_name(row: &ScoreRow) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// Marks `width` wide and the gap after them, none for no marks.
+fn gap_after(width: f32) -> f32 {
+    if width > 0.0 { width + 10.0 } else { 0.0 }
+}
+
 /// The room the JoF emblem takes before `name` set at `size` ([`crate::jof_tag`]), or
 /// 0 when the name has no JoF tag.
 fn jof_room(name: &str, size: f32) -> f32 {
@@ -2549,6 +2630,7 @@ mod tests {
             ids: false,
             deaths_rank: false,
             fps: None,
+            faces: None,
         }
     }
 

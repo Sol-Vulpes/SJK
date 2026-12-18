@@ -32,7 +32,65 @@ fn ground_under(
     if trace.fraction >= 1.0 || trace.start_solid || trace.plane_normal[2] <= 0.0 {
         return None;
     }
-    // Drawn as `actor_world_submission` scales it (`CG_Player`, cg_players.c:8479-8493).
+    let (scale, raised) = drawn_scale(mesh, snapshot, local_entity);
+    Some(crate::rig_model::ground_plane(
+        origin,
+        yaw_degrees,
+        scale,
+        raised,
+        trace.end_position,
+        trace.plane_normal,
+    ))
+}
+
+/// `CONTENTS_WATER` (`surfaceflags.h`).
+const CONTENTS_WATER: u32 = 0x0000_0004;
+
+/// The water's surface over a rig model's actor at `origin` (world), in its model space
+/// ([`crate::rig_model::water_height`]): `None` with its feet dry, `f32::MAX` with water
+/// [`crate::rig_model::WATER_REACH`] over its origin, else found to under 1.5 units by
+/// halving between the two, so its floating chains rise in water and hang above it.
+fn water_over(
+    mesh: &ActorMesh,
+    origin: [f32; 3],
+    snapshot: Option<&Snapshot>,
+    local_entity: Option<EntityId>,
+    collision: &impl sjk_client::pmove::MovementCollision,
+) -> Option<f32> {
+    let wet = |height: f32| {
+        collision.point_contents([origin[0], origin[1], origin[2] + height]) & CONTENTS_WATER != 0
+    };
+    // The feet stand 24 under the origin (`DEFAULT_MINS_2`).
+    let (mut low, mut high) = (-24.0f32, crate::rig_model::WATER_REACH);
+    if !wet(low) {
+        return None;
+    }
+    let surface = if wet(high) {
+        f32::MAX
+    } else {
+        for _ in 0..6 {
+            let middle = (low + high) * 0.5;
+            if wet(middle) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        origin[2] + (low + high) * 0.5
+    };
+    let (scale, raised) = drawn_scale(mesh, snapshot, local_entity);
+    Some(crate::rig_model::water_height(
+        origin, scale, raised, surface,
+    ))
+}
+
+/// The scale an actor is drawn at and how far its origin is raised, as
+/// `actor_world_submission` draws it (`CG_Player`, cg_players.c:8479-8493).
+fn drawn_scale(
+    mesh: &ActorMesh,
+    snapshot: Option<&Snapshot>,
+    local_entity: Option<EntityId>,
+) -> (f32, f32) {
     let state = snapshot.zip(mesh.entity_id).and_then(|(snapshot, id)| {
         snapshot
             .entities
@@ -49,15 +107,7 @@ fn ground_under(
     {
         crate::actor_world_submission::model_scale::apply(&mut root, percent, npc_class);
     }
-    let (scale, raised) = (root.scale[0], root.translation[2]);
-    Some(crate::rig_model::ground_plane(
-        origin,
-        yaw_degrees,
-        scale,
-        raised,
-        trace.end_position,
-        trace.plane_normal,
-    ))
+    (root.scale[0], root.translation[2])
 }
 
 /// `EF_DEAD` (`bg_public.h`).
@@ -93,7 +143,13 @@ pub(super) struct Frame<'a> {
     pub presentation_time: i64,
     /// The world, for the wall a player in a wall rebound holds.
     pub collision: &'a crate::movement_collision::BspMovementCollision<'a>,
+    /// The gusts blowing now, which rig models' chains with `drag` feel.
+    pub gusts: &'a crate::effect_aux::gusts::Gusts,
 }
+
+/// How far over a player's origin the gusts are felt, game units: about the shoulders,
+/// where hair and capes hang from.
+const GUST_HEIGHT: f32 = 24.0;
 
 /// Prepare one actor without allowing a bad attachment or angle query to stop its peers.
 pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box<dyn Error>> {
@@ -107,6 +163,7 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         game_state,
         presentation_time,
         collision,
+        gusts,
     } = *frame;
     // A cut-off limb plays its copied animator; any request lets it evaluate.
     if let Some(limb) = &mesh.limb {
@@ -176,6 +233,7 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         mesh.preview.rig_pose.halt_motion();
         mesh.preview.rig_pose.look_at(None);
         mesh.preview.rig_pose.stand_on(None);
+        mesh.preview.rig_pose.swim_in(None);
         if let (Some(snapshot), Some(game_state), Some(id)) = (snapshot, game_state, mesh.entity_id)
             && let Some(state) = snapshot
                 .entities
@@ -227,6 +285,12 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
                 presentation_time,
                 source,
             );
+            let air = gusts.at(
+                glam::Vec3::new(origin[0], origin[1], origin[2] + GUST_HEIGHT),
+                mesh.entity_id
+                    .and_then(|id| u32::try_from(id.get().checked_sub(1)?).ok()),
+            );
+            mesh.preview.rig_pose.feel_gust(air.to_array());
         }
         if mesh
             .preview
@@ -264,11 +328,21 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
             );
             mesh.preview.rig_pose.stand_on(ground);
         }
+        if mesh
+            .preview
+            .rig
+            .as_ref()
+            .is_some_and(|rig| rig.wants_water())
+        {
+            let water = water_over(mesh, origin, snapshot, local_entity, collision);
+            mesh.preview.rig_pose.swim_in(water);
+        }
     } else {
         mesh.animator.clear_player_angles();
         mesh.preview.rig_pose.halt_motion();
         mesh.preview.rig_pose.look_at(None);
         mesh.preview.rig_pose.stand_on(None);
+        mesh.preview.rig_pose.swim_in(None);
     }
     // `CG_G2PlayerHeadAnims` follows the player angles: blinks and the face's
     // expressions. A rig model maps the stock skeleton onto its own bones, whose eyes
@@ -360,9 +434,11 @@ pub(super) fn apply(
                 )
             });
         rig.pose(matrices, play, &mut mesh.preview.rig_pose);
-        // Its own arm's proportions take its left hand off the two-handed hilt its
+        // Its own arm's and head's proportions can put the blade through its head:
+        // move the right hand out. They take its left hand off the two-handed hilt its
         // right hand holds: put it back on (bolts and traces keep `matrices`).
         if !ragdoll {
+            rig.clear_head(&mesh.preview.mesh, matrices, &mut mesh.preview.rig_pose);
             rig.grip_hilt(&mesh.preview.mesh, matrices, &mut mesh.preview.rig_pose);
         }
     }
@@ -410,9 +486,14 @@ pub(super) fn apply(
                 .get(range.surface_index)
                 .ok_or("rig surface disappeared")?;
             mesh.pose_vertices.clear();
+            let color = surface.vertex_color();
             mesh.pose_vertices
                 .extend(surface.vertices.iter().map(|vertex| {
-                    crate::actor_load::rig_gpu_vertex(vertex, Some(&mesh.preview.rig_pose.palette))
+                    crate::actor_load::rig_gpu_vertex(
+                        vertex,
+                        Some(&mesh.preview.rig_pose.palette),
+                        color,
+                    )
                 }));
             let byte_offset = u64::try_from(range.vertices.start)?
                 .checked_mul(u64::try_from(std::mem::size_of::<GpuVertex>())?)

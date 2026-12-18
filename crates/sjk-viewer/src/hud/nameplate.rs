@@ -378,7 +378,7 @@ struct Head {
 
 /// The key a model's head icon is kept under in the pictures' cache (FNV-1a of its
 /// `model` value): players wearing one model share one picture.
-fn head_key(model: &[u8]) -> u64 {
+pub(crate) fn head_key(model: &[u8]) -> u64 {
     model.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
     })
