@@ -1672,6 +1672,12 @@ the server's pose at the newest snapshot's time; read from that skeleton, which 
 new animation ahead of presentation, the seat showed its first frame unblended and then
 jumped back, and an AT-ST pilot's camera jumped at every walk, run and stand change
 (Kushina, 21/10/2026; [prediction_ride.rs](../crates/sjk-viewer/src/prediction_ride.rs)).
+The animations of the snapshots presentation has not reached yet are held in order, and
+the seat takes the newest one reached: presentation trails the newest snapshot by about
+one, so with only the newest one's animation kept, each snapshot replaced it before
+presentation reached it whenever they came in step, and the seat kept the animation it
+last managed to take. A tauntaun's run then went on bouncing the camera after it stopped
+(Kushina, 18/12/2026).
 Prediction-error smoothing uses
 the vehicle root while piloting, avoiding false corrections from rider animation.
 The movement collision adapter excludes the piloted vehicle's own snapshot body

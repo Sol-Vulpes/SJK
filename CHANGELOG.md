@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Tauntaun: the camera stops bouncing when you stop running; the seat sometimes kept the run animation after the tauntaun stood still _(Kushina)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.
