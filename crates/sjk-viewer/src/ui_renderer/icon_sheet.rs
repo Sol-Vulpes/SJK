@@ -61,7 +61,7 @@ impl IconSheet {
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
+            mip_level_count: super::icons::MIP_LEVELS,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: crate::ui_target::TEXTURE_FORMAT,
@@ -80,37 +80,15 @@ impl IconSheet {
                 continue;
             }
             let cell = cell as u32;
-            queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &texture,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d {
-                        x: (cell % COLUMNS) * CELL,
-                        y: (cell / COLUMNS) * CELL,
-                        z: 0,
-                    },
-                    aspect: wgpu::TextureAspect::All,
-                },
+            super::icons::write_cell(
+                queue,
+                &texture,
+                [(cell % COLUMNS) * CELL, (cell / COLUMNS) * CELL],
                 icon.as_raw(),
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(CELL * 4),
-                    rows_per_image: Some(CELL),
-                },
-                wgpu::Extent3d {
-                    width: CELL,
-                    height: CELL,
-                    depth_or_array_layers: 1,
-                },
             );
         }
         let view = texture.create_view(&Default::default());
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("SJK icon sheet sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = super::icons::mip_sampler(device, "SJK icon sheet sampler");
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SJK icon sheet bind group"),
             layout,

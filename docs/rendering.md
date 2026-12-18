@@ -5704,6 +5704,15 @@ layer and the in-world ground HUD stay in linear light.
 - Pictures sampled by the 2D layer (icon atlas, classic menu art,
   SJK's menu emblem, levelshots, menu-file HUD art, scope art) are `Rgba8Unorm`,
   so their texels are not decoded.
+- The UI icon atlas and the icon sheet carry four mip levels (128, 64, 32 and 16
+  texels a cell, `icons::MIP_LEVELS`), each written with its picture
+  (`icons::write_cell`, halved weighted by alpha as the emblem's are) and sampled
+  trilinearly. Before PR #504 they had level 0 only, so a 128-texel picture drawn
+  at 30 pixels (the Esc menu's tools at the top left) skipped most of its texels and
+  its rings came out jagged (Kushina's report). The levels add a third: the atlas
+  (2176 x 8064, 66.9 MiB) grows to about 88.9 MiB (+22 MiB) and the icon sheet
+  (1024 x 1024, 4 MiB) by about 1.3 MiB. Levels under 16 would blend neighbouring
+  cells into each other.
 - SJK's menu emblem adds its two glow layers as light (`src * alpha + dst`) in
   display values, through a second, additively blended pipeline of the shape
   renderer; everything else in the 2D layer is alpha blended. Font atlases contribute only alpha, which no format

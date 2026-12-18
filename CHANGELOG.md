@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Menu icons drawn small, like the Esc menu's tools at the top left, are smooth instead of jagged: the icon pictures now have smaller versions to draw from _(Sanjisan, PR #504, after Kushina's report)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.

@@ -167,7 +167,7 @@ impl IconAtlas {
                 height: ATLAS_HEIGHT,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
+            mip_level_count: MIP_LEVELS,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: crate::ui_target::TEXTURE_FORMAT,
@@ -175,12 +175,7 @@ impl IconAtlas {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("SJK retained UI icon sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = mip_sampler(device, "SJK retained UI icon sampler");
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SJK retained UI icon atlas bind group"),
             layout,
@@ -215,26 +210,73 @@ impl IconAtlas {
             return;
         }
         let index = texture.0.min(TOTAL_CELLS - 1);
+        write_cell(
+            queue,
+            &self.texture,
+            [(index % COLUMNS) * ICON_SIZE, (index / COLUMNS) * ICON_SIZE],
+            rgba,
+        );
+    }
+}
+
+/// Mip levels of the atlas and the icon sheet: 128, 64, 32 and 16 texels a cell. A
+/// picture drawn at a quarter of its cell or less (the Esc menu's tools, 30 pixels
+/// from 128) sampled level 0 only and lost most of its texels, so its rings and
+/// lines came out jagged. Smaller levels would blend neighbouring cells into each
+/// other.
+pub(super) const MIP_LEVELS: u32 = 4;
+
+// Every cell starts on a whole texel of the smallest level.
+const _: () = assert!(ICON_SIZE % (1 << (MIP_LEVELS - 1)) == 0);
+
+/// The sampler of a texture with [`MIP_LEVELS`]: linear within and between levels.
+pub(super) fn mip_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some(label),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    })
+}
+
+/// Write the [`ICON_SIZE`]-square RGBA `rgba` at `origin` (level 0 texels) of
+/// `texture` and its smaller levels, each halved from the one above weighted by alpha
+/// (`menu::emblem::halve`), so transparent surroundings never darken an edge.
+pub(super) fn write_cell(
+    queue: &crate::frame_queue::FrameQueue,
+    texture: &wgpu::Texture,
+    origin: [u32; 2],
+    rgba: &[u8],
+) {
+    let mut level = std::borrow::Cow::Borrowed(rgba);
+    let mut edge = ICON_SIZE;
+    for mip in 0..MIP_LEVELS {
+        if mip > 0 {
+            let next = edge / 2;
+            level = std::borrow::Cow::Owned(crate::menu::emblem::halve(&level, edge, next));
+            edge = next;
+        }
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
-                texture: &self.texture,
-                mip_level: 0,
+                texture,
+                mip_level: mip,
                 origin: wgpu::Origin3d {
-                    x: (index % COLUMNS) * ICON_SIZE,
-                    y: (index / COLUMNS) * ICON_SIZE,
+                    x: origin[0] >> mip,
+                    y: origin[1] >> mip,
                     z: 0,
                 },
                 aspect: wgpu::TextureAspect::All,
             },
-            rgba,
+            &level,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(ICON_SIZE * 4),
-                rows_per_image: Some(ICON_SIZE),
+                bytes_per_row: Some(edge * 4),
+                rows_per_image: Some(edge),
             },
             wgpu::Extent3d {
-                width: ICON_SIZE,
-                height: ICON_SIZE,
+                width: edge,
+                height: edge,
                 depth_or_array_layers: 1,
             },
         );
