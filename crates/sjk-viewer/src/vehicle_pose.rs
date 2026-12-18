@@ -53,6 +53,46 @@ pub(crate) fn root_rotation(kind: VehicleKind, angles: [f32; 3]) -> [f32; 4] {
     })
 }
 
+/// The bone a walker's head turns on (`BG_G2ATSTAngles`, `bg_pmove.c`).
+const WALKER_HEAD_BONE: &str = "thoracic";
+
+/// `BG_G2ATSTAngles` (`cg_players.c:4326-4337`): a walker (the AT-ST) pitches its head,
+/// and the guns on it, with its entity's pitch, the pilot's aim, the body staying level
+/// ([`root_rotation`]). `G2API_SetBoneAngles` on `thoracic` with `BONE_ANGLES_POSTMULT`
+/// about `POSITIVE_X`, `NEGATIVE_Y`, `NEGATIVE_Z`, as the server turns it for its
+/// muzzles (`sjk_game_jka::vehicle_skeleton`). The vehicle this client pilots takes its
+/// predicted pitch, the others their interpolated one.
+pub(crate) fn walker_head(
+    mesh: &mut ActorMesh,
+    pose: Option<sjk_runtime::PoseState>,
+    predicted: Option<Predicted>,
+) {
+    let pitch = match (mesh.entity_id, predicted) {
+        (Some(id), Some(p)) if p.for_entity(id).is_some() => Some(p.angles[0]),
+        _ => pose.map(|pose| pose.view_angles_degrees[0]),
+    };
+    let Some(pitch) = pitch else { return };
+    let Some(bone) = mesh
+        .preview
+        .animation
+        .bones
+        .iter()
+        .position(|bone| bone.name.eq_ignore_ascii_case(WALKER_HEAD_BONE))
+    else {
+        return;
+    };
+    // Up `POSITIVE_X` (1), right `NEGATIVE_Y` (6), forward `NEGATIVE_Z` (5), packed as
+    // `CG_G2ServerBoneAngles` reads a server's turn.
+    const ORIENT: u32 = 5 | 6 << 3 | 1 << 6;
+    // A bone of the skeleton always takes a command; nothing to report otherwise.
+    let _ = mesh.animator.set_server_bone_angles(
+        &mesh.preview.animation,
+        bone,
+        [pitch, 0.0, 0.0],
+        ORIENT,
+    );
+}
+
 /// A rider's place: the world position of the vehicle's driver bolt and the vehicle's yaw.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Seat {

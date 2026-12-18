@@ -136,6 +136,10 @@ pub(crate) fn update(gpu: &mut GpuState, presentation_time: i64) -> Result<(), B
         presentation_time,
         collision: &collision,
         gusts: &gpu.effect_aux.gusts,
+        predicted_vehicle: gpu
+            .live_session
+            .as_ref()
+            .and_then(|_| gpu.local_prediction.vehicle_pose()),
     };
     for mesh in &mut gpu.actor_meshes {
         if let Err(error) = steps::prepare(mesh, &frame) {

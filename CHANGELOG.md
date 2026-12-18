@@ -33,6 +33,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - Your death animation plays once: pressing jump or attack while dead no longer makes your body fall again _(Kushina)_
+- AT-ST: its head now turns up and down as the pilot aims, as in the original game, so everyone sees where it looks _(Kushina)_
 
 ## 2026.1217.1 (Beta) | 17/12/2026
 
