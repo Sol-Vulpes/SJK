@@ -652,6 +652,15 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   Collection asked for every signature (hub #354). The warm-up is gone: a signature is built
   only when a blade worn, in the preview or in a still on screen wants it. What in the
   driver gives out is not known (no backtrace: the process dies outside Rust).
+- **The blades' own cache** (18/12/2026, issue #509). The signature builds make their
+  pipelines with a second cache, `wgpu_pipeline_cache_vulkan_<vendor>_<device>-blades.bin`
+  beside the first (`pipeline_cache::of_blades`), saved the same way. A Vulkan pipeline cache
+  is synchronized inside the driver while a pipeline is compiled with it, so with one cache
+  for all, a blade build on its builder thread (3.5 to 25 s on a first compile) held every
+  pipeline the render thread made meanwhile: a player joining with a model not seen yet, a
+  map material coming into view. The frame waited for the blade, 15.8 s in issue #509's log,
+  and Windows ended the game as hung (`0xCFFFFFFF`). Deleting the file is safe; the first
+  start after this change compiles each blade once more.
 
 On the RTX 5080 of Sol's logs of 08/11/2026 most signature builds took about 20 ms, with the
 driver's own cache warm; Abyssal Eye and Eclipse took 6.8 and 8.2 s in one run and 25 ms in the
@@ -680,6 +689,16 @@ stock are left out; a duel's stock blades are not, as the skins come back after 
 else is built ahead: never every signature (only `saber_loadall` and the world shots'
 `build_every_signature` ask for them all), and the Collection's pictures still ask for theirs
 when they are drawn.
+
+Only one builder ever builds what is not wanted now (18/12/2026, issue #509): the others wait
+for blades in hand or in the preview, and that one rests 250 ms after each build (40 ms after
+the blades worn around, none after the Collection's pictures, before). The queue belongs to the
+graphics context and outlives the world that asked, so the Collection's pictures and
+`saber_loadall` asked in the menus, up to every loaded signature, went on building two or three
+at once through the match the player then joined, each first compile holding driver memory and
+the render thread's pipelines. When a world on a server takes over, the builds not wanted now
+and not yet started are dropped (`Runtime::leave_menu_builds`, log: `N menu builds dropped on
+joining a game`) and the blades worn there are asked for again.
 
 ## Selected controls
 
