@@ -1480,7 +1480,13 @@ Rollembones, a player, asked for emotes to stay on while typing: Sol built it as
 Typing keeps emote in Settings > Sound > Emotes (23/10/2026). Rollembones also asked for
 holocrons missed one day to come faster the next, and for activity checks that are not
 chat: Sol built the holocron catch-up (a short day's missing drops, up to 4, at twice
-the speed the next day) and the play signals the hub counts time by (03/11/2026).
+the speed the next day) and the play signals the hub counts time by (03/11/2026), and
+for the most recently placed tag to show on top of the others: Sol built it from the
+order each client sees tags placed in (18/12/2026).
+
+AraLovesPlay, a player, asked not to be put into the match on joining a server: Sol
+built Join as spectator (`cl_joinAsSpectator`, Settings > Network > Connection, off by
+default, 18/12/2026).
 
 Blep, a player, asked for duplicate tags to be broken down, traded and crafted two into
 one: Sol built tag copies (03/11/2026).

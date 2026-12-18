@@ -9,8 +9,16 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 18/12/2026 | - | Credits: Rollembones' tag order idea, AraLovesPlay's join as spectator idea
+- 2fce938 |  | Credits: Rollembones' tag order idea, AraLovesPlay's join as spectator idea
++ 18/12/2026 | - | Tags: the newest placed draws on top (rollembones' idea)
+- 32f8825 |  | Tags: the newest placed draws on top (rollembones' idea)
++ 18/12/2026 | - | Join as spectator: cl_joinAsSpectator asks for no team on joining
+- 5297a87 |  | Join as spectator: cl_joinAsSpectator asks for no team on joining
++ 18/12/2026 | - | Style grandmasters: the board says how many different players are beaten
+- 9ba4748 |  | Style grandmasters: the board says how many different players are beaten
 + 18/12/2026 | - | Batch 18/12/2026: credits, changelog credits, debug panel and docs for PRs #490 #492 #494 #498 #504 #507 #508 #510 #511 #512 #513 #515
-- 65cb1ad |  | Batch 18/12/2026: credits, changelog credits, debug panel and docs for PRs #490 #492 #494 #498 #504 #507 #508 #510 #511 #512 #513 #515
+- 2388f38 |  | Batch 18/12/2026: credits, changelog credits, debug panel and docs for PRs #490 #492 #494 #498 #504 #507 #508 #510 #511 #512 #513 #515
 + 17/12/2026 | - | Release 2026.1217.1
 - c55d288 |  | Release 2026.1217.1
 + 17/12/2026 | - | Auto-accept duels: cg_autoAcceptDuel turns to the challenger and engages
@@ -3999,6 +4007,8 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 18/12/2026 | - | Duel mute: read the server's family again only when its serverinfo changes
+- 1eb84e2 |  | Duel mute: read the server's family again only when its serverinfo changes
 + 18/12/2026 | SJK #498 | Moon tick: Sol's gift to Kushina, a tick of their own
 - a576aaf |  | Add the moon tick, a trusted player's own tick
 + 18/12/2026 | SJK #492 | Anti-aliasing: SMAA beside FXAA (r_fxaa 2)

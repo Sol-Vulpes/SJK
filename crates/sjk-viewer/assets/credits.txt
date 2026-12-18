@@ -740,6 +740,11 @@ did: Chat sounds by kind: private messages heard with public chat off
 role: Ideas for SJK
 did: Emotes kept while typing in the chat
 did: Holocron catch-up after a short day, and holocrons that count real play
+did: The newest placed tag drawn on top of the others
+
+[AraLovesPlay]
+role: Ideas for SJK
+did: Join servers as a spectator instead of being put into the match
 
 [Sanjisan]
 github: crazyidiot400-cyber
