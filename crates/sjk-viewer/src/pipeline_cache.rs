@@ -36,6 +36,8 @@ const SETTLE: Duration = Duration::from_secs(10);
 /// builds never settled, and a game that then ended without a clean exit lost every one
 /// (Foshin, 04/12/2026: 3.5-9 s a build, the next ones came sooner than `SETTLE`).
 const LONGEST: Duration = Duration::from_secs(120);
+/// A cache's data with no pipeline in it is wgpu's header and the driver's: well under this.
+const EMPTY_BYTES: usize = 4096;
 
 /// The device feature the cache needs, where `adapter` offers it (Vulkan).
 pub(crate) fn feature(adapter: &wgpu::Adapter) -> wgpu::Features {
@@ -104,6 +106,8 @@ pub(crate) struct Disk {
     waiting: AtomicU64,
     /// The hash of the data saved last, held while saving so two saves never overlap.
     saved: Mutex<Option<u64>>,
+    /// The blades' cache: its saves tell the blade shader loader what it holds.
+    blades: bool,
 }
 
 impl Disk {
@@ -146,8 +150,16 @@ impl Disk {
             touched: AtomicU64::new(0),
             waiting: AtomicU64::new(0),
             saved: Mutex::new(None),
+            blades: false,
         };
         Some((disk, line))
+    }
+
+    /// Tell the blade shader loader whether the blades `built` are in the saved file.
+    fn tell_loader(&self, built: std::collections::BTreeSet<String>, ok: bool) {
+        if self.blades {
+            crate::blade_shader_loader::saved(built, ok);
+        }
     }
 
     /// Note a pipeline made with the cache, for the next save.
@@ -182,8 +194,20 @@ impl Disk {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.touched.store(0, Ordering::Release);
         self.waiting.store(0, Ordering::Release);
-        let data = self.cache.get_data()?;
+        // The blades built before the data is read are in it (`blade_shader_loader`).
+        let built = if self.blades {
+            crate::blade_shader_loader::take_unsaved()
+        } else {
+            Default::default()
+        };
+        let Some(data) = self.cache.get_data() else {
+            self.tell_loader(built, false);
+            return None;
+        };
         if data.len() > MAX_BYTES {
+            if self.blades {
+                crate::blade_shader_loader::cache_lost();
+            }
             // The cache only grows: rather than keep a file frozen at what it held when it
             // reached the limit, drop it so the next start fills a fresh one with what is
             // played now.
@@ -202,9 +226,12 @@ impl Disk {
         data.hash(&mut hasher);
         let hash = hasher.finish();
         if *saved == Some(hash) {
+            self.tell_loader(built, true);
             return None;
         }
-        Some(match write_atomic(&self.path, &data) {
+        let written = write_atomic(&self.path, &data);
+        self.tell_loader(built, written.is_ok());
+        Some(match written {
             Ok(()) => {
                 *saved = Some(hash);
                 format!(
@@ -244,6 +271,7 @@ fn disks() -> impl Iterator<Item = &'static Disk> {
 /// process; off-screen renders (tests, world shots) pass no folder and get none.
 pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, folder: &Path) {
     let Some(name) = file_name(info) else {
+        crate::blade_shader_loader::open(folder, None);
         crate::log::progress(format_args!(
             "pipeline cache: unsupported on {:?}, the driver's own cache only",
             info.backend
@@ -252,6 +280,7 @@ pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, f
     };
     let blades = folder.join(blades_name(&name));
     let Some((disk, line)) = Disk::open(device, folder.join(name)) else {
+        crate::blade_shader_loader::open(folder, None);
         crate::log::progress(format_args!(
             "pipeline cache: unsupported, {} offers none on {:?}",
             info.name, info.backend
@@ -262,8 +291,15 @@ pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, f
     if DISK.set(disk).is_err() {
         return;
     }
-    if let Some((disk, line)) = Disk::open(device, blades) {
+    if let Some((mut disk, line)) = Disk::open(device, blades) {
         crate::log::progress(format_args!("blades' {line}"));
+        disk.blades = true;
+        // A cache that starts empty holds no blade: the loader's record goes with it.
+        let kept = disk
+            .cache
+            .get_data()
+            .is_some_and(|data| data.len() > EMPTY_BYTES);
+        crate::blade_shader_loader::open(folder, Some(kept));
         let _ = BLADES.set(disk);
     }
     let spawned = std::thread::Builder::new()

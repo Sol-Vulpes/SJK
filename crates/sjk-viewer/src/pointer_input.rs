@@ -508,6 +508,11 @@ impl GpuState {
             self.small_card_notice_choice(choice);
             return true;
         }
+        if self.blade_loader_card.is_open() {
+            let choice = self.blade_loader_card.handle_pointer(event);
+            self.blade_loader_choice(choice);
+            return true;
+        }
         if self.ui_effects_gallery.card.is_open() {
             let choice = self.ui_effects_gallery.card.handle_pointer(event);
             self.ui_effects_gallery_choice(choice);

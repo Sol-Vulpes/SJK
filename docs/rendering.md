@@ -686,8 +686,9 @@ urgency whenever that set changes, so the second builder makes them while the ma
 plays, and a blade first drawn finds its pipelines ready instead of drawing plain until its
 build ends. A blade drawn meanwhile moves its build up to "now". Blades `cg_stockBlades` draws
 stock are left out; a duel's stock blades are not, as the skins come back after it. Nothing
-else is built ahead: never every signature (only `saber_loadall` and the world shots'
-`build_every_signature` ask for them all), and the Collection's pictures still ask for theirs
+else is built ahead: never every signature (only `saber_loadall`, the main menu's
+[blade shader loader](sjk-ui.md#blade-shader-loader) when the player chooses Load, and the
+world shots' `build_every_signature` ask for them all), and the Collection's pictures still ask for theirs
 when they are drawn.
 
 Only one builder ever builds what is not wanted now (18/12/2026, issue #509): the others wait
