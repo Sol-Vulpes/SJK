@@ -143,6 +143,8 @@ pub(super) struct Frame<'a> {
     pub presentation_time: i64,
     /// The world, for the wall a player in a wall rebound holds.
     pub collision: &'a crate::movement_collision::BspMovementCollision<'a>,
+    /// How wet each player is, which weighs a rig model's chains down.
+    pub wetness: &'a crate::actor_wetness::Wetness,
     /// The gusts blowing now, which rig models' chains with `drag` feel.
     pub gusts: &'a crate::effect_aux::gusts::Gusts,
     /// The vehicle this client pilots, at its predicted angles: a walker's head follows
@@ -166,6 +168,7 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         game_state,
         presentation_time,
         collision,
+        wetness,
         gusts,
         predicted_vehicle,
     } = *frame;
@@ -299,6 +302,14 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
                     .and_then(|id| u32::try_from(id.get().checked_sub(1)?).ok()),
             );
             mesh.preview.rig_pose.feel_gust(air.to_array());
+        }
+        if mesh.preview.rig.is_some() {
+            let number = mesh
+                .entity_id
+                .and_then(|id| u16::try_from(id.get().checked_sub(1)?).ok());
+            mesh.preview
+                .rig_pose
+                .soak(number.map_or(0.0, |number| wetness.level(number)));
         }
         if mesh
             .preview

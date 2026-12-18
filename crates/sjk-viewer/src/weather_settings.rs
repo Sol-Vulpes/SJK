@@ -32,6 +32,8 @@ pub(crate) const HAZE_CVAR: &str = "r_weatherHaze";
 pub(crate) const RAIN_OPACITY_CVAR: &str = "r_weatherRainOpacity";
 /// Snow settles on what it falls on.
 pub(crate) const SNOW_COVER_CVAR: &str = "r_weatherSnowCover";
+/// Rain and water soak players (`actor_wetness.rs`).
+pub(crate) const WET_PLAYERS_CVAR: &str = "r_wetPlayers";
 
 /// SJK's default density: twice the reference's particles.
 const DEFAULT_DENSITY: f32 = 2.0;
@@ -50,7 +52,8 @@ const PUDDLES: usize = 9;
 const FOG_DENSITY: usize = 10;
 const HAZE: usize = 11;
 const RAIN_OPACITY: usize = 12;
-const SLOTS: usize = 13;
+const WET_PLAYERS: usize = 13;
+const SLOTS: usize = 14;
 
 /// The sliders: cvar, slot, default, lowest, highest, what it says.
 const SLIDERS: [(&str, usize, f32, f32, f32, &str); 5] = [
@@ -201,6 +204,7 @@ impl Default for Settings {
             AtomicU32::new(one),
             AtomicU32::new(one),
             AtomicU32::new(one),
+            AtomicU32::new(0),
         ]))
     }
 }
@@ -209,7 +213,7 @@ impl Settings {
     /// Register the archived cvars and follow their changes.
     pub(crate) fn bind(cvars: &mut CvarRegistry) -> Result<Self, CvarError> {
         let settings = Self::default();
-        let integers: [(&str, i64, i64, i64, usize, &str); 8] = [
+        let integers: [(&str, i64, i64, i64, usize, &str); 9] = [
             (
                 CVAR,
                 1,
@@ -273,6 +277,14 @@ impl Settings {
                 1,
                 SNOW_COVER,
                 "Snow settles on the ground and ledges it falls on",
+            ),
+            (
+                WET_PLAYERS_CVAR,
+                0,
+                0,
+                1,
+                WET_PLAYERS,
+                "Rain and water soak players: darker and shining until they dry",
             ),
         ];
         for (name, default, low, high, slot, help) in integers {
@@ -362,6 +374,11 @@ impl Settings {
         self.0[SNOW_COVER].load(Ordering::Relaxed) != 0
     }
 
+    /// `r_wetPlayers`.
+    pub(crate) fn wet_players(&self) -> bool {
+        self.0[WET_PLAYERS].load(Ordering::Relaxed) != 0
+    }
+
     /// What wet surfaces mirror: `r_weatherReflections`, or by the quality's `wet` level
     /// (ultra: everything) when it is 0.
     pub(crate) fn reflections(&self) -> Reflections {
@@ -432,6 +449,9 @@ mod tests {
             [1.0; 4]
         );
         assert!(!settings.snow_cover(), "stock ground by default");
+        assert!(!settings.wet_players(), "stock players by default");
+        cvars.set_text(WET_PLAYERS_CVAR, "1").unwrap();
+        assert!(settings.wet_players());
         // High keeps the sky alone; ultra mirrors the world unless told otherwise.
         assert_eq!(settings.reflections(), Reflections::Sky);
         settings.set_integer(QUALITY, &CvarValue::Integer(3), 0, 3);

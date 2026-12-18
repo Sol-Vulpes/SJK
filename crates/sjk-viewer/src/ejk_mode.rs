@@ -259,6 +259,11 @@ pub(crate) const TABLE: &[Entry] = &[
     ),
     entry(crate::weather::SNOW_COVER_CVAR, "0", "Snow does not settle"),
     entry(
+        crate::weather::WET_PLAYERS_CVAR,
+        "0",
+        "Rain and water leave players dry",
+    ),
+    entry(
         crate::weather::sound::CVAR,
         "0",
         "No rain and wind sounds of SJK's",

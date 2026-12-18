@@ -2179,6 +2179,11 @@ const HELP: &[(&str, &str)] = &[
          and against walls.",
     ),
     (
+        crate::weather::WET_PLAYERS_CVAR,
+        "Rain and water soak players: they look darker and glisten, the hair and capes of rig \
+         models hang heavier, and they dry out slowly.",
+    ),
+    (
         "r_modelPixelLight",
         "Lights models at every pixel rather than once each, so they match the light around them.",
     ),

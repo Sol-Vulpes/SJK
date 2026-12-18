@@ -2105,6 +2105,12 @@ impl Scratch {
             .observe(origin, yaw_degrees, time_ms, source);
     }
 
+    /// How wet the actor is, 0 to 1 ([`crate::actor_wetness`]): its chains hang heavier and
+    /// blow less.
+    pub(crate) fn soak(&mut self, level: f32) {
+        self.dynamics.motion.soak = level.clamp(0.0, 1.0);
+    }
+
     /// The air a gust moves round the actor this frame (world, game units per second,
     /// [`crate::effect_aux::gusts`]), after [`Self::observe_motion`]: its chains with `drag`
     /// are blown by it.
