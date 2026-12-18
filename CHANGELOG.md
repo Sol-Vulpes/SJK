@@ -38,6 +38,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Mute others' duels (`s_muteDuels`, Settings > Sound > Game sounds, off by default): while you are in no private duel, the players duelling are not heard (sabers, Force, voice, their hits); they stay in view, their chat still beeps _(Kushina)_
 - Falling into a pit: the death scream now plays out whole; the body's impact and the fall damage cry no longer cut it _(Kushina)_
 - Wet players (`r_wetPlayers`, off by default, Settings > Graphics > Weather): rain and water soak players, who look darker and glisten, their rig hair and capes hanging heavier, and dry out slowly _(Kushina, PR #490)_
+- Graphics: Fade sabers near camera (`r_saberNearFade`, off by default, Settings > Graphics > Image) fades a saber blade, its trail and its heat out right in front of the camera, and draws the blades' dynamic glow at half size, so a blade filling the view no longer cuts the frame rate; first person keeps them whole _(Kushina, PR #494)_
 
 ## 2026.1217.1 (Beta) | 17/12/2026
 

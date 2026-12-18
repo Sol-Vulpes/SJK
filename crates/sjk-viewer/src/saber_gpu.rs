@@ -43,6 +43,13 @@ pub(crate) struct Runtime {
     volume_read: wgpu::BindGroupLayout,
     volume_composite: wgpu::RenderPipeline,
     volume_targets: std::cell::RefCell<Vec<std::sync::Arc<volume::Target>>>,
+    /// The blades' dynamic glow at half size (`saber.wgsl` `fragment_glow_half`), its layer
+    /// (kept for the main view's size), and the layer drawn this frame, which
+    /// [`Self::draw_glow`] adds to the glow image ([`Self::draw_glow_layer`]).
+    glow_half_pipeline: wgpu::RenderPipeline,
+    glow_composite: wgpu::RenderPipeline,
+    glow_layer: std::cell::RefCell<Option<std::sync::Arc<volume::Target>>>,
+    glow_layer_now: std::cell::RefCell<Option<std::sync::Arc<volume::Target>>>,
     volume_now: std::cell::RefCell<Option<std::sync::Arc<volume::Target>>>,
     ranges: [Range<u32>; crate::saber_rgb::MATERIAL_COUNT],
     trails: crate::saber_trail_gpu::Runtime,
@@ -736,6 +743,16 @@ impl Runtime {
             ],
             immediate_size: 0,
         });
+        let glow_half_pipeline = volume::pipeline_of(
+            device,
+            &volume_layout,
+            "SJK saber glow half pipeline",
+            &shader,
+            Instance::layout(),
+            crate::pipeline_cache::of(device).as_ref(),
+            ["vertex_main", "fragment_glow_half"],
+        );
+        let glow_composite = volume::glow_composite_pipeline(device, &volume_read, format);
         let haze_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("SJK saber haze scene layout"),
             entries: &[texture_layout_entry(0), sampler_entry(1)],
@@ -872,6 +889,10 @@ impl Runtime {
             volume_read,
             volume_composite,
             volume_targets: Default::default(),
+            glow_half_pipeline,
+            glow_composite,
+            glow_layer: Default::default(),
+            glow_layer_now: Default::default(),
             volume_now: Default::default(),
             preview_buffer,
             preview_ranges: std::array::from_fn(|_| 0..0),
@@ -1506,9 +1527,82 @@ impl Runtime {
         if trails {
             self.trails.draw(pass, camera, false);
         }
-        self.draw_blades(pass, camera, Pass::Glow);
+        // The blades drawn at half size this frame, or here at full size without that layer.
+        match self.glow_layer_now.borrow_mut().take() {
+            Some(layer) => {
+                pass.set_pipeline(&self.glow_composite);
+                pass.set_bind_group(0, &layer.read, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            None => self.draw_blades(pass, camera, Pass::Glow),
+        }
         // A hole in front of the blade hides its glow there too.
         self.draw_horizons(pass, camera, &self.instance_buffer, &self.ranges, false);
+    }
+
+    /// The blades' dynamic glow into a half-size layer that [`Self::draw_glow`] adds to the
+    /// glow image: a quarter of the pixels of drawing them there (a blade close to the camera
+    /// covered the whole image with its skin's shading, Kushina's play test, 07/12/2026). Runs
+    /// before the glow image's pass, with the scene's `depth`, for a glow image of `size`.
+    pub(crate) fn draw_glow_layer(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        camera: &wgpu::BindGroup,
+        depth: &wgpu::TextureView,
+        size: [u32; 2],
+    ) {
+        *self.glow_layer_now.borrow_mut() = None;
+        if self.ranges.iter().all(Range::is_empty) {
+            return;
+        }
+        let target = {
+            let mut layer = self.glow_layer.borrow_mut();
+            match layer.as_ref().filter(|target| target.size == size) {
+                Some(target) => target.clone(),
+                None => {
+                    let target = volume::Target::new(&self.device, &self.volume_read, size);
+                    *layer = Some(target.clone());
+                    target
+                }
+            }
+        };
+        let depth_bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("SJK saber glow depth"),
+            layout: &self.volume_depth,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(depth),
+            }],
+        });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("SJK saber glow layer"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &target.view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_bind_group(3, &depth_bind, &[]);
+            draw_instances(
+                &mut pass,
+                camera,
+                &self.skins,
+                |_| &self.glow_half_pipeline,
+                &self.materials,
+                &self.instance_buffer,
+                &self.ranges,
+            );
+        }
+        *self.glow_layer_now.borrow_mut() = Some(target);
     }
 
     /// Whether the glow image gets any saber this frame, its trails with `trails`.
