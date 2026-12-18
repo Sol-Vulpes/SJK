@@ -210,7 +210,12 @@ centre says "+1 DOOM coin".
 gives one of any tier, rolled on the holocrons' own odds ([holocrons.md](holocrons.md));
 it counts against no daily cap and cannot be traded (source `box`). The opener reads its
 tier over the box and in the centre, and finds it in the Collection; since 11/11/2026 the
-other players see the tier's own holocron too (the hub's event `open_<box>_holocron_<tier>`).
+other players see the tier's own holocron too (the hub's event `open_<box>_holocron_<tier>`). The
+notification banner of the new holocron or dormant kyber (`unlock_toast.rs`) waits while
+the player's own opening or DOOM coin roll is asked or rolling
+(`MysteryBoxes::own_roll_running`), so it never tells what came out before the roll stops
+(hub report #368, 18/12/2026: the profile read twice a second found the hub's new holocron
+first).
 
 **A dormant kyber** (`kyber`, 11/11/2026, very rare): the hub gives a dormant kyber of a tier
 rolled on the box's own odds (source `box`), attuned in the Collection as any dormant kyber

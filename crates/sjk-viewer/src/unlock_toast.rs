@@ -1150,6 +1150,13 @@ fn held_in_duel(unlock: Unlock, in_duel: bool, holocrons_in_duel: bool) -> bool 
     in_duel && !(holocrons_in_duel && unlock.is_holocron())
 }
 
+/// Whether the player's own mystery box roll (`box_rolling`) holds `unlock` back: a
+/// holocron's or kyber's banner would tell what the box gave before its roll stops (hub
+/// report #368), so it waits for the roll's end.
+fn held_for_box_roll(unlock: Unlock, box_rolling: bool) -> bool {
+    box_rolling && unlock.is_holocron()
+}
+
 impl crate::GpuState {
     /// A click on the update banner while the pointer is free (over the menus): it starts
     /// the download, as Install does, and opens the Update page with its progress; for a
@@ -1212,11 +1219,16 @@ impl crate::GpuState {
             crate::holocron_banners::notification_mode(console) == crate::holocron_banners::ALWAYS;
         // Tactical mode holds every banner in a game until it is off (`tactical.rs`).
         let tactical = self.live_session.is_some() && crate::tactical::hides_fun();
+        let box_rolling = self.mystery_boxes.own_roll_running(now);
         self.unlock_toast.set_reduced(!crate::rarity_fx::enabled());
         let draws = self.unlock_toast.update_holding(
             now,
             may_show(covered, console_open, away),
-            |unlock| tactical || held_in_duel(unlock, in_duel, holocrons_in_duel),
+            |unlock| {
+                tactical
+                    || held_in_duel(unlock, in_duel, holocrons_in_duel)
+                    || held_for_box_roll(unlock, box_rolling)
+            },
             sound,
         );
         if let Some(started) = self.unlock_toast.take_started() {
@@ -1262,6 +1274,20 @@ mod tests {
             assert!(!held_in_duel(unlock, false, false));
             assert!(held_in_duel(unlock, true, false));
             assert!(!held_in_duel(unlock, true, true));
+        }
+    }
+
+    /// Hub report #368: the player's own mystery box roll holds the holocron and kyber
+    /// banners until it stops, and nothing else.
+    #[test]
+    fn a_box_roll_holds_the_holocron_banners_until_it_stops() {
+        let several = holocron(1, 0).folded(holocron(2, 1));
+        for unlock in [holocron(1, 0), several] {
+            assert!(held_for_box_roll(unlock, true));
+            assert!(!held_for_box_roll(unlock, false));
+        }
+        for unlock in [kind("first_blood"), medal(Medal::BugHunter, 1)] {
+            assert!(!held_for_box_roll(unlock, true));
         }
     }
 
