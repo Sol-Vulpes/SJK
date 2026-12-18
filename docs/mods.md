@@ -415,7 +415,7 @@ EternalJK's `plugin` command.
 | JA+ | 9 | 9 | Staff on the back (clear) | Yes ([holstered_sabers.rs](../crates/sjk-viewer/src/holstered_sabers.rs)); the JA+ server then plays the reach over the shoulder |
 | JA+ | 10 | 10 | Ledge grab (clear) | No: movement |
 | JA+ | 11, 12 | 11, 12 | New DFA, attack and alt attack (clear) | No: movement |
-| JA+ | 13 | 13 | Single-player cartwheel (clear) | No: movement |
+| JA+ | 13 | 13 | Attack out of aerials and cartwheels (set); named `NOSPCARTWHEEL`, but JA+ always plays the aerial | Yes, since 14/12/2026: with a 1.3 plugin or later, the prediction drops the special jump's weapon hold for `PM_InCartwheel` animations, after VisionJK's `PM_JPSpecialJumpFree` ([pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs), Sanjisan) |
 | JA+ | 14 | 14 | Download redirect (clear; name and label disagree, unverified) | No: SJK downloads from the game server only |
 | JA+ | 15 | 29 | Holstered sabers (clear) | Yes ([holstered_sabers.rs](../crates/sjk-viewer/src/holstered_sabers.rs)) |
 | jaPRO | 0 | 3 | Black sabers (clear) | Yes |

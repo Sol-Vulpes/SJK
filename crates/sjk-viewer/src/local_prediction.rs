@@ -447,14 +447,23 @@ impl LocalPrediction {
         self.view_height = view_height;
     }
 
-    /// Refresh the existing player's jaPRO only-bhop preference without enabling
-    /// jaPRO on a foreign server. Serverinfo refresh preserves this preference.
-    pub(crate) fn set_ja_pro_plugin_disable(&mut self, bits: u32) {
+    /// Refresh the player's plugin movement preferences: their `cp_pluginDisable`
+    /// (jaPRO's only-bhop, JA+'s attacks out of cartwheels) and the JA+ plugin version
+    /// their `cjp_client` reports, without enabling either mod on a foreign server.
+    /// Serverinfo refresh preserves them.
+    pub(crate) fn set_ja_pro_plugin_disable(&mut self, bits: u32, plugin_version: f32) {
         let player_bhop = bits & sjk_game_jka::pmove_japro::PLUGIN_BHOP != 0;
-        if self.movement_config.ja_pro.player_bhop == player_bhop {
+        let cartwheel_attacks = bits & sjk_game_jka::pmove_japlus::PLUGIN_CARTWHEEL_ATTACKS != 0;
+        let ja_plus = &self.movement_config.ja_plus;
+        if self.movement_config.ja_pro.player_bhop == player_bhop
+            && ja_plus.player_cartwheel_attacks == cartwheel_attacks
+            && ja_plus.player_plugin_version == plugin_version
+        {
             return;
         }
         self.movement_config.ja_pro.player_bhop = player_bhop;
+        self.movement_config.ja_plus.player_cartwheel_attacks = cartwheel_attacks;
+        self.movement_config.ja_plus.player_plugin_version = plugin_version;
         for predictor in self.predictor.iter_mut().chain(self.preview.iter_mut()) {
             predictor.set_config(self.movement_config);
         }

@@ -33,6 +33,15 @@ pub struct JaPlusRules {
     /// `JAPLUS_CINFO_YELLOWDFA` (`jp_improveYellowDFA`): the medium style's flip over
     /// leaps 60 forward instead of 150 and does not spin or lock the view.
     pub yellow_dfa: bool,
+    /// The player's own `cp_pluginDisable` bit 13 ([`PLUGIN_CARTWHEEL_ATTACKS`], EJK's
+    /// `plugin 13`): they may attack out of aerials and cartwheels
+    /// ([`Self::cartwheel_attacks`]). Not the server's: refreshed from the player's
+    /// setting and kept across serverinfo refreshes.
+    pub player_cartwheel_attacks: bool,
+    /// The plugin version the server reads from the player's `cjp_client`
+    /// (`sjk_client::japlus_plugin_version`, VisionJK's `BG_pluginVersion`). Plugin moves
+    /// need 1.3. The player's, kept across serverinfo refreshes like the bit above.
+    pub player_plugin_version: f32,
     /// The server leaves the view free through knockdowns and their get-ups, where
     /// EternalJK's cgame (`CG_JAPlusViewLockedState`) holds it, as some JA+ servers do.
     /// No serverinfo says which: the client sets it from its table of server families
@@ -60,6 +69,8 @@ impl Default for JaPlusRules {
             flip_kick: false,
             head_slide: false,
             yellow_dfa: false,
+            player_cartwheel_attacks: false,
+            player_plugin_version: SJK_PLUGIN_VERSION,
             free_knockdown_view: false,
             old_collision: false,
             grip_speed: JP_GRIP_SPEED_SCALE,
@@ -68,6 +79,13 @@ impl Default for JaPlusRules {
     }
 }
 
+/// `cp_pluginDisable` bit 13 (`JAPRO_PLUGIN_NOSPCARTWHEEL`, EJK's `plugin 13`): set, the
+/// player may attack out of aerials and cartwheels (VisionJK `PM_JPSpecialJumpFree`).
+pub const PLUGIN_CARTWHEEL_ATTACKS: u32 = 1 << 13;
+/// The plugin version of SJK's own `cjp_client`, `1.4 SJK`.
+pub const SJK_PLUGIN_VERSION: f32 = 1.4;
+/// The first plugin version JA+ serves its plugin moves to (`BG_pluginVersion(...) >= 1.3f`).
+const PLUGIN_MOVES_VERSION: f32 = 1.3;
 /// The `dmflags` bit with which a JA+ server keeps the original collision boxes.
 const JP_DF_OLD_COLLISION: i32 = 256;
 /// `jp_gripSpeedScale`'s default (VisionJK `codemp/game/japlus/g_japlus_xcvar.h:102`).
@@ -84,6 +102,8 @@ impl JaPlusRules {
             flip_kick: capabilities.contains(JaPlusCapabilities::FLIP_KICK),
             head_slide: capabilities.contains(JaPlusCapabilities::HEAD_SLIDE),
             yellow_dfa: capabilities.contains(JaPlusCapabilities::YELLOW_DFA),
+            player_cartwheel_attacks: false,
+            player_plugin_version: SJK_PLUGIN_VERSION,
             free_knockdown_view: false,
             old_collision: false,
             grip_speed: JP_GRIP_SPEED_SCALE,
@@ -137,6 +157,18 @@ impl JaPlusRules {
     /// jaPRO's 50 for JA+ too; a JA+ 2.4 server launches it at 60.
     pub(crate) fn flip_over_forward_speed(self) -> f32 {
         if self.yellow_dfa { 60.0 } else { 150.0 }
+    }
+
+    /// Whether the player may attack out of aerials and cartwheels (`PM_InCartwheel`)
+    /// instead of the special jump holding the weapon as long as the legs: on a JA+
+    /// server, for a plugin of 1.3 or later whose `cp_pluginDisable` sets bit 13. JA+ is
+    /// closed; this is VisionJK's rebuild (`codemp/game/bg_pmove.c` `PM_JPSpecialJumpFree`,
+    /// about line 7120), which no `jp_cinfo` bit gates. The side jump attack itself is
+    /// always the aerial on JA+ (`bg_saber.c` 2298-2307, 2363-2372: `if (1)`).
+    pub(crate) fn cartwheel_attacks(self) -> bool {
+        self.enabled
+            && self.player_cartwheel_attacks
+            && self.player_plugin_version >= PLUGIN_MOVES_VERSION
     }
 
     /// Whether the flip over turns and locks the view (`bg_pmove.c:12119-12135`).
@@ -202,6 +234,10 @@ fn atof(text: &str) -> f32 {
     }
     number.parse().unwrap_or(0.0)
 }
+
+#[cfg(test)]
+#[path = "pmove_japlus_cartwheel_tests.rs"]
+mod cartwheel_tests;
 
 #[cfg(test)]
 mod tests {
@@ -608,6 +644,29 @@ mod tests {
         assert_eq!(japlus.delta_angles, state.delta_angles);
         // Still frozen in place.
         assert_eq!(command.forward_move, 0);
+    }
+
+    #[test]
+    fn cartwheel_attacks_need_ja_plus_the_players_bit_and_plugin_1_3() {
+        // Any JA+ server, whatever its jp_cinfo: no capability bit gates it.
+        for cinfo in [0, 196_819, 118_227] {
+            let mut japlus = rules("JA+ Mod v2.4 B7", cinfo);
+            assert!(
+                !japlus.cartwheel_attacks(),
+                "the default leaves bit 13 clear"
+            );
+            japlus.player_cartwheel_attacks = true;
+            assert!(japlus.cartwheel_attacks(), "{cinfo}");
+            japlus.player_plugin_version = 1.2;
+            assert!(!japlus.cartwheel_attacks(), "a plugin before 1.3");
+            japlus.player_plugin_version = 1.3;
+            assert!(japlus.cartwheel_attacks());
+        }
+        for game in ["basejka", "TaystJK"] {
+            let mut other = rules(game, u32::MAX);
+            other.player_cartwheel_attacks = true;
+            assert!(!other.cartwheel_attacks(), "{game}");
+        }
     }
 
     #[test]
