@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- JA+ clan password: `cp_clanPwd` set in the console (`/seta cp_clanPwd ...`) is now sent to JA+ servers and kept; before, SJK always sent "none" _(Sol, after Padawan's report)_
+
 ## 2026.1218.3 (Beta) | 18/12/2026
 
 The real fix for the join freeze.
