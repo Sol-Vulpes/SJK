@@ -5993,8 +5993,10 @@ The client looks for a newer SJK release when it starts and from the Update page
   folder; a Mac client from before the bundle cannot install a bundled release and
   says so). The `.old` files (and `SJK.app.old`) are deleted at
   the next start. Settings in `GameData/SJK/` are not touched.
-- The new version starts when the client exits, after it saved its settings:
-  "Restart now" on the page quits, or the player keeps playing and restarts later.
+- The new version starts when the client exits after Restart (the page's "Restart
+  now", the menus' Restart line), once it saved its settings. Quitting any other way
+  (Quit to desktop) only quits, and the next start runs the new version (hub report
+  #372, 18/12/2026: an install alone made every exit start the game again).
   The program's path is read once at start-up: on Linux `current_exe` follows the
   running file, so after its rename it named `<name>.old` and the restart started
   the old version again (fixed 16/10/2026).

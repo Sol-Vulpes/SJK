@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- After an update was installed, Quit to desktop quits again instead of starting the game anew: only Restart starts the new version, and quitting leaves it for your next start _(Sol, after hub report #372)_
+
 ## 2026.1218.3 (Beta) | 18/12/2026
 
 The real fix for the join freeze.

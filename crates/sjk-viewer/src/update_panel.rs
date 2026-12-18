@@ -123,8 +123,8 @@ fn view(state: &State, installed: &str) -> View {
             primary: Some("Restart now"),
             ..plain(
                 "Update installed",
-                "SJK starts the new version when it exits. Restart now, or keep playing \
-                 and restart later."
+                "Restart now starts the new version. Or keep playing: quitting leaves it \
+                 for the next start."
                     .to_owned(),
             )
         },
@@ -192,7 +192,10 @@ impl Panel {
                 update::open_page(&release.page);
                 PanelAction::None
             }
-            State::Installed => PanelAction::Quit,
+            State::Installed => {
+                update::request_restart();
+                PanelAction::Quit
+            }
             State::Idle | State::UpToDate | State::Failed(_) => PanelAction::Check,
             State::Checking
             | State::Downloading { .. }
