@@ -208,10 +208,12 @@ fn actions(adapter: &LegacySoundAdapter, source: u16) -> Vec<LegacyMaintainedAct
 }
 
 /// `FALL_FADE_TIME` (3 s) after the scream the server kills the faller: its death cry
-/// and its voice's mute would cut the scream; neither does. A rolling landing neither.
+/// and its voice's mute would cut the scream; with `s_pitScreamWhole` neither does. A
+/// rolling landing neither.
 #[test]
-fn the_pit_death_neither_cries_nor_mutes_the_scream() {
+fn the_whole_pit_scream_neither_cries_nor_mutes() {
     let mut adapter = adapter();
+    adapter.set_whole_pit_scream(true);
     played(
         &mut adapter,
         &snapshot(
@@ -236,6 +238,40 @@ fn the_pit_death_neither_cries_nor_mutes_the_scream() {
     assert_eq!(
         actions(&adapter, FALLER),
         [LegacyMaintainedActionKind::Stop]
+    );
+}
+
+/// Off (the default), the pit death sounds as stock's: the rolling landing stays silent
+/// while the scream is due, but the death cry plays and the mute cuts the scream.
+#[test]
+fn by_default_the_pit_death_cries_and_mutes_as_stock() {
+    let mut adapter = adapter();
+    played(
+        &mut adapter,
+        &snapshot(
+            1_000,
+            vec![temp_event(400, EV_ENTITY_SOUND, FALLER, FALLING)],
+        ),
+    );
+    let roll = played(
+        &mut adapter,
+        &snapshot(2_000, vec![player_event(FALLER, EV_ROLL, 60, 1)]),
+    );
+    assert_eq!(roll, []);
+    let death = played(
+        &mut adapter,
+        &snapshot(
+            4_000,
+            vec![player_event(FALLER, 90, 0, 2), mute_voice(401, FALLER)],
+        ),
+    );
+    assert_eq!(
+        death,
+        [(FALLER, "sound/chars/kyle/misc/death1.wav".to_owned())]
+    );
+    assert_eq!(
+        actions(&adapter, FALLER),
+        [LegacyMaintainedActionKind::Mute]
     );
 }
 

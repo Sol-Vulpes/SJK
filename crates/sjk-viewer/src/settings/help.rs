@@ -732,6 +732,10 @@ const HELP: &[(&str, &str)] = &[
         "On: while you are in no duel, players in a private duel are not heard (sabers, Force, voice); their chat still beeps.",
     ),
     (
+        crate::audio::WHOLE_PIT_SCREAM_CVAR,
+        "On: falling into a pit you hear only the long scream, to its end; the death cry no longer cuts it.",
+    ),
+    (
         "cg_hitsounds",
         "A sound each time you hit a player (another for a teammate), as in EJK. Saber: only changes saber hit sounds.",
     ),

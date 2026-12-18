@@ -686,6 +686,9 @@ pub struct LegacySoundAdapter {
     /// Until when each client's pit scream (`*falling1`, [`FALL_SCREAM_MS`]) is left to
     /// play out: their landing and pain sounds stay silent meanwhile.
     fall_scream: Box<[i32]>,
+    /// `s_pitScreamWhole`: the death cry and the death's voice mute leave a pit scream
+    /// alone too ([`Self::set_whole_pit_scream`]); off, they cut it as stock's do.
+    whole_pit_scream: bool,
     local_health_pain: bool,
     /// EternalJK's `cg_fleshSparks` ([`Self::set_flesh_sparks`]), 7 when unset.
     flesh_sparks: u8,
@@ -711,6 +714,14 @@ impl LegacySoundAdapter {
     /// Filter non-private chat notifications without suppressing other local sounds.
     pub fn set_pm_only_chat(&mut self, enabled: bool) {
         self.local.pm_only = enabled;
+    }
+
+    /// `s_pitScreamWhole`: a pit death's cry (`EV_DEATH1-3`) and the server's
+    /// `G_MuteSound(CHAN_VOICE)` at death leave the pit scream to play to its end. Off
+    /// (the default), they cut it as in the stock game; the landing, a roll's landing and
+    /// the fall damage cry stay silent either way ([`Self::pit_scream`]).
+    pub fn set_whole_pit_scream(&mut self, enabled: bool) {
+        self.whole_pit_scream = enabled;
     }
 
     /// Quiet mode: chat beeps only for whispers, the server's own lines, the player's
@@ -958,6 +969,7 @@ impl LegacySoundAdapter {
             player_external_client: None,
             pain_deadline: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
             fall_scream: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
+            whole_pit_scream: false,
             local_health_pain: false,
             flesh_sparks: 7,
             cause: None,
@@ -1962,9 +1974,12 @@ impl LegacySoundAdapter {
     ///   sends `EV_FALL` or a rolling `EV_ROLL` (the `fallsplat` impact, `*land1` or
     ///   `*jump1` on the voice channel) and the fall damage's `EV_PAIN`. Stock skipped
     ///   only the local player's landing. While a client's scream is due
-    ///   ([`FALL_SCREAM_MS`], or the local player's `fallingToDeath`) all of these stay
-    ///   silent, so only the scream is heard; a Jedi Master's death still plays its
-    ///   local `dramaticFailure` to the one who died. Its respawn
+    ///   ([`FALL_SCREAM_MS`], or the local player's `fallingToDeath`) the landing, the
+    ///   roll and the pain stay silent. With `s_pitScreamWhole`
+    ///   ([`Self::set_whole_pit_scream`], off by default) the death cry and the mute do
+    ///   too, so only the scream is heard, to its end; a Jedi Master's death still plays
+    ///   its local `dramaticFailure` to the one who died. Off, they cut it as stock's do
+    ///   (Sol's review of PR #511: the stock sound stays the default). Its respawn
     ///   (`EV_PLAYER_TELEPORT_IN`) ends it.
     /// - **Fall damage** onto solid ground (`EV_FALL` with a deadly height): no scream
     ///   is voiced, the impact and the death cry are the death's sound, and nothing
@@ -1995,7 +2010,7 @@ impl LegacySoundAdapter {
                 false
             }
             EV_FALL | EV_ROLL | EV_PAIN => self.screaming(entity.number, snapshot, time),
-            EV_MUTE_SOUND => {
+            EV_MUTE_SOUND if self.whole_pit_scream => {
                 // The death's mute: its loops still stop (`CG_S_StopLoopingSound`), its
                 // voice channel, the scream, is left to play.
                 let target = entity.mute_entity;
@@ -2007,7 +2022,7 @@ impl LegacySoundAdapter {
                 }
                 false
             }
-            death if EV_DEATHS.contains(&death) => {
+            death if self.whole_pit_scream && EV_DEATHS.contains(&death) => {
                 if !self.screaming(entity.number, snapshot, time) {
                     return false;
                 }
