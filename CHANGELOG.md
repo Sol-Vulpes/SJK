@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Joining a server no longer freezes the game for good (2026.1218.1 and 2026.1218.2): the kyber pictures baked in the background could go round their list forever when a blade's shader was not built yet, and the game stopped answering until Windows closed it _(Sol, after SimpleSmokie's, Creo's and Groark's reports)_
+
 ## 2026.1218.2 (Beta) | 18/12/2026
 
 A hotfix: joining a server no longer freezes the game.
