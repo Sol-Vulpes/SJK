@@ -69,6 +69,7 @@ impl MovementConfig {
         self.ja_plus = crate::pmove_japlus::JaPlusRules::from_game_state(game);
         self.ja_plus.player_cartwheel_attacks = player.player_cartwheel_attacks;
         self.ja_plus.player_plugin_version = player.player_plugin_version;
+        self.ja_plus.player_no_ledge_grab = player.player_no_ledge_grab;
         let player_bhop = self.ja_pro.player_bhop;
         self.ja_pro = crate::pmove_japro::JaProRules::from_game_state(game);
         self.ja_pro.player_bhop = player_bhop;

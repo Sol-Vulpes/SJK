@@ -55,6 +55,7 @@ fn japlus_cartwheel_attacks_and_plugin_version_survive_switches() {
         let ja_plus = prediction.movement_config.ja_plus;
         assert_eq!(ja_plus.enabled, enabled, "{name}");
         assert!(ja_plus.player_cartwheel_attacks, "{name}");
+        assert!(ja_plus.player_no_ledge_grab, "the default's bit 10, {name}");
         assert_eq!(ja_plus.player_plugin_version, 1.6, "{name}");
     }
     // The default mask leaves bit 13 clear.
@@ -65,4 +66,11 @@ fn japlus_cartwheel_attacks_and_plugin_version_survive_switches() {
         prediction.movement_config.ja_plus.player_plugin_version,
         1.4
     );
+    // Ledge grab switched on clears bit 10, and that survives a refresh too.
+    let ledge =
+        sjk_client::PLUGIN_DISABLE_DEFAULT & !sjk_game_jka::pmove_japlus::PLUGIN_NO_LEDGE_GRAB;
+    prediction.set_ja_pro_plugin_disable(ledge, 1.4);
+    prediction.refresh_roll_rules(&game);
+    assert!(!prediction.movement_config.ja_plus.player_no_ledge_grab);
+    assert!(prediction.movement_config.ja_plus.ledge_grab_allowed);
 }

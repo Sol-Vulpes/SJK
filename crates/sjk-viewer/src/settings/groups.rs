@@ -168,6 +168,8 @@ const MODS_ROWS: &[&str] = &[
     #[cfg(feature = "mod-japlus")]
     "japlus.plugin 9",
     #[cfg(feature = "mod-japlus")]
+    "japlus.plugin 10",
+    #[cfg(feature = "mod-japlus")]
     "japlus.plugin 13",
     #[cfg(feature = "mod-japlus")]
     "japlus.plugin 15",
@@ -543,6 +545,8 @@ impl Group {
                 "japlus.plugin 5",
                 #[cfg(feature = "mod-japlus")]
                 "japlus.plugin 9",
+                #[cfg(feature = "mod-japlus")]
+                "japlus.plugin 10",
                 #[cfg(feature = "mod-japlus")]
                 "japlus.plugin 13",
                 #[cfg(feature = "mod-japlus")]

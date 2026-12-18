@@ -126,10 +126,13 @@ pub const OPTIONS: PluginOptions = PluginOptions {
         PluginOption {
             bit: 10,
             name: "Ledge grab",
-            help: "Grab and pull yourself up the ledges you jump at, where the server allows it.",
+            help: "Grab and pull yourself up the ledges you jump at, where the server \
+                   allows it. Needs JA+'s animations (japlus_gla_anims.pk3).",
             polarity: Polarity::SetTurnsOff,
-            offer: Offer::Hidden(MOVES_YOU),
-            evidence: "JAPRO_PLUGIN_LEDGEGRAB: bg_pmove.c:73 allows it while the bit is clear",
+            offer: Offer::Offered,
+            evidence: "JAPRO_PLUGIN_LEDGEGRAB: bg_pmove.c:73 allows it while the bit is clear; \
+                       VisionJK PM_CheckGrab tests BG_pluginDisable(client, 10). SJK predicts \
+                       it: pmove_japlus_ledge.rs",
             row: "japlus.plugin 10",
         },
         PluginOption {
@@ -234,6 +237,7 @@ mod tests {
                 ("Black sabers", true),
                 ("New Force effects", true),
                 ("Staff on the back", false),
+                ("Ledge grab", false),
                 ("Cartwheel attacks", false),
                 ("Holstered sabers", true),
             ]
@@ -263,7 +267,7 @@ mod tests {
 
     #[test]
     fn movement_bits_stay_hidden() {
-        for name in ["Ledge grab", "New DFA (attack)", "New DFA (alt attack)"] {
+        for name in ["New DFA (attack)", "New DFA (alt attack)"] {
             assert_eq!(named(name).offer, Offer::Hidden(MOVES_YOU), "{name}");
         }
     }
@@ -272,17 +276,18 @@ mod tests {
     fn the_listing_numbers_options_as_ejk_does() {
         let lines = OPTIONS.listing(DEFAULT);
         assert_eq!(
-            lines[1..7],
+            lines[1..8],
             [
                 "^5 1 ^7See others in duels: ^1Off",
                 "^5 3 ^7Black sabers: ^2On",
                 "^5 5 ^7New Force effects: ^2On",
                 "^5 9 ^7Staff on the back: ^1Off",
+                "^510 ^7Ledge grab: ^1Off",
                 "^513 ^7Cartwheel attacks: ^1Off",
                 "^515 ^7Holstered sabers: ^2On",
             ]
         );
-        assert!(lines[7].contains("10 Ledge grab"));
+        assert!(lines[8].contains("11 New DFA (attack)"));
         // EJK's `plugin 13` sets bit 13: attacks out of cartwheels on.
         assert_eq!(
             OPTIONS.switch(DEFAULT, "13"),
@@ -293,7 +298,12 @@ mod tests {
             OPTIONS.switch(DEFAULT, "15"),
             Ok((DEFAULT | 1 << 29, "^5Holstered sabers^7: ^1Off".to_owned()))
         );
-        // Turning ledge grab on is refused, the default kept.
-        assert!(OPTIONS.switch(DEFAULT, "10").is_err());
+        // EJK's `plugin 10` clears the default's bit 10: ledge grab on.
+        assert_eq!(
+            OPTIONS.switch(DEFAULT, "10"),
+            Ok((DEFAULT & !(1 << 10), "^5Ledge grab^7: ^2On".to_owned()))
+        );
+        // Turning a new DFA on is refused, the default kept.
+        assert!(OPTIONS.switch(DEFAULT, "11").is_err());
     }
 }

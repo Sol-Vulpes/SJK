@@ -2024,6 +2024,12 @@ pub(super) const GAME: &[Setting] = &[
     },
     #[cfg(feature = "mod-japlus")]
     Setting {
+        label: "Ledge grab (JA+)",
+        cvar: "japlus.plugin 10",
+        kind: ValueKind::Bool,
+    },
+    #[cfg(feature = "mod-japlus")]
+    Setting {
         label: "Cartwheel attacks (JA+)",
         cvar: "japlus.plugin 13",
         kind: ValueKind::Bool,

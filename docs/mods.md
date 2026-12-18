@@ -413,7 +413,7 @@ EternalJK's `plugin` command.
 | JA+ | 7 | 7 | Force Sense screen effect (set) | No: SJK does not draw the Sense ring yet |
 | JA+ | 8 | 8 | Alternate dimension effect (clear) | No: the JA+ plugin's own look |
 | JA+ | 9 | 9 | Staff on the back (clear) | Yes ([holstered_sabers.rs](../crates/sjk-viewer/src/holstered_sabers.rs)); the JA+ server then plays the reach over the shoulder |
-| JA+ | 10 | 10 | Ledge grab (clear) | No: movement |
+| JA+ | 10 | 10 | Ledge grab (clear) | Yes, since 13/12/2026: the prediction follows it where the server allows it (`jp_cinfo` bits 16 and 15) and JA+'s animations are installed (`japlus_gla_anims.pk3`), after VisionJK's rebuild of the JA+ module ([pmove_japlus_ledge.rs](../crates/sjk-game-jka/src/pmove_japlus_ledge.rs), Sanjisan) |
 | JA+ | 11, 12 | 11, 12 | New DFA, attack and alt attack (clear) | No: movement |
 | JA+ | 13 | 13 | Attack out of aerials and cartwheels (set); named `NOSPCARTWHEEL`, but JA+ always plays the aerial | Yes, since 14/12/2026: with a 1.3 plugin or later, the prediction drops the special jump's weapon hold for `PM_InCartwheel` animations, after VisionJK's `PM_JPSpecialJumpFree` ([pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs), Sanjisan) |
 | JA+ | 14 | 14 | Download redirect (clear; name and label disagree, unverified) | No: SJK downloads from the game server only |
