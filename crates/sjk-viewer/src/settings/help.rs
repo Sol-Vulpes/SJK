@@ -1533,7 +1533,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::fake_noclip::SPECTATOR_FLIGHT_CVAR,
-        "On: spectating, the camera flies through walls and close to anything, as the drone. Attack still follows a player.",
+        "Spectating, the camera flies through walls. Players behind a wall may not show: the server still sees from where you stopped.",
     ),
     (
         "cg_errorDecay",

@@ -108,9 +108,10 @@ fn duration(text: Option<&str>) -> Result<i64, String> {
     Ok((seconds.clamp(0., 60.) * 1000.) as i64)
 }
 
-/// Flight cancels monitoring even before the requested free-camera mode is synced.
+/// Flight cancels monitoring even before the requested free-camera mode is synced. A free
+/// spectator's flight (`cg_spectatorFreeFly`) does not: a spectator could peek before it.
 fn local_flight(state: &GpuState) -> bool {
-    state.local_prediction.fake_noclip()
+    (state.local_prediction.fake_noclip() && !state.local_prediction.spectator_flight())
         || state
             .console
             .as_ref()

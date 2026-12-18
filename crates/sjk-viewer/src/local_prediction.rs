@@ -315,6 +315,11 @@ impl LocalPrediction {
         self.fake_noclip
     }
 
+    /// Whether the fake noclip is a free spectator's flight (`cg_spectatorFreeFly`).
+    pub(crate) fn spectator_flight(&self) -> bool {
+        self.spectator_flight
+    }
+
     /// What the server is sent for `command`: while flying, a player with the talk balloon
     /// up, standing still with a frozen view (`CL_WritePacket`, `cl_input.cpp:2175-2196`).
     /// The time stays, so command timing keeps in step.

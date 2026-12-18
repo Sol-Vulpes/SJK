@@ -1629,7 +1629,7 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::fake_noclip::SPECTATOR_FLIGHT_CVAR,
             crate::fake_noclip::DEFAULT_SPECTATOR_FLIGHT,
             archive,
-            "Free spectating: the camera flies through walls and up to anything, as the drone (SJK)",
+            "Free spectating: the camera flies through walls and up to anything, as the drone (SJK); the server's spectator stays at the first wall, so players past it may not be sent",
         ),
         CvarDefinition::new(
             // JoF EJK fake noclip: fly locally with a stationary server body.
