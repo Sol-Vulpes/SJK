@@ -37,8 +37,10 @@ pub(crate) struct AudioMute {
     entities: [u32; ENTITIES / 32],
     /// [`DUELS_CVAR`].
     duels: bool,
-    /// The server's family, for whether its missiles carry their owner.
+    /// The server's family, for whether its missiles carry their owner, and the
+    /// serverinfo it was read from (read again only when that changes).
     profile: Option<sjk_client::CompatProfile>,
+    server_info: Vec<u8>,
     /// The players duelling as of the last snapshot, as bits, while [`Self::duels`].
     duellists: u64,
     /// The viewer of the last snapshot: its chat beeps name the sender as their cause.
@@ -52,6 +54,7 @@ impl Default for AudioMute {
             entities: [0; ENTITIES / 32],
             duels: DEFAULT_DUELS,
             profile: None,
+            server_info: Vec::new(),
             duellists: 0,
             own: 0,
         }
@@ -76,7 +79,15 @@ impl AudioMute {
     /// The game state of each snapshot: its family says whether a duellist's missiles
     /// can be told by their owner.
     pub(crate) fn observe_game(&mut self, game: &GameState) {
-        if self.duels {
+        /// `CS_SERVERINFO`.
+        const SERVER_INFO: usize = 0;
+        if !self.duels {
+            return;
+        }
+        let info = game.config_string(SERVER_INFO).unwrap_or(&[]);
+        if self.profile.is_none() || info != self.server_info.as_slice() {
+            self.server_info.clear();
+            self.server_info.extend_from_slice(info);
             self.profile = Some(sjk_client::CompatProfile::from_game_state(game));
         }
     }
