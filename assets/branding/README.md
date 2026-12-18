@@ -32,6 +32,11 @@ both are in git history.)
 | `site/assets/apple-touch-icon.png` | 180 | Home-screen icon |
 | `site/assets/social-preview.jpg` | 1200x630 | Open Graph and Twitter card |
 
+`moon-tick.png` (128x128) is not part of the emblem: it is the moon tick of
+[identity.md](../../docs/identity.md#ticks), cut from a picture Kushina made with Google
+Gemini (10/12/2026), its tick and stars enlarged to read at 16 pixels. Its clear pixels
+keep the colour beside them, as the icon atlas filters straight colour without mips.
+
 ## Regenerating
 
 With Python 3 (Pillow, numpy) and Blender 5.3 (Cycles; about two minutes on an

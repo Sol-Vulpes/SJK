@@ -1386,6 +1386,8 @@ ideas are under [Ideas](#ideas):
 - #480 rig chains: vary, so the strands of a line stop moving in lockstep.
 - #484 rig chains: float, so a chain rises and drifts under water.
 - #487 explosions and Force waves blow rig chains with drag.
+- #498 the moon tick (10/12/2026), Sol's gift of a tick of their own: a moon among clouds
+  before Kushina's name, once the hub sends it; its picture was made with Google Gemini.
 
 Hormorn ([Hormorn](https://github.com/Hormorn)), contributor, has 2 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AHormorn)):

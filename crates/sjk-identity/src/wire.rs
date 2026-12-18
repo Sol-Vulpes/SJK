@@ -48,6 +48,9 @@ pub enum Tick {
     Jkr,
     /// A trusted player (`PROTOCOL.md`, "Trusted"), who verifies others: a pale dawn sun.
     Trusted,
+    /// A trusted player's own tick, Sol's gift to Kushina: a moon among clouds. The hub
+    /// sends it in place of [`Tick::Trusted`], and it says as much ([`Tick::is_trusted`]).
+    Moon,
     /// SJK staff: an eclipse.
     Staff,
     /// SJK's creator: the solar tick.
@@ -66,6 +69,12 @@ impl Tick {
             Self::None | Self::Other => Self::None,
             tick => tick,
         }
+    }
+
+    /// Whether this is a trusted player's tick: the dawn sun, or one of their own in its
+    /// place.
+    pub fn is_trusted(self) -> bool {
+        matches!(self, Self::Trusted | Self::Moon)
     }
 
     /// The groups staff verify a player with, in the order the Staff page offers them.
@@ -93,6 +102,7 @@ impl Tick {
             Self::Jawa => "Jawa",
             Self::Jkr => "JKR creator",
             Self::Trusted => "SJK trusted",
+            Self::Moon => "Moon",
             Self::Staff => "SJK staff",
             Self::Creator => "SJK creator",
         }

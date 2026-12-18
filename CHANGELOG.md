@@ -41,6 +41,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Graphics: Fade sabers near camera (`r_saberNearFade`, off by default, Settings > Graphics > Image) fades a saber blade, its trail and its heat out right in front of the camera, and draws the blades' dynamic glow at half size, so a blade filling the view no longer cuts the frame rate; first person keeps them whole _(Kushina, PR #494)_
 - Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina, PR #492)_
 - Menu icons drawn small, like the Esc menu's tools at the top left, are smooth instead of jagged: the icon pictures now have smaller versions to draw from _(Sanjisan, PR #504, after Kushina's report)_
+- Kushina's name carries a tick of its own, a moon among clouds, a gift from Sol: in chat, on nameplates, the scoreboard, cards and profiles, once the hub sends it _(Kushina, PR #498)_
 
 ## 2026.1217.1 (Beta) | 17/12/2026
 
