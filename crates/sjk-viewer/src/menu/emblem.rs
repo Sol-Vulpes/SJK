@@ -558,8 +558,9 @@ impl MipChain {
     }
 }
 
-/// The `next`-square level below the `edge`-square RGBA `pixels`.
-fn halve(pixels: &[u8], edge: u32, next: u32) -> Vec<u8> {
+/// The `next`-square level below the `edge`-square RGBA `pixels` (the UI icon atlas's
+/// levels too, `ui_renderer::icons::write_cell`).
+pub(crate) fn halve(pixels: &[u8], edge: u32, next: u32) -> Vec<u8> {
     let mut out = Vec::with_capacity((next * next * 4) as usize);
     let texel = |x: u32, y: u32| {
         let at = ((y.min(edge - 1) * edge + x.min(edge - 1)) * 4) as usize;

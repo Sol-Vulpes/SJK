@@ -40,6 +40,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Wet players (`r_wetPlayers`, off by default, Settings > Graphics > Weather): rain and water soak players, who look darker and glisten, their rig hair and capes hanging heavier, and dry out slowly _(Kushina, PR #490)_
 - Graphics: Fade sabers near camera (`r_saberNearFade`, off by default, Settings > Graphics > Image) fades a saber blade, its trail and its heat out right in front of the camera, and draws the blades' dynamic glow at half size, so a blade filling the view no longer cuts the frame rate; first person keeps them whole _(Kushina, PR #494)_
 - Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina, PR #492)_
+- Menu icons drawn small, like the Esc menu's tools at the top left, are smooth instead of jagged: the icon pictures now have smaller versions to draw from _(Sanjisan, PR #504, after Kushina's report)_
 
 ## 2026.1217.1 (Beta) | 17/12/2026
 
