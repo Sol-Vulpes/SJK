@@ -5,15 +5,17 @@
 //! players, an eclipse for SJK staff, and for SJK's creator a sun in the Sun blade's
 //! colours whose rays turn and over which a glint passes, in [`CREATOR_FRAMES`] cells the
 //! renderer steps through ([`super::animated`]), so it costs no more to draw than any
-//! icon. A trusted player's own tick, the moon, is a picture ([`MOON`]).
+//! icon. A tick skin, a look the hub may give a person's tick whatever its role
+//! ([`sjk_identity::TickSkin`]), is a picture drawn in its place ([`skin_pixels`]): the
+//! moon ([`MOON`]).
 //!
-//! The others are computed like the seal ([`super::verified_badge`]): signed distances blended over
+//! The ticks are computed like the seal ([`super::verified_badge`]): signed distances blended over
 //! one pixel.
 
 use super::verified_badge::{TICK, TICK_HALF, coverage, mix, segment};
-use sjk_identity::Tick;
+use sjk_identity::{Tick, TickSkin};
 
-/// The moon tick: a crescent moon with a tick among clouds and stars, from Kushina's
+/// The moon tick skin: a crescent moon with a tick among clouds and stars, from Kushina's
 /// picture, one cell large. Its clear pixels carry the colour beside them, so shrinking it draws no
 /// dark edge.
 const MOON: &[u8] = include_bytes!("../../../../assets/branding/moon-tick.png");
@@ -118,8 +120,6 @@ pub(crate) fn accent(tick: Tick) -> Option<[f32; 3]> {
         Tick::Jawa => JAWA.top,
         Tick::Jkr => JKR.top,
         Tick::Trusted => [1.0, 0.8, 0.45],
-        // The clouds' lilac, light enough to read on the card.
-        Tick::Moon => [0.8, 0.7, 1.0],
         Tick::Staff => [1.0, 0.88, 0.55],
         Tick::Creator => [1.0, 0.5, 0.15],
     })
@@ -134,10 +134,28 @@ pub(crate) fn pixels(size: u32, tick: Tick, frame: u32) -> Vec<u8> {
         Tick::Jawa => seal(size, &JAWA, false),
         Tick::Jkr => seal(size, &JKR, true),
         Tick::Trusted => dawn(size),
-        Tick::Moon => picture(size, MOON),
         Tick::Staff => eclipse(size),
         Tick::Creator => sun(size, frame),
         Tick::None | Tick::Gold | Tick::Other => Vec::new(),
+    }
+}
+
+/// The colour a word about a tick drawn with skin `skin` is written in, in place of the
+/// tick's own ([`accent`]); `None` for a skin not drawn.
+pub(crate) fn skin_accent(skin: TickSkin) -> Option<[f32; 3]> {
+    match skin {
+        // The clouds' lilac, light enough to read on the card.
+        TickSkin::Moon => Some([0.8, 0.7, 1.0]),
+        TickSkin::None | TickSkin::Other => None,
+    }
+}
+
+/// The tick skin `skin` as `size` x `size` straight RGBA bytes; empty for a skin not
+/// drawn (none and a later hub's).
+pub(crate) fn skin_pixels(size: u32, skin: TickSkin) -> Vec<u8> {
+    match skin {
+        TickSkin::Moon => picture(size, MOON),
+        TickSkin::None | TickSkin::Other => Vec::new(),
     }
 }
 
@@ -493,11 +511,11 @@ mod tests {
 
     /// The picture is one cell as it is, its corners clear, with a pale tick.
     #[test]
-    fn the_moon_tick_is_a_whole_cell_with_clear_corners() {
+    fn the_moon_skin_is_a_whole_cell_with_clear_corners() {
         let size = crate::ui_renderer::ICON_SIZE;
         let stored = image::load_from_memory(MOON).expect("the moon tick's picture");
         assert_eq!((stored.width(), stored.height()), (size, size));
-        let moon = pixels(size, Tick::Moon, 0);
+        let moon = skin_pixels(size, TickSkin::Moon);
         assert_eq!(moon.len(), (size * size * 4) as usize);
         for (x, y) in [(0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)] {
             assert_eq!(at(&moon, size, x, y)[3], 0, "{x} {y}");
@@ -505,7 +523,11 @@ mod tests {
         let tick = at(&moon, size, 74, 58);
         assert_eq!(tick[3], 255);
         assert!(tick[..3].iter().all(|channel| *channel > 200), "{tick:?}");
-        assert_eq!(pixels(size / 2, Tick::Moon, 0).len(), moon.len() / 4);
+        assert_eq!(skin_pixels(size / 2, TickSkin::Moon).len(), moon.len() / 4);
+        assert!(skin_pixels(size, TickSkin::None).is_empty());
+        assert!(skin_pixels(size, TickSkin::Other).is_empty());
+        assert_eq!(skin_accent(TickSkin::Moon), Some([0.8, 0.7, 1.0]));
+        assert_eq!(skin_accent(TickSkin::Other), None);
     }
 
     #[test]
@@ -537,11 +559,11 @@ mod tests {
             Tick::Jawa,
             Tick::Jkr,
             Tick::Trusted,
-            Tick::Moon,
             Tick::Staff,
         ] {
             cells.push(pixels(size, tick, 0));
         }
+        cells.push(skin_pixels(size, TickSkin::Moon));
         for frame in (0..CREATOR_FRAMES).step_by(5) {
             cells.push(pixels(size, Tick::Creator, frame));
         }

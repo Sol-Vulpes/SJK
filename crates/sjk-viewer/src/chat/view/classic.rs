@@ -717,6 +717,7 @@ mod tests {
             text: text.to_owned(),
             verified,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,

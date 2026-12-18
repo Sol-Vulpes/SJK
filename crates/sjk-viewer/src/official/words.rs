@@ -129,6 +129,7 @@ mod tests {
             name: SENDER.to_owned(),
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,

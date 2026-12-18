@@ -36,6 +36,8 @@ pub(crate) struct Tag {
     pub(crate) verified: bool,
     /// Their tick, as the hub sent it (`ui_renderer::mark_texture`).
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     /// Their trust (`ui_renderer::mark_texture`): a small mark on the emblem.
     pub(crate) trust: Option<sjk_identity::Trust>,
     /// The medals the SJK team gave them, for the ribbon bars.
@@ -533,6 +535,7 @@ pub(crate) fn hub_mark(slot: u8, shown: &str) -> Option<crate::ingame_menu::play
                 name: player.name.clone(),
                 verified: player.verified,
                 tick: player.tick,
+                tick_skin: player.tick_skin,
                 trust: player.trust,
                 emoji: sjk_identity::name_emoji::for_display(&player.emoji).to_owned(),
                 medals: crate::medals::Medals::from_wire(&player.medals),
@@ -624,6 +627,7 @@ pub(crate) fn tag(slot: u8, shown: &str) -> Option<Tag> {
         snapshot.badge(slot, shown).map(|player| Tag {
             verified: player.verified,
             tick: player.tick,
+            tick_skin: player.tick_skin,
             trust: player.trust,
             medals: crate::medals::Medals::from_wire(&player.medals),
             emoji: NameEmoji::new(&player.emoji),
@@ -650,6 +654,7 @@ pub(crate) fn hub_info(slot: u8, shown: &str) -> Option<crate::hud::player_card:
             name: player.name.clone(),
             verified: player.verified,
             tick: player.tick,
+            tick_skin: player.tick_skin,
             trust: player.trust,
             medals: crate::medals::Medals::from_wire(&player.medals),
             key_id: player.key_id.clone(),
@@ -853,14 +858,19 @@ pub(crate) fn slot_marks(game_state: &GameState) -> SlotMarks {
                     .is_some_and(|shown| sjk_identity::names_match(&player.claimed_name, &shown))
             })
         {
-            marks[usize::from(player.slot)] =
-                crate::ui_renderer::mark_texture(player.verified, player.tick, player.trust);
+            marks[usize::from(player.slot)] = crate::ui_renderer::mark_texture(
+                player.verified,
+                player.tick,
+                player.tick_skin,
+                player.trust,
+            );
         }
         if let Some(me) = snapshot.me.as_ref()
             && let Ok(own) = usize::try_from(game_state.client_num)
             && own < MAX_CLIENTS
         {
-            marks[own] = crate::ui_renderer::mark_texture(me.verified, me.tick, me.trust);
+            marks[own] =
+                crate::ui_renderer::mark_texture(me.verified, me.tick, me.tick_skin, me.trust);
         }
     });
     marks

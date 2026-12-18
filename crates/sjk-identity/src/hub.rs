@@ -3329,12 +3329,31 @@ mod tests {
         .unwrap();
         assert!(profile.trusted && profile.trusted_only() && profile.can_verify());
         assert_eq!(profile.tick, crate::Tick::Trusted);
-        // A trusted player's own tick stands for the same role, verified or not.
-        let moon: crate::Tick = parse(json!("moon")).unwrap();
-        assert_eq!(moon, crate::Tick::Moon);
-        assert!(moon.is_trusted() && profile.tick.is_trusted());
+        assert!(profile.tick.is_trusted());
         assert!(!crate::Tick::Gold.is_trusted() && !crate::Tick::Staff.is_trusted());
-        assert_eq!(moon.shown(false), crate::Tick::Moon);
+        // No skin unless the hub sends one.
+        assert_eq!(profile.tick_skin, crate::TickSkin::None);
+        // A skin is a look beside the role: the tick stays trusted.
+        let skinned: Profile = parse(json!({
+            "key_id": "0123456789abcdef", "key": "", "name": "Fox", "bio": "",
+            "verified": true, "created": 1, "trusted": true, "tick": "trusted",
+            "tick_skin": "moon"
+        }))
+        .unwrap();
+        assert_eq!(skinned.tick, crate::Tick::Trusted);
+        assert_eq!(skinned.tick_skin, crate::TickSkin::Moon);
+        assert!(skinned.tick_skin.is_drawn());
+        // A later hub's skin is drawn as none; an empty one is none.
+        let later: crate::TickSkin = parse(json!("sunflower")).unwrap();
+        assert_eq!(later, crate::TickSkin::Other);
+        assert!(!later.is_drawn());
+        let empty: crate::TickSkin = parse(json!("")).unwrap();
+        assert_eq!(empty, crate::TickSkin::None);
+        // "moon" is no tick: as a tick it is a later hub's, gold while verified.
+        let moon: crate::Tick = parse(json!("moon")).unwrap();
+        assert_eq!(moon, crate::Tick::Other);
+        assert!(!moon.is_trusted());
+        assert_eq!(moon.shown(true), crate::Tick::Gold);
         assert!(profile.has_right(crate::Right::WorldEdit));
         assert!(profile.has_right(crate::Right::Chat));
         assert!(!profile.has_right(crate::Right::Pictures));

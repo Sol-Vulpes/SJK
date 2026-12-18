@@ -134,7 +134,6 @@ applies:
 | SJK staff | the SJK team | an eclipse: a night-blue disc rimmed by a white-gold corona of sixteen rays, its tick gold (since 01/12/2026; a silver starburst from 29/10/2026, the seal before) |
 | JKR creator | Bishop | the seal rusted, in the JKR CREATOR pill's rust |
 | SJK trusted | players SJK's creator made trusted ([Trusted](#trusted), since 01/12/2026) | a pale dawn sun with long and short rays, its tick amber |
-| Moon | Kushina, a trusted player: Sol's gift (10/12/2026), in place of the dawn sun | a gold and lilac crescent moon with a pale tick, among clouds, stars and drops |
 | JoF | verified players of JoF (JoF Academy too) | the seal in cyan |
 | Sith | verified players of the Sith clan `{{S}}` | the seal in deep crimson, its rim dark so it never reads as the chat ban's red disc |
 | Jawa | verified players of the JAWA clan | the seal in leather brown |
@@ -150,21 +149,33 @@ verified player shows gold, as clients older than ticks show everyone. From 03/1
 to 04/12/2026 the JoF and Sith groups also opened the clan chats, since removed
 ([hub-chat.md](hub-chat.md#clan-chats)).
 
-The moon is the hub's word like every other tick: it sends `"tick": "moon"` for the key
-that has it, so the client knows no key or name and nobody gets it by taking the name.
-It changes the look only: the person stays trusted (`Tick::is_trusted`), with the SJK
-TRUSTED pill, the same rights and the same protection. Until the hub sends it they keep
-the dawn sun, and clients older than it draw gold (`Tick::Other`). It is a picture
-([moon-tick.png](../assets/branding/README.md)), not computed as the others are.
+A tick skin is a look for a person's tick, apart from its role: SJK's creator gives it
+on the hub, which sends it as `tick_skin` beside `tick` (`sjk_identity::TickSkin`;
+absent or empty for none). The client draws the skin's picture in place of the tick's
+wherever that person's tick is drawn (`ui_renderer::mark_texture`), with any tick (gold,
+a group, JKR creator, trusted, staff, creator), and only while they show one: the trust
+marks of people without a tick never change. The role stays the tick's: rights, pills,
+labels and the chat's protection read `tick` as before. A skin this client does not know
+(`TickSkin::Other`) draws the plain tick, as does every client older than skins. The
+hub chooses who has one, so the client knows no key or name. One skin so far:
+
+| Skin | Who | Look |
+| --- | --- | --- |
+| Moon (`moon`) | Kushina: Sol's gift (10/12/2026) | a gold and lilac crescent moon with a pale tick, among clouds, stars and drops; VERIFIED in lilac on the player card |
+
+A skin is a picture ([moon-tick.png](../assets/branding/README.md)) in an icon cell of
+its own, not computed as the ticks are. Until 18/12/2026 the moon was a tick
+(`"tick": "moon"`, PR #498) that took the place of the trusted one; it never went live
+that way.
 
 The three suns, one per rank (trusted, staff, creator), are Sol's picks from mockups
-(01/12/2026). The other ticks are computed at start like the gold seal
+(01/12/2026). The ticks are computed at start like the gold seal
 ([tick_badge.rs](../crates/sjk-viewer/src/ui_renderer/tick_badge.rs), icon cells after
 JoF EternalJK's). The sun is 40 cells, which the renderer steps through at 10 a second
 when it lays out a frame's icons (`ui_renderer::animated`), so it moves wherever a tick
 is drawn at no cost beyond any icon's. `SJK_TICKS_PREVIEW=<png>` with the
-`tick_badge` tests writes every tick side by side. The player card writes VERIFIED in
-the tick's colour (`ui_renderer::tick_accent`).
+`tick_badge` tests writes every tick and skin side by side. The player card writes
+VERIFIED in the tick's colour, or its skin's (`ui_renderer::tick_accent`).
 
 Nothing blocks a frame: the viewer compares settings and place with what the thread
 was last told twice a second, and the scoreboard re-derives its marks only when the

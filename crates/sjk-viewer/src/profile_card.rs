@@ -45,6 +45,8 @@ pub(crate) struct Summary {
     pub(crate) verified: bool,
     /// Their tick, as the hub sent it.
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     /// Their trust (`ui_renderer::mark_texture`).
     pub(crate) trust: Option<sjk_identity::Trust>,
     /// Their name emoji, after the name; empty for none.
@@ -67,6 +69,7 @@ static SUMMARY: Mutex<Summary> = Mutex::new(Summary {
     hub: HubState::Off,
     verified: false,
     tick: sjk_identity::Tick::None,
+    tick_skin: sjk_identity::TickSkin::None,
     staff: false,
     trust: None,
     emoji: String::new(),
@@ -86,6 +89,7 @@ pub(crate) static NOBODY: Summary = Summary {
     hub: HubState::Off,
     verified: false,
     tick: sjk_identity::Tick::None,
+    tick_skin: sjk_identity::TickSkin::None,
     staff: false,
     trust: None,
     emoji: String::new(),
@@ -193,6 +197,9 @@ pub(crate) fn summarise(
         tick: me
             .filter(|_| online)
             .map_or(sjk_identity::Tick::None, |me| me.tick),
+        tick_skin: me
+            .filter(|_| online)
+            .map_or(sjk_identity::TickSkin::None, |me| me.tick_skin),
         trust: me.filter(|_| online).and_then(|me| me.trust),
         emoji: me
             .filter(|_| online)
@@ -319,6 +326,7 @@ pub(crate) fn draw(canvas: &mut MenuCanvas, frame: &Frame, card: &Card<'_>, toke
             name: card.name,
             verified: card.summary.verified,
             tick: card.summary.tick,
+            tick_skin: card.summary.tick_skin,
             trust: card.summary.trust,
             preview: false,
             lit: card.lit,
@@ -384,6 +392,8 @@ pub(crate) struct Avatar<'a> {
     pub(crate) verified: bool,
     /// Their tick, as the hub sent it.
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     /// Their trust: its mark at the picture's foot when not verified
     /// (`ui_renderer::mark_texture`).
     pub(crate) trust: Option<sjk_identity::Trust>,
@@ -451,9 +461,12 @@ pub(crate) fn avatar(canvas: &mut MenuCanvas, centre: [f32; 2], radius: f32, ava
         color: ring,
         knockout: None,
     });
-    if let Some(texture) =
-        crate::ui_renderer::mark_texture(avatar.verified, avatar.tick, avatar.trust)
-    {
+    if let Some(texture) = crate::ui_renderer::mark_texture(
+        avatar.verified,
+        avatar.tick,
+        avatar.tick_skin,
+        avatar.trust,
+    ) {
         // The badge at the picture's foot, right, on a disc of the ground.
         let badge = radius * 0.36;
         let at = [centre[0] + radius * 0.72, centre[1] + radius * 0.72];
@@ -531,6 +544,7 @@ mod tests {
             bio: String::new(),
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             jkr_creator: false,

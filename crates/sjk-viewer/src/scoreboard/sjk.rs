@@ -3305,6 +3305,7 @@ mod tests {
         decorated[2].identity = Some(crate::player_identity::Tag {
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             trust: None,
             emoji: Default::default(),
             medals: three_medals(),
@@ -3351,6 +3352,7 @@ mod tests {
         let tag = |medals| crate::player_identity::Tag {
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             trust: None,
             emoji: Default::default(),
             medals,

@@ -27,6 +27,7 @@ fn message(id: u64, name: &str, text: &str, client: &str) -> sjk_identity::ChatM
         name: name.to_owned(),
         verified: id.is_multiple_of(2),
         tick: sjk_identity::Tick::None,
+        tick_skin: sjk_identity::TickSkin::None,
         staff: false,
         creator: false,
         trust: None,

@@ -89,6 +89,6 @@ pub use wire::{
     SealedWhisper, SeasonBonus, SeasonPity, SeasonTables, SeasonTier, SharedVitals,
     ShatterAllAnswer, ShatterAnswer, Shattered, ShatteredCopies, ShopDay, TAG_COPIES_ABILITY,
     TAG_REFINE_ABILITY, TagCopy, TagCraftAnswer, TagCrafted, TagRefineAnswer, TagShatterAnswer,
-    TagShattered, TagTables, Tick, ToyEvent, Trust, Unlock, UnlockMarks, Vitals, WISHLIST_MAX,
-    WishlistAnswer, WornName, custom_name, names_match, normal_form,
+    TagShattered, TagTables, Tick, TickSkin, ToyEvent, Trust, Unlock, UnlockMarks, Vitals,
+    WISHLIST_MAX, WishlistAnswer, WornName, custom_name, names_match, normal_form,
 };

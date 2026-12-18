@@ -99,15 +99,35 @@ pub(crate) fn tick_texture(tick: sjk_identity::Tick) -> Option<sjk_ui::TextureId
         Tick::Jkr => 3,
         Tick::Staff => 4,
         Tick::Trusted => 5,
-        Tick::Moon => 6,
         Tick::Creator => return Some(sjk_ui::TextureId(icons::CREATOR_TICK_FIRST)),
     };
     Some(sjk_ui::TextureId(icons::TICK_ICON_FIRST + cell))
 }
 
-/// The colour of a word about tick `tick` (`tick_badge::accent`), at alpha `a`.
-pub(crate) fn tick_accent(tick: sjk_identity::Tick, a: f32) -> Option<sjk_ui::Color> {
-    tick_badge::accent(tick).map(|[r, g, b]| sjk_ui::Color::new(r, g, b, a))
+/// `TexturedQuad` texture naming tick skin `skin` (`tick_badge::skin_pixels`), drawn
+/// once at start; `None` for a skin not drawn (none and a later hub's).
+pub(crate) fn skin_texture(skin: sjk_identity::TickSkin) -> Option<sjk_ui::TextureId> {
+    use sjk_identity::TickSkin;
+    let cell = match skin {
+        TickSkin::None | TickSkin::Other => return None,
+        TickSkin::Moon => 0,
+    };
+    Some(sjk_ui::TextureId(icons::TICK_SKIN_FIRST + cell))
+}
+
+/// The colour of a word about shown tick `tick` drawn with skin `skin`, at alpha `a`: the
+/// skin's (`tick_badge::skin_accent`) when there is a tick and the skin is drawn, else the
+/// tick's (`tick_badge::accent`).
+pub(crate) fn tick_accent(
+    tick: sjk_identity::Tick,
+    skin: sjk_identity::TickSkin,
+    a: f32,
+) -> Option<sjk_ui::Color> {
+    let skin = (tick != sjk_identity::Tick::None)
+        .then(|| tick_badge::skin_accent(skin))
+        .flatten();
+    skin.or_else(|| tick_badge::accent(tick))
+        .map(|[r, g, b]| sjk_ui::Color::new(r, g, b, a))
 }
 
 /// The cell to draw for `texture` at `now` seconds: the creator's sun's frame then, any
@@ -122,14 +142,20 @@ fn animated(texture: sjk_ui::TextureId, now: f64) -> sjk_ui::TextureId {
 }
 
 /// The mark after an SJK player's name: their tick (`tick`, the hub's, as
-/// [`sjk_identity::Tick::shown`] reads it with `verified`), else their trust mark
-/// (`trust`, the hub's; none from hubs before it or for staff).
+/// [`sjk_identity::Tick::shown`] reads it with `verified`), drawn with their tick skin
+/// (`skin`, the hub's) in its place when they have one this build draws, else their trust
+/// mark (`trust`, the hub's; none from hubs before it or for staff), which no skin
+/// changes.
 pub(crate) fn mark_texture(
     verified: bool,
     tick: sjk_identity::Tick,
+    skin: sjk_identity::TickSkin,
     trust: Option<sjk_identity::Trust>,
 ) -> Option<sjk_ui::TextureId> {
-    tick_texture(tick.shown(verified)).or_else(|| trust.and_then(trust_texture))
+    match tick_texture(tick.shown(verified)) {
+        Some(tick) => Some(skin_texture(skin).unwrap_or(tick)),
+        None => trust.and_then(trust_texture),
+    }
 }
 
 /// `TexturedQuad` texture naming the duel badge (crossed sabers) in duel colour
@@ -569,7 +595,6 @@ impl ShapeRenderer {
             sjk_identity::Tick::Jkr,
             sjk_identity::Tick::Staff,
             sjk_identity::Tick::Trusted,
-            sjk_identity::Tick::Moon,
         ]
         .into_iter()
         .enumerate()
@@ -580,6 +605,11 @@ impl ShapeRenderer {
                 &tick_badge::pixels(icons::ICON_SIZE, tick, 0),
             );
         }
+        icons.upload(
+            queue,
+            skin_texture(sjk_identity::TickSkin::Moon).expect("the moon is drawn"),
+            &tick_badge::skin_pixels(icons::ICON_SIZE, sjk_identity::TickSkin::Moon),
+        );
         for frame in 0..tick_badge::CREATOR_FRAMES {
             icons.upload(
                 queue,
@@ -2610,5 +2640,54 @@ mod shape_shader_tests {
         )
         .validate(&module)
         .unwrap_or_else(|error| panic!("{}", error.emit_to_string(source)));
+    }
+}
+
+#[cfg(test)]
+mod tick_mark_tests {
+    use super::{mark_texture, skin_texture, tick_accent, tick_texture};
+    use sjk_identity::{Tick, TickSkin, Trust};
+
+    /// A skin is drawn in place of any shown tick, never in place of a trust mark, and a
+    /// skin this build does not know leaves the tick's own picture.
+    #[test]
+    fn a_tick_skin_takes_the_ticks_place_only() {
+        let moon = skin_texture(TickSkin::Moon);
+        assert!(moon.is_some());
+        assert_ne!(moon, tick_texture(Tick::Trusted));
+        // A verified person with the plain gold tick, and a staff one.
+        assert_eq!(mark_texture(true, Tick::None, TickSkin::Moon, None), moon);
+        assert_eq!(mark_texture(false, Tick::Staff, TickSkin::Moon, None), moon);
+        assert_eq!(
+            mark_texture(true, Tick::Trusted, TickSkin::Moon, None),
+            moon
+        );
+        // A later hub's skin, or none: the plain tick.
+        assert_eq!(
+            mark_texture(false, Tick::Staff, TickSkin::Other, None),
+            tick_texture(Tick::Staff)
+        );
+        assert_eq!(
+            mark_texture(true, Tick::None, TickSkin::None, None),
+            tick_texture(Tick::Gold)
+        );
+        // No tick shown: no moon, the trust mark as before.
+        assert_eq!(mark_texture(false, Tick::None, TickSkin::Moon, None), None);
+        assert_eq!(
+            mark_texture(false, Tick::Other, TickSkin::Moon, Some(Trust::New)),
+            super::trust_texture(Trust::New)
+        );
+    }
+
+    /// The word beside a skinned tick takes the skin's colour; without a tick it has none.
+    #[test]
+    fn a_skinned_ticks_accent_is_the_skins() {
+        let lilac = tick_accent(Tick::Trusted, TickSkin::Moon, 1.0).unwrap();
+        assert_ne!(Some(lilac), tick_accent(Tick::Trusted, TickSkin::None, 1.0));
+        assert_eq!(
+            tick_accent(Tick::Trusted, TickSkin::Other, 1.0),
+            tick_accent(Tick::Trusted, TickSkin::None, 1.0)
+        );
+        assert_eq!(tick_accent(Tick::None, TickSkin::Moon, 1.0), None);
     }
 }

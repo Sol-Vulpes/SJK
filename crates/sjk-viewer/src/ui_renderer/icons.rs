@@ -119,20 +119,25 @@ pub(crate) const TRUST_ICON_CELLS: u32 = 3;
 /// marks'.
 pub(crate) const EJK_ICON: u32 = TRUST_ICON_FIRST + TRUST_ICON_CELLS;
 /// First of the other ticks' cells (`ui_renderer::tick_texture`: JoF, Sith, Jawa, JKR
-/// creator, staff, trusted, moon, then the creator's sun, one cell per frame), after JoF
-/// EternalJK's.
+/// creator, staff, trusted, then the tick skins' (`ui_renderer::skin_texture`: the moon),
+/// then the creator's sun, one cell per frame), after JoF EternalJK's.
 pub(crate) const TICK_ICON_FIRST: u32 = EJK_ICON + 1;
 /// The still ticks' cells.
-const STILL_TICKS: u32 = 7;
-/// The creator's sun's first cell, after the still ticks.
-pub(crate) const CREATOR_TICK_FIRST: u32 = TICK_ICON_FIRST + STILL_TICKS;
-/// Tick cells: the still ones and the sun's frames.
-pub(crate) const TICK_ICON_CELLS: u32 = STILL_TICKS + super::tick_badge::CREATOR_FRAMES;
+const STILL_TICKS: u32 = 6;
+/// First of the tick skins' cells, after the still ticks.
+pub(crate) const TICK_SKIN_FIRST: u32 = TICK_ICON_FIRST + STILL_TICKS;
+/// The tick skins' cells, one per skin.
+const TICK_SKINS: u32 = 1;
+/// The creator's sun's first cell, after the tick skins.
+pub(crate) const CREATOR_TICK_FIRST: u32 = TICK_SKIN_FIRST + TICK_SKINS;
+/// Tick cells: the still ones, the skins and the sun's frames.
+pub(crate) const TICK_ICON_CELLS: u32 =
+    STILL_TICKS + TICK_SKINS + super::tick_badge::CREATOR_FRAMES;
 /// First of the tags' picture cells (`tag_icons`, in `tags::CATALOGUE`'s order), after
 /// the ticks'.
 pub(crate) const TAG_ICON_FIRST: u32 = TICK_ICON_FIRST + TICK_ICON_CELLS;
-/// Tag cells: two rows, room for twice the first tags, less the two the trusted and the
-/// moon tick took (01/12/2026, 10/12/2026), as the atlas was full.
+/// Tag cells: two rows, room for twice the first tags, less the two the trusted tick and the
+/// moon tick skin took (01/12/2026, 10/12/2026), as the atlas was full.
 pub(crate) const TAG_ICON_CELLS: u32 = 2 * ROW - 2;
 /// The cell holding the SJK Launcher's icon (`ui_renderer::LAUNCHER_TEXTURE`), after the
 /// tags'.

@@ -243,6 +243,7 @@ mod tests {
             name: name.to_owned(),
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,
