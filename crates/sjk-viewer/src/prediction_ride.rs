@@ -63,11 +63,11 @@ pub(crate) struct Rides {
     files: VirtualFileSystem,
     models: Vec<(Vec<u8>, Option<Arc<VehicleModels>>)>,
     skeleton: Option<(u16, Arc<VehicleModels>, VehicleSkeleton)>,
-    /// The ridden vehicle's skeleton as presentation poses it, and the vehicle animation
-    /// the newest snapshot gives it: its number, legs animation and flip, and the
-    /// snapshot's time.
+    /// The ridden vehicle's skeleton as presentation poses it, and the vehicle animations
+    /// the snapshots give it that presentation has not reached yet, oldest first
+    /// ([`SeatLegs`]).
     seat: Option<(u16, Arc<VehicleModels>, VehicleSkeleton)>,
-    seat_legs: Option<(u16, u16, bool, i32)>,
+    seat_legs: std::collections::VecDeque<SeatLegs>,
 }
 
 impl Rides {
@@ -105,9 +105,13 @@ impl Rides {
         let Some((_, models, seat)) = self.seat.as_mut() else {
             return;
         };
-        if let Some((known, legs, flip, at)) = self.seat_legs
+        if let Some(SeatLegs {
+            vehicle: known,
+            legs,
+            flip,
+            ..
+        }) = reached(&mut self.seat_legs, fresh, time)
             && known == number
-            && seat_takes(fresh, at, time)
         {
             // A model without the animation keeps its pose, as `G2API_SetBoneAnim` does.
             let _ = seat.present_animation(models, legs, flip, time);
@@ -144,7 +148,7 @@ impl Rides {
             models: Vec::new(),
             skeleton: None,
             seat: None,
-            seat_legs: None,
+            seat_legs: std::collections::VecDeque::with_capacity(SEAT_LEGS_HELD),
         }
     }
 
@@ -250,7 +254,16 @@ impl Rides {
                     entity.raw_field(ES_LEGS_FLIP).unwrap_or(0) != 0,
                 )
             });
-        self.seat_legs = Some((number, legs.0, legs.1, snapshot.server_time));
+        let next = SeatLegs {
+            vehicle: number,
+            legs: legs.0,
+            flip: legs.1,
+            at: snapshot.server_time,
+        };
+        if self.seat_legs.len() == SEAT_LEGS_HELD {
+            self.seat_legs.pop_front();
+        }
+        self.seat_legs.push_back(next);
         let offset = self.driver_offset(model.as_deref(), number, legs, snapshot.server_time);
         if let Some(ride) = self.committed.as_mut() {
             ride.set_driver_offset(offset);
@@ -359,6 +372,48 @@ fn seat_takes(fresh: bool, snapshot: i32, time: i32) -> bool {
     fresh || time >= snapshot
 }
 
+/// The vehicle animation one snapshot gives the ridden vehicle: its number, its legs
+/// animation and flip, and the snapshot's time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct SeatLegs {
+    vehicle: u16,
+    legs: u16,
+    flip: bool,
+    at: i32,
+}
+
+/// The snapshots' vehicle animations held until presentation reaches them: about a
+/// second of 20 Hz snapshots, far more than presentation trails by.
+const SEAT_LEGS_HELD: usize = 16;
+
+/// The newest of the `held` animations presentation has reached at `time` ([`seat_takes`]),
+/// those reached taken off; a seat just made (`fresh`) takes the newest at once.
+///
+/// Presentation trails the newest snapshot by about one (`CG_TransitionSnapshot`), so
+/// keeping only the newest one's animation, each snapshot replaced it before presentation
+/// reached it whenever they came in step, and the seat kept the animation it last
+/// managed to take: riding a tauntaun, its run went on bouncing the camera after it
+/// stopped (Kushina, 18/12/2026).
+fn reached(
+    held: &mut std::collections::VecDeque<SeatLegs>,
+    fresh: bool,
+    time: i32,
+) -> Option<SeatLegs> {
+    if fresh {
+        let newest = held.back().copied();
+        held.clear();
+        return newest;
+    }
+    let mut taken = None;
+    while let Some(next) = held.front().copied()
+        && seat_takes(false, next.at, time)
+    {
+        taken = Some(next);
+        held.pop_front();
+    }
+    taken
+}
+
 /// CG_PredictPlayerState measures the vehicle while piloting, the player on
 /// foot, and neither for a passenger. An animated driver bolt is not a miss.
 pub(super) fn error_state<'a>(
@@ -412,7 +467,53 @@ impl VehicleRegistry for Unregistered {
 
 #[cfg(test)]
 mod tests {
-    use super::seat_takes;
+    use super::{SeatLegs, reached, seat_takes};
+    use std::collections::VecDeque;
+
+    fn legs(legs: u16, at: i32) -> SeatLegs {
+        SeatLegs {
+            vehicle: 40,
+            legs,
+            flip: false,
+            at,
+        }
+    }
+
+    /// Snapshots every 50 ms, presentation 50 ms behind the newest: each new snapshot
+    /// comes as presentation reaches the one before. The stand that followed the run is
+    /// taken all the same (it was replaced, unseen, before).
+    #[test]
+    fn the_seat_takes_the_stand_after_the_run_with_presentation_a_snapshot_behind() {
+        const RUN: u16 = 1;
+        const STAND: u16 = 2;
+        for step in [8, 7, 4, 3] {
+            let mut held = VecDeque::new();
+            let mut seat = None;
+            let mut time = 9_950;
+            for (snapshot, animation) in [(10_000, RUN), (10_050, RUN), (10_100, STAND)]
+                .into_iter()
+                .chain((1..20).map(|n| (10_100 + n * 50, STAND)))
+            {
+                held.push_back(legs(animation, snapshot));
+                // Frames until the next snapshot, which comes as presentation reaches
+                // this one.
+                while time + step < snapshot {
+                    if let Some(taken) = reached(&mut held, false, time) {
+                        seat = Some(taken.legs);
+                    }
+                    time += step;
+                }
+            }
+            assert_eq!(seat, Some(STAND), "{step} ms frames");
+        }
+    }
+
+    #[test]
+    fn a_fresh_seat_takes_the_newest_at_once() {
+        let mut held = VecDeque::from([legs(1, 10_000), legs(2, 10_050)]);
+        assert_eq!(reached(&mut held, true, 9_900), Some(legs(2, 10_050)));
+        assert!(held.is_empty());
+    }
 
     #[test]
     fn the_seat_starts_a_vehicle_animation_when_presentation_reaches_its_snapshot() {
