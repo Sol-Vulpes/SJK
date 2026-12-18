@@ -141,6 +141,8 @@ Before the mod, `serverconfig` and `pluginDisable` were core commands. A bare
 `serverconfig` is now sent to the server like any unknown command, which
 jaPRO/TaystJK servers answer. TaystJK's completion lists it. EJK's `plugin` is
 `japlus.plugin` on JA+ and `japro.plugin` on jaPRO ([Plugin options](#plugin-options)).
+Since 18/12/2026 `plugindisable` is a core command again, over both: it shows the list of
+the server's family ([Plugin options](#plugin-options), "The `plugindisable` list").
 
 ### Anti-kiss
 
@@ -400,6 +402,16 @@ EternalJK's `plugin` command.
   A profile that never touched it keeps sending 1536. The cvar is a userinfo one: a
   change in a match reaches the server with the next userinfo update, as a name change
   does.
+
+- **The `plugindisable` list** (18/12/2026, Kushina:
+  [plugin_disable_command.rs](../crates/sjk-viewer/src/plugin_disable_command.rs)). Typing
+  `plugindisable`, or `cp_pluginDisable` alone (under its value), prints the options as a
+  numbered list with On or Off, the same lines as `japlus.plugin` and `japro.plugin`, so a
+  player never adds up bits: `plugindisable 3` switches option 3 on or off, again switches
+  it back. On a JA+ or jaPRO server it is that family's list and numbers; anywhere else both
+  lists, each named (`plugindisable japlus 3`, `plugindisable japro 9`), and a bare number
+  asks which. The numbers are EternalJK's, as the mods' commands; a hidden option (Ledge
+  grab, number 10 on JA+) is listed apart and says why when asked for.
 
 | Family | # | Bit | Switch (on while the bit is) | Offered |
 | --- | --- | --- | --- | --- |
