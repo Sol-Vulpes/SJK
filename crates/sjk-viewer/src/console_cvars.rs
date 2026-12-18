@@ -697,6 +697,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "The players in a private duel are not heard while you are in none (SJK)",
         ),
         CvarDefinition::new(
+            crate::audio::WHOLE_PIT_SCREAM_CVAR,
+            false,
+            archive,
+            "Falling into a pit, only the long scream is heard, to its end: the death cry and the server's cut at death no longer stop it (SJK)",
+        ),
+        CvarDefinition::new(
             crate::emotes::DUEL_MUTE_CVAR,
             crate::emotes::DEFAULT_DUEL_MUTE,
             archive,
