@@ -195,6 +195,7 @@ impl GpuState {
     /// remote timeline, even when the numeric timestamps happen to increase.
     pub(crate) fn reset_live_presentation(&mut self) {
         self.status_bar.forget_ping();
+        self.high_ping_helper.forget();
         let Some(session) = &self.live_session else {
             return;
         };

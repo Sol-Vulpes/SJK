@@ -1568,6 +1568,8 @@ that mode for the visit and leaves the player's choice as it was.
       Widescreen FOV (`cg_fovAspectAdjust`, on), Network > Connection's
       Packets per second (`cl_maxpackets`, named stops from 30, the original game's,
       to 1000; SJK's 125) and Download server files (`cl_allowDownload`, on).
+      High ping helper (`cg_highPingHelper`, off) sits under Packets per second
+      ([networking.md](networking.md#high-ping-helper)).
 - **Detail:** on the right (x 1360, 464 wide), the focused setting: its
   category's icon (a search result's own group's) and its name, what it does,
   then its default, range or choices, when a change applies (gold), where a
