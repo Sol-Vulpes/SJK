@@ -28,7 +28,7 @@ pub(crate) const DUELS_CVAR: &str = "s_muteDuels";
 pub(crate) const DEFAULT_DUELS: bool = false;
 
 /// Which sound sources are silenced.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct AudioMute {
     /// Muted client slots, as bits.
     clients: u64,
