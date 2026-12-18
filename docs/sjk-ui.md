@@ -3678,6 +3678,42 @@ not drawn and take no input. The same look in every menu style, on the 16:9 fram
   the player's kept values (as the renderer command does) and turns the stock blades and
   the menu cap off where SJK set them; the reload card then offers to apply the preset.
 
+## Blade shader loader
+
+[blade_shader_loader.rs](../crates/sjk-viewer/src/blade_shader_loader.rs) (18/12/2026,
+issue #509): the pop-up that tells a player whose PC has not built every loaded signature
+blade's shader yet, and loads them on the main menu if they choose. A blade not built is
+built the first time it is seen in a match, 3.5 to 25 s of driver compiling that fills video
+memory and stalled or crashed games. It shows on the main page when blades are left to load
+(on a first start, every one), after the small-card notice and before the low-FPS card, and
+not again that start once closed; the menus under it are not drawn and take no input. The
+same look in every menu style, on the 16:9 frame:
+
+- **Card:** the kit's card over its scrim, 800 wide from x 560, y 300, as tall as its
+  words.
+- **Words:** "Blade shaders" in gold (Rajdhani 22), "Blade shaders: 22/300 loaded"
+  (Rajdhani 36: blades built this run or kept on this PC, of the loaded signatures, each
+  once), a progress bar (the slider's track, gold up to the share loaded), then Exo 2 18
+  (muted): blades left are built in games and can fill video memory and freeze or crash
+  it, so loading them here is recommended, and `cg_stockBlades 1` until all are loaded,
+  then back to 0. Under it in gold: "Loading, one at a time..." or "Paused. Joining a game
+  pauses it too."
+- **Buttons:** Close (outlined, 150) and Load or Pause (gold, 170), right-aligned along the
+  foot; keys bottom right: Enter load or pause, Escape close. When every blade is loaded
+  after Load, the card says "All blade shaders loaded: 300/300", reminds to set
+  `cg_stockBlades` back to 0, and keeps Close alone.
+- **Loading.** Load asks for every loaded signature neither built nor kept, with the lowest
+  urgency: the one background builder ([rendering.md](rendering.md#pipeline-cache-on-disk))
+  builds them one at a time with a 250 ms rest. Pause, and joining a game, drop the builds
+  not started (the one under way ends first). Closed while loading, it goes on in the menus.
+- **What is kept.** `cache/blades-loaded.txt` beside the pipeline cache names the blades
+  whose shaders the blades' cache file holds: a blade is written there only once that file
+  is saved with it in it. A blades' cache the driver dropped or that was removed (over 256
+  MiB) removes the list, and the card shows again. Without a cache of the client's own (DX12,
+  GL, Metal) a blade is written as soon as it is built. Deleting the file is safe. Log:
+  `blade shader loader: N blade shaders kept on this PC`, `... asked for`, `paused`,
+  `all N blade shaders loaded`.
+
 ## Low FPS help
 
 [fps_help_card.rs](../crates/sjk-viewer/src/fps_help_card.rs): the pop-up of the

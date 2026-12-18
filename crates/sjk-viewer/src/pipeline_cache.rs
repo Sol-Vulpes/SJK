@@ -9,6 +9,13 @@
 //! or a damaged one, is dropped by wgpu and the cache starts empty. It is saved, written to a
 //! temporary file then renamed over the old one, 10 s after the last new pipeline and at a
 //! clean exit, by a thread of its own.
+//!
+//! The blade signature builds have a cache of their own ([`of_blades`], `<key>-blades.bin`).
+//! A Vulkan pipeline cache is locked inside the driver while a pipeline is compiled with it,
+//! so with one cache for all, a blade build on its builder thread (3.5 to 25 s on a first
+//! compile) held every pipeline the render thread made meanwhile: a player joining with a
+//! new model, a map's material coming into view. The frame waited for the blade, up to the
+//! 15.8 s seen in issue #509, and Windows ended the game as hung (`0xCFFFFFFF`).
 
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -29,6 +36,8 @@ const SETTLE: Duration = Duration::from_secs(10);
 /// builds never settled, and a game that then ended without a clean exit lost every one
 /// (Foshin, 04/12/2026: 3.5-9 s a build, the next ones came sooner than `SETTLE`).
 const LONGEST: Duration = Duration::from_secs(120);
+/// A cache's data with no pipeline in it is wgpu's header and the driver's: well under this.
+const EMPTY_BYTES: usize = 4096;
 
 /// The device feature the cache needs, where `adapter` offers it (Vulkan).
 pub(crate) fn feature(adapter: &wgpu::Adapter) -> wgpu::Features {
@@ -97,6 +106,8 @@ pub(crate) struct Disk {
     waiting: AtomicU64,
     /// The hash of the data saved last, held while saving so two saves never overlap.
     saved: Mutex<Option<u64>>,
+    /// The blades' cache: its saves tell the blade shader loader what it holds.
+    blades: bool,
 }
 
 impl Disk {
@@ -139,8 +150,16 @@ impl Disk {
             touched: AtomicU64::new(0),
             waiting: AtomicU64::new(0),
             saved: Mutex::new(None),
+            blades: false,
         };
         Some((disk, line))
+    }
+
+    /// Tell the blade shader loader whether the blades `built` are in the saved file.
+    fn tell_loader(&self, built: std::collections::BTreeSet<String>, ok: bool) {
+        if self.blades {
+            crate::blade_shader_loader::saved(built, ok);
+        }
     }
 
     /// Note a pipeline made with the cache, for the next save.
@@ -175,8 +194,20 @@ impl Disk {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.touched.store(0, Ordering::Release);
         self.waiting.store(0, Ordering::Release);
-        let data = self.cache.get_data()?;
+        // The blades built before the data is read are in it (`blade_shader_loader`).
+        let built = if self.blades {
+            crate::blade_shader_loader::take_unsaved()
+        } else {
+            Default::default()
+        };
+        let Some(data) = self.cache.get_data() else {
+            self.tell_loader(built, false);
+            return None;
+        };
         if data.len() > MAX_BYTES {
+            if self.blades {
+                crate::blade_shader_loader::cache_lost();
+            }
             // The cache only grows: rather than keep a file frozen at what it held when it
             // reached the limit, drop it so the next start fills a fresh one with what is
             // played now.
@@ -195,9 +226,12 @@ impl Disk {
         data.hash(&mut hasher);
         let hash = hasher.finish();
         if *saved == Some(hash) {
+            self.tell_loader(built, true);
             return None;
         }
-        Some(match write_atomic(&self.path, &data) {
+        let written = write_atomic(&self.path, &data);
+        self.tell_loader(built, written.is_ok());
+        Some(match written {
             Ok(()) => {
                 *saved = Some(hash);
                 format!(
@@ -216,19 +250,37 @@ impl Disk {
 
 /// The client's cache, once [`open_for_client`] made it.
 static DISK: OnceLock<Disk> = OnceLock::new();
+/// The blade signature builds' own cache, opened with [`DISK`].
+static BLADES: OnceLock<Disk> = OnceLock::new();
+
+/// The blade builds' cache file's name beside `name`, the client's.
+fn blades_name(name: &str) -> String {
+    match name.strip_suffix(".bin") {
+        Some(stem) => format!("{stem}-blades.bin"),
+        None => format!("{name}-blades"),
+    }
+}
+
+/// Both caches, the client's then the blades'.
+fn disks() -> impl Iterator<Item = &'static Disk> {
+    DISK.get().into_iter().chain(BLADES.get())
+}
 
 /// Open the client's pipeline cache for `device` on the card `info` describes, in `folder`
 /// (the settings' `cache/`), log what was found, and start the thread that saves it. Once per
 /// process; off-screen renders (tests, world shots) pass no folder and get none.
 pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, folder: &Path) {
     let Some(name) = file_name(info) else {
+        crate::blade_shader_loader::open(folder, None);
         crate::log::progress(format_args!(
             "pipeline cache: unsupported on {:?}, the driver's own cache only",
             info.backend
         ));
         return;
     };
+    let blades = folder.join(blades_name(&name));
     let Some((disk, line)) = Disk::open(device, folder.join(name)) else {
+        crate::blade_shader_loader::open(folder, None);
         crate::log::progress(format_args!(
             "pipeline cache: unsupported, {} offers none on {:?}",
             info.name, info.backend
@@ -239,16 +291,28 @@ pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, f
     if DISK.set(disk).is_err() {
         return;
     }
+    if let Some((mut disk, line)) = Disk::open(device, blades) {
+        crate::log::progress(format_args!("blades' {line}"));
+        disk.blades = true;
+        // A cache that starts empty holds no blade: the loader's record goes with it.
+        let kept = disk
+            .cache
+            .get_data()
+            .is_some_and(|data| data.len() > EMPTY_BYTES);
+        crate::blade_shader_loader::open(folder, Some(kept));
+        let _ = BLADES.set(disk);
+    }
     let spawned = std::thread::Builder::new()
         .name("sjk-pipeline-cache".to_owned())
         .spawn(|| {
             loop {
                 std::thread::sleep(Duration::from_secs(1));
-                if let Some(disk) = DISK.get()
-                    && (disk.settled(SETTLE).is_some() || disk.overdue(LONGEST))
-                    && let Some(line) = disk.save()
-                {
-                    crate::log::progress(format_args!("{line}"));
+                for disk in disks() {
+                    if (disk.settled(SETTLE).is_some() || disk.overdue(LONGEST))
+                        && let Some(line) = disk.save()
+                    {
+                        crate::log::progress(format_args!("{line}"));
+                    }
                 }
             }
         });
@@ -265,13 +329,27 @@ pub(crate) fn of(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
     Some(disk.cache.clone())
 }
 
-/// Save the client's cache if pipelines were made since it was last saved (a clean exit).
+/// The cache the blade signature builds make their pipelines with: their own, so the render
+/// thread never waits on one (see the module's notes); the client's where the blades' could
+/// not be opened, else none.
+pub(crate) fn of_blades(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
+    match BLADES.get().filter(|disk| disk.device == *device) {
+        Some(disk) => {
+            disk.touch();
+            Some(disk.cache.clone())
+        }
+        None => of(device),
+    }
+}
+
+/// Save the caches pipelines were made with since they were last saved (a clean exit).
 pub(crate) fn save_at_exit() {
-    if let Some(disk) = DISK.get()
-        && disk.touched.load(Ordering::Acquire) != 0
-        && let Some(line) = disk.save()
-    {
-        crate::log::progress(format_args!("{line}"));
+    for disk in disks() {
+        if disk.touched.load(Ordering::Acquire) != 0
+            && let Some(line) = disk.save()
+        {
+            crate::log::progress(format_args!("{line}"));
+        }
     }
 }
 
@@ -284,6 +362,14 @@ mod tests {
             std::env::temp_dir().join(format!("sjk-pipeline-cache-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         folder
+    }
+
+    #[test]
+    fn the_blades_have_a_file_of_their_own_beside_the_clients() {
+        assert_eq!(
+            blades_name("wgpu_pipeline_cache_vulkan_4318_11266.bin"),
+            "wgpu_pipeline_cache_vulkan_4318_11266-blades.bin"
+        );
     }
 
     #[test]

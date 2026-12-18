@@ -30,6 +30,11 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- New blade shader loader on the main menu: while some blades' shaders are not loaded on your PC (on a first start, all of them), a card shows how many are loaded (22/300) and lets you Load them here, one at a time, or Pause; it recommends `cg_stockBlades` 1 in games until all are loaded, and does not show again once they are _(Kushina)_
+- Blade shaders no longer freeze or crash the game while you play: they compile with a cache of their own, so the game's own pictures never wait behind a blade being built (issue #509); blades not on screen build one at a time with a rest between; and the blade shaders the Collection or `saber_loadall` asked for in the menus stop building once you join a game _(Kushina)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.

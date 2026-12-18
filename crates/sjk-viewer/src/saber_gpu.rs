@@ -84,6 +84,9 @@ pub(crate) struct Runtime {
     /// How many times `saber_loadall` had asked for every signature when these skins last
     /// asked ([`crate::blade_load_all::asked`]); 0 for not since they loaded.
     load_all_asked: u64,
+    /// The blade shader loader asked for every loaded signature not kept on this PC
+    /// ([`Self::loader_ask`]); false again when the skins load again.
+    loader_asked: bool,
     /// The revision of the worn skins last asked for ahead ([`Self::build_ahead`]); 0 for
     /// none since the skins loaded.
     ahead_asked: u64,
@@ -143,6 +146,9 @@ impl Signatures {
 /// times as often (hub #365, five in a row on Senkyr's GTX 1060), as Foshin's had when the
 /// Collection asked for them all (hub #354); removed 09/12/2026 (`docs/rendering.md`).
 const WANTED_NOW: u8 = 2;
+/// The rest after a build not wanted now, before the next one (40 ms after the blades
+/// worn around until 18/12/2026, none after the Collection's pictures).
+const BACKGROUND_REST: std::time::Duration = std::time::Duration::from_millis(250);
 const WANTED_PICTURE: u8 = 1;
 const WANTED_LATER: u8 = 0;
 
@@ -176,9 +182,13 @@ impl BuildQueue {
                 .name("sjk-blade-signatures".to_owned())
                 .spawn(move || {
                     loop {
-                        // The first builder waits for the blade in hand or in the preview alone, so it
-                        // never queues behind the Collection's pictures (update 22).
-                        let (wanted, asked, signed) = queue.next(worker == 0);
+                        // Every builder but the last waits for the blades in hand or in the
+                        // preview alone (update 22: the first never queues behind the
+                        // Collection's pictures). The last alone builds the rest, one at a time
+                        // with a rest between: `saber_loadall`, the Collection's pictures and the
+                        // blades worn around came to two or three driver compiles at once in
+                        // play, asked again at every map (issue #509).
+                        let (wanted, asked, signed) = queue.next(worker + 1 < workers);
                         if signed.claim() {
                             let _ = signed.built.set(builder.build(
                                 signed.signature,
@@ -188,10 +198,11 @@ impl BuildQueue {
                             if let Some(Some(built)) = signed.built.get() {
                                 builder.build_menu(signed.signature, built);
                             }
-                            if wanted == WANTED_LATER {
-                                // A short rest, so the game keeps its frames and its connection
+                            crate::blade_shader_loader::built(signed.signature.id);
+                            if wanted != WANTED_NOW {
+                                // A rest, so the game keeps its frames and its connection
                                 // (round 20: building several at once at launch stuttered it).
-                                std::thread::sleep(std::time::Duration::from_millis(40));
+                                std::thread::sleep(BACKGROUND_REST);
                             }
                         }
                     }
@@ -226,6 +237,19 @@ impl BuildQueue {
         jobs.push((wanted, order, std::time::Instant::now(), signed.clone()));
         drop(jobs);
         self.ready.notify_all();
+    }
+
+    /// Forget every build waiting that is not wanted now, and say how many: the queue
+    /// outlives the world that asked (it is the graphics context's), and the Collection's
+    /// pictures or `saber_loadall` asked in the menus went on building, two or three
+    /// compiles at once, through the match the player then joined (issue #509).
+    fn drop_background(&self) -> usize {
+        let Ok(mut jobs) = self.jobs.lock() else {
+            return 0;
+        };
+        let before = jobs.len();
+        jobs.retain(|job| job.0 == WANTED_NOW);
+        before - jobs.len()
     }
 
     /// The build wanted soonest (the first asked among those) and when it was asked, waiting
@@ -331,7 +355,7 @@ impl SignatureBuilder {
             "vertex_main",
             "fragment_main_deep",
             Some(wgpu::BlendState::ADDITIVE),
-            crate::pipeline_cache::of(&self.device).as_ref(),
+            crate::pipeline_cache::of_blades(&self.device).as_ref(),
         );
         if pollster::block_on(scope.pop()).is_none() {
             let _ = built.main.set(pipeline);
@@ -352,7 +376,9 @@ impl SignatureBuilder {
         let side_by_side = wanted == WANTED_NOW;
         let started = std::time::Instant::now();
         let source = signature.module_source();
-        let cache = crate::pipeline_cache::of(&self.device);
+        // The blades' own cache: a build here never holds the render thread's pipelines
+        // (`pipeline_cache.rs`, issue #509).
+        let cache = crate::pipeline_cache::of_blades(&self.device);
         let cache = cache.as_ref();
         let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let module = self
@@ -902,6 +928,7 @@ impl Runtime {
             signatures: signatures.clone(),
             signed: Vec::new(),
             load_all_asked: 0,
+            loader_asked: false,
             ahead_asked: 0,
             trails,
             ribbons: crate::saber_ribbons::Gpu::new(device, camera_layout, format),
@@ -950,6 +977,7 @@ impl Runtime {
         self.signed = signed;
         // Skins loaded since `saber_loadall` asked: theirs are asked for too.
         self.load_all_asked = 0;
+        self.loader_asked = false;
         self.ahead_asked = 0;
         // The skins' slots only: the black pair sits after them (2026.1021.2 lost it here,
         // black blades drawn with the neutral pair's opaque squares).
@@ -1030,6 +1058,69 @@ impl Runtime {
                 self.builds.ask(signed, WANTED_LATER);
             }
         }
+    }
+
+    /// The world on a server took over: forget the builds the menus asked for and not yet
+    /// started ([`BuildQueue::drop_background`]), then ask again for the blades worn there.
+    /// A blade drawn asks for its own as ever; `saber_loadall` asks again when typed again.
+    pub(crate) fn leave_menu_builds(&mut self) {
+        let dropped = self.builds.drop_background();
+        if dropped > 0 {
+            crate::log::progress(format_args!(
+                "blade skins: signature shaders: {dropped} menu builds dropped on joining a game"
+            ));
+        }
+        self.ahead_asked = 0;
+        self.loader_asked = false;
+        crate::blade_shader_loader::pause();
+    }
+
+    /// The blade shader loader's count ([`crate::blade_shader_loader`]): the loaded
+    /// signatures (each once, though several skins draw one) built this run or kept on this
+    /// PC, and how many are loaded.
+    pub(crate) fn loader_count(&self) -> (usize, usize) {
+        let mut built = std::collections::HashMap::new();
+        for signed in self.signed.iter().flatten() {
+            *built.entry(signed.signature.id).or_insert(false) |= signed.built.get().is_some();
+        }
+        let built_now = built.values().filter(|built| **built).count();
+        let kept = crate::blade_shader_loader::kept_of(
+            built
+                .iter()
+                .filter(|(_, built)| !**built)
+                .map(|(id, _)| *id),
+        );
+        (built_now + kept, built.len())
+    }
+
+    /// The loader's Load: ask once (again after the skins load again) for every loaded
+    /// signature neither built nor kept on this PC, with the lowest urgency. The one
+    /// background builder takes them one at a time with a rest between.
+    pub(crate) fn loader_ask(&mut self) {
+        if self.loader_asked || self.signed.is_empty() {
+            return;
+        }
+        self.loader_asked = true;
+        let mut asked = 0;
+        for signed in self.signed.iter().flatten() {
+            if signed.built.get().is_none()
+                && !crate::blade_shader_loader::kept(signed.signature.id)
+            {
+                self.builds.ask(signed, WANTED_LATER);
+                asked += 1;
+            }
+        }
+        crate::log::progress(format_args!(
+            "blade shader loader: {asked} blade shaders asked for"
+        ));
+    }
+
+    /// The loader's Pause: the builds waiting that are not wanted now are dropped (the one
+    /// under way ends first), and the blades worn are asked for again.
+    pub(crate) fn loader_pause(&mut self) {
+        self.builds.drop_background();
+        self.ahead_asked = 0;
+        self.loader_asked = false;
     }
 
     /// Whether skin `index` draws as it looks in the menus: it has no signature, or its own
@@ -1611,6 +1702,35 @@ mod cost_test;
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    fn queued(signature: &str) -> Signed {
+        Signed {
+            signature: crate::blade_signatures::of(signature).unwrap(),
+            built: Arc::default(),
+            started: Arc::default(),
+        }
+    }
+
+    #[test]
+    fn joining_a_game_forgets_the_menus_builds_but_not_the_blades_drawn() {
+        let queue = BuildQueue {
+            jobs: std::sync::Mutex::new(Vec::new()),
+            ready: std::sync::Condvar::new(),
+            asked: std::sync::atomic::AtomicU64::new(0),
+        };
+        let (sun, moon) = (queued("saber_sun"), queued("saber_moon"));
+        queue.ask(&sun, WANTED_PICTURE);
+        queue.ask(&moon, WANTED_NOW);
+        queue.ask(&queued("saber_sun"), WANTED_LATER);
+        assert_eq!(queue.drop_background(), 2);
+        let jobs = queue.jobs.lock().unwrap();
+        assert_eq!(jobs.len(), 1);
+        assert!(Arc::ptr_eq(&jobs[0].3.built, &moon.built));
+        drop(jobs);
+        // Asked again (a blade worn there), it is queued again.
+        queue.ask(&sun, WANTED_LATER);
+        assert_eq!(queue.jobs.lock().unwrap().len(), 2);
+    }
 
     #[test]
     fn a_build_line_tells_waiting_from_compiling_on_one_line() {

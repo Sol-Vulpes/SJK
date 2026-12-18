@@ -284,6 +284,7 @@ mod blade_extras;
 mod blade_lab_designs;
 mod blade_load_all;
 mod blade_pictures;
+mod blade_shader_loader;
 mod blade_signatures;
 mod blade_skin_file;
 mod blade_skin_shape;
@@ -572,6 +573,7 @@ struct GpuState {
     /// The SJK team's request for the player's logs ([`log_request_card`]).
     log_request_card: log_request_card::Card,
     small_card_notice: small_card_notice::Card,
+    blade_loader_card: blade_shader_loader::Card,
     /// The effects gallery (`ui_effectsGallery`, [`ui_effects_gallery`]).
     ui_effects_gallery: ui_effects_gallery::State,
     /// The playstyle card ([`playstyle_card`]).
@@ -1700,6 +1702,7 @@ impl GpuState {
             alpha_card: alpha_notice_card::Card::default(),
             log_request_card: log_request_card::Card::default(),
             small_card_notice: small_card_notice::Card::default(),
+            blade_loader_card: blade_shader_loader::Card::default(),
             ui_effects_gallery: ui_effects_gallery::State::default(),
             playstyle_card: playstyle_card::Card::default(),
             news: news_panel::Panel::default(),
@@ -2400,7 +2403,16 @@ impl GpuState {
         let small_card_shown = self.prepare_small_card_notice(
             covered || medal_shown || reload_card_shown || self.medal_popup.pending(),
         );
-        let reload_shown = reload_card_shown || small_card_shown;
+        // Then the blade shader loader, while blades are not loaded (it asks for them
+        // every frame the player chose Load, shown or not).
+        let blade_loader_shown = self.prepare_blade_loader_card(
+            covered
+                || medal_shown
+                || reload_card_shown
+                || small_card_shown
+                || self.medal_popup.pending(),
+        );
+        let reload_shown = reload_card_shown || small_card_shown || blade_loader_shown;
         // The low-FPS card too.
         self.update_fps_help();
         let fps_shown = self
@@ -2819,6 +2831,8 @@ impl GpuState {
             self.append_reload_card(viewport);
         } else if small_card_shown {
             self.append_small_card_notice(viewport);
+        } else if blade_loader_shown {
+            self.append_blade_loader_card(viewport);
         } else if fps_shown {
             self.append_fps_card(viewport);
         } else if logs_shown {
@@ -2917,6 +2931,7 @@ impl GpuState {
             medal_shown.then(|| self.medal_popup.draw_list()),
             reload_card_shown.then(|| self.graphics_reload.card.draw_list()),
             small_card_shown.then(|| self.small_card_notice.draw_list()),
+            blade_loader_shown.then(|| self.blade_loader_card.draw_list()),
             fps_shown.then(|| self.fps_card.draw_list()),
             logs_shown.then(|| self.log_request_card.draw_list()),
             official_shown.then(|| self.official.window.draw_list()),
