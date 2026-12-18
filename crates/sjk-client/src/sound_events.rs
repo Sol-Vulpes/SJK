@@ -1965,8 +1965,10 @@ impl LegacySoundAdapter {
     ) -> bool {
         match event {
             EV_ENTITY_SOUND
-                if self.cs_custom[usize::from(parameter)] == Some(CustomKind::Falling)
-                    && is_player_number(usize::from(entity.client_num)) =>
+                if matches!(
+                    self.cs_custom[usize::from(parameter)],
+                    Some(CustomKind::Falling)
+                ) && is_player_number(usize::from(entity.client_num)) =>
             {
                 self.fall_scream[usize::from(entity.client_num)] =
                     time.saturating_add(FALL_SCREAM_MS);
