@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Collection > Kybers: favourite kybers. F (or the star on the chosen kyber's card) stars it, starred kybers are listed first with a star on their tile, and the Favourites chip (or Shift+F) lists them alone, so the one you wore before trying a new one is a click away. They are kept on this PC _(Sol, after Creo's idea)_
 - After an update was installed, Quit to desktop quits again instead of starting the game anew: only Restart starts the new version, and quitting leaves it for your next start _(Sol, after Groark's report)_
 - The free camera (`freecam`) no longer keeps the zoom of the disruptor's scope you were looking through when it started: it sees at your own field of view _(Sol, after Instructor's report)_
 - Opening a mystery box no longer tells you the holocron or dormant kyber inside before the roll stops: its notification waits for the end of the roll _(Sol, after Groark's report)_

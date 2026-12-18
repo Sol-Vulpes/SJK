@@ -232,7 +232,8 @@ pub(crate) struct View {
     /// The player pressed Ready on a gift: the window asks once more (the window sets
     /// it).
     pub(crate) confirming_gift: bool,
-    /// The hub keeps collection marks: the Favourites chip shows (29/10/2026).
+    /// Favourites can be shown (the hub's collection marks, 29/10/2026, or this PC's since
+    /// 18/12/2026): the Favourites chip shows.
     pub(crate) marks_kept: bool,
     /// Only the favourites among the player's own items show (the window sets it).
     pub(crate) favourites_only: bool,

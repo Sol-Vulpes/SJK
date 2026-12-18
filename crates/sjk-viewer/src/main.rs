@@ -131,6 +131,7 @@ mod entity_lighting;
 mod entity_materials;
 mod external_lightmaps;
 mod fall_camera;
+mod favourite_kybers;
 mod first_person_view;
 mod first_person_weapon;
 mod flat_world;

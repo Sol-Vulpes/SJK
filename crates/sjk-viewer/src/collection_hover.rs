@@ -483,7 +483,12 @@ pub(super) fn mark_card(
     marks: &crate::shader_marks::Marks,
     chosen: Option<(&str, bool)>,
 ) -> Option<Card> {
-    if !marks.kept && !matches!(which, MarkToken::SeenAll | MarkToken::NewOnly) {
+    let shown = match which {
+        MarkToken::SeenAll | MarkToken::NewOnly => true,
+        MarkToken::Favourite | MarkToken::Favourites => marks.stars(),
+        MarkToken::Lock => marks.kept,
+    };
+    if !shown {
         return None;
     }
     let card = match which {
@@ -493,11 +498,14 @@ pub(super) fn mark_card(
                 title: format!("{}  Favourite", crate::symbols::EDITION),
                 colour: color::gold_bright(),
                 lines: vec![
-                    Line::how(
+                    Line::how(if marks.kept {
                         "A star: your favourites are listed first, and the Favourites chip \
                          (Shift+F) shows them alone. Kept on the SJK hub, on every PC you \
-                         play on.",
-                    ),
+                         play on."
+                    } else {
+                        "A star: your favourites are listed first, and the Favourites chip \
+                         (Shift+F) shows them alone. Kept on this PC."
+                    }),
                     Line::held(if on {
                         "A favourite: F or a click unstars it."
                     } else {

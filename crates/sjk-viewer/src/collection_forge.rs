@@ -1535,9 +1535,10 @@ impl Forge {
         self.filter_changed()
     }
 
-    /// Break down's Favourites chip (Shift+F): its favourites alone, or all again.
-    pub(super) fn toggle_favourites(&mut self, kept: bool) -> PanelAction {
-        if self.section != Section::Break || (!kept && !self.break_filter.shaders.favourite) {
+    /// Break down's Favourites chip (Shift+F): its favourites alone, or all again; `stars`
+    /// while favourites can be set (the hub's or this PC's).
+    pub(super) fn toggle_favourites(&mut self, stars: bool) -> PanelAction {
+        if self.section != Section::Break || (!stars && !self.break_filter.shaders.favourite) {
             return PanelAction::None;
         }
         let filter = &mut self.break_filter.shaders;
@@ -1933,7 +1934,7 @@ impl Panel {
     /// chosen shader, or show Break down's favourites alone; `None` for another key.
     pub(super) fn forge_mark_key(&mut self, key: KeyCode, shift: bool) -> Option<PanelAction> {
         match key {
-            KeyCode::KeyF if shift => Some(self.forge.toggle_favourites(self.marks.kept)),
+            KeyCode::KeyF if shift => Some(self.forge.toggle_favourites(self.marks.stars())),
             KeyCode::KeyF => Some(self.forge_mark(sjk_identity::Mark::Favourite)),
             KeyCode::KeyL => Some(self.forge_mark(sjk_identity::Mark::Locked)),
             _ => None,
@@ -1947,7 +1948,10 @@ impl Panel {
             return PanelAction::None;
         };
         let action = super::mark_action(&self.marks, id, mark, owned);
-        if matches!(action, PanelAction::Mark { .. }) {
+        if matches!(
+            action,
+            PanelAction::Mark { .. } | PanelAction::Favourite { .. }
+        ) {
             self.forge.want = Some(id.to_owned());
             self.forge.armed = None;
         }

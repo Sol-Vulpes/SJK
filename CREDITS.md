@@ -1569,6 +1569,10 @@ Creo also asked to run, swing and look back at his running path as a line in the
 Sol built the strafe trail (`strafetrail`, `cg_strafeTrail`, 09/12/2026) after jaPRO's
 and JoF EternalJK's. He found the Christmas props in the way of his duels and his
 camera: Tactical mode and Do not disturb in a duel now hide the season's decorations.
+Tired of typing his old kyber's name back into the search after trying on a new one, he
+asked for favourite kybers: Sol made the Collection's star work on this PC
+(`cg_favouriteKybers`, 18/12/2026) while the SJK hub keeps no marks of its own, so F stars
+the kyber chosen and the Favourites chip (Shift+F) lists the starred ones alone.
 
 ## Testing
 

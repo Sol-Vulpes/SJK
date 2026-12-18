@@ -1373,6 +1373,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "The kybers' parts you switched off, skin.option words (saber_sun.haze: the Sun blade without its heat haze); every SJK player sees your blade so",
         ),
         CvarDefinition::new(
+            crate::favourite_kybers::CVAR,
+            "",
+            archive,
+            "Your favourite kybers on this PC, unlock ids separated by spaces (saber_sun saber_void): starred in the Collection (F), listed first, the Favourites chip (Shift+F) shows them alone",
+        ),
+        CvarDefinition::new(
             crate::quick_wheel::SOUNDS_CVAR,
             true,
             archive,

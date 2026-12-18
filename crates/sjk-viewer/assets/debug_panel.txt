@@ -3543,6 +3543,17 @@ test: Key without the removed toys' achievements: Collection > Achievements > Fu
 test: Key holding the cat's (once the hub retires secret_cat): Toy Master, No longer obtainable.
 note: Needs the hub to mark secret_cat retired; until then nothing changes in game.
 
+[favourite-kybers]
+area: Menus & settings
+title: Collection > Kybers: favourite kybers kept on this PC (Creo, 18/12/2026)
+change: F, or the star on the chosen kyber's card, stars it (cg_favouriteKybers, sorted ids).
+change: Starred kybers come first with a star on the tile; Favourites chip or Shift+F alone.
+change: Only while the hub keeps no marks (today's hub): no padlock then, the star alone.
+test: Kybers: choose your worn kyber, press F: star on its tile and card, listed first.
+test: Try on another kyber, then Favourites chip (or Shift+F): the old one alone, Equip.
+test: Restart the game: the star is still there. F again unstars it; the chip lists none.
+test: Forge > Break down: the same star, Shift+F filters there too.
+
 [kybers-new-filter]
 area: Menus & settings
 title: Collection > Kybers: a New chip lists the new kybers alone (Blep, 09/12/2026)

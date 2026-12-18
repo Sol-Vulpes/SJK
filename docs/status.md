@@ -1,3 +1,21 @@
+## Favourite kybers kept on this PC (18/12/2026)
+
+`personal/favourite-kybers`, based on `main` `a1833f589`, Creo's idea ("I have to type the
+name of my old saber after every time I try on a new one"). The Collection's star (F), its
+favourites-first order and the Favourites chip (Shift+F) have been in the client since
+29/10/2026, but only on a hub whose economy says `marks`; the hub's `collection-marks`
+branch was never merged, so no player ever saw them. Loadouts keep whole looks in five
+slots, not a list of favourites, so they did not cover it. Now, while the hub keeps no
+marks, the favourites are this PC's: the archived `cg_favouriteKybers`
+([favourite_kybers.rs](../crates/sjk-viewer/src/favourite_kybers.rs), sorted unique ids,
+unknown ones kept), read by `shader_marks::Marks` (`local`, `stars()`); the card shows the
+star alone (no padlock), the Forge's Break down and the trade picker follow
+([sjk-ui.md](sjk-ui.md#marks)). Verified: unit tests (the setting's parsing and toggling,
+`Marks` from this PC's list or the hub's, the Kybers page's F and chip without the hub) and
+the `duel6_sjk_kybers_favourites` world shot (chip off, on, and the list). Not tried in a
+game. A hub that later says `marks` takes over the favourites; this PC's list is then not
+merged with the hub's.
+
 ## Freeze stacks: where a game that stopped responding hung (18/12/2026)
 
 `personal/hang-stacks`, based on `main` `51dfcb422`. The joins that froze on 2026.1218.1
