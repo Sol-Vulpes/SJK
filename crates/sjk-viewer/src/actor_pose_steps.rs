@@ -145,6 +145,9 @@ pub(super) struct Frame<'a> {
     pub collision: &'a crate::movement_collision::BspMovementCollision<'a>,
     /// The gusts blowing now, which rig models' chains with `drag` feel.
     pub gusts: &'a crate::effect_aux::gusts::Gusts,
+    /// The vehicle this client pilots, at its predicted angles: a walker's head follows
+    /// them without waiting for the snapshot.
+    pub predicted_vehicle: Option<crate::vehicle_pose::Predicted>,
 }
 
 /// How far over a player's origin the gusts are felt, game units: about the shoulders,
@@ -164,6 +167,7 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         presentation_time,
         collision,
         gusts,
+        predicted_vehicle,
     } = *frame;
     // A cut-off limb plays its copied animator; any request lets it evaluate.
     if let Some(limb) = &mesh.limb {
@@ -227,8 +231,12 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         state.upper.transition = None;
     }
     // Non-humanoids skip `CG_G2PlayerAngles` and face their entity yaw
-    // (`cg_players.c:4274`, `:4366`).
-    if !mesh.animator.humanoid() {
+    // (`cg_players.c:4274`, `:4366`); a walker has its own branch there.
+    let walker = mesh.preview.vehicle == Some(crate::vehicle_assets::VehicleKind::Walker);
+    if walker {
+        crate::vehicle_pose::walker_head(mesh, pose, predicted_vehicle);
+    }
+    if !mesh.animator.humanoid() || walker {
         mesh.render_yaw_degrees = None;
         mesh.preview.rig_pose.halt_motion();
         mesh.preview.rig_pose.look_at(None);

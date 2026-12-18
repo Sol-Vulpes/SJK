@@ -1659,6 +1659,14 @@ pitch-dependent and fighter-strafe adjustments. Vehicle targets follow immediate
 and camera damping follows the stock vehicle policy. These are presentation
 changes; movement, vehicle physics and protocol serialization are unchanged.
 
+A walker (the AT-ST) keeps its body level and pitches its head, and the guns on it,
+with its pitch, the pilot's aim up and down: `BG_G2ATSTAngles` on the `thoracic` bone
+(`cg_players.c:4326-4337`), as the server turns it for the muzzles. The piloted one
+takes its predicted pitch, the others their interpolated one
+([vehicle_pose.rs](../crates/sjk-viewer/src/vehicle_pose.rs), `walker_head`). Before
+18/12/2026 the head was not turned when drawn, so it never looked up or down (Kushina's
+report).
+
 The locally piloted vehicle is drawn at the same predicted origin and angles as
 its movement, following `CG_AddPacketEntities` and `CG_CalcEntityLerpPositions`.
 Its rider seat uses that same root with the current animated driver bolt. This
