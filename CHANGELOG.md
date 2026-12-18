@@ -33,6 +33,17 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - When the game stops responding for 8 seconds, SJK now notes where every part of it was stuck, in its session log at once and, if Windows then closes the game, in the crash report sent to the SJK team, so freezes like the joins of 2026.1218.1 can be found and fixed. A game that recovers sends nothing _(Sol)_
+- JA+ clan password: `cp_clanPwd` set in the console (`/seta cp_clanPwd ...`) is now sent to JA+ servers and kept; before, SJK always sent "none" _(Sol, after Padawan's report)_
+
+## 2026.1218.3 (Beta) | 18/12/2026
+
+The real fix for the join freeze.
+
+> Joins fixed: Joining a server no longer freezes the game until Windows closes it, the freeze 2026.1218.1 brought and 2026.1218.2 did not fix.
+> The cause: The kyber pictures baked in the background could go round their list forever while a blade's shader was not built yet.
+> No workaround needed: You no longer need `saber_loadall` before joining.
+
+- Joining a server no longer freezes the game for good (2026.1218.1 and 2026.1218.2): the kyber pictures baked in the background could go round their list forever when a blade's shader was not built yet, and the game stopped answering until Windows closed it _(Sol, after SimpleSmokie's, Creo's and Groark's reports)_
 
 ## 2026.1218.2 (Beta) | 18/12/2026
 

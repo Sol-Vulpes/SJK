@@ -60,6 +60,11 @@ const JAPLUS_USERINFO: [(&str, &str); 3] = [
 /// (`LegacyUserInfo::extension_overrides`).
 pub const PLUGIN_IDENTITY_KEY: &str = "cjp_client";
 
+/// The JA+ plugin's clan password key (`cp_clanPwd`, "none" unless set): the player's cvar of
+/// the same name, when set, replaces the profile's value as [`PLUGIN_IDENTITY_KEY`]'s does,
+/// for every player (hub report #366: `/seta cp_clanPwd` was never sent).
+pub const CLAN_PASSWORD_KEY: &str = "cp_clanPwd";
+
 /// SJK's plugin name on JA+ servers, led by the plugin version the server checks;
 /// the player's `cjp_client` replaces it.
 const SJK_CLIENT: &str = "1.4 SJK";
@@ -354,6 +359,27 @@ mod tests {
         user.extension_overrides[0].1 = "bad\\value".to_owned();
         let ja_plus = info(&payload(&user, CompatProfile::JaPlus { version: None }));
         assert_eq!(ja_plus.get(PLUGIN_IDENTITY_KEY), Some(SJK_CLIENT));
+    }
+
+    #[test]
+    fn the_players_clan_password_replaces_none_on_ja_plus() {
+        let mut user = sjk_network::LegacyUserInfo::with_name("Sol");
+        user.extension_overrides
+            .push((CLAN_PASSWORD_KEY.to_owned(), "secret".to_owned()));
+        let profile = CompatProfile::JaPlus { version: None };
+        let payload = sjk_network::legacy_userinfo_payload_with_extensions(
+            &profile.userinfo_for(&user),
+            profile.userinfo_extensions(),
+        )
+        .unwrap();
+        assert_eq!(info(&payload).get(CLAN_PASSWORD_KEY), Some("secret"));
+        let base = CompatProfile::BaseJka;
+        let payload = sjk_network::legacy_userinfo_payload_with_extensions(
+            &base.userinfo_for(&user),
+            base.userinfo_extensions(),
+        )
+        .unwrap();
+        assert_eq!(info(&payload).get(CLAN_PASSWORD_KEY), None);
     }
 
     #[test]
