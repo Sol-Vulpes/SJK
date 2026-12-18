@@ -1281,7 +1281,7 @@ Blackwolf's VisionJK rebuild of the JA+ 2.4 B7 server module from its Linux bina
 `g_mod japlus`): JA+'s settings and their defaults and the `jp_cinfo` bits come from it,
 and its behaviour is ported into SJK's own code, not its source.
 
-Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 56 pull
+Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 65 pull
 requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK)); her
 ideas are under [Ideas](#ideas):
@@ -1388,6 +1388,16 @@ ideas are under [Ideas](#ideas):
 - #487 explosions and Force waves blow rig chains with drag.
 - #498 the moon tick (10/12/2026), Sol's gift of a tick of their own: a moon among clouds
   before Kushina's name, once the hub sends it; its picture was made with Google Gemini.
+- #490 wet players (`r_wetPlayers`, off by default): rain and water soak players and
+  their rig chains, which dry out slowly.
+- #492 SMAA anti-aliasing beside FXAA (`r_fxaa 2`).
+- #494 sabers fade close to the camera (`r_saberNearFade`, off by default), so a blade
+  filling the view no longer cuts the frame rate.
+- #510 mute others' duels (`s_muteDuels`, off by default).
+- #511 a pit fall's death scream plays out whole.
+- #512 the AT-ST's head turns up and down with the pilot's aim.
+- #513 the death animation plays once: jump or attack while dead no longer restarts it.
+- #515 the tauntaun's camera stops bouncing when it stops running.
 
 Hormorn ([Hormorn](https://github.com/Hormorn)), contributor, has 2 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AHormorn)):
@@ -1400,7 +1410,7 @@ into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author
   Hormorn drew the JoF and {{S}} clan artwork, every other player wears the standard one.
 
 Sanjisan ([crazyidiot400-cyber](https://github.com/crazyidiot400-cyber)), contributor and
-player, has 5 pull requests merged into SJK
+player, has 8 pull requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber));
 Sanjisan's ideas are under [Ideas](#ideas):
 
@@ -1413,6 +1423,9 @@ Sanjisan's ideas are under [Ideas](#ideas):
 - #503 rig models keep the saber blade out of their own head in the strong (red) stance:
   the right arm moves the blade aside and the hand stays on the hilt.
 - #506 the main menu's highlight grows to fit a larger menu text size or letter spacing.
+- #504 the UI icon atlas and sheet carry mip levels, so icons drawn small are smooth.
+- #507 JA+ plugin 13: attacks out of aerials and cartwheels, predicted and switchable.
+- #508 JA+ plugin 10: the ledge grab, predicted and switchable.
 
 ## Art
 

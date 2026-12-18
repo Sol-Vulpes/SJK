@@ -79,6 +79,7 @@ migrated, except where the table says so. Where each is documented:
 | `r_toonModels` | on (Sol, 08/11/2026): players' own toon shading choices (`cg_toonModel`, off) show; saved values reset once by the what's-new card | [Toon models](rendering.md#toon-models) |
 | `cg_statusBalloons` | 1, SJK animations (Sol, 09/11/2026, release 2026.1109.2); choices: stock, SJK, clan static or clan animated | [Status balloons](client.md#status-balloons) |
 | `r_wetPlayers` | off (rain and water leave players as stock draws them; on soaks them) | [Wet players](rendering.md#weather) |
+| `s_muteDuels` | off (the players duelling are heard, as in the stock game; on, a player in no duel does not hear them) | [Private duels](client.md) |
 | `cg_hitMarker` | off (red damage-direction indicator) | [Client](client.md#launch) |
 | `cg_shieldBrightness` | 2 passes, old defaults 1 and 4 moved to 2 once | [Client](client.md#launch) |
 | `r_saberNearFade` | off (blades stay whole right in front of the camera, as in the stock game, and glow at full size; on fades them out there and draws their glow in a half-size layer) | [Blades close to the camera](rendering.md#blades-close-to-the-camera) |

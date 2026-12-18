@@ -9,8 +9,24 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 18/12/2026 | - | Batch 18/12/2026: credits, changelog credits, debug panel and docs for PRs #490 #492 #494 #498 #504 #507 #508 #510 #511 #512 #513 #515
+- 65cb1ad |  | Batch 18/12/2026: credits, changelog credits, debug panel and docs for PRs #490 #492 #494 #498 #504 #507 #508 #510 #511 #512 #513 #515
++ 17/12/2026 | - | Release 2026.1217.1
+- c55d288 |  | Release 2026.1217.1
++ 17/12/2026 | - | Auto-accept duels: cg_autoAcceptDuel turns to the challenger and engages
+- db657b3 |  | Auto-accept duels: cg_autoAcceptDuel turns to the challenger and engages
++ 15/12/2026 | - | Chat style help: fit two lines with the scoreboard mention
+- 6d63b0d |  | Chat style help: fit two lines with the scoreboard mention
++ 15/12/2026 | - | Scoreboard pictures: the SJK board follows cg_chatStyle pictures
+- 2bc9802 |  | Scoreboard pictures: the SJK board follows cg_chatStyle pictures
++ 15/12/2026 | - | Release 2026.1215.1
+- 3f4e33a |  | Release 2026.1215.1
++ 15/12/2026 | - | Chat style help fits its two lines (settings help test)
+- fcbecc6 |  | Chat style help fits its two lines (settings help test)
++ 14/12/2026 | - | Chat style "pictures": senders' pictures in place of the emblems
+- e74d321 |  | Chat style "pictures": senders' pictures in place of the emblems
 + 14/12/2026 | - | Credits and debug panel: PRs #478 #479 #480 #484 #487 #503 #506
-- a6c953d |  | Credits and debug panel: PRs #478 #479 #480 #484 #487 #503 #506
+- ddf7fb2 |  | Credits and debug panel: PRs #478 #479 #480 #484 #487 #503 #506
 + 14/12/2026 | - | Rig blade: changelog line for #503, MAX_PUSH keeps its own doc
 - a0977cb |  | Rig blade: changelog line for #503, MAX_PUSH keeps its own doc
 + 13/12/2026 | - | Crash guard: guarded_report and last_lines on Windows only
@@ -3983,6 +3999,35 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 18/12/2026 | SJK #498 | Moon tick: Sol's gift to Kushina, a tick of their own
+- a576aaf |  | Add the moon tick, a trusted player's own tick
++ 18/12/2026 | SJK #492 | Anti-aliasing: SMAA beside FXAA (r_fxaa 2)
+- 726a835 |  | Anti-aliasing: SMAA beside FXAA (r_fxaa 2)
+- 32e2fb3 |  | SMAA test: naga through wgpu, as the other shader tests
+- e3c0127 |  | SMAA: the tables' bindings no longer share their readers' names
+- b36f8a5 |  | Sun blade test: the Fire trail's vertex style carries its blaze
++ 18/12/2026 | SJK #494 | Blades fade close to the camera, so one filling the view no longer cuts the frame rate
+- 8b5cb7f |  | Blades fade close to the camera, so one filling the view no longer cuts the frame rate
+- 23c941d |  | Near fade: stronger, 52 units to 16 after the first play test
+- feae33d |  | Near fade: the blades' dynamic glow at half size
+- 11dc128 |  | Sun blade test: the Fire trail's vertex style carries its blaze
+- 310528b |  | Blades' near fade behind r_saberNearFade, off by default
+- 0f515a9 |  | r_saberNearFade holds the blades' half-size glow too
++ 18/12/2026 | SJK #490 | Wet players: rain and water soak players and their rig chains
+- 6404faa |  | Wet players: rain and water soak players and their rig chains
+- a6c80ad |  | Run CI again: the macOS job got no runner
++ 18/12/2026 | SJK #510 | Mute others' duels (s_muteDuels)
+- 3087f72 |  | Mute others' duels: s_muteDuels silences the players in a private duel for those in none
+- 820ec3d |  | Mute others' duels: AudioMute holds the server profile, so it is no longer Copy
++ 18/12/2026 | SJK #511 | Pit falls: the death scream plays out whole
+- 6591f98 |  | Pit falls: the death scream is no longer cut by the landing and fall damage sounds
+- 7e05542 |  | Pit falls: compare the custom sound kind with matches!
++ 18/12/2026 | SJK #512 | AT-ST: the head turns up and down with the pilot's aim
+- 09ac5ab |  | AT-ST: the head pitches with the pilot's aim when drawn (BG_G2ATSTAngles)
++ 18/12/2026 | SJK #515 | Tauntaun: the camera bounce stops when you stop
+- c7ad7e7 |  | Ride seat: take each snapshot's vehicle animation once presentation reaches it
++ 18/12/2026 | SJK #513 | Death animation plays once (no replay on jump/attack while dead)
+- 2275c31 |  | Death animation plays once: jump or attack while dead no longer restarts it
 + 14/12/2026 | SJK #487 | Rig chains: explosions and Force waves blow chains with drag
 - 408a307 |  | Rig chains: explosions and Force waves blow chains with drag
 + 14/12/2026 | SJK #484 | Rig chains: float, so a chain rises and drifts under water
@@ -4526,6 +4571,17 @@
 - fed9acd |  | Hide duel opponents' bars and send nothing while duelling
 
 = Sanjisan
++ 18/12/2026 | SJK #504 | UI icons: mip levels so small icons draw clean
+- b8a76c7 |  | UI icons: mip levels for the icon atlas and sheet
+- 44a776d |  | UI icons: sample the icon mips half a level sharper
++ 18/12/2026 | SJK #508 | JA+ plugin 10: the ledge grab, predicted and switchable
+- c87ad02 |  | JA+ plugin 10: predict the ledge grab and offer its switch
+- 6fb2920 |  | JA+ ledge grab: plugin version, shimmy pace, wall hold, step tests
++ 18/12/2026 | SJK #507 | JA+ plugin 13: the single-player cartwheel, predicted and switchable
+- b96d6cd |  | JA+ plugin 13: predict the single-player cartwheel and offer its switch
+- 9f09cdc |  | Settings: a switch row for JA+ plugin 13
+- 778bc2f |  | Settings: shorten the plugin 13 help to the box's two lines
+- b14e545 |  | JA+ plugin 13: attacks out of aerials and cartwheels, not the SP cartwheel
 + 14/12/2026 | SJK #506 | Main menu: the entry bubble fits larger text styles
 - f8e52b2 |  | Main menu: the entry bubble fits larger text styles
 + 14/12/2026 | SJK #503 | Rig models: keep the saber blade out of the head in the red stance

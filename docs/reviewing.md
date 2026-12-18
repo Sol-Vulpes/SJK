@@ -102,8 +102,10 @@ a cooldown, same-address refusals and verified-only access before either may mer
 - **Duplicates and claims.** Look for another open or draft pull request doing the same
   thing ([claim before you fix](../AGENTS.md#verification-and-scope)). If two overlap,
   say so on both and ask Sol which goes in.
-- **Owned areas.** Blades (signatures, skins, the Blade Lab) and trading are Creyon's
-  (Sol, 04/11/2026): a pull request there from someone else waits for Creyon's word.
+- **No owned areas.** Sol alone is responsible for every part of SJK, blades and trading
+  included (Sol, 18/12/2026; from 04/11/2026 they waited for Creyon's word). A pull
+  request there is reviewed like any other; what this page leaves to Sol still waits
+  for Sol.
 - **Read everything first:** the description, the linked issue or hub report, every
   comment, and earlier reviews. A second review checks each earlier point, one by one.
 - **Your own pull request** is reviewed by another maintainer or Sol, unless it is

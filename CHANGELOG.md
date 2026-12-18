@@ -32,11 +32,13 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
-- Your death animation plays once: pressing jump or attack while dead no longer makes your body fall again _(Kushina)_
-- AT-ST: its head now turns up and down as the pilot aims, as in the original game, so everyone sees where it looks _(Kushina)_
-- Tauntaun: the camera stops bouncing when you stop running; the seat sometimes kept the run animation after the tauntaun stood still _(Kushina)_
-- Mute others' duels (`s_muteDuels`, Settings > Sound > Game sounds, off by default): while you are in no private duel, the players duelling are not heard (sabers, Force, voice, their hits); they stay in view, their chat still beeps _(Kushina)_
-- Falling into a pit: the death scream now plays out whole; the body's impact and the fall damage cry no longer cut it _(Kushina)_
+- Your death animation plays once: pressing jump or attack while dead no longer makes your body fall again _(Kushina, PR #513)_
+- AT-ST: its head now turns up and down as the pilot aims, as in the original game, so everyone sees where it looks _(Kushina, PR #512)_
+- Tauntaun: the camera stops bouncing when you stop running; the seat sometimes kept the run animation after the tauntaun stood still _(Kushina, PR #515)_
+- Mute others' duels (`s_muteDuels`, Settings > Sound > Game sounds, off by default): while you are in no private duel, the players duelling are not heard (sabers, Force, voice, their hits); they stay in view, their chat still beeps _(Kushina, PR #510)_
+- Falling into a pit: the death scream now plays out whole; the body's impact and the fall damage cry no longer cut it _(Kushina, PR #511)_
+- JA+: Cartwheel attacks (Settings > Mods, `plugin 13`, off by default): on a JA+ server you can swing out of aerials and cartwheels instead of waiting for them to end, and SJK predicts it, so the swing starts without a hitch _(Sanjisan, PR #507)_
+- JA+: the ledge grab is predicted (Settings > Mods > Ledge grab, `plugin 10`, still off by default): with it on, on a server that allows it, grabbing a ledge, hanging, shimmying and climbing up no longer stutter; it needs JA+'s animations (`japlus_gla_anims.pk3`) _(Sanjisan, PR #508)_
 - Wet players (`r_wetPlayers`, off by default, Settings > Graphics > Weather): rain and water soak players, who look darker and glisten, their rig hair and capes hanging heavier, and dry out slowly _(Kushina, PR #490)_
 - Graphics: Fade sabers near camera (`r_saberNearFade`, off by default, Settings > Graphics > Image) fades a saber blade, its trail and its heat out right in front of the camera, and draws the blades' dynamic glow at half size, so a blade filling the view no longer cuts the frame rate; first person keeps them whole _(Kushina, PR #494)_
 - Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina, PR #492)_
