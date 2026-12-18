@@ -7,6 +7,10 @@
 //! on the emblem's foot (`ui_renderer::mark_texture`; the emblem was gold for a verified
 //! player until 27/10/2026). The marks take room from the name, never from the
 //! columns: where the name would keep less than half its room, fewer bars show.
+//!
+//! With the chat's `pictures` style (`chat/faces.rs`) the SJK look's board drops the
+//! emblem: the tick or trust mark stands alone in its place, at most of its size, and
+//! the bars follow it ("plain" marks, [`head_width`]).
 
 use crate::medals::{Medal, Medals};
 use crate::player_identity::Tag;
@@ -22,6 +26,8 @@ const RIBBON_HEIGHT: f32 = 0.42;
 const RIBBON_GAP: f32 = 0.2;
 /// The tick's or trust mark's side on the emblem's foot, as a share of the emblem's.
 const TRUST_SIDE: f32 = 0.55;
+/// The lone tick's side in plain marks ([`head_width`]), as a share of the emblem's.
+const PLAIN_SIDE: f32 = 0.85;
 /// The share of the name's room the marks may take.
 const MARKS_SHARE: f32 = 0.5;
 
@@ -49,9 +55,14 @@ pub(super) fn ribbon_size(side: f32) -> (f32, f32, f32) {
 /// take `room` pixels in all (the emblem's included): at most six, fewer where they
 /// do not fit.
 pub(super) fn ribbon_count(medals: Medals, side: f32, room: f32) -> usize {
+    ribbons_after(medals, side, side, room)
+}
+
+/// [`ribbon_count`] after a head `head` wide ([`head_width`]).
+pub(super) fn ribbons_after(medals: Medals, head: f32, side: f32, room: f32) -> usize {
     let (width, _, gap) = ribbon_size(side);
     let mut count = medals.len().min(RIBBONS_MAX);
-    while count > 0 && side + count as f32 * (gap + width) > room {
+    while count > 0 && head + count as f32 * (gap + width) > room {
         count -= 1;
     }
     count
@@ -59,8 +70,28 @@ pub(super) fn ribbon_count(medals: Medals, side: f32, room: f32) -> usize {
 
 /// The width the emblem and `count` bars take.
 pub(super) fn marks_width(side: f32, count: usize) -> f32 {
+    width_after(side, side, count)
+}
+
+/// The width a head `head` wide ([`head_width`]) and `count` bars take.
+pub(super) fn width_after(head: f32, side: f32, count: usize) -> f32 {
     let (width, _, gap) = ribbon_size(side);
-    side + count as f32 * (gap + width)
+    head + count as f32 * (gap + width)
+}
+
+/// The tick or trust mark `tag` wears, if any.
+fn mark(tag: Tag) -> Option<sjk_ui::TextureId> {
+    crate::ui_renderer::mark_texture(tag.verified, tag.tick, tag.trust)
+}
+
+/// The width of the marks' head for an emblem `side` across: the emblem's or, `plain`,
+/// the lone tick's, none without one.
+pub(super) fn head_width(tag: Tag, side: f32, plain: bool) -> f32 {
+    if !plain || mark(tag).is_some() {
+        side
+    } else {
+        0.0
+    }
 }
 
 /// Ribbon bar `medal` over `rect`: its base colour, then its stripes.
@@ -83,22 +114,35 @@ pub(crate) fn ribbon(medal: Medal, rect: Rect, mut push: impl FnMut(DrawCommand)
     }
 }
 
-/// The emblem and the first `count` of `medals` as bars, from `x` rightwards, centred
-/// on `middle`.
+/// The emblem (or, `plain`, the lone tick, [`head_width`]) and the first `count` of
+/// `medals` as bars, from `x` rightwards, centred on `middle`.
 pub(super) fn draw_marks(
     x: f32,
     middle: f32,
     side: f32,
     tag: Tag,
     count: usize,
+    plain: bool,
     mut push: impl FnMut(DrawCommand),
 ) {
-    push(DrawCommand::TexturedQuad {
-        rect: Rect::new(x, middle - side * 0.5, side, side),
-        texture: texture(tag),
-        color: tint(tag),
-    });
-    if let Some(mark) = crate::ui_renderer::mark_texture(tag.verified, tag.tick, tag.trust) {
+    let head = head_width(tag, side, plain);
+    if plain {
+        if let Some(mark) = mark(tag) {
+            let small = side * PLAIN_SIDE;
+            push(DrawCommand::TexturedQuad {
+                rect: Rect::new(x + (side - small) * 0.5, middle - small * 0.5, small, small),
+                texture: mark,
+                color: Color::new(1.0, 1.0, 1.0, 1.0),
+            });
+        }
+    } else {
+        push(DrawCommand::TexturedQuad {
+            rect: Rect::new(x, middle - side * 0.5, side, side),
+            texture: texture(tag),
+            color: tint(tag),
+        });
+    }
+    if !plain && let Some(mark) = mark(tag) {
         let small = side * TRUST_SIDE;
         push(DrawCommand::TexturedQuad {
             rect: Rect::new(
@@ -112,7 +156,7 @@ pub(super) fn draw_marks(
         });
     }
     let (width, height, gap) = ribbon_size(side);
-    let mut at = x + side + gap;
+    let mut at = x + head + gap;
     for (medal, _) in tag.medals.iter().take(count) {
         let bar = Rect::new(at, middle - height * 0.5, width, height);
         ribbon(medal, bar, &mut push);
@@ -134,6 +178,7 @@ pub(super) fn push(list: &mut DrawList, name: Rect, side: f32, tag: Tag) -> Rect
         side,
         tag,
         count,
+        false,
         |command| {
             let _ = list.push(command);
         },

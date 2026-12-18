@@ -1,0 +1,32 @@
+[package]
+name = "sjk-crash-guard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Native crash capture on Windows: a helper process writes a minidump, reads it and forgets it"
+
+[target.'cfg(windows)'.dependencies]
+# The in-process exception handler and the IPC that asks the helper for a minidump
+# (EmbarkStudios crash-handling, MIT OR Apache-2.0).
+crash-handler = "0.8.1"
+minidumper = "0.11.0"
+# Reading the dump and walking the crashing thread's stack with the modules' own
+# unwind tables read from disk (rust-minidump, MIT). No symbol server, no symbols.
+minidump = "0.28.1"
+minidump-unwind = { version = "0.28.1", features = ["debuginfo-unwind"] }
+pollster = "1.0.0"
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+# Allowed `unsafe` like sjk-gpu-memory and sjk-pipeline-cache: the crash handler's
+# callback is an `unsafe` trait by contract, and waiting for the game and reading its
+# exit code are kernel32 calls. Each block says why it is sound
+# (undocumented_unsafe_blocks); the rest of the workspace keeps `unsafe_code = "forbid"`.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"

@@ -1364,6 +1364,22 @@ process's RAM in Task Manager.
   label = '...')`, then the causes and the video memory SJK held (allocator report), so a
   crash report says which texture a small card could not take; wgpu's own said only
   `Out of Memory` (Vin's crash in the main menu, 21/10/2026).
+- A lost device is named for what it is (`gpu_guard::watch_device_loss`, since
+  13/12/2026). When the driver gives up on the device (mostly a 3 to 6 GB card at the
+  end of its video memory), wgpu drops the errors that follow and only calls the
+  device-lost callback, which SJK did not set: the next buffer SJK made was silently
+  invalid and its first use panicked with "Buffer with '...' label is invalid", a
+  different crash group for each buffer (about 130 hub reports: 'SJK immutable Q3
+  material stage table', 'SJK world vertices', 'SJK clouds uniform' and others). Now
+  the callback logs `GPU device lost: reason Unknown, <wgpu's message>; video memory
+  <usage> of budget <budget> MiB, shared <MiB> MiB, card <MiB> MiB (<name>)` (DXGI's
+  figures; the callback runs inside wgpu, maybe with its locks held, so it does not
+  call into the device or panic) and remembers the loss. The next frame ends the game
+  with a panic saying `GPU device lost`, that line, and the video memory SJK held
+  (allocator report). A panic that comes first, on any thread (an invalid buffer), is
+  reported the same way by the crash report's hook, with its own place and message
+  below ([Crash reports](identity.md#crash-reports)). Not tried on a real loss: SJK
+  cannot cause one on purpose.
 - At start SJK reads the card's video memory before the first map
   ([video_memory.rs](../crates/sjk-viewer/src/video_memory.rs), through
   [sjk-gpu-memory](../crates/sjk-gpu-memory/src/lib.rs): DXGI's high-performance

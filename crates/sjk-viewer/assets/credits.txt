@@ -198,6 +198,7 @@ did: Click a name in the chat: their card stays open, to Whisper or Block them
 did: Crash reports to the SJK team, and world notes: tell the team what is wrong on a map
 did: Log requests: the SJK team asks a player for their logs, and reads crash reports in game
 did: Crash reports name what ran out of video memory; sent logs keep the crash's message
+did: The crash guard: crashes in drivers and Windows say where; a lost graphics card says so
 did: The quick wheel's live Force page and Toys page, Illuminate as a toy
 did: The pilot's vehicle HUD and crosshair, jetpacks, the spawn bubble and Force spheres
 did: Create game and its map picker, Import and the test list in the SJK look
@@ -631,7 +632,7 @@ link: Blackwolf1337's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=
 
 [Kushina]
 github: kushinaSJK
-role: Contributor: 51 merged pull requests; ideas for SJK
+role: Contributor: 56 merged pull requests; ideas for SJK
 did: #373 Rig model hair and other forked chains no longer jump about
 did: #374 Rig chains: limit, clearance, layer lines and levers; a bone's middle collides
 did: #377 Rig hair and capes trail behind a running player and keep out of the arms
@@ -690,6 +691,11 @@ did: #501 Shorter freezes when a player model comes in
 did: #482 Rig chains' springs take a long frame in steps of 1/60 s
 did: #483 Rig chains: taper, stiffer at the root than the tip
 did: #481 Rig chains keep out of the hands (hands)
+did: #478 Rig models: outline lines draw a toon outline
+did: #479 Rig chains: inertia, so hair swings on as the player starts, stops or turns
+did: #480 Rig chains: vary, so strands no longer move in lockstep
+did: #484 Rig chains: float, so hair and cloth drift up under water
+did: #487 Explosions and Force waves blow rig chains with drag
 link: Kushina's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK
 
 [Hormorn]
@@ -728,10 +734,12 @@ did: Holocron catch-up after a short day, and holocrons that count real play
 
 [Sanjisan]
 github: crazyidiot400-cyber
-role: Contributor: 3 merged pull requests; ideas for SJK
+role: Contributor: 5 merged pull requests; ideas for SJK
 did: #467 Rig models hold a two-handed hilt with the left hand on it
 did: #477 The left hand eases along the hilt and the elbow keeps its side
 did: #468 Anti-kiss: an allow list lets chosen players kiss
+did: #503 Rig models keep the saber blade out of the head in the red stance
+did: #506 The main menu's highlight fits a larger text size and letter spacing
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
 did: Solfox's and Creyon's hands and seams fixed (03/12/2026)

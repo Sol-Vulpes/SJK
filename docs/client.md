@@ -3716,6 +3716,22 @@ is: substitutions, colours, encrypted to an SJK player who takes encrypted whisp
 it: its choices are console commands of any kind (emotes, toys, weather), not lines of text,
 and running one by itself at a duel's start would run whatever the slot holds.
 
+**Auto-accept duels** (`cg_autoAcceptDuel`, Sol's request 17/12/2026, off by default,
+Settings > Chat next to the duel lines): a private duel challenge is accepted without a key.
+The challenged player reads `cp "<challenger> @@@PLDUELCHALLENGE"` (JA+'s Full Force:
+`"<challenger> \n^7 is challenging you in ^5Full Force"`), its name matched against
+`CS_PLAYERS` as the duel badges match theirs (a name two players share answers nobody).
+`engage_duel` names no one: the server traces 256 units from the origin to the eye plus
+the view, and accepts for whoever it strikes, so after 300 ms the view turns to the
+challenger over 150 ms, aimed so that trace passes through them, then the `engage_duel`
+`generic_cmd` goes on the next user command, as the key sends it. The view stays on the
+challenger. Only while idle: alive, saber in hand and not thrown, not swinging
+(`weaponTime`), not hurt in the last two seconds, not duelling, not in the free camera.
+A challenger out of reach, out of the snapshot, behind another player or blocked on this PC
+is not answered, nor any past 4.5 s (the challenge stands 5 s), and three a minute at most,
+so challenges cannot be used to pull a player's view around. The console says
+"Auto-accepted <name>'s duel." ([auto_duel.rs](../crates/sjk-viewer/src/auto_duel.rs)).
+
 Chat remains connected to the real server during intermission, including
 global/team/private composer messages and console/bound chat commands. Messages
 received during background loading are retained; its loading notice hides the HUD. The scoreboard reserves a separate left column for messages and the
@@ -3788,6 +3804,26 @@ sections below describe it. `classic` is JoF EJK's (EternalJK's), from its sourc
 JediofFreedom/JoF_EJK `beta` 10b940314; [EJK mode](#ejk-mode) sets it. The chat code
 branches on the style and on nothing else, and the SJK style draws what it drew before.
 The Settings search finds the row by `classic`, `composer`, `messagemode` and `say`.
+
+`pictures` (Sol, 14/12/2026; [chat/faces.rs](../crates/sjk-viewer/src/chat/faces.rs)) is
+SJK's chat with each sender's round picture where SJK's emblem goes, then the name, its
+emoji and the tick; no SJK emblem, client icon (JoF EternalJK's) or clan emblem (JoF's),
+and the box, composer, labels and behaviour of `sjk`. The picture is the one the sender
+picked at the hub; without one (no SJK, or none picked) their model's head icon cut round,
+as their nameplate shows it; without that either (an SJK chat sender not on this server, a
+model this PC lacks) the initial of their name on a colour of their own, as the cards
+draw it; an empty disc while it loads. The versions come from what the hub already sends
+(the claims on this server, the player's profile, the profiles fetched, the SJK chat's
+readers), read every 2 s; one head icon is cut a frame, by the frame
+(`hud_runtime::cut_head`, shared with the nameplates). Holocron drops and the SJK team's
+lines keep their own look.
+
+The SJK look's scoreboard follows it (Sol, 15/12/2026): each row's picture, the same
+one its chat lines show (`ChatOverlay::slot_face`), stands before the name where the JoF
+emblem went, on the rows and on the duel cards, and after the name the tick or trust
+mark stands alone where SJK's emblem (or the client icon) carried it, then the medal
+bars as before (`scoreboard/identity_mark.rs`, plain marks). The classic scoreboard
+keeps its own (its model icons are `cg_drawScoreboardIcons`).
 
 Lengths below are the game's virtual 640x480 units. With `cl_ratioFix` (on by default)
 JoF EJK multiplies every horizontal one by `widthRatioCoef`, so a unit is a 480th of the

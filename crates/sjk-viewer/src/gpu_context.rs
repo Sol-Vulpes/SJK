@@ -119,6 +119,7 @@ impl Context {
         }
         let hdr = crate::frame_target::aa::hdr::Settings::sample(console);
         crate::gpu_guard::name_uncaptured(&device);
+        crate::gpu_guard::watch_device_loss(&device);
         crate::world_materials::filtering::mips::compress::set_device(device.features());
         let capabilities = surface
             .as_ref()

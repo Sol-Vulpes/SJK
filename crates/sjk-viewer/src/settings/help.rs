@@ -1107,7 +1107,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::chat::style::CVAR,
-        "Classic is JoF EJK's chat: the message field at the top left, Tab changing channel, plain names, no pointer.",
+        "Classic is JoF EJK's chat, its field at the top left. Pictures puts each sender's picture in place of emblems, on the scoreboard too.",
     ),
     (
         "cg_chatBoxFontSize",
@@ -1335,6 +1335,10 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::chat::quiet::DUEL_CVAR,
         "Do not disturb turns on as each duel starts and off as it ends.",
+    ),
+    (
+        crate::auto_duel::CVAR,
+        "On: when someone challenges you, your view turns to them and accepts. Only while idle, never mid-fight, three a minute at most.",
     ),
     (
         crate::duel_lines::START_CVAR,

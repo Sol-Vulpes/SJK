@@ -61,9 +61,27 @@ pub(crate) struct DuelPairs {
     /// back (a demo seek), forgets every pair.
     feed: Option<i32>,
     last_time: i32,
+    /// The player who just challenged the local one, for `cg_autoAcceptDuel`
+    /// (`auto_duel`).
+    challenge: Option<u8>,
 }
 
 impl DuelPairs {
+    /// Read one server centre print (raw, before localisation) for a challenge to the
+    /// local player, named as a duel start is.
+    pub(crate) fn observe_centre_print(&mut self, text: &str, game: &GameState) {
+        if let Some(name) = crate::auto_duel::challenger_name(text)
+            && let Some(slot) = slot_named(game, name)
+        {
+            self.challenge = Some(slot);
+        }
+    }
+
+    /// The challenger [`Self::observe_centre_print`] last found, once.
+    pub(crate) fn take_challenge(&mut self) -> Option<u8> {
+        self.challenge.take()
+    }
+
     /// Read one server `print` (raw, before localisation) for a duel start.
     pub(crate) fn observe_print(&mut self, text: &str, game: &GameState) {
         let Some((challenged, rest)) = text.split_once(ACCEPT) else {

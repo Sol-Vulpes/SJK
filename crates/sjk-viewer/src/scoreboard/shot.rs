@@ -369,6 +369,14 @@ pub(super) fn append(gpu: &mut crate::GpuState, viewport: [f32; 2]) {
         }
         super::style::ScoreboardStyle::Sjk => {}
     }
+    // The chat's `pictures` style, as the live board asks it.
+    let now = std::time::Instant::now();
+    let mut faces = vec![crate::chat::faces::Face::Blank; crate::chat_mutes::SLOTS];
+    for row in rows.iter() {
+        if let Some(face) = gpu.chat.slot_face(row.client_num, &row.name, now) {
+            faces[usize::from(row.client_num)] = face;
+        }
+    }
     let header = SjkHeader {
         map: "mp/duel6",
         gametype: shot.gametype,
@@ -384,6 +392,7 @@ pub(super) fn append(gpu: &mut crate::GpuState, viewport: [f32; 2]) {
         ids: super::style::client_ids(gpu.console.as_ref()),
         deaths_rank: super::style::deaths_rank(gpu.console.as_ref()),
         fps: super::style::fps(gpu.console.as_ref()).then_some(240),
+        faces: gpu.chat.pictures().then_some(faces.as_slice()),
     };
     let measure = match gpu.game_fonts.sjk_metrics() {
         Some((display, body)) => Measure {
@@ -486,6 +495,7 @@ mod tests {
             ids: true,
             deaths_rank: false,
             fps: Some(240),
+            faces: None,
         }
     }
 

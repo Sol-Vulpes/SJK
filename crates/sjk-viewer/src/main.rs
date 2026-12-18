@@ -19,6 +19,7 @@ mod assets;
 mod audio;
 mod audio_mute;
 mod audio_output;
+mod auto_duel;
 mod auto_switch;
 mod avatar_command;
 mod avatars;
@@ -84,6 +85,7 @@ mod console_move;
 mod console_overlay;
 mod console_runtime;
 mod cosmetics;
+mod crash_guard;
 mod crash_report;
 mod crosshair_scan;
 mod cut_trace;
@@ -490,6 +492,10 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowAttributes, WindowId};
 fn main() {
+    // The crash guard's helper is this program started again: it does nothing else.
+    if crash_guard::serve_if_asked() {
+        return;
+    }
     log::init();
     platform::configure_main_stack();
     platform::raise_open_file_limit();
@@ -928,6 +934,8 @@ struct GpuState {
     /// (`cl.gcmdSentValue`): it rides on every command until the packet leaves.
     generic_command_sent: u8,
     anti_emote: anti_emote::State,
+    /// `cg_autoAcceptDuel`'s standing challenge (`auto_duel`).
+    auto_duel: auto_duel::AutoDuel,
     vfs: Option<Arc<VirtualFileSystem>>,
     pending_map_reload: bool,
     world_load_task: Option<session_transition::WorldLoadTask>,
@@ -1935,6 +1943,7 @@ impl GpuState {
             pending_generic_command: 0,
             generic_command_sent: 0,
             anti_emote: anti_emote::State::default(),
+            auto_duel: auto_duel::AutoDuel::default(),
             effects,
             sound_prefetch,
             vfs: Some(vfs),
@@ -2017,6 +2026,7 @@ impl GpuState {
         timing: &mut frame_pacing::budget::Timer,
     ) -> FrameStatus {
         use frame_pacing::budget::Phase;
+        gpu_guard::end_if_lost(&self.device);
         timing.mark(Phase::Shell);
         self.prepare_timed_frame(game_audio);
         // Before anything spawns this frame: trail puffs and impacts always fit.

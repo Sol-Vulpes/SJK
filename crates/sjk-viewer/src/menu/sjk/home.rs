@@ -665,11 +665,15 @@ pub(crate) fn build(
         let lit = chosen && home.focus == Focus::Arc;
         let size = if chosen { 68.0 } else { 44.0 };
         let [x, y] = entry_point(index, entries.len());
-        let words = crate::text::display_width(entry.label, size)
-            * crate::text::style::current().scale.max(0.5);
+        // The bubble holds the words as drawn: their width and height at the player's
+        // text size and letter spacing, grown about the line's middle as the text is
+        // (`TextStyle::place`), so a large size or wide spacing never pokes out. The hint under it moves down as much as the bubble grows.
+        let words = crate::text::styled_display_width(entry.label, size);
+        let tall = size * crate::text::style::current().scale.max(0.5);
+        let middle = y - size * 0.02;
         backdrop.item(
             canvas,
-            [x - 20.0, y - size * 0.6, words + 40.0, size * 1.16],
+            [x - 20.0, middle - tall * 0.58, words + 40.0, tall * 1.16],
             ENTRY_TOKEN + index as u16,
         );
         let colour = match (lit, chosen, entry.step) {
@@ -706,7 +710,7 @@ pub(crate) fn build(
                 canvas,
                 TextFamily::Body,
                 format_args!("{}", crate::terms::say(entry.hint)),
-                frame.rect(x + 2.0, y + 32.0, 520.0, 24.0),
+                frame.rect(x + 2.0, y + 38.0 + (tall - size) * 0.58, 520.0, 24.0),
                 18.0 * s,
                 color::muted(),
                 FontWeight::Regular,
