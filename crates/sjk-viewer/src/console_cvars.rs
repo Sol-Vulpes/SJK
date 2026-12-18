@@ -1678,6 +1678,14 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             archive,
             "Repeat the previous N packets' usercmds in every packet (0 to 5) so lost packets drop no move",
         ),
+        // SJK's: other players led, lost packets covered and corrections softened at
+        // a high ping (`high_ping_helper.rs`).
+        CvarDefinition::new(
+            crate::high_ping_helper::CVAR,
+            false,
+            archive,
+            "High ping helper: from a 60 ms ping draws other players half your ping ahead (at most 100 ms), repeats more commands while packets are lost and smooths corrections longer",
+        ),
         CvarDefinition::new(
             "cl_timeNudge",
             0_i64,

@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- High ping helper (`cg_highPingHelper`, Settings > Network, off by default): for a ping of 100 or more, other players are drawn nearer to where the server has them (half your ping ahead, at most 100 ms), lost packets are covered by repeating more commands, and prediction corrections glide instead of jumping _(Kushina)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.
