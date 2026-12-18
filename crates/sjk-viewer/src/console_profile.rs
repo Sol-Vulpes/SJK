@@ -44,6 +44,16 @@ impl ViewerConsole {
                 .extension_overrides
                 .push((sjk_client::PLUGIN_IDENTITY_KEY.to_owned(), value.to_owned()));
         }
+        // The player's clan password, where the server profile sends the key (JA+).
+        if let Some(value) = self
+            .text_value(sjk_client::CLAN_PASSWORD_KEY)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            userinfo
+                .extension_overrides
+                .push((sjk_client::CLAN_PASSWORD_KEY.to_owned(), value.to_owned()));
+        }
         Ok(userinfo)
     }
 
@@ -116,6 +126,18 @@ mod tests {
         console.set_cvar("snaps", "70000");
         console.set_cvar("rate", "-5");
         assert_eq!(console.rate_and_snaps(), (1_000, 1_000));
+    }
+
+    #[test]
+    fn the_clan_password_goes_into_the_userinfo_once_set() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        assert!(console.userinfo().unwrap().extension_overrides.is_empty());
+        assert!(console.set_cvar(sjk_client::CLAN_PASSWORD_KEY, "secret"));
+        assert_eq!(
+            console.userinfo().unwrap().extension_overrides,
+            [("cp_clanPwd".to_owned(), "secret".to_owned())]
+        );
     }
 
     #[test]

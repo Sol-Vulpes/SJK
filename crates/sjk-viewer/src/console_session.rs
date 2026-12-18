@@ -59,6 +59,13 @@ impl ViewerConsole {
                 CvarFlags::ARCHIVE,
                 "SJK staff only: the client plugin name sent to JA+ and jaPRO servers (what admins' amstatus shows); empty, or a key that is not staff, sends SJK's default for the server",
             ),
+            // Not USER_INFO either: sent only where the server profile sends the key (JA+).
+            CvarDefinition::new(
+                sjk_client::CLAN_PASSWORD_KEY,
+                "",
+                CvarFlags::ARCHIVE,
+                "JA+ clan password, sent to JA+ servers in place of \"none\"; empty sends \"none\"",
+            ),
             CvarDefinition::new(
                 "forcepowers",
                 "7-1-032330000000001333",
@@ -247,6 +254,7 @@ impl ViewerConsole {
             "cg_nameplate",
             "cg_nameplateBars",
             sjk_client::PLUGIN_IDENTITY_KEY,
+            sjk_client::CLAN_PASSWORD_KEY,
         ] {
             let dirty = Arc::clone(&overlay_dirty);
             cvars.on_change(name, move |_| dirty.store(true, Ordering::Release))?;

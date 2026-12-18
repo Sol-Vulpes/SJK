@@ -176,6 +176,7 @@ mod gpu_texture;
 mod graphics_quality;
 mod graphics_reload;
 mod ground_hud;
+mod hang_watch;
 mod held_view;
 mod hitch_log;
 mod holocron_banners;
@@ -502,6 +503,8 @@ fn main() {
     platform::configure_main_stack();
     platform::raise_open_file_limit();
     crash_report::install();
+    // On this thread, which runs the event loop: it watches that loop for freezes.
+    hang_watch::start();
     if let Err(error) = app_launch::run() {
         log::progress(format_args!("sjk: {error}"));
         crash_report::fatal_error(&error.to_string());

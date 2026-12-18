@@ -199,6 +199,7 @@ did: Crash reports to the SJK team, and world notes: tell the team what is wrong
 did: Log requests: the SJK team asks a player for their logs, and reads crash reports in game
 did: Crash reports name what ran out of video memory; sent logs keep the crash's message
 did: The crash guard: crashes in drivers and Windows say where; a lost graphics card says so
+did: A game that stops responding notes where every part of it hung, for the crash report
 did: The quick wheel's live Force page and Toys page, Illuminate as a toy
 did: The pilot's vehicle HUD and crosshair, jetpacks, the spawn bubble and Force spheres
 did: Create game and its map picker, Import and the test list in the SJK look

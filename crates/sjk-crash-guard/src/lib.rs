@@ -12,6 +12,11 @@
 //!   tables, read from the files on this PC), deletes it and hands the [`Crash`] to
 //!   its [`Watcher`]; when the game ends, [`watch`] returns its exit code.
 //!
+//! A freeze is caught the same way from the outside: the game's watchdog calls
+//! [`Guard::record_freeze`] when the main thread stopped, the helper writes a dump of
+//! the live game, walks every thread's stack ([`read_freeze`]) and hands the
+//! [`Freeze`] to its [`Watcher`]; the game runs on.
+//!
 //! The dump holds the game's memory (chat, the identity key): it never leaves the PC
 //! and is deleted as soon as it was read. Only the text [`Crash::message`] and
 //! [`Crash::backtrace`] write goes into a report: codes, module names, their versions
@@ -28,12 +33,17 @@ mod capture;
 mod dump;
 
 #[cfg(windows)]
-pub use capture::{Guard, Watcher, attach, watch};
+pub use capture::{Guard, Watcher, attach, current_thread_id, watch};
 #[cfg(windows)]
-pub use dump::read_dump;
+pub use dump::{read_dump, read_freeze};
 
 /// Frames a backtrace lists at most.
 pub const FRAMES_MAX: usize = 64;
+/// Frames a freeze lists at most for each thread but the main one.
+pub const OTHER_FRAMES_MAX: usize = 24;
+/// Characters a freeze's backtrace spends on other threads, after which it names how
+/// many it left out: the hub keeps 16 000 of a backtrace, from its start.
+pub const FREEZE_TEXT_MAX: usize = 13_000;
 
 /// What a native crash left: read from its minidump.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -244,6 +254,140 @@ impl Crash {
     }
 }
 
+/// One thread's stack, as a dump of a live game holds it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stack {
+    pub thread_id: u32,
+    pub thread_name: Option<String>,
+    /// The innermost frame first: where the thread was when the dump was written.
+    pub frames: Vec<Frame>,
+}
+
+impl Stack {
+    /// The thread as a report names it: `thread 1234 "main"`.
+    fn label(&self) -> String {
+        match &self.thread_name {
+            Some(name) => format!("thread {} \"{name}\"", self.thread_id),
+            None => format!("thread {}", self.thread_id),
+        }
+    }
+}
+
+/// What a dump of a frozen game told: every thread's stack, the main thread's first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Freeze {
+    /// How long the main thread had shown no frame when the dump was asked for.
+    pub frozen_ms: u64,
+    /// The main thread's stack; `None` when the dump did not hold it.
+    pub main: Option<Stack>,
+    /// The other threads (not the watchdog that asked), in the dump's order.
+    pub others: Vec<Stack>,
+    /// The modules of the frames listed, in the order they first appear.
+    pub modules: Vec<Module>,
+}
+
+impl Freeze {
+    /// The report's backtrace: the main thread's frames (at most [`FRAMES_MAX`]), then
+    /// the others' (at most [`OTHER_FRAMES_MAX`] each), threads with the very same
+    /// stack listed once (a pool's idle workers), until [`FREEZE_TEXT_MAX`]; then the
+    /// modules the listed frames are in with their versions.
+    pub fn backtrace(&self) -> String {
+        let seconds = self.frozen_ms / 1000;
+        let mut out = String::new();
+        let mut used: Vec<&str> = Vec::new();
+        match &self.main {
+            Some(main) => {
+                out.push_str(&format!(
+                    "Main {}, no frame for {seconds} s:\n",
+                    main.label()
+                ));
+                list(&mut out, &main.frames, FRAMES_MAX);
+                note_modules(&main.frames[..main.frames.len().min(FRAMES_MAX)], &mut used);
+            }
+            None => out.push_str(&format!(
+                "Main thread not in the dump (no frame for {seconds} s).\n"
+            )),
+        }
+        // Threads with one stack together, in the order the first of each comes.
+        let mut groups: Vec<(&[Frame], Vec<&Stack>)> = Vec::new();
+        for stack in &self.others {
+            let shown = &stack.frames[..stack.frames.len().min(OTHER_FRAMES_MAX)];
+            match groups.iter_mut().find(|(frames, _)| *frames == shown) {
+                Some((_, threads)) => threads.push(stack),
+                None => groups.push((shown, vec![stack])),
+            }
+        }
+        let mut left = 0;
+        for (index, (frames, threads)) in groups.iter().enumerate() {
+            if out.len() >= FREEZE_TEXT_MAX {
+                left = groups[index..]
+                    .iter()
+                    .map(|(_, threads)| threads.len())
+                    .sum();
+                break;
+            }
+            match threads.as_slice() {
+                [one] => out.push_str(&format!("{}:\n", capitalised(&one.label()))),
+                many => {
+                    let labels: Vec<String> = many.iter().map(|stack| stack.label()).collect();
+                    out.push_str(&format!(
+                        "{} threads with the same stack: {}:\n",
+                        many.len(),
+                        labels.join(", ")
+                    ));
+                }
+            }
+            list(&mut out, &threads[0].frames, OTHER_FRAMES_MAX);
+            note_modules(frames, &mut used);
+        }
+        if left > 0 {
+            out.push_str(&format!("... {left} threads more\n"));
+        }
+        let modules: Vec<&Module> = used
+            .iter()
+            .filter_map(|name| self.modules.iter().find(|module| module.name == *name))
+            .collect();
+        if !modules.is_empty() {
+            out.push_str("Modules in the stacks:\n");
+            for module in modules {
+                match &module.version {
+                    Some(version) => out.push_str(&format!("  {} {version}\n", module.name)),
+                    None => out.push_str(&format!("  {}\n", module.name)),
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Add the modules of `frames` not in `used` yet.
+fn note_modules<'a>(frames: &'a [Frame], used: &mut Vec<&'a str>) {
+    for frame in frames {
+        if let Some(module) = frame.module.as_deref()
+            && !used.contains(&module)
+        {
+            used.push(module);
+        }
+    }
+}
+
+/// `frames` as numbered lines, at most `max`, saying how many more there were.
+fn list(out: &mut String, frames: &[Frame], max: usize) {
+    for (index, frame) in frames.iter().take(max).enumerate() {
+        out.push_str(&format!("{index:3}: {frame}\n"));
+    }
+    if frames.len() > max {
+        out.push_str(&format!("     ... {} frames more\n", frames.len() - max));
+    }
+}
+
+fn capitalised(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
 /// The file name at the end of a module's path, either slash.
 pub fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
@@ -408,5 +552,95 @@ mod tests {
         );
         assert_eq!(file_name("/usr/lib/libc.so.6"), "libc.so.6");
         assert_eq!(file_name("sjk.exe"), "sjk.exe");
+    }
+
+    fn frame(module: &str, offset: u64) -> Frame {
+        Frame {
+            module: Some(module.to_owned()),
+            offset,
+            scanned: false,
+        }
+    }
+
+    fn idle(thread_id: u32, name: &str) -> Stack {
+        Stack {
+            thread_id,
+            thread_name: Some(name.to_owned()),
+            frames: vec![frame("ntdll.dll", 0x9f8a4), frame("sjk.exe", 0x55)],
+        }
+    }
+
+    #[test]
+    fn a_freeze_lists_the_main_thread_first_and_one_stack_once() {
+        let freeze = Freeze {
+            frozen_ms: 8_400,
+            main: Some(Stack {
+                thread_id: 100,
+                thread_name: None,
+                frames: vec![frame("nvoglv64.dll", 0x1234), frame("sjk.exe", 0x2f_0000)],
+            }),
+            others: vec![
+                idle(7, "rayon 0"),
+                Stack {
+                    thread_id: 8,
+                    thread_name: None,
+                    frames: vec![frame("sjk.exe", 0x77)],
+                },
+                idle(9, "rayon 1"),
+            ],
+            modules: vec![
+                Module {
+                    name: "nvoglv64.dll".to_owned(),
+                    version: Some("32.0.15.6110".to_owned()),
+                },
+                Module {
+                    name: "sjk.exe".to_owned(),
+                    version: None,
+                },
+                Module {
+                    name: "ntdll.dll".to_owned(),
+                    version: Some("10.0.26100.1".to_owned()),
+                },
+            ],
+        };
+        assert_eq!(
+            freeze.backtrace(),
+            "Main thread 100, no frame for 8 s:\n  \
+               0: nvoglv64.dll+0x1234\n  \
+               1: sjk.exe+0x2f0000\n\
+             2 threads with the same stack: thread 7 \"rayon 0\", thread 9 \"rayon 1\":\n  \
+               0: ntdll.dll+0x9f8a4\n  \
+               1: sjk.exe+0x55\n\
+             Thread 8:\n  \
+               0: sjk.exe+0x77\n\
+             Modules in the stacks:\n  \
+               nvoglv64.dll 32.0.15.6110\n  \
+               sjk.exe\n  \
+               ntdll.dll 10.0.26100.1\n"
+        );
+    }
+
+    #[test]
+    fn a_freeze_with_many_threads_stays_within_the_hubs_backtrace() {
+        let others = (0..400)
+            .map(|id| Stack {
+                thread_id: id,
+                thread_name: None,
+                frames: (0..40)
+                    .map(|depth| frame("sjk.exe", u64::from(id) * 100 + depth))
+                    .collect(),
+            })
+            .collect();
+        let freeze = Freeze {
+            frozen_ms: 9_000,
+            main: None,
+            others,
+            modules: Vec::new(),
+        };
+        let text = freeze.backtrace();
+        assert!(text.starts_with("Main thread not in the dump (no frame for 9 s).\n"));
+        assert!(text.len() < 16_000, "{}", text.len());
+        assert!(text.contains(" threads more\n"), "{text}");
+        assert!(text.contains("... 16 frames more\n"), "{text}");
     }
 }
