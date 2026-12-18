@@ -641,6 +641,7 @@ mod tests {
                 progress: 0,
                 unlocked: (index < 3).then_some(1),
                 waiting: false,
+                rivals: None,
             })
             .collect()
     }

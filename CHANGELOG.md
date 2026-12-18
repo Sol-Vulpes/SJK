@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Style Grandmaster achievements: a count that stops at 99 now says why. The Collection shows how many of the 10 different players you have beaten in that style ("3 / 10 different players") instead of "1 more to go" _(Sol, after Dante's and SimpleSmokie's reports)_
 - Your death animation plays once: pressing jump or attack while dead no longer makes your body fall again _(Kushina, PR #513)_
 - AT-ST: its head now turns up and down as the pilot aims, as in the original game, so everyone sees where it looks _(Kushina, PR #512)_
 - Tauntaun: the camera stops bouncing when you stop running; the seat sometimes kept the run animation after the tauntaun stood still _(Kushina, PR #515)_
