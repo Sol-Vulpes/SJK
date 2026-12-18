@@ -11,6 +11,18 @@ order), so tags already up when the player joins keep the slots' order; a placem
 or sequence in `PlacedTag` from the hub would order those too. Verified: a unit test of
 the order. Not seen in a game.
 
+## Join as spectator (18/12/2026)
+
+`personal/discord-1218`, based on `main` `c55d2889b`. AraLovesPlay's idea (Discord #ideas,
+13/12/2026): joining during a TDM match put them into it. SJK's own join did
+(`enter_play`'s `forcechanged "FREE"`, which a team game's `SetTeam` turns into the smaller
+team), not the server, which holds a new client as a spectator unless it sets
+`g_teamAutoJoin`. `cl_joinAsSpectator` (off by default, Settings > Network > Connection)
+sends the bare `forcechanged` instead and leaves later `nfr` replies teamless until the
+player picks a team ([client.md](client.md#join-as-spectator)). Verified: unit tests of the
+join's commands (off unchanged in every game type) and of the switch. Not tried on a
+server; a JA+ server's answer to a bare `forcechanged` is unknown.
+
 ## Auto-accept duels (17/12/2026)
 
 `personal/auto-accept-duel`, based on `main` `6d63b0dfd`. Sol's request: accept a private

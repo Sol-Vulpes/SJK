@@ -1830,6 +1830,10 @@ const HELP: &[(&str, &str)] = &[
         "cl_allowDownload",
         "Lets a server send the maps and packs you lack when you join, each checked. Off joins with the files you have.",
     ),
+    (
+        crate::join_spectator::CVAR,
+        "On: you join servers as a spectator with the team menu open, until you pick a team. A server that places players itself still does.",
+    ),
     // HUD+
     ("cg_crosshairSize", "Size of the crosshair."),
     ("cg_speedometer", "Shows how fast you move."),

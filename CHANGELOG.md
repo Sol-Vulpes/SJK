@@ -33,6 +33,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - Tags: where tags overlap, the one placed last is now drawn on top, the same every frame (tags already up when you join keep their old order) _(Sol, after rollembones' idea)_
+- Join as spectator (`cl_joinAsSpectator`, Settings > Network > Connection, off by default): joining a server you start as a spectator with the team menu open, instead of being put into the match going on _(Sol, after AraLovesPlay's idea)_
 
 ## 2026.1217.1 (Beta) | 17/12/2026
 

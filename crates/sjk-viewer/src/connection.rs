@@ -96,6 +96,12 @@ impl crate::GpuState {
                         .unwrap_or(1)
                         != 0,
                     self.console.as_ref().map(|c| c.guid_policy()),
+                    crate::join_spectator::join_team(
+                        self.console
+                            .as_ref()
+                            .and_then(|c| c.bool_cvar(crate::join_spectator::CVAR))
+                            .unwrap_or(false),
+                    ),
                 ));
             }
             Err(error) => {
@@ -323,6 +329,11 @@ impl crate::GpuState {
                     if !joined.forcepowers.is_empty() {
                         console.note_server_forcepowers(&joined.forcepowers);
                     }
+                    // Joined as a spectator by choice: a later `nfr` reply leaves the
+                    // player watching until they pick a team.
+                    if joined.team == Some(LegacyTeamChoice::Spectator) {
+                        console.note_team_choice(LegacyTeamChoice::Spectator);
+                    }
                 }
                 // A fresh join or completed map download establishes a new time anchor.
                 // Input may be due before another receive, so discard the old clock.
@@ -362,6 +373,7 @@ fn join_with_storage(
     userinfo: &LegacyUserInfo,
     storage: Option<Box<dyn sjk_client::download::DownloadStorage>>,
     guid: Option<crate::client_guid::Policy>,
+    team: LegacyTeamChoice,
     prepared: mpsc::SyncSender<GameState>,
     phases: mpsc::Sender<TimelinePhase>,
     map_known: impl FnOnce(String),
@@ -403,6 +415,7 @@ fn join_with_storage(
         userinfo,
         storage,
         guid.as_ref(),
+        team,
         prepared.clone(),
         phases.clone(),
     )?;
@@ -431,6 +444,7 @@ fn join_with_storage(
         userinfo,
         None,
         guid.as_ref(),
+        team,
         prepared,
         phases,
     )
@@ -482,6 +496,7 @@ fn join_socket(
     userinfo: &LegacyUserInfo,
     storage: Option<Box<dyn sjk_client::download::DownloadStorage>>,
     guid: Option<&crate::client_guid::Policy>,
+    team: LegacyTeamChoice,
     prepared: mpsc::SyncSender<GameState>,
     phases: mpsc::Sender<TimelinePhase>,
 ) -> Result<JoinedSession, Box<dyn Error>> {
@@ -521,12 +536,19 @@ fn join_socket(
         storage,
     )?;
     // Servers place a new client in spectator state; the stock join UI's
-    // Force-menu accept enters the team without a bounce.
+    // Force-menu accept enters the team without a bounce, or only confirms the
+    // profile when the player joins as a spectator (`crate::join_spectator`).
     let mut userinfo = userinfo.clone();
     log_pure_requirements(session.game_state());
-    match enter_play(&mut session, &mut userinfo, LegacyTeamChoice::Free) {
+    match enter_play(&mut session, &mut userinfo, team) {
         Ok(outcome) => {
-            if !outcome.active {
+            if team == LegacyTeamChoice::Spectator {
+                log::progress(format_args!(
+                    "join: as a spectator ({} 1, force profile confirmed={})",
+                    crate::join_spectator::CVAR,
+                    outcome.confirmed,
+                ));
+            } else if !outcome.active {
                 // Not a failure: the server has us, it just has not spawned
                 // us yet. A JA+ or JAPro server can hold a fresh client in
                 // spectator until it picks a team, and a mod's game module
@@ -545,6 +567,7 @@ fn join_socket(
                 session: Box::new(session),
                 timeline,
                 forcepowers: outcome.forcepowers,
+                team: Some(team),
             })
         }
         Err(error) => {

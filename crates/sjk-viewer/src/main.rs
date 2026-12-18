@@ -191,6 +191,7 @@ mod input_health;
 #[cfg(feature = "mod-jof")]
 mod jof_content;
 mod jof_tag;
+mod join_spectator;
 mod keybind_editor;
 mod kill_debug;
 mod lamp_lights;

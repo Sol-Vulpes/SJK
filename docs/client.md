@@ -892,6 +892,28 @@ the player in play, and at the latest after 3 seconds. Until 11/11/2026 only the
 `nfr` ended it, so every JA+ join sat the full 3 seconds under the loading screen
 with the player already in the game.
 
+### Join as spectator
+
+Settings > Network > Connection > Join as spectator (`cl_joinAsSpectator`, off by
+default; AraLovesPlay's idea, 18/12/2026) keeps a player who joins a server out of the
+match going on there ([join_spectator.rs](../crates/sjk-viewer/src/join_spectator.rs)).
+What put them in was SJK's own join, not the server: a server first holds a new client
+as a spectator (in team games `G_InitSessionData` always does unless the server sets
+`g_teamAutoJoin`; elsewhere `WP_InitForcePowers` parks a client whose profile it has not
+confirmed, with the stock Force menu), and the join answers with the menu's accept,
+`forcechanged "FREE"`, whose team `Cmd_ForceChanged_f` hands to `Cmd_Team_f`. In a team
+game `SetTeam` makes "free" the smaller team, so a player joining during a TDM match
+landed in it, where the stock client would have shown the team menu. On, the join sends
+the bare `forcechanged` (the stock menu's "SPECTATOR" path: the profile is confirmed, no
+team asked for, nor a duel's `team` command), ends as soon as the server has run it, and
+the team menu opens over the match as for any spectator. A later `nfr` reply also leaves
+the player watching until they pick a team; the first team they pick is the one it
+returns them to, as before, so nothing keeps them out once they choose. A server that
+places players itself (`g_teamAutoJoin`) still does: the setting only stops SJK asking.
+Off, the join is byte for byte what it was. Checked by unit tests
+(`join_commands`, `join_spectator`); not yet tried on a server, and the JA+ server's
+answer to a bare `forcechanged` from a spectator is not known (closed source).
+
 Opened on a server, the Force page takes the server's highest rank and free
 saber skills, which decide whether the server keeps the profile it is sent. What
 the server only will not let be used stays buyable and is marked: its disabled
