@@ -225,6 +225,7 @@ const GAMEPLAY: &[Section] = &[
             "cg_thirdPersonTargetDamp",
             "cg_wallGrabLock",
             "cg_heldViewLook",
+            "cg_spectatorFreeFly",
         ],
     ),
     section("Prediction", &["cg_predictLegacy", "cg_errorDecay"]),

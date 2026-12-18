@@ -9,6 +9,12 @@
 
 use super::*;
 
+/// Archived: a free spectator's camera flies as the drone does, through walls and up to
+/// anything, instead of the server's player-sized spectator box.
+pub(crate) const SPECTATOR_FLIGHT_CVAR: &str = "cg_spectatorFreeFly";
+/// [`SPECTATOR_FLIGHT_CVAR`]'s default.
+pub(crate) const DEFAULT_SPECTATOR_FLIGHT: bool = true;
+
 impl GpuState {
     /// Follow `cg_fakeNoclip`, switching it off when the player can no longer fly
     /// (`CG_PredictPlayerState`).
@@ -50,7 +56,21 @@ impl GpuState {
                 player.force_hand_extend(),
             );
         }
-        self.local_prediction.set_fake_noclip(wanted && allowed);
+        // A free spectator flies as the drone does (`cg_spectatorFreeFly`), through walls
+        // and up to anything; following a player (attack), the flight ends and the view
+        // locks onto them.
+        let spectating = sjk_game_jka::prediction_policy::spectator_flight_allowed(
+            player,
+            !local_prediction::predicts_local_view(player.movement_flags()),
+        ) && self
+            .console
+            .as_ref()
+            .and_then(|console| console.bool_cvar(SPECTATOR_FLIGHT_CVAR))
+            .unwrap_or(DEFAULT_SPECTATOR_FLIGHT);
+        self.local_prediction
+            .set_spectator_flight(spectating && !(wanted && allowed));
+        self.local_prediction
+            .set_fake_noclip((wanted && allowed) || spectating);
         self.local_prediction
             .set_free_camera(free_camera && allowed, player.weapon());
         self.detached_camera = free_camera && allowed;

@@ -1626,6 +1626,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Detached camera flight with a stationary server body; use /freecam",
         ),
         CvarDefinition::new(
+            crate::fake_noclip::SPECTATOR_FLIGHT_CVAR,
+            crate::fake_noclip::DEFAULT_SPECTATOR_FLIGHT,
+            archive,
+            "Free spectating: the camera flies through walls and up to anything, as the drone (SJK)",
+        ),
+        CvarDefinition::new(
             // JoF EJK fake noclip: fly locally with a stationary server body.
             "cg_fakeNoclip",
             0_i64,

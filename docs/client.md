@@ -1734,6 +1734,21 @@ switch under HUD, and first/third-person switching remains the Camera key rather
 than a persistent option. The damping rows (timing preset, camera and target damping)
 only act under `cg_cameraStyle sjk`; the default `ejk` style keeps its own camera.
 
+### Spectator free flight
+
+A free spectator is moved by the server (`SpectatorThink`, `g_active.c`) as a player-sized
+box (`PM_CheckDuck`'s 30 by 30 by 64 units, `MASK_PLAYERSOLID`): it stops at walls, does
+not fit through narrow gaps and cannot come down to the floor. With `cg_spectatorFreeFly`
+(archived, on by default; Settings > Advanced > Gameplay > Camera, Spectator free flight)
+the camera flies as the drone's (`freecam`) does instead: the fake noclip's flight
+([fake_noclip.rs](../crates/sjk-viewer/src/fake_noclip.rs)), through walls and up to
+anything, every map area drawn. Unlike `freecam`, the server's spectator is still sent
+the command as it is (`LocalPrediction::command_for_server`), so it follows the camera
+as far as its box goes (what the server sends is still seen from there), and attack still
+cycles to a player to follow (`Cmd_FollowCycle_f`): following, the flight ends and the
+view locks onto them; leaving follow (jump), it flies again from there. Off, the stock
+spectator box moves the view.
+
 ### Camera control
 
 Camera control (named Shot controls until 08/10/2026) is a panel for framing

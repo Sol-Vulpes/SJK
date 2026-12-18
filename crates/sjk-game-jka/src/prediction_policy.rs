@@ -202,6 +202,13 @@ pub fn interpolation(
 /// all of the opponent's (Nib's hub report #209, 30/10/2026). jaPRO leaves duels out of
 /// its own chat protection (`g_godChat`, `!ps.duelInProgress`); SJK keeps the flight out
 /// of them instead, so a duel starting ends it.
+/// A free spectator's flight (`cg_spectatorFreeFly`): the camera flies locally through
+/// walls, as the drone does, while the server's spectator is sent the same movement and
+/// buttons. Only a free spectator (`PM_SPECTATOR`), never one following a player.
+pub fn spectator_flight_allowed(player: &PlayerState, following: bool) -> bool {
+    !following && player.movement_type() == crate::PM_SPECTATOR
+}
+
 pub fn fake_noclip_allowed(player: &PlayerState, following: bool) -> bool {
     const PM_DEAD: u8 = 5;
     !(following
@@ -311,6 +318,14 @@ mod tests {
         let marked = player_with(&[(89, 4)]);
         assert!(japlus_special_kick(&marked));
         assert!(!japlus_special_kick(&PlayerState::default()));
+    }
+
+    #[test]
+    fn only_a_free_spectator_flies_free() {
+        let spectator = player_with(&[(63, u32::from(crate::PM_SPECTATOR))]);
+        assert!(spectator_flight_allowed(&spectator, false));
+        assert!(!spectator_flight_allowed(&spectator, true), "following");
+        assert!(!spectator_flight_allowed(&PlayerState::default(), false));
     }
 
     #[test]

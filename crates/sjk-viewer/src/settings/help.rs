@@ -75,6 +75,10 @@ const SHORT_LABELS: &[(&str, &str)] = &[
     ("cg_thirdPersonTargetDamp", "Target damping"),
     ("cg_wallGrabLock", "Lock wall-grab camera"),
     (crate::held_view::LOOK_CVAR, "Free look when held"),
+    (
+        crate::fake_noclip::SPECTATOR_FLIGHT_CVAR,
+        "Spectator flight",
+    ),
     ("cg_predictLegacy", "Prediction"),
     ("cg_errorDecay", "Error smoothing"),
     (crate::ghost_replay::SHOWCASE_CVAR, "Showcase tools"),
@@ -1526,6 +1530,10 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::held_view::LOOK_CVAR,
         "On lets the mouse look around while a kick, knockdown, kiss or grapple holds your view; the camera may shake.",
+    ),
+    (
+        crate::fake_noclip::SPECTATOR_FLIGHT_CVAR,
+        "On: spectating, the camera flies through walls and close to anything, as the drone. Attack still follows a player.",
     ),
     (
         "cg_errorDecay",
