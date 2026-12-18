@@ -393,6 +393,65 @@ guard after 12 s` (the launcher's words for the codes). Then it removes the mark
 ends. The guard follows `cl_crashReports`: it reads `config.cfg` and the game tells it
 each change. Not on Linux or macOS, where the marker alone still tells an unclean exit.
 
+**Freezes** (since 18/12/2026, after the joins that froze on 2026.1218.1 reached the hub
+only as `SJK closed with exit code 0xCFFFFFFF`: Windows ending a window that does not
+respond). [hang_watch.rs](../crates/sjk-viewer/src/hang_watch.rs) is a watchdog thread
+`main` starts on the event loop's thread. The loop beats at every `about_to_wait`, which
+winit calls after each batch of events, minimised or hidden too (the loop still wakes at
+its frame deadline); a beat says until when the loop may sleep, and that time never
+counts, nor a pause of the whole process (the watchdog's own one-second look coming 4 s
+late or more: the PC asleep, a debugger). Nothing is watched before the first beat, so
+the start before the window is not. 8 s without a beat (past Windows' 5 s "not
+responding", and longer than the loads the loop runs inline take) makes the watchdog
+ask the guard, once per freeze, for the stacks: on a connection of its own (a dump
+request ends its connection in `minidumper`, and the crash handler's must stay), it sends
+the main thread's id, its own and the time frozen, then asks for a dump without an
+exception. The guard writes a dump of the running game (paused while it is written),
+walks every thread's stack with the same unwind tables, deletes the dump and writes
+`crashes/freeze-<pid>.txt`; the watchdog copies it into the session log straight away
+(not into the trail, whose lines before the freeze the report's log is for):
+
+```text
+Main thread 14212, no frame for 8 s:
+  0: ntdll.dll+0x16a054
+  1: ntdll.dll+0x88fd2
+  2: KERNELBASE.dll+0xddce7
+  3: sjk.exe+0x343ff0
+  ...
+Thread 40216 "crash guard":
+  ...
+3 threads with the same stack: thread 7864, thread 44680, thread 6956:
+  0: ntdll.dll+0x16a0b4
+  1: ntdll.dll+0x24d0d
+  2: kernel32.dll+0x2dda6
+  3: ntdll.dll+0xc9c5b
+Modules in the stacks:
+  ntdll.dll 6.2.26100.9974
+  KERNELBASE.dll 6.2.26100.9974
+  sjk.exe
+  kernel32.dll 6.2.26100.9974
+```
+
+The main thread comes first with up to 64 frames, then the others (not the watchdog,
+which waits for the dump) with up to 24 each, threads with the very same frames once (a
+pool's idle workers), until about 13 000 characters (then `... N threads more`), then
+the modules with their versions; the hub keeps 16 000.
+If the game ends with the file still there (Windows ending it, the player ending it in
+Task Manager), the guard's exit-code report carries it as its backtrace, its thread is
+`main` and its message says how long the game stood:
+
+```text
+SJK closed with exit code 0xCFFFFFFF, caught by the crash guard after 312 s
+It had stopped responding: a freeze of 40 s, the main thread showing no frame until the
+end. Every thread's stack, taken 8 s into the freeze, is the backtrace.
+```
+
+If beats come again, the game recovered: the watchdog removes the file, so no report
+carries it, and the session log says `main thread froze for 11.5 s, stack recorded; it
+recovered, so no report is sent` (the stacks stay above it in the log). A later freeze
+is recorded again. Without the guard (Linux, macOS, or a guard that did not start) the
+session log only says how long the game has not responded.
+
 The trail is every console line as it is kept (through `Shell::set_line_tap`), colour
 codes removed, except chat lines (`push_chat_line` keeps them out) and the echo of a
 chat message typed in the console (`say`, `say_team`, `tell`: `CHAT_COMMANDS` in

@@ -16,6 +16,13 @@
 //!   the launcher nor the next start writes a second, vaguer one;
 //! - when the game ended with its marker still there and no report of its own (a fast
 //!   fail, which no handler sees, or the game killed), it keeps one with the exit code;
+//! - when the game froze (its freeze watchdog, `hang_watch`, asked through
+//!   [`record_freeze`]), the guard writes a dump of the running game, walks every
+//!   thread's stack, deletes the dump and writes the stacks to `freeze-<pid>.txt`
+//!   (the game puts them in its session log). If the game then ends without
+//!   recovering (Windows ending a game that does not respond, `0xCFFFFFFF`), its
+//!   report from the exit code carries them as its backtrace, with how long the game
+//!   stood; if it recovers, the game removes the file ([`forget_freeze`]);
 //! - either way it removes the dead game's marker.
 //!
 //! Reports are kept to be sent only while `cl_crashReports` is on: the guard reads it
@@ -34,6 +41,60 @@ static GUARD: std::sync::OnceLock<sjk_crash_guard::Guard> = std::sync::OnceLock:
 /// What the guard was last told of `cl_crashReports`: 0, 1, or 2 for nothing yet.
 #[cfg(windows)]
 static TOLD: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
+
+/// The file where the guard leaves the stacks of game `pid`'s ongoing freeze.
+#[cfg(any(windows, test))] // the crash guard runs on Windows only
+fn freeze_path(crash_dir: &Path, pid: u32) -> std::path::PathBuf {
+    crash_dir.join(format!("freeze-{pid}.txt"))
+}
+
+/// The calling thread's id, as the crash guard names threads; `None` where there is
+/// no crash guard.
+pub(crate) fn current_thread_id() -> Option<u32> {
+    #[cfg(windows)]
+    {
+        Some(sjk_crash_guard::current_thread_id())
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Have the guard record every thread's stack of this game, whose main thread
+/// (`main_thread`) showed no frame for `frozen`: the stacks as the report will carry
+/// them. Waits while the guard writes and reads the dump (the game is paused for the
+/// writing).
+pub(crate) fn record_freeze(
+    main_thread: u32,
+    frozen: std::time::Duration,
+) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        let guard = GUARD.get().ok_or("the crash guard is off")?;
+        let dir = crate::crash_report::directory().ok_or("no crash folder")?;
+        let path = freeze_path(&dir, std::process::id());
+        let _ = std::fs::remove_file(&path);
+        guard
+            .record_freeze(main_thread, frozen)
+            .map_err(|error| error.to_string())?;
+        std::fs::read_to_string(&path).map_err(|_| {
+            "the crash guard wrote no stacks (it could not write or read the dump)".to_owned()
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (main_thread, frozen);
+        Err("no crash guard on this system".to_owned())
+    }
+}
+
+/// The game recovered from the freeze it recorded: no report carries its stacks.
+pub(crate) fn forget_freeze() {
+    if let Some(dir) = crate::crash_report::directory() {
+        let _ = std::fs::remove_file(freeze_path(&dir, std::process::id()));
+    }
+}
 
 /// Run as the guard when this process was started as one, and say so: `main` then
 /// returns at once.
@@ -148,11 +209,21 @@ fn exit_message(code: u32, uptime: u64, no_dump: Option<&str>) -> String {
     message
 }
 
+/// What an exit report adds when the game was frozen: it showed no frame for
+/// `frozen` s before it ended, and its stacks were taken `taken` s in.
+#[cfg(any(windows, test))] // the crash guard runs on Windows only
+fn freeze_line(frozen: u64, taken: u64) -> String {
+    format!(
+        "\nIt had stopped responding: a freeze of {frozen} s, the main thread showing no frame \
+         until the end. Every thread's stack, taken {taken} s into the freeze, is the backtrace."
+    )
+}
+
 #[cfg(windows)]
 mod guard {
-    use super::{SEND, exit_message, reports_off};
+    use super::{SEND, exit_message, freeze_line, freeze_path, reports_off};
     use crate::crash_report;
-    use sjk_crash_guard::{Crash, Watcher};
+    use sjk_crash_guard::{Crash, Freeze, Watcher};
     use std::ffi::OsString;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -172,6 +243,8 @@ mod guard {
         reported: AtomicBool,
         /// Why a dump asked for gave nothing.
         failed: Mutex<Option<String>>,
+        /// The last freeze recorded: how long the game had stood then, and when.
+        froze: Mutex<Option<(u64, Instant)>>,
     }
 
     impl Guard {
@@ -213,6 +286,24 @@ mod guard {
             }
         }
 
+        fn froze(&self, freeze: Result<Freeze, String>) {
+            let path = freeze_path(&self.dir, self.pid);
+            match freeze {
+                Ok(freeze) => {
+                    let home = std::env::var("USERPROFILE").unwrap_or_default();
+                    let text = sjk_identity::crash::without_home(&freeze.backtrace(), &home);
+                    if std::fs::write(&path, text).is_ok() {
+                        *self.froze.lock().unwrap_or_else(|e| e.into_inner()) =
+                            Some((freeze.frozen_ms / 1000, Instant::now()));
+                    }
+                }
+                // No stacks: the game's watchdog says so in its session log.
+                Err(_) => {
+                    let _ = std::fs::remove_file(&path);
+                }
+            }
+        }
+
         fn message(&self, kind: u32, bytes: &[u8]) {
             if kind == SEND
                 && let [value @ (0 | 1)] = bytes
@@ -242,6 +333,7 @@ mod guard {
             send: AtomicU8::new(2),
             reported: AtomicBool::new(false),
             failed: Mutex::new(None),
+            froze: Mutex::new(None),
         });
         let exit = sjk_crash_guard::watch(Path::new(socket), pid, guard.clone());
         finish(&guard, exit.ok());
@@ -250,6 +342,10 @@ mod guard {
     /// After the game ended with `exit`: a report from its exit code when it left its
     /// marker and no report, and its marker gone.
     fn finish(guard: &Guard, exit: Option<u32>) {
+        // Still there: the game had not recovered from the freeze it recorded.
+        let freeze_file = freeze_path(&guard.dir, guard.pid);
+        let stacks = std::fs::read_to_string(&freeze_file).ok();
+        let _ = std::fs::remove_file(&freeze_file);
         let marker = crash_report::marker_path(&guard.dir, guard.pid);
         if !marker.exists() {
             // A clean exit, or the launcher already turned it into a report.
@@ -269,6 +365,14 @@ mod guard {
                 .take();
             let mut report = crash_report::guarded_report(&guard.dir, guard.pid, guard.uptime());
             report.message = exit_message(code, report.uptime, failed.as_deref());
+            let froze = *guard.froze.lock().unwrap_or_else(|e| e.into_inner());
+            if let (Some(stacks), Some((taken, when))) = (stacks, froze) {
+                report
+                    .message
+                    .push_str(&freeze_line(taken + when.elapsed().as_secs(), taken));
+                report.backtrace = stacks;
+                "main".clone_into(&mut report.thread);
+            }
             crash_report::keep(&guard.dir, &report, guard.send());
         }
         let _ = std::fs::remove_file(marker);
@@ -288,6 +392,7 @@ mod guard {
                 send: AtomicU8::new(1),
                 reported: AtomicBool::new(false),
                 failed: Mutex::new(None),
+                froze: Mutex::new(None),
             }
         }
 
@@ -398,6 +503,83 @@ mod guard {
             assert!(!crash_report::marker_path(&dir, 53).exists());
         }
 
+        fn freeze() -> Freeze {
+            Freeze {
+                frozen_ms: 8_200,
+                main: Some(sjk_crash_guard::Stack {
+                    thread_id: 3,
+                    thread_name: None,
+                    frames: vec![sjk_crash_guard::Frame {
+                        module: Some("sjk.exe".to_owned()),
+                        offset: 0x4242,
+                        scanned: false,
+                    }],
+                }),
+                ..Freeze::default()
+            }
+        }
+
+        #[test]
+        fn a_game_ended_while_frozen_is_reported_with_every_threads_stack() {
+            let (_config, dir) = session(55);
+            let guard = guard(&dir, 55);
+            guard.froze(Ok(freeze()));
+            let stacks = std::fs::read_to_string(freeze_path(&dir, 55)).unwrap();
+            assert!(
+                stacks.starts_with("Main thread 3, no frame for 8 s:\n"),
+                "{stacks}"
+            );
+            finish(&guard, Some(0xCFFF_FFFF));
+            let reports = pending(&dir);
+            assert_eq!(reports.len(), 1);
+            let report = &reports[0];
+            eprintln!("{}\n{}", report.message, report.backtrace);
+            assert!(
+                report
+                    .message
+                    .starts_with("SJK closed with exit code 0xCFFFFFFF, caught by the crash guard"),
+                "{}",
+                report.message
+            );
+            assert!(
+                report
+                    .message
+                    .contains("\nIt had stopped responding: a freeze of 8 s"),
+                "{}",
+                report.message
+            );
+            assert!(report.message.contains("taken 8 s into the freeze"));
+            assert_eq!(report.backtrace, stacks);
+            assert!(report.backtrace.contains("  0: sjk.exe+0x4242\n"));
+            assert_eq!(report.thread, "main");
+            assert!(!freeze_path(&dir, 55).exists());
+        }
+
+        #[test]
+        fn a_freeze_the_game_recovered_from_stays_out_of_its_report() {
+            let (_config, dir) = session(56);
+            let guard = guard(&dir, 56);
+            guard.froze(Ok(freeze()));
+            // The game recovered: it removed the stacks (`forget_freeze`).
+            std::fs::remove_file(freeze_path(&dir, 56)).unwrap();
+            finish(&guard, Some(1));
+            let reports = pending(&dir);
+            assert_eq!(reports.len(), 1);
+            assert!(!reports[0].message.contains("stopped responding"));
+            assert!(reports[0].backtrace.is_empty());
+        }
+
+        #[test]
+        fn a_clean_exit_after_a_freeze_leaves_nothing() {
+            let (_config, dir) = session(57);
+            let guard = guard(&dir, 57);
+            guard.froze(Ok(freeze()));
+            std::fs::remove_file(crash_report::marker_path(&dir, 57)).unwrap();
+            finish(&guard, Some(0));
+            assert!(pending(&dir).is_empty());
+            assert!(!freeze_path(&dir, 57).exists());
+        }
+
         #[test]
         fn with_reports_off_only_the_text_is_kept() {
             let (_config, dir) = session(54);
@@ -438,6 +620,19 @@ mod tests {
             exit_message(1, 3, Some("the dump could not be written")),
             "SJK closed with exit code 1, caught by the crash guard after 3 s\n\
              No crash dump: the dump could not be written"
+        );
+    }
+
+    #[test]
+    fn a_freeze_line_says_how_long_and_when_the_stacks_were_taken() {
+        assert_eq!(
+            freeze_line(40, 8),
+            "\nIt had stopped responding: a freeze of 40 s, the main thread showing no frame \
+             until the end. Every thread's stack, taken 8 s into the freeze, is the backtrace."
+        );
+        assert_eq!(
+            freeze_path(Path::new("crashes"), 12),
+            Path::new("crashes").join("freeze-12.txt")
         );
     }
 

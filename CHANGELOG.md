@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- When the game stops responding for 8 seconds, SJK now notes where every part of it was stuck, in its session log at once and, if Windows then closes the game, in the crash report sent to the SJK team, so freezes like the joins of 2026.1218.1 can be found and fixed. A game that recovers sends nothing _(Sol)_
+
 ## 2026.1218.2 (Beta) | 18/12/2026
 
 A hotfix: joining a server no longer freezes the game.

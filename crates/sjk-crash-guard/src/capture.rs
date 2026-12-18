@@ -1,23 +1,31 @@
 //! The two ends of the capture: [`attach`] in the game, [`watch`] in the helper.
 
-use crate::{Crash, read_dump};
+use crate::{Crash, Freeze, read_dump, read_freeze};
 use minidumper::{LoopAction, MinidumpBinary, ServerHandler, SocketName};
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{
     GetExitCodeProcess, INFINITE, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
     PROCESS_SYNCHRONIZE, WaitForSingleObject,
 };
 
+/// The message kind that says the next dump is of a frozen game, not of a crash:
+/// the main thread's id, the watchdog's id (both `u32`) and the milliseconds since the
+/// main thread's last frame (`u64`), little-endian. [`Guard::message`] refuses it.
+const FREEZE: u32 = 0x4652_5A00;
+
 /// The game's end of the capture: while it lives, an exception no code handles asks
 /// the helper for a minidump and the game waits for it before it ends. Keep it for
 /// the whole session; dropping it removes the handler.
 pub struct Guard {
     client: Arc<minidumper::Client>,
+    /// The helper's socket, for a connection of its own to each freeze's dump.
+    socket: PathBuf,
     _handler: crash_handler::CrashHandler,
 }
 
@@ -25,10 +33,62 @@ impl Guard {
     /// Send the helper a message of `kind` (its [`Watcher::message`]): settings it
     /// should follow, such as whether reports are kept to be sent.
     pub fn message(&self, kind: u32, bytes: &[u8]) -> io::Result<()> {
+        if kind == FREEZE {
+            return Err(io::Error::other(
+                "that message kind is the crash guard's own",
+            ));
+        }
         self.client
             .send_message(kind, bytes)
             .map_err(io::Error::other)
     }
+
+    /// Ask the helper for every thread's stack of this game, which runs on: the main
+    /// thread (`main_thread`, its [`current_thread_id`]) showed no frame for `frozen`.
+    /// Call it from another thread (a watchdog), which waits until the helper's
+    /// [`Watcher::froze`] returned. The game is paused while the dump is written.
+    ///
+    /// A dump request ends the connection it came on in `minidumper`, so this one
+    /// opens its own: the crash handler's stays for a crash.
+    pub fn record_freeze(&self, main_thread: u32, frozen: Duration) -> io::Result<()> {
+        let client = minidumper::Client::with_name(SocketName::Path(&self.socket))
+            .map_err(io::Error::other)?;
+        let watchdog = current_thread_id();
+        let frozen_ms = u64::try_from(frozen.as_millis()).unwrap_or(u64::MAX);
+        client
+            .send_message(FREEZE, freeze_message(main_thread, watchdog, frozen_ms))
+            .map_err(io::Error::other)?;
+        // No exception: the dump holds every thread as it is, the watchdog's waiting.
+        let context = crash_handler::CrashContext {
+            exception_pointers: std::ptr::null(),
+            exception_code: 0,
+            process_id: std::process::id(),
+            thread_id: watchdog,
+        };
+        client.request_dump(&context).map_err(io::Error::other)
+    }
+}
+
+/// The calling thread's id, as a dump names threads.
+pub fn current_thread_id() -> u32 {
+    // SAFETY: GetCurrentThreadId takes nothing and cannot fail.
+    unsafe { windows::Win32::System::Threading::GetCurrentThreadId() }
+}
+
+fn freeze_message(main_thread: u32, watchdog: u32, frozen_ms: u64) -> [u8; 16] {
+    let mut bytes = [0; 16];
+    bytes[..4].copy_from_slice(&main_thread.to_le_bytes());
+    bytes[4..8].copy_from_slice(&watchdog.to_le_bytes());
+    bytes[8..].copy_from_slice(&frozen_ms.to_le_bytes());
+    bytes
+}
+
+/// What a [`FREEZE`] message says: main thread, watchdog, milliseconds frozen.
+fn read_freeze_message(bytes: &[u8]) -> Option<(u32, u32, u64)> {
+    let main = u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?);
+    let watchdog = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?);
+    let frozen = u64::from_le_bytes(bytes.get(8..16)?.try_into().ok()?);
+    Some((main, watchdog, frozen))
 }
 
 /// Connect to the helper listening at `socket` and attach the crash handler. Fails
@@ -51,6 +111,7 @@ pub fn attach(socket: &Path) -> io::Result<Guard> {
     let handler = crash_handler::CrashHandler::attach(event).map_err(io::Error::other)?;
     Ok(Guard {
         client,
+        socket: socket.to_owned(),
         _handler: handler,
     })
 }
@@ -62,6 +123,9 @@ pub trait Watcher: Send + Sync + 'static {
     /// The crash a dump told, or why there is none. The game waits until this
     /// returns, so what is written here is on disk before the game ends.
     fn crashed(&self, crash: Result<Crash, String>);
+    /// What a dump [`Guard::record_freeze`] asked for told, or why there is none.
+    /// The game runs on once this returns.
+    fn froze(&self, freeze: Result<Freeze, String>);
     /// A message the game sent with [`Guard::message`].
     fn message(&self, kind: u32, bytes: &[u8]);
 }
@@ -80,6 +144,7 @@ pub fn watch(socket: &Path, game: u32, watcher: Arc<dyn Watcher>) -> io::Result<
         let handler = Box::new(Handler {
             watcher,
             dump: Mutex::new(None),
+            freeze: Mutex::new(None),
         });
         std::thread::Builder::new()
             .name("crash guard".to_owned())
@@ -96,6 +161,26 @@ struct Handler {
     watcher: Arc<dyn Watcher>,
     /// The dump being written, to delete even when writing it failed.
     dump: Mutex<Option<PathBuf>>,
+    /// The freeze the next dump is of, from its [`FREEZE`] message.
+    freeze: Mutex<Option<(u32, u32, u64)>>,
+}
+
+impl Handler {
+    fn delete_dump(&self) {
+        if let Some(path) = self.dump.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// `what` the dump written at `path` says, a panic in reading it caught.
+fn read<T>(
+    path: &Result<PathBuf, String>,
+    what: impl FnOnce(&Path) -> Result<T, String>,
+) -> Result<T, String> {
+    let path = path.as_deref().map_err(Clone::clone)?;
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| what(path)))
+        .unwrap_or_else(|_| Err("reading the dump failed".to_owned()))
 }
 
 impl ServerHandler for Handler {
@@ -110,23 +195,35 @@ impl ServerHandler for Handler {
     }
 
     fn on_minidump_created(&self, result: Result<MinidumpBinary, minidumper::Error>) -> LoopAction {
-        let crash = match result {
+        let freeze = self.freeze.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let path = match result {
             Ok(binary) => {
                 drop(binary.file);
-                std::panic::catch_unwind(|| read_dump(&binary.path))
-                    .unwrap_or_else(|_| Err("reading the dump failed".to_owned()))
+                Ok(binary.path)
             }
             Err(error) => Err(format!("the dump could not be written: {error}")),
         };
-        if let Some(path) = self.dump.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = std::fs::remove_file(path);
+        match freeze {
+            Some((main, watchdog, frozen_ms)) => {
+                let freeze = read(&path, |path| read_freeze(path, main, watchdog, frozen_ms));
+                self.delete_dump();
+                self.watcher.froze(freeze);
+            }
+            None => {
+                let crash = read(&path, read_dump);
+                self.delete_dump();
+                self.watcher.crashed(crash);
+            }
         }
-        self.watcher.crashed(crash);
         LoopAction::Continue
     }
 
     fn on_message(&self, kind: u32, buffer: Vec<u8>) {
-        self.watcher.message(kind, &buffer);
+        if kind == FREEZE {
+            *self.freeze.lock().unwrap_or_else(|e| e.into_inner()) = read_freeze_message(&buffer);
+        } else {
+            self.watcher.message(kind, &buffer);
+        }
     }
 }
 
@@ -183,6 +280,7 @@ mod tests {
     struct Seen {
         dump: PathBuf,
         crashes: Mutex<Vec<Result<Crash, String>>>,
+        freezes: Mutex<Vec<Result<Freeze, String>>>,
         messages: Mutex<Vec<(u32, Vec<u8>)>>,
     }
 
@@ -193,22 +291,41 @@ mod tests {
         fn crashed(&self, crash: Result<Crash, String>) {
             self.crashes.lock().unwrap().push(crash);
         }
+        fn froze(&self, freeze: Result<Freeze, String>) {
+            self.freezes.lock().unwrap().push(freeze);
+        }
         fn message(&self, kind: u32, bytes: &[u8]) {
             self.messages.lock().unwrap().push((kind, bytes.to_vec()));
         }
     }
 
-    /// The child: attach to the test's helper, say hello, then write to an address
-    /// nothing maps.
-    fn crash_as_the_child(socket: &Path) -> ! {
-        let guard = (0..400)
+    impl Seen {
+        fn new(dump: PathBuf) -> Arc<Self> {
+            Arc::new(Self {
+                dump,
+                crashes: Mutex::new(Vec::new()),
+                freezes: Mutex::new(Vec::new()),
+                messages: Mutex::new(Vec::new()),
+            })
+        }
+    }
+
+    /// Attach to the test's helper at `socket`, which is starting.
+    fn attach_as_the_child(socket: &Path) -> Guard {
+        (0..400)
             .find_map(|_| {
                 attach(socket).ok().or_else(|| {
                     std::thread::sleep(std::time::Duration::from_millis(25));
                     None
                 })
             })
-            .expect("the test's helper listens");
+            .expect("the test's helper listens")
+    }
+
+    /// The child: attach to the test's helper, say hello, then write to an address
+    /// nothing maps.
+    fn crash_as_the_child(socket: &Path) -> ! {
+        let guard = attach_as_the_child(socket);
         guard.message(3, b"hello").unwrap();
         std::thread::sleep(std::time::Duration::from_millis(200));
         let wild = std::ptr::without_provenance_mut::<u32>(0x10);
@@ -234,11 +351,7 @@ mod tests {
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
-        let seen = Arc::new(Seen {
-            dump: dir.join("guard.dmp"),
-            crashes: Mutex::new(Vec::new()),
-            messages: Mutex::new(Vec::new()),
-        });
+        let seen = Seen::new(dir.join("guard.dmp"));
         let code = watch(&socket, child.id(), seen.clone()).unwrap();
         let _ = child.wait();
         assert_eq!(code, 0xC000_0005);
@@ -269,5 +382,106 @@ mod tests {
         )));
         assert!(!seen.dump.exists(), "the dump is deleted once read");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The variable that makes the freeze test's own program the frozen child.
+    const FROZEN_CHILD: &str = "SJK_CRASH_GUARD_TEST_FROZEN_CHILD";
+    const FREEZE_TEST: &str =
+        "capture::tests::a_frozen_child_leaves_every_threads_stack_and_runs_on";
+
+    /// The child: attach, then stand still on this ("main") thread while another
+    /// thread, a named one, waits too and a third asks for the freeze's stacks;
+    /// afterwards, still able to report a crash, end with exit code 0.
+    fn freeze_as_the_child(socket: &Path) {
+        let guard = attach_as_the_child(socket);
+        let main = current_thread_id();
+        let (stop, stopped) = std::sync::mpsc::channel::<()>();
+        let worker = std::thread::Builder::new()
+            .name("test worker".to_owned())
+            .spawn(move || {
+                let _ = stopped.recv();
+            })
+            .unwrap();
+        std::thread::scope(|scope| {
+            let asking = scope.spawn(|| {
+                guard.record_freeze(main, Duration::from_millis(8_500))?;
+                // A second freeze on a connection of its own, as the first ended its.
+                guard.record_freeze(main, Duration::from_millis(9_000))?;
+                guard.message(4, b"after")
+            });
+            asking.join().unwrap().unwrap();
+        });
+        let _ = stop.send(());
+        worker.join().unwrap();
+        assert!(guard.message(FREEZE, b"x").is_err());
+        std::thread::sleep(Duration::from_millis(200));
+    }
+
+    #[test]
+    fn a_frozen_child_leaves_every_threads_stack_and_runs_on() {
+        if let Some(socket) = std::env::var_os(FROZEN_CHILD) {
+            freeze_as_the_child(Path::new(&socket));
+            return;
+        }
+        let dir =
+            std::env::temp_dir().join(format!("sjk-crash-guard-freeze-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("guard.sock");
+        let exe = std::env::current_exe().unwrap();
+        let mut child = std::process::Command::new(&exe)
+            .args([FREEZE_TEST, "--exact", "--test-threads=1"])
+            .env(FROZEN_CHILD, &socket)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let seen = Seen::new(dir.join("guard.dmp"));
+        let code = watch(&socket, child.id(), seen.clone()).unwrap();
+        let _ = child.wait();
+        assert_eq!(code, 0, "the child ran on and passed");
+        assert!(seen.crashes.lock().unwrap().is_empty());
+        assert_eq!(*seen.messages.lock().unwrap(), [(4, b"after".to_vec())]);
+        let freezes = seen.freezes.lock().unwrap();
+        assert_eq!(freezes.len(), 2, "{freezes:?}");
+        let freeze = freezes[0].as_ref().unwrap();
+        // What a report would carry, for `--nocapture`.
+        eprintln!("{}", freeze.backtrace());
+        assert_eq!(freeze.frozen_ms, 8_500);
+        assert_eq!(freezes[1].as_ref().unwrap().frozen_ms, 9_000);
+        let main = freeze
+            .main
+            .as_ref()
+            .expect("the main thread is in the dump");
+        assert!(main.frames.len() > 1, "{main:?}");
+        let program = file_name(exe.to_str().unwrap());
+        assert!(
+            main.frames
+                .iter()
+                .any(|frame| frame.module.as_deref() == Some(program)),
+            "{main:?}"
+        );
+        assert!(
+            freeze
+                .others
+                .iter()
+                .any(|stack| stack.thread_name.as_deref() == Some("test worker")),
+            "{freeze:?}"
+        );
+        let text = freeze.backtrace();
+        assert!(
+            text.starts_with(&format!("Main thread {} ", main.thread_id)),
+            "{text}"
+        );
+        assert!(text.contains(", no frame for 8 s:\n"), "{text}");
+        assert!(text.contains("\"test worker\""), "{text}");
+        assert!(!seen.dump.exists(), "the dump is deleted once read");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_freeze_message_reads_back() {
+        let bytes = freeze_message(7, 9, 8_123);
+        assert_eq!(read_freeze_message(&bytes), Some((7, 9, 8_123)));
+        assert_eq!(read_freeze_message(&bytes[..15]), None);
     }
 }

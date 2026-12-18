@@ -1,3 +1,22 @@
+## Freeze stacks: where a game that stopped responding hung (18/12/2026)
+
+`personal/hang-stacks`, based on `main` `51dfcb422`. The joins that froze on 2026.1218.1
+reached the hub only as `SJK closed with exit code 0xCFFFFFFF` (Windows ending a window
+that does not respond), with no stack. A watchdog thread
+([hang_watch.rs](../crates/sjk-viewer/src/hang_watch.rs)) now sees the event loop stand
+8 s (beats at every `about_to_wait`; announced sleeps and process pauses do not count),
+asks the crash guard once per freeze for a dump of the running game, which walks every
+thread's stack (main thread first), and the stacks go to the session log at once and,
+if the game never recovers, into the guard's exit-code report as its backtrace with how
+long it stood ([identity.md](identity.md#crash-reports)). A recovered freeze is a session
+log line only. Verified: unit tests of the watchdog (once per freeze, recovery, sleeps,
+a paused process), of the text (grouping, the length cap) and of the guard's reports
+(ended frozen, recovered, clean exit); a test that starts a child process, has its
+watchdog-like thread ask for two freezes while its main thread waits and checks the
+stacks (the main thread first, unwound, a named worker found, the dump deleted, the
+child running on to exit 0). Not verified: a real game freeze, or Windows ending one
+(the game was not started).
+
 ## Newest tag on top (18/12/2026)
 
 `personal/discord-1218`, based on `main` `c55d2889b`. rollembones' idea (Discord #ideas,
