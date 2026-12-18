@@ -59,6 +59,8 @@ struct Who {
     verified: bool,
     /// Their tick, as the hub sent it.
     tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    tick_skin: sjk_identity::TickSkin,
     /// Their trust mark (`ui_renderer::mark_texture`), none when verified.
     trust: Option<sjk_identity::Trust>,
 }
@@ -74,6 +76,7 @@ fn who(inputs: &Inputs<'_>) -> Who {
         avatar: String::new(),
         verified: false,
         tick: sjk_identity::Tick::None,
+        tick_skin: sjk_identity::TickSkin::None,
         trust: None,
     };
     if !inputs.enabled {
@@ -109,6 +112,7 @@ fn who(inputs: &Inputs<'_>) -> Who {
                 .unwrap_or_default(),
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             trust: None,
         },
         Status::Online => {
@@ -164,6 +168,7 @@ fn who(inputs: &Inputs<'_>) -> Who {
                 avatar: me.avatar.clone(),
                 verified: me.verified,
                 tick: me.tick,
+                tick_skin: me.tick_skin,
                 trust: me.trust,
             }
         }
@@ -264,6 +269,7 @@ impl Panel {
                 name: &who.headline,
                 verified: who.verified,
                 tick: who.tick,
+                tick_skin: who.tick_skin,
                 trust: who.trust,
                 preview: false,
                 lit,
@@ -709,6 +715,7 @@ impl Panel {
                 name: &who.headline,
                 verified: who.verified,
                 tick: who.tick,
+                tick_skin: who.tick_skin,
                 trust: who.trust,
                 preview,
                 lit: preview,
@@ -1474,6 +1481,7 @@ mod tests {
             ),
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             jkr_creator: false,

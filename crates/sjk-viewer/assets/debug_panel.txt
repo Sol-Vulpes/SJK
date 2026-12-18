@@ -3484,10 +3484,13 @@ note: Costs about 22 MiB more video memory for the icon atlas.
 
 [moon-tick]
 area: Menus & settings
-title: Moon tick: Kushina's own tick, Sol's gift (PR #498)
-change: The client draws a moon for the hub's tick "moon"; it counts as trusted.
+title: Moon tick skin: Kushina's own tick look, Sol's gift (PR #498)
+change: A tick skin is a look apart from the role: the hub's tick_skin "moon" draws the moon.
+change: The moon replaces the tick's picture for any role; the role, pills and rights stay.
 test: After the hub sends it: the moon follows Kushina's name in chat, plates, scoreboard, card.
-note: Nothing shows until the hub is deployed with the personal tick and it is set.
+test: Player card: VERIFIED in lilac; the Trusted pill and rights stay as before.
+test: A person with no tick (not verified) shows the trust mark, never the moon.
+note: Nothing shows until the hub is deployed with tick_skin and the skin is set.
 
 [home-bubble-text-size]
 area: Menus & settings

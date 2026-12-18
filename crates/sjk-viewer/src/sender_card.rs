@@ -46,6 +46,8 @@ pub(crate) struct Person {
     pub(crate) verified: bool,
     /// Their tick, as the hub sent it.
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     pub(crate) staff: bool,
     /// SJK's creator (staff too).
     pub(crate) creator: bool,
@@ -300,6 +302,7 @@ pub(crate) fn draw(
             name: &person.name,
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             trust: None,
             preview: false,
             lit: false,
@@ -309,7 +312,12 @@ pub(crate) fn draw(
     let head_width = (inner - (head_x - x)).max(1.0);
     // The name and its mark alone: the verified seal or the trust mark.
     let name_size = 16.0 * u;
-    let mark = crate::ui_renderer::mark_texture(person.verified, person.tick, person.trust);
+    let mark = crate::ui_renderer::mark_texture(
+        person.verified,
+        person.tick,
+        person.tick_skin,
+        person.trust,
+    );
     let tick_room = if mark.is_some() {
         crate::sjk_chat_look::tick_room(name_size)
     } else {
@@ -812,6 +820,7 @@ mod tests {
             hub_name: None,
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,

@@ -674,6 +674,7 @@ impl Panel {
                 name: &profile.name,
                 verified: profile.verified,
                 tick: profile.tick,
+                tick_skin: profile.tick_skin,
                 trust: profile.trust,
                 preview: false,
                 lit: false,

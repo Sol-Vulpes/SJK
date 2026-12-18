@@ -521,7 +521,12 @@ fn person_marks<'a>(
             // A drop starts with its holocron's picture, not SJK's emblem.
             sjk: hub.tier.is_none(),
             icon: hub.client,
-            mark: crate::ui_renderer::mark_texture(hub.verified, hub.tick, hub.trust),
+            mark: crate::ui_renderer::mark_texture(
+                hub.verified,
+                hub.tick,
+                hub.tick_skin,
+                hub.trust,
+            ),
             tier: hub.tier,
             // Which chats it was said in; a holocron drop and the SJK team's lines are
             // the hub's news, unlabelled.
@@ -552,7 +557,12 @@ fn person_marks<'a>(
             sjk: true,
             icon: mark.and_then(|mark| mark.client),
             mark: mark.and_then(|mark| {
-                crate::ui_renderer::mark_texture(mark.verified, mark.tick, mark.trust)
+                crate::ui_renderer::mark_texture(
+                    mark.verified,
+                    mark.tick,
+                    mark.tick_skin,
+                    mark.trust,
+                )
             }),
             label: if line.verified {
                 "VERIFIED"
@@ -572,7 +582,7 @@ fn person_marks<'a>(
         sjk: mark.is_some(),
         icon: mark.and_then(|mark| mark.client),
         mark: mark.and_then(|mark| {
-            crate::ui_renderer::mark_texture(mark.verified, mark.tick, mark.trust)
+            crate::ui_renderer::mark_texture(mark.verified, mark.tick, mark.tick_skin, mark.trust)
         }),
         tier: None,
         label: match line.channel {
