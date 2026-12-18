@@ -1200,7 +1200,10 @@ The fourteen after Decorated came on 26/10/2026 (Sol's list), with the categorie
 Collection and Toys; the five style masters on 29/10/2026 (Dante's idea in #ideas,
 duels only at Slash's call), and their grandmasters on 09/12/2026 (Dante's and
 SimpleSmokie's ideas, Sol's approval), each also asking for 10 different players beaten
-in the style so that wins farmed on a second account go slower; the grapple's four on
+in the style so that wins farmed on a second account go slower (until then the count
+stops at 99, and since 18/12/2026 the board and the hover card say how many of the 10
+players are beaten, `Standing::rivals`, where they read "1 more to go"; the set of
+players is kept in the player's own `achievements.json`, not on the hub); the grapple's four on
 09/12/2026, in a Grapple category on the Fun page (in the room the removed toys left); the toys' own from Sneaking Mission on, on 30/10/2026 (a
 player's ideas, reworked with Sol), when Toys became a category for each toy on the
 board's Fun page; the five Fishing ones on 29/10/2026 (Slash), in a Fishing category of

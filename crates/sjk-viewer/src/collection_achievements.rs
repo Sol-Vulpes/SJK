@@ -591,10 +591,7 @@ impl Panel {
             Some(_) => "Unlocked".to_owned(),
             None if standing.secret() => "Not unlocked yet".to_owned(),
             None if standing.waiting => crate::achievements::WAITING_NOTE.to_owned(),
-            None => {
-                let left = kind.goal.saturating_sub(standing.progress);
-                format!("{} more to go", kind.amount(left))
-            }
+            None => standing.left_note(),
         };
         text(
             &mut self.ui,

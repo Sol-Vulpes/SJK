@@ -1583,6 +1583,7 @@ Found the fog bug, ask me about it!"
                 },
                 unlocked: (index % 3 == 0).then_some(1_791_336_225 + index as i64 * 3_600),
                 waiting: false,
+                rivals: None,
             })
             .collect();
         let record = vec![
