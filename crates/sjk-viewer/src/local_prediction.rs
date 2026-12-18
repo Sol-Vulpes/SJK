@@ -125,6 +125,8 @@ pub(crate) struct LocalPrediction {
     rides: ride::Rides,
     /// `cg_fakeNoclip`: the predictor flies on its own while the server is sent a still player.
     fake_noclip: bool,
+    /// The fake noclip is a free spectator's flight ([`Self::set_spectator_flight`]).
+    spectator_flight: bool,
     /// Reset without smoothing on the next usable snapshot (returning from fake noclip,
     /// or a discontinuity received while incomplete history prevents reseeding).
     snap_back: bool,
@@ -233,6 +235,7 @@ impl LocalPrediction {
             miss_log: telemetry::MissLog::default(),
             rides,
             fake_noclip: false,
+            spectator_flight: false,
             snap_back: false,
             frozen_angles: [0; 3],
             free_camera: false,
@@ -288,6 +291,14 @@ impl LocalPrediction {
         true
     }
 
+    /// A free spectator's flight (`cg_spectatorFreeFly`): the fake noclip flies the
+    /// camera, and the server's spectator is sent the command as it is
+    /// ([`Self::command_for_server`]), so it follows the camera as far as its box goes and
+    /// attack still locks onto a player (`Cmd_FollowCycle_f`).
+    pub(crate) fn set_spectator_flight(&mut self, on: bool) {
+        self.spectator_flight = on;
+    }
+
     /// Free camera additionally suppresses gameplay actions and weapon changes.
     pub(crate) fn set_free_camera(&mut self, on: bool, weapon: u8) {
         if on && !self.free_camera {
@@ -304,11 +315,16 @@ impl LocalPrediction {
         self.fake_noclip
     }
 
+    /// Whether the fake noclip is a free spectator's flight (`cg_spectatorFreeFly`).
+    pub(crate) fn spectator_flight(&self) -> bool {
+        self.spectator_flight
+    }
+
     /// What the server is sent for `command`: while flying, a player with the talk balloon
     /// up, standing still with a frozen view (`CL_WritePacket`, `cl_input.cpp:2175-2196`).
     /// The time stays, so command timing keeps in step.
     pub(crate) fn command_for_server(&self, command: UserCommand) -> UserCommand {
-        if !self.fake_noclip {
+        if !self.fake_noclip || self.spectator_flight {
             return command;
         }
         UserCommand {

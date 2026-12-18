@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Spectator free flight (`cg_spectatorFreeFly`, Settings > Camera, off by default): spectating, the camera flies like the drone, through walls and close to anything, instead of an invisible player-sized box; attack still locks onto a player to follow. The server still moves its spectator as that box, which stops at the first wall, and sends only the players seen from there: past a wall a room can look empty _(Kushina, PR #514)_
+
 ## 2026.1217.1 (Beta) | 17/12/2026
 
 Duels that start on their own, and players' pictures on the scoreboard.
