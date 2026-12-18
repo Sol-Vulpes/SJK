@@ -9190,12 +9190,17 @@ server on `JoFCrucible`). Sources are JoF EJK `codemp/cgame`.
   `EV_GENERAL_SOUND` stays silent as in stock. Voice commands (75) keep
   `groundEntityNum`. The sound's source stays the speaker's own number, so a
   blocked player's voice stays muted.
-- **A pit's scream plays out.** Once a player's `*falling1` starts, their landing
-  (`EV_FALL`: the `fallsplat` impact and the `*land1` cry, which shared the scream's
-  voice channel and cut it) and the fall damage's `EV_PAIN` stay silent for 5 s
-  (`FALL_SCREAM_MS`; the server kills the faller 3 s after the scream), for the
-  local player also while its `fallingToDeath` is set. Their respawn
-  (`EV_PLAYER_TELEPORT_IN`) ends it. Other players' landings are not touched
+- **A pit's scream plays out.** JKA has two deaths by falling. Into a pit
+  (`trigger_hurt` with damage -1) the server voices `*falling1`; once it starts, the
+  player's landing (`EV_FALL` or a rolling `EV_ROLL`: the `fallsplat` impact and the
+  `*land1` or `*jump1` cry), the fall damage's `EV_PAIN`, the death cry (`EV_DEATH1-3`,
+  sent when the server kills the faller 3 s after the scream) and that death's
+  `G_MuteSound(CHAN_VOICE)` all stay silent for 5 s (`FALL_SCREAM_MS`), for the local
+  player also while its `fallingToDeath` is set: each shared the scream's voice channel
+  and cut it, so now only the scream is heard. The mute still stops the player's loops,
+  and a Jedi Master's `dramaticFailure` still plays to the one who died. Their respawn
+  (`EV_PLAYER_TELEPORT_IN`) ends it. A deadly fall onto solid ground voices no scream
+  and sounds as before, and other players' landings are not touched
   ([sound_events.rs](../crates/sjk-client/src/sound_events.rs), `pit_scream`).
 
 ## Shader remap controls

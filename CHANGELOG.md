@@ -36,7 +36,8 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - AT-ST: its head now turns up and down as the pilot aims, as in the original game, so everyone sees where it looks _(Kushina, PR #512)_
 - Tauntaun: the camera stops bouncing when you stop running; the seat sometimes kept the run animation after the tauntaun stood still _(Kushina, PR #515)_
 - Mute others' duels (`s_muteDuels`, Settings > Sound > Game sounds, off by default): while you are in no private duel, the players duelling are not heard (sabers, Force, voice, their hits); they stay in view, their chat still beeps _(Kushina, PR #510)_
-- Falling into a pit: the death scream now plays out whole; the body's impact and the fall damage cry no longer cut it _(Kushina, PR #511)_
+- Falling into a pit: the death scream now plays out whole; the body's impact, a landing in a roll and the fall damage cry no longer cut it _(Kushina, PR #511)_
+- Whole pit scream (`s_pitScreamWhole`, Settings > Sound > Game sounds, off by default): falling into a pit, only the long scream is heard, to its end; the death cry and the server's cut at death no longer stop it (a deadly fall onto solid ground sounds as before) _(Kushina, PR #511)_
 - JA+: Cartwheel attacks (Settings > Mods, `plugin 13`, off by default): on a JA+ server you can swing out of aerials and cartwheels instead of waiting for them to end, and SJK predicts it, so the swing starts without a hitch _(Sanjisan, PR #507)_
 - JA+: the ledge grab is predicted (Settings > Mods > Ledge grab, `plugin 10`, still off by default): with it on, on a server that allows it, grabbing a ledge, hanging, shimmying and climbing up no longer stutter; it needs JA+'s animations (`japlus_gla_anims.pk3`) _(Sanjisan, PR #508)_
 - Wet players (`r_wetPlayers`, off by default, Settings > Graphics > Weather): rain and water soak players, who look darker and glisten, their rig hair and capes hanging heavier, and dry out slowly _(Kushina, PR #490)_

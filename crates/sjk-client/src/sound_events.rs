@@ -60,6 +60,10 @@ const EV_GENERAL_SOUND: u16 = 76;
 const EV_ENTITY_SOUND: u16 = 79;
 /// `EV_FALL`, the landing.
 const EV_FALL: u16 = 11;
+/// `EV_ROLL`, a roll (with a landing in it when its parameter is set).
+const EV_ROLL: u16 = 17;
+/// `EV_DEATH1` to `EV_DEATH3`, the death cry.
+const EV_DEATHS: std::ops::RangeInclusive<u16> = 90..=92;
 /// `EV_PLAYER_TELEPORT_IN`, also a respawn.
 const EV_PLAYER_TELEPORT_IN: u16 = 64;
 /// `EV_PAIN`.
@@ -1947,13 +1951,26 @@ impl LegacySoundAdapter {
         );
     }
 
-    /// A fall to death's scream plays out whole: `trigger_hurt` voices `*falling1` on
-    /// the player's `CHAN_VOICE` (`G_EntitySound`), and the body hitting the pit's floor
-    /// then sent `EV_FALL` (the `fallsplat` impact and the `*land1` cry, on the same
-    /// voice channel, which cut the scream) and the fall damage's `EV_PAIN`. While a
-    /// client's scream is due ([`FALL_SCREAM_MS`], or the local player's
-    /// `fallingToDeath`) those stay silent. Their respawn (`EV_PLAYER_TELEPORT_IN`) ends
-    /// it. Returns whether `event` is left out.
+    /// A fall to death's scream plays out whole. JKA has two deaths by falling:
+    ///
+    /// - **Into a pit** (`trigger_hurt` with damage -1, `g_trigger.c`): the player's
+    ///   `fallingToDeath` is set and `*falling1` is voiced on its `CHAN_VOICE`
+    ///   (`G_EntitySound`). `FALL_FADE_TIME` (3 s) later the server kills it
+    ///   (`g_active.c`, `MOD_FALLING`): its death cry (`EV_DEATH1-3`, `*death`, on the
+    ///   same voice channel) and then `G_MuteSound(CHAN_VOICE)` ("stop screaming,
+    ///   because you are dead!", whose loops still stop) cut the scream; a body that reaches the pit's floor
+    ///   sends `EV_FALL` or a rolling `EV_ROLL` (the `fallsplat` impact, `*land1` or
+    ///   `*jump1` on the voice channel) and the fall damage's `EV_PAIN`. Stock skipped
+    ///   only the local player's landing. While a client's scream is due
+    ///   ([`FALL_SCREAM_MS`], or the local player's `fallingToDeath`) all of these stay
+    ///   silent, so only the scream is heard; a Jedi Master's death still plays its
+    ///   local `dramaticFailure` to the one who died. Its respawn
+    ///   (`EV_PLAYER_TELEPORT_IN`) ends it.
+    /// - **Fall damage** onto solid ground (`EV_FALL` with a deadly height): no scream
+    ///   is voiced, the impact and the death cry are the death's sound, and nothing
+    ///   changes.
+    ///
+    /// Returns whether `event` is left out.
     fn pit_scream(
         &mut self,
         event: u16,
@@ -1977,13 +1994,51 @@ impl LegacySoundAdapter {
                 self.fall_scream[usize::from(entity.client_num)] = i32::MIN;
                 false
             }
-            EV_FALL | EV_PAIN => {
-                let local = entity.number == snapshot.player.client_num()
-                    && snapshot.player.falling_to_death() != 0;
-                local || self.fall_scream[usize::from(entity.number)] > time
+            EV_FALL | EV_ROLL | EV_PAIN => self.screaming(entity.number, snapshot, time),
+            EV_MUTE_SOUND => {
+                // The death's mute: its loops still stop (`CG_S_StopLoopingSound`), its
+                // voice channel, the scream, is left to play.
+                let target = entity.mute_entity;
+                let voice = normalize_voice_channel(entity.tracked_entity.into()) == CHAN_VOICE;
+                if voice && self.screaming(target, snapshot, time) {
+                    self.maintained
+                        .stop(LegacyMaintainedEvent::MuteSound, target);
+                    return true;
+                }
+                false
+            }
+            death if EV_DEATHS.contains(&death) => {
+                if !self.screaming(entity.number, snapshot, time) {
+                    return false;
+                }
+                if parameter != 0 && entity.number == snapshot.player.client_num() {
+                    self.emit(
+                        LegacySoundEvent::Death,
+                        self.dramatic_failure,
+                        entity.number,
+                        CHAN_LOCAL,
+                        true,
+                        true,
+                        entity.origin,
+                        snapshot,
+                    );
+                }
+                true
             }
             _ => false,
         }
+    }
+
+    /// Whether `number`'s pit scream is due: the local player while its
+    /// `fallingToDeath` is set, any player for [`FALL_SCREAM_MS`] after its scream.
+    fn screaming(&self, number: u16, snapshot: &Snapshot, time: i32) -> bool {
+        let local =
+            number == snapshot.player.client_num() && snapshot.player.falling_to_death() != 0;
+        local
+            || self
+                .fall_scream
+                .get(usize::from(number))
+                .is_some_and(|until| *until > time)
     }
 
     /// A `CS_SOUNDS` slot's sound: a plain path, or a `*name` in the speaker's voice.

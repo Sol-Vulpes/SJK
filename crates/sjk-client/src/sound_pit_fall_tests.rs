@@ -1,6 +1,9 @@
-//! A fall to death's scream plays out whole: the landing (`EV_FALL`) and the fall
-//! damage's pain (`EV_PAIN`) that follow it stay silent until the player respawns.
+//! A fall to death's scream plays out whole: the landing (`EV_FALL`, `EV_ROLL`), the fall
+//! damage's pain (`EV_PAIN`), the death cry (`EV_DEATH1-3`) and the death's voice mute
+//! (`EV_MUTE_SOUND`) that follow it stay silent until the player respawns. A deadly fall
+//! onto solid ground, with no scream, sounds as before.
 use super::*;
+use crate::maintained_sounds::LegacyMaintainedActionKind;
 use sjk_protocol::{CS_PLAYERS, LEGACY_ENTITY_FIELDS, PlayerState};
 
 /// The `CS_SOUNDS` slot of `*falling1.wav`.
@@ -20,6 +23,9 @@ fn adapter() -> LegacySoundAdapter {
             "sound/chars/kyle/misc/falling1.wav",
             "sound/chars/kyle/misc/land1.wav",
             "sound/chars/kyle/misc/pain25.wav",
+            "sound/chars/kyle/misc/death1.wav",
+            "sound/chars/kyle/misc/jump1.wav",
+            "sound/player/roll1.wav",
         ]
         .into_iter()
         .map(|path| (path.to_owned(), b"wav".to_vec())),
@@ -180,4 +186,85 @@ fn the_scream_holds_only_for_its_time() {
         ),
     );
     assert!(!later.is_empty());
+}
+
+/// The death's `G_MuteSound(number, CHAN_VOICE)` (`trickedentindex2`, `trickedentindex`).
+fn mute_voice(number: u16, target: u16) -> EntityState {
+    let mut state = EntityState::zero(number, &LEGACY_ENTITY_FIELDS);
+    state.set_raw_field(8, u32::from(ET_EVENTS) + u32::from(EV_MUTE_SOUND));
+    state.set_raw_field(74, u32::from(target));
+    state.set_raw_field(58, CHAN_VOICE);
+    state
+}
+
+/// The kinds of the maintained actions a snapshot gave, for `source`.
+fn actions(adapter: &LegacySoundAdapter, source: u16) -> Vec<LegacyMaintainedActionKind> {
+    adapter
+        .maintained_actions()
+        .iter()
+        .filter(|action| action.source.0 == u32::from(source))
+        .map(|action| action.kind)
+        .collect()
+}
+
+/// `FALL_FADE_TIME` (3 s) after the scream the server kills the faller: its death cry
+/// and its voice's mute would cut the scream; neither does. A rolling landing neither.
+#[test]
+fn the_pit_death_neither_cries_nor_mutes_the_scream() {
+    let mut adapter = adapter();
+    played(
+        &mut adapter,
+        &snapshot(
+            1_000,
+            vec![temp_event(400, EV_ENTITY_SOUND, FALLER, FALLING)],
+        ),
+    );
+    let roll = played(
+        &mut adapter,
+        &snapshot(2_000, vec![player_event(FALLER, EV_ROLL, 60, 1)]),
+    );
+    assert_eq!(roll, []);
+    let death = played(
+        &mut adapter,
+        &snapshot(
+            4_000,
+            vec![player_event(FALLER, 90, 0, 2), mute_voice(401, FALLER)],
+        ),
+    );
+    assert_eq!(death, []);
+    // Its loops stop, its voice is not muted.
+    assert_eq!(
+        actions(&adapter, FALLER),
+        [LegacyMaintainedActionKind::Stop]
+    );
+}
+
+/// A deadly fall onto solid ground voices no scream: its impact, land cry and death cry
+/// sound, and a mute of its voice mutes it, as before.
+#[test]
+fn a_deadly_fall_onto_the_ground_sounds_as_before() {
+    let mut adapter = adapter();
+    let landing = played(
+        &mut adapter,
+        &snapshot(1_000, vec![player_event(FALLER, EV_FALL, 60, 1)]),
+    );
+    assert!(
+        landing.contains(&(FALLER, "sound/player/fallsplat.wav".to_owned())),
+        "{landing:?}"
+    );
+    let death = played(
+        &mut adapter,
+        &snapshot(
+            1_100,
+            vec![player_event(FALLER, 90, 0, 2), mute_voice(401, FALLER)],
+        ),
+    );
+    assert_eq!(
+        death,
+        [(FALLER, "sound/chars/kyle/misc/death1.wav".to_owned())]
+    );
+    assert_eq!(
+        actions(&adapter, FALLER),
+        [LegacyMaintainedActionKind::Mute]
+    );
 }
