@@ -9190,6 +9190,13 @@ server on `JoFCrucible`). Sources are JoF EJK `codemp/cgame`.
   `EV_GENERAL_SOUND` stays silent as in stock. Voice commands (75) keep
   `groundEntityNum`. The sound's source stays the speaker's own number, so a
   blocked player's voice stays muted.
+- **A pit's scream plays out.** Once a player's `*falling1` starts, their landing
+  (`EV_FALL`: the `fallsplat` impact and the `*land1` cry, which shared the scream's
+  voice channel and cut it) and the fall damage's `EV_PAIN` stay silent for 5 s
+  (`FALL_SCREAM_MS`; the server kills the faller 3 s after the scream), for the
+  local player also while its `fallingToDeath` is set. Their respawn
+  (`EV_PLAYER_TELEPORT_IN`) ends it. Other players' landings are not touched
+  ([sound_events.rs](../crates/sjk-client/src/sound_events.rs), `pit_scream`).
 
 ## Shader remap controls
 

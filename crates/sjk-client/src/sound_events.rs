@@ -58,6 +58,16 @@ const EV_PLAYDOORLOOPSOUND: u16 = 72;
 const EV_MUTE_SOUND: u16 = 74;
 const EV_GENERAL_SOUND: u16 = 76;
 const EV_ENTITY_SOUND: u16 = 79;
+/// `EV_FALL`, the landing.
+const EV_FALL: u16 = 11;
+/// `EV_PLAYER_TELEPORT_IN`, also a respawn.
+const EV_PLAYER_TELEPORT_IN: u16 = 64;
+/// `EV_PAIN`.
+const EV_PAIN: u16 = 89;
+/// How long after a pit's scream begins its player's landing and pain stay silent: the
+/// server kills the faller 3 s after the scream (`g_active.c`, `fallingToDeath`), and the
+/// body may land a little later.
+const FALL_SCREAM_MS: i32 = 5_000;
 const EV_STOPLOOPINGSOUND: u16 = 113;
 const EV_STARTLOOPINGSOUND: u16 = 114;
 const TRACKED_LOOP_CHANNELS: [u32; 3] = [52, 53, 55];
@@ -669,6 +679,9 @@ pub struct LegacySoundAdapter {
     player_external_event: u16,
     player_external_client: Option<u16>,
     pain_deadline: Box<[i32]>,
+    /// Until when each client's pit scream (`*falling1`, [`FALL_SCREAM_MS`]) is left to
+    /// play out: their landing and pain sounds stay silent meanwhile.
+    fall_scream: Box<[i32]>,
     local_health_pain: bool,
     /// EternalJK's `cg_fleshSparks` ([`Self::set_flesh_sparks`]), 7 when unset.
     flesh_sparks: u8,
@@ -940,6 +953,7 @@ impl LegacySoundAdapter {
             player_external_event: 0,
             player_external_client: None,
             pain_deadline: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
+            fall_scream: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
             local_health_pain: false,
             flesh_sparks: 7,
             cause: None,
@@ -1191,6 +1205,9 @@ impl LegacySoundAdapter {
         }
         self.cause = event_cause(event, &entity);
         let source = entity.number;
+        if self.pit_scream(event, parameter, &entity, snapshot, time) {
+            return;
+        }
         // `CG_CustomSound`'s speaker: `es->clientNum` for `EV_ENTITY_SOUND`
         // (`cg_event.c:4174`, the entity `G_EntitySound` names), `es->number` for
         // every other event. Temporary entities are never NPCs, so a custom name
@@ -1931,6 +1948,45 @@ impl LegacySoundAdapter {
     }
 
     /// A `CS_SOUNDS` slot's sound: a plain path, or a `*name` in the speaker's voice.
+    /// A fall to death's scream plays out whole: `trigger_hurt` voices `*falling1` on
+    /// the player's `CHAN_VOICE` (`G_EntitySound`), and the body hitting the pit's floor
+    /// then sent `EV_FALL` (the `fallsplat` impact and the `*land1` cry, on the same
+    /// voice channel, which cut the scream) and the fall damage's `EV_PAIN`. While a
+    /// client's scream is due ([`FALL_SCREAM_MS`], or the local player's
+    /// `fallingToDeath`) those stay silent. Their respawn (`EV_PLAYER_TELEPORT_IN`) ends
+    /// it. Returns whether `event` is left out.
+    fn pit_scream(
+        &mut self,
+        event: u16,
+        parameter: u8,
+        entity: &EventSubject,
+        snapshot: &Snapshot,
+        time: i32,
+    ) -> bool {
+        match event {
+            EV_ENTITY_SOUND
+                if matches!(
+                    self.cs_custom[usize::from(parameter)],
+                    Some(CustomKind::Falling)
+                ) && is_player_number(usize::from(entity.client_num)) =>
+            {
+                self.fall_scream[usize::from(entity.client_num)] =
+                    time.saturating_add(FALL_SCREAM_MS);
+                false
+            }
+            EV_PLAYER_TELEPORT_IN => {
+                self.fall_scream[usize::from(entity.client_num)] = i32::MIN;
+                false
+            }
+            EV_FALL | EV_PAIN => {
+                let local = entity.number == snapshot.player.client_num()
+                    && snapshot.player.falling_to_death() != 0;
+                local || self.fall_scream[usize::from(entity.number)] > time
+            }
+            _ => false,
+        }
+    }
+
     fn configured_sound(&self, parameter: u8, voice: npc_sounds::Voice) -> Option<u16> {
         self.cs_sounds[usize::from(parameter)].or_else(|| match voice {
             npc_sounds::Voice::Player(client) => self.cs_custom[usize::from(parameter)]
@@ -2340,3 +2396,7 @@ mod voice_tests;
 #[cfg(test)]
 #[path = "sound_flesh_sparks_tests.rs"]
 mod flesh_sparks_tests;
+
+#[cfg(test)]
+#[path = "sound_pit_fall_tests.rs"]
+mod pit_fall_tests;

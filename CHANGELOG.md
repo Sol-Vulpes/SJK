@@ -36,6 +36,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - AT-ST: its head now turns up and down as the pilot aims, as in the original game, so everyone sees where it looks _(Kushina)_
 - Tauntaun: the camera stops bouncing when you stop running; the seat sometimes kept the run animation after the tauntaun stood still _(Kushina)_
 - Mute others' duels (`s_muteDuels`, Settings > Sound > Game sounds, off by default): while you are in no private duel, the players duelling are not heard (sabers, Force, voice, their hits); they stay in view, their chat still beeps _(Kushina)_
+- Falling into a pit: the death scream now plays out whole; the body's impact and the fall damage cry no longer cut it _(Kushina)_
 
 ## 2026.1217.1 (Beta) | 17/12/2026
 
