@@ -123,8 +123,12 @@ fn every_signature_draws_its_blade_and_nothing_at_the_edge() {
     let picture = std::env::var_os("SJK_SIGNATURE_PICTURE").is_some();
     if picture {
         camera.extend_from_slice(&[0., -20_000., 4_000., 0.]);
+        // The rest of `CameraUniform`: view forward and flags (none: blades drawn whole).
+        camera.extend_from_slice(&[0.0; 4]);
     } else {
         camera.extend_from_slice(&[0., -100., 0., 0.]);
+        // The rest of `CameraUniform`: view forward and flags (none: blades drawn whole).
+        camera.extend_from_slice(&[0.0; 4]);
     }
     let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
@@ -379,6 +383,8 @@ fn every_signature_draws_its_blade_and_nothing_at_the_edge() {
                 ) * glam::camera::rh::view::look_at_mat4(eye, at, glam::Vec3::Z);
                 let mut cam = m.to_cols_array().to_vec();
                 cam.extend_from_slice(&[eye.x, eye.y, eye.z, 0.0]);
+                // The rest of `CameraUniform`: view forward and flags (none: blades drawn whole).
+                cam.extend_from_slice(&[0.0; 4]);
                 let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: None,
                     contents: bytemuck::cast_slice(&cam),

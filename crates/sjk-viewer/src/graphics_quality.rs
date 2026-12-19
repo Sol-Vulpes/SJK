@@ -201,6 +201,14 @@ const ALSO_SETS: &[(&str, [&str; 6])] = &[
         crate::frame_target::aa::color::grade::MOOD_CVAR,
         ["0", "", "", "", "", ""],
     ),
+    // Blades fade right at a third-person camera and draw their glow at half size, for
+    // the frame rate: on in the lighter presets, off from High (Sanji, 18/12/2026).
+    // Vanilla leaves the player's: the original game never faded a blade, and EJK mode
+    // (Vanilla and its own table) turns it off.
+    (
+        crate::camera_uniform::NEAR_FADE_CVAR,
+        ["", "1", "1", "1", "0", "0"],
+    ),
 ];
 
 /// The video memory (MiB) each preset wants to run smoothly; [`Level::rating`] compares
