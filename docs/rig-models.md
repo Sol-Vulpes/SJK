@@ -598,6 +598,52 @@ hilt. The red attacks can still pass the blade through a big head (anime and chi
 proportions): the push moves only the arm, at most 6 units, and the swing's blade sweeps
 across the face, so keeping it out would need the swing itself changed.
 
+### Seated hands on the thighs and the ground
+
+A seated pose rests the driver's hands on its thighs (`BOTH_STAND5TOSIT3`, JA+'s
+`amsit2`) or leans on them behind its back (`BOTH_SIT6`, `amsit3`). A rig copies the
+turns, not the touch: a longer torso, shorter arms or baggy trousers leave its hands in
+the air over the knees or the floor. `HandRest`
+([rig_rest.rs](../crates/sjk-viewer/src/rig_rest.rs)) puts them back, in `pose_after`
+after the feet are planted and before the dynamic chains. It works while the driver sits:
+its pelvis under 0.7 of its standing height (fading out by 0.85) and its torso upright (a
+body lying down is left alone). No animation is named.
+It also has to hold still, its wrists and ankles slower than 6 units a second against its
+pelvis (fading out by 15), and the hands ease to their rest (0.15 s) and off it (0.08 s):
+flips, falls, crouched walks and swings pass a hand by the thigh or the ground for a few
+frames, and fitted there the wrist jumped up to 10 units in a frame (20/12/2026).
+
+- **A hand on its own thigh** (the nearest of its vertices within 1.5 units of the
+  thigh's surface, fading out by 3) goes as far along the rig's thigh, its palm as far off
+  the surface as the driver's (0.5 units at most) and on the same side, or nearer the top
+  of a lying thigh: thicker legs close the gap the driver's hand hangs into. The surface is
+  measured at load, the furthest vertex from the bone in each of 6 rings by 12 sectors, so a
+  hand lies on the trousers.
+- **A hand on the ground** (its lowest point within 3 units of the soles, fading out by
+  5) goes down, or up, until its palm is as high as the driver's: matching the lowest
+  point left a paw standing on its claws. When the shoulders stand too high for the arms
+  to reach, the torso first leans further the way it leans, over its three spine joints and
+  by 29 degrees at most, the neck turning back so the head stays level; a hand still too far
+  out comes in under the shoulder.
+- **Fingers** that the driver's curl pushes into the floor or the thigh open towards
+  straight, each as a whole and only as far as it needs: turned bone by bone, long nails
+  (shirokosjkblack) kinked them sideways.
+
+A vertex further from its bone than the palm is long is no part of the hand: a glow card
+hung on the wrist (oldschoolsjk) held the hands off the floor with bent elbows.
+
+The shoulder, elbow and wrist are solved as for the hilt; the hand keeps its turn. A saber
+hangs on the forearm's joint, which turns away from the hand, so `retarget_bolt` moves the
+hand bolts by what the wrist went further than that joint (`HandRest::held`). The fit stays
+out of a rig clip. Traces and hits keep the driver's pose.
+
+Measured with the ignored test `seated_hands_rest_where_the_drivers_do` (20/12/2026) on 28
+installed rigs, every animation played at 8 ms a pose: in `BOTH_SIT6` the hands' lowest
+points end 0.3 to 2.6 units over the soles (Kyle's 1.4 and 2.5), where they were from 4.3
+under to 6.7 over; the fit never moves a wrist more than 0.8 units in a pose, nor the hilt
+in the hand by 0.05. Other held poses it touches: kneeling (`BOTH_KNEES1`), riding
+(`BOTH_VT_WALK_REV`), `BOTH_FORCE_PROTECT`.
+
 ### Code map
 
 | Step | Where |
@@ -613,6 +659,7 @@ across the face, so keeping it out would need the swing itself changed.
 | Feet planted on the driver's ground | `Feet`, `Soles`, `sole`, `RigModel::with_feet`, `with_soles` and `planted` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), the ignored tests `feet_against_the_driver` and `walk_against_the_driver` |
 | Outlines: lines, shells, their shader | `parse`, `shells` and `mount` in [rig_outline.rs](../crates/sjk-viewer/src/rig_outline.rs), `RigModel::load`, the vertex colour in `rig_gpu_vertex` ([actor_load.rs](../crates/sjk-viewer/src/actor_load.rs)) |
 | Left hand put on a two-handed hilt | `LeftGrip` in [rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs), `RigModel::grip_hilt`, called after the pose in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `lineup_beside_a_stock_model` |
+| Seated hands on the thighs or the ground | `HandRest` in [rig_rest.rs](../crates/sjk-viewer/src/rig_rest.rs), applied in `RigModel::pose_after`; the ignored test `seated_hands_rest_where_the_drivers_do` |
 | Saber blade kept out of the head | `HeadClearance` in [rig_blade.rs](../crates/sjk-viewer/src/rig_blade.rs), `RigModel::clear_head`, called before `grip_hilt` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `saber_stances_keep_the_blade_out_of_the_head` |
 | Bolts and Force points moved onto the rig | `PlayerPreview::bolt`, `RigModel::retarget_bolt` and `retarget_point`, [force_bones.rs](../crates/sjk-viewer/src/force_bones.rs) |
 | Dismemberment skipped, JoF first-person body off | [dismember.rs](../crates/sjk-viewer/src/dismember.rs), [actor_world_submission.rs](../crates/sjk-viewer/src/actor_world_submission.rs) |
