@@ -895,6 +895,54 @@ mod fake_noclip_tests {
             "the server is sent no move"
         );
     }
+
+    /// A spectator's flight that starts with no prediction (joining as a spectator, after
+    /// a map change or back from following someone) is seeded from the snapshot and flies,
+    /// where before it stayed on the server's spectator and never moved.
+    #[test]
+    fn a_flight_with_no_prediction_yet_starts_from_the_snapshot_and_flies() {
+        let mut prediction = prediction();
+        prediction.set_spectator_flight(true);
+        prediction.set_fake_noclip(true);
+        assert!(prediction.predictor.is_none());
+        let mut player = sjk_protocol::PlayerState::default();
+        player.set_raw_field(63, u32::from(sjk_game_jka::PM_SPECTATOR));
+        player.set_origin([0.0, 0.0, 100.0]);
+        player.set_command_time(100);
+        let snapshot = Snapshot {
+            message_sequence: 1,
+            reliable_acknowledge: 0,
+            server_commands: Vec::new(),
+            server_time: 100,
+            delta_from: None,
+            flags: 0,
+            area_mask: Vec::new(),
+            player,
+            vehicle_player: None,
+            entities: Vec::new(),
+            consumed_bits: 0,
+        };
+        let bsp = Bsp::empty([-2000.0; 3], [2000.0; 3]);
+        let mut scratch = TraceScratch::new();
+        prediction.apply_snapshot(&snapshot, &bsp, &mut scratch);
+        assert_eq!(
+            prediction.committed_state().unwrap().origin,
+            [0.0, 0.0, 100.0]
+        );
+        // Straight down, well past where any floor would stop a box.
+        let mut down = UserCommand {
+            server_time: 100,
+            up_move: -127,
+            ..UserCommand::default()
+        };
+        for _ in 0..100 {
+            down.server_time += 8;
+            prediction.apply_command(down, down, &bsp, &mut scratch);
+        }
+        let origin = prediction.committed_state().unwrap().origin;
+        assert!(origin[2] < 0.0, "flew down through z 0: {origin:?}");
+        assert_eq!(prediction.command_for_server(down), down, "sent as it is");
+    }
 }
 
 #[cfg(test)]

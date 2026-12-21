@@ -1787,8 +1787,13 @@ anything, every map area drawn. Unlike `freecam`, the server's spectator is stil
 the command as it is (`LocalPrediction::command_for_server`), so it follows the camera
 as far as its box goes (what the server sends is still seen from there), and attack still
 cycles to a player to follow (`Cmd_FollowCycle_f`): following, the flight ends and the
-view locks onto them; leaving follow (jump), it flies again from there. Off, the stock
-spectator box moves the view.
+view locks onto them; leaving follow (jump), it flies again from there. The flight is
+predicted whatever else would show the view from the snapshots (`cg_noPredict`, a
+synchronous server, a jaPRO movement style SJK does not model:
+[interpolated_view.rs](../crates/sjk-viewer/src/interpolated_view.rs)), and one that
+starts with no prediction yet (joining as a spectator, a map change, leaving follow) is
+seeded from the snapshot (`LocalPrediction::apply_snapshot`). Off, the stock spectator
+box moves the view.
 
 **Limit: the camera and the server's spectator part.** The server goes on moving its
 spectator as the box, so it stops at the first wall while the camera flies on, and in
