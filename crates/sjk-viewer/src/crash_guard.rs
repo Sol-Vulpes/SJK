@@ -91,6 +91,7 @@ pub(crate) fn record_freeze(
 
 /// The game recovered from the freeze it recorded: no report carries its stacks.
 pub(crate) fn forget_freeze() {
+    #[cfg(windows)] // only the crash guard writes the file
     if let Some(dir) = crate::crash_report::directory() {
         let _ = std::fs::remove_file(freeze_path(&dir, std::process::id()));
     }
