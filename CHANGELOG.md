@@ -30,7 +30,15 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1221.1 (Beta) | 21/12/2026
+
+Favourite kybers, a helper for high pings, and rig models that sit properly.
+
+> Favourite kybers: Star the kybers you like in the Collection and find them first in the list.
+> High ping helper: Far from the server? A new switch in Settings > Network draws other players closer to where they really are.
+> Sitting right: Rig models rest their hands on their thighs or the floor when they sit.
+> Lighter sabers up close: A blade right in front of the camera can fade out instead of costing frames.
+> Small fixes: Quit really quits after an update, and mystery boxes no longer spoil what is inside.
 
 - Whole pit scream (`s_pitScreamWhole`, Settings > Sound > Game sounds, off by default): falling into a pit, only the long scream is heard, to its end; the death cry and the server's cut at death no longer stop it (a deadly fall onto solid ground sounds as before) _(Kushina, PR #511)_
 - Falling into a pit: a landing in a roll no longer cuts the death scream either _(Kushina, PR #511)_
