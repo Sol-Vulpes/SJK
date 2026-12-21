@@ -1145,6 +1145,12 @@ in a remote live game only, never a demo or a local game. Three parts:
   pings, at most 250 ms (never lowered), so a push or knockback the prediction missed
   glides back instead of jumping.
 
+For testers, the console command `highping` prints what it measures and does: the
+switch, the averaged ping, the measured gap beside half the ping, how far other
+players are drawn ahead and how many, how far past the newest snapshot they are
+carried on (average and least, against the full 100 ms), the lost snapshots with the
+packet repeat in force, and the correction smoothing.
+
 It cannot change the ping, nor that the server decides hits on its own time. Figo
 tests it at 200+ ping on live servers; the glide and trust parts are not yet
 verified there.

@@ -30,6 +30,10 @@
 
 /// The switch's cvar.
 pub(crate) const CVAR: &str = "cg_highPingHelper";
+/// The console command that shows what the helper measures and does, for testers.
+pub(crate) const COMMAND: &str = "highping";
+/// [`COMMAND`]'s line in the command list.
+pub(crate) const HELP: &str = "Show what the high ping helper measures and does";
 /// The average ping from which other players are led and corrections softened.
 pub(crate) const FROM_PING: f32 = 60.0;
 /// The furthest other players are drawn ahead, in milliseconds.
@@ -147,6 +151,11 @@ impl HighPingHelper {
         });
     }
 
+    /// The averaged ping and measured gap, for [`COMMAND`].
+    pub(crate) fn readings(&self) -> (Option<f32>, Option<f32>) {
+        (self.average, self.measured)
+    }
+
     fn high_ping(&self) -> Option<f32> {
         self.average.filter(|ping| *ping >= FROM_PING)
     }
@@ -194,6 +203,78 @@ pub(crate) fn lost_snapshots(samples: &sjk_client::LagometerSamples) -> usize {
 }
 
 impl crate::GpuState {
+    /// [`COMMAND`]: the switch, the ping and measured gap, the lead drawn, how far
+    /// other players are carried on, lost packets and correction smoothing.
+    pub(crate) fn high_ping_report(&self) -> Vec<String> {
+        let console = self.console.as_ref();
+        let on = console
+            .and_then(|console| console.bool_cvar(CVAR))
+            .unwrap_or(false);
+        let helper = &self.high_ping_helper;
+        let (ping, measured) = helper.readings();
+        let millis =
+            |value: Option<f32>| value.map_or("-".to_owned(), |value| format!("{value:.0} ms"));
+        let mut lines = vec![
+            format!(
+                "^3High ping helper^7 ({CVAR}): {}",
+                if on { "^2on" } else { "^1off" }
+            ),
+            format!(
+                "ping {} (active from {FROM_PING:.0}); gap measured {} (half the ping {})",
+                millis(ping),
+                millis(measured),
+                millis(ping.map(|ping| ping / 2.0)),
+            ),
+        ];
+        let led: Vec<i64> = self
+            .live_world
+            .entities()
+            .filter(|entity| entity.lead_millis() > 0)
+            .map(sjk_runtime::SceneEntity::furthest_past_newest)
+            .collect();
+        let lead = self
+            .live_world
+            .entities()
+            .map(sjk_runtime::SceneEntity::lead_millis)
+            .max()
+            .unwrap_or(0);
+        lines.push(format!(
+            "drawn ahead {lead} ms (at most {MAX_LEAD}); {} players led",
+            led.len()
+        ));
+        if let Some(least) = led.iter().min() {
+            lines.push(format!(
+                "carried past newest snapshot: average {} ms, least {least} ms (full {}, glide {} ms)",
+                led.iter().sum::<i64>() / led.len() as i64,
+                sjk_runtime::MAX_LEAD_PAST_NEWEST,
+                sjk_runtime::CORRECTION_MILLIS,
+            ));
+        }
+        let set_dup = console
+            .and_then(|console| console.integer_cvar("cl_packetdup"))
+            .unwrap_or(1)
+            .max(0) as usize;
+        let lost = lost_snapshots(&self.lagometer);
+        let dup = if on {
+            packet_dup(set_dup, lost)
+        } else {
+            set_dup
+        };
+        let set_decay = console
+            .and_then(|console| console.float_cvar("cg_errorDecay"))
+            .unwrap_or(f64::from(sjk_client::DEFAULT_ERROR_DECAY_MILLIS))
+            as f32;
+        let decay = if on {
+            helper.error_decay(set_decay)
+        } else {
+            set_decay
+        };
+        lines.push(format!(
+            "lost {lost} of the last {LOSS_WINDOW} snapshots; packet dup {dup} (set {set_dup}); corrections smoothed {decay:.0} ms"
+        ));
+        lines
+    }
+
     /// Set this frame's lead of other players and correction smoothing from the switch
     /// and the ping: a remote live game only, never a demo or a local one.
     pub(crate) fn apply_high_ping_helper(&mut self, presentation_time: i64) {
