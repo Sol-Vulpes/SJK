@@ -185,9 +185,13 @@ impl GameAudio {
         self.pm_only_chat = console
             .and_then(|c| c.bool_cvar("cg_pmonlychat"))
             .unwrap_or(false);
+        self.whole_pit_scream = console
+            .and_then(|c| c.bool_cvar(crate::audio::WHOLE_PIT_SCREAM_CVAR))
+            .unwrap_or(false);
         if let Some(adapter) = &mut self.legacy {
             adapter.set_pm_only_chat(self.pm_only_chat);
             adapter.set_quiet_chat(self.quiet_chat);
+            adapter.set_whole_pit_scream(self.whole_pit_scream);
             adapter.set_chat_sound_mode(
                 console
                     .and_then(|c| c.integer_cvar("cg_chatsounds"))

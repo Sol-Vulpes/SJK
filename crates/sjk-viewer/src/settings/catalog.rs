@@ -328,6 +328,11 @@ pub(super) const AUDIO: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Whole pit scream",
+        cvar: crate::audio::WHOLE_PIT_SCREAM_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Sound sonar",
         cvar: crate::sound_sonar::CVAR,
         kind: ValueKind::Bool,

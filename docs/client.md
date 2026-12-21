@@ -9214,12 +9214,21 @@ server on `JoFCrucible`). Sources are JoF EJK `codemp/cgame`.
   `EV_GENERAL_SOUND` stays silent as in stock. Voice commands (75) keep
   `groundEntityNum`. The sound's source stays the speaker's own number, so a
   blocked player's voice stays muted.
-- **A pit's scream plays out.** Once a player's `*falling1` starts, their landing
-  (`EV_FALL`: the `fallsplat` impact and the `*land1` cry, which shared the scream's
-  voice channel and cut it) and the fall damage's `EV_PAIN` stay silent for 5 s
-  (`FALL_SCREAM_MS`; the server kills the faller 3 s after the scream), for the
-  local player also while its `fallingToDeath` is set. Their respawn
-  (`EV_PLAYER_TELEPORT_IN`) ends it. Other players' landings are not touched
+- **A pit's scream plays out.** JKA has two deaths by falling. Into a pit
+  (`trigger_hurt` with damage -1) the server voices `*falling1`; once it starts, the
+  player's landing (`EV_FALL` or a rolling `EV_ROLL`: the `fallsplat` impact and the
+  `*land1` or `*jump1` cry, which shared the scream's voice channel and cut it) and the
+  fall damage's `EV_PAIN` stay silent for 5 s (`FALL_SCREAM_MS`), for the local player
+  also while its `fallingToDeath` is set (the stock game skips the local player's landing
+  and roll there too). The server kills the faller 3 s after the scream: its death cry
+  (`EV_DEATH1-3`) and `G_MuteSound(CHAN_VOICE)` ("stop screaming, because you are
+  dead!") cut the scream as in the stock game, unless `s_pitScreamWhole` (archived, off;
+  Settings > Sound > Game sounds > Whole pit scream; Sol's review, 18/12/2026: the stock
+  sound stays the default) silences them too, so only the scream is heard, to its end;
+  the mute then still stops the player's loops, and a Jedi Master's `dramaticFailure`
+  still plays to the one who died. Their respawn
+  (`EV_PLAYER_TELEPORT_IN`) ends it. A deadly fall onto solid ground voices no scream
+  and sounds as before, and other players' landings are not touched
   ([sound_events.rs](../crates/sjk-client/src/sound_events.rs), `pit_scream`).
 
 ## Shader remap controls
