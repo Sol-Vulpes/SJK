@@ -24,6 +24,36 @@
 
 # ---- Console & chat ----
 
+[plugindisable-list]
+area: Console & chat
+title: plugindisable: plugin options as a numbered list (Kushina, #517, 21/12/2026)
+change: plugindisable, or cp_pluginDisable alone, lists the server's options with On or Off.
+test: On a JA+ server: plugindisable lists JA+'s; plugindisable 3 switches black sabers.
+test: plugindisable 3 again puts it back; plugindisable 0 says why it is not in SJK.
+test: Off a server: both lists, switched as plugindisable japlus 3 or plugindisable japro 9.
+
+[high-ping-helper]
+area: Gameplay
+title: High ping helper, off by default (Kushina, #518, 21/12/2026)
+change: Settings > Network (cg_highPingHelper): from a 60 ms ping others are drawn ahead.
+test: With a ping of 100 or more, turn it on: players move smoothly, no jumps on turns.
+test: Off, or on a near server: nothing changes.
+note: A player riding a moving lift may stand a little ahead of it while it is on.
+
+[pit-scream-whole]
+area: Audio
+title: Whole pit scream, off by default (Kushina, #511, 21/12/2026)
+change: Settings > Sound > Game sounds (s_pitScreamWhole): only the long scream is heard.
+test: Off: fall into a pit, the death cry cuts the scream after 3 s, as in the stock game.
+test: On: the scream plays to its end; a deadly fall on solid ground sounds as before.
+
+[rig-seated-hands]
+area: Rendering & effects
+title: Seated rig models rest their hands (Sanjisan, #519, 21/12/2026)
+change: amsit2: hands on their own thighs; amsit3: hands flat on the floor.
+test: Wear a rig model (Solfox), amsit2 then amsit3: no hand floats or sinks.
+test: Sit with the saber out: the hilt stays in the hand. Stand up: the hands ease off.
+
 [chat-pictures]
 area: Console & chat
 title: Chat style "pictures": sender pictures instead of SJK/EJK/JoF emblems (14/12/2026)

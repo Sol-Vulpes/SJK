@@ -1283,7 +1283,7 @@ Blackwolf's VisionJK rebuild of the JA+ 2.4 B7 server module from its Linux bina
 `g_mod japlus`): JA+'s settings and their defaults and the `jp_cinfo` bits come from it,
 and its behaviour is ported into SJK's own code, not its source.
 
-Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 65 pull
+Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 67 pull
 requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK)); her
 ideas are under [Ideas](#ideas):
@@ -1400,6 +1400,10 @@ ideas are under [Ideas](#ideas):
 - #512 the AT-ST's head turns up and down with the pilot's aim.
 - #513 the death animation plays once: jump or attack while dead no longer restarts it.
 - #515 the tauntaun's camera stops bouncing when it stops running.
+- #517 `plugindisable`: the JA+ and jaPRO plugin options as a numbered On/Off list in the
+  console.
+- #518 the high ping helper (`cg_highPingHelper`, off by default) for players 100 ms and
+  more from the server.
 
 Hormorn ([Hormorn](https://github.com/Hormorn)), contributor, has 2 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AHormorn)):
@@ -1412,7 +1416,7 @@ into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author
   Hormorn drew the JoF and {{S}} clan artwork, every other player wears the standard one.
 
 Sanjisan ([crazyidiot400-cyber](https://github.com/crazyidiot400-cyber)), contributor and
-player, has 8 pull requests merged into SJK
+player, has 10 pull requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber));
 Sanjisan's ideas are under [Ideas](#ideas):
 
@@ -1428,6 +1432,8 @@ Sanjisan's ideas are under [Ideas](#ideas):
 - #504 the UI icon atlas and sheet carry mip levels, so icons drawn small are smooth.
 - #507 JA+ plugin 13: attacks out of aerials and cartwheels, predicted and switchable.
 - #508 JA+ plugin 10: the ledge grab, predicted and switchable.
+- #519 seated rig models rest their hands on their own thighs and flat on the floor.
+- #520 SJK builds on Linux and macOS again after the freeze stacks.
 
 ## Art
 

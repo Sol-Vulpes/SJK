@@ -1,6 +1,6 @@
 //! `plugindisable` (JoF EternalJK's `pluginDisable`, `cg_consolecmds.c`): the JA+ and
 //! jaPRO plugin options of `cp_pluginDisable` as a numbered list in the console, each
-//! named after its feature with its state ("10 Ledge grab: Off"), and `plugindisable
+//! named after its feature with its state ("3 Black sabers: On"), and `plugindisable
 //! <number>` switching one on or off, so nobody has to add up bit values. Typing
 //! `cp_pluginDisable` alone shows the list too, under the setting's value.
 //!
@@ -172,8 +172,11 @@ mod tests {
     /// An option SJK does not offer yet says why, and nothing changes.
     #[test]
     fn a_hidden_option_says_why() {
-        let error = run(Some(ServerKind::JaPlus), "1536", &args(&["10"])).unwrap_err();
-        assert!(error.starts_with("Ledge grab is not in SJK yet"), "{error}");
+        let error = run(Some(ServerKind::JaPlus), "1536", &args(&["0"])).unwrap_err();
+        assert!(
+            error.starts_with("New drain effect is not in SJK yet"),
+            "{error}"
+        );
     }
 
     /// Off a plugin server: both lists, each switched by naming it.

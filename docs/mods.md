@@ -410,8 +410,8 @@ EternalJK's `plugin` command.
   player never adds up bits: `plugindisable 3` switches option 3 on or off, again switches
   it back. On a JA+ or jaPRO server it is that family's list and numbers; anywhere else both
   lists, each named (`plugindisable japlus 3`, `plugindisable japro 9`), and a bare number
-  asks which. The numbers are EternalJK's, as the mods' commands; a hidden option (Ledge
-  grab, number 10 on JA+) is listed apart and says why when asked for.
+  asks which. The numbers are EternalJK's, as the mods' commands; a hidden option (New
+  drain effect, number 0 on JA+) is listed apart and says why when asked for.
 
 | Family | # | Bit | Switch (on while the bit is) | Offered |
 | --- | --- | --- | --- | --- |

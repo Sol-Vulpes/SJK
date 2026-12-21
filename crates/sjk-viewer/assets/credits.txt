@@ -633,7 +633,7 @@ link: Blackwolf1337's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=
 
 [Kushina]
 github: kushinaSJK
-role: Contributor: 65 merged pull requests; ideas for SJK
+role: Contributor: 67 merged pull requests; ideas for SJK
 did: #373 Rig model hair and other forked chains no longer jump about
 did: #374 Rig chains: limit, clearance, layer lines and levers; a bone's middle collides
 did: #377 Rig hair and capes trail behind a running player and keep out of the arms
@@ -706,6 +706,8 @@ did: #511 A pit fall's death scream plays out whole
 did: #512 The AT-ST's head turns up and down with the pilot's aim
 did: #513 The death animation plays once
 did: #515 The tauntaun's camera stops bouncing when you stop
+did: #517 plugindisable: the plugin options as a numbered list in the console
+did: #518 High ping helper (cg_highPingHelper)
 link: Kushina's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK
 
 [Hormorn]
@@ -750,7 +752,7 @@ did: Join servers as a spectator instead of being put into the match
 
 [Sanjisan]
 github: crazyidiot400-cyber
-role: Contributor: 8 merged pull requests; ideas for SJK
+role: Contributor: 10 merged pull requests; ideas for SJK
 did: #467 Rig models hold a two-handed hilt with the left hand on it
 did: #477 The left hand eases along the hilt and the elbow keeps its side
 did: #468 Anti-kiss: an allow list lets chosen players kiss
@@ -759,6 +761,8 @@ did: #506 The main menu's highlight fits a larger text size and letter spacing
 did: #504 UI icons carry mip levels, so small icons draw clean
 did: #507 JA+: attacks out of aerials and cartwheels, predicted (plugin 13)
 did: #508 JA+: the ledge grab, predicted and switchable (plugin 10)
+did: #519 Seated rig models rest their hands on their thighs and the floor
+did: #520 SJK builds on Linux and macOS again after the freeze stacks
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
 did: Solfox's and Creyon's hands and seams fixed (03/12/2026)
