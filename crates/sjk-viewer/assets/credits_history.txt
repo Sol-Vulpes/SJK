@@ -9,8 +9,40 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 21/12/2026 | - | Batch 21/12: changelog, credits, debug panel and fixes for #511, #517 and #518
+- f241173 |  | Batch 21/12: changelog, credits, debug panel and fixes for #511, #517 and #518
++ 19/12/2026 | - | Revert "Revert PR #494 (blade near fade): its shader change froze joins on 2026.1218.1"
+- 79e9034 |  | Revert "Revert PR #494 (blade near fade): its shader change froze joins on 2026.1218.1"
++ 19/12/2026 | - | Near fade back: on in Vanilla Plus, Solar Low and Medium, off in High and Ultra (Sanji's idea)
+- c8aef94 |  | Near fade back: on in Vanilla Plus, Solar Low and Medium, off in High and Ultra (Sanji's idea)
++ 19/12/2026 | - | Collection > Kybers: favourite kybers kept on this PC (Creo)
+- 4b7efae |  | Collection > Kybers: favourite kybers kept on this PC (Creo)
++ 18/12/2026 | - | Freeze stacks: a game that stops responding records every thread's stack
+- d82eb80 |  | Freeze stacks: a game that stops responding records every thread's stack
++ 18/12/2026 | - | Changelog: credit Groark and Instructor for #368, #370, #372
+- 42e8808 |  | Changelog: credit Groark and Instructor for #368, #370, #372
++ 18/12/2026 | - | Mystery boxes: the holocron banner waits for the roll to stop (#368)
+- 1eb683d |  | Mystery boxes: the holocron banner waits for the roll to stop (#368)
++ 18/12/2026 | - | Free camera: no scope zoom from the body left behind (#370)
+- 1e12050 |  | Free camera: no scope zoom from the body left behind (#370)
++ 18/12/2026 | - | Updater: Quit after an install quits instead of starting the game again (#372)
+- d0b945c |  | Updater: Quit after an install quits instead of starting the game again (#372)
++ 18/12/2026 | - | JA+ clan password: the player's cp_clanPwd is sent and kept (hub report #366)
+- a00ea76 |  | JA+ clan password: the player's cp_clanPwd is sent and kept (hub report #366)
++ 18/12/2026 | - | Release 2026.1218.3
+- d0eafeb |  | Release 2026.1218.3
++ 18/12/2026 | - | Kyber pictures: the background bake's walk ends every frame (join freeze on 2026.1218.1/.2)
+- 3184ebd |  | Kyber pictures: the background bake's walk ends every frame (join freeze on 2026.1218.1/.2)
++ 18/12/2026 | - | Release 2026.1218.2
+- 51dfcb4 |  | Release 2026.1218.2
++ 18/12/2026 | - | Revert PR #494 (blade near fade): its shader change froze joins on 2026.1218.1
+- f776cd9 |  | Revert PR #494 (blade near fade): its shader change froze joins on 2026.1218.1
++ 18/12/2026 | - | Release 2026.1218.1
+- 652ac6f |  | Release 2026.1218.1
++ 18/12/2026 | - | Tick skins: the moon becomes a look beside the role tick
+- e291ca4 |  | Tick skins: the moon becomes a look beside the role tick
 + 18/12/2026 | - | Credits: Rollembones' tag order idea, AraLovesPlay's join as spectator idea
-- 2fce938 |  | Credits: Rollembones' tag order idea, AraLovesPlay's join as spectator idea
+- c131362 |  | Credits: Rollembones' tag order idea, AraLovesPlay's join as spectator idea
 + 18/12/2026 | - | Tags: the newest placed draws on top (rollembones' idea)
 - 32f8825 |  | Tags: the newest placed draws on top (rollembones' idea)
 + 18/12/2026 | - | Join as spectator: cl_joinAsSpectator asks for no team on joining
@@ -4007,6 +4039,18 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 21/12/2026 | SJK #518 | High ping helper: one switch for players 100 ms and more from the server
+- fbed06a |  | High ping helper: one switch for players 100 ms and more from the server
+- 31bee46 |  | High ping helper: carry led players on 50 ms past the newest snapshot at most
++ 21/12/2026 | SJK #517 | Plugindisable: plugin options as a numbered On/Off list in the console
+- 162a52a |  | plugindisable: the plugin options as a numbered On/Off list in the console
+- a0231e5 |  | plugindisable: name the number after both lists off a server
++ 21/12/2026 | SJK #511 | Pit falls: the death scream plays out whole
+- 6591f98 |  | Pit falls: the death scream is no longer cut by the landing and fall damage sounds
+- 7e05542 |  | Pit falls: compare the custom sound kind with matches!
+- 77cc12f |  | Pit scream: keep configured_sound's doc on it
+- e4b1134 |  | Pit scream: the death cry, the death's voice mute and a rolling landing no longer cut it
+- 2339642 |  | Pit scream: the death cry and the mute at death behind s_pitScreamWhole, off
 + 18/12/2026 | - | Duel mute: read the server's family again only when its serverinfo changes
 - 1eb84e2 |  | Duel mute: read the server's family again only when its serverinfo changes
 + 18/12/2026 | SJK #498 | Moon tick: Sol's gift to Kushina, a tick of their own
@@ -4029,9 +4073,6 @@
 + 18/12/2026 | SJK #510 | Mute others' duels (s_muteDuels)
 - 3087f72 |  | Mute others' duels: s_muteDuels silences the players in a private duel for those in none
 - 820ec3d |  | Mute others' duels: AudioMute holds the server profile, so it is no longer Copy
-+ 18/12/2026 | SJK #511 | Pit falls: the death scream plays out whole
-- 6591f98 |  | Pit falls: the death scream is no longer cut by the landing and fall damage sounds
-- 7e05542 |  | Pit falls: compare the custom sound kind with matches!
 + 18/12/2026 | SJK #512 | AT-ST: the head turns up and down with the pilot's aim
 - 09ac5ab |  | AT-ST: the head pitches with the pilot's aim when drawn (BG_G2ATSTAngles)
 + 18/12/2026 | SJK #515 | Tauntaun: the camera bounce stops when you stop
@@ -4581,6 +4622,10 @@
 - fed9acd |  | Hide duel opponents' bars and send nothing while duelling
 
 = Sanjisan
++ 21/12/2026 | SJK #519 | Rig models: seated hands rest on their thighs and the floor
+- e90171d |  | Rest seated rig models' hands on their thighs and the floor
++ 21/12/2026 | SJK #520 | Crash guard: build again on Linux and macOS
+- 8fd0d3e |  | Crash guard: build again on Linux and macOS
 + 18/12/2026 | SJK #504 | UI icons: mip levels so small icons draw clean
 - b8a76c7 |  | UI icons: mip levels for the icon atlas and sheet
 - 44a776d |  | UI icons: sample the icon mips half a level sharper
