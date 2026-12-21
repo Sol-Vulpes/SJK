@@ -219,6 +219,84 @@ const STALE_AFTER: i64 = MAX_LEAD_PAST_NEWEST + 100;
 const LONGEST_GAP: i64 = 250;
 /// Faster than this (units a millisecond) is a jump in place, not movement.
 const FASTEST: f32 = 3.0;
+/// How long a led actor takes to glide from where it was drawn to where a new sample
+/// puts it, rather than jumping there in one frame (as `cg_errorDecay` does for the
+/// player's own view).
+pub const CORRECTION_MILLIS: i64 = 100;
+/// A miss this large (units) is a teleport or a respawn, not a wrong guess: it is
+/// jumped, not glided, and does not count against the actor's trust.
+const LARGEST_GLIDE: f32 = 64.0;
+/// An actor whose guesses miss by at most this much (units, averaged) is carried on the
+/// full [`MAX_LEAD_PAST_NEWEST`] past its newest sample.
+const TRUSTED_MISS: f32 = 4.0;
+/// Each unit of average miss past [`TRUSTED_MISS`] takes this share off how far past
+/// the newest sample the actor is carried on.
+const MISS_COST: f32 = 1.0 / 16.0;
+/// The least share of [`MAX_LEAD_PAST_NEWEST`] an actor that turns all the time keeps.
+const LEAST_TRUST: f32 = 0.25;
+/// How much of a new miss the actor's average takes in.
+const MISS_WEIGHT: f32 = 0.3;
+
+/// How [`World::lead_actors`] draws other players ahead this frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Lead {
+    /// How far ahead of the time asked, in milliseconds (0: as sent).
+    pub millis: i64,
+    /// The time this frame is drawn at: a correction glides from here.
+    pub now_millis: i64,
+    /// How fast an actor in the air falls, in units a second squared (`g_gravity`).
+    pub gravity: f32,
+}
+
+/// The guess past the newest sample that a led actor is drawn by: from where and when,
+/// at what velocity, falling or not, and for how long at most.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Guess {
+    origin: [f32; 3],
+    from_millis: i64,
+    velocity: [f32; 3],
+    airborne: bool,
+    gravity: f32,
+    furthest: i64,
+}
+
+impl Guess {
+    /// Where it puts the actor at `time_millis`: held before its start and once stale.
+    fn at(&self, time_millis: i64) -> [f32; 3] {
+        let past = time_millis - self.from_millis;
+        if past <= 0 || past > STALE_AFTER {
+            return self.origin;
+        }
+        let seconds = past.min(self.furthest) as f32 / 1000.0;
+        let mut at: [f32; 3] =
+            std::array::from_fn(|axis| self.origin[axis] + self.velocity[axis] * seconds);
+        if self.airborne {
+            at[2] -= 0.5 * self.gravity * seconds * seconds;
+        }
+        at
+    }
+}
+
+/// A guess a new sample proved wrong, glided away over [`CORRECTION_MILLIS`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Correction {
+    /// The guess the actor was drawn by before the sample came.
+    guess: Guess,
+    /// The led time it glides from and the offset drawn then; set by the first
+    /// [`World::lead_actors`] after the sample came.
+    anchor: Option<(i64, [f32; 3])>,
+}
+
+impl Correction {
+    /// What is left of it at the led time `time_millis`.
+    fn at(&self, time_millis: i64) -> [f32; 3] {
+        let Some((start, offset)) = self.anchor else {
+            return [0.0; 3];
+        };
+        let left = 1.0 - (time_millis - start).max(0) as f32 / CORRECTION_MILLIS as f32;
+        offset.map(|axis| axis * left.clamp(0.0, 1.0))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneEntity {
@@ -244,6 +322,14 @@ pub struct SceneEntity {
     breaks: [bool; MOTION_HISTORY],
     /// How far ahead of the asked time it is drawn ([`World::lead_actors`]); 0 for none.
     lead_millis: i64,
+    /// How fast it falls while in the air ([`Lead::gravity`]).
+    gravity: f32,
+    /// The correction gliding now, and one a new sample brought, waiting for its start.
+    correction: Option<Correction>,
+    pending_correction: Option<Correction>,
+    /// How far its guesses past the newest sample missed, averaged (units): an actor
+    /// that turns all the time is carried on less far.
+    miss: f32,
 }
 
 /// The samples a time falls between: `(earlier, later, fraction)`.
@@ -268,6 +354,10 @@ impl SceneEntity {
             poses: [None; MOTION_HISTORY],
             breaks: [false; MOTION_HISTORY],
             lead_millis: 0,
+            gravity: 0.0,
+            correction: None,
+            pending_correction: None,
+            miss: 0.0,
         }
     }
 
@@ -279,6 +369,13 @@ impl SceneEntity {
     /// How far ahead of the asked time it is drawn, in milliseconds.
     pub fn lead_millis(&self) -> i64 {
         self.lead_millis
+    }
+
+    /// How far past its newest sample it is carried on: the whole
+    /// [`MAX_LEAD_PAST_NEWEST`] while its guesses come true, less as they miss.
+    pub fn furthest_past_newest(&self) -> i64 {
+        let trust = (1.0 - (self.miss - TRUSTED_MISS).max(0.0) * MISS_COST).max(LEAST_TRUST);
+        (MAX_LEAD_PAST_NEWEST as f32 * trust).round() as i64
     }
 
     pub fn current(&self) -> MotionSample {
@@ -384,13 +481,27 @@ impl SceneEntity {
     }
 
     /// Where it is drawn at `time_millis`: between the samples around it, as cgame; led
-    /// ([`World::lead_actors`]) past the newest, carried on at the speed of the newest
-    /// two for at most [`MAX_LEAD_PAST_NEWEST`], as `cg_smoothClients` extrapolates
-    /// (`BG_EvaluateTrajectory` on a `TR_LINEAR_STOP` past the snapshot).
+    /// ([`World::lead_actors`]) past the newest, carried on at its velocity for at most
+    /// [`Self::furthest_past_newest`], as `cg_smoothClients` extrapolates
+    /// (`BG_EvaluateTrajectory` past the snapshot), and a wrong guess glided away.
     pub fn sample(&self, time_millis: i64) -> Transform {
         let time_millis = self.led(time_millis);
+        let mut transform = self.sampled(time_millis);
         if self.lead_millis > 0
-            && let Some(ahead) = self.extrapolated(time_millis)
+            && let Some(correction) = &self.correction
+        {
+            let offset = correction.at(time_millis);
+            for (axis, value) in transform.translation.iter_mut().enumerate() {
+                *value += offset[axis];
+            }
+        }
+        transform
+    }
+
+    /// [`Self::sample`] at the led time, before any correction.
+    fn sampled(&self, time_millis: i64) -> Transform {
+        if self.lead_millis > 0
+            && let Some(ahead) = self.extrapolated(time_millis, self.furthest_past_newest())
         {
             return ahead;
         }
@@ -405,12 +516,27 @@ impl SceneEntity {
         )
     }
 
-    /// The led position past the newest sample, if it can be told: the newest two are
-    /// continuous, close in time and a believable speed apart, and the newest is fresh.
-    fn extrapolated(&self, time_millis: i64) -> Option<Transform> {
+    /// The led position past the newest sample, carried on for at most `furthest`.
+    fn extrapolated(&self, time_millis: i64, furthest: i64) -> Option<Transform> {
+        let past = time_millis - self.samples[NEWEST].time_millis;
+        if past <= 0 || past > STALE_AFTER {
+            return None;
+        }
+        let guess = self.guess(furthest)?;
+        Some(Transform {
+            translation: guess.at(time_millis),
+            ..self.samples[NEWEST].transform
+        })
+    }
+
+    /// How it is carried on past the newest sample, if that can be told: the newest two
+    /// are continuous, close in time and a believable speed apart. The velocity is the
+    /// one the server sent with the newest sample (`trDelta`, which `cg_smoothClients`
+    /// carries on), which already has a turn the newest two only average; in the air it
+    /// falls (`TR_GRAVITY`). Without one, the newest two's.
+    fn guess(&self, furthest: i64) -> Option<Guess> {
         let newest = self.samples[NEWEST];
-        let past = time_millis - newest.time_millis;
-        if past <= 0 || past > STALE_AFTER || self.breaks[NEWEST] {
+        if self.breaks[NEWEST] {
             return None;
         }
         let before = self.samples[NEWEST - 1];
@@ -425,13 +551,73 @@ impl SceneEntity {
         if length / gap as f32 > FASTEST {
             return None;
         }
-        let ahead = past.min(MAX_LEAD_PAST_NEWEST) as f32 / gap as f32;
-        Some(Transform {
-            translation: std::array::from_fn(|axis| {
-                newest.transform.translation[axis] + step[axis] * ahead
-            }),
-            ..newest.transform
+        let averaged = step.map(|axis| axis * 1000.0 / gap as f32);
+        let (velocity, airborne) = match self.poses[NEWEST] {
+            Some(pose) if pose.velocity.iter().any(|axis| *axis != 0.0) => {
+                (pose.velocity, !pose.grounded)
+            }
+            Some(pose) => (averaged, !pose.grounded && averaged[2] != 0.0),
+            None => (averaged, false),
+        };
+        Some(Guess {
+            origin: newest.transform.translation,
+            from_millis: newest.time_millis,
+            velocity,
+            airborne,
+            gravity: self.gravity,
+            furthest: furthest.max(0),
         })
+    }
+
+    /// Weigh a new sample against the guess drawn before it came: how far the guess
+    /// missed counts against the actor's trust, and the actor glides from the guess.
+    fn weigh_guess(&mut self, sample: &MotionSample) {
+        let length = |guess: Guess| {
+            let at = guess.at(sample.time_millis);
+            (0..3)
+                .map(|axis| (at[axis] - sample.transform.translation[axis]).powi(2))
+                .sum::<f32>()
+                .sqrt()
+        };
+        if let Some(full) = self.guess(MAX_LEAD_PAST_NEWEST)
+            && length(full) <= LARGEST_GLIDE
+        {
+            self.miss += (length(full) - self.miss) * MISS_WEIGHT;
+        }
+        self.pending_correction = self
+            .guess(self.furthest_past_newest())
+            .filter(|guess| length(*guess) <= LARGEST_GLIDE)
+            .map(|guess| Correction {
+                guess,
+                anchor: None,
+            });
+        if self.pending_correction.is_none() {
+            // A teleport, or nothing to guess from: drawn where the samples are.
+            self.correction = None;
+        }
+    }
+
+    /// Start gliding at this frame's led time `time_millis` from where the actor was
+    /// drawn before the new sample came (its guess, plus what was left of the glide
+    /// before) to where the samples now put it.
+    fn start_correction(&mut self, time_millis: i64) {
+        let Some(mut pending) = self.pending_correction.take() else {
+            return;
+        };
+        let left = self
+            .correction
+            .as_ref()
+            .map_or([0.0; 3], |correction| correction.at(time_millis));
+        let offset = if time_millis <= pending.guess.from_millis {
+            // Still drawn between older samples, which the new one does not change.
+            left
+        } else {
+            let was = pending.guess.at(time_millis);
+            let now = self.sampled(time_millis).translation;
+            std::array::from_fn(|axis| was[axis] + left[axis] - now[axis])
+        };
+        pending.anchor = Some((time_millis, offset));
+        self.correction = Some(pending);
     }
 
     /// Append a sample (or replace the newest at the same time). A `discontinuous`
@@ -443,6 +629,12 @@ impl SceneEntity {
             return false;
         }
         if sample.time_millis > newest {
+            if self.lead_millis > 0 && !discontinuous {
+                self.weigh_guess(&sample);
+            } else {
+                self.pending_correction = None;
+                self.correction = None;
+            }
             self.samples.rotate_left(1);
             self.poses.rotate_left(1);
             self.breaks.rotate_left(1);
@@ -481,12 +673,13 @@ impl World {
         self.entities.get(&id)
     }
 
-    /// Draw every actor but those `exempt` `lead_millis` ahead of the time asked (0: as
-    /// sent): the high ping helper's view of other players nearer to where the server
-    /// has them by the time the player's own commands reach it. Every other kind is
-    /// drawn as sent.
-    pub fn lead_actors(&mut self, lead_millis: i64, exempt: &[EntityId]) {
-        let lead_millis = lead_millis.max(0);
+    /// Draw every actor but those `exempt` [`Lead::millis`] ahead of the time asked (0:
+    /// as sent): the high ping helper's view of other players nearer to where the server
+    /// has them by the time the player's own commands reach it. A sample that proves a
+    /// guess wrong is glided to from [`Lead::now_millis`]. Every other kind is drawn as
+    /// sent.
+    pub fn lead_actors(&mut self, lead: Lead, exempt: &[EntityId]) {
+        let lead_millis = lead.millis.max(0);
         for entity in self.entities.values_mut() {
             entity.lead_millis = if entity.kind == EntityKind::Actor && !exempt.contains(&entity.id)
             {
@@ -494,6 +687,13 @@ impl World {
             } else {
                 0
             };
+            entity.gravity = lead.gravity;
+            if entity.lead_millis == 0 {
+                entity.correction = None;
+                entity.pending_correction = None;
+            } else {
+                entity.start_correction(lead.now_millis.saturating_add(lead_millis));
+            }
         }
     }
 
@@ -734,7 +934,7 @@ mod motion_history_tests {
         }
         let x = |world: &World, id, time| world.entity(id).unwrap().sample(time).translation[0];
         assert_eq!(x(&world, runner, 1_066), 20.0, "no lead: as sent");
-        world.lead_actors(33, &[own]);
+        world.lead_actors(lead(33, 0), &[own]);
         assert_eq!(x(&world, runner, 1_033), 20.0, "a sample later");
         assert!((x(&world, runner, 1_066) - 30.0).abs() < 1e-4);
         // Past the newest: on at 10 units every 33 ms.
@@ -748,7 +948,7 @@ mod motion_history_tests {
         assert_eq!(x(&world, own, 1_066), 20.0);
         assert_eq!(x(&world, mover, 1_066), 20.0);
         // Back to no lead.
-        world.lead_actors(0, &[]);
+        world.lead_actors(Lead::default(), &[]);
         assert_eq!(x(&world, runner, 1_066), 20.0);
     }
 
@@ -759,15 +959,118 @@ mod motion_history_tests {
         let id = EntityId::new(2);
         world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
         world.upsert(id, EntityKind::Actor, at(1_033, 500.0));
-        world.lead_actors(50, &[]);
+        world.lead_actors(lead(50, 0), &[]);
         assert_eq!(
             world.entity(id).unwrap().sample(1_033).translation[0],
             500.0
         );
         world.upsert(id, EntityKind::Actor, at(1_066, 510.0));
         world.upsert_discontinuous(id, EntityKind::Actor, at(1_099, 0.0));
-        world.lead_actors(50, &[]);
+        world.lead_actors(lead(50, 0), &[]);
         assert_eq!(world.entity(id).unwrap().sample(1_099).translation[0], 0.0);
+    }
+
+    /// The velocity the server sent is carried on, not the newest two's average: a
+    /// player who has just turned is drawn going the new way.
+    #[test]
+    fn the_sent_velocity_is_carried_on() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
+        world.set_pose(id, moving([0.0, 300.0, 0.0], true));
+        world.lead_actors(lead(50, 1_000), &[]);
+        let drawn = world.entity(id).unwrap().sample(1_033).translation;
+        // 50 ms at 300 units a second sideways; none further along x.
+        assert!((drawn[0] - 10.0).abs() < 1e-3, "{drawn:?}");
+        assert!((drawn[1] - 15.0).abs() < 1e-3, "{drawn:?}");
+    }
+
+    /// In the air the guess falls (`TR_GRAVITY`); on the ground it does not.
+    #[test]
+    fn an_actor_in_the_air_falls_on_the_ground_not() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
+        for (grounded, fall) in [(false, 1.0), (true, 0.0)] {
+            world.set_pose(id, moving([300.0, 0.0, 0.0], grounded));
+            world.lead_actors(lead(50, 1_000), &[]);
+            let z = world.entity(id).unwrap().sample(1_033).translation[2];
+            // 800 units a second squared for 50 ms: half of 800 times 0.05 squared.
+            assert!((z + fall).abs() < 1e-3, "grounded {grounded}: {z}");
+        }
+    }
+
+    /// A sample that proves the guess wrong is glided to over `CORRECTION_MILLIS`, from
+    /// exactly where the actor was drawn, not jumped to.
+    #[test]
+    fn a_wrong_guess_glides_to_the_new_sample() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        for (time, x) in [(1_000, 0.0), (1_033, 10.0), (1_066, 20.0), (1_099, 30.0)] {
+            world.upsert(id, EntityKind::Actor, at(time, x));
+        }
+        let x = |world: &World, time| world.entity(id).unwrap().sample(time).translation[0];
+        world.lead_actors(lead(50, 1_105), &[]);
+        let before = x(&world, 1_105);
+        // The runner stopped: the new sample is short of the guess.
+        world.upsert(id, EntityKind::Actor, at(1_132, 31.0));
+        world.lead_actors(lead(50, 1_105), &[]);
+        assert!((x(&world, 1_105) - before).abs() < 1e-3, "no jump");
+        let settled = world
+            .entity(id)
+            .unwrap()
+            .sampled(1_105 + 50 + CORRECTION_MILLIS);
+        let after = x(&world, 1_105 + CORRECTION_MILLIS);
+        assert!(
+            (after - settled.translation[0]).abs() < 1e-3,
+            "glided all the way"
+        );
+        // A teleport is jumped, not glided.
+        world.upsert(id, EntityKind::Actor, at(1_165, 500.0));
+        world.lead_actors(lead(50, 1_140), &[]);
+        assert!(world.entity(id).unwrap().correction.is_none());
+    }
+
+    /// An actor whose guesses keep missing (a duellist changing direction) is carried
+    /// on less far; one running straight keeps the whole lead.
+    #[test]
+    fn a_zigzagging_actor_is_carried_on_less_far() {
+        let mut world = World::new(WorldId::new(1));
+        let (straight, zigzag) = (EntityId::new(2), EntityId::new(3));
+        world.lead_actors(lead(50, 0), &[]);
+        for step in 0..12_i64 {
+            let time = 1_000 + 33 * step;
+            world.upsert(straight, EntityKind::Actor, at(time, 10.0 * step as f32));
+            let side = if step % 2 == 0 { 0.0 } else { 30.0 };
+            world.upsert(zigzag, EntityKind::Actor, at(time, side));
+            world.lead_actors(lead(50, time), &[]);
+        }
+        let furthest = |id| world.entity(id).unwrap().furthest_past_newest();
+        assert_eq!(furthest(straight), MAX_LEAD_PAST_NEWEST);
+        assert!(
+            furthest(zigzag) < MAX_LEAD_PAST_NEWEST / 2,
+            "{}",
+            furthest(zigzag)
+        );
+        assert!(furthest(zigzag) >= (MAX_LEAD_PAST_NEWEST as f32 * LEAST_TRUST) as i64);
+    }
+
+    fn lead(millis: i64, now_millis: i64) -> Lead {
+        Lead {
+            millis,
+            now_millis,
+            gravity: 800.0,
+        }
+    }
+
+    fn moving(velocity: [f32; 3], grounded: bool) -> Option<PoseState> {
+        Some(PoseState {
+            velocity,
+            grounded,
+            ..PoseState::default()
+        })
     }
 
     fn at(time_millis: i64, x: f32) -> MotionSample {

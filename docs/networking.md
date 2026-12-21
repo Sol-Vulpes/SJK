@@ -1095,20 +1095,36 @@ snapshots only, 999 left out), forgotten with the session's presentation, and wo
 in a remote live game only, never a demo or a local game. Three parts:
 
 - **Other players led.** From an average of 60 ms every actor but our own player
-  (the followed one while spectating) and the vehicle ridden is drawn half the ping
+  (the followed one while spectating), the vehicle ridden and players standing on
+  something that moves (a ground entity other than the world or none: a lift, a door,
+  a vehicle, another player; led, they would be drawn off it) is drawn half the ping
   ahead, at most 100 ms (`World::lead_actors` in
-  [sjk-runtime](../crates/sjk-runtime/src/lib.rs)). Within the kept samples that is
-  the later pair; past the newest it carries on at the newest two samples' speed for
-  at most 50 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, but not
-  across a discontinuity, from samples more than 250 ms apart, at more than 3 units a
-  millisecond (a jump in place), or from a newest sample older than 150 ms (a player
-  no longer sent holds where last seen). Rotation and pose come from the led time's
-  samples, held at the newest past it. The server decides saber hits and blocks on
-  where it has players when our commands arrive, about half a round trip after we
-  drew them, so led players stand nearer to that; a sharp turn is drawn on the old
-  line for up to 50 ms and then caught up (about 15 units at a run). The short cap
-  is for duels, where players change direction all the time. Only what is drawn moves: command stamps
-  and `cl_timeNudge` are untouched, so Heimdall sees nothing new.
+  [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a `Lead`). Within the kept
+  samples that is the later pair; past the newest it carries on for at most 50 ms
+  (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
+  server sent with the newest sample (the pose's `trDelta`, which already has a turn
+  the newest two samples only average; their speed when none is sent), falling at the
+  player's `g_gravity` while in the air (`TR_GRAVITY`, about 1 unit over the 50 ms).
+  Not across a discontinuity, from samples more than 250 ms apart, at more than 3
+  units a millisecond (a jump in place), or from a newest sample older than 150 ms (a
+  player no longer sent holds where last seen). Rotation and pose come from the led
+  time's samples, held at the newest past it. The server decides saber hits and
+  blocks on where it has players when our commands arrive, about half a round trip
+  after we drew them, so led players stand nearer to that.
+  - **Glide, not jump.** When a new sample shows the guess was wrong (a sharp turn),
+    the guess is kept and, at the next frame's led time (`Lead::now_millis`), the
+    player glides from exactly where it was drawn to where the samples now put it over
+    100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
+    `cg_errorDecay` does for our own view. A miss over 64 units (a teleport, a
+    respawn) is jumped.
+  - **Trust per player.** How far each guess at the full 50 ms missed is averaged per
+    player (three tenths of each new miss). Up to 4 units of average miss the player
+    is carried on the whole 50 ms; each unit past that takes a sixteenth off, down to
+    a quarter (13 ms). A runner keeps the full lead; a duellist changing direction
+    every swing is drawn nearer to the samples, where the guess has less to undo.
+
+  Only what is drawn moves: command stamps and `cl_timeNudge` are untouched, so
+  Heimdall sees nothing new. Switching off clears the lead once, not every frame.
 - **Lost packets covered.** When the lagometer lost one or two of its newest 64
   snapshots, every packet repeats at least two earlier packets' commands, three past
   that (`cl_packetdup` raised, never lowered; without loss it stands as set). The
@@ -1118,8 +1134,9 @@ in a remote live game only, never a demo or a local game. Three parts:
   pings, at most 250 ms (never lowered), so a push or knockback the prediction missed
   glides back instead of jumping.
 
-It cannot change the ping, nor that the server decides hits on its own time. Not
-verified on a live server.
+It cannot change the ping, nor that the server decides hits on its own time. Figo
+tests it at 200+ ping on live servers; the glide and trust parts are not yet
+verified there.
 
 ## Prediction regression review, 30/10/2026
 

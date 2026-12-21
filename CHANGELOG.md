@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- High ping helper (`cg_highPingHelper`): other players are carried on at the velocity the server sent rather than their last two positions, so a turn shows at once, and fall while in the air; when a snapshot shows a guess was wrong they glide to it over 100 ms instead of jumping; a player who keeps changing direction (a duellist) is carried on less far; players standing on a lift or other moving thing are no longer led off it; switching it off clears the lead once instead of every frame. Tested by Figo at 200+ ping _(Kushina)_
+
 ## 2026.1221.1 (Beta) | 21/12/2026
 
 Favourite kybers, a helper for high pings, and rig models that sit properly.

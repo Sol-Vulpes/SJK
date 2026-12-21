@@ -2069,7 +2069,7 @@ impl GpuState {
             demo_playback::Session::current_server_time,
         );
         // Other players led and corrections softened at a high ping (`high_ping_helper`).
-        self.apply_high_ping_helper();
+        self.apply_high_ping_helper(i64::from(presentation_time as i32));
         prediction_preview::tick(self, game_audio, Instant::now(), presentation_time as i32);
         // The Monitor's monitors, then the Ragdoll's bodies (one may strike) at this
         // frame's time, for the camera and the actors.
