@@ -337,6 +337,7 @@ mod player_report;
 mod player_shadows;
 mod player_skin;
 mod playstyle_card;
+mod plugin_disable_command;
 mod pointer_input;
 mod presentation_clock;
 mod profile_card;
