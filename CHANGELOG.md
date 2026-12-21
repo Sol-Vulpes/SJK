@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Rig models rest their hands where the stock model does when they sit: on their own thighs in `amsit2`, flat on the floor in `amsit3` (the body leaning back a little further when the arms are short), fingers and claws lying flat, and the saber staying in the hand _(Sanjisan, PR #519)_
 - Collection > Kybers: favourite kybers. F (or the star on the chosen kyber's card) stars it, starred kybers are listed first with a star on their tile, and the Favourites chip (or Shift+F) lists them alone, so the one you wore before trying a new one is a click away. They are kept on this PC _(Sol, after Creo's idea)_
 - Fade sabers near camera (`r_saberNearFade`) is back, taken out in 2026.1218.2 while the join freeze was looked for (it was not the cause): a blade right in front of a third-person camera fades out and its glow is drawn at half size, so it no longer cuts the frame rate. The lighter graphics presets (Vanilla Plus, Solar Renderer Low and Medium) now turn it on; High and Ultra turn it off, and Vanilla leaves it as you set it; the setting itself stays off until you choose _(Kushina, PR #494; on in the lighter presets after Sanji's idea)_
 - After an update was installed, Quit to desktop quits again instead of starting the game anew: only Restart starts the new version, and quitting leaves it for your next start _(Sol, after Groark's report)_
