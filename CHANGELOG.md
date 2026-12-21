@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- `devmap` in any game type: set `g_gametype` first (`g_gametype 8`, then `devmap mp/ctf1` for Capture the Flag; 3 Duel, 6 Team FFA, 7 Siege), as in the original game. It goes back to FFA when SJK closes _(Sanjisan, idea by Erenea)_
+
 ## 2026.1221.1 (Beta) | 21/12/2026
 
 Favourite kybers, a helper for high pings, and rig models that sit properly.
