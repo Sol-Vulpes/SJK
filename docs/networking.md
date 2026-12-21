@@ -1097,17 +1097,28 @@ in a remote live game only, never a demo or a local game. Three parts:
 - **Other players led.** From an average of 60 ms every actor but our own player
   (the followed one while spectating), the vehicle ridden and players standing on
   something that moves (a ground entity other than the world or none: a lift, a door,
-  a vehicle, another player; led, they would be drawn off it) is drawn half the ping
-  ahead, at most 100 ms (`World::lead_actors` in
-  [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a `Lead`). Within the kept
-  samples that is the later pair; past the newest it carries on for at most 50 ms
-  (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
+  a vehicle, another player; led, they would be drawn off it) is drawn ahead by the
+  measured gap, at most 250 ms (`World::lead_actors` in
+  [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a `Lead`).
+  - **The gap, measured.** Each command made is remembered with the time the frame on
+    screen drew (`HighPingHelper::command_sent`); the first snapshot that shows it run
+    (`commandTime`) was built at most one snapshot interval after the server ran it
+    (`SV_UserMove` runs a packet's commands on arrival), so half that interval before
+    the snapshot's time, less the time on screen, is how far behind the server's view
+    of the other players the screen was when the player acted
+    (`HighPingHelper::observe_execution`, averaged a sixteenth of the way a sample).
+    Half the ping, used until a gap is measured, leaves out the way back to us and the
+    interpolation behind the newest snapshot (and `cl_timeNudge`): at an 80 ms ping
+    the gap is about 150 ms, not 40.
+  - Within the kept samples the lead is the later pair; past the newest it carries on
+    for at most 100 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
   server sent with the newest sample (the pose's `trDelta`, which already has a turn
   the newest two samples only average; their speed when none is sent), falling at the
-  player's `g_gravity` while in the air (`TR_GRAVITY`, about 1 unit over the 50 ms).
+  player's `g_gravity` while in the air (`TR_GRAVITY`, about 4 units over 100 ms).
   Not across a discontinuity, from samples more than 250 ms apart, at more than 3
-  units a millisecond (a jump in place), or from a newest sample older than 150 ms (a
-  player no longer sent holds where last seen). Rotation and pose come from the led
+  units a millisecond (a jump in place), or from a newest sample more than 150 ms
+  behind the time drawn before the lead (a player no longer sent holds where last
+  seen). Rotation and pose come from the led
   time's samples, held at the newest past it. The server decides saber hits and
   blocks on where it has players when our commands arrive, about half a round trip
   after we drew them, so led players stand nearer to that.
@@ -1117,10 +1128,10 @@ in a remote live game only, never a demo or a local game. Three parts:
     100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
     `cg_errorDecay` does for our own view. A miss over 64 units (a teleport, a
     respawn) is jumped.
-  - **Trust per player.** How far each guess at the full 50 ms missed is averaged per
+  - **Trust per player.** How far each guess at the full 100 ms missed is averaged per
     player (three tenths of each new miss). Up to 4 units of average miss the player
-    is carried on the whole 50 ms; each unit past that takes a sixteenth off, down to
-    a quarter (13 ms). A runner keeps the full lead; a duellist changing direction
+    is carried on the whole 100 ms; each unit past that takes a sixteenth off, down to
+    a quarter (25 ms). A runner keeps the full lead; a duellist changing direction
     every swing is drawn nearer to the samples, where the guess has less to undo.
 
   Only what is drawn moves: command stamps and `cl_timeNudge` are untouched, so

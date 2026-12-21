@@ -3,7 +3,9 @@
 //! client draws and how often it repeats its own commands.
 //!
 //! - **Other players led.** At a ping of [`FROM_PING`] or more every other player is
-//!   drawn half the ping ahead (at most [`MAX_LEAD`]), carried on past the newest snapshot
+//!   drawn ahead by the measured gap between what was on screen when a command was made
+//!   and the server frame that ran it ([`HighPingHelper::observe_execution`]; half the
+//!   ping until measured; at most [`MAX_LEAD`]), carried on past the newest snapshot
 //!   at the velocity the server sent, falling in the air, for at most
 //!   [`sjk_runtime::MAX_LEAD_PAST_NEWEST`] ([`sjk_runtime::World::lead_actors`]). The
 //!   server decides hits and blocks on where it has players when our commands reach it,
@@ -31,7 +33,12 @@ pub(crate) const CVAR: &str = "cg_highPingHelper";
 /// The average ping from which other players are led and corrections softened.
 pub(crate) const FROM_PING: f32 = 60.0;
 /// The furthest other players are drawn ahead, in milliseconds.
-pub(crate) const MAX_LEAD: i64 = 100;
+pub(crate) const MAX_LEAD: i64 = 250;
+/// Commands remembered with the time on screen when each was made, waiting for the
+/// snapshot that shows the server ran it.
+const SENT_KEPT: usize = 256;
+/// Snapshots further apart than this give no server frame length.
+const LONGEST_FRAME: i32 = 100;
 /// The longest correction smoothing, in milliseconds.
 pub(crate) const MAX_DECAY: f32 = 250.0;
 /// Newest lagometer snapshots read for lost ones.
@@ -48,6 +55,14 @@ const DEFAULT_GRAVITY: f32 = 800.0;
 #[derive(Default)]
 pub(crate) struct HighPingHelper {
     average: Option<f32>,
+    /// How far ahead of what was on screen the server ran our commands, averaged.
+    measured: Option<f32>,
+    /// The time drawn by the newest frame: what the player saw when making a command.
+    presented: Option<i64>,
+    /// Commands made, `(stamp, time on screen)`, oldest first.
+    sent: std::collections::VecDeque<(i32, i64)>,
+    /// The newest snapshot's server time, for the server frame's length.
+    last_snapshot: Option<i32>,
     /// Whether other players were led last frame, so switching off clears it once.
     leading: bool,
     /// The players drawn as sent this frame; kept to spare a per-frame allocation.
@@ -68,20 +83,81 @@ impl HighPingHelper {
         });
     }
 
-    /// Forget the ping: another session or map.
+    /// Forget the ping and the measured gap: another session or map.
     pub(crate) fn forget(&mut self) {
         self.average = None;
+        self.measured = None;
+        self.presented = None;
+        self.sent.clear();
+        self.last_snapshot = None;
+    }
+
+    /// This frame draws the world at `presentation_time` (server time).
+    pub(crate) fn presented(&mut self, presentation_time: i64) {
+        self.presented = Some(presentation_time);
+    }
+
+    /// A command stamped `stamp` was made while the world on screen was the newest
+    /// frame's.
+    pub(crate) fn command_sent(&mut self, stamp: i32) {
+        let Some(presented) = self.presented else {
+            return;
+        };
+        if self.sent.len() == SENT_KEPT {
+            self.sent.pop_front();
+        }
+        self.sent.push_back((stamp, presented));
+    }
+
+    /// A snapshot of server time `server_time` shows our commands run up to the one
+    /// stamped `acknowledged`. The server ran it within the frame before (`SV_UserMove`
+    /// runs a packet's commands on arrival), so half a frame before `server_time` is
+    /// when it acted on the other players as the server had them: how far that is past
+    /// what was on screen when the command was made is how far ahead they should be
+    /// drawn. It takes in the whole round, the interpolation and `cl_timeNudge`, which
+    /// half the ping leaves out.
+    pub(crate) fn observe_execution(&mut self, server_time: i32, acknowledged: i32) {
+        let frame = self
+            .last_snapshot
+            .replace(server_time)
+            .map(|before| server_time - before)
+            .filter(|frame| (1..=LONGEST_FRAME).contains(frame))
+            .unwrap_or(0);
+        while self
+            .sent
+            .front()
+            .is_some_and(|(stamp, _)| *stamp < acknowledged)
+        {
+            self.sent.pop_front();
+        }
+        let Some(&(stamp, presented)) = self.sent.front() else {
+            return;
+        };
+        if stamp != acknowledged {
+            return;
+        }
+        self.sent.pop_front();
+        let gap = (i64::from(server_time) - i64::from(frame) / 2 - presented) as f32;
+        if !(0.0..=1_000.0).contains(&gap) {
+            return;
+        }
+        self.measured = Some(match self.measured {
+            Some(measured) => measured + (gap - measured) * FOLLOW,
+            None => gap,
+        });
     }
 
     fn high_ping(&self) -> Option<f32> {
         self.average.filter(|ping| *ping >= FROM_PING)
     }
 
-    /// How far ahead other players are drawn: half the ping, at most [`MAX_LEAD`], and
-    /// none under [`FROM_PING`].
+    /// How far ahead other players are drawn: the measured gap
+    /// ([`Self::observe_execution`]), half the ping until there is one, at most
+    /// [`MAX_LEAD`], and none under [`FROM_PING`].
     pub(crate) fn lead_millis(&self) -> i64 {
-        self.high_ping()
-            .map_or(0, |ping| ((ping / 2.0).round() as i64).min(MAX_LEAD))
+        self.high_ping().map_or(0, |ping| {
+            (self.measured.unwrap_or(ping / 2.0).round() as i64).clamp(0, MAX_LEAD)
+        })
     }
 
     /// `cg_errorDecay` raised to one and a half pings, at most [`MAX_DECAY`], from
@@ -121,6 +197,7 @@ impl crate::GpuState {
     /// Set this frame's lead of other players and correction smoothing from the switch
     /// and the ping: a remote live game only, never a demo or a local one.
     pub(crate) fn apply_high_ping_helper(&mut self, presentation_time: i64) {
+        self.high_ping_helper.presented(presentation_time);
         let set_decay =
             self.console
                 .as_ref()
@@ -181,6 +258,29 @@ impl crate::GpuState {
 mod tests {
     use super::*;
 
+    /// The lead is measured: a command made while the screen showed time 1_000, run by
+    /// the server in the 25 ms frame ending at 1_170, puts other players about 157 ms
+    /// ahead, far more than half an 80 ms ping.
+    #[test]
+    fn the_lead_is_the_measured_gap_not_half_the_ping() {
+        let mut helper = HighPingHelper::default();
+        helper.observe_ping(80);
+        assert_eq!(helper.lead_millis(), 40, "half the ping until measured");
+        helper.observe_execution(1_120, 0);
+        for step in 0..4 {
+            helper.presented(1_000 + step);
+            helper.command_sent(500 + step as i32);
+        }
+        helper.observe_execution(1_145, 499); // Not ours yet.
+        helper.observe_execution(1_170, 501); // 500 was run before, 501 in this frame.
+        assert_eq!(helper.lead_millis(), 1_170 - 12 - 1_001);
+        // A gap past `MAX_LEAD` is held to it.
+        helper.measured = Some(900.0);
+        assert_eq!(helper.lead_millis(), MAX_LEAD);
+        helper.forget();
+        assert_eq!(helper.lead_millis(), 0);
+    }
+
     /// Sol's review of #518: a player on a lift is drawn as sent, not led off it.
     #[test]
     fn only_players_on_moving_ground_are_left_unled() {
@@ -214,7 +314,7 @@ mod tests {
         assert_eq!(helper.error_decay(100.0), 180.0);
         assert_eq!(helper.error_decay(300.0), 300.0, "a longer set value stays");
         helper.forget();
-        helper.observe_ping(400);
+        helper.observe_ping(600);
         assert_eq!(helper.lead_millis(), MAX_LEAD);
         assert_eq!(helper.error_decay(100.0), MAX_DECAY);
         helper.observe_ping(sjk_client::NO_MATCH_PING);

@@ -210,11 +210,14 @@ pub struct MotionSample {
 /// snapshot rate (hub #261). Four cover a drawn time three intervals behind.
 pub const MOTION_HISTORY: usize = 4;
 
-/// The furthest an actor is drawn past its newest sample while led ([`World::lead_actors`]).
-pub const MAX_LEAD_PAST_NEWEST: i64 = 50;
-/// A newest sample older than this past the led time is not extrapolated from: the actor
-/// stopped being sent (out of view), and holds where it was last seen.
-const STALE_AFTER: i64 = MAX_LEAD_PAST_NEWEST + 100;
+/// The furthest an actor is drawn past its newest sample while led ([`World::lead_actors`]),
+/// for one whose guesses come true; one who keeps turning is carried on less far
+/// ([`SceneEntity::furthest_past_newest`]).
+pub const MAX_LEAD_PAST_NEWEST: i64 = 100;
+/// A newest sample older than this behind the time drawn (before the lead) is not
+/// extrapolated from: the actor stopped being sent (out of view), and holds where it was
+/// last seen.
+const STALE_AFTER: i64 = 150;
 /// Two samples further apart than this give no speed to extrapolate with.
 const LONGEST_GAP: i64 = 250;
 /// Faster than this (units a millisecond) is a jump in place, not movement.
@@ -258,13 +261,15 @@ struct Guess {
     airborne: bool,
     gravity: f32,
     furthest: i64,
+    /// Past its start by more than this (the lead plus [`STALE_AFTER`]) it holds.
+    stale_past: i64,
 }
 
 impl Guess {
     /// Where it puts the actor at `time_millis`: held before its start and once stale.
     fn at(&self, time_millis: i64) -> [f32; 3] {
         let past = time_millis - self.from_millis;
-        if past <= 0 || past > STALE_AFTER {
+        if past <= 0 || past > self.stale_past {
             return self.origin;
         }
         let seconds = past.min(self.furthest) as f32 / 1000.0;
@@ -519,7 +524,7 @@ impl SceneEntity {
     /// The led position past the newest sample, carried on for at most `furthest`.
     fn extrapolated(&self, time_millis: i64, furthest: i64) -> Option<Transform> {
         let past = time_millis - self.samples[NEWEST].time_millis;
-        if past <= 0 || past > STALE_AFTER {
+        if past <= 0 || past - self.lead_millis > STALE_AFTER {
             return None;
         }
         let guess = self.guess(furthest)?;
@@ -566,6 +571,7 @@ impl SceneEntity {
             airborne,
             gravity: self.gravity,
             furthest: furthest.max(0),
+            stale_past: STALE_AFTER.saturating_add(self.lead_millis),
         })
     }
 
