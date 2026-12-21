@@ -579,18 +579,25 @@ impl SceneEntity {
                 .sum::<f32>()
                 .sqrt()
         };
+        // The guess drawn, taken before this miss changes how far it reaches. Several
+        // samples in one frame: the one drawn is from before the first, which a later
+        // one is weighed against too; the ones between were never drawn.
+        let drawn = match self.pending_correction {
+            Some(pending) => Some(pending.guess),
+            None => self.guess(self.furthest_past_newest()),
+        };
         if let Some(full) = self.guess(MAX_LEAD_PAST_NEWEST)
             && length(full) <= LARGEST_GLIDE
         {
             self.miss += (length(full) - self.miss) * MISS_WEIGHT;
         }
-        self.pending_correction = self
-            .guess(self.furthest_past_newest())
-            .filter(|guess| length(*guess) <= LARGEST_GLIDE)
-            .map(|guess| Correction {
-                guess,
-                anchor: None,
-            });
+        self.pending_correction =
+            drawn
+                .filter(|guess| length(*guess) <= LARGEST_GLIDE)
+                .map(|guess| Correction {
+                    guess,
+                    anchor: None,
+                });
         if self.pending_correction.is_none() {
             // A teleport, or nothing to guess from: drawn where the samples are.
             self.correction = None;
@@ -1031,6 +1038,24 @@ mod motion_history_tests {
         world.upsert(id, EntityKind::Actor, at(1_165, 500.0));
         world.lead_actors(lead(50, 1_140), &[]);
         assert!(world.entity(id).unwrap().correction.is_none());
+    }
+
+    /// Two samples arriving in one frame (common at a high ping): the glide starts from
+    /// what was drawn, the guess before the first, not from one never drawn.
+    #[test]
+    fn two_samples_in_one_frame_glide_from_what_was_drawn() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        for (time, x) in [(1_000, 0.0), (1_033, 10.0), (1_066, 20.0), (1_099, 30.0)] {
+            world.upsert(id, EntityKind::Actor, at(time, x));
+        }
+        let x = |world: &World, time| world.entity(id).unwrap().sample(time).translation[0];
+        world.lead_actors(lead(50, 1_105), &[]);
+        let before = x(&world, 1_105);
+        world.upsert(id, EntityKind::Actor, at(1_132, 31.0));
+        world.upsert(id, EntityKind::Actor, at(1_165, 29.0));
+        world.lead_actors(lead(50, 1_105), &[]);
+        assert!((x(&world, 1_105) - before).abs() < 1e-3, "no jump");
     }
 
     /// An actor whose guesses keep missing (a duellist changing direction) is carried
