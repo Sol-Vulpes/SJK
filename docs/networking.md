@@ -1085,6 +1085,42 @@ stock would on every frame; the two-sample runtime was up to 4.5 units off. Not
 verified on a live server; `cg_smoothClients 1` extrapolation past the newest snapshot
 is still not done.
 
+### High ping helper
+
+`cg_highPingHelper` (archived, off; Settings > Network, under Packets per second;
+Kushina, 18/12/2026, [high_ping_helper.rs](../crates/sjk-viewer/src/high_ping_helper.rs))
+is one switch for players far from the server, 100 ms and more. It goes by an
+average of the snapshot ping (a sixteenth of the way a snapshot, our own commands'
+snapshots only, 999 left out), forgotten with the session's presentation, and works
+in a remote live game only, never a demo or a local game. Three parts:
+
+- **Other players led.** From an average of 60 ms every actor but our own player
+  (the followed one while spectating) and the vehicle ridden is drawn half the ping
+  ahead, at most 100 ms (`World::lead_actors` in
+  [sjk-runtime](../crates/sjk-runtime/src/lib.rs)). Within the kept samples that is
+  the later pair; past the newest it carries on at the newest two samples' speed for
+  at most 50 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, but not
+  across a discontinuity, from samples more than 250 ms apart, at more than 3 units a
+  millisecond (a jump in place), or from a newest sample older than 150 ms (a player
+  no longer sent holds where last seen). Rotation and pose come from the led time's
+  samples, held at the newest past it. The server decides saber hits and blocks on
+  where it has players when our commands arrive, about half a round trip after we
+  drew them, so led players stand nearer to that; a sharp turn is drawn on the old
+  line for up to 50 ms and then caught up (about 15 units at a run). The short cap
+  is for duels, where players change direction all the time. Only what is drawn moves: command stamps
+  and `cl_timeNudge` are untouched, so Heimdall sees nothing new.
+- **Lost packets covered.** When the lagometer lost one or two of its newest 64
+  snapshots, every packet repeats at least two earlier packets' commands, three past
+  that (`cl_packetdup` raised, never lowered; without loss it stands as set). The
+  server skips commands it already ran (`SV_UserMove`). Whether Heimdall minds more
+  than JoF EJK's one repeat is not known.
+- **Softer corrections.** From 60 ms `cg_errorDecay` is raised to one and a half
+  pings, at most 250 ms (never lowered), so a push or knockback the prediction missed
+  glides back instead of jumping.
+
+It cannot change the ping, nor that the server decides hits on its own time. Not
+verified on a live server.
+
 ## Prediction regression review, 30/10/2026
 
 Audit #305 covers all 25 prediction PRs from 29/10, against release

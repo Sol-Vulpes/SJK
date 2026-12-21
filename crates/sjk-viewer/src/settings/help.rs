@@ -1838,6 +1838,10 @@ const HELP: &[(&str, &str)] = &[
         "Move packets sent a second: fewer delay your moves a little, more use more upload. SJK sends 125, the game 30.",
     ),
     (
+        crate::high_ping_helper::CVAR,
+        "For a ping of 100 or more: others drawn nearer to where the server has them, lost packets covered, corrections smoothed.",
+    ),
+    (
         "cl_allowDownload",
         "Lets a server send the maps and packs you lack when you join, each checked. Off joins with the files you have.",
     ),

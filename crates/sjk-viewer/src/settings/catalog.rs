@@ -2310,6 +2310,11 @@ pub(super) const NETWORK: &[Setting] = &[
         },
     },
     Setting {
+        label: "High ping helper",
+        cvar: crate::high_ping_helper::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Download server files",
         cvar: "cl_allowDownload",
         kind: ValueKind::Bool,

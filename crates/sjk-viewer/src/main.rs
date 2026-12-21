@@ -179,6 +179,7 @@ mod graphics_reload;
 mod ground_hud;
 mod hang_watch;
 mod held_view;
+mod high_ping_helper;
 mod hitch_log;
 mod holocron_banners;
 mod holocrons;
@@ -970,6 +971,8 @@ struct GpuState {
     /// The private duel followed for its lines (`duel_lines.rs`).
     duel_lines: duel_lines::DuelLines,
     lagometer: sjk_client::LagometerSamples,
+    /// The high ping helper's ping (`high_ping_helper.rs`).
+    high_ping_helper: high_ping_helper::HighPingHelper,
     crosshair_scan: crosshair_scan::State,
     auto_switch: auto_switch::Tracker,
     previous_particle_events: HashMap<u16, u16>,
@@ -1973,6 +1976,7 @@ impl GpuState {
             achievement_tracker: achievements::tracker::Tracker::default(),
             duel_lines: duel_lines::DuelLines::default(),
             lagometer: sjk_client::LagometerSamples::new(),
+            high_ping_helper: high_ping_helper::HighPingHelper::default(),
             auto_switch: auto_switch::Tracker::default(),
             previous_particle_events: HashMap::new(),
             duel_hidden_view: Default::default(),
@@ -2064,6 +2068,8 @@ impl GpuState {
             || self.presentation_clock.sample(Instant::now()),
             demo_playback::Session::current_server_time,
         );
+        // Other players led and corrections softened at a high ping (`high_ping_helper`).
+        self.apply_high_ping_helper();
         prediction_preview::tick(self, game_audio, Instant::now(), presentation_time as i32);
         // The Monitor's monitors, then the Ragdoll's bodies (one may strike) at this
         // frame's time, for the camera and the actors.

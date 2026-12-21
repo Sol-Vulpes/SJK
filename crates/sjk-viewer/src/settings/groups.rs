@@ -771,6 +771,7 @@ impl Group {
                 "rate",
                 "snaps",
                 "cl_maxpackets",
+                crate::high_ping_helper::CVAR,
                 "cl_allowDownload",
                 crate::join_spectator::CVAR,
                 "cl_master",

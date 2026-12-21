@@ -32,6 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- High ping helper (`cg_highPingHelper`, Settings > Network, off by default): for a ping of 100 or more, other players are drawn nearer to where the server has them (half your ping ahead, at most 100 ms), lost packets are covered by repeating more commands, and prediction corrections glide instead of jumping _(Kushina, PR #518)_
 - New `plugindisable` console list: typing `plugindisable` or `cp_pluginDisable` shows the server's JA+ or jaPRO plugin options by number with On or Off, and `plugindisable <number>` switches one on or off, so no bit values to add up _(Kushina, PR #517)_
 - Rig models rest their hands where the stock model does when they sit: on their own thighs in `amsit2`, flat on the floor in `amsit3` (the body leaning back a little further when the arms are short), fingers and claws lying flat, and the saber staying in the hand _(Sanjisan, PR #519)_
 - Collection > Kybers: favourite kybers. F (or the star on the chosen kyber's card) stars it, starred kybers are listed first with a star on their tile, and the Favourites chip (or Shift+F) lists them alone, so the one you wore before trying a new one is a click away. They are kept on this PC _(Sol, after Creo's idea)_
