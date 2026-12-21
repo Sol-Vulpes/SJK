@@ -306,6 +306,7 @@ mod tests {
             client: None,
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             trust: None,
             emoji: String::new(),
             name: None,

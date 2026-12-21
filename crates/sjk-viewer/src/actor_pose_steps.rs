@@ -143,8 +143,13 @@ pub(super) struct Frame<'a> {
     pub presentation_time: i64,
     /// The world, for the wall a player in a wall rebound holds.
     pub collision: &'a crate::movement_collision::BspMovementCollision<'a>,
+    /// How wet each player is, which weighs a rig model's chains down.
+    pub wetness: &'a crate::actor_wetness::Wetness,
     /// The gusts blowing now, which rig models' chains with `drag` feel.
     pub gusts: &'a crate::effect_aux::gusts::Gusts,
+    /// The vehicle this client pilots, at its predicted angles: a walker's head follows
+    /// them without waiting for the snapshot.
+    pub predicted_vehicle: Option<crate::vehicle_pose::Predicted>,
 }
 
 /// How far over a player's origin the gusts are felt, game units: about the shoulders,
@@ -163,7 +168,9 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         game_state,
         presentation_time,
         collision,
+        wetness,
         gusts,
+        predicted_vehicle,
     } = *frame;
     // A cut-off limb plays its copied animator; any request lets it evaluate.
     if let Some(limb) = &mesh.limb {
@@ -227,8 +234,12 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
         state.upper.transition = None;
     }
     // Non-humanoids skip `CG_G2PlayerAngles` and face their entity yaw
-    // (`cg_players.c:4274`, `:4366`).
-    if !mesh.animator.humanoid() {
+    // (`cg_players.c:4274`, `:4366`); a walker has its own branch there.
+    let walker = mesh.preview.vehicle == Some(crate::vehicle_assets::VehicleKind::Walker);
+    if walker {
+        crate::vehicle_pose::walker_head(mesh, pose, predicted_vehicle);
+    }
+    if !mesh.animator.humanoid() || walker {
         mesh.render_yaw_degrees = None;
         mesh.preview.rig_pose.halt_motion();
         mesh.preview.rig_pose.look_at(None);
@@ -291,6 +302,14 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
                     .and_then(|id| u32::try_from(id.get().checked_sub(1)?).ok()),
             );
             mesh.preview.rig_pose.feel_gust(air.to_array());
+        }
+        if mesh.preview.rig.is_some() {
+            let number = mesh
+                .entity_id
+                .and_then(|id| u16::try_from(id.get().checked_sub(1)?).ok());
+            mesh.preview
+                .rig_pose
+                .soak(number.map_or(0.0, |number| wetness.level(number)));
         }
         if mesh
             .preview

@@ -194,6 +194,13 @@ pub fn interpolation(
     (japlus_special_kick(player) && japlus()).then_some(Interpolation::ServerAngles)
 }
 
+/// A free spectator's flight (`cg_spectatorFreeFly`): the camera flies locally through
+/// walls, as the drone does, while the server's spectator is sent the same movement and
+/// buttons. Only a free spectator (`PM_SPECTATOR`), never one following a player.
+pub fn spectator_flight_allowed(player: &PlayerState, following: bool) -> bool {
+    !following && player.movement_type() == crate::PM_SPECTATOR
+}
+
 /// `CG_FakeNoclip_f`'s and `CG_PredictPlayerState`'s gate: only a live player on foot,
 /// and not in a duel.
 ///
@@ -202,13 +209,6 @@ pub fn interpolation(
 /// all of the opponent's (Nib's hub report #209, 30/10/2026). jaPRO leaves duels out of
 /// its own chat protection (`g_godChat`, `!ps.duelInProgress`); SJK keeps the flight out
 /// of them instead, so a duel starting ends it.
-/// A free spectator's flight (`cg_spectatorFreeFly`): the camera flies locally through
-/// walls, as the drone does, while the server's spectator is sent the same movement and
-/// buttons. Only a free spectator (`PM_SPECTATOR`), never one following a player.
-pub fn spectator_flight_allowed(player: &PlayerState, following: bool) -> bool {
-    !following && player.movement_type() == crate::PM_SPECTATOR
-}
-
 pub fn fake_noclip_allowed(player: &PlayerState, following: bool) -> bool {
     const PM_DEAD: u8 = 5;
     !(following

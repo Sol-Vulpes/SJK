@@ -426,6 +426,58 @@ pub(crate) fn skin_key(
     ])
 }
 
+/// What [`background_scan`] learns of one kyber.
+enum Scan {
+    /// Kept on disk or on screen already: the next one.
+    Next,
+    /// Its pipelines are not built: passed, looked at again on the next round.
+    Skipped,
+    /// To bake now.
+    Bake(&'static str),
+    /// Nothing more this frame (its pack not loaded, or the key budget spent).
+    Stop,
+}
+
+/// The background bake's walk over the `count` loaded kybers from `cursor`, `look` telling
+/// what each is: the first to bake, if any. It walks one round at most a call. A round that
+/// passed a kyber whose pipelines are not built starts again from the first, but on the next
+/// call: going on in the same one never ended once every key was worked out (a known key
+/// spends no budget), the main thread spinning in this frame for good. That froze joins on
+/// 2026.1218.1, whose `saber.wgsl` change left no kyber's loop on disk (18/12/2026).
+fn background_scan(
+    cursor: &mut usize,
+    skipped: &mut bool,
+    count: usize,
+    budget: &mut usize,
+    mut look: impl FnMut(usize, &mut usize) -> Scan,
+) -> Option<&'static str> {
+    for _ in 0..count {
+        if *budget == 0 {
+            return None;
+        }
+        if *cursor >= count {
+            // A round done: again from the first, on the next call, only if it passed one.
+            if std::mem::take(skipped) {
+                *cursor = 0;
+            }
+            return None;
+        }
+        match look(*cursor, budget) {
+            Scan::Stop => return None,
+            Scan::Next => *cursor += 1,
+            Scan::Skipped => {
+                *cursor += 1;
+                *skipped = true;
+            }
+            Scan::Bake(id) => {
+                *cursor += 1;
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
 /// A loop's file name.
 fn file_name(id: &str, key: u64) -> String {
     format!("{id}-{key:016x}.png")
@@ -1187,21 +1239,15 @@ impl crate::GpuState {
         }
         let skins = std::sync::Arc::clone(&self.blade_skins);
         let count = skins.iter().count();
-        while *budget > 0 {
-            if self.blade_stills.cursor >= count {
-                if !std::mem::take(&mut self.blade_stills.skipped) {
-                    return;
-                }
-                self.blade_stills.cursor = 0;
-            }
-            let Some((index, skin)) = skins.iter().nth(self.blade_stills.cursor) else {
-                return;
+        let (mut cursor, mut skipped) = (self.blade_stills.cursor, self.blade_stills.skipped);
+        let picked = background_scan(&mut cursor, &mut skipped, count, budget, |at, budget| {
+            let Some((index, skin)) = skins.iter().nth(at) else {
+                return Scan::Stop;
             };
             let id = skin.id;
             let Some(key) = self.still_key(id, budget) else {
-                return;
+                return Scan::Stop;
             };
-            self.blade_stills.cursor += 1;
             let kept = self
                 .blade_stills
                 .disk
@@ -1209,14 +1255,17 @@ impl crate::GpuState {
                 .is_some_and(|disk| disk.has(id, key));
             let held = lock().slots.iter().flatten().any(|slot| slot.id == id);
             if kept || held {
-                continue;
+                Scan::Next
+            } else if !self.saber_gpu.skin_ready(index) {
+                Scan::Skipped
+            } else {
+                Scan::Bake(id)
             }
-            if !self.saber_gpu.skin_ready(index) {
-                self.blade_stills.skipped = true;
-                continue;
-            }
+        });
+        self.blade_stills.cursor = cursor;
+        self.blade_stills.skipped = skipped;
+        if let Some(id) = picked {
             let _ = self.plan_bake(id, frame, layout);
-            return;
         }
     }
 
@@ -1514,6 +1563,59 @@ impl crate::GpuState {
 
 #[cfg(test)]
 mod tests {
+
+    /// One kyber whose pipelines are not built, every other kept and every key known (no
+    /// budget spent): the walk ends each call, a round at most, and starts again on the
+    /// next one (2026.1218.1's join freeze spun here for good).
+    #[test]
+    fn the_background_walk_ends_though_a_kyber_is_never_ready() {
+        let (mut cursor, mut skipped, mut budget) = (0, false, 8);
+        let mut looked = 0;
+        for call in 0..4 {
+            let picked =
+                super::background_scan(&mut cursor, &mut skipped, 5, &mut budget, |at, _| {
+                    looked += 1;
+                    if at == 2 {
+                        super::Scan::Skipped
+                    } else {
+                        super::Scan::Next
+                    }
+                });
+            assert_eq!(picked, None, "call {call}");
+        }
+        assert!(looked <= 4 * 5, "{looked} looks");
+        assert_eq!(budget, 8);
+    }
+
+    /// Nothing passed: the walk stays done, and a kyber to bake is picked once.
+    #[test]
+    fn the_background_walk_stays_done_and_picks_the_first_to_bake() {
+        let (mut cursor, mut skipped, mut budget) = (0, false, 8);
+        let bake = super::background_scan(&mut cursor, &mut skipped, 3, &mut budget, |at, _| {
+            if at == 1 {
+                super::Scan::Bake("saber_sun")
+            } else {
+                super::Scan::Next
+            }
+        });
+        assert_eq!(bake, Some("saber_sun"));
+        assert_eq!(
+            super::background_scan(&mut cursor, &mut skipped, 3, &mut budget, |_, _| {
+                super::Scan::Next
+            }),
+            None
+        );
+        assert_eq!(cursor, 3);
+        let mut looked = false;
+        assert_eq!(
+            super::background_scan(&mut cursor, &mut skipped, 3, &mut budget, |_, _| {
+                looked = true;
+                super::Scan::Next
+            }),
+            None
+        );
+        assert!(!looked, "a finished walk is not walked again");
+    }
     use super::*;
 
     fn slot(id: &'static str, used: u64) -> Option<Slot> {

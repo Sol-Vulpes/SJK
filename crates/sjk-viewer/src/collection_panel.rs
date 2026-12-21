@@ -541,6 +541,12 @@ pub(crate) enum PanelAction {
         mark: sjk_identity::Mark,
         on: bool,
     },
+    /// Star (`on`) or unstar this shader on this PC (`cg_favouriteKybers`, 18/12/2026,
+    /// Creo's idea), while the hub keeps no marks.
+    Favourite {
+        id: &'static str,
+        on: bool,
+    },
     /// Show the server list (an empty page's way to fill it, 15/11/2026).
     Servers,
 }
@@ -556,18 +562,23 @@ struct MarksFrom {
     debug: bool,
     /// How many unlocks the holdings list (they change with the profile, and in tests).
     known: usize,
+    /// This PC's favourites' stamp ([`crate::favourite_kybers::stamp`]).
+    local: u64,
 }
 
 /// What a press of the star (`Favourite`) or the padlock (`Locked`) does on shader `id`
 /// (`owned` whether the player holds it): set the mark it lacks, or clear the one it has;
-/// nothing while the hub keeps no marks, nor a lock on a shader not held.
+/// the star on this PC while the hub keeps no marks (18/12/2026, Creo's idea), the
+/// padlock nothing then, nor a lock on a shader not held.
 pub(super) fn mark_action(
     marks: &crate::shader_marks::Marks,
     id: &'static str,
     mark: sjk_identity::Mark,
     owned: bool,
 ) -> PanelAction {
-    if !marks.kept {
+    let local = !marks.kept && mark == sjk_identity::Mark::Favourite;
+    let allowed = marks.kept || (local && marks.stars());
+    if !allowed {
         return PanelAction::None;
     }
     let on = match mark {
@@ -578,6 +589,9 @@ pub(super) fn mark_action(
         return PanelAction::None;
     }
     ui_cues_click();
+    if local {
+        return PanelAction::Favourite { id, on };
+    }
     PanelAction::Mark { id, mark, on }
 }
 
@@ -686,6 +700,9 @@ pub(crate) struct Inputs<'a> {
     pub(crate) finisher: &'a str,
     /// `cg_toyGifTags`: GIF tags are on on this PC (off by default).
     pub(crate) gif_tags: bool,
+    /// `cg_favouriteKybers`: this PC's favourite kybers ([`crate::favourite_kybers`]),
+    /// starred while the hub keeps no marks.
+    pub(crate) favourites: &'a str,
 }
 
 /// What the last frame showed of a shader's row, for keys and clicks.
@@ -1851,9 +1868,9 @@ impl Panel {
         self.filter_changed()
     }
 
-    /// Show only the favourites, or all again (Shift+F); only while the hub keeps marks.
+    /// Show only the favourites, or all again (Shift+F): the hub's, or this PC's.
     fn toggle_favourites_only(&mut self) -> PanelAction {
-        if !self.marks.kept && !self.shader_filter.favourite {
+        if !self.marks.stars() && !self.shader_filter.favourite {
             return PanelAction::None;
         }
         self.shader_filter.favourite = !self.shader_filter.favourite;
@@ -1907,6 +1924,7 @@ impl Panel {
             worn,
             debug: inputs.holdings.debug(),
             known: owned.len(),
+            local: crate::favourite_kybers::stamp(inputs.favourites),
         };
         if self.marks_from.as_ref() == Some(&from) {
             return;
@@ -1921,6 +1939,7 @@ impl Panel {
             crate::shader_marks::Marks::of(
                 snapshot.and_then(|snapshot| snapshot.marks.as_ref()),
                 kept,
+                inputs.favourites,
                 owned,
                 seen,
                 from.debug,
@@ -2534,7 +2553,7 @@ impl Panel {
                     }
                     forge::PADLOCK_TOKEN => return self.forge_mark(sjk_identity::Mark::Locked),
                     forge::FAVOURITES_TOKEN => {
-                        return self.forge.toggle_favourites(self.marks.kept);
+                        return self.forge.toggle_favourites(self.marks.stars());
                     }
                     _ => {}
                 }
@@ -2976,6 +2995,12 @@ impl Panel {
         let _ = self.toggle_new_only();
     }
 
+    /// Switch the Kybers page's Favourites chip, for a world shot.
+    #[cfg(test)]
+    pub(crate) fn favourites_only_for_shot(&mut self) {
+        let _ = self.toggle_favourites_only();
+    }
+
     /// Choose kyber `id` on the Kybers page (its view scrolls to it), for a world shot.
     #[cfg(test)]
     pub(crate) fn focus_shader_for_shot(&mut self, id: &'static str) {
@@ -3056,6 +3081,7 @@ mod tests {
             tag_finish: "",
             finisher: "",
             gif_tags: false,
+            favourites: "",
         }
     }
 
@@ -3113,6 +3139,69 @@ mod tests {
             .map(|skin| skin.number)
             .collect();
         assert_eq!(found, [2]);
+    }
+
+    /// This PC's favourites (18/12/2026, Creo's idea): with no hub keeping marks the star
+    /// and the Favourites chip still show, F stars or unstars the chosen kyber on this PC
+    /// (`cg_favouriteKybers`), the chip (Shift+F) lists the favourites alone, and the
+    /// padlock does nothing.
+    #[test]
+    fn this_pcs_favourites_star_and_filter_without_the_hub() {
+        let held = [
+            sun(),
+            sjk_identity::Unlock {
+                id: "saber_void".to_owned(),
+                ..sun()
+            },
+        ];
+        let mut inputs = inputs(Holdings::Known(&held), "");
+        inputs.favourites = "saber_void saber_from_a_later_build";
+        let mut panel = drawn(Tab::Shaders, &inputs);
+        assert!(panel.marks.local && !panel.marks.kept);
+        assert!(panel.marks.favourite("saber_void") && !panel.marks.favourite("saber_sun"));
+        assert!(
+            panel.ui.rect_for(FILTER_FAVOURITE_TOKEN).is_some(),
+            "the chip"
+        );
+        assert_eq!(ids(&panel)[0], "saber_void", "listed first");
+        let all = ids(&panel);
+        let _ = panel.toggle_favourites_only();
+        redraw(&mut panel, &inputs);
+        assert!(panel.shader_filter.active());
+        assert_eq!(ids(&panel), ["saber_void"]);
+        // The card's star alone, no padlock.
+        panel.focus_shader_for_shot("saber_void");
+        redraw(&mut panel, &inputs);
+        assert!(panel.ui.rect_for(FAVOURITE_TOKEN).is_some(), "the star");
+        assert!(panel.ui.rect_for(LOCK_TOKEN).is_none(), "no padlock");
+        assert_eq!(
+            panel.toggle_mark(sjk_identity::Mark::Favourite),
+            PanelAction::Favourite {
+                id: "saber_void",
+                on: false
+            }
+        );
+        assert_eq!(
+            panel.toggle_mark(sjk_identity::Mark::Locked),
+            PanelAction::None
+        );
+        // The console wrote the setting: unstarred, the chip lists none; off, all again.
+        inputs.favourites = "saber_from_a_later_build";
+        redraw(&mut panel, &inputs);
+        assert!(ids(&panel).is_empty());
+        let _ = panel.toggle_favourites_only();
+        redraw(&mut panel, &inputs);
+        assert_eq!(ids(&panel).len(), all.len());
+        // A kyber not held can be starred too (a wish list), as on the hub.
+        panel.focus_shader_for_shot("saber_storm");
+        redraw(&mut panel, &inputs);
+        assert_eq!(
+            panel.toggle_mark(sjk_identity::Mark::Favourite),
+            PanelAction::Favourite {
+                id: "saber_storm",
+                on: true
+            }
+        );
     }
 
     /// The New chip (Shift+N, 09/12/2026, Blep's idea) lists the New kybers alone, and
@@ -3784,6 +3873,7 @@ mod tests {
             panel.preview_marks = Some(crate::shader_marks::Marks::of(
                 None,
                 false,
+                "",
                 &owned,
                 Some(&crate::shader_marks::Seen::default()),
                 false,

@@ -142,6 +142,11 @@ pub struct EnterPlayOutcome {
 /// gametypes ignore that argument, so a plain `team` command follows there.
 /// The `nfr` notices the exchange provokes are consumed. Must be called
 /// while the client is still the spectator it connects as.
+///
+/// [`LegacyTeamChoice::Spectator`] joins no team (the player's choice to start
+/// watching, `cl_joinAsSpectator` in the client): the bare `forcechanged` still
+/// confirms the profile, so the server does not hold the Force menu open, and
+/// the wait ends as soon as the server has run it ([`join_commands`]).
 pub fn enter_play(
     session: &mut ClientSession,
     userinfo: &mut LegacyUserInfo,
@@ -162,14 +167,11 @@ pub fn enter_play(
         }
     }
     let rules = force_rules_from_serverinfo(session.game_state(), 0, 0);
-    let reply = force_rank_reply(&forcepowers, rules, Some(team));
-    session.send_reliable_command(&reply.command)?;
-    if matches!(
-        serverinfo_i32(session.game_state(), "g_gametype"),
-        GT_DUEL | GT_POWERDUEL
-    ) {
-        session.send_reliable_command(legacy_team_command(team))?;
+    let gametype = serverinfo_i32(session.game_state(), "g_gametype");
+    for command in join_commands(&forcepowers, rules, team, gametype) {
+        session.send_reliable_command(&command)?;
     }
+    let watching = team == LegacyTeamChoice::Spectator;
     // The first snapshots can still show the pre-park in-game state, so wait
     // for the server's own confirmation: `WP_InitForcePowers` answers a
     // legal, confirmed profile with `nfr <rank> 0 <team>`
@@ -194,7 +196,8 @@ pub fn enter_play(
         }
         let settled = ran_by.is_some_and(|time| snapshot_time > time);
         active = (confirmed || settled) && !session.latest_snapshot().player.is_spectator();
-        if active {
+        // Joining no team, nothing more is coming once the reply has run.
+        if active || (watching && (confirmed || settled)) {
             break;
         }
     }
@@ -205,6 +208,29 @@ pub fn enter_play(
         confirmed,
         spectating,
     })
+}
+
+/// The reliable commands [`enter_play`] sends to join `team` with the legal
+/// `forcepowers`, in order, on a server of `gametype`: the stock Force menu's
+/// accept, `forcechanged "<TEAM>"` (`UI_UpdateClientForcePowers`), whose team
+/// `Cmd_ForceChanged_f` hands to `Cmd_Team_f`, and in duel and power duel,
+/// where `Cmd_ForceChanged_f` ignores it, the plain `team` command after it.
+/// For [`LegacyTeamChoice::Spectator`] only the bare `forcechanged`, which sets
+/// the powers up and leaves the player where they are, as the stock menu's
+/// "SPECTATOR" path does (`force_rank_reply`); no `team` command, which would
+/// also start `Cmd_Team_f`'s five seconds before the player may pick a team.
+pub fn join_commands(
+    forcepowers: &str,
+    rules: ForceLegalizeRules,
+    team: LegacyTeamChoice,
+    gametype: i32,
+) -> Vec<Vec<u8>> {
+    let reply = force_rank_reply(forcepowers, rules, Some(team));
+    let mut commands = vec![reply.command];
+    if team != LegacyTeamChoice::Spectator && matches!(gametype, GT_DUEL | GT_POWERDUEL) {
+        commands.push(legacy_team_command(team).to_vec());
+    }
+    commands
 }
 
 /// One receive step that also releases paced commands; timeouts are normal.
@@ -810,5 +836,30 @@ mod tests {
         game.replace_config_string(0, b"\\g_gametype\\0\\g_weaponDisable\\1".to_vec())
             .unwrap();
         assert!(!server_force_rules(&game).free_saber);
+    }
+
+    /// The join sends what it always sent for a team (the default), and for the
+    /// spectator's choice only the bare `forcechanged`, in every game type.
+    #[test]
+    fn a_join_as_spectator_confirms_the_powers_and_picks_no_team() {
+        let profile = "7-1-032330000000001333";
+        let rules = ForceLegalizeRules::default();
+        let ffa = join_commands(profile, rules, LegacyTeamChoice::Free, 0);
+        assert_eq!(ffa, [b"forcechanged \"FREE\"".to_vec()]);
+        let team = join_commands(profile, rules, LegacyTeamChoice::Free, 6);
+        assert_eq!(team, [b"forcechanged \"FREE\"".to_vec()]);
+        for duel in [GT_DUEL, GT_POWERDUEL] {
+            assert_eq!(
+                join_commands(profile, rules, LegacyTeamChoice::Free, duel),
+                [b"forcechanged \"FREE\"".to_vec(), b"team free".to_vec()]
+            );
+        }
+        for gametype in [0, GT_DUEL, GT_POWERDUEL, 6, GT_SIEGE] {
+            assert_eq!(
+                join_commands(profile, rules, LegacyTeamChoice::Spectator, gametype),
+                [b"forcechanged".to_vec()],
+                "game type {gametype}"
+            );
+        }
     }
 }

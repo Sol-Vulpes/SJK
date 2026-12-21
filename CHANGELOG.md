@@ -33,6 +33,68 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - Spectator free flight (`cg_spectatorFreeFly`, Settings > Camera, off by default): spectating, the camera flies like the drone, through walls and close to anything, instead of an invisible player-sized box; attack still locks onto a player to follow. The server still moves its spectator as that box, which stops at the first wall, and sends only the players seen from there: past a wall a room can look empty _(Kushina, PR #514)_
+- Whole pit scream (`s_pitScreamWhole`, Settings > Sound > Game sounds, off by default): falling into a pit, only the long scream is heard, to its end; the death cry and the server's cut at death no longer stop it (a deadly fall onto solid ground sounds as before) _(Kushina, PR #511)_
+- Falling into a pit: a landing in a roll no longer cuts the death scream either _(Kushina, PR #511)_
+- High ping helper (`cg_highPingHelper`, Settings > Network, off by default): for a ping of 100 or more, other players are drawn nearer to where the server has them (half your ping ahead, at most 100 ms), lost packets are covered by repeating more commands, and prediction corrections glide instead of jumping _(Kushina, PR #518)_
+- New `plugindisable` console list: typing `plugindisable` or `cp_pluginDisable` shows the server's JA+ or jaPRO plugin options by number with On or Off, and `plugindisable <number>` switches one on or off, so no bit values to add up _(Kushina, PR #517)_
+- Rig models rest their hands where the stock model does when they sit: on their own thighs in `amsit2`, flat on the floor in `amsit3` (the body leaning back a little further when the arms are short), fingers and claws lying flat, and the saber staying in the hand _(Sanjisan, PR #519)_
+- Collection > Kybers: favourite kybers. F (or the star on the chosen kyber's card) stars it, starred kybers are listed first with a star on their tile, and the Favourites chip (or Shift+F) lists them alone, so the one you wore before trying a new one is a click away. They are kept on this PC _(Sol, after Creo's idea)_
+- Fade sabers near camera (`r_saberNearFade`) is back, taken out in 2026.1218.2 while the join freeze was looked for (it was not the cause): a blade right in front of a third-person camera fades out and its glow is drawn at half size, so it no longer cuts the frame rate. The lighter graphics presets (Vanilla Plus, Solar Renderer Low and Medium) now turn it on; High and Ultra turn it off, and Vanilla leaves it as you set it; the setting itself stays off until you choose _(Kushina, PR #494; on in the lighter presets after Sanji's idea)_
+- After an update was installed, Quit to desktop quits again instead of starting the game anew: only Restart starts the new version, and quitting leaves it for your next start _(Sol, after Groark's report)_
+- The free camera (`freecam`) no longer keeps the zoom of the disruptor's scope you were looking through when it started: it sees at your own field of view _(Sol, after Instructor's report)_
+- Opening a mystery box no longer tells you the holocron or dormant kyber inside before the roll stops: its notification waits for the end of the roll _(Sol, after Groark's report)_
+- When the game stops responding for 8 seconds, SJK now notes where every part of it was stuck, in its session log at once and, if Windows then closes the game, in the crash report sent to the SJK team, so freezes like the joins of 2026.1218.1 can be found and fixed. A game that recovers sends nothing _(Sol)_
+- JA+ clan password: `cp_clanPwd` set in the console (`/seta cp_clanPwd ...`) is now sent to JA+ servers and kept; before, SJK always sent "none" _(Sol, after Padawan's report)_
+
+## 2026.1218.3 (Beta) | 18/12/2026
+
+The real fix for the join freeze.
+
+> Joins fixed: Joining a server no longer freezes the game until Windows closes it, the freeze 2026.1218.1 brought and 2026.1218.2 did not fix.
+> The cause: The kyber pictures baked in the background could go round their list forever while a blade's shader was not built yet.
+> No workaround needed: You no longer need `saber_loadall` before joining.
+
+- Joining a server no longer freezes the game for good (2026.1218.1 and 2026.1218.2): the kyber pictures baked in the background could go round their list forever when a blade's shader was not built yet, and the game stopped answering until Windows closed it _(Sol, after SimpleSmokie's, Creo's and Groark's reports)_
+
+## 2026.1218.2 (Beta) | 18/12/2026
+
+A hotfix: joining a server no longer freezes the game.
+
+> Joins fixed: 2026.1218.1 could freeze the game on joining a server until Windows closed it; joining works again.
+> Blades as before: The blade shaders are back to 2026.1217.1's, so the ones your PC already built are used again.
+> Near fade out: Fade sabers near camera (`r_saberNearFade`) is taken out for now; it comes back once blades build without stalling the game.
+
+- Joining a server no longer freezes the game after updating to 2026.1218.1: that release changed the blade shaders, so every blade had to be built again, and those builds stalled the game until Windows closed it. Fade sabers near camera (`r_saberNearFade`) is taken out again for now, which brings back the blade shaders you already had built _(Sol, after SimpleSmokie's, Creo's and Groark's reports)_
+
+## 2026.1218.1 (Beta) | 18/12/2026
+
+Quieter duels, a cleaner picture, wet players and JA+ moves without the stutter.
+
+> Quiet duels: With `s_muteDuels` on, the players duelling near you are not heard while you are in no duel yourself.
+> Cleaner picture: `r_fxaa 2` is SMAA, smoother edges than FXAA; small menu icons are smooth, and `r_saberNearFade` fades a blade right at the camera.
+> Wet players: With `r_wetPlayers` on, rain and water soak players, who darken and glisten, then dry out slowly.
+> JA+ moves: Cartwheel attacks and the ledge grab are predicted, so they start without a stutter. Both are in Settings > Mods, off by default.
+> Join as spectator: With `cl_joinAsSpectator` on, you join a server watching, the team menu open, and are not put into the match.
+> Vehicles and falls: The AT-ST's head follows the pilot's aim, the tauntaun camera settles when you stop, and a pit fall's scream plays out.
+
+= s_muteDuels: Mute others' duels: while you are in no private duel, the players duelling are not heard; they stay in view.
+= cl_joinAsSpectator: Join as spectator: joining a server you start watching with the team menu open, and pick a team when you want.
+
+- Style Grandmaster achievements: a count that stops at 99 now says why. The Collection shows how many of the 10 different players you have beaten in that style ("3 / 10 different players") instead of "1 more to go" _(Sol, after Dante's and SimpleSmokie's reports)_
+- Your death animation plays once: pressing jump or attack while dead no longer makes your body fall again _(Kushina, PR #513)_
+- AT-ST: its head now turns up and down as the pilot aims, as in the original game, so everyone sees where it looks _(Kushina, PR #512)_
+- Tauntaun: the camera stops bouncing when you stop running; the seat sometimes kept the run animation after the tauntaun stood still _(Kushina, PR #515)_
+- Mute others' duels (`s_muteDuels`, Settings > Sound > Game sounds, off by default): while you are in no private duel, the players duelling are not heard (sabers, Force, voice, their hits); they stay in view, their chat still beeps _(Kushina, PR #510)_
+- Falling into a pit: the death scream now plays out whole; the body's impact and the fall damage cry no longer cut it _(Kushina, PR #511)_
+- JA+: Cartwheel attacks (Settings > Mods, `plugin 13`, off by default): on a JA+ server you can swing out of aerials and cartwheels instead of waiting for them to end, and SJK predicts it, so the swing starts without a hitch _(Sanjisan, PR #507)_
+- JA+: the ledge grab is predicted (Settings > Mods > Ledge grab, `plugin 10`, still off by default): with it on, on a server that allows it, grabbing a ledge, hanging, shimmying and climbing up no longer stutter; it needs JA+'s animations (`japlus_gla_anims.pk3`) _(Sanjisan, PR #508)_
+- Wet players (`r_wetPlayers`, off by default, Settings > Graphics > Weather): rain and water soak players, who look darker and glisten, their rig hair and capes hanging heavier, and dry out slowly _(Kushina, PR #490)_
+- Graphics: Fade sabers near camera (`r_saberNearFade`, off by default, Settings > Graphics > Image) fades a saber blade, its trail and its heat out right in front of the camera, and draws the blades' dynamic glow at half size, so a blade filling the view no longer cuts the frame rate; first person keeps them whole _(Kushina, PR #494)_
+- Graphics: Anti-aliasing (`r_fxaa`) offers SMAA (2) beside FXAA, cleaner edges than FXAA for far less than supersampling: each jagged edge's line is found and smoothed by how much of each pixel it covers _(Kushina, PR #492)_
+- Menu icons drawn small, like the Esc menu's tools at the top left, are smooth instead of jagged: the icon pictures now have smaller versions to draw from _(Sanjisan, PR #504, after Kushina's report)_
+- Tick skins: the hub can give a person's tick a look of its own, whatever their role, drawn in place of the tick in chat, on nameplates, the scoreboard, cards and profiles. The first is Kushina's, a moon among clouds, a gift from Sol _(Kushina, PR #498)_
+- Tags: where tags overlap, the one placed last is now drawn on top, the same every frame (tags already up when you join keep their old order) _(Sol, after rollembones' idea)_
+- Join as spectator (`cl_joinAsSpectator`, Settings > Network > Connection, off by default): joining a server you start as a spectator with the team menu open, instead of being put into the match going on _(Sol, after AraLovesPlay's idea)_
 
 ## 2026.1217.1 (Beta) | 17/12/2026
 

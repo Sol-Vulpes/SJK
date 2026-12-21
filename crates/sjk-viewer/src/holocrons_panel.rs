@@ -1142,6 +1142,7 @@ mod tests {
             bio: String::new(),
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             jkr_creator: false,

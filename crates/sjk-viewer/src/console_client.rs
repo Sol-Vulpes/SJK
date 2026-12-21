@@ -272,6 +272,10 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
         crate::saber_skin_command::HELP,
     ),
     (crate::blade_load_all::COMMAND, crate::blade_load_all::HELP),
+    (
+        crate::plugin_disable_command::COMMAND,
+        crate::plugin_disable_command::HELP,
+    ),
     (super::update_panel::COMMAND, super::update_panel::HELP),
     (
         crate::identity_command::COMMAND,
@@ -1355,6 +1359,7 @@ impl crate::GpuState {
             crate::official::DEBUG_REWARD_COMMAND => return self.debug_reward_command(args),
             crate::saber_skin_command::COMMAND => return self.saber_skin_command(args),
             crate::blade_load_all::COMMAND => return Ok(crate::blade_load_all::command()),
+            crate::plugin_disable_command::COMMAND => return self.plugin_disable_command(args),
             crate::saber_lab::COMMAND => return Ok(self.saber_lab_command(args)),
             crate::console::SJK_CHAT_COMMAND => {
                 if let Some(console) = &mut self.console {

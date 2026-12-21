@@ -164,6 +164,7 @@ mod tests {
             // Only a verified sender's GIF plays (`chat_gifs::plays_from`).
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,

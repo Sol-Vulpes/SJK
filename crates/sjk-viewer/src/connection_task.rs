@@ -25,6 +25,9 @@ pub(crate) struct JoinedSession {
     pub(crate) timeline: ConnectTimeline,
     /// `forcepowers` value legalized against the server before joining.
     pub(crate) forcepowers: String,
+    /// The team the join asked for ([`crate::join_spectator`]); `None` when a map
+    /// change's download resumed a session already in the game.
+    pub(crate) team: Option<LegacyTeamChoice>,
 }
 
 /// At-most-one background connection so DNS/UDP timeouts never stall frames.
@@ -45,6 +48,7 @@ impl JoinTask {
         userinfo: LegacyUserInfo,
         allow_download: bool,
         guid: Option<crate::client_guid::Policy>,
+        team: LegacyTeamChoice,
     ) -> Self {
         let (sender, receiver) = mpsc::channel();
         let (map_tx, map) = mpsc::channel();
@@ -68,6 +72,7 @@ impl JoinTask {
                     &userinfo,
                     Some(Box::new(storage)),
                     guid,
+                    team,
                     prepared_tx,
                     phase_tx,
                     |name| {

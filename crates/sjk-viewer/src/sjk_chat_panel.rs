@@ -1354,6 +1354,7 @@ mod tests {
             name: format!("^{}Player {id}", id % 8),
             verified: id.is_multiple_of(3),
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: id.is_multiple_of(5),
             creator: false,
             trust: None,

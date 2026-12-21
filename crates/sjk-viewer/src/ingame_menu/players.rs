@@ -62,6 +62,8 @@ pub(crate) struct HubMark {
     pub(crate) verified: bool,
     /// Their tick, as the hub sent it.
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     /// Their trust (`ui_renderer::mark_texture`).
     pub(crate) trust: Option<sjk_identity::Trust>,
     /// Their name emoji, empty for none.
@@ -626,6 +628,7 @@ impl State {
                         name: "Vulpes".to_owned(),
                         verified: false,
                         tick: sjk_identity::Tick::None,
+                        tick_skin: sjk_identity::TickSkin::None,
                         trust: None,
                         emoji: String::new(),
                         medals: shot_medals(&["bug_hunter"]),
@@ -636,6 +639,7 @@ impl State {
                         name: "Sol".to_owned(),
                         verified: true,
                         tick: sjk_identity::Tick::None,
+                        tick_skin: sjk_identity::TickSkin::None,
                         trust: None,
                         emoji: String::new(),
                         medals: shot_medals(&["early_tester", "early_contributor", "bug_hunter"]),
@@ -701,6 +705,7 @@ mod tests {
                 name: "Troll".to_owned(),
                 verified: false,
                 tick: sjk_identity::Tick::None,
+                tick_skin: sjk_identity::TickSkin::None,
                 trust: None,
                 emoji: String::new(),
                 medals: crate::medals::Medals::default(),

@@ -28,7 +28,9 @@
 //! Players' tags (`tags.rs`) have a fourth list of their own, a slot per player: a tag
 //! is projected once when it changes and kept until it goes, so impact marks never
 //! push one out and `cg_marks 0` keeps them. Their own pass draws them
-//! (`tag_render.rs`, [`DecalStore::tag_fragments`]), not this store's [`DecalStore::emit`].
+//! (`tag_render.rs`, [`DecalStore::tag_fragments`]), not this store's [`DecalStore::emit`],
+//! in the order they were placed, the newest last so it lies on top where tags overlap
+//! (rollembones' idea, 10/12/2026; [`DecalStore::set_tag`]).
 
 use super::*;
 use crate::decal_marks::{DecalRequest, DecalScratch, DecalSurfaces, DecalVertex};
@@ -119,6 +121,13 @@ impl DecalRing {
 struct TagMark {
     tag: sjk_identity::PlacedTag,
     polys: Option<Vec<Vec<DecalVertex>>>,
+    /// When this client first saw the tag where it is ([`DecalStore::set_tag`]): a count,
+    /// larger for a tag placed later.
+    placed: u64,
+    /// Whether it is on show. A tag hidden (`cg_toyTags 0`, its player muted or their
+    /// name not shown for a moment) is kept, so it comes back at its place in the order
+    /// rather than on top of the others.
+    shown: bool,
 }
 
 /// A poly emitted this frame by [`DecalStore::emit`].
@@ -140,6 +149,11 @@ pub(crate) struct DecalStore {
     marks: std::collections::VecDeque<DecalPoly>,
     /// Each player slot's tag: the tag, and its fragments once projected.
     tags: Vec<Option<TagMark>>,
+    /// The slots whose tag is on show, in the order the tags were placed, oldest first
+    /// (by [`TagMark::placed`]); kept so when a tag changes, never sorted by the frame.
+    tag_order: Vec<usize>,
+    /// The last [`TagMark::placed`] given.
+    tags_placed: u64,
     /// Counts changes to [`Self::tags`] (a tag set, taken off or projected), so their
     /// pass rebuilds its geometry only then.
     tags_version: u64,
@@ -162,6 +176,8 @@ impl Default for DecalStore {
             pending_marks: Vec::with_capacity(MAX_PENDING_REQUESTS),
             marks: std::collections::VecDeque::with_capacity(MAX_MARK_POLYS),
             tags: vec![None; crate::looks::SLOTS],
+            tag_order: Vec::with_capacity(crate::looks::SLOTS),
+            tags_placed: 0,
             tags_version: 0,
             dropped_requests: 0,
             scratch: DecalScratch::default(),
@@ -215,18 +231,64 @@ impl DecalStore {
 
     /// Show `tag` as the tag of player slot `slot`, or none: projected at the next pass
     /// when it changed, kept as it is otherwise.
+    ///
+    /// Tags are drawn in the order they were placed, the newest on top (rollembones'
+    /// idea, 10/12/2026). The hub sends no placement time (a look's `PlacedTag` has
+    /// none, and the roster a server's players arrive in has no order), so the order is
+    /// the one this client saw them in: a tag that differs from the slot's last one is
+    /// newer than every tag before it, and tags seen together (the roster on joining)
+    /// keep the slots' order, as before. Hiding a tag and showing it again keeps its
+    /// place.
     pub(crate) fn set_tag(&mut self, slot: usize, tag: Option<&sjk_identity::PlacedTag>) {
         let Some(entry) = self.tags.get_mut(slot) else {
             return;
         };
-        if entry.as_ref().map(|mark| &mark.tag) == tag {
-            return;
+        match (entry.as_mut(), tag) {
+            (Some(mark), Some(tag)) if mark.tag == *tag => {
+                if mark.shown {
+                    return;
+                }
+                mark.shown = true;
+            }
+            (Some(mark), None) => {
+                if !mark.shown {
+                    return;
+                }
+                mark.shown = false;
+            }
+            (None, None) => return,
+            (_, Some(tag)) => {
+                self.tags_placed += 1;
+                *entry = Some(TagMark {
+                    tag: tag.clone(),
+                    polys: None,
+                    placed: self.tags_placed,
+                    shown: true,
+                });
+            }
         }
-        *entry = tag.map(|tag| TagMark {
-            tag: tag.clone(),
-            polys: None,
-        });
+        self.order_tag(slot);
         self.tags_version += 1;
+    }
+
+    /// Put `slot` at its place in [`Self::tag_order`], or out of it when its tag is not on
+    /// show. No allocation: the list holds every slot at most.
+    fn order_tag(&mut self, slot: usize) {
+        if let Some(at) = self.tag_order.iter().position(|&held| held == slot) {
+            self.tag_order.remove(at);
+        }
+        let Some(placed) = self.tags[slot]
+            .as_ref()
+            .filter(|mark| mark.shown)
+            .map(|mark| mark.placed)
+        else {
+            return;
+        };
+        let tags = &self.tags;
+        let at = self
+            .tag_order
+            .partition_point(|&held| tags[held].as_ref().is_some_and(|mark| mark.placed < placed));
+        self.tag_order.insert(at, slot);
     }
 
     /// Counts the tags' changes: their fragments are the same while it is.
@@ -234,14 +296,15 @@ impl DecalStore {
         self.tags_version
     }
 
-    /// The tags projected so far, each with its fragments (convex polygons on the world).
+    /// The tags on show projected so far, each with its fragments (convex polygons on the
+    /// world), in the order they were placed: the newest last, drawn on top.
     pub(crate) fn tag_fragments(
         &self,
     ) -> impl Iterator<Item = (&sjk_identity::PlacedTag, &[Vec<DecalVertex>])> {
-        self.tags
-            .iter()
-            .flatten()
-            .filter_map(|mark| Some((&mark.tag, mark.polys.as_deref()?)))
+        self.tag_order.iter().filter_map(|&slot| {
+            let mark = self.tags[slot].as_ref()?;
+            Some((&mark.tag, mark.polys.as_deref()?))
+        })
     }
 
     /// Fragments of the tags on show (world shots).
@@ -331,7 +394,10 @@ impl DecalStore {
                 tags_version,
                 ..
             } = self;
-            let Some(mark) = tags[index].as_mut().filter(|mark| mark.polys.is_none()) else {
+            let Some(mark) = tags[index]
+                .as_mut()
+                .filter(|mark| mark.shown && mark.polys.is_none())
+            else {
                 continue;
             };
             let mut polys = Vec::new();
@@ -534,5 +600,58 @@ mod mark_tests {
         assert_eq!(marks.len(), MAX_MARK_POLYS - 3 + 1);
         assert_eq!(marks.front().map(|poly| poly.time), Some(2));
         assert_eq!(marks.back().map(|poly| poly.time), Some(500));
+    }
+
+    fn placed(id: &str) -> sjk_identity::PlacedTag {
+        sjk_identity::PlacedTag {
+            id: id.to_owned(),
+            map: "mp/ffa3".to_owned(),
+            at: [0.0; 3],
+            normal: [1.0, 0.0, 0.0],
+            spin: 0.0,
+            finish: None,
+        }
+    }
+
+    /// The ids of the tags `store` draws, first to last, as if all were projected.
+    fn drawn(store: &mut DecalStore) -> Vec<String> {
+        for mark in store.tags.iter_mut().flatten() {
+            mark.polys.get_or_insert_with(|| vec![Vec::new()]);
+        }
+        store
+            .tag_fragments()
+            .map(|(tag, _)| tag.id.clone())
+            .collect()
+    }
+
+    /// rollembones' idea (10/12/2026): the tag placed last draws last, on top of those it
+    /// overlaps, whatever its player's slot; tags seen together keep the slots' order, and
+    /// one hidden and shown again keeps its place.
+    #[test]
+    fn the_newest_tag_is_drawn_last() {
+        let mut store = DecalStore::default();
+        // On joining, the roster's tags in one frame, which hands them slot by slot.
+        store.set_tag(2, Some(&placed("b")));
+        store.set_tag(5, Some(&placed("e")));
+        assert_eq!(drawn(&mut store), ["b", "e"]);
+        // Every frame hands the same tags again: nothing moves, nothing is redone.
+        let version = store.tags_version();
+        store.set_tag(2, Some(&placed("b")));
+        store.set_tag(5, Some(&placed("e")));
+        assert_eq!(store.tags_version(), version);
+        // Slot 1 places a tag, then slot 2 moves theirs: each goes on top.
+        store.set_tag(1, Some(&placed("a")));
+        assert_eq!(drawn(&mut store), ["b", "e", "a"]);
+        store.set_tag(2, Some(&placed("b2")));
+        assert_eq!(drawn(&mut store), ["e", "a", "b2"]);
+        // Hidden, then shown again: back at its place, not on top.
+        store.set_tag(5, None);
+        assert_eq!(drawn(&mut store), ["a", "b2"]);
+        store.set_tag(5, Some(&placed("e")));
+        assert_eq!(drawn(&mut store), ["e", "a", "b2"]);
+        // Taken off for good and a new one later: on top.
+        store.set_tag(1, None);
+        store.set_tag(1, Some(&placed("a2")));
+        assert_eq!(drawn(&mut store), ["e", "b2", "a2"]);
     }
 }

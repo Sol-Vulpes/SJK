@@ -190,8 +190,8 @@ impl Panel {
     /// keep each choice in range and in view.
     fn forge_lists(&mut self, inputs: &Inputs<'_>) {
         self.follow_marks(inputs);
-        if !self.marks.kept {
-            // No favourites on a hub that keeps no marks.
+        if !self.marks.stars() {
+            // No favourites before any marks are read.
             self.forge.break_filter.shaders.favourite = false;
         }
         let shards = self.forge.data.shards.unwrap_or(0);
@@ -1878,7 +1878,7 @@ impl Panel {
             "Turn duplicate kybers into kyber shards: you keep your last copy.".to_owned()
         };
         self.forge_intro(&line);
-        self.forge_filter(frame, "Duplicates", self.marks.kept);
+        self.forge_filter(frame, "Duplicates", self.marks.stars());
         let list = self.forge.break_list.clone();
         if list.is_empty() {
             let any = !owned(&inputs.holdings, true, &self.marks).is_empty();
@@ -2660,8 +2660,14 @@ impl Panel {
         );
         y += 168.0;
         let mut name_width = width;
-        if self.marks.kept {
-            let toggles_x = x + width - marks_view::TOGGLES;
+        if self.marks.stars() {
+            // This PC's favourites (18/12/2026): the star alone, at the end.
+            let toggles_x = x + width
+                - if self.marks.kept {
+                    marks_view::TOGGLES
+                } else {
+                    marks_view::TOGGLE
+                };
             marks_view::toggle(
                 &mut self.ui,
                 frame,
@@ -2671,24 +2677,26 @@ impl Panel {
                 true,
                 STAR_TOKEN,
             );
-            marks_view::toggle(
-                &mut self.ui,
-                frame,
-                [
-                    toggles_x + marks_view::TOGGLE + marks_view::TOGGLE_GAP,
-                    y + 6.0,
-                ],
-                symbols::LOCK,
-                self.marks.locked(skin.id),
-                owned || self.marks.locked(skin.id),
-                PADLOCK_TOKEN,
-            );
+            if self.marks.kept {
+                marks_view::toggle(
+                    &mut self.ui,
+                    frame,
+                    [
+                        toggles_x + marks_view::TOGGLE + marks_view::TOGGLE_GAP,
+                        y + 6.0,
+                    ],
+                    symbols::LOCK,
+                    self.marks.locked(skin.id),
+                    owned || self.marks.locked(skin.id),
+                    PADLOCK_TOKEN,
+                );
+            }
             name_width = toggles_x - 16.0 - x;
         }
         if let Some(on) = wish {
             let wish_x = x + name_width + 16.0
                 - marks_view::TOGGLE
-                - if self.marks.kept {
+                - if self.marks.stars() {
                     marks_view::TOGGLE_GAP
                 } else {
                     16.0

@@ -737,8 +737,8 @@ impl Panel {
         // chosen rather than whatever now stands at its place.
         let chosen = self.skin_at(self.shader).map(|skin| skin.id);
         self.follow_marks(inputs);
-        if !self.marks.kept && self.shader_filter.favourite {
-            // A hub that keeps no marks (another one, or the identity off) has no favourites.
+        if !self.marks.stars() && self.shader_filter.favourite {
+            // Nothing to star with (no marks read yet).
             self.shader_filter.favourite = false;
         }
         let rows = Self::rows(
@@ -1152,8 +1152,8 @@ impl Panel {
     /// The filters' line under the headline: Owned (O), Chroma (C), New (Shift+N, since
     /// 09/12/2026), the edition (E, since 06/11/2026: "Edition" for all of them, else the
     /// one shown, "Beta Edition"),
-    /// Favourites (Shift+F, while the hub keeps marks), and the search field to the list's
-    /// right edge (/).
+    /// Favourites (Shift+F; the hub's, or this PC's since 18/12/2026), and the search field
+    /// to the list's right edge (/).
     fn toolbar(&mut self, frame: &Frame) {
         let s = frame.s;
         let y = TOOLBAR_Y;
@@ -1185,7 +1185,7 @@ impl Panel {
                 false,
             ),
         ];
-        let shown = if self.marks.kept { 5 } else { 4 };
+        let shown = if self.marks.stars() { 5 } else { 4 };
         for (token, label, lit, chroma) in chips.into_iter().take(shown) {
             let mark = if chroma { MARK + 8.0 } else { 0.0 };
             let width = crate::text::display_width(label, 15.0) * text_scale() + 36.0 + mark;
@@ -2451,10 +2451,16 @@ impl Panel {
             left += button_width + 12.0;
         }
         // The star and the padlock at the foot's right end, on a hub that keeps them; the
-        // padlock only for a shader the player holds.
+        // padlock only for a shader the player holds. With this PC's favourites (18/12/2026,
+        // Creo's idea) the star alone, in the padlock's place at the end.
         let mut right = x + width;
-        if let Some(skin) = row.skin.filter(|_| self.marks.kept) {
-            let toggles_x = right - marks_view::TOGGLES;
+        if let Some(skin) = row.skin.filter(|_| self.marks.stars()) {
+            let toggles_x = right
+                - if self.marks.kept {
+                    marks_view::TOGGLES
+                } else {
+                    marks_view::TOGGLE
+                };
             marks_view::toggle(
                 &mut self.ui,
                 frame,
@@ -2464,18 +2470,20 @@ impl Panel {
                 true,
                 FAVOURITE_TOKEN,
             );
-            marks_view::toggle(
-                &mut self.ui,
-                frame,
-                [
-                    toggles_x + marks_view::TOGGLE + marks_view::TOGGLE_GAP,
-                    button_y,
-                ],
-                symbols::LOCK,
-                self.marks.locked(skin.id),
-                row.owned || self.marks.locked(skin.id),
-                LOCK_TOKEN,
-            );
+            if self.marks.kept {
+                marks_view::toggle(
+                    &mut self.ui,
+                    frame,
+                    [
+                        toggles_x + marks_view::TOGGLE + marks_view::TOGGLE_GAP,
+                        button_y,
+                    ],
+                    symbols::LOCK,
+                    self.marks.locked(skin.id),
+                    row.owned || self.marks.locked(skin.id),
+                    LOCK_TOKEN,
+                );
+            }
             right = toggles_x - 12.0;
         }
         // The wishlist's toggle before them, on a hub that keeps a wishlist (10/11/2026):
@@ -3932,8 +3940,9 @@ mod tests {
                         .iter()
                         .filter(|command| matches!(command, DrawCommand::Backdrop { .. }))
                         .count();
-                    // The card, the four chips (Owned, Chroma, New, Edition), the search.
-                    let controls = 1 + 4 + 1 + (panel.tier_chips().len() + 1);
+                    // The card, the five chips (Owned, Chroma, New, Edition and, with this
+                    // PC's favourites since 18/12/2026, Favourites), the search.
+                    let controls = 1 + 5 + 1 + (panel.tier_chips().len() + 1);
                     let glass = if grid { shown } else { 1 };
                     assert_eq!(backdrops, glass + controls, "{viewport:?} {grid}");
                     let runs = crate::ui_renderer::texture_switches(&[panel.ui.draw_list()]);

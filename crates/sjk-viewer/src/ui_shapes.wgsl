@@ -21,6 +21,12 @@ struct VertexOutput {
 @group(0) @binding(0) var icon_texture: texture_2d<f32>;
 @group(0) @binding(1) var icon_sampler: sampler;
 
+// Half a mip level sharper than the GPU picks for an icon drawn smaller than its
+// cell (`icons::MIP_LEVELS`): the levels keep small icons from going jagged, and the
+// bias keeps HUD icons drawn at a third of their cell (the movement keys) from going
+// soft between two levels. Textures without levels ignore it.
+const ICON_MIP_BIAS: f32 = -0.5;
+
 @vertex
 fn vertex_main(input: VertexInput) -> VertexOutput {
     var output: VertexOutput;
@@ -747,7 +753,7 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
         // Convex polygon, a fan of triangles from its middle: local.x is the distance in
         // pixels to the triangle's outer edge, so coverage fades across the last pixel
         // inside the polygon. parameters.x is 1 for a textured one.
-        let sampled = textureSample(icon_texture, icon_sampler, input.uv);
+        let sampled = textureSampleBias(icon_texture, icon_sampler, input.uv, ICON_MIP_BIAS);
         let coverage = clamp(input.local.x, 0.0, 1.0);
         if coverage <= 0.0 {
             discard;
@@ -813,7 +819,7 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     if input.parameters.y > 1.5 {
         // parameters.x greys the picture (a blade still's dimmed look, `blade_stills.rs`).
-        let sampled = textureSample(icon_texture, icon_sampler, input.uv);
+        let sampled = textureSampleBias(icon_texture, icon_sampler, input.uv, ICON_MIP_BIAS);
         let grey = dot(sampled.rgb, vec3(0.299, 0.587, 0.114));
         let rgb = mix(sampled.rgb, vec3(grey), input.parameters.x);
         return vec4(rgb, sampled.a) * input.start_color;

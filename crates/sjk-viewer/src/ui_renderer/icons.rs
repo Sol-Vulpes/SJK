@@ -119,21 +119,26 @@ pub(crate) const TRUST_ICON_CELLS: u32 = 3;
 /// marks'.
 pub(crate) const EJK_ICON: u32 = TRUST_ICON_FIRST + TRUST_ICON_CELLS;
 /// First of the other ticks' cells (`ui_renderer::tick_texture`: JoF, Sith, Jawa, JKR
-/// creator, staff, trusted, then the creator's sun, one cell per frame), after JoF
-/// EternalJK's.
+/// creator, staff, trusted, then the tick skins' (`ui_renderer::skin_texture`: the moon),
+/// then the creator's sun, one cell per frame), after JoF EternalJK's.
 pub(crate) const TICK_ICON_FIRST: u32 = EJK_ICON + 1;
 /// The still ticks' cells.
 const STILL_TICKS: u32 = 6;
-/// The creator's sun's first cell, after the still ticks.
-pub(crate) const CREATOR_TICK_FIRST: u32 = TICK_ICON_FIRST + STILL_TICKS;
-/// Tick cells: the still ones and the sun's frames.
-pub(crate) const TICK_ICON_CELLS: u32 = STILL_TICKS + super::tick_badge::CREATOR_FRAMES;
+/// First of the tick skins' cells, after the still ticks.
+pub(crate) const TICK_SKIN_FIRST: u32 = TICK_ICON_FIRST + STILL_TICKS;
+/// The tick skins' cells, one per skin.
+const TICK_SKINS: u32 = 1;
+/// The creator's sun's first cell, after the tick skins.
+pub(crate) const CREATOR_TICK_FIRST: u32 = TICK_SKIN_FIRST + TICK_SKINS;
+/// Tick cells: the still ones, the skins and the sun's frames.
+pub(crate) const TICK_ICON_CELLS: u32 =
+    STILL_TICKS + TICK_SKINS + super::tick_badge::CREATOR_FRAMES;
 /// First of the tags' picture cells (`tag_icons`, in `tags::CATALOGUE`'s order), after
 /// the ticks'.
 pub(crate) const TAG_ICON_FIRST: u32 = TICK_ICON_FIRST + TICK_ICON_CELLS;
-/// Tag cells: two rows, room for twice the first tags, less the one the trusted tick
-/// took (01/12/2026), as the atlas was full.
-pub(crate) const TAG_ICON_CELLS: u32 = 2 * ROW - 1;
+/// Tag cells: two rows, room for twice the first tags, less the two the trusted tick and the
+/// moon tick skin took (01/12/2026, 10/12/2026), as the atlas was full.
+pub(crate) const TAG_ICON_CELLS: u32 = 2 * ROW - 2;
 /// The cell holding the SJK Launcher's icon (`ui_renderer::LAUNCHER_TEXTURE`), after the
 /// tags'.
 pub(crate) const LAUNCHER_ICON: u32 = TAG_ICON_FIRST + TAG_ICON_CELLS;
@@ -167,7 +172,7 @@ impl IconAtlas {
                 height: ATLAS_HEIGHT,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
+            mip_level_count: MIP_LEVELS,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: crate::ui_target::TEXTURE_FORMAT,
@@ -175,12 +180,7 @@ impl IconAtlas {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("SJK retained UI icon sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = mip_sampler(device, "SJK retained UI icon sampler");
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("SJK retained UI icon atlas bind group"),
             layout,
@@ -215,26 +215,73 @@ impl IconAtlas {
             return;
         }
         let index = texture.0.min(TOTAL_CELLS - 1);
+        write_cell(
+            queue,
+            &self.texture,
+            [(index % COLUMNS) * ICON_SIZE, (index / COLUMNS) * ICON_SIZE],
+            rgba,
+        );
+    }
+}
+
+/// Mip levels of the atlas and the icon sheet: 128, 64, 32 and 16 texels a cell. A
+/// picture drawn at a quarter of its cell or less (the Esc menu's tools, 30 pixels
+/// from 128) sampled level 0 only and lost most of its texels, so its rings and
+/// lines came out jagged. Smaller levels would blend neighbouring cells into each
+/// other.
+pub(super) const MIP_LEVELS: u32 = 4;
+
+// Every cell starts on a whole texel of the smallest level.
+const _: () = assert!(ICON_SIZE % (1 << (MIP_LEVELS - 1)) == 0);
+
+/// The sampler of a texture with [`MIP_LEVELS`]: linear within and between levels.
+pub(super) fn mip_sampler(device: &wgpu::Device, label: &'static str) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some(label),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    })
+}
+
+/// Write the [`ICON_SIZE`]-square RGBA `rgba` at `origin` (level 0 texels) of
+/// `texture` and its smaller levels, each halved from the one above weighted by alpha
+/// (`menu::emblem::halve`), so transparent surroundings never darken an edge.
+pub(super) fn write_cell(
+    queue: &crate::frame_queue::FrameQueue,
+    texture: &wgpu::Texture,
+    origin: [u32; 2],
+    rgba: &[u8],
+) {
+    let mut level = std::borrow::Cow::Borrowed(rgba);
+    let mut edge = ICON_SIZE;
+    for mip in 0..MIP_LEVELS {
+        if mip > 0 {
+            let next = edge / 2;
+            level = std::borrow::Cow::Owned(crate::menu::emblem::halve(&level, edge, next));
+            edge = next;
+        }
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
-                texture: &self.texture,
-                mip_level: 0,
+                texture,
+                mip_level: mip,
                 origin: wgpu::Origin3d {
-                    x: (index % COLUMNS) * ICON_SIZE,
-                    y: (index / COLUMNS) * ICON_SIZE,
+                    x: origin[0] >> mip,
+                    y: origin[1] >> mip,
                     z: 0,
                 },
                 aspect: wgpu::TextureAspect::All,
             },
-            rgba,
+            &level,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(ICON_SIZE * 4),
-                rows_per_image: Some(ICON_SIZE),
+                bytes_per_row: Some(edge * 4),
+                rows_per_image: Some(edge),
             },
             wgpu::Extent3d {
-                width: ICON_SIZE,
-                height: ICON_SIZE,
+                width: edge,
+                height: edge,
                 depth_or_array_layers: 1,
             },
         );

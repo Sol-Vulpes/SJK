@@ -19,6 +19,7 @@ impl JoinTask {
                     session: Box::new(session),
                     timeline: ConnectTimeline::new(),
                     forcepowers: String::new(),
+                    team: None,
                 })
                 .map_err(|e| e.to_string());
             if let Err(undelivered) = sender.send(result)

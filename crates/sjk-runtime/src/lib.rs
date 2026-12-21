@@ -210,6 +210,16 @@ pub struct MotionSample {
 /// snapshot rate (hub #261). Four cover a drawn time three intervals behind.
 pub const MOTION_HISTORY: usize = 4;
 
+/// The furthest an actor is drawn past its newest sample while led ([`World::lead_actors`]).
+pub const MAX_LEAD_PAST_NEWEST: i64 = 50;
+/// A newest sample older than this past the led time is not extrapolated from: the actor
+/// stopped being sent (out of view), and holds where it was last seen.
+const STALE_AFTER: i64 = MAX_LEAD_PAST_NEWEST + 100;
+/// Two samples further apart than this give no speed to extrapolate with.
+const LONGEST_GAP: i64 = 250;
+/// Faster than this (units a millisecond) is a jump in place, not movement.
+const FASTEST: f32 = 3.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneEntity {
     pub id: EntityId,
@@ -232,6 +242,8 @@ pub struct SceneEntity {
     poses: [Option<PoseState>; MOTION_HISTORY],
     /// Whether each sample must not be reached by interpolating from the one before.
     breaks: [bool; MOTION_HISTORY],
+    /// How far ahead of the asked time it is drawn ([`World::lead_actors`]); 0 for none.
+    lead_millis: i64,
 }
 
 /// The samples a time falls between: `(earlier, later, fraction)`.
@@ -255,7 +267,18 @@ impl SceneEntity {
             samples: [sample; MOTION_HISTORY],
             poses: [None; MOTION_HISTORY],
             breaks: [false; MOTION_HISTORY],
+            lead_millis: 0,
         }
+    }
+
+    /// The time drawn for `time_millis`: later by the lead, if any.
+    fn led(&self, time_millis: i64) -> i64 {
+        time_millis.saturating_add(self.lead_millis)
+    }
+
+    /// How far ahead of the asked time it is drawn, in milliseconds.
+    pub fn lead_millis(&self) -> i64 {
+        self.lead_millis
     }
 
     pub fn current(&self) -> MotionSample {
@@ -294,6 +317,7 @@ impl SceneEntity {
 
     /// Revision of the motion sample actually visible at `time_millis`.
     pub fn sampled_motion_revision(&self, time_millis: i64) -> u64 {
+        let time_millis = self.led(time_millis);
         if self
             .motion_discontinuity_at_millis
             .is_some_and(|boundary| time_millis < boundary)
@@ -325,6 +349,7 @@ impl SceneEntity {
     /// state is the later sample's of the interval drawn, as cgame keeps one
     /// snapshot's `currentState` beside `cent->lerpAngles`.
     pub fn sample_pose(&self, time_millis: i64) -> Option<PoseState> {
+        let time_millis = self.led(time_millis);
         let newest = self.poses[NEWEST]?;
         let (earlier, later, fraction) = self.bracket(time_millis);
         let current = self.poses[later].unwrap_or(newest);
@@ -358,7 +383,17 @@ impl SceneEntity {
         self.ground_shadow
     }
 
+    /// Where it is drawn at `time_millis`: between the samples around it, as cgame; led
+    /// ([`World::lead_actors`]) past the newest, carried on at the speed of the newest
+    /// two for at most [`MAX_LEAD_PAST_NEWEST`], as `cg_smoothClients` extrapolates
+    /// (`BG_EvaluateTrajectory` on a `TR_LINEAR_STOP` past the snapshot).
     pub fn sample(&self, time_millis: i64) -> Transform {
+        let time_millis = self.led(time_millis);
+        if self.lead_millis > 0
+            && let Some(ahead) = self.extrapolated(time_millis)
+        {
+            return ahead;
+        }
         let (earlier, later, fraction) = self.bracket(time_millis);
         if earlier == later {
             return self.samples[earlier].transform;
@@ -368,6 +403,35 @@ impl SceneEntity {
             self.samples[later].transform,
             fraction,
         )
+    }
+
+    /// The led position past the newest sample, if it can be told: the newest two are
+    /// continuous, close in time and a believable speed apart, and the newest is fresh.
+    fn extrapolated(&self, time_millis: i64) -> Option<Transform> {
+        let newest = self.samples[NEWEST];
+        let past = time_millis - newest.time_millis;
+        if past <= 0 || past > STALE_AFTER || self.breaks[NEWEST] {
+            return None;
+        }
+        let before = self.samples[NEWEST - 1];
+        let gap = newest.time_millis - before.time_millis;
+        if gap <= 0 || gap > LONGEST_GAP {
+            return None;
+        }
+        let step: [f32; 3] = std::array::from_fn(|axis| {
+            newest.transform.translation[axis] - before.transform.translation[axis]
+        });
+        let length = step.iter().map(|value| value * value).sum::<f32>().sqrt();
+        if length / gap as f32 > FASTEST {
+            return None;
+        }
+        let ahead = past.min(MAX_LEAD_PAST_NEWEST) as f32 / gap as f32;
+        Some(Transform {
+            translation: std::array::from_fn(|axis| {
+                newest.transform.translation[axis] + step[axis] * ahead
+            }),
+            ..newest.transform
+        })
     }
 
     /// Append a sample (or replace the newest at the same time). A `discontinuous`
@@ -415,6 +479,22 @@ impl World {
 
     pub fn entity(&self, id: EntityId) -> Option<&SceneEntity> {
         self.entities.get(&id)
+    }
+
+    /// Draw every actor but those `exempt` `lead_millis` ahead of the time asked (0: as
+    /// sent): the high ping helper's view of other players nearer to where the server
+    /// has them by the time the player's own commands reach it. Every other kind is
+    /// drawn as sent.
+    pub fn lead_actors(&mut self, lead_millis: i64, exempt: &[EntityId]) {
+        let lead_millis = lead_millis.max(0);
+        for entity in self.entities.values_mut() {
+            entity.lead_millis = if entity.kind == EntityKind::Actor && !exempt.contains(&entity.id)
+            {
+                lead_millis
+            } else {
+                0
+            };
+        }
     }
 
     pub fn upsert(&mut self, id: EntityId, kind: EntityKind, sample: MotionSample) -> bool {
@@ -639,6 +719,56 @@ fn normalized_lerp_quaternion(start: [f32; 4], mut end: [f32; 4], fraction: f32)
 #[cfg(test)]
 mod motion_history_tests {
     use super::*;
+
+    /// The high ping helper's lead: within the samples it reads them, past the newest it
+    /// carries the newest two's speed on for at most `MAX_LEAD_PAST_NEWEST`, and only
+    /// for actors not exempted.
+    #[test]
+    fn a_led_actor_is_drawn_ahead_and_carried_on_past_the_newest() {
+        let mut world = World::new(WorldId::new(1));
+        let (runner, own, mover) = (EntityId::new(2), EntityId::new(1), EntityId::new(3));
+        for (time, x) in [(1_000, 0.0), (1_033, 10.0), (1_066, 20.0), (1_099, 30.0)] {
+            world.upsert(runner, EntityKind::Actor, at(time, x));
+            world.upsert(own, EntityKind::Actor, at(time, x));
+            world.upsert(mover, EntityKind::Mover, at(time, x));
+        }
+        let x = |world: &World, id, time| world.entity(id).unwrap().sample(time).translation[0];
+        assert_eq!(x(&world, runner, 1_066), 20.0, "no lead: as sent");
+        world.lead_actors(33, &[own]);
+        assert_eq!(x(&world, runner, 1_033), 20.0, "a sample later");
+        assert!((x(&world, runner, 1_066) - 30.0).abs() < 1e-4);
+        // Past the newest: on at 10 units every 33 ms.
+        assert!((x(&world, runner, 1_099) - 40.0).abs() < 1e-3);
+        // At most `MAX_LEAD_PAST_NEWEST` past it.
+        let furthest = 30.0 + 10.0 * MAX_LEAD_PAST_NEWEST as f32 / 33.0;
+        assert!((x(&world, runner, 1_099 + 117) - furthest).abs() < 1e-3);
+        // Not sent for long: held where it was last seen.
+        assert_eq!(x(&world, runner, 1_099 + 400), 30.0);
+        // The exempt and other kinds are drawn as sent.
+        assert_eq!(x(&world, own, 1_066), 20.0);
+        assert_eq!(x(&world, mover, 1_066), 20.0);
+        // Back to no lead.
+        world.lead_actors(0, &[]);
+        assert_eq!(x(&world, runner, 1_066), 20.0);
+    }
+
+    /// A jump in place (a teleport not marked so) or a discontinuity is not carried on.
+    #[test]
+    fn a_jump_is_not_extrapolated() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        world.upsert(id, EntityKind::Actor, at(1_033, 500.0));
+        world.lead_actors(50, &[]);
+        assert_eq!(
+            world.entity(id).unwrap().sample(1_033).translation[0],
+            500.0
+        );
+        world.upsert(id, EntityKind::Actor, at(1_066, 510.0));
+        world.upsert_discontinuous(id, EntityKind::Actor, at(1_099, 0.0));
+        world.lead_actors(50, &[]);
+        assert_eq!(world.entity(id).unwrap().sample(1_099).translation[0], 0.0);
+    }
 
     fn at(time_millis: i64, x: f32) -> MotionSample {
         MotionSample {

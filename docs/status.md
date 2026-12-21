@@ -1,3 +1,65 @@
+## Favourite kybers kept on this PC (18/12/2026)
+
+`personal/favourite-kybers`, based on `main` `a1833f589`, Creo's idea ("I have to type the
+name of my old saber after every time I try on a new one"). The Collection's star (F), its
+favourites-first order and the Favourites chip (Shift+F) have been in the client since
+29/10/2026, but only on a hub whose economy says `marks`; the hub's `collection-marks`
+branch was never merged, so no player ever saw them. Loadouts keep whole looks in five
+slots, not a list of favourites, so they did not cover it. Now, while the hub keeps no
+marks, the favourites are this PC's: the archived `cg_favouriteKybers`
+([favourite_kybers.rs](../crates/sjk-viewer/src/favourite_kybers.rs), sorted unique ids,
+unknown ones kept), read by `shader_marks::Marks` (`local`, `stars()`); the card shows the
+star alone (no padlock), the Forge's Break down and the trade picker follow
+([sjk-ui.md](sjk-ui.md#marks)). Verified: unit tests (the setting's parsing and toggling,
+`Marks` from this PC's list or the hub's, the Kybers page's F and chip without the hub) and
+the `duel6_sjk_kybers_favourites` world shot (chip off, on, and the list). Not tried in a
+game. A hub that later says `marks` takes over the favourites; this PC's list is then not
+merged with the hub's.
+
+## Freeze stacks: where a game that stopped responding hung (18/12/2026)
+
+`personal/hang-stacks`, based on `main` `51dfcb422`. The joins that froze on 2026.1218.1
+reached the hub only as `SJK closed with exit code 0xCFFFFFFF` (Windows ending a window
+that does not respond), with no stack. A watchdog thread
+([hang_watch.rs](../crates/sjk-viewer/src/hang_watch.rs)) now sees the event loop stand
+8 s (beats at every `about_to_wait`; announced sleeps and process pauses do not count),
+asks the crash guard once per freeze for a dump of the running game, which walks every
+thread's stack (main thread first), and the stacks go to the session log at once and,
+if the game never recovers, into the guard's exit-code report as its backtrace with how
+long it stood ([identity.md](identity.md#crash-reports)). A recovered freeze is a session
+log line only. Verified: unit tests of the watchdog (once per freeze, recovery, sleeps,
+a paused process), of the text (grouping, the length cap) and of the guard's reports
+(ended frozen, recovered, clean exit); a test that starts a child process, has its
+watchdog-like thread ask for two freezes while its main thread waits and checks the
+stacks (the main thread first, unwound, a named worker found, the dump deleted, the
+child running on to exit 0). Not verified: a real game freeze, or Windows ending one
+(the game was not started).
+
+## Newest tag on top (18/12/2026)
+
+`personal/discord-1218`, based on `main` `c55d2889b`. rollembones' idea (Discord #ideas,
+10/12/2026): "make the most recently placed tag appear on top of all others". Tags never
+write depth, so where two overlap the one drawn last shows; they were drawn by player
+slot. The decal store now keeps the slots in the order it saw each tag placed and the tag
+pass draws them so ([rendering.md](rendering.md#tags), `DecalStore::set_tag`): the list is
+reordered only when a tag changes, never per frame, and a tag hidden and shown again keeps
+its place. The hub sends no placement time (`PlacedTag` has none, the presence roster no
+order), so tags already up when the player joins keep the slots' order; a placement time
+or sequence in `PlacedTag` from the hub would order those too. Verified: a unit test of
+the order. Not seen in a game.
+
+## Join as spectator (18/12/2026)
+
+`personal/discord-1218`, based on `main` `c55d2889b`. AraLovesPlay's idea (Discord #ideas,
+13/12/2026): joining during a TDM match put them into it. SJK's own join did
+(`enter_play`'s `forcechanged "FREE"`, which a team game's `SetTeam` turns into the smaller
+team), not the server, which holds a new client as a spectator unless it sets
+`g_teamAutoJoin`. `cl_joinAsSpectator` (off by default, Settings > Network > Connection)
+sends the bare `forcechanged` instead and leaves later `nfr` replies teamless until the
+player picks a team ([client.md](client.md#join-as-spectator)). Verified: unit tests of the
+join's commands (off unchanged in every game type) and of the switch. Not tried on a
+server; a JA+ server's answer to a bare `forcechanged` is unknown.
+
 ## Auto-accept duels (17/12/2026)
 
 `personal/auto-accept-duel`, based on `main` `6d63b0dfd`. Sol's request: accept a private
@@ -30,6 +92,74 @@ from the hub's answers already held (claims, profiles, the chat's readers); no h
 Verified: unit tests (style parsing, faces' sources and retries), the chat tests, and a
 world shot at 1080p and 4K (`chat::marks::tests::game_lines_with_pictures`) with a hub
 picture, a head icon and two initials. Not verified in a live game.
+
+## JA+ ledge grab, plugin 10 (13/12/2026)
+
+`feat/japlus-ledge-grab`, on `feat/japlus-sp-cartwheel` (Sanjisan, PR #508, stacked on
+#507 for the plugin version it carries). JA+'s ledge grab
+(`jp_ledgeGrab`, `jp_cinfo` bit 16 with the GLA animations' bit 15; the JoF public server
+publishes both, `jp_cinfo` 118227) is now predicted, so `japlus.plugin 10` and Settings >
+Mods switch it. JA+ is closed source: the move is VisionJK's rebuild of the JA+ module
+(Blackwolf1337/visionjk `codemp/game/bg/bg_pmove.c`, `LedgeTrace`, `PM_CheckGrab`,
+`PM_SetVelocityforLedgeMove`, `PM_AdjustAngleForWallGrap`), which VisionJK says it never
+saw a human player use ([pmove_japlus_ledge.rs](../crates/sjk-game-jka/src/pmove_japlus_ledge.rs)).
+A JA+ server offers it to plugin clients of 1.3 or later, by the version the `cjp_client`
+sent reports (`JaPlusRules::player_plugin_version`, from #507): from 1.4, SJK's own, the
+grab is tried in the air wall jump before the wall grab; at 1.3 after every air move's jump
+check, as JA+ does for older plugins (VisionJK `PM_AirMove`). The hang, shimmy, climb and
+drop run after the stock wall holds, which leave any ledge animation alone on JA+, with or
+without the animations to predict it. The shimmy restarts its animation only once it has
+finished, as JA+ 2.4's pace flag does (VisionJK restarts it outright; from Sol's review),
+which only a torso still in the shimmy can tell apart. EternalJK's freeze of
+the ledge animations gives way while the ledge is predicted. Their timing is the length of
+JA+'s ledge animations, which only JA+'s `_humanoid` has (`japlus_gla_anims.pk3`, mounted
+over the retail one by name): without it nothing is predicted. The climb's speed windows
+compare the animation point as JA+'s x87 build does (1850 of 2000 is below 0.925).
+While a player hangs, their body does not bend with the view (VisionJK's
+`BG_G2ClientSpineAngles` and `BG_G2ClientNeckAngles`): the spine loses its pitch and the
+neck and head their angles, through the pose's `still_spine`. Sanjisan's first test on
+JoF showed the upper body swinging into and away from the wall with the camera.
+Verified: unit tests in `pmove::japlus_ledge` (the ordinals, the point comparison, the grab
+against a block, the server, player and animation conditions, the hang's keys, the end of
+the grab, a missing wall, the climb's and shimmy's speeds, the shimmy's restart, the wall
+hold on JA+, and through `predict_command` at 8, 7, 4 and 3 ms commands grab, hang and climb
+onto the top and the grab by plugin version 1.2, 1.3 and 1.4), the preference test with
+bit 10, the plugin listing and Settings rows, the still spine. Tested in game by Sanjisan on the
+JoF JA+ server: the grab, hang and climb, and the body held still looking straight up and
+down; after the review, again at `com_maxfps` 125, 142, 250 and 333 (8, 7, 4 and 3 ms
+commands): grab, hang, shimmy, climb and drop. Not verified: the shimmy and the drop seen
+by another client.
+
+## JA+ attacks out of cartwheels, plugin 13 (14/12/2026)
+
+`feat/japlus-sp-cartwheel`, based on `main` `ddf7fb2f5` (Sanjisan, PR #507). JA+'s plugin 13
+(`cp_pluginDisable` bit 13, `JAPRO_PLUGIN_NOSPCARTWHEEL`) was hidden because it changes a
+server move. Its name says single-player cartwheels, but JA+ always plays the aerial for
+the side jump attack: VisionJK's rebuild of the module tests nothing there
+(`codemp/game/bg_saber.c` 2298-2307 and 2363-2372, `if (1)`). What the bit does: set, by
+a plugin of 1.3 or later, it frees the weapon in the aerials and cartwheels
+(`PM_InCartwheel`) that a special jump otherwise holds as long as the legs, so the player
+can swing out of them (VisionJK `codemp/game/bg_pmove.c` `PM_JPSpecialJumpFree`, about line
+7120). No `jp_cinfo` bit gates it. SJK now predicts that (`JaPlusRules::cartwheel_attacks`,
+[pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs); the hold in
+[pmove_weapon.rs](../crates/sjk-game-jka/src/pmove_weapon.rs)), and Settings > Mods and
+`japlus.plugin 13` switch it as "Cartwheel attacks" ([mods.md](mods.md#plugin-options)).
+The default mask (1536) leaves the bit clear, so nothing changes for a player who touched
+nothing. The plugin version is the one the `cjp_client` sent reports
+(`sjk_client::japlus_plugin_version`: SJK's `1.4 SJK`, or a staff key's own name), carried
+to the prediction with the player's bits and kept across serverinfo refreshes.
+
+The first version of this PR followed ja++'s `SP_CARTWHEEL` branch (Razish/japp), a
+different mod, and predicted the cartwheel near the ground for every default player;
+Sol's review found JA+ plays the aerial. Sanjisan had seen the swing out of cartwheels in
+game with bit 13 set, which is the rule now predicted.
+Verified: unit tests (`cartwheel_attacks_need_ja_plus_the_players_bit_and_plugin_1_3`;
+through `predict_command` at 8, 7, 4 and 3 ms, each `PM_InCartwheel` animation held with
+the bit clear, free with it set and an attack starting, held for a plugin before 1.3, a
+wall flip and a stock server unchanged; the preference surviving serverinfo refreshes; the
+plugin version read from `cjp_client`; the plugin listing, switching and Settings rows).
+Tested in game by Sanjisan on a JA+ server at `com_maxfps` 125, 142, 250 and 333 (8, 7, 4
+and 3 ms commands): the aerial with the bit clear, the swing out of it with the bit set.
 
 ## Crash guard: native crashes with their code and stack (13/12/2026)
 
@@ -424,6 +554,25 @@ Tests: a hand capsule pushes only a chain with the word, beside an arm capsule t
 ignores; a rig measures one only with the word, from the hand's joint to the finger below the
 joint it aims at, as the hand's part; the manifest reads the word, and `skip` and `keepside`
 take the hands. Older clients reject a manifest using it. Not seen in a running client yet.
+
+## Wet players in rain and water (07/12/2026)
+
+`feat/wet-models`, based on `main` `d297a471d`. Rain wet the world but left players dry.
+With `r_wetPlayers` on (off by default; Settings > Graphics > Weather, both menus)
+`actor_wetness.rs` tests each player every 200 ms: water at its chest soaks it in 0.4 s, rain
+under open sky on its head in 6 s, and it dries in 45 s. The level rides in bits 29..31 of
+its model instances' `view_flags` and on to the entity light's `a` as a fraction;
+`model_wet` in `stage_runtime.wgsl` darkens the lit stages by up to 30% and lays a shining
+film on them. A rig model's chains weigh up to half as much again and blow half as little
+(`Motion::soak`), in each of the spring's steps of 1/60 s. It runs on the presentation time, and
+a level goes with its player: a number left free or taken by another name, a new map, a new
+timeline (`reset_live_presentation`) or a demo seek back starts dry. See
+[rendering.md](rendering.md#weather).
+
+Tests: the setting is off by default; rain soaks a player in about 6 s and dry air dries it slowly; water soaks at once and
+a long frame counts short; a paused demo holds a level and a seek back drops it; a player out
+of view stays wet while one who left, or another on the number, is dry; the level fits three bits over the toon flag; a soaked chain
+trails less behind a run, a dry one as before. Not seen in a running client yet.
 
 ## Rig model outlines: `outline` (06/12/2026)
 

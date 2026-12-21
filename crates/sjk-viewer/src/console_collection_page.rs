@@ -216,6 +216,17 @@ impl ViewerConsole {
                     service.set_mark(id, mark, on);
                 });
             }
+            PanelAction::Favourite { id, on } => {
+                // This PC's favourites (18/12/2026, Creo's idea): the page reads them again
+                // next frame.
+                let setting = crate::favourite_kybers::with(
+                    self.text_cvar(crate::favourite_kybers::CVAR)
+                        .unwrap_or_default(),
+                    id,
+                    on,
+                );
+                let _ = self.set_cvar(crate::favourite_kybers::CVAR, &setting);
+            }
             PanelAction::Illuminate(on) => {
                 self.pending_illuminate = Some(on);
                 // The page shows it at once; the viewer applies it next frame.
@@ -505,6 +516,10 @@ impl ViewerConsole {
             .text_cvar(crate::looks::SECOND_CVAR)
             .unwrap_or_default()
             .to_owned();
+        let favourites = self
+            .text_cvar(crate::favourite_kybers::CVAR)
+            .unwrap_or_default()
+            .to_owned();
         // What the model holds (two sabers, a staff), or two sabers when `saber2` names a
         // second hilt and the model has not been drawn yet.
         let pair = match crate::saber_skins::local_pair() {
@@ -556,6 +571,7 @@ impl ViewerConsole {
                 tag_finish: &tag_finish,
                 finisher: &finisher,
                 gif_tags,
+                favourites: &favourites,
             };
             self.collection_panel.append_sjk(&inputs, target, viewport);
             self.collection_panel.preview = Some(unlocks);
@@ -587,6 +603,7 @@ impl ViewerConsole {
             tag_finish: &tag_finish,
             finisher: &finisher,
             gif_tags,
+            favourites: &favourites,
         };
         self.collection_panel.append_sjk(&inputs, target, viewport);
     }
@@ -979,6 +996,12 @@ impl ViewerConsole {
     #[cfg(test)]
     pub(crate) fn collection_new_only_for_shot(&mut self) {
         self.collection_panel.new_only_for_shot();
+    }
+
+    /// Switch the Kybers page's Favourites chip, for a world shot.
+    #[cfg(test)]
+    pub(crate) fn collection_favourites_only_for_shot(&mut self) {
+        self.collection_panel.favourites_only_for_shot();
     }
 
     /// Choose kyber `id` on the Kybers page, for a world shot.

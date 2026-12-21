@@ -6,8 +6,9 @@
 //! [`RECHECK`] while the client runs and found nothing new, and from the menu's
 //! Update page; none blocks a frame. The state they share is read
 //! with [`state`]. Nothing is installed without the player pressing Install, and
-//! the new version starts when the client exits ([`restart_if_requested`]), so
-//! the settings the old one saves on its way out are not overwritten.
+//! after Restart the new version starts when the client exits ([`restart_if_requested`]),
+//! so the settings the old one saves on its way out are not overwritten; a plain Quit
+//! only quits, and the next start runs the new version.
 //!
 //! A release is the ZIP `SJK-<version>-<platform>.zip` that `release.yml`
 //! publishes with `SJK-<version>-SHA256SUMS-<platform>.txt`. Only flat file
@@ -89,6 +90,8 @@ pub(crate) enum State {
 static STATE: Mutex<State> = Mutex::new(State::Idle);
 /// When the last check started.
 static LAST_CHECK: Mutex<Option<Instant>> = Mutex::new(None);
+/// The player asked to restart into the installed version ([`request_restart`]): only
+/// then does the exit start it again; a plain Quit leaves it for the next start.
 static RESTART: AtomicBool = AtomicBool::new(false);
 /// Rises with every change of [`STATE`], so a frame can see one without locking it.
 static GENERATION: AtomicU32 = AtomicU32::new(0);
@@ -217,7 +220,10 @@ pub(crate) fn click_notice() -> NoticeClick {
             open_page(&release.page);
             NoticeClick::Done
         }
-        State::Installed => NoticeClick::Restart,
+        State::Installed => {
+            request_restart();
+            NoticeClick::Restart
+        }
         State::Failed(_) => NoticeClick::OpenPage,
         _ => NoticeClick::Done,
     }
@@ -465,10 +471,7 @@ pub(crate) fn install() {
     changed();
     std::thread::spawn(move || {
         set(match install_now(&release) {
-            Ok(()) => {
-                RESTART.store(true, Ordering::SeqCst);
-                State::Installed
-            }
+            Ok(()) => State::Installed,
             Err(error) => State::Failed(error),
         })
     });
@@ -682,8 +685,23 @@ pub(crate) fn clean_up_old_files() {
     }
 }
 
-/// Start the updated program when the client exits after an install, with the
-/// arguments this one had. Call it once the event loop has ended.
+/// The player chose Restart after an install: the exit that follows starts the new
+/// version. Quitting any other way after an install only quits (hub report #372); the
+/// new version is already in place for the next start.
+pub(crate) fn request_restart() {
+    if restarts_into(&state()) {
+        RESTART.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Whether Restart in `state` starts a new version at the exit: only once one is installed.
+fn restarts_into(state: &State) -> bool {
+    matches!(state, State::Installed)
+}
+
+/// Start the updated program when the client exits after the player chose Restart
+/// ([`request_restart`]), with the arguments this one had. Call it once the event loop
+/// has ended.
 pub(crate) fn restart_if_requested() {
     if !RESTART.swap(false, Ordering::SeqCst) {
         return;
@@ -746,6 +764,20 @@ mod tests {
         // A release found or installed stays as it is.
         assert!(!due(Some(start), &State::Installed, later));
         assert!(!due(Some(start), &State::Unversioned, later));
+    }
+
+    #[test]
+    fn only_restart_after_an_install_starts_the_game_again() {
+        // An install alone no longer asks for the restart (hub report #372): Quit quits.
+        assert!(restarts_into(&State::Installed));
+        for state in [
+            State::Idle,
+            State::Installing,
+            State::UpToDate,
+            State::Failed("offline".into()),
+        ] {
+            assert!(!restarts_into(&state));
+        }
     }
 
     #[test]

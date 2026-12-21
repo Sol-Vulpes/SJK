@@ -68,6 +68,12 @@ impl Tick {
         }
     }
 
+    /// Whether this is a trusted player's tick, the dawn sun (whatever [`TickSkin`] it
+    /// is drawn with).
+    pub fn is_trusted(self) -> bool {
+        self == Self::Trusted
+    }
+
     /// The groups staff verify a player with, in the order the Staff page offers them.
     pub const GROUPS: [Self; 4] = [Self::Gold, Self::Jof, Self::Sith, Self::Jawa];
 
@@ -96,6 +102,32 @@ impl Tick {
             Self::Staff => "SJK staff",
             Self::Creator => "SJK creator",
         }
+    }
+}
+
+/// A tick's look (`PROTOCOL.md`, "Ticks"): the hub's `tick_skin` field beside `tick`,
+/// which it leaves out for none. A skin is a picture drawn in place of the tick's own,
+/// for any tick; the role stays the tick's ([`Tick`]), so rights, pills and labels never
+/// read the skin. Draw it only for a person who shows a tick ([`Tick::shown`]).
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum TickSkin {
+    /// No skin: the tick's own picture (and the hub's empty or absent `tick_skin`).
+    #[default]
+    #[serde(rename = "")]
+    None,
+    /// A moon among clouds, Sol's gift to Kushina (10/12/2026).
+    Moon,
+    /// A skin a later hub added, drawn as none.
+    #[serde(other)]
+    Other,
+}
+
+impl TickSkin {
+    /// Whether this skin is drawn: a known one, not [`TickSkin::None`] or
+    /// [`TickSkin::Other`].
+    pub fn is_drawn(self) -> bool {
+        matches!(self, Self::Moon)
     }
 }
 
@@ -143,6 +175,10 @@ pub struct Profile {
     /// [`Tick::shown`].
     #[serde(default)]
     pub tick: Tick,
+    /// The look drawn in place of that tick's picture (absent for none and from older
+    /// hubs); draw it only with a shown tick, see [`TickSkin`].
+    #[serde(default)]
+    pub tick_skin: TickSkin,
     /// The player's trust, `None` when verified or staff (and from older hubs).
     #[serde(default)]
     pub trust: Option<Trust>,
@@ -1934,6 +1970,10 @@ pub struct Presence {
     /// [`Tick::shown`].
     #[serde(default)]
     pub tick: Tick,
+    /// The look drawn in place of that tick's picture (absent for none and from older
+    /// hubs); draw it only with a shown tick, see [`TickSkin`].
+    #[serde(default)]
+    pub tick_skin: TickSkin,
     /// The claimant's trust, `None` when verified or staff (and from older hubs).
     #[serde(default)]
     pub trust: Option<Trust>,
@@ -1990,6 +2030,10 @@ pub struct ChatMessage {
     /// [`Tick::shown`].
     #[serde(default)]
     pub tick: Tick,
+    /// The look drawn in place of that tick's picture (absent for none and from older
+    /// hubs); draw it only with a shown tick, see [`TickSkin`].
+    #[serde(default)]
+    pub tick_skin: TickSkin,
     /// The sender's trust when they sent it, `None` when verified or staff.
     #[serde(default)]
     pub trust: Option<Trust>,
@@ -2250,6 +2294,10 @@ pub struct Person {
     /// Their tick (absent from older hubs); draw [`Tick::shown`].
     #[serde(default)]
     pub tick: Tick,
+    /// The look drawn in place of that tick's picture (absent for none and from older
+    /// hubs); draw it only with a shown tick, see [`TickSkin`].
+    #[serde(default)]
+    pub tick_skin: TickSkin,
     /// Their trust, `None` when verified or staff.
     #[serde(default)]
     pub trust: Option<Trust>,

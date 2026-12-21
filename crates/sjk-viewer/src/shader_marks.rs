@@ -7,8 +7,10 @@
 //! - **Favourite** (a star) and **Locked** (a padlock): the player's own marks, kept at the
 //!   hub so they follow the player to any PC (`sjk_identity::UnlockMarks`). Favourites are
 //!   listed first and a chip shows them alone; the hub refuses to break down or trade a
-//!   locked shader, and the client greys those buttons with the reason. Only shown on a hub
-//!   whose economy says `marks` ([`sjk_identity::MARKS_ABILITY`]).
+//!   locked shader, and the client greys those buttons with the reason. The padlock only
+//!   shows on a hub whose economy says `marks` ([`sjk_identity::MARKS_ABILITY`]); on any
+//!   other (or none) the star still shows, the favourites then kept on this PC
+//!   ([`crate::favourite_kybers`], 18/12/2026, Creo's idea).
 //! - **New:** a shader the player holds and has not looked at since they got it. Local, on
 //!   this PC: the Collection's seen-list (`crate::collection_seen`, which took over
 //!   `shader-seen.txt` on 15/11/2026), its `kyber:` lines. With no list yet, everything
@@ -103,6 +105,9 @@ pub(crate) fn with_seen<R>(read: impl FnOnce(Option<&Seen>) -> R) -> R {
 pub(crate) struct Marks {
     /// The hub keeps favourites and locks: the star and the padlock show, and can be set.
     pub(crate) kept: bool,
+    /// The favourites are this PC's ([`crate::favourite_kybers`]): the star shows and can
+    /// be set, the padlock not.
+    pub(crate) local: bool,
     favourite: HashSet<&'static str>,
     locked: HashSet<&'static str>,
     new: HashSet<&'static str>,
@@ -111,13 +116,15 @@ pub(crate) struct Marks {
 }
 
 impl Marks {
-    /// The marks from the hub's (`hub`, while it keeps them: `kept`), the player's
+    /// The marks from the hub's (`hub`, while it keeps them: `kept`; else the favourites
+    /// of this PC, `local`, [`crate::favourite_kybers::CVAR`]), the player's
     /// holdings (`owned`, the hub's list; none while not known), what was seen on this PC
     /// (`seen`; `None` while nothing can be New) and the blades `worn`. `debug`: the debug
     /// collectibles show, and nothing is New.
     pub(crate) fn of(
         hub: Option<&sjk_identity::UnlockMarks>,
         kept: bool,
+        local: &str,
         owned: &[sjk_identity::Unlock],
         seen: Option<&Seen>,
         debug: bool,
@@ -131,7 +138,14 @@ impl Marks {
         };
         let (favourite, locked) = match hub.filter(|_| kept) {
             Some(marks) => (ids(&marks.favourite), ids(&marks.locked)),
-            None => Default::default(),
+            None => (
+                crate::favourite_kybers::ids(local)
+                    .into_iter()
+                    .filter_map(crate::unlockables::blade_skin)
+                    .map(|skin| skin.id)
+                    .collect(),
+                HashSet::new(),
+            ),
         };
         let new = match seen.filter(|_| !debug) {
             Some(seen) => owned
@@ -142,13 +156,20 @@ impl Marks {
                 .collect(),
             None => HashSet::new(),
         };
+        let kept = kept && hub.is_some();
         Self {
-            kept: kept && hub.is_some(),
+            kept,
+            local: !kept,
             favourite,
             locked,
             new,
             worn,
         }
+    }
+
+    /// Whether the star shows and can be set: the hub's favourites or this PC's.
+    pub(crate) fn stars(&self) -> bool {
+        self.kept || self.local
     }
 
     /// Whether shader `id` is a favourite.
@@ -192,10 +213,25 @@ impl Marks {
     ) -> Self {
         Self {
             kept: true,
+            local: false,
             favourite: favourite.iter().copied().collect(),
             locked: locked.iter().copied().collect(),
             new: new.iter().copied().collect(),
             worn: [worn, None],
+        }
+    }
+}
+
+impl Marks {
+    /// The marks of a world shot or a test with this PC's favourites (no hub keeping
+    /// marks): these favourites, `worn` on the first saber, nothing New or locked.
+    #[cfg(test)]
+    pub(crate) fn shown_on_this_pc(favourite: &[&'static str], worn: Option<&'static str>) -> Self {
+        Self {
+            local: true,
+            favourite: favourite.iter().copied().collect(),
+            worn: [worn, None],
+            ..Self::default()
         }
     }
 }
@@ -282,7 +318,7 @@ mod tests {
         };
         let worn = worn_of("saber_void", "saber_frost", &owned);
         assert_eq!(worn, [Some("saber_void"), None], "the second's is not held");
-        let marks = Marks::of(Some(&hub), true, &owned, Some(&seen), false, worn);
+        let marks = Marks::of(Some(&hub), true, "", &owned, Some(&seen), false, worn);
         assert!(marks.kept);
         assert!(marks.favourite("saber_void") && !marks.favourite("saber_nothing"));
         assert!(marks.locked("saber_storm") && !marks.locked("saber_void"));
@@ -293,25 +329,50 @@ mod tests {
             worn_of("", crate::looks::STOCK_SECOND, &owned),
             [None, None]
         );
-        // An older hub: no star, no padlock; New and worn still show.
-        let old = Marks::of(None, false, &owned, Some(&seen), false, worn);
+        // An older hub: no padlock, the star this PC's (none here); New and worn show.
+        let old = Marks::of(None, false, "", &owned, Some(&seen), false, worn);
         assert!(!old.kept && !old.locked("saber_storm") && !old.favourite("saber_void"));
         assert!(old.is_new("saber_void"));
-        let unsaid = Marks::of(Some(&hub), false, &owned, Some(&seen), false, worn);
+        let unsaid = Marks::of(Some(&hub), false, "", &owned, Some(&seen), false, worn);
         assert!(!unsaid.kept && !unsaid.locked("saber_storm"));
         assert_eq!(
-            Marks::of(Some(&hub), true, &owned, None, false, worn).new_count(),
+            Marks::of(Some(&hub), true, "", &owned, None, false, worn).new_count(),
             0,
             "the first holdings wait"
         );
         assert_eq!(
-            Marks::of(Some(&hub), true, &owned, Some(&seen), true, worn).new_count(),
+            Marks::of(Some(&hub), true, "", &owned, Some(&seen), true, worn).new_count(),
             0,
             "debug collectibles"
         );
         let lines = hover_lines(&marks, "saber_void");
         assert_eq!(lines.len(), 3, "{lines:?}");
         assert!(lines[0].contains("Worn") && lines[1].starts_with("New"));
+    }
+
+    /// Without a hub that keeps marks, the favourites are this PC's (Creo, 18/12/2026): the
+    /// star shows, the padlock not; an unknown id names nothing. A hub that keeps them
+    /// wins over this PC's list.
+    #[test]
+    fn without_the_hubs_marks_the_favourites_are_this_pcs() {
+        let owned = [unlock("saber_storm")];
+        let local = "saber_void saber_from_later saber_storm";
+        let marks = Marks::of(None, false, local, &owned, None, false, [None, None]);
+        assert!(marks.local && !marks.kept && marks.stars());
+        assert!(marks.favourite("saber_void") && marks.favourite("saber_storm"));
+        assert!(!marks.favourite("saber_from_later") && !marks.favourite("saber_sun"));
+        assert!(!marks.locked("saber_storm"));
+        let hub = sjk_identity::UnlockMarks {
+            favourite: vec!["saber_sun".to_owned()],
+            locked: Vec::new(),
+        };
+        let kept = Marks::of(Some(&hub), true, local, &owned, None, false, [None, None]);
+        assert!(kept.kept && !kept.local && kept.stars());
+        assert!(kept.favourite("saber_sun") && !kept.favourite("saber_void"));
+        // A hub that says marks but sent none yet: this PC's list meanwhile.
+        let waiting = Marks::of(None, true, local, &owned, None, false, [None, None]);
+        assert!(waiting.local && waiting.favourite("saber_void"));
+        assert!(!Marks::default().stars(), "nothing read yet");
     }
 
     /// A New shader is seen once it has stayed chosen a second, by the pointer or the

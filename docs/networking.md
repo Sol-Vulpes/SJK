@@ -481,10 +481,17 @@ Stock and other servers, SJK's dedicated server included, keep the stock rules.
 | Dual jump hull | Every JA+ server (`dmflags` 256: every window) | The dual sabers' forward jump attack raises the feet to 0 in its stock windows only when another player stands within 70 units ahead along the view, so the attacker is not sunk into the floor when nobody is there |
 
 Not predicted: the options EternalJK never reads outside its `serverconfig`
-listing (single-player attacks, new DFA, model scale, kata, auto replier, ledge
-grab, alternate dimension, macro scan), the Jedi Outcast red DFA
+listing (single-player attacks but the cartwheel, new DFA, model scale, kata, auto
+replier, alternate dimension, macro scan), the Jedi Outcast red DFA
 (`jp_jk2RedDFA`, off by default), a changed `jp_gripSpeedScale` (not published)
 and the animation holds for JA+'s extra GLA animations.
+
+Ledge grab is predicted when the server allows it (`jp_cinfo` bits 16 and 15), the
+player's `cp_pluginDisable` leaves bit 10 clear and the client has JA+'s animations
+(`japlus_gla_anims.pk3`, whose lengths time the grab): the catch in the air wall jump,
+the hang, shimmy, climb and drop, after VisionJK's rebuild of the JA+ module
+([pmove_japlus_ledge.rs](../crates/sjk-game-jka/src/pmove_japlus_ledge.rs)). While it is
+predicted, EternalJK's hold of the ledge animations gives way to it.
 
 ### Wall-move view holds
 
@@ -723,7 +730,10 @@ set it explicitly. Bind it in Settings > Key bindings > Other. It uses JoF
 EJK's existing fake-noclip movement: movement keys fly locally, jump/crouch
 move vertically, and attack/alt-attack accelerate flight. The server receives
 stationary movement, frozen aim and the talk button, as with `/fakenoclip`.
-Your body remains at its server entity, with no view weapon. It is hidden
+Your body remains at its server entity, with no view weapon. The camera sees at
+`cg_fov` even when the body still looks through a scope (the disruptor's, the
+binoculars), with no scope mask or zoom sound (`scope::view_zoom_mode`; hub report #370,
+18/12/2026: it kept the scope's zoom). It is hidden
 from the main view while the camera is within 32 units of its eye, so the
 initial view stays clear; it becomes visible after flying away. Turning
 it off returns to the real player on the next snapshot and restores the chosen
@@ -1074,6 +1084,42 @@ sample's of the pair drawn. A 20-second simulation through the presentation cloc
 stock would on every frame; the two-sample runtime was up to 4.5 units off. Not
 verified on a live server; `cg_smoothClients 1` extrapolation past the newest snapshot
 is still not done.
+
+### High ping helper
+
+`cg_highPingHelper` (archived, off; Settings > Network, under Packets per second;
+Kushina, 18/12/2026, [high_ping_helper.rs](../crates/sjk-viewer/src/high_ping_helper.rs))
+is one switch for players far from the server, 100 ms and more. It goes by an
+average of the snapshot ping (a sixteenth of the way a snapshot, our own commands'
+snapshots only, 999 left out), forgotten with the session's presentation, and works
+in a remote live game only, never a demo or a local game. Three parts:
+
+- **Other players led.** From an average of 60 ms every actor but our own player
+  (the followed one while spectating) and the vehicle ridden is drawn half the ping
+  ahead, at most 100 ms (`World::lead_actors` in
+  [sjk-runtime](../crates/sjk-runtime/src/lib.rs)). Within the kept samples that is
+  the later pair; past the newest it carries on at the newest two samples' speed for
+  at most 50 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, but not
+  across a discontinuity, from samples more than 250 ms apart, at more than 3 units a
+  millisecond (a jump in place), or from a newest sample older than 150 ms (a player
+  no longer sent holds where last seen). Rotation and pose come from the led time's
+  samples, held at the newest past it. The server decides saber hits and blocks on
+  where it has players when our commands arrive, about half a round trip after we
+  drew them, so led players stand nearer to that; a sharp turn is drawn on the old
+  line for up to 50 ms and then caught up (about 15 units at a run). The short cap
+  is for duels, where players change direction all the time. Only what is drawn moves: command stamps
+  and `cl_timeNudge` are untouched, so Heimdall sees nothing new.
+- **Lost packets covered.** When the lagometer lost one or two of its newest 64
+  snapshots, every packet repeats at least two earlier packets' commands, three past
+  that (`cl_packetdup` raised, never lowered; without loss it stands as set). The
+  server skips commands it already ran (`SV_UserMove`). Whether Heimdall minds more
+  than JoF EJK's one repeat is not known.
+- **Softer corrections.** From 60 ms `cg_errorDecay` is raised to one and a half
+  pings, at most 250 ms (never lowered), so a push or knockback the prediction missed
+  glides back instead of jumping.
+
+It cannot change the ping, nor that the server decides hits on its own time. Not
+verified on a live server.
 
 ## Prediction regression review, 30/10/2026
 

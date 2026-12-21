@@ -114,6 +114,8 @@ struct HubLine {
     verified: bool,
     /// The sender's tick when they sent it, as the hub sent it.
     tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    tick_skin: sjk_identity::TickSkin,
     staff: bool,
     /// SJK's creator (staff too).
     creator: bool,

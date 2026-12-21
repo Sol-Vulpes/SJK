@@ -26,6 +26,8 @@ pub(crate) struct SlotMark {
     pub(crate) verified: bool,
     /// Their tick, as the hub sent it.
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     /// Their trust (`ui_renderer::mark_texture`), none when verified or staff.
     pub(crate) trust: Option<sjk_identity::Trust>,
     /// Their name emoji, shown at the right of their name; empty for none.
@@ -84,6 +86,7 @@ pub(crate) fn marks<'a>(
                     client: None,
                     verified: me.verified,
                     tick: me.tick,
+                    tick_skin: me.tick_skin,
                     trust: me.trust,
                     emoji: sjk_identity::name_emoji::for_display(&me.emoji).to_owned(),
                     name: restores(worn, name).then(|| worn.to_owned()),
@@ -112,6 +115,7 @@ pub(crate) fn marks<'a>(
             client: super::client_icons::find(&player.client),
             verified: player.verified,
             tick: player.tick,
+            tick_skin: player.tick_skin,
             trust: player.trust,
             emoji: sjk_identity::name_emoji::for_display(&player.emoji).to_owned(),
             name: restores(&player.claimed_name, name).then(|| player.claimed_name.clone()),
@@ -297,6 +301,7 @@ mod tests {
                     client: None,
                     verified: true,
                     tick: sjk_identity::Tick::None,
+                    tick_skin: sjk_identity::TickSkin::None,
                     trust: None,
                     emoji: "⚔️".to_owned(),
                     name: Some("^0JoF J S^7olol 🦊".to_owned()),
@@ -346,6 +351,7 @@ mod tests {
                     client: None,
                     verified: false,
                     tick: sjk_identity::Tick::None,
+                    tick_skin: sjk_identity::TickSkin::None,
                     trust: None,
                     emoji: "🐺".to_owned(),
                     name: None,
@@ -388,6 +394,7 @@ mod tests {
                     name: "^0JoF J S^7olol 🦊".to_owned(),
                     verified: true,
                     tick: sjk_identity::Tick::None,
+                    tick_skin: sjk_identity::TickSkin::None,
                     staff: false,
                     creator: false,
                     trust: None,

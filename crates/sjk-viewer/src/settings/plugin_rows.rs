@@ -99,8 +99,8 @@ mod tests {
             assert_eq!(super::super::help::help(option.row), Some(option.help));
         }
         // A hidden option has no row, even typed.
-        assert!(option("japlus.plugin 10").is_none());
-        assert!(super::super::derived_switch("japlus.plugin 10").is_none());
+        assert!(option("japlus.plugin 11").is_none());
+        assert!(super::super::derived_switch("japlus.plugin 11").is_none());
     }
 
     /// The default mask, 1536, shows the defaults EJK's JA+ list has with it, and a
@@ -159,7 +159,7 @@ mod tests {
         switch(&mut console, "japlus.plugin 3");
         assert_eq!(console.integer_cvar(CVAR), Some(1_536 | (1 << 20)));
         // A hidden option's row does nothing.
-        switch(&mut console, "japlus.plugin 10");
+        switch(&mut console, "japlus.plugin 11");
         assert_eq!(console.integer_cvar(CVAR), Some(1_536 | (1 << 20)));
     }
 

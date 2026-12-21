@@ -892,6 +892,28 @@ the player in play, and at the latest after 3 seconds. Until 11/11/2026 only the
 `nfr` ended it, so every JA+ join sat the full 3 seconds under the loading screen
 with the player already in the game.
 
+### Join as spectator
+
+Settings > Network > Connection > Join as spectator (`cl_joinAsSpectator`, off by
+default; AraLovesPlay's idea, 18/12/2026) keeps a player who joins a server out of the
+match going on there ([join_spectator.rs](../crates/sjk-viewer/src/join_spectator.rs)).
+What put them in was SJK's own join, not the server: a server first holds a new client
+as a spectator (in team games `G_InitSessionData` always does unless the server sets
+`g_teamAutoJoin`; elsewhere `WP_InitForcePowers` parks a client whose profile it has not
+confirmed, with the stock Force menu), and the join answers with the menu's accept,
+`forcechanged "FREE"`, whose team `Cmd_ForceChanged_f` hands to `Cmd_Team_f`. In a team
+game `SetTeam` makes "free" the smaller team, so a player joining during a TDM match
+landed in it, where the stock client would have shown the team menu. On, the join sends
+the bare `forcechanged` (the stock menu's "SPECTATOR" path: the profile is confirmed, no
+team asked for, nor a duel's `team` command), ends as soon as the server has run it, and
+the team menu opens over the match as for any spectator. A later `nfr` reply also leaves
+the player watching until they pick a team; the first team they pick is the one it
+returns them to, as before, so nothing keeps them out once they choose. A server that
+places players itself (`g_teamAutoJoin`) still does: the setting only stops SJK asking.
+Off, the join is byte for byte what it was. Checked by unit tests
+(`join_commands`, `join_spectator`); not yet tried on a server, and the JA+ server's
+answer to a bare `forcechanged` from a spectator is not known (closed source).
+
 Opened on a server, the Force page takes the server's highest rank and free
 saber skills, which decide whether the server keeps the profile it is sent. What
 the server only will not let be used stays buyable and is marked: its disabled
@@ -1158,9 +1180,9 @@ own row in Settings and can be changed again there.
 | Scoreboard | `cg_scoreboardStyle classic`, `cg_showClientIDs 0` and `cg_drawScoreboardIcons 0` (JoF EJK's defaults), `cg_scoreboardAfk 0` |
 | Chat | `cg_chatStyle classic` (JoF EJK's message field and chat box, [Chat style](#chat-style)), `cg_chatBoxFontSize 1` (JoF EJK's default and size), `cg_chatBoxEmojis 0`, `cg_chatBoxBackdrop 0`, `cg_chatBoxOutline 0`, `cg_statusBalloons 0` (the stock talk balloon) |
 | Over the players | `cg_nameplate 0`, `cg_nameplatePlaystyle 0`, `cg_worldPings 0`, `r_toonModels 0` |
-| Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `s_saberSkinSounds 0`, `cg_finishers 0` |
+| Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `r_saberNearFade 0`, `s_saberSkinSounds 0`, `cg_finishers 0` |
 | The world | `cg_footprints 0`, `cg_jumpFootsteps 0`, the toys' sight switches (`cg_toyIlluminateShow`, `cg_toyRagdollShow`, `cg_toyDroneShow`, `cg_toyBoomboxShow`, `cg_toyMonitorShow`), `cg_toyTags` and `cg_toyGifTags` at 0 |
-| Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_colorMood 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
+| Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_colorMood 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `r_wetPlayers 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
 
 Turning it on puts the player's value of each of those settings aside, as `cvar=value`
 pairs in `ui_ejkModeRestore` (the format `renderer vanilla` and Tactical use,
@@ -1437,6 +1459,11 @@ and a JA+ 2.5 server restarts the kick with no stand and no flip (a demo of 30/1
 then kept the finished kick's clock, the legs started their kick on its frame, and the
 kick stood frozen while the server kept kicking (Slash, 30/10/2026). Other players are
 shown the server's animation, which carries no timers, so this does not reach them.
+A dead player (`PM_DEAD`) is left out of that rule: pressing jump or attack while dead
+still asks for an animation, which the death keeps (`BG_StartLegsAnim` and
+`BG_StartTorsoAnim` refuse a dead player) while `BG_SetAnimFinal` raises its timer all
+the same, and that alone read as a restart, so the body fell again at every press
+(Kushina, 18/12/2026). The death now plays once.
 
 ## Blinking and facial expressions
 
@@ -1659,6 +1686,14 @@ pitch-dependent and fighter-strafe adjustments. Vehicle targets follow immediate
 and camera damping follows the stock vehicle policy. These are presentation
 changes; movement, vehicle physics and protocol serialization are unchanged.
 
+A walker (the AT-ST) keeps its body level and pitches its head, and the guns on it,
+with its pitch, the pilot's aim up and down: `BG_G2ATSTAngles` on the `thoracic` bone
+(`cg_players.c:4326-4337`), as the server turns it for the muzzles. The piloted one
+takes its predicted pitch, the others their interpolated one
+([vehicle_pose.rs](../crates/sjk-viewer/src/vehicle_pose.rs), `walker_head`). Before
+18/12/2026 the head was not turned when drawn, so it never looked up or down (Kushina's
+report).
+
 The locally piloted vehicle is drawn at the same predicted origin and angles as
 its movement, following `CG_AddPacketEntities` and `CG_CalcEntityLerpPositions`.
 Its rider seat uses that same root with the current animated driver bolt. This
@@ -1672,6 +1707,12 @@ the server's pose at the newest snapshot's time; read from that skeleton, which 
 new animation ahead of presentation, the seat showed its first frame unblended and then
 jumped back, and an AT-ST pilot's camera jumped at every walk, run and stand change
 (Kushina, 21/10/2026; [prediction_ride.rs](../crates/sjk-viewer/src/prediction_ride.rs)).
+The animations of the snapshots presentation has not reached yet are held in order, and
+the seat takes the newest one reached: presentation trails the newest snapshot by about
+one, so with only the newest one's animation kept, each snapshot replaced it before
+presentation reached it whenever they came in step, and the seat kept the animation it
+last managed to take. A tauntaun's run then went on bouncing the camera after it stopped
+(Kushina, 18/12/2026).
 Prediction-error smoothing uses
 the vehicle root while piloting, avoiding false corrections from rider animation.
 The movement collision adapter excludes the piloted vehicle's own snapshot body
@@ -2838,10 +2879,10 @@ of VIDEO is gone (10/10/2026). The groups are:
 
 | Tab | Settings |
 | --- | --- |
-| IMAGE | HDR scene and exposure, eye adaptation (`r_autoExposure`) and its range in EV, tone curve (`r_toneCurve`: Off, Filmic, Soft), colour mood (`r_colorMood`, see [Colour moods](rendering.md#colour-moods)) and its strength, bloom, dynamic glow (`r_DynamicGlow` 0-3), No glow on sabers (`r_dynamicGlowNoSabers`) and the glow's blur style (`r_dynamicGlowStyle`), FXAA, sharpening, supersampling (`r_superSample`: Off, 2x, 3x), render scale (`r_renderScale`, also in the SJK UI's Simple Display; see [Render scale](rendering.md#render-scale-and-supersampling)); *Textures*: texture detail (`r_picmip`: Full, Half, Quarter, Eighth), largest texture, compression; *Effects*: soft particles, light flares, ambient occlusion (`r_ssao`), per-pixel model lighting, toon models (`r_toonModels`) and toon on my model (`cg_toonModel`, see [Toon models](rendering.md#toon-models)); *Materials*: normal and specular maps (`r_normalMapping`, `r_specularMapping`), parallax mapping (`r_parallaxMapping`) and its depth (`r_parallaxStrength`), emission maps (`r_emissiveMaps`), their strength (`r_emissionStrength`) and glow halo (`r_emissiveGlow`), reflection probes (`r_cubeMapping`), floor mirrors (`r_floorReflections`) |
+| IMAGE | HDR scene and exposure, eye adaptation (`r_autoExposure`) and its range in EV, tone curve (`r_toneCurve`: Off, Filmic, Soft), colour mood (`r_colorMood`, see [Colour moods](rendering.md#colour-moods)) and its strength, bloom, dynamic glow (`r_DynamicGlow` 0-3), No glow on sabers (`r_dynamicGlowNoSabers`), Fade sabers near camera (`r_saberNearFade`, see [Blades close to the camera](rendering.md#blades-close-to-the-camera)) and the glow's blur style (`r_dynamicGlowStyle`), FXAA, sharpening, supersampling (`r_superSample`: Off, 2x, 3x), render scale (`r_renderScale`, also in the SJK UI's Simple Display; see [Render scale](rendering.md#render-scale-and-supersampling)); *Textures*: texture detail (`r_picmip`: Full, Half, Quarter, Eighth), largest texture, compression; *Effects*: soft particles, light flares, ambient occlusion (`r_ssao`), per-pixel model lighting, toon models (`r_toonModels`) and toon on my model (`cg_toonModel`, see [Toon models](rendering.md#toon-models)); *Materials*: normal and specular maps (`r_normalMapping`, `r_specularMapping`), parallax mapping (`r_parallaxMapping`) and its depth (`r_parallaxStrength`), emission maps (`r_emissiveMaps`), their strength (`r_emissionStrength`) and glow halo (`r_emissiveGlow`), reflection probes (`r_cubeMapping`), floor mirrors (`r_floorReflections`) |
 | LIGHTING (Solar Renderer lighting) | Real-time lighting (`r_dayNight`), bounced light (`r_bouncedLight`), lamp shadows (`r_lampShadows`), live lighting (`r_liveLighting`: Baked bounce, Live with casters kept, All live), sunlight brightness, ambient fill and its corner shading, indirect boost, emission-map lights (`r_emissiveLights`), glowing lamp light; *Light shafts*: light shafts (`r_volumetrics`), their clarity, sunbeam dust (`r_dustMotes`: Off, Light, Full); *Time of day*: time-of-day sky (`r_daySky`), time of day, the PC's clock (`r_dayClock`), day length (`r_dayMinutes`: holds still, 10 or 30 minutes, 1 or 24 hours) |
 | SHADOWS | World and character sun shadows, shadow resolution (Low 512 to Ultra 4096), shadow softness (`r_sunShadowTaps`: Hard 4 to Softest 32), sharp and close cascade distances (Short to Very long), slit closing, contact shadows |
-| WEATHER | Weather (`r_weather`), its density (`r_weatherDensity`: Light, Original, Double, Triple, Quadruple), quality (`r_weatherQuality`), forced weather (`r_weatherForce`), ground fog (`r_weatherFog`), volumetric clouds (`r_clouds`), lightning in storms (`r_weatherLightning`), wet reflections (`r_weatherReflections`), puddles, rain visibility, haze and spray, ground fog thickness (`r_weatherPuddles`, `r_weatherRainOpacity`, `r_weatherHaze`, `r_weatherFogDensity`) and settled snow (`r_weatherSnowCover`); see [Weather](rendering.md#weather) |
+| WEATHER | Weather (`r_weather`), its density (`r_weatherDensity`: Light, Original, Double, Triple, Quadruple), quality (`r_weatherQuality`), forced weather (`r_weatherForce`), ground fog (`r_weatherFog`), volumetric clouds (`r_clouds`), lightning in storms (`r_weatherLightning`), wet reflections (`r_weatherReflections`), puddles, rain visibility, haze and spray, ground fog thickness (`r_weatherPuddles`, `r_weatherRainOpacity`, `r_weatherHaze`, `r_weatherFogDensity`) and settled snow (`r_weatherSnowCover`), wet players (`r_wetPlayers`, off; water soaks them without weather too); see [Weather](rendering.md#weather) |
 | LOW FPS NIGHT | Low FPS Night (`r_lowFpsNight`), Night brightness (`r_lowFpsNightLevel`, 0.05 to 1 as seen), Lamp light kept (`r_lowFpsNightLamps`, 0 to 1) and Saber glow (`r_lowFpsNightSaber`, 0.01 to 1): a fixed night on baked lighting at no cost; see [Low FPS Night](rendering.md#low-fps-night) |
 
 Since 10/11/2026 (Sol: "make more dropdowns when it makes sense with explicit settings more
@@ -5493,6 +5534,14 @@ command new for them (`DrawCommand::Polygon`, [rendering.md](rendering.md#submis
   [Entity render effects](rendering.md#entity-render-effects)); with `cg_duelGhost 2`
   (Duel figures (JoF): Hidden) a player in no duel does not see the duellists, their
   plates or their sounds at all.
+- `s_muteDuels` (off; Settings > Sound > Game sounds > Mute others' duels) keeps the
+  duellists in view but not heard: while you, or the player you follow, are in no
+  private duel, nothing of a player whose `bolt1` says it duels plays, the duellists
+  `cg_duelGhost 2` hides ([audio_mute.rs](../crates/sjk-viewer/src/audio_mute.rs)):
+  their footsteps, voice, saber swings and hum, Force sounds and loops, their thrown
+  saber, the hits, blocks and events they make and their voice commands. Their chat
+  still beeps. In the duel the two hear each other as before; when it ends they are
+  heard again. It is local: nothing is sent to the server.
 - `cg_duelHideOthers` (1, Auto; Settings > Advanced > Gameplay > Hide others in
   duel) hides everyone but you and your duel partner while you, or the player you
   follow, are in a private duel, as JoF EJK does (EternalJK `CG_Player`,
@@ -5977,8 +6026,10 @@ The client looks for a newer SJK release when it starts and from the Update page
   folder; a Mac client from before the bundle cannot install a bundled release and
   says so). The `.old` files (and `SJK.app.old`) are deleted at
   the next start. Settings in `GameData/SJK/` are not touched.
-- The new version starts when the client exits, after it saved its settings:
-  "Restart now" on the page quits, or the player keeps playing and restarts later.
+- The new version starts when the client exits after Restart (the page's "Restart
+  now", the menus' Restart line), once it saved its settings. Quitting any other way
+  (Quit to desktop) only quits, and the next start runs the new version (hub report
+  #372, 18/12/2026: an install alone made every exit start the game again).
   The program's path is read once at start-up: on Linux `current_exe` follows the
   running file, so after its rename it named `<name>.old` and the restart started
   the old version again (fixed 16/10/2026).
@@ -9196,6 +9247,22 @@ server on `JoFCrucible`). Sources are JoF EJK `codemp/cgame`.
   `EV_GENERAL_SOUND` stays silent as in stock. Voice commands (75) keep
   `groundEntityNum`. The sound's source stays the speaker's own number, so a
   blocked player's voice stays muted.
+- **A pit's scream plays out.** JKA has two deaths by falling. Into a pit
+  (`trigger_hurt` with damage -1) the server voices `*falling1`; once it starts, the
+  player's landing (`EV_FALL` or a rolling `EV_ROLL`: the `fallsplat` impact and the
+  `*land1` or `*jump1` cry, which shared the scream's voice channel and cut it) and the
+  fall damage's `EV_PAIN` stay silent for 5 s (`FALL_SCREAM_MS`), for the local player
+  also while its `fallingToDeath` is set (the stock game skips the local player's landing
+  and roll there too). The server kills the faller 3 s after the scream: its death cry
+  (`EV_DEATH1-3`) and `G_MuteSound(CHAN_VOICE)` ("stop screaming, because you are
+  dead!") cut the scream as in the stock game, unless `s_pitScreamWhole` (archived, off;
+  Settings > Sound > Game sounds > Whole pit scream; Sol's review, 18/12/2026: the stock
+  sound stays the default) silences them too, so only the scream is heard, to its end;
+  the mute then still stops the player's loops, and a Jedi Master's `dramaticFailure`
+  still plays to the one who died. Their respawn
+  (`EV_PLAYER_TELEPORT_IN`) ends it. A deadly fall onto solid ground voices no scream
+  and sounds as before, and other players' landings are not touched
+  ([sound_events.rs](../crates/sjk-client/src/sound_events.rs), `pit_scream`).
 
 ## Shader remap controls
 

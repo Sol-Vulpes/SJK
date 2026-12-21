@@ -26,7 +26,9 @@
 //! - **Drawn** in the effect layer right after the world's marks (`particle_draw.rs`),
 //!   depth-tested with the marks' polygon offset, never writing depth, each fragment
 //!   lifted [`LIFT`] off its surface ([`lift`]) so it does not flicker against the wall
-//!   from afar (hub report #362).
+//!   from afar (hub report #362). Tags never write depth, so where two overlap the one
+//!   drawn last lies on top: they are drawn in the order they were placed, the newest
+//!   last ([`crate::decal_store::DecalStore::tag_fragments`]), the same every frame.
 
 use glam::Vec3;
 use image::{GrayImage, RgbaImage};

@@ -5,13 +5,20 @@
 //! players, an eclipse for SJK staff, and for SJK's creator a sun in the Sun blade's
 //! colours whose rays turn and over which a glint passes, in [`CREATOR_FRAMES`] cells the
 //! renderer steps through ([`super::animated`]), so it costs no more to draw than any
-//! icon.
+//! icon. A tick skin, a look the hub may give a person's tick whatever its role
+//! ([`sjk_identity::TickSkin`]), is a picture drawn in its place ([`skin_pixels`]): the
+//! moon ([`MOON`]).
 //!
-//! Computed like the seal ([`super::verified_badge`]): signed distances blended over
+//! The ticks are computed like the seal ([`super::verified_badge`]): signed distances blended over
 //! one pixel.
 
 use super::verified_badge::{TICK, TICK_HALF, coverage, mix, segment};
-use sjk_identity::Tick;
+use sjk_identity::{Tick, TickSkin};
+
+/// The moon tick skin: a crescent moon with a tick among clouds and stars, from Kushina's
+/// picture, one cell large. Its clear pixels carry the colour beside them, so shrinking it draws no
+/// dark edge.
+const MOON: &[u8] = include_bytes!("../../../../assets/branding/moon-tick.png");
 
 /// The seal's lobes, their depth and mean radius, as the gold seal's.
 const LOBES: f32 = 8.0;
@@ -131,6 +138,41 @@ pub(crate) fn pixels(size: u32, tick: Tick, frame: u32) -> Vec<u8> {
         Tick::Creator => sun(size, frame),
         Tick::None | Tick::Gold | Tick::Other => Vec::new(),
     }
+}
+
+/// The colour a word about a tick drawn with skin `skin` is written in, in place of the
+/// tick's own ([`accent`]); `None` for a skin not drawn.
+pub(crate) fn skin_accent(skin: TickSkin) -> Option<[f32; 3]> {
+    match skin {
+        // The clouds' lilac, light enough to read on the card.
+        TickSkin::Moon => Some([0.8, 0.7, 1.0]),
+        TickSkin::None | TickSkin::Other => None,
+    }
+}
+
+/// The tick skin `skin` as `size` x `size` straight RGBA bytes; empty for a skin not
+/// drawn (none and a later hub's).
+pub(crate) fn skin_pixels(size: u32, skin: TickSkin) -> Vec<u8> {
+    match skin {
+        TickSkin::Moon => picture(size, MOON),
+        TickSkin::None | TickSkin::Other => Vec::new(),
+    }
+}
+
+/// The picture `png` as a cell `size` pixels on a side; empty if it does not read, which
+/// leaves the cell clear.
+fn picture(size: u32, png: &[u8]) -> Vec<u8> {
+    let image = match image::load_from_memory(png) {
+        Ok(image) => image.into_rgba8(),
+        Err(error) => {
+            eprintln!("tick picture: {error}");
+            return Vec::new();
+        }
+    };
+    if image.dimensions() == (size, size) {
+        return image.into_raw();
+    }
+    image::imageops::resize(&image, size, size, image::imageops::FilterType::Lanczos3).into_raw()
 }
 
 /// Distance in radii from `unit` to the tick's strokes.
@@ -467,6 +509,27 @@ mod tests {
         assert_eq!(at(&dawn, size, 0, 0)[3], 0);
     }
 
+    /// The picture is one cell as it is, its corners clear, with a pale tick.
+    #[test]
+    fn the_moon_skin_is_a_whole_cell_with_clear_corners() {
+        let size = crate::ui_renderer::ICON_SIZE;
+        let stored = image::load_from_memory(MOON).expect("the moon tick's picture");
+        assert_eq!((stored.width(), stored.height()), (size, size));
+        let moon = skin_pixels(size, TickSkin::Moon);
+        assert_eq!(moon.len(), (size * size * 4) as usize);
+        for (x, y) in [(0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)] {
+            assert_eq!(at(&moon, size, x, y)[3], 0, "{x} {y}");
+        }
+        let tick = at(&moon, size, 74, 58);
+        assert_eq!(tick[3], 255);
+        assert!(tick[..3].iter().all(|channel| *channel > 200), "{tick:?}");
+        assert_eq!(skin_pixels(size / 2, TickSkin::Moon).len(), moon.len() / 4);
+        assert!(skin_pixels(size, TickSkin::None).is_empty());
+        assert!(skin_pixels(size, TickSkin::Other).is_empty());
+        assert_eq!(skin_accent(TickSkin::Moon), Some([0.8, 0.7, 1.0]));
+        assert_eq!(skin_accent(TickSkin::Other), None);
+    }
+
     #[test]
     fn the_sun_turns_and_its_loop_joins() {
         let size = 128;
@@ -500,6 +563,7 @@ mod tests {
         ] {
             cells.push(pixels(size, tick, 0));
         }
+        cells.push(skin_pixels(size, TickSkin::Moon));
         for frame in (0..CREATOR_FRAMES).step_by(5) {
             cells.push(pixels(size, Tick::Creator, frame));
         }

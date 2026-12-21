@@ -53,6 +53,8 @@ const SOUND: &[Section] = &[
             "cg_footstepGuess",
             "s_weatherSounds",
             "s_muteSounds",
+            "s_muteDuels",
+            "s_pitScreamWhole",
         ],
     ),
     section(

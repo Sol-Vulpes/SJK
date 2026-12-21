@@ -149,14 +149,33 @@ verified player shows gold, as clients older than ticks show everyone. From 03/1
 to 04/12/2026 the JoF and Sith groups also opened the clan chats, since removed
 ([hub-chat.md](hub-chat.md#clan-chats)).
 
+A tick skin is a look for a person's tick, apart from its role: SJK's creator gives it
+on the hub, which sends it as `tick_skin` beside `tick` (`sjk_identity::TickSkin`;
+absent or empty for none). The client draws the skin's picture in place of the tick's
+wherever that person's tick is drawn (`ui_renderer::mark_texture`), with any tick (gold,
+a group, JKR creator, trusted, staff, creator), and only while they show one: the trust
+marks of people without a tick never change. The role stays the tick's: rights, pills,
+labels and the chat's protection read `tick` as before. A skin this client does not know
+(`TickSkin::Other`) draws the plain tick, as does every client older than skins. The
+hub chooses who has one, so the client knows no key or name. One skin so far:
+
+| Skin | Who | Look |
+| --- | --- | --- |
+| Moon (`moon`) | Kushina: Sol's gift (10/12/2026) | a gold and lilac crescent moon with a pale tick, among clouds, stars and drops; VERIFIED in lilac on the player card |
+
+A skin is a picture ([moon-tick.png](../assets/branding/README.md)) in an icon cell of
+its own, not computed as the ticks are. Until 18/12/2026 the moon was a tick
+(`"tick": "moon"`, PR #498) that took the place of the trusted one; it never went live
+that way.
+
 The three suns, one per rank (trusted, staff, creator), are Sol's picks from mockups
 (01/12/2026). The ticks are computed at start like the gold seal
 ([tick_badge.rs](../crates/sjk-viewer/src/ui_renderer/tick_badge.rs), icon cells after
 JoF EternalJK's). The sun is 40 cells, which the renderer steps through at 10 a second
 when it lays out a frame's icons (`ui_renderer::animated`), so it moves wherever a tick
 is drawn at no cost beyond any icon's. `SJK_TICKS_PREVIEW=<png>` with the
-`tick_badge` tests writes every tick side by side. The player card writes VERIFIED in
-the tick's colour (`ui_renderer::tick_accent`).
+`tick_badge` tests writes every tick and skin side by side. The player card writes
+VERIFIED in the tick's colour, or its skin's (`ui_renderer::tick_accent`).
 
 Nothing blocks a frame: the viewer compares settings and place with what the thread
 was last told twice a second, and the scoreboard re-derives its marks only when the
@@ -373,6 +392,65 @@ could not report, or the game killed), it keeps a report `SJK closed with exit c
 guard after 12 s` (the launcher's words for the codes). Then it removes the marker and
 ends. The guard follows `cl_crashReports`: it reads `config.cfg` and the game tells it
 each change. Not on Linux or macOS, where the marker alone still tells an unclean exit.
+
+**Freezes** (since 18/12/2026, after the joins that froze on 2026.1218.1 reached the hub
+only as `SJK closed with exit code 0xCFFFFFFF`: Windows ending a window that does not
+respond). [hang_watch.rs](../crates/sjk-viewer/src/hang_watch.rs) is a watchdog thread
+`main` starts on the event loop's thread. The loop beats at every `about_to_wait`, which
+winit calls after each batch of events, minimised or hidden too (the loop still wakes at
+its frame deadline); a beat says until when the loop may sleep, and that time never
+counts, nor a pause of the whole process (the watchdog's own one-second look coming 4 s
+late or more: the PC asleep, a debugger). Nothing is watched before the first beat, so
+the start before the window is not. 8 s without a beat (past Windows' 5 s "not
+responding", and longer than the loads the loop runs inline take) makes the watchdog
+ask the guard, once per freeze, for the stacks: on a connection of its own (a dump
+request ends its connection in `minidumper`, and the crash handler's must stay), it sends
+the main thread's id, its own and the time frozen, then asks for a dump without an
+exception. The guard writes a dump of the running game (paused while it is written),
+walks every thread's stack with the same unwind tables, deletes the dump and writes
+`crashes/freeze-<pid>.txt`; the watchdog copies it into the session log straight away
+(not into the trail, whose lines before the freeze the report's log is for):
+
+```text
+Main thread 14212, no frame for 8 s:
+  0: ntdll.dll+0x16a054
+  1: ntdll.dll+0x88fd2
+  2: KERNELBASE.dll+0xddce7
+  3: sjk.exe+0x343ff0
+  ...
+Thread 40216 "crash guard":
+  ...
+3 threads with the same stack: thread 7864, thread 44680, thread 6956:
+  0: ntdll.dll+0x16a0b4
+  1: ntdll.dll+0x24d0d
+  2: kernel32.dll+0x2dda6
+  3: ntdll.dll+0xc9c5b
+Modules in the stacks:
+  ntdll.dll 6.2.26100.9974
+  KERNELBASE.dll 6.2.26100.9974
+  sjk.exe
+  kernel32.dll 6.2.26100.9974
+```
+
+The main thread comes first with up to 64 frames, then the others (not the watchdog,
+which waits for the dump) with up to 24 each, threads with the very same frames once (a
+pool's idle workers), until about 13 000 characters (then `... N threads more`), then
+the modules with their versions; the hub keeps 16 000.
+If the game ends with the file still there (Windows ending it, the player ending it in
+Task Manager), the guard's exit-code report carries it as its backtrace, its thread is
+`main` and its message says how long the game stood:
+
+```text
+SJK closed with exit code 0xCFFFFFFF, caught by the crash guard after 312 s
+It had stopped responding: a freeze of 40 s, the main thread showing no frame until the
+end. Every thread's stack, taken 8 s into the freeze, is the backtrace.
+```
+
+If beats come again, the game recovered: the watchdog removes the file, so no report
+carries it, and the session log says `main thread froze for 11.5 s, stack recorded; it
+recovered, so no report is sent` (the stacks stay above it in the log). A later freeze
+is recorded again. Without the guard (Linux, macOS, or a guard that did not start) the
+session log only says how long the game has not responded.
 
 The trail is every console line as it is kept (through `Shell::set_line_tap`), colour
 codes removed, except chat lines (`push_chat_line` keeps them out) and the echo of a
@@ -1192,7 +1270,10 @@ The fourteen after Decorated came on 26/10/2026 (Sol's list), with the categorie
 Collection and Toys; the five style masters on 29/10/2026 (Dante's idea in #ideas,
 duels only at Slash's call), and their grandmasters on 09/12/2026 (Dante's and
 SimpleSmokie's ideas, Sol's approval), each also asking for 10 different players beaten
-in the style so that wins farmed on a second account go slower; the grapple's four on
+in the style so that wins farmed on a second account go slower (until then the count
+stops at 99, and since 18/12/2026 the board and the hover card say how many of the 10
+players are beaten, `Standing::rivals`, where they read "1 more to go"; the set of
+players is kept in the player's own `achievements.json`, not on the hub); the grapple's four on
 09/12/2026, in a Grapple category on the Fun page (in the room the removed toys left); the toys' own from Sneaking Mission on, on 30/10/2026 (a
 player's ideas, reworked with Sol), when Toys became a category for each toy on the
 board's Fun page; the five Fishing ones on 29/10/2026 (Slash), in a Fishing category of

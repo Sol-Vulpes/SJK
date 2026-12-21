@@ -257,6 +257,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             archive,
             "Allow verified UDP pak downloads",
         ),
+        CvarDefinition::new(
+            crate::join_spectator::CVAR,
+            false,
+            archive,
+            "Join servers as a spectator: SJK asks for no team, the team menu opens over the match (SJK)",
+        ),
         CvarDefinition::new("developer", 0_i64, CvarFlags::NONE, "Debug server commands"),
         CvarDefinition::new(
             "pmove_fixed",
@@ -689,6 +695,18 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             0_i64,
             archive,
             "Internal migration marker for the emote volume apart from s_volume",
+        ),
+        CvarDefinition::new(
+            crate::audio_mute::DUELS_CVAR,
+            crate::audio_mute::DEFAULT_DUELS,
+            archive,
+            "The players in a private duel are not heard while you are in none (SJK)",
+        ),
+        CvarDefinition::new(
+            crate::audio::WHOLE_PIT_SCREAM_CVAR,
+            false,
+            archive,
+            "Falling into a pit, only the long scream is heard, to its end: the death cry and the server's cut at death no longer stop it (SJK)",
         ),
         CvarDefinition::new(
             crate::emotes::DUEL_MUTE_CVAR,
@@ -1233,6 +1251,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Draw blades stock, in their own colour, to save GPU time: 0 off, 1 other players' blades, 2 every blade, yours too",
         ),
         CvarDefinition::new(
+            crate::camera_uniform::NEAR_FADE_CVAR,
+            false,
+            archive,
+            "Fade saber blades, their trails and heat out right in front of the camera, where they cost the most (first person keeps them whole), and draw the blades' dynamic glow at half size",
+        ),
+        CvarDefinition::new(
             crate::effect_aux::saber_rain_steam::CVAR,
             1_i64,
             archive,
@@ -1359,6 +1383,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "",
             archive,
             "The kybers' parts you switched off, skin.option words (saber_sun.haze: the Sun blade without its heat haze); every SJK player sees your blade so",
+        ),
+        CvarDefinition::new(
+            crate::favourite_kybers::CVAR,
+            "",
+            archive,
+            "Your favourite kybers on this PC, unlock ids separated by spaces (saber_sun saber_void): starred in the Collection (F), listed first, the Favourites chip (Shift+F) shows them alone",
         ),
         CvarDefinition::new(
             crate::quick_wheel::SOUNDS_CVAR,
@@ -1683,6 +1713,14 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             1_i64,
             archive,
             "Repeat the previous N packets' usercmds in every packet (0 to 5) so lost packets drop no move",
+        ),
+        // SJK's: other players led, lost packets covered and corrections softened at
+        // a high ping (`high_ping_helper.rs`).
+        CvarDefinition::new(
+            crate::high_ping_helper::CVAR,
+            false,
+            archive,
+            "High ping helper: from a 60 ms ping draws other players half your ping ahead (at most 100 ms), repeats more commands while packets are lost and smooths corrections longer",
         ),
         CvarDefinition::new(
             "cl_timeNudge",

@@ -78,8 +78,13 @@ migrated, except where the table says so. Where each is documented:
 | `cg_remapsShared` | on (Sol, 05/11/2026): server remaps ignored on the maps of the creator's shared list, unless the player chose the map | [Shader remap controls](client.md#shader-remap-controls) |
 | `r_toonModels` | on (Sol, 08/11/2026): players' own toon shading choices (`cg_toonModel`, off) show; saved values reset once by the what's-new card | [Toon models](rendering.md#toon-models) |
 | `cg_statusBalloons` | 1, SJK animations (Sol, 09/11/2026, release 2026.1109.2); choices: stock, SJK, clan static or clan animated | [Status balloons](client.md#status-balloons) |
+| `r_wetPlayers` | off (rain and water leave players as stock draws them; on soaks them) | [Wet players](rendering.md#weather) |
+| `cg_highPingHelper` | off (other players drawn where the server sent them, as in the stock game; on, from a 60 ms ping they are drawn ahead, lost packets are covered and corrections smoothed; Kushina, PR #518) | [High ping helper](networking.md#high-ping-helper) |
+| `s_pitScreamWhole` | off (a pit death's cry and the server's cut at death stop the scream, as in the stock game; on, only the long scream is heard, to its end) | [Sound events](client.md) |
+| `s_muteDuels` | off (the players duelling are heard, as in the stock game; on, a player in no duel does not hear them) | [Private duels](client.md) |
 | `cg_hitMarker` | off (red damage-direction indicator) | [Client](client.md#launch) |
 | `cg_shieldBrightness` | 2 passes, old defaults 1 and 4 moved to 2 once | [Client](client.md#launch) |
+| `r_saberNearFade` | off (blades stay whole right in front of the camera, as in the stock game, and glow at full size; on fades them out there and draws their glow in a half-size layer; the lighter graphics presets turn it on, High and Ultra off) | [Blades close to the camera](rendering.md#blades-close-to-the-camera) |
 | `cg_duelGhost` | 1: duellists as JoF EJK's blue figures (0: dark under the bubble, as stock; 2: hidden while you are in no duel) | [Rendering](rendering.md#entity-render-effects) |
 | `cg_duelHideOthers` | 1, Auto: in a private duel, players outside it hidden on JA+ (unless `cp_pluginDisable` bit 1) and jaPRO, as JoF EJK | [Client](client.md#nameplates) |
 | `cg_nameplateStyle` | 0, Holo (the holo frame; 1 the capsule, 2 the classic plate) | [Nameplates](client.md#nameplates) |
@@ -87,6 +92,7 @@ migrated, except where the table says so. Where each is documented:
 | `snaps` | 120 (slider to 125) | [status.md](status.md#gameplay-and-interface-defaults) |
 | `com_maxfpsUnfocused` | 30 | [Configuration](client.md#configuration-and-content) |
 | `com_maxfpsMonitor` | off (`com_maxfps` AUTO caps at 125, the monitor's rate unread) | [Configuration](client.md#configuration-and-content) |
+| `cl_joinAsSpectator` | off: a join asks for a game, as before; on, it asks for no team and the player starts as a spectator | [Join as spectator](client.md#join-as-spectator) |
 | `cl_maxpackets` | 125 | [User commands and move packets](networking.md#user-commands-and-move-packets) |
 | `gameplay_fps` | 0, Auto: movement at the FPS cap, a `pmove_fixed` server's step wins | [Gameplay FPS](client.md#gameplay-fps) |
 | `gameplay_fps_nocap` | 0: the known server caps (JoF's 125) hold | [User commands and move packets](networking.md#user-commands-and-move-packets) |

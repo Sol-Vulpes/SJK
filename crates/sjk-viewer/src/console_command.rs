@@ -52,6 +52,12 @@ impl ViewerConsole {
             self.shell.push_log(format!("^1{error}"));
             return;
         }
+        // `cp_pluginDisable` alone: its value, then the options it holds by name.
+        if crate::plugin_disable_command::names_the_setting(input) {
+            let _ = self
+                .shell
+                .queue_line(crate::plugin_disable_command::COMMAND);
+        }
         self.execute_buffered_frame(session, |_, _| false);
     }
 

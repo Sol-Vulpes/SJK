@@ -56,6 +56,7 @@ pub(crate) fn world_rotation(mesh: Option<&ActorMesh>, fallback: [f32; 4]) -> [f
 
 /// Update all live actor poses at the presented cgame time.
 pub(crate) fn update(gpu: &mut GpuState, presentation_time: i64) -> Result<(), Box<dyn Error>> {
+    gpu.update_wetness(presentation_time);
     let world = gpu
         .demo_session
         .as_ref()
@@ -135,7 +136,12 @@ pub(crate) fn update(gpu: &mut GpuState, presentation_time: i64) -> Result<(), B
         game_state,
         presentation_time,
         collision: &collision,
+        wetness: &gpu.wetness,
         gusts: &gpu.effect_aux.gusts,
+        predicted_vehicle: gpu
+            .live_session
+            .as_ref()
+            .and_then(|_| gpu.local_prediction.vehicle_pose()),
     };
     for mesh in &mut gpu.actor_meshes {
         if let Err(error) = steps::prepare(mesh, &frame) {

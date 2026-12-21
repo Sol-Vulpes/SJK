@@ -698,6 +698,7 @@ when they are drawn.
 | `r_ambientFill` | Live material-lighting floor in dark areas, 0–0.2; default 0.025. Fades as existing illumination increases |
 | `r_ambientFillOcclusion` | Fraction of ambient occlusion applied to the readability fill, 0–1; default 1 preserves the previous response. Real indirect lighting keeps full occlusion |
 | `r_sceneHdr` | Scene precision: 0 display format, 1 RGBA16F (default); applies after a graphics reload |
+| `r_fxaa` | Scene anti-aliasing (Settings "Anti-aliasing"): 0 off, 1 FXAA (default), 2 SMAA; applies after a graphics reload. See [Anti-aliasing](#anti-aliasing) |
 | `r_superSample` | Scene supersampling, 1 (default, off), 2 or 3 per axis; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_renderScale` | The world's size in percent of the window per axis, 50 to 100 (default) in steps of 5, stretched to the window; ignored while `r_superSample` is above 1; applies after a graphics reload. See [Render scale and supersampling](#render-scale-and-supersampling) |
 | `r_sharpen` | Scene sharpening, 0 (default, off) to 100 %; live, the HUD and menus untouched. See [Sharpening](#sharpening) |
@@ -724,6 +725,7 @@ when they are drawn.
 | `r_weatherHaze` | Falling weather's haze and the spray a downpour raises, 0–2, default 1; live; renderer WEATHER tab |
 | `r_weatherFogDensity` | The ground fog's thickness, 0.25–3, default 1; live; renderer WEATHER tab |
 | `r_weatherSnowCover` | Snow settles on what it falls on, 0 (default) or 1; live; renderer WEATHER tab |
+| `r_wetPlayers` | Rain and water soak players, 0 (default) or 1; live; renderer WEATHER tab. See [Weather](#weather) |
 | `r_normalMapping` | Normal maps on lightmapped world surfaces (rend2 convention) and on models whose shader names one (`normalMap`); default 1 (rend2: 0), applies after a graphics reload |
 | `r_specularMapping` | Specular, roughness and metalness maps on the same surfaces; default 1 (rend2: 0), applies after a graphics reload |
 | `r_parallaxMapping` | Parallax from the height in `_nh`/`normalHeightMap` images; needs `r_normalMapping`; default 1 (at `r_parallaxStrength` 0.1; rend2: 0), applies after a graphics reload |
@@ -743,6 +745,7 @@ when they are drawn.
 | `r_DynamicGlow` | Halo around `glow` shader stages: 0 off, 1 on (default), 2 saber blades only, 3 the glow alone (debug); live. See [Dynamic glow](#dynamic-glow) |
 | `r_dynamicGlowStyle` | Glow blur: 1 EternalJK rd-vulkan's (default), 0 retail rd-vanilla's; live |
 | `r_dynamicGlowNoSabers` | 1 keeps saber blades and trails out of the dynamic glow, everything else keeps it; default 0, live, archived |
+| `r_saberNearFade` | 1 fades saber blades, their trails and heat out right in front of the camera, first person excepted, and draws the blades' dynamic glow at half size; default 0, live, archived; the graphics presets Vanilla Plus, Solar Low and Medium set it to 1, High and Ultra to 0, Vanilla leaves it (`graphics_quality.rs` `ALSO_SETS`, Sanji's idea, 18/12/2026). See [Blades close to the camera](#blades-close-to-the-camera) |
 | `r_dynamicLightShadows` | Walls stop dynamic lights (sabers, bolts, explosions) in real-time lighting, 1 (default, SJK) or 0 (they light through, as retail); live, console only, archived. See [Dynamic lights and walls](#dynamic-lights-and-walls) |
 
 See [day_night.rs](../crates/sjk-viewer/src/day_night.rs),
@@ -1050,6 +1053,38 @@ card (the `overlays+post+hud` phase). What does not shrink is drawn at a fixed s
 volumetric froxel grid, shadow maps, probes, and the post-processing at the window's size.
 A weak GPU spends a larger share of its frame on the pixels the scale removes, but no weak
 GPU has been measured yet.
+
+## Anti-aliasing
+
+`r_fxaa` (Settings > Graphics > Image, "Anti-aliasing", read when the graphics context is
+made, [post_aa.rs](../crates/sjk-viewer/src/post_aa.rs) `Mode`) picks the shared resolve's
+edge filter. 0 and 1 keep what they meant when the setting was on or off; any other
+non-zero value is FXAA too, 2 and above SMAA.
+
+- **FXAA**, 1, the default: the resolve's own edge-directed filter (`post_aa.wgsl`), a
+  diagonal luma gradient and a bounded search along it, in one pass with the resolve.
+- **SMAA**, 2 (07/12/2026, Kushina's request: supersampling's clean edges without its
+  cost): SMAA 1x, Jimenez, Echevarria, Sousa and Gutierrez, "SMAA: Enhanced Subpixel
+  Morphological Antialiasing" (2012), ported from the reference SMAA.hlsl
+  (github.com/iryoku/smaa, MIT, [assets/smaa](../crates/sjk-viewer/assets/smaa/README.txt))
+  at its Ultra preset ([post_smaa.rs](../crates/sjk-viewer/src/post_smaa.rs),
+  [post_smaa.wgsl](../crates/sjk-viewer/src/post_smaa.wgsl)). Before the resolve, at its
+  input's size, two passes: the edges, where a channel of the scene's display value
+  differs from its left or top neighbour's by 0.05 or more and no neighbouring edge is
+  more than twice as strong (colour edges, local contrast adaptation; `SJK SMAA edges`,
+  RG8), then on the edge pixels only the blending weights: each edge's line followed up
+  to 32 pixels each way and its diagonals up to 16, the crossing edges at its ends read,
+  and the share of the pixel on each side of it the line covers looked up in the
+  reference's precomputed area table, corners keeping a quarter of their shape (`SJK SMAA
+  weights`, RGBA8; the area and search tables, 179,200 and 1,024 bytes, are embedded and
+  written when the passes are made). The resolve then mixes each pixel with the neighbours
+  across those edges by their weights, in linear light (`smaa_blend`), where FXAA would
+  run; sharpening, the effect layer, glow and the rest follow as after FXAA. Text and the
+  HUD are drawn after it, so they stay sharp. The scene draws no more pixels: its cost is
+  the two passes, a few texel reads per pixel and the searches on edge pixels alone.
+
+Edges are found on the scene's display values, as the resolve shows them (`sample_at`:
+exposure, HDR's shoulder and in an HDR scene the bloom), the same values FXAA filters.
 
 ## Sharpening
 
@@ -3277,6 +3312,40 @@ moments, the Spectral's afterimages, the Runic spelling a name, the Banner outsi
 and in red and blue, the Chameleon in three places' light), rendered on one GPU and
 reviewed by eye; their cost not measured, not seen in a live match.
 
+### Blades close to the camera
+
+A blade right before the eye covers much of the picture, and every pixel it covers runs its
+skin's or signature's shading, the costliest the renderer has: the frame rate fell whenever a
+blade swung across the camera or the camera came up against one (Kushina, 07/12/2026). So with
+`r_saberNearFade 1` (off by default, Settings > Graphics > Image, Fade sabers near camera), in
+the scene's own view, unless it is first person, a blade fades out close to the camera
+(`near_fade`, 07/12/2026): fully drawn from 52 units away, gone within 16, and within those
+16 units discarded before any of its shading runs (first 36 and 10; Kushina's play test
+the same day found it helped and asked for more). This applies to everything a blade draws:
+its glow, core and glints, a signature's effects in the air (the half-size layer) and solid
+layer, its heat haze and black holes, which bend the scene less and then not at all, and its
+trails and heat wakes (`saber_trail.wgsl`). The scene camera says so with a view flag
+(`CameraUniform::_padding` bit 5, `camera_uniform::NEAR_FADE`, set by `scene_flags`):
+
+- In first person the player's own blade is always that close, so the flag is off there.
+- Other views leave it off too, so their blades are drawn whole: the menu stage, the
+  Collection's cards and pictures, secondary views and reflections.
+
+Stock blades and every trail fade alike, so all blades look the same up close. JA+ black
+blades themselves are left alone (`fragment_black`), as they are cheap.
+
+The same play test's frame timings (r_logTimings, 10 and 36 units then) put the rest of the cost
+in the dynamic glow: a close blade took the frame's GPU time from 3.3 to 8.3 ms, 2.8 ms of it
+the glow image (0.2 ms before), where every blade is drawn a second time with its skin's full
+glow, and 1.8 ms its main pass. So with the setting on the blades' glow is drawn into a half-size layer
+(`saber_gpu::Runtime::draw_glow_layer`, `saber.wgsl` `fragment_glow_half`, the half-size layer
+the signatures' air uses, `saber_volume.rs`) and added to the glow image with one filtered tap
+(`glow_composite_pipeline`): a quarter of the pixels, at every distance, and the image is blurred
+after, so it shows the same. The layer has no depth attachment: a fragment behind the scene's
+farthest depth among the four pixels it covers is discarded, as the full-size pass's depth test
+would hide it. The trails' glow stays at full size, and so do black holes' horizons. With the
+setting off the glow image gets every blade at full size, as before.
+
 ## Holstered saber hilts
 
 The actor submission uses the same map-owned `HiltCatalog` meshes for held
@@ -4952,7 +5021,12 @@ stretched over 56 units of wall.
   z-fought with their walls from afar, where the polygon offset alone is less than a
   depth step); depth-tested with the marks' polygon offset
   (`qglPolygonOffset(-1, -2)`), never writing depth, alpha blended, fullbright as the marks
-  are. The main view's effect rectangle takes them in (`effect_bounds.rs`); mirror and
+  are. Where tags overlap, the one drawn last lies on top, and since 18/12/2026
+  (rollembones' idea) they are drawn in the order they were placed, the newest last, the
+  same every frame (before, by the players' slots). The hub sends no placement time, so
+  the order is the one the client saw them in (`DecalStore::set_tag`): a tag placed while
+  the player is on the server goes over those under it, while those already up when they
+  join keep the slots' order. A tag hidden and shown again keeps its place. The main view's effect rectangle takes them in (`effect_bounds.rs`); mirror and
   portal views draw them too.
 
 GIF tags (10/11/2026) take the chat's decoded GIF (`chat_gifs::wall`, at most 480
@@ -5306,6 +5380,23 @@ down, a bright head with a short tail, catching the overcast light, until they a
 small to see. Everything runs down at 110 units a second of height, the scroll and the
 film's change kept wrapped on the CPU (520 units, one noise tile; the drops' spacing
 divides it), so nothing jumps when it wraps.
+
+**Wet players** (`r_wetPlayers`, off by default; 07/12/2026,
+[actor_wetness.rs](../crates/sjk-viewer/src/actor_wetness.rs)).
+The wet surfaces pass leaves players and models dry; with the setting on, a player soaked by
+rain or water is drawn wet instead. Every 200 ms each player is tested: water at its chest (16 units up) soaks it in
+0.4 s; rain (a rain cloud configured, as for saber steam) on its head (36 units up) under open
+sky (`rain_exposed`) soaks it in 6 s; out of both it dries in 45 s, and a player out of view
+keeps its level. Both run on the presentation time, so a paused demo holds them. A number
+whose player left, or that another player (a new name) took, starts dry, as everyone does on
+a new map, after a demo seek back and when the setting is turned on. The level, 0 to 7, rides in bits 29..31 of its model instances' `view_flags`
+(`actor_wetness::SHIFT`), the vertex adds a seventh of `WET_SPAN` (0.4) for each to the entity
+light's `a` (1 lit, 2 toon), and `model_wet` in `stage_runtime.wgsl` draws its lit stages
+(`rgbGen lightingDiffuse`, `lightingDiffuseEntity`) wet: darker by up to 30% as water fills
+skin and cloth, with a film shining a tight highlight of the directed light (exponent 70,
+strength 0.35, hard-edged under toon shading) and a faint sheen of the ambient at grazing
+angles. A rig model's chains weigh up to half as much again and blow half as little
+([rig-models.md](rig-models.md#dynamic-joints-tails-capes)).
 
 The way down is laid in one of 16 headings round the vertical: across it runs level
 along the surface, down it runs the height, so a lane follows the slope's fall line on a
@@ -5704,6 +5795,19 @@ layer and the in-world ground HUD stay in linear light.
 - Pictures sampled by the 2D layer (icon atlas, classic menu art,
   SJK's menu emblem, levelshots, menu-file HUD art, scope art) are `Rgba8Unorm`,
   so their texels are not decoded.
+- The UI icon atlas and the icon sheet carry four mip levels (128, 64, 32 and 16
+  texels a cell, `icons::MIP_LEVELS`), each written with its picture
+  (`icons::write_cell`, halved weighted by alpha as the emblem's are) and sampled
+  trilinearly. Before PR #504 they had level 0 only, so a 128-texel picture drawn
+  at 30 pixels (the Esc menu's tools at the top left) skipped most of its texels and
+  its rings came out jagged (Kushina's report). The levels add a third: the atlas
+  (2176 x 8064, 66.9 MiB) grows to about 88.9 MiB (+22 MiB) and the icon sheet
+  (1024 x 1024, 4 MiB) by about 1.3 MiB. Levels under 16 would blend neighbouring
+  cells into each other.
+  The UI shader samples them half a level sharper (`ICON_MIP_BIAS`, -0.5 in
+  `ui_shapes.wgsl`): plain trilinear left HUD icons drawn at a third of their cell
+  (the movement keys, about 40 pixels) soft between two levels (Sol's review); the
+  bias brings them back to their old look and keeps the Esc menu's rings smooth.
 - SJK's menu emblem adds its two glow layers as light (`src * alpha + dst`) in
   display values, through a second, additively blended pipeline of the shape
   renderer; everything else in the 2D layer is alpha blended. Font atlases contribute only alpha, which no format

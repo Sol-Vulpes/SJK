@@ -733,6 +733,8 @@ pub(crate) struct RigModel {
     left_grip: Option<grip::LeftGrip>,
     /// The right arm, for the saber blade kept out of the head ([`blade`]).
     head_clearance: Option<blade::HeadClearance>,
+    /// The arms, for a seated rig's hands on its thighs or the ground ([`rest`]).
+    hand_rest: Option<rest::HandRest>,
 }
 
 /// The capsules dynamic chains are kept out of: one per bone map entry on a
@@ -1007,6 +1009,7 @@ impl RigModel {
             .with_soles(driver, driver_mesh);
         rig.left_grip = grip::LeftGrip::new(&rig, driver, driver_mesh);
         rig.head_clearance = blade::HeadClearance::new(&rig, driver, driver_mesh);
+        rig.hand_rest = rest::HandRest::new(&rig, driver, driver_mesh);
         // After the feet: a shell's sole lies the outline's width under the surface's.
         for problem in outline::unknown_materials(&rig.surfaces, &manifest.outlines) {
             crate::log::progress(format_args!("rig model {directory}: {problem}"));
@@ -1647,6 +1650,7 @@ impl RigModel {
             body: None,
             left_grip: None,
             head_clearance: None,
+            hand_rest: None,
         })
     }
 
@@ -1763,6 +1767,7 @@ impl RigModel {
             ground: found_ground,
             water: found_water,
             plant,
+            rest: rest_state,
             last: _,
         } = scratch;
         pose.clear();
@@ -1817,6 +1822,14 @@ impl RigModel {
                 };
             }
             *blended = true;
+        }
+        // Seated, its hands go where the driver's rest; before the chains, which hang from
+        // the arms and torso as drawn.
+        match (&self.hand_rest, ground) {
+            (Some(rest), Some(ground)) if !*blended => {
+                rest.apply(self, bones, (ground, self.lift), pose, rest_state, step);
+            }
+            _ => *rest_state = rest::State::default(),
         }
         if !self.eyes.is_empty() {
             // The target where the eyes stand before the lift raises the rig.
@@ -2004,7 +2017,12 @@ impl RigModel {
             Some(posed) => (posed.pose[anchor.joint].translation, None),
             None => (self.joint_pose(anchor.joint, bones).translation, None),
         };
-        let moved = rig_joint + (point - driver_joint) * anchor.reach;
+        // A saber follows a hand that rests, which its forearm turns away from.
+        let held = match (posed, &self.hand_rest) {
+            (Some(posed), Some(rest)) => rest.held(bone, &posed.rest),
+            _ => Vec3A::ZERO,
+        };
+        let moved = rig_joint + (point - driver_joint) * anchor.reach + held;
         Some((
             clip.map_or(moved, |clip| clip.transform_point3a(moved)),
             clip,
@@ -2087,6 +2105,8 @@ pub(crate) struct Scratch {
     water: Option<f32>,
     /// The rise the feet planting gave the last pose ([`PLANT_EASE`]).
     plant: Option<f32>,
+    /// How its seated hands have settled ([`rest`]).
+    rest: rest::State,
     last: Option<std::time::Instant>,
 }
 
@@ -2103,6 +2123,12 @@ impl Scratch {
         self.dynamics
             .motion
             .observe(origin, yaw_degrees, time_ms, source);
+    }
+
+    /// How wet the actor is, 0 to 1 ([`crate::actor_wetness`]): its chains hang heavier and
+    /// blow less.
+    pub(crate) fn soak(&mut self, level: f32) {
+        self.dynamics.motion.soak = level.clamp(0.0, 1.0);
     }
 
     /// The air a gust moves round the actor this frame (world, game units per second,
@@ -2263,6 +2289,8 @@ mod eyes;
 mod grip;
 #[path = "rig_outline.rs"]
 pub(crate) mod outline;
+#[path = "rig_rest.rs"]
+mod rest;
 #[path = "rig_stock.rs"]
 mod stock;
 

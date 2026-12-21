@@ -68,6 +68,8 @@ pub(crate) struct DockLine<'a> {
     pub(crate) verified: bool,
     /// The sender's tick, as the hub sent it.
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     pub(crate) staff: bool,
     pub(crate) creator: bool,
     /// The sender's trust (`ui_renderer::mark_texture`).
@@ -91,6 +93,7 @@ pub(crate) const BLANK: DockLine<'static> = DockLine {
     text: "",
     verified: false,
     tick: sjk_identity::Tick::None,
+    tick_skin: sjk_identity::TickSkin::None,
     staff: false,
     creator: false,
     trust: None,
@@ -384,6 +387,8 @@ struct Line {
     text: String,
     verified: bool,
     tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    tick_skin: sjk_identity::TickSkin,
     staff: bool,
     creator: bool,
     trust: Option<sjk_identity::Trust>,
@@ -475,6 +480,11 @@ impl DockCache {
                     } else {
                         sjk_identity::Tick::None
                     },
+                    tick_skin: if shown.tier.is_none() {
+                        message.tick_skin
+                    } else {
+                        sjk_identity::TickSkin::None
+                    },
                     staff: message.staff,
                     creator: message.creator,
                     trust: message.trust.filter(|_| shown.tier.is_none()),
@@ -517,6 +527,7 @@ impl DockCache {
                 text: &line.text,
                 verified: line.verified,
                 tick: line.tick,
+                tick_skin: line.tick_skin,
                 staff: line.staff,
                 creator: line.creator,
                 trust: line.trust,
@@ -558,6 +569,7 @@ impl DockCache {
                     text: String::new(),
                     verified: *verified,
                     tick: sjk_identity::Tick::None,
+                    tick_skin: sjk_identity::TickSkin::None,
                     staff: false,
                     creator: false,
                     trust: None,
@@ -626,8 +638,13 @@ impl Lay<'_> {
     /// Where the text starts on the first row: after the JoF emblem, the name, the
     /// tick (or a drop's gem) and a colon (a drop has no name, so none).
     fn indent(&self, line: &DockLine<'_>) -> f32 {
-        let tick = if crate::ui_renderer::mark_texture(line.verified, line.tick, line.trust)
-            .is_some()
+        let tick = if crate::ui_renderer::mark_texture(
+            line.verified,
+            line.tick,
+            line.tick_skin,
+            line.trust,
+        )
+        .is_some()
             || line.tier.is_some()
             || line.official.is_some()
         {
@@ -1070,7 +1087,7 @@ fn message(
         );
         x += sjk_chat_look::tick_room(lay.size);
     } else if let Some(mark) =
-        crate::ui_renderer::mark_texture(line.verified, line.tick, line.trust)
+        crate::ui_renderer::mark_texture(line.verified, line.tick, line.tick_skin, line.trust)
     {
         sjk_chat_look::tick(
             canvas.draw_list_mut(),
@@ -1253,6 +1270,7 @@ fn person(line: &DockLine<'_>) -> crate::sender_card::Person {
         hub_name: None,
         verified: line.verified,
         tick: line.tick,
+        tick_skin: line.tick_skin,
         staff: line.staff,
         creator: line.creator,
         trust: line.trust,
@@ -1295,6 +1313,7 @@ mod tests {
             text,
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,

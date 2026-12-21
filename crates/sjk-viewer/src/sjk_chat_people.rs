@@ -90,6 +90,8 @@ pub(super) struct Row {
     pub(super) verified: bool,
     /// Their tick, as the hub sent it.
     pub(super) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(super) tick_skin: sjk_identity::TickSkin,
     pub(super) staff: bool,
     pub(super) creator: bool,
     /// Their trust (`ui_renderer::mark_texture`).
@@ -145,6 +147,7 @@ pub(super) fn derive(chat: &ChatState, muted: &[String]) -> Listed {
                 name: message.name.clone(),
                 verified: message.verified,
                 tick: message.tick,
+                tick_skin: message.tick_skin,
                 staff: message.staff,
                 creator: message.creator,
                 trust: message.trust,
@@ -168,6 +171,7 @@ pub(super) fn derive(chat: &ChatState, muted: &[String]) -> Listed {
         name: person.name.clone(),
         verified: person.verified,
         tick: person.tick,
+        tick_skin: person.tick_skin,
         staff: person.staff,
         creator: person.creator,
         trust: person.trust,
@@ -291,6 +295,7 @@ mod tests {
             name: name.to_owned(),
             verified: key == "a",
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,

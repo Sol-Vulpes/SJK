@@ -58,6 +58,20 @@ const EV_PLAYDOORLOOPSOUND: u16 = 72;
 const EV_MUTE_SOUND: u16 = 74;
 const EV_GENERAL_SOUND: u16 = 76;
 const EV_ENTITY_SOUND: u16 = 79;
+/// `EV_FALL`, the landing.
+const EV_FALL: u16 = 11;
+/// `EV_ROLL`, a roll (with a landing in it when its parameter is set).
+const EV_ROLL: u16 = 17;
+/// `EV_DEATH1` to `EV_DEATH3`, the death cry.
+const EV_DEATHS: std::ops::RangeInclusive<u16> = 90..=92;
+/// `EV_PLAYER_TELEPORT_IN`, also a respawn.
+const EV_PLAYER_TELEPORT_IN: u16 = 64;
+/// `EV_PAIN`.
+const EV_PAIN: u16 = 89;
+/// How long after a pit's scream begins its player's landing and pain stay silent: the
+/// server kills the faller 3 s after the scream (`g_active.c`, `fallingToDeath`), and the
+/// body may land a little later.
+const FALL_SCREAM_MS: i32 = 5_000;
 const EV_STOPLOOPINGSOUND: u16 = 113;
 const EV_STARTLOOPINGSOUND: u16 = 114;
 const TRACKED_LOOP_CHANNELS: [u32; 3] = [52, 53, 55];
@@ -669,6 +683,12 @@ pub struct LegacySoundAdapter {
     player_external_event: u16,
     player_external_client: Option<u16>,
     pain_deadline: Box<[i32]>,
+    /// Until when each client's pit scream (`*falling1`, [`FALL_SCREAM_MS`]) is left to
+    /// play out: their landing and pain sounds stay silent meanwhile.
+    fall_scream: Box<[i32]>,
+    /// `s_pitScreamWhole`: the death cry and the death's voice mute leave a pit scream
+    /// alone too ([`Self::set_whole_pit_scream`]); off, they cut it as stock's do.
+    whole_pit_scream: bool,
     local_health_pain: bool,
     /// EternalJK's `cg_fleshSparks` ([`Self::set_flesh_sparks`]), 7 when unset.
     flesh_sparks: u8,
@@ -694,6 +714,14 @@ impl LegacySoundAdapter {
     /// Filter non-private chat notifications without suppressing other local sounds.
     pub fn set_pm_only_chat(&mut self, enabled: bool) {
         self.local.pm_only = enabled;
+    }
+
+    /// `s_pitScreamWhole`: a pit death's cry (`EV_DEATH1-3`) and the server's
+    /// `G_MuteSound(CHAN_VOICE)` at death leave the pit scream to play to its end. Off
+    /// (the default), they cut it as in the stock game; the landing, a roll's landing and
+    /// the fall damage cry stay silent either way ([`Self::pit_scream`]).
+    pub fn set_whole_pit_scream(&mut self, enabled: bool) {
+        self.whole_pit_scream = enabled;
     }
 
     /// Quiet mode: chat beeps only for whispers, the server's own lines, the player's
@@ -940,6 +968,8 @@ impl LegacySoundAdapter {
             player_external_event: 0,
             player_external_client: None,
             pain_deadline: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
+            fall_scream: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
+            whole_pit_scream: false,
             local_health_pain: false,
             flesh_sparks: 7,
             cause: None,
@@ -1191,6 +1221,9 @@ impl LegacySoundAdapter {
         }
         self.cause = event_cause(event, &entity);
         let source = entity.number;
+        if self.pit_scream(event, parameter, &entity, snapshot, time) {
+            return;
+        }
         // `CG_CustomSound`'s speaker: `es->clientNum` for `EV_ENTITY_SOUND`
         // (`cg_event.c:4174`, the entity `G_EntitySound` names), `es->number` for
         // every other event. Temporary entities are never NPCs, so a custom name
@@ -1930,6 +1963,99 @@ impl LegacySoundAdapter {
         );
     }
 
+    /// A fall to death's scream plays out whole. JKA has two deaths by falling:
+    ///
+    /// - **Into a pit** (`trigger_hurt` with damage -1, `g_trigger.c`): the player's
+    ///   `fallingToDeath` is set and `*falling1` is voiced on its `CHAN_VOICE`
+    ///   (`G_EntitySound`). `FALL_FADE_TIME` (3 s) later the server kills it
+    ///   (`g_active.c`, `MOD_FALLING`): its death cry (`EV_DEATH1-3`, `*death`, on the
+    ///   same voice channel) and then `G_MuteSound(CHAN_VOICE)` ("stop screaming,
+    ///   because you are dead!", whose loops still stop) cut the scream; a body that reaches the pit's floor
+    ///   sends `EV_FALL` or a rolling `EV_ROLL` (the `fallsplat` impact, `*land1` or
+    ///   `*jump1` on the voice channel) and the fall damage's `EV_PAIN`. Stock skipped
+    ///   only the local player's landing. While a client's scream is due
+    ///   ([`FALL_SCREAM_MS`], or the local player's `fallingToDeath`) the landing, the
+    ///   roll and the pain stay silent. With `s_pitScreamWhole`
+    ///   ([`Self::set_whole_pit_scream`], off by default) the death cry and the mute do
+    ///   too, so only the scream is heard, to its end; a Jedi Master's death still plays
+    ///   its local `dramaticFailure` to the one who died. Off, they cut it as stock's do
+    ///   (Sol's review of PR #511: the stock sound stays the default). Its respawn
+    ///   (`EV_PLAYER_TELEPORT_IN`) ends it.
+    /// - **Fall damage** onto solid ground (`EV_FALL` with a deadly height): no scream
+    ///   is voiced, the impact and the death cry are the death's sound, and nothing
+    ///   changes.
+    ///
+    /// Returns whether `event` is left out.
+    fn pit_scream(
+        &mut self,
+        event: u16,
+        parameter: u8,
+        entity: &EventSubject,
+        snapshot: &Snapshot,
+        time: i32,
+    ) -> bool {
+        match event {
+            EV_ENTITY_SOUND
+                if matches!(
+                    self.cs_custom[usize::from(parameter)],
+                    Some(CustomKind::Falling)
+                ) && is_player_number(usize::from(entity.client_num)) =>
+            {
+                self.fall_scream[usize::from(entity.client_num)] =
+                    time.saturating_add(FALL_SCREAM_MS);
+                false
+            }
+            EV_PLAYER_TELEPORT_IN => {
+                self.fall_scream[usize::from(entity.client_num)] = i32::MIN;
+                false
+            }
+            EV_FALL | EV_ROLL | EV_PAIN => self.screaming(entity.number, snapshot, time),
+            EV_MUTE_SOUND if self.whole_pit_scream => {
+                // The death's mute: its loops still stop (`CG_S_StopLoopingSound`), its
+                // voice channel, the scream, is left to play.
+                let target = entity.mute_entity;
+                let voice = normalize_voice_channel(entity.tracked_entity.into()) == CHAN_VOICE;
+                if voice && self.screaming(target, snapshot, time) {
+                    self.maintained
+                        .stop(LegacyMaintainedEvent::MuteSound, target);
+                    return true;
+                }
+                false
+            }
+            death if self.whole_pit_scream && EV_DEATHS.contains(&death) => {
+                if !self.screaming(entity.number, snapshot, time) {
+                    return false;
+                }
+                if parameter != 0 && entity.number == snapshot.player.client_num() {
+                    self.emit(
+                        LegacySoundEvent::Death,
+                        self.dramatic_failure,
+                        entity.number,
+                        CHAN_LOCAL,
+                        true,
+                        true,
+                        entity.origin,
+                        snapshot,
+                    );
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `number`'s pit scream is due: the local player while its
+    /// `fallingToDeath` is set, any player for [`FALL_SCREAM_MS`] after its scream.
+    fn screaming(&self, number: u16, snapshot: &Snapshot, time: i32) -> bool {
+        let local =
+            number == snapshot.player.client_num() && snapshot.player.falling_to_death() != 0;
+        local
+            || self
+                .fall_scream
+                .get(usize::from(number))
+                .is_some_and(|until| *until > time)
+    }
+
     /// A `CS_SOUNDS` slot's sound: a plain path, or a `*name` in the speaker's voice.
     fn configured_sound(&self, parameter: u8, voice: npc_sounds::Voice) -> Option<u16> {
         self.cs_sounds[usize::from(parameter)].or_else(|| match voice {
@@ -2340,3 +2466,7 @@ mod voice_tests;
 #[cfg(test)]
 #[path = "sound_flesh_sparks_tests.rs"]
 mod flesh_sparks_tests;
+
+#[cfg(test)]
+#[path = "sound_pit_fall_tests.rs"]
+mod pit_fall_tests;

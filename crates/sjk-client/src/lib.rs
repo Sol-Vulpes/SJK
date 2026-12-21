@@ -188,7 +188,10 @@ pub use chat::{
     chat_unescape, sjk_copy_id,
 };
 pub use client_commands::{CompatConsoleCommand, console_commands as compat_console_commands};
-pub use compat_profile::{CompatProfile, PLUGIN_DISABLE_DEFAULT, PLUGIN_IDENTITY_KEY};
+pub use compat_profile::{
+    CLAN_PASSWORD_KEY, CompatProfile, PLUGIN_DISABLE_DEFAULT, PLUGIN_IDENTITY_KEY,
+    japlus_plugin_version,
+};
 pub use crosshair_target::{CrosshairCandidate, CrosshairName, crosshair_name};
 pub use demo_playback::{DemoAdvance, DemoPlayback, DemoPlaybackError, legacy_presentation_times};
 pub use demo_recorder::{

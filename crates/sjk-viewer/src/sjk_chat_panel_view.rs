@@ -171,8 +171,13 @@ fn lay(
     let drop = message.holocron.is_some();
     let words = crate::holocrons::line::words(message);
     let official = crate::official::words::words(message, "Read more");
-    let mark = crate::ui_renderer::mark_texture(message.verified, message.tick, message.trust)
-        .filter(|_| !drop);
+    let mark = crate::ui_renderer::mark_texture(
+        message.verified,
+        message.tick,
+        message.tick_skin,
+        message.trust,
+    )
+    .filter(|_| !drop);
     let tick = if mark.is_some() || drop || official.is_some() {
         sjk_chat_look::tick_room(NAME_SIZE)
     } else {
@@ -532,6 +537,7 @@ impl Panel {
                     hub_name: None,
                     verified: message.verified,
                     tick: message.tick,
+                    tick_skin: message.tick_skin,
                     staff: message.staff,
                     creator: message.creator,
                     trust: message.trust,
@@ -1112,7 +1118,8 @@ impl Panel {
                 FontWeight::Semibold,
                 TextAlign::Start,
             );
-            if let Some(mark) = crate::ui_renderer::mark_texture(row.verified, row.tick, row.trust)
+            if let Some(mark) =
+                crate::ui_renderer::mark_texture(row.verified, row.tick, row.tick_skin, row.trust)
             {
                 let [at, centre] = frame.point(left + name_width, middle);
                 sjk_chat_look::tick(
@@ -1283,6 +1290,7 @@ impl Panel {
                 hub_name: None,
                 verified: row.verified,
                 tick: row.tick,
+                tick_skin: row.tick_skin,
                 staff: row.staff,
                 creator: row.creator,
                 trust: row.trust,
@@ -1694,9 +1702,12 @@ impl Panel {
             FontWeight::Semibold,
             TextAlign::Start,
         );
-        if let Some(mark) =
-            crate::ui_renderer::mark_texture(message.verified, message.tick, message.trust)
-        {
+        if let Some(mark) = crate::ui_renderer::mark_texture(
+            message.verified,
+            message.tick,
+            message.tick_skin,
+            message.trust,
+        ) {
             sjk_chat_look::tick(
                 self.ui.draw_list_mut(),
                 mark,
@@ -1857,12 +1868,8 @@ impl Panel {
         // A trusted person with the chat right moderates plain players' lines only: the
         // hub keeps staff, trusted players, the creator and themselves out of their reach
         // (`out_of_reach`), and lifting chat bans stays staff's.
-        let trusted = !inputs.staff
-            && inputs.trusted_chat
-            && !own
-            && !message.staff
-            && !message.creator
-            && message.tick != sjk_identity::Tick::Trusted;
+        let trusted =
+            !inputs.staff && inputs.trusted_chat && !own && !out_of_trusted_reach(message);
         if !inputs.staff && !trusted {
             return;
         }
@@ -2117,6 +2124,13 @@ fn offers_trade(key_id: &str, name: &str) -> bool {
         && crate::player_identity::own_key_id().as_deref() != Some(key_id)
 }
 
+/// Whether `message`'s sender is out of a trusted moderator's reach (the hub's
+/// `out_of_reach`): staff, the creator or trusted, read from their role tick, never from
+/// a tick skin they wear.
+fn out_of_trusted_reach(message: &sjk_identity::ChatMessage) -> bool {
+    message.staff || message.creator || message.tick.is_trusted()
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::{chat, inputs, message};
@@ -2172,6 +2186,21 @@ mod tests {
             .iter()
             .find(|(drawn, ..)| drawn == text)
             .unwrap_or_else(|| panic!("{text:?} not in {texts:?}"))
+    }
+
+    /// A trusted sender with a tick skin stays out of a trusted moderator's reach: the
+    /// skin is a look, the role is the tick.
+    #[test]
+    fn a_skinned_trusted_sender_stays_out_of_trusted_reach() {
+        let mut line = message(1, "aaaaaaaaaaaaaaaa", "hi");
+        assert!(!out_of_trusted_reach(&line));
+        line.tick_skin = sjk_identity::TickSkin::Moon;
+        assert!(
+            !out_of_trusted_reach(&line),
+            "a skin alone gives no protection"
+        );
+        line.tick = sjk_identity::Tick::Trusted;
+        assert!(out_of_trusted_reach(&line));
     }
 
     #[test]
