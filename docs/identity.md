@@ -390,7 +390,16 @@ report was written (a fast fail `0xC0000409`, which no handler sees, a crash the
 could not report, or the game killed), it keeps a report `SJK closed with exit code
 0xC0000409: it stopped itself on an error it could not recover from, caught by the crash
 guard after 12 s` (the launcher's words for the codes). Then it removes the marker and
-ends. The guard follows `cl_crashReports`: it reads `config.cfg` and the game tells it
+ends. Exit code 1 is the game ended from outside (Task Manager, `taskkill`); SJK's own
+exit 1, after an error at start, leaves no marker.
+
+A PC shut down with the game open is no crash (since 22/12/2026): the guard asks Windows
+to be ended after ordinary programs (`SetProcessShutdownParameters`), and when the
+session is ending as the game goes (`SM_SHUTTINGDOWN`) it removes the marker and reports
+nothing, unless the exit code is an error's (`0xC0000000` and up). Most reports with exit
+code 0, and many of a marker found at the next start, had hours or days before that
+start; that they were shutdowns is inferred from it, not seen, and a real shutdown has
+not been tried with this. The guard follows `cl_crashReports`: it reads `config.cfg` and the game tells it
 each change. Not on Linux or macOS, where the marker alone still tells an unclean exit.
 
 **Freezes** (since 18/12/2026, after the joins that froze on 2026.1218.1 reached the hub
