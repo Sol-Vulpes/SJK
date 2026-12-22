@@ -330,14 +330,24 @@ impl HiltCatalog {
         Some(model)
     }
 
+    /// Take the sabers waiting for hilt model `model` out of [`Self::dressing`].
+    fn dressed_with(&mut self, model: &str) -> Vec<String> {
+        let mut taken = Vec::new();
+        self.dressing.retain(|name| {
+            let definition = self.definitions.get(name);
+            let waits = definition.is_some_and(|definition| definition.model == model);
+            if waits {
+                taken.push(name.clone());
+            }
+            !waits
+        });
+        taken
+    }
+
     /// The hilt model `model` is drawable as object mesh `mesh`: every wanted saber that
     /// uses it is drawn with it.
     pub(crate) fn loaded(&mut self, model: &str, cached: CachedModel) {
-        let ready = |name: &String| {
-            let definition = self.definitions.get(name);
-            definition.is_some_and(|definition| definition.model == model)
-        };
-        for name in self.dressing.extract_if(.., ready) {
+        for name in self.dressed_with(model) {
             self.hilts.insert(name, self.fallback);
         }
         for (name, hilt) in &mut self.hilts {
@@ -353,13 +363,10 @@ impl HiltCatalog {
     /// The hilt model `model` cannot be loaded: the sabers using it are drawn as the
     /// fallback hilt, and not asked for again.
     pub(crate) fn load_failed(&mut self, model: &str) {
+        let dressed = self.dressed_with(model);
         let definitions = &self.definitions;
         let failed = &mut self.failed;
-        failed.extend(self.dressing.extract_if(.., |name| {
-            definitions
-                .get(name)
-                .is_some_and(|definition| definition.model == model)
-        }));
+        failed.extend(dressed);
         self.hilts.retain(|name, _| {
             let lost = definitions
                 .get(name)
