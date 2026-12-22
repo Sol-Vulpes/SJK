@@ -31,7 +31,7 @@ pub(crate) fn loaded_pair(generation: u64) -> LoadedSkins {
     LoadedSkins::of(skins.into(), generation)
 }
 
-fn sample_color() -> SkinColor {
+pub(crate) fn sample_color() -> SkinColor {
     loaded_sample(1).color_of("saber_tidal").unwrap()
 }
 
@@ -563,7 +563,11 @@ fn skins_load_from_the_packs_files_with_their_images_and_sounds() {
     // One per loaded skin: the signature blades (01/12/2026) have their own too.
     assert_eq!(
         sets.len(),
-        1 + crate::blade_signatures::SIGNATURES.len() + crate::unlockables::SIGNATURE_BLADES.len()
+        1 + crate::blade_signatures::SIGNATURES.len()
+            + crate::unlockables::SIGNATURE_BLADES
+                .iter()
+                .filter(|(_, _, base)| base.is_some())
+                .count()
     );
     assert_eq!(sets[0].hum, "sound/test/blade/hum.wav");
     assert_eq!(sets[0].swings[1], "sound/test/blade/s2.wav");
@@ -761,6 +765,7 @@ fn following_another_player_draws_their_look_not_the_own_skin() {
         saber_sounds: String::new(),
         tag: None,
         finisher: String::new(),
+        hilt: String::new(),
     };
     looks.apply_event(5, "Fox", &stock);
     let slots = ViewSlots::of(&game_state, &followed);

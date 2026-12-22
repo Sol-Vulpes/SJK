@@ -172,6 +172,7 @@ pub(crate) fn row_labels(
         tag: "",
         tag_finish: "",
         finisher: "",
+        hilt: "",
         gif_tags: false,
         favourites: "",
     };
@@ -571,7 +572,7 @@ impl Panel {
             super::transition::Place {
                 hall: self.hall,
                 tab: self.tab,
-                finishers: self.finishers_shown,
+                page: self.saber_page,
             },
             now,
             crate::rarity_fx::enabled(),
@@ -581,7 +582,7 @@ impl Panel {
         let page = if self.hall {
             0
         } else {
-            1 + self.tab.index() as u32 * 2 + u32::from(self.finishers_shown)
+            1 + self.tab.index() as u32 * 3 + self.saber_page.index() as u32
         };
         self.page_since = self.page_opening.update(page);
         // The hall, or the Loadouts card over it (the hall left out under it).
@@ -659,21 +660,18 @@ impl Panel {
             "Back"
         };
         // A card asking on the Forge covers the page: the header is left out under it.
-        if !asking && self.tab == Tab::Shaders && self.finishers_shown {
-            // The Finishers pill's page is not kybers: the breadcrumb says Finishers.
-            let held = crate::finishers::CATALOGUE
-                .iter()
-                .filter(|f| inputs.holdings.debug() || inputs.holdings.unlock(f.id).is_some())
-                .count();
+        if !asking && self.tab == Tab::Shaders && self.saber_page.is_extra() {
+            // The Finishers and Hilts pills' pages are not kybers: the breadcrumb says so.
+            let (held, total) = self.saber_page.counts(inputs);
             let count = Count {
                 held: Some(held),
-                total: crate::finishers::CATALOGUE.len(),
+                total,
             };
             crate::profile_hub::collection_header_as(
                 &mut self.ui,
                 &frame,
                 (back, BACK_TOKEN),
-                "Finishers",
+                self.saber_page.title(),
                 (&format!("{}{OWNED}", count.label()), self.widen),
             );
             self.tally(&frame, &counts);
@@ -894,23 +892,21 @@ impl Panel {
         }
     }
 
-    /// The keys of the tab on show, right-aligned at the bottom.
     /// While the kybers' loops are baked for the first time (`blade_stills::progress`), a
-    /// slim glass line at the bottom left, beside the keys, says so and how far it has come,
-    /// since the Collection can run slowly meanwhile on a modest graphics card (Sol,
-    /// 23/11/2026). Every page and the hall show it.
+    /// line at the bottom left says so and how far it has come, since the Collection can run
+    /// slowly meanwhile on a modest graphics card (Sol, 23/11/2026). Every page and the hall
+    /// show it, under the keys: a page with many keys (Kybers, the Forge) fills their row.
     pub(super) fn bake_notice(&mut self, frame: &Frame) {
         let Some((kept, total)) = crate::blade_stills::progress() else {
             return;
         };
         let s = frame.s;
-        let [x, y, width, height] = [LEFT_X, KEYS_Y - 13.0, 720.0, 46.0];
-        crate::menu::sjk::kit::card(&mut self.ui, frame, [x, y, width, height]);
+        let [x, y] = [LEFT_X, KEYS_Y + 36.0];
         text(
             &mut self.ui,
             TextFamily::Display,
             format_args!("Preparing kyber pictures · {kept} / {total}"),
-            frame.rect(x + 20.0, y + 10.0, 240.0, 26.0),
+            frame.rect(x, y, 270.0, 26.0),
             17.0 * s,
             color::gold_bright(),
             FontWeight::Semibold,
@@ -920,7 +916,7 @@ impl Panel {
             &mut self.ui,
             TextFamily::Display,
             format_args!("Once only: the Collection may be slow until they are done"),
-            frame.rect(x + 256.0, y + 11.0, width - 276.0, 24.0),
+            frame.rect(x + 280.0, y + 1.0, 520.0, 24.0),
             15.0 * s,
             color::muted(),
             FontWeight::Regular,
@@ -928,6 +924,7 @@ impl Panel {
         );
     }
 
+    /// The keys of the tab on show, right-aligned at the bottom.
     fn keys(&mut self, frame: &Frame, inputs: &Inputs<'_>) {
         let s = frame.s;
         let next_tab = crate::terms::say(self.tab.next(true).label());
@@ -940,7 +937,7 @@ impl Panel {
             }
             Tab::Inventory => {
                 keys.push((&["Up", "Down"], "choose"));
-                keys.push((&["1-7"], "kind"));
+                keys.push((&["1-8"], "kind"));
                 keys.push((&["S"], "sort"));
                 keys.push((&["/"], "search"));
                 for offer in self.inventory.offers.iter().filter(|offer| offer.enabled) {
@@ -1060,8 +1057,8 @@ impl Panel {
                     }
                 }
             }
-            // The finishers page has no rows to step: only Tab and Escape, below.
-            Tab::Shaders if self.finishers_shown => {}
+            // The finishers' and hilts' pages have no rows to step: only Tab and Escape, below.
+            Tab::Shaders if self.saber_page.is_extra() => {}
             Tab::Shaders => {
                 if self.grid {
                     keys.push((&["Arrows"], "choose"));

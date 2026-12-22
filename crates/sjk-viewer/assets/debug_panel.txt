@@ -24,6 +24,127 @@
 
 # ---- Console & chat ----
 
+[start-in-background]
+area: Menus & settings
+title: The first menu world is built in the background (22/12/2026)
+change: The screen is dark until the menu stands; it can be closed (Alt+F4).
+test: Start SJK: dark, then the menu, the right size, mouse and keys working at once.
+test: Windowed: resize or minimise it while it is dark: the menu comes up at the new size.
+test: Close it while it is dark: it goes at once and the next start reports no crash.
+note: Slowest right after an update, when the graphics driver has nothing stored yet.
+
+[no-white-window]
+area: Menus & settings
+title: SJK starts full screen at once, no small white window first (22/12/2026)
+change: Dark in the chosen display mode before the graphics card opens. Windows only.
+test: Start SJK in borderless: dark full screen, then the menu. No white, no small window.
+test: Alt+Tab while it is dark: the desktop comes back, and the menu is right on return.
+test: Start in exclusive fullscreen, and windowed at your r_resolution: right from the start.
+note: A start over 2 s shows the emblem and "SJK is starting" in the dark.
+
+[busy-card]
+area: Rendering & effects
+title: A graphics card over a second behind no longer ends the game (22/12/2026)
+change: SJK waits for the card in short turns and skips frames, instead of "GPU device lost".
+test: Vsync off, a full server or an Ultra preset: same frame rate and smoothness as before.
+test: Alt-tab, minimise, resize, change map and toggle vsync: the picture always comes back.
+
+[close-hides-window]
+area: Menus & settings
+title: The window goes as soon as the game is closed (22/12/2026)
+change: It used to stay, not responding, while the driver finished compiling.
+test: Quit from the menu, from a server and with the window's cross: gone at once each time.
+
+[graphics-reload-memory]
+area: Rendering & effects
+title: Graphics reload on a server without a second set of shared textures (22/12/2026)
+change: The empty world between the two maps now uses the old one's fonts, glows and menu art.
+test: On a server, change a setting that reloads graphics: loading screen, then back in play.
+
+[shutdown-no-crash]
+area: Menus & settings
+title: Shutting the PC down with SJK open is no crash (22/12/2026)
+change: The crash guard is ended after the game and leaves no report when Windows is closing.
+test: Shut down or restart Windows with SJK open, then start SJK: no crash card.
+
+[seasonal-menu]
+area: Menus & settings
+title: Light snow behind the main menu around Christmas (22/12/2026)
+change: 1 December to 6 January. Settings > Interface > Menus > Seasonal menu (ui_seasonalMenu).
+test: Main menu: a few soft flakes fall behind the words. Off: none, at once.
+test: Join a server, press Esc: no snow over the match.
+note: On by default. If you would rather have it off, only its default has to change.
+
+[failed-join-words]
+area: Menus & settings
+title: A failed join or start says what to do (22/12/2026)
+change: A missing map, another version of it, downloads off, no game found: each has its advice.
+test: cl_allowDownload 0, join a server on a map you lack: it names the setting to turn on.
+test: Join an address where nothing runs: "The server did not answer", with Details below.
+
+[accented-names]
+area: Gameplay
+title: Servers and players with accented names (22/12/2026)
+change: Names with accents no longer block a join or drop a player from counts and votes.
+test: With a player with an accent in their name: they count in the Esc menu's team sizes.
+
+[weather-off-rain]
+area: Audio
+title: Weather off silences the server's own rain (Groark's report #369, 22/12/2026)
+change: r_weather 0 also leaves out the game's two rain recordings a map or server loops.
+test: JoF T1_Fatal in the rain, r_weather 0: no rain seen or heard; 1: both are back.
+
+[borrowed-emotes]
+area: Rendering & effects
+title: Rig models play borrowed emotes from the rig they were made on (22/12/2026)
+change: No baked copy for each model any more, about 200 MB less for each different one.
+test: On a rig model (Solfox, VinFox), play three or four emotes made for another model.
+test: Hands, feet and hips sit as before; the emote starts and ends softly.
+
+[model-in-steps]
+area: Rendering & effects
+title: A joining player's model goes in by small steps (22/12/2026)
+change: 1 ms of work a frame instead of one long frame. Players, NPCs, hilts and props.
+test: On a full server, change model a few times and watch others join: no hitch, no holes.
+test: A dead body, an NPC and a new hilt look right the first time they show.
+
+[faster-loads]
+area: Rendering & effects
+title: Faster starts, joins and map loads (22/12/2026)
+change: PK3s opened once on several threads; textures, effects and lamps made in parallel.
+test: Load JoFTempleNight or t1_fatal: quicker than before, and the lights look the same.
+test: Join a server that sends a PK3: it is found and used at once.
+
+[sharper-text]
+area: Menus & settings
+title: Sharper small text, no smeared gold buttons (22/12/2026)
+change: Letters keep their soft edges; dark letters in the menus have no shadow.
+test: At your size, look at small grey lines and gold buttons (Next, Buy, Equip).
+test: Settings > Interface, larger text and spacing: Collection, Forge and wheel editor cut nothing.
+
+[one-hud-score]
+area: HUD
+title: One score, feats under a vote, black names readable (22/12/2026)
+change: "SCORE" over the Force gauge only shows with team scores or once moved (cg_drawScoreX/Y).
+test: Game HUD in FFA: the score shows once. Team FFA or CTF: the team scores still show.
+test: Call a vote and get a double kill: the medal stands under the vote card.
+
+[menu-words]
+area: Menus & settings
+title: Scoreboard header, key hints and directions (22/12/2026)
+change: One wording for every key hint; texts name a setting that Settings' simple list shows.
+test: Scoreboard on a map with a bright sky: the lines at the top read well, at 4:3 too.
+test: Settings (simple): SJK identity is under General. Esc menu: Tab says next area.
+test: Collection > Kybers: the way out at the top has no Esc key, as Esc goes to the hall.
+
+[devmap-gametype]
+area: Console & chat
+title: devmap starts in the game type g_gametype names (Sanjisan, #522, 22/12/2026)
+change: g_gametype (0 FFA, 3 Duel, 6 Team FFA, 7 Siege, 8 CTF...) picks the next devmap's mode.
+test: g_gametype 8, then devmap mp/ctf1: Capture the Flag, with flags and teams, cheats on.
+test: g_gametype 5, then devmap mp/ffa3: refused with the list of numbers, no map change.
+test: Restart SJK, devmap mp/ffa3: FFA again.
+
 [plugindisable-list]
 area: Console & chat
 title: plugindisable: plugin options as a numbered list (Kushina, #517, 21/12/2026)
@@ -34,11 +155,18 @@ test: Off a server: both lists, switched as plugindisable japlus 3 or plugindisa
 
 [high-ping-helper]
 area: Gameplay
-title: High ping helper, off by default (Kushina, #518, 21/12/2026)
+title: High ping helper, off by default (Kushina, #518 and #521, 22/12/2026)
 change: Settings > Network (cg_highPingHelper): from a 60 ms ping others are drawn ahead.
-test: With a ping of 100 or more, turn it on: players move smoothly, no jumps on turns.
+test: With a ping of 60 or more, turn it on: players move smoothly, no jumps on turns.
 test: Off, or on a near server: nothing changes.
-note: A player riding a moving lift may stand a little ahead of it while it is on.
+test: highping in the console: the gap measured and how far others are drawn ahead.
+test: Players on a lift stay on it; shots leave the shooter's gun and stop at walls.
+
+[mute-duels-force]
+area: Audio
+title: Mute others' duels silences their Force sounds too (Kushina, #523, 22/12/2026)
+change: With s_muteDuels 1, a duellist's Force jump, push, grip and speed are silent as well.
+test: Watch a duel with s_muteDuels 1: no Force sound from the two; yours still sound.
 
 [pit-scream-whole]
 area: Audio
@@ -11965,3 +12093,25 @@ change: New-medal pop-up: the medal turns once as it drops in, rocks and settles
 change: Videographer medal retired: hidden everywhere (pop-up, Honors, cards, scoreboard).
 test: Preview a medal pop-up: it turns in, then the shine comes up as it lands; glints follow.
 test: Collection > Honors: move the mouse over the big medal, the light follows; effects 0: plain.
+
+[anduril]
+area: Rendering & effects
+title: Anduril, Slash's blade: a steel sword his Solar card brings (306)
+change: Flat steel blade that turns with the hand, Cirth runes, a drawn winged crossguard.
+change: Slash's card (005) says a Solar copy brings it; steel sounds from the hub's pack.
+test: debug_collectibles 1, wear it; light it: seven shards join from the hilt up.
+test: Swing: a flash runs up the runes; clash: they all blaze, silver sparks.
+test: Look from behind, from the side and in first person: is the guard lined up with the hand?
+note: Its sounds and other players seeing it need the hub deployed with it.
+
+[sjk-hilts]
+area: Rendering & effects
+title: SJK hilts: Anduril is a real 3D sword
+change: Hilts and swords only SJK players see; others see the saber you chose in the game.
+change: Collection > Kybers has a Hilts page (where Body, soon was); cg_saberHilt, cg_sjkHilts.
+test: debug_collectibles 1, wear the Anduril hilt and blade: guard, grip, pommel, steel.
+test: Saber off: the hilt alone in hand; on again: the shards join, then steel.
+test: Swing, throw it, hold two sabers, die with it, look in first person.
+test: Another kyber: it comes out of the guard as light. A staff keeps its own hilt.
+test: Settings > Gameplay > SJK hilts off: everyone holds the normal saber.
+note: Needs the hub's sjk_hilts pack: until it is deployed the normal hilt is drawn.

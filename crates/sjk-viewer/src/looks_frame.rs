@@ -81,11 +81,12 @@ impl GpuState {
         // The look the hub relays is what the player holds; `debug_collectibles` changes
         // only the blade drawn here (the hub refuses a skin the player lacks).
         let mut sent = None;
-        let (saber_skin, options_off, second, options_off2, sounds, finisher) = if due {
+        let (saber_skin, options_off, second, options_off2, sounds, finisher, hilt) = if due {
             let setting = text(crate::unlockables::SABER_SKIN_CVAR);
             let second_setting = text(crate::looks::SECOND_CVAR);
             let sounds = text(crate::saber_sound_choice::CVAR);
             let finisher = text(crate::finishers::CVAR);
+            let hilt = text(crate::sjk_hilts::CVAR);
             #[cfg(test)]
             let shot = self.looks.shot_owns_unlocks;
             #[cfg(not(test))]
@@ -99,7 +100,8 @@ impl GpuState {
             let held = Worn::own(&setting, &held_options, owned, lit)
                 .with_second(&second_setting, &held_options, owned)
                 .with_sounds(&sounds, owned)
-                .with_finisher(&finisher, owned);
+                .with_finisher(&finisher, owned)
+                .with_hilt(&hilt, owned);
             let debug = self
                 .console
                 .as_ref()
@@ -110,6 +112,7 @@ impl GpuState {
                     .with_second(&second_setting, &options, |_| true)
                     .with_sounds(&sounds, |_| true)
                     .with_finisher(&finisher, |_| true)
+                    .with_hilt(&hilt, |_| true)
             } else if crate::saber_lab::active() {
                 // The Saber Lab's skins are worn here only; `held` is what is sent.
                 let lab = |id: &str| owned(id) || crate::saber_lab::owns(id);
@@ -117,6 +120,7 @@ impl GpuState {
                     .with_second(&second_setting, &options, lab)
                     .with_sounds(&sounds, lab)
                     .with_finisher(&finisher, owned)
+                    .with_hilt(&hilt, owned)
             } else {
                 held
             };
@@ -136,6 +140,7 @@ impl GpuState {
                 own.options_off2,
                 own.sounds,
                 own.finisher,
+                own.hilt,
             )
         } else {
             let own = self.looks.own();
@@ -146,6 +151,7 @@ impl GpuState {
                 own.options_off2,
                 own.sounds,
                 own.finisher,
+                own.hilt,
             )
         };
         let own = Worn {
@@ -157,6 +163,7 @@ impl GpuState {
             options_off2,
             sounds,
             finisher,
+            hilt,
         }
         .with_toy(crate::drone::TOY, self.drone.on())
         .with_toy(crate::boombox::TOY, self.boombox.on())

@@ -104,6 +104,7 @@ pub(crate) fn submit(
             let Some(mut hilt_blade) = hilt.blade(blade_index) else {
                 continue;
             };
+            let start = hilt_blade.socket;
             hilt_blade.socket = hilt_blade.socket.scaled(scale);
             let active = blade_is_active(&equipment, saber_index, blade_index);
             let Some((state, petal_queue)) =
@@ -311,9 +312,34 @@ pub(crate) fn submit(
                     .normalize_or_zero()
                     .any_orthonormal_vector();
             // The hilt's own leans in smoothly as the blade comes round to point forward.
-            let across = (square + own * 0.15).normalize_or(own).to_array();
+            let mut across = (square + own * 0.15).normalize_or(own).to_array();
+            // A sword's own blade in its own light (`sjk_hilts.rs`): the steel stands on the
+            // hilt once it is whole, and the light lies along it.
+            let mut drawn = color;
+            if let Some(steel) = hilt.steel
+                && let Some(worn) = crate::saber_hilts::steel_worn(
+                    steel.skin,
+                    color,
+                    motion,
+                    length >= hilt_blade.length,
+                )
+            {
+                drawn = worn.color;
+                across = crate::saber_hilts::steel_frame(weapon_rotation);
+                if worn.whole {
+                    let steel_at = crate::saber_hilts::steel_instance(
+                        steel.length,
+                        start,
+                        hilt_blade.length,
+                        grip,
+                        weapon_rotation,
+                        scale,
+                    );
+                    hilts.push(steel.mesh_index, steel_at);
+                }
+            }
             saber_instances.extend(
-                Instance::pair_flickering(blade, color, hilt_blade.length, flicker).map(|i| {
+                Instance::pair_flickering(blade, drawn, hilt_blade.length, flicker).map(|i| {
                     i.with_core_scale(core_scale)
                         .with_contact(
                             entity_id,
@@ -328,7 +354,7 @@ pub(crate) fn submit(
                 }),
             );
             saber_instances.extend(
-                saber::skin_extras(blade, color, presentation_time as f64 * 0.001, key as u32)
+                saber::skin_extras(blade, drawn, presentation_time as f64 * 0.001, key as u32)
                     .map(|i| i.with_moments(moments).with_motion(motion)),
             );
             surge[half] = surge[half].max(moments.surge);

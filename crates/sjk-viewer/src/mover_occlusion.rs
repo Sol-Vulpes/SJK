@@ -67,7 +67,7 @@ impl Occluder {
 pub(crate) fn seen_by(
     lamps: &[crate::lamp_lights::Lamp],
     reach: (Vec3, Vec3),
-    blocked: impl Fn(Vec3, Vec3) -> bool + Sync,
+    blocked: impl Fn(Vec3, Vec3) -> bool,
 ) -> Vec<u32> {
     let (lower, upper) = reach;
     // Just inside the box, off the walls a door slides against.
@@ -85,32 +85,72 @@ pub(crate) fn seen_by(
             points.iter().any(|&point| !blocked(from, point))
         }
     };
+    (0u32..)
+        .zip(lamps)
+        .filter(|(_, lamp)| sees(lamp))
+        .map(|(index, _)| index)
+        .collect()
+}
+
+/// Give every occluder its lamps ([`seen_by`]; none to an `endless` one), on several
+/// threads: a map can have a hundred doors and ten thousand lamps.
+pub(crate) fn find_lamps(
+    occluders: &mut [Occluder],
+    lamps: &[crate::lamp_lights::Lamp],
+    blocked: impl Fn(Vec3, Vec3) -> bool + Sync,
+) {
+    /// Lamps one thread looks at before it takes the next share.
+    const SHARE: usize = 512;
+    let shares: Vec<(usize, usize)> = occluders
+        .iter()
+        .enumerate()
+        .filter(|(_, occluder)| !occluder.endless)
+        .flat_map(|(index, _)| (0..lamps.len()).step_by(SHARE).map(move |at| (index, at)))
+        .collect();
     let workers = std::thread::available_parallelism()
         .map_or(1, usize::from)
-        .clamp(1, 4);
-    let chunk = lamps.len().div_ceil(workers).max(1);
-    let seen: Vec<Vec<u32>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = lamps
-            .chunks(chunk)
-            .enumerate()
-            .map(|(part, chunk_lamps)| {
-                let sees = &sees;
+        .saturating_sub(1)
+        .clamp(1, 8)
+        .min(shares.len());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut seen: Vec<(usize, Vec<u32>)> = std::thread::scope(|scope| {
+        let reaches: Vec<_> = occluders.iter().map(|occluder| occluder.reach).collect();
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                let (shares, next, blocked) = (&shares, &next, &blocked);
+                let reaches = reaches.clone();
                 scope.spawn(move || {
-                    chunk_lamps
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, lamp)| sees(lamp))
-                        .map(|(i, _)| (part * chunk + i) as u32)
-                        .collect::<Vec<u32>>()
+                    let mut seen = Vec::new();
+                    loop {
+                        let share = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(&(index, first)) = shares.get(share) else {
+                            return seen;
+                        };
+                        let part = &lamps[first..lamps.len().min(first + SHARE)];
+                        let mut found = seen_by(part, reaches[index], blocked);
+                        for lamp in &mut found {
+                            *lamp += first as u32;
+                        }
+                        seen.push((share, found));
+                    }
                 })
             })
             .collect();
         handles
             .into_iter()
-            .map(|handle| handle.join().expect("a lamp visibility worker"))
+            .flat_map(|handle| handle.join().expect("a lamp visibility worker"))
             .collect()
     });
-    seen.concat()
+    // In the lamps' order, as one thread would find them.
+    seen.sort_unstable_by_key(|&(share, _)| share);
+    for occluder in occluders.iter_mut() {
+        occluder.seen_by = Some(Vec::new());
+    }
+    for (share, found) in seen {
+        if let Some(lamps) = &mut occluders[shares[share].0].seen_by {
+            lamps.extend(found);
+        }
+    }
 }
 
 /// The world box a brush model can move through, from its entity's spawn keys and its

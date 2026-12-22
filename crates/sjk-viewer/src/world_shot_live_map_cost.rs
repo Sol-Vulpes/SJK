@@ -4,7 +4,10 @@
 //! each GPU section's median and the host phases' means over `SJK_PROFILE_FRAMES` (600)
 //! frames, under `SJK_SHOT_CVARS`. `SJK_COST_SIZE` sets the window (default 1920x1080), `SJK_SHOT_PRESET`
 //! a graphics preset (`vanilla`, `vanillaplus`, `low` .. `ultra`), `SJK_VIEWPOS` (`x y z yaw`)
-//! where the player stands, in noclip.
+//! where the player stands, in noclip. `SJK_COST_BOTS` fills the server with that many bots
+//! (none by default), `SJK_COST_MODEL` draws every player with that model (`cg_forceModel`),
+//! `SJK_COST_HOST_ONLY` skips the GPU sections and their wait after every frame, and the
+//! release test build also prints the Rust heap's allocator calls a frame.
 //!
 //! Run: `JKA_GAME_DATA=<GameData> JKA_DEDICATED=<sjk-server> cargo test --release -p
 //! sjk-viewer --bin sjk live_map_cost -- --ignored --test-threads=1 --nocapture`.
@@ -12,6 +15,14 @@
 use super::dynamic_light_cost::section_medians;
 use super::graphics_reload::{step, until};
 use super::*;
+
+/// Allocator calls so far, counted in release test builds only.
+fn heap_calls() -> usize {
+    #[cfg(not(debug_assertions))]
+    return sjk_gpu_memory::CountingAllocator::calls();
+    #[cfg(debug_assertions)]
+    0
+}
 
 #[test]
 #[ignore = "renders with the GPU, the installed game data named by JKA_GAME_DATA and a local sjk-server named by JKA_DEDICATED"]
@@ -48,6 +59,14 @@ fn live_map_cost() {
         if let Some(level) = level {
             cvars.extend(preset_cvars(level));
         }
+        let bots: usize = std::env::var("SJK_COST_BOTS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0);
+        let worn = std::env::var("SJK_COST_MODEL").ok();
+        if let Some(model) = &worn {
+            cvars.extend([("model", model.as_str()), ("cg_forceModel", "1")]);
+        }
         let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars) else {
             return;
         };
@@ -56,7 +75,7 @@ fn live_map_cost() {
             map: map.clone(),
             gametype: "ffa",
             hostname: "SJK map cost".into(),
-            bots: vec![],
+            bots: super::live_memory::bot_names(bots),
             bot_skill: 1,
             fraglimit: 0,
             timelimit: 0,
@@ -101,7 +120,14 @@ fn live_map_cost() {
             sjk_gpu_memory::process_cpu_seconds().unwrap_or(0.0),
             std::time::Instant::now(),
         );
+        let calls_start = heap_calls();
+        let host_only = std::env::var_os("SJK_COST_HOST_ONLY").is_some();
         for _ in 0..frames {
+            if host_only {
+                let _ = gpu.render(&mut None);
+                hosts.push(gpu.frame_pacer.last);
+                continue;
+            }
             for (name, ms) in section_medians(&mut gpu, 1) {
                 match sections.iter_mut().find(|(seen, _)| *seen == name) {
                     Some((_, values)) => values.push(ms),
@@ -110,6 +136,7 @@ fn live_map_cost() {
             }
             hosts.push(gpu.frame_pacer.last);
         }
+        let calls = heap_calls() - calls_start;
         let tag = std::env::var("SJK_SHOT_TAG").unwrap_or_else(|_| "live".to_owned());
         if let Some(list) = gpu.world_materials.direct_lamp_list() {
             // The header: three dispatch sizes, then the count of uncached receivers.
@@ -168,6 +195,12 @@ fn live_map_cost() {
             work[work.len() / 2],
             work[work.len() * 99 / 100],
             work[work.len() - 1]
+        );
+        println!(
+            "{tag} {} players, {} actor meshes, {:.1} allocator calls a frame (every thread)",
+            bots + 1,
+            gpu.actor_meshes.len(),
+            calls as f64 / frames as f64
         );
         let names = frame_pacing::budget::NAMES;
         // The slowest frames' own phases: what a spike is made of.

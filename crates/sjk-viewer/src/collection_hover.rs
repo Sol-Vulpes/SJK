@@ -22,7 +22,7 @@ impl Panel {
         // the extras are and what unlocks them, or, unlocked, a tick each.
         if self.extras_note
             && self.tab == Tab::Shaders
-            && !self.finishers_shown
+            && !self.saber_page.is_extra()
             && let Some(anchor) = self.ui.rect_for(EXTRAS_NOTE_TOKEN)
         {
             if let Some(card) = self.extras_card.clone() {
@@ -36,7 +36,7 @@ impl Panel {
         }
         self.extras_note = false;
         // The New note a click opened stands over the page in place of a hover card.
-        if self.tab != Tab::Shaders || self.finishers_shown {
+        if self.tab != Tab::Shaders || self.saber_page.is_extra() {
             self.new_note = false;
         }
         if self.new_note
@@ -602,7 +602,7 @@ fn tile_card(tile: &crate::cards::binder::Tile) -> Card {
         }
         (Slot::Sealed, _) => {
             lines.push(Line::how(
-                "Sealed: a card of this rarity whose face is picked when it is revealed,                  into the first set that has cards of it.",
+                "Sealed: a card of this rarity whose face is picked when it is revealed, into the first set that has cards of it.",
             ));
             lines.push(Line::status(odds));
         }

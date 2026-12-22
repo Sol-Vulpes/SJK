@@ -168,6 +168,8 @@ pub(crate) struct GameAudio {
     /// levels, the setting, and the generation their loops were registered in.
     weather_levels: crate::weather::sound::Levels,
     weather_sounds: bool,
+    /// `r_weather 0`: the map's or server's own rain ambience is left out too.
+    weather_off: bool,
     weather_registered: Option<u64>,
     /// When the weather's last thunder or gust started, so turning `s_weatherSounds` off
     /// stops one still sounding (and nothing else).
@@ -307,6 +309,7 @@ impl GameAudio {
             crackle_roll: 0,
             weather_levels: Default::default(),
             weather_sounds: false,
+            weather_off: false,
             weather_registered: None,
             weather_cue_at: None,
             map_music: None,
@@ -616,11 +619,19 @@ impl GameAudio {
         listener_origin: [f32; 3],
         world: &World,
         bsp: &Bsp,
+        missiles: &crate::missile_lead::MissileLead,
         predicted: Option<&sjk_client::pmove::MovementState>,
     ) {
         self.poll_legacy_load();
         self.output.send(AudioCommand::ClearLoops);
-        self.send_frame_loops(snapshot, presented_time, listener_origin, world, bsp);
+        self.send_frame_loops(
+            snapshot,
+            presented_time,
+            listener_origin,
+            world,
+            bsp,
+            missiles,
+        );
         self.send_weather_loops();
         self.send_crackle_buzzes();
         self.update_flame(snapshot, presented_time, world, predicted);
@@ -693,18 +704,21 @@ impl GameAudio {
         listener_origin: [f32; 3],
         world: &World,
         bsp: &Bsp,
+        missiles: &crate::missile_lead::MissileLead,
     ) {
+        let hushed = self.hushed_rain();
         let Some(adapter) = &mut self.legacy else {
             return;
         };
         adapter.set_jetpack_sounds(self.jetpack_sounds);
         adapter.observe_loops(snapshot, presented_time, listener_origin, |state| {
-            presented_entity_origin(world, bsp, state, presented_time)
+            presented_entity_origin(world, bsp, missiles, state, presented_time)
         });
         // A muted player's loops (saber hum, Force, a thrown saber's hum) are left out.
         let mute = &self.mute;
         for decision in adapter.loop_decisions() {
             if let Some(handle) = decision.handle
+                && !hushed.contains(&Some(handle))
                 && !mute.silences(decision.request.source, None)
             {
                 self.output.send(AudioCommand::SetLoop(
@@ -722,10 +736,11 @@ impl GameAudio {
             }
         }
         adapter.observe_maintained_loops(snapshot, |state| {
-            presented_entity_origin(world, bsp, state, presented_time)
+            presented_entity_origin(world, bsp, missiles, state, presented_time)
         });
         for decision in adapter.maintained_loop_decisions() {
             if let Some(handle) = decision.handle
+                && !hushed.contains(&Some(handle))
                 && !mute.silences(decision.request.source, None)
             {
                 self.output.send(AudioCommand::SetLoop(
@@ -740,12 +755,25 @@ impl GameAudio {
 
 const TRACE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// Where `state` sounds from: its drawn place; a missile in flight where
+/// `missile_lead` draws it (led with the players, held where it hit).
 fn presented_entity_origin(
     world: &World,
     bsp: &Bsp,
+    missiles: &crate::missile_lead::MissileLead,
     state: &EntityState,
     presented_time: i32,
 ) -> [f32; 3] {
+    if let Some(time) = missiles.in_flight(state) {
+        return legacy_evaluate_trajectory(
+            state.trajectory_base(),
+            state.trajectory_delta(),
+            state.trajectory_type(),
+            state.trajectory_time(),
+            state.trajectory_duration(),
+            time,
+        );
+    }
     let id = EntityId::new(u64::from(state.number()) + 1);
     let mut origin = world.entity(id).map_or_else(
         || {

@@ -1214,7 +1214,7 @@ impl SettingsMenu {
         text(
             &mut self.ui,
             TextFamily::Display,
-            format_args!("YOUR SETUP"),
+            format_args!("Your setup"),
             frame.rect(TEXT_X, top, 400.0, RECAP_HEADING - 8.0),
             16.0 * s,
             color::muted(),

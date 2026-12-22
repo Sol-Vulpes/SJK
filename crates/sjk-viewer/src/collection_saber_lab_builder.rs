@@ -205,8 +205,7 @@ fn chips(effects: &[String], orbit: bool) -> Vec<&'static str> {
 
 /// A chip's width for `name`.
 fn chip_width(name: &str) -> f32 {
-    crate::text::display_width(name, CHIP_SIZE) * crate::text::style::current().scale.max(0.5)
-        + 26.0
+    crate::text::styled_display_width(name, CHIP_SIZE) + 26.0
 }
 
 /// Lay chips for `keys` in rows `width` wide from (`x`, `y`): each chip's rectangle, and
@@ -525,10 +524,7 @@ impl Panel {
         }
         let chosen = self.lab_build.kind.min(Kind::ALL.len() - 1);
         // Each tab its name's width; all of them narrowed together if they would not fit.
-        let natural = |label: &str| {
-            crate::text::display_width(label, 18.0) * crate::text::style::current().scale.max(0.5)
-                + 18.0
-        };
+        let natural = |label: &str| crate::text::styled_display_width(label, 18.0) + 18.0;
         let total: f32 = Kind::ALL
             .iter()
             .map(|kind| natural(kind.label()) + 4.0)
@@ -1073,8 +1069,7 @@ impl Panel {
         colour: Color,
     ) {
         let s = frame.s;
-        let width =
-            crate::text::display_width(title, 17.0) * crate::text::style::current().scale.max(0.5);
+        let width = crate::text::styled_display_width(title, 17.0);
         text(
             &mut self.ui,
             TextFamily::Display,

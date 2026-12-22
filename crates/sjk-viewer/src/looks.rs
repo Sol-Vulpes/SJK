@@ -109,6 +109,8 @@ pub(crate) struct Worn {
     pub(crate) sounds: crate::saber_sound_choice::SoundChoice,
     /// The finisher worn (`crate::finishers`), a catalogue id; `None` for none.
     pub(crate) finisher: Option<&'static str>,
+    /// The SJK hilt worn (`crate::sjk_hilts`), a catalogue id; `None` for the saber's own.
+    pub(crate) hilt: Option<&'static str>,
 }
 
 /// Archived: the local player's second saber's blade skin, for two sabers: empty for the
@@ -178,7 +180,15 @@ impl Worn {
                 .fold(0, |toys, bit| toys | bit),
             sounds: crate::saber_sound_choice::SoundChoice::parse(&look.saber_sounds),
             finisher: crate::finishers::get(&look.finisher).map(|finisher| finisher.id),
+            hilt: crate::sjk_hilts::get(&look.hilt).map(|hilt| hilt.id),
         }
+    }
+
+    /// The same look with the SJK hilt `setting` (`cg_saberHilt`) chooses, while the own
+    /// profile lists it (`owned`).
+    pub(crate) fn with_hilt(mut self, setting: &str, owned: impl Fn(&str) -> bool) -> Self {
+        self.hilt = crate::sjk_hilts::own(setting, owned);
+        self
     }
 
     /// The same look with the finisher `setting` (`cg_saberFinisher`) chooses, while the
@@ -246,6 +256,7 @@ impl Worn {
             options_off2: 0,
             sounds: Default::default(),
             finisher: None,
+            hilt: None,
         }
     }
 
@@ -315,6 +326,7 @@ impl Worn {
             // The tag goes on by the frame (`looks_frame.rs`): it is not part of [`Worn`].
             tag: None,
             finisher: self.finisher.unwrap_or_default().to_owned(),
+            hilt: self.hilt.unwrap_or_default().to_owned(),
         }
     }
 }
@@ -429,6 +441,12 @@ impl Looks {
     /// range or muted on this PC).
     pub(crate) fn finisher(&self, client: usize) -> Option<&'static crate::finishers::Finisher> {
         crate::finishers::get(self.shown(client)?.finisher?)
+    }
+
+    /// The SJK hilt the player in `client` wears (`None` for none, and for a slot out of
+    /// range or muted on this PC).
+    pub(crate) fn hilt(&self, client: usize) -> Option<&'static crate::sjk_hilts::SjkHilt> {
+        crate::sjk_hilts::get(self.shown(client)?.hilt?)
     }
 
     /// Whether the player in `client` has their Illuminate holocron lit (and is not
@@ -678,6 +696,7 @@ mod tests {
             saber_sounds: String::new(),
             tag: None,
             finisher: String::new(),
+            hilt: String::new(),
         }
     }
 

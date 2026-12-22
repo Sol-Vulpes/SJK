@@ -263,7 +263,9 @@ in Simple or Interface in Advanced exposes it as **Menu text size**.
 Names keep their colour codes (`^1`...), drawn in a palette lifted to read on
 the ember-brown ground (`text::CodePalette::Legible`, which every text in the UI's
 families uses): black shows as grey, and red, green, blue and magenta are
-lighter with the same hue; the other colours are the game's.
+lighter with the same hue; the other colours are the game's. Dark letters (on a gold
+button) draw without the drop shadow light ones have, which would smear them
+(22/12/2026).
 
 `ui_gameFont` (classic game fonts) does not change the SJK UI's type; it keeps
 applying to the classic screens and the in-game text.
@@ -391,7 +393,9 @@ trading, the help cards...), the clickable ones (`key_hint_button`: the top bar'
 back, the debug panel's toggle, the loading screen's Esc), the in-game menu's tool keys,
 the search pill's `/`, and Key bindings' caps (`keycap::cap`). Same sizes and places as
 before; only the cap changed. The console's caps (drawn on its own text layer) and the
-Use prompt by the crosshair over play keep their own.
+Use prompt by the crosshair over play keep their own. The words are the same everywhere:
+a cap reads as a keyboard's does ("PgUp", "Del", "Esc"), and what the key does follows in
+lower case, a verb where there is one ("Enter open", "Esc back", "Tab next area").
 
 - **The cap**: a small glass key, a lighter top face (the line-work's wash, a white glint
   along its top edge, its own edge) standing on a darker lip (the bottom sixth of its
@@ -473,6 +477,21 @@ same way (10/12/2026, RTX 5080): its twelve tiles 3.9 us, with the effects 4.5 u
 The text reveal and the tilt add no shader work (a few text runs; four corners mapped),
 nor do the decrypt, ticker, flip words, focus cards, dock and press (text runs, a clip,
 opacity groups, a scale transform and a few rounded rectangles and icons).
+
+#### Seasonal menu
+
+While a season with snow is on (Christmas, 1 December to 6 January, by this computer's
+clock), light snow falls over the main page, under its words and pictures
+([snow.rs](../crates/sjk-viewer/src/menu/sjk/effects/snow.rs)). The days are the seasonal
+map edits' own table ([seasons.rs](../crates/sjk-viewer/src/map_edits/seasons.rs), `days`
+and `snow`), so another season is an entry there, not code. It is 60 flakes, the 16 near
+ones of five discs that fade out softly: 124 small rounded shapes whose places come from
+their number and the menu clock alone, so nothing is kept or allocated and only the
+pixels under them are drawn. It never shows over a match, on another page, or with
+`ui_effects 0`; `ui_seasonalMenu 0` (Settings > Interface > Menus, "Seasonal menu", on by
+default, live) takes it off alone. Measured on an RTX 5080 at 1920x1080 (22/12/2026,
+`ui_effects_gpu_cost`): 0.5 us of GPU time a frame, against 0.2 us for an empty pass.
+Pictures: `seasonal_menu_shots` (`world_shot_menu_effects.rs`).
 
 #### Hover backdrop
 
@@ -1347,8 +1366,10 @@ that mode for the visit and leaves the player's choice as it was.
     feed, chat and its text size) and General (Menus: menu style and text size;
     From another client: import; JoF content: its card, since 16/10/2026, and its
     auto-update switch, and the same for the Sith cloud, since 31/10/2026; SJK
-    online: check for updates, SJK chat, crash reports, settings usage, SJK
-    identity key). They are `settings::Group::Simple`.
+    online: check for updates, SJK identity, SJK chat, crash reports, settings
+    usage, SJK identity key). They are `settings::Group::Simple`. A text that sends
+    the player to a setting names the setting, not its category ("Settings > SJK
+    identity"): the two modes sort them differently, and the search finds each in both.
   - Advanced: First setup, Display, Graphics, Sound, Controls (Mouse until
     12/10/2026: it holds keyboard rows too), Key bindings, Gameplay, Interface,
     HUD, Chat, Quick wheel, Mods, Network (Chat and Mods since 12/10/2026, when
@@ -2060,7 +2081,11 @@ screen is the player's own stage, every area fixed on the 16:9 frame:
   did not answer"...) in ember, or gold for a wait that passes (full, too soon,
   a restart), a sentence of advice under it ending on the bottom row, and what
   the server said, small, when it says more than the title ("The server said:
-  was kicked: spamming"). A line no entry knows is shown as it came. Servers'
+  was kicked: spamming"; "Details: ..." for what this client or the network found, which
+  is not the server's word). A map the player lacks says where its PK3 goes, or, with
+  `cl_allowDownload 0`, to turn on Download server files; one of another version than the
+  server's says so. Windows words its network errors in its own language, so those are
+  known by their codes (`os error 10054`). A line no entry knows is shown as it came. Servers'
   string references (`@@@SERVER_IS_FULL`, `@@@WAS_KICKED`) are translated from
   the retail string tables before they reach the screen.
 - **Its buttons** stand along the bottom row at the right, each with its key
@@ -2097,7 +2122,9 @@ Its default, `auto`, shows it while `ui_menuStyle` is `sjk` and the classic
 scoreboard otherwise; a profile's saved old default (`classic`) moves to it
 once, a style chosen after that stays ([client.md](client.md#scoreboard-styles)). No panel: the columns float over
 the game, which is darkened by the UI's ground (a third everywhere, deeper behind
-the header and, from the chat column's edge, behind the columns). It fades in
+the header, at full depth down to under "Killed by" since 22/12/2026 so a bright sky
+does not wash its small lines out, and, from the chat column's edge, behind the
+columns). It fades in
 and out as the classic board does, settling into place as it opens.
 
 - **Header line:** across the top, as the other screens' top bar: the map
@@ -2344,8 +2371,10 @@ keeps its proportions.
   field as a fine line (gold while lit), Open chat. Its messages, field, Open chat and
   sender cards behave as on the main page; a sender's card shows left of the dock,
   level with the name and above the keys, where the match is clear. Without the
-  identity it says "Turn the SJK identity on to chat", as the main page does. Typing in
-  it, every key goes to the field before the console key and the game's bindings
+  identity it says "SJK identity is off: turn it on in Settings", as the main page does,
+  and while the chat is not connected neither "Nobody has said anything yet" nor the
+  field's invitation shows (it could not be sent). Typing in it, every key goes to the
+  field before the console key and the game's bindings
   (`GpuState::sjk_chat_typing`, ahead of `route_console_key`); Escape stops typing,
   and leaving the menu drops the draft.
 - **Profile card:** the main page's [profile card](#profile-card) in the bottom strip
@@ -2371,11 +2400,11 @@ keeps its proportions.
   Siege. Join sends `team free`, Spectate `team s`, and both return to the match, as
   the Team page does.
 - **Vote part**, always there on the main page while a server is known:
-  - With no vote: "VOTE", a quiet "No vote is running", a full-width Call a vote
+  - With no vote: "Vote", a quiet "No vote is running", a full-width Call a vote
     button (`call_vote`; it opens the call-vote page) and a quiet line, "A new map,
     game type or limits; kick a player".
   - **The vote on**, from what the client has (`sjk_client::VoteState`, read by
-    `sjk_client::VoteAsk`): "VOTE", "TEAM VOTE" (the player's team's) or "POLL" and
+    `sjk_client::VoteAsk`): "Vote", "Team vote" (the player's team's) or "Poll" and
     the seconds it has left (rounded down, as the HUD counts them) in gold, the count
     ("4 yes, 1 no") at the right, "Asked by" and the asker in their colours for a JA+
     poll, then the question or what is voted in words ("Map: mp/ffa3", "Restart the
@@ -2391,13 +2420,12 @@ keeps its proportions.
     vote, `teamvote`, and returns to the match, as retail's pop-up does.
 - **Keys:** in the bottom strip, centred between the left area and the column (x
   570 to 1400 at most): what has the keyboard: the
-  list's (Up Down choose, 1-7 open, Tab tools and match, or next area with the chat
-  docked, Enter open,
-  Esc resume), the bar's (Left Right choose, Tab match, Enter open, Down or Esc list), the card's
-  (Arrows choose, Tab list or chat, Enter vote, join, spectate or open, Esc list), the
-  chat's (Enter type, Tab list, Esc list; while typing Enter send, Esc stop typing,
-  Backspace erase), and a page's (Up Down choose, Enter open, report on Players, write
-  on Report a player, Esc back).
+  list's (Up Down choose, 1-7 open, Tab next area, Enter open, Esc resume), the bar's
+  (Left Right choose, Tab next area, Enter open, Down or Esc back), the card's (Arrows
+  choose, Tab next area, Enter vote, join, spectate or open, Esc back), the chat's
+  (Enter type, Tab next area, Esc back; while typing Enter send, Esc stop typing,
+  Backspace erase), and a page's (Up Down choose, Enter select, open on Call a vote,
+  report on Players, write on Report a player, Esc back).
 
 Keyboard first: on the main page Up and Down move along the list (passing over
 nothing: every entry can be taken), and 1 to 7 open its entries while the list has
@@ -2653,8 +2681,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
 - **Kybers** (the wall and the list since 25/10/2026,
   [collection_shaders.rs](../crates/sjk-viewer/src/collection_shaders.rs)): "14 of 166
   owned" (or why that is not known) over a line, beside the view switches (three bars:
-  the list; four squares: the wall) and the kinds as pills: Saber with its count, and
-  Body ("soon", not offered yet). Under the line Owned (O), Chroma (C, the kybers that
+  the list; four squares: the wall) and the kinds as pills: Saber with its count, Finishers and
+  Hilts (22/12/2026, [unlockables.md](unlockables.md#hilts), while one is listed). Under the line Owned (O), Chroma (C, the kybers that
   take the wearer's colour) and the search field (`/`, Ctrl+F) to the list's right
   edge; under them the tiers' strip: All, then each tier the player may see, the rarest
   first (Secret's first of all, only for a player who holds one), each its mark and name
@@ -2830,7 +2858,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the player's credits at the panel's top right (the credits' mark and the sum, "credits"
   under), the chosen tier's description and in gold what opening one gives ("Opening it
   gives a sealed card and 30 to 50 credits."), "Next holocron in about 20 minutes of play" with "3 of 8 in 24 h" and
-  a gold bar, and "Recent holocrons" (times in UTC): the newest ten in two columns, each a
+  a gold bar, and "Recent holocrons" (in the PC's own time): the newest ten in two columns, each a
   small picture, the tier's name, `dd/mm/yyyy HH:MM` and, for a gift, "Gift from the SJK
   team" with the note; an opened one dimmed with "Opened". Under the caption, centred on
   the holocron, Open (gold, the oldest of the tier chosen) and Open all (n) (outlined, up
@@ -3036,7 +3064,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   from Holocrons and kybers broken down", "DOOM coins, from the WHEEL OF DOOM"), and at the right "N spare copies worth M kyber
   shards", what Break down all duplicates would give (one copy of each kept, never a locked
   one, a medal's or a card's: the Forge's own sum). At y 354 the kind chips (All, Holocrons,
-  Dormant, Kybers, Finishers, Tags, Cards, each with how many are held in all; keys 1 to 7
+  Dormant, Kybers, Finishers, Hilts, Tags, Cards, each with how many are held in all; keys 1 to 8
   or a click show one kind alone) and the sort's segments (Tier, Name, Quantity) over the
   list, and the search field (`/`, Ctrl+F; [text_entry.rs](../crates/sjk-viewer/src/text_entry.rs))
   over the card. The list fills the left two thirds (to x 1188): 14 places 43 high from
@@ -3096,7 +3124,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the next kind directly, as on the Profile screen; Escape, once the kind's own uses of it
   are done (a field, a note, a card up close), comes back to the hall on that kind's
   tile, as a click on the breadcrumb's Collection does; the way back at the top still
-  leaves the Collection; hovering a thing chooses it; a click on Equip, Unequip, the toy
+  leaves the Collection, so in a kind it reads "‹ Main menu" without the Esc cap
+  (22/12/2026: "Esc Main menu" there named a key that goes to the hall); hovering a thing chooses it; a click on Equip, Unequip, the toy
   or its switch acts.
 
 ### Marks
@@ -3245,7 +3274,7 @@ the button right), taller as a centred column.
 | Page | Ghosts | Title, line | Action |
 | --- | --- | --- | --- |
 | Cards, no card held | three card outlines with "?" | No cards yet; cards come out of Holocrons (each may hold one, in Normal, Holo or Solar) | Open Holocrons · N waiting (Enter), else Find a server (Enter) |
-| Holocrons tab, none ever | a dim holocron | No holocrons yet; they drop while you play on SJK servers | Find a server |
+| Holocrons tab, none ever | a dim holocron | No holocrons yet; they drop while you play on any server | Find a server |
 | Holocrons tab, no dormant kyber | a grey crystal, in place of the four tiles | No dormant kybers yet; each achievement gives one, once, and the nearest achievement ("Next: Angler 38/50") | See Achievements |
 | Medals, none given | three medal outlines, under the rail | No medals yet; given by the SJK team by hand, for help and events | none |
 | Inventory, a search nothing owned matches | dim rows | Nothing you own matches "..."; what the search reads, Escape clears it | none |
@@ -3793,7 +3822,7 @@ window opens on the main menu or over the game menu, after the medal,
 holocron, reload, FPS and log request cards and before the News panel, never in the
 middle of play. Every card is 920 wide from x 500, as tall as what it holds, centred; its
 head is the mark (SJK's logo, or the gift box U+E028 in gold for rewards, 52), a kicker in
-gold (Rajdhani 19) and on the right the date (`dd/mm/yyyy HH:MM`, UTC) or the round; then
+gold (Rajdhani 19) and on the right the date (`dd/mm/yyyy HH:MM`, the PC's own time) or the round; then
 the title (Rajdhani 32, two lines at most). A click outside the card closes the
 announcement and the round list.
 

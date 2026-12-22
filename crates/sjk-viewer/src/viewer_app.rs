@@ -28,13 +28,67 @@ pub(super) struct ViewerApplication {
     pub(super) menu_world: menu_world::Parked,
     /// The map the first world shows, which a graphics reload loads again.
     pub(super) boot_map: String,
+    /// The first world while it is built, before there is a `gpu`.
+    pub(super) starting: Option<window_start::Starting>,
+    /// Why the graphics could not start: `app_launch::run` tells the player.
+    pub(super) failed: Option<String>,
+}
+
+impl ViewerApplication {
+    /// The graphics could not start: close, `app_launch::run` returns `error`.
+    fn fail_start(&mut self, event_loop: &ActiveEventLoop, error: &str) {
+        self.failed = Some(format!("the graphics could not start: {error}"));
+        event_loop.exit();
+    }
+
+    /// Put the first world on show once it is built.
+    fn poll_start(&mut self, event_loop: &ActiveEventLoop) {
+        let started = match self
+            .starting
+            .as_mut()
+            .and_then(window_start::Starting::poll)
+        {
+            None => return,
+            Some(Ok(started)) => started,
+            Some(Err(error)) => {
+                self.starting = None;
+                self.fail_start(event_loop, &error);
+                return;
+            }
+        };
+        self.starting = None;
+        let gpu = self.gpu.insert(*started.world);
+        gpu.is_menu_world = true;
+        gpu.graphics_reload.map = std::mem::take(&mut self.boot_map);
+        crate::menu_pictures::fit_backdrop(gpu);
+        if self.game_audio.is_none()
+            && gpu
+                .console
+                .as_ref()
+                .and_then(|c| c.bool_cvar("s_initsound"))
+                != Some(false)
+        {
+            self.game_audio = GameAudio::start();
+        }
+        gpu.configure_audio(&mut self.game_audio);
+        if let Some(address) = self.initial_connect.take() {
+            gpu.begin_address_join(address);
+        }
+        crate::decoded_image_cache::sweep();
+        crate::vfs_lifetime::log("initial world attach", gpu.vfs.as_ref());
+        for event in started.held {
+            self.window_event(event_loop, started.window, event);
+        }
+    }
 }
 
 impl ApplicationHandler for ViewerApplication {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.gpu.is_some() {
+        if self.gpu.is_some() || self.starting.is_some() {
             return;
         }
+        // The driver opens in here, which has hung: watched from now on.
+        crate::hang_watch::beat(None);
         let title = if self
             .client_menu
             .as_ref()
@@ -46,19 +100,15 @@ impl ApplicationHandler for ViewerApplication {
         } else {
             "SJK world viewer"
         };
-        // Counted as `r_resolution` will be, so a window of the default size is not
-        // resized on the first frame.
-        let high_dpi = self
-            .console
-            .as_ref()
-            .map_or(crate::settings::HIGH_DPI_DEFAULT, crate::settings::high_dpi);
         let attributes = window_icon::with_icons(
             WindowAttributes::default()
                 .with_title(title)
-                .with_inner_size(crate::settings::window_size([1280, 720], high_dpi)),
+                .with_visible(!window_start::HIDDEN_AT_FIRST)
+                .with_inner_size(window_start::inner_size(self.console.as_ref())),
         );
-        let result = (|| -> Result<GpuState, Box<dyn Error>> {
+        let result = (|| -> Result<window_start::Starting, Box<dyn Error>> {
             let window = Arc::new(event_loop.create_window(attributes)?);
+            let background = window_start::show(&window, self.console.as_mut());
             let scene = self
                 .scene
                 .take()
@@ -69,8 +119,10 @@ impl ApplicationHandler for ViewerApplication {
                 .shaders
                 .take()
                 .ok_or("viewer shader catalog was already consumed")?;
-            pollster::block_on(GpuState::new(
+            window_start::Starting::begin(
                 window,
+                background,
+                title,
                 GpuWorldInput {
                     scene,
                     bsp,
@@ -95,35 +147,12 @@ impl ApplicationHandler for ViewerApplication {
                     completed_map_changes: self.completed_map_changes,
                     remap_mode: None,
                 },
-            ))
+                self.boot_map.clone(),
+            )
         })();
         match result {
-            Ok(gpu) => {
-                let mut gpu = gpu;
-                gpu.is_menu_world = true;
-                gpu.graphics_reload.map = std::mem::take(&mut self.boot_map);
-                crate::menu_pictures::fit_backdrop(&mut gpu);
-                if self.game_audio.is_none()
-                    && gpu
-                        .console
-                        .as_ref()
-                        .and_then(|c| c.bool_cvar("s_initsound"))
-                        != Some(false)
-                {
-                    self.game_audio = GameAudio::start();
-                }
-                gpu.configure_audio(&mut self.game_audio);
-                if let Some(address) = self.initial_connect.take() {
-                    gpu.begin_address_join(address);
-                }
-                crate::decoded_image_cache::sweep();
-                crate::vfs_lifetime::log("initial world attach", gpu.vfs.as_ref());
-                self.gpu = Some(gpu);
-            }
-            Err(error) => {
-                eprintln!("sjk: failed to initialize graphics: {error}");
-                event_loop.exit();
-            }
+            Ok(starting) => self.starting = Some(starting),
+            Err(error) => self.fail_start(event_loop, &error.to_string()),
         }
     }
 
@@ -133,6 +162,18 @@ impl ApplicationHandler for ViewerApplication {
         window_id: WindowId,
         event: WindowEvent,
     ) {
+        if let Some(starting) = self
+            .starting
+            .as_mut()
+            .filter(|starting| starting.window() == window_id)
+        {
+            if event == WindowEvent::CloseRequested {
+                event_loop.exit();
+            } else {
+                starting.hold(event);
+            }
+            return;
+        }
         let Some(gpu) = self.gpu.as_mut().filter(|gpu| {
             gpu.window
                 .as_ref()
@@ -283,7 +324,25 @@ impl ApplicationHandler for ViewerApplication {
         }
     }
 
+    /// The window goes before the worlds are dropped, which waits for the driver: with a
+    /// blade still compiling that took seconds, and Windows called the game that had just
+    /// been closed frozen (hub #1209).
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(window) = self.gpu.as_ref().and_then(|gpu| gpu.window.as_ref()) {
+            window.set_visible(false);
+        } else if let Some(starting) = &self.starting {
+            starting.hide();
+        }
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.poll_start(event_loop);
+        if self.starting.is_some() {
+            let look = window_start::Starting::next_look(Instant::now());
+            event_loop.set_control_flow(ControlFlow::WaitUntil(look));
+            crate::hang_watch::beat(Some(look));
+            return;
+        }
         if let Some(gpu) = &mut self.gpu {
             let now = Instant::now();
             let maximum_fps = gpu.maximum_fps();

@@ -35,8 +35,7 @@ pub(super) fn new_sticker_lit(
 ) -> f32 {
     let s = frame.s;
     let size = height * 0.68;
-    let width = crate::text::display_width("New", size) * crate::text::style::current().scale
-        + height * 0.9;
+    let width = crate::text::styled_display_width("New", size) + height * 0.9;
     let rect = frame.rect(x, y, width, height);
     let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
         rect,

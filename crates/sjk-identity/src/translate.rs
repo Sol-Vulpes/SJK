@@ -111,6 +111,13 @@ impl TranslateError {
     }
 }
 
+impl TranslateError {
+    /// Whether asking again in a moment may do: the translator or the hub did not answer.
+    pub(crate) fn passing(&self) -> bool {
+        matches!(self, Self::Failed | Self::Hub(HubError::Network(_)))
+    }
+}
+
 impl std::fmt::Display for TranslateError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -126,6 +133,9 @@ impl std::fmt::Display for TranslateError {
             Self::Failed => f.write_str("Translation failed; try again later"),
             Self::BadText => f.write_str("Nothing to translate (1 to 300 characters)"),
             Self::BadLang => f.write_str("The translator does not know that language"),
+            Self::Hub(HubError::Network(_)) => {
+                f.write_str("The SJK hub did not answer; try again in a moment")
+            }
             Self::Hub(error) => write!(f, "Translation failed: {error}"),
         }
     }

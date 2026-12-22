@@ -3815,6 +3815,7 @@ dependencies = [
  "sjk-shell",
  "sjk-ui",
  "sjk-vfs",
+ "sjk-window-background",
  "tempfile",
  "ureq",
  "url",
@@ -3823,6 +3824,14 @@ dependencies = [
  "winit",
  "winresource",
  "zip",
+]
+
+[[package]]
+name = "sjk-window-background"
+version = "0.1.0"
+dependencies = [
+ "raw-window-handle",
+ "windows 0.62.2",
 ]
 
 [[package]]

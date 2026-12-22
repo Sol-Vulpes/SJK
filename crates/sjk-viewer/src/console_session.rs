@@ -334,7 +334,7 @@ impl ViewerConsole {
             ),
             (
                 "perfmark",
-                "perfmark <text>: a timestamped marker in the client log, to split timing                  runs (SJK_GPU_PHASES, SJK_FRAME_BUDGET) into steps",
+                "perfmark <text>: a timestamped marker in the client log, to split timing runs (SJK_GPU_PHASES, SJK_FRAME_BUDGET) into steps",
             ),
         ] {
             shell.commands.register(command, help, |_| Ok(Vec::new()))?;
@@ -1042,13 +1042,11 @@ impl ViewerConsole {
         .into_iter()
         .enumerate()
         {
-            // CS_SERVERINFO is read lossily (`GameState::server_info`, #319).
+            // Both are read lossily (`GameState::server_info`, #319).
             let info = if index == 0 {
                 game.server_info()
             } else {
-                game.config_string(index)
-                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                    .and_then(|text| sjk_protocol::InfoString::parse(text).ok())
+                game.system_info()
             };
             let mut value = info.and_then(|info| info.get_i32(name)).unwrap_or(default);
             if name == "pmove_msec" {

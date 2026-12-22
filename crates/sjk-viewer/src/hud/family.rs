@@ -268,9 +268,15 @@ impl HudOverlay {
                 bottom = bottom.max((inventory_top + row as f32 * 26.0) * s);
             }
         }
+        // The game HUD has its own score line ("Score: 7"); this one stood over its Force
+        // gauge saying the same. It stays where it says more (the team scores) or where the
+        // player put it.
+        let repeats = self.menu_score
+            && self.family.score_offset == [0.0; 2]
+            && !self.score_text.contains('/');
         for (enabled, id, y, offset) in [
             (
-                self.family.score != 0,
+                self.family.score != 0 && !repeats,
                 315,
                 viewport[1] - 160.0 * s,
                 self.family.score_offset,
@@ -414,6 +420,40 @@ mod tests {
                 assert_eq!(permanent, list as usize);
             }
         }
+    }
+
+    /// One score on the screen: with the game HUD's own line the layouts' line stands
+    /// down, unless it carries the team scores or the player moved it.
+    #[test]
+    fn the_score_line_does_not_repeat_the_game_huds() {
+        let font = crate::text::load_modern(1.0, None).unwrap().font;
+        let shown = |menu_score, text: &str, offset| {
+            let mut hud = HudOverlay::new();
+            hud.menu_score = menu_score;
+            hud.score_text.push_str(text);
+            hud.family.score_offset = offset;
+            hud.layout(
+                &font,
+                HudLook::Game,
+                [1920.0, 1080.0],
+                1.0,
+                HudVisibility::from_console(None),
+                0,
+            );
+            hud.draw_list().commands().iter().any(|command| {
+                matches!(
+                    command,
+                    DrawCommand::Text {
+                        text: TextId(315),
+                        ..
+                    }
+                )
+            })
+        };
+        assert!(shown(false, "SCORE 7", [0.0; 2]));
+        assert!(!shown(true, "SCORE 7", [0.0; 2]));
+        assert!(shown(true, "SCORE 7 / 3 / 5", [0.0; 2]));
+        assert!(shown(true, "SCORE 7", [-40.0, 0.0]));
     }
 
     /// The layouts keep their own match clock unless `cg_drawTimerUpperRight` moves it to

@@ -390,7 +390,16 @@ report was written (a fast fail `0xC0000409`, which no handler sees, a crash the
 could not report, or the game killed), it keeps a report `SJK closed with exit code
 0xC0000409: it stopped itself on an error it could not recover from, caught by the crash
 guard after 12 s` (the launcher's words for the codes). Then it removes the marker and
-ends. The guard follows `cl_crashReports`: it reads `config.cfg` and the game tells it
+ends. Exit code 1 is the game ended from outside (Task Manager, `taskkill`); SJK's own
+exit 1, after an error at start, leaves no marker.
+
+A PC shut down with the game open is no crash (since 22/12/2026): the guard asks Windows
+to be ended after ordinary programs (`SetProcessShutdownParameters`), and when the
+session is ending as the game goes (`SM_SHUTTINGDOWN`) it removes the marker and reports
+nothing, unless the exit code is an error's (`0xC0000000` and up). Most reports with exit
+code 0, and many of a marker found at the next start, had hours or days before that
+start; that they were shutdowns is inferred from it, not seen, and a real shutdown has
+not been tried with this. The guard follows `cl_crashReports`: it reads `config.cfg` and the game tells it
 each change. Not on Linux or macOS, where the marker alone still tells an unclean exit.
 
 **Freezes** (since 18/12/2026, after the joins that froze on 2026.1218.1 reached the hub
@@ -400,9 +409,10 @@ respond). [hang_watch.rs](../crates/sjk-viewer/src/hang_watch.rs) is a watchdog 
 winit calls after each batch of events, minimised or hidden too (the loop still wakes at
 its frame deadline); a beat says until when the loop may sleep, and that time never
 counts, nor a pause of the whole process (the watchdog's own one-second look coming 4 s
-late or more: the PC asleep, a debugger). Nothing is watched before the first beat, so
-the start before the window is not. 8 s without a beat (past Windows' 5 s "not
-responding", and longer than the loads the loop runs inline take) makes the watchdog
+late or more: the PC asleep, a debugger). Nothing is watched before the first beat, which
+comes just before the window and the graphics device are made: a driver that hangs there
+is recorded too (since 22/12/2026; before, nothing was until the first world stood). 6 s
+without a beat (past Windows' 5 s "not responding"; 8 s until 22/12/2026) makes the watchdog
 ask the guard, once per freeze, for the stacks: on a connection of its own (a dump
 request ends its connection in `minidumper`, and the crash handler's must stay), it sends
 the main thread's id, its own and the time frozen, then asks for a dump without an
@@ -412,7 +422,7 @@ walks every thread's stack with the same unwind tables, deletes the dump and wri
 (not into the trail, whose lines before the freeze the report's log is for):
 
 ```text
-Main thread 14212, no frame for 8 s:
+Main thread 14212, no frame for 6 s:
   0: ntdll.dll+0x16a054
   1: ntdll.dll+0x88fd2
   2: KERNELBASE.dll+0xddce7
@@ -443,7 +453,7 @@ Task Manager), the guard's exit-code report carries it as its backtrace, its thr
 ```text
 SJK closed with exit code 0xCFFFFFFF, caught by the crash guard after 312 s
 It had stopped responding: a freeze of 40 s, the main thread showing no frame until the
-end. Every thread's stack, taken 8 s into the freeze, is the backtrace.
+end. Every thread's stack, taken 6 s into the freeze, is the backtrace.
 ```
 
 If beats come again, the game recovered: the watchdog removes the file, so no report
@@ -483,7 +493,8 @@ The hub groups reports by kind, the location's file and the message's first line
 aside), so one bug across builds is one group; staff read them on the Staff page's
 Crashes tab ([Log requests](#log-requests)).
 
-After a lost graphics device every panic is one group (`gpu_guard::lost_report`, since
+After a lost graphics device (often a GPU busy for over a second until 22/12/2026, see
+[GPU memory](rendering.md#gpu-memory)) every panic is one group (`gpu_guard::lost_report`, since
 13/12/2026): the message starts with the line `GPU device lost`, then what wgpu said and
 the card's video memory at the loss, then `then at <place>:` and the panic's own message;
 the location is `crates/sjk-viewer/src/gpu_guard.rs`. Before, each buffer the lost device

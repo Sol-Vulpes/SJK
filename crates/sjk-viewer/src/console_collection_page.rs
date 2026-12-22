@@ -128,6 +128,9 @@ impl ViewerConsole {
             PanelAction::WearFinisher(id) => {
                 let _ = self.set_cvar(crate::finishers::CVAR, id);
             }
+            PanelAction::WearHilt(id) => {
+                let _ = self.set_cvar(crate::sjk_hilts::CVAR, id);
+            }
             PanelAction::WearSecond(id) => {
                 let _ = self.set_cvar(crate::looks::SECOND_CVAR, id);
             }
@@ -485,6 +488,10 @@ impl ViewerConsole {
             .unwrap_or_default()
             .to_owned();
         let gif_tags = self.bool_cvar(crate::tags::GIF_SHOW_CVAR) == Some(true);
+        let hilt = self
+            .text_cvar(crate::sjk_hilts::CVAR)
+            .unwrap_or_default()
+            .to_owned();
         let finisher = self
             .text_cvar(crate::finishers::CVAR)
             .unwrap_or_default()
@@ -570,6 +577,7 @@ impl ViewerConsole {
                 tag: &tag,
                 tag_finish: &tag_finish,
                 finisher: &finisher,
+                hilt: &hilt,
                 gif_tags,
                 favourites: &favourites,
             };
@@ -602,6 +610,7 @@ impl ViewerConsole {
             tag: &tag,
             tag_finish: &tag_finish,
             finisher: &finisher,
+            hilt: &hilt,
             gif_tags,
             favourites: &favourites,
         };
@@ -783,10 +792,10 @@ impl ViewerConsole {
         self.collection_panel.open_loadouts_for_shot(store);
     }
 
-    /// Show the Shaders tab's Finishers page, for a world shot.
+    /// Show the Shaders tab's Finishers or Hilts page, for a world shot.
     #[cfg(test)]
-    pub(crate) fn preview_finishers(&mut self) {
-        self.collection_panel.show_finishers();
+    pub(crate) fn preview_extras(&mut self, page: super::collection_panel::SaberPage) {
+        self.collection_panel.show_extras(page);
     }
 
     /// Open the page on its own on `tab` with `unlocks` in place of the own profile's,

@@ -368,7 +368,7 @@ pub(super) fn card_controls(
         });
     } else if extras.controls.takes(Control::CallVote) {
         let s = frame.s;
-        caption(canvas, frame, "VOTE", "");
+        caption(canvas, frame, "Vote", "");
         text(
             canvas,
             TextFamily::Body,
@@ -475,9 +475,9 @@ fn vote_part(
     // Rounded down, as the HUD's vote card counts.
     let seconds = card.vote_ms.max(0) / 1_000;
     let kind = match (card.vote_poll, card.vote_team) {
-        (true, _) => "POLL",
-        (false, true) => "TEAM VOTE",
-        (false, false) => "VOTE",
+        (true, _) => "Poll",
+        (false, true) => "Team vote",
+        (false, false) => "Vote",
     };
     caption(
         canvas,

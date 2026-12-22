@@ -400,11 +400,11 @@ impl Panel {
         );
         let (line, colour) = match inputs.chat {
             _ if !inputs.enabled => (
-                "SJK chat is off (Settings > Network > SJK chat)".to_owned(),
+                "SJK chat is off: turn it on in Settings > SJK chat".to_owned(),
                 color::ember(),
             ),
             None => (
-                "The SJK identity is off: turn it on to chat (Settings > Network)".to_owned(),
+                "SJK identity is off: to chat, turn it on in Settings > SJK identity".to_owned(),
                 color::ember(),
             ),
             Some(_) if reaction_error.is_some() => {
@@ -497,7 +497,7 @@ impl Panel {
         for (index, (message, laid)) in messages.range(first..end).zip(&laid).enumerate() {
             let token = MESSAGE_BASE + index as u16;
             let tall = laid.height();
-            let row = [LIST_X - 18.0, y - 4.0, LIST_WIDTH + 18.0, tall - 4.0];
+            let row = [LIST_X - 18.0, y - 4.0, LIST_WIDTH + 36.0, tall - 4.0];
             if self.focus == token || self.selected == Some(message.id) {
                 crate::menu::sjk::lit::focus_band(&mut self.ui, frame, row);
             } else {
@@ -2484,7 +2484,7 @@ mod tests {
             panel
                 .ui
                 .text_runs()
-                .any(|run| run.starts_with("The SJK identity is off"))
+                .any(|run| run.starts_with("SJK identity is off"))
         );
         off.enabled = false;
         panel.build_with(&off, &fonts.font, [1920.0, 1080.0]);

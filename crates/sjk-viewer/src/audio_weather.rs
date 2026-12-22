@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::weather::lightning::{Cue, GUSTS, THUNDER_CLOSE, THUNDER_DISTANT};
-use crate::weather::sound::{CUE_VOLUME, Levels, RAIN_LOOP, RAIN_VOLUME, WIND_LOOP, WIND_VOLUME};
+use crate::weather::sound::{
+    CUE_VOLUME, Levels, RAIN_LOOP, RAIN_RECORDINGS, RAIN_VOLUME, WIND_LOOP, WIND_VOLUME,
+};
 
 /// The loops' sources: no entity's, so nothing mutes or moves them.
 const RAIN_SOURCE: SourceId = SourceId(0x6300_0000);
@@ -14,6 +16,17 @@ const CUE_SOURCE: SourceId = SourceId(0x6300_0002);
 const CUE_LONGEST: std::time::Duration = std::time::Duration::from_secs(12);
 
 impl GameAudio {
+    /// The game's rain recordings the map's or the server's own ambience may loop
+    /// ([`RAIN_RECORDINGS`]), while the weather is off (`r_weather 0`): they are left out
+    /// of the frame's loops, as the rain they go with is not drawn. None with it on.
+    pub(super) fn hushed_rain(&self) -> [Option<SoundHandle>; RAIN_RECORDINGS.len()] {
+        if self.weather_off {
+            RAIN_RECORDINGS.map(|path| self.find_handle(path))
+        } else {
+            [None; RAIN_RECORDINGS.len()]
+        }
+    }
+
     /// The rain and wind heard this frame; their loops are registered the first time
     /// they are heard in this audio generation, from `vfs`.
     pub(crate) fn set_weather(&mut self, vfs: Option<&VirtualFileSystem>, levels: Levels) {

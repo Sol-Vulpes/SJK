@@ -1195,11 +1195,10 @@ impl PlayerMenu {
             .scroll_region(HILT_SCROLL + list as u16, frame.rect(x, y, width, height));
         let field_x = search.map(|field| x + width - 12.0 - field);
         // The heading's rule runs to the field, or is left out where only a stub
-        // of it would show (beside Dual's "Left hand"; the kit puts the rule 8.5
-        // pixels a character and 22 after the label).
+        // of it would show (beside Dual's "Left hand").
         let rule_width = field_x.map_or(width - 34.0, |field_x| {
             let room = field_x - 16.0 - (x + 22.0);
-            let label = 8.5 * heading.chars().count() as f32 + 22.0;
+            let label = kit::heading_width(heading);
             if room - label < 24.0 { 0.0 } else { room }
         });
         kit::heading(

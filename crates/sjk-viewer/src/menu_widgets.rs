@@ -332,7 +332,7 @@ impl MenuCanvas {
             return;
         }
         let message = format!(
-            "menu canvas overflow: {} pointer areas or text runs dropped              (limits {MAX_WIDGETS} areas, {} text runs), {} of {} draw commands",
+            "menu canvas overflow: {} pointer areas or text runs dropped (limits {MAX_WIDGETS} areas, {} text runs), {} of {} draw commands",
             self.dropped,
             self.text.len(),
             self.draw.len(),

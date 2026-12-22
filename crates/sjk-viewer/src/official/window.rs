@@ -774,7 +774,9 @@ fn rounds_page(
     } else {
         "REWARD ROUND".to_owned()
     };
-    let date = round.map_or_else(String::new, |round| crate::holocrons::when_text(round.at));
+    let date = round.map_or_else(String::new, |round| {
+        sjk_identity::history::local_date_time(round.at)
+    });
     head(ui, frame, top, true, &place, &date);
     let heading = match round {
         Some(round) => plain_line(&round.title, sjk_identity::news::TITLE_MAX),

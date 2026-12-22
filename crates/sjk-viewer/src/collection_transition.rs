@@ -22,12 +22,13 @@ pub(crate) const FADE_MS: u64 = 120;
 /// How far a slide starts from its place, frame pixels.
 pub(crate) const SLIDE_FROM: f32 = 60.0;
 
-/// What the Collection shows: the hall, or a kind (the Finishers pill a kind of its own).
+/// What the Collection shows: the hall, or a kind (the Finishers and Hilts pills kinds of
+/// their own).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Place {
     pub(crate) hall: bool,
     pub(crate) tab: Tab,
-    pub(crate) finishers: bool,
+    pub(crate) page: super::SaberPage,
 }
 
 /// The motion playing.
@@ -116,9 +117,10 @@ impl Transition {
     }
 }
 
-/// A kind's place in the order Ctrl+Tab goes through (Finishers after Kybers).
+/// A kind's place in the order Ctrl+Tab goes through (Finishers, then
+/// Hilts, after Kybers).
 fn order(place: Place) -> f32 {
-    place.tab.index() as f32 + if place.finishers { 0.5 } else { 0.0 }
+    place.tab.index() as f32 + place.page.index() as f32 * 0.25
 }
 
 /// `t` eased out (cubic): fast at first, settling at the end.
@@ -156,13 +158,13 @@ mod tests {
     const HALL: Place = Place {
         hall: true,
         tab: Tab::Shaders,
-        finishers: false,
+        page: super::super::SaberPage::Shaders,
     };
     const fn kind(tab: Tab) -> Place {
         Place {
             hall: false,
             tab,
-            finishers: false,
+            page: super::super::SaberPage::Shaders,
         }
     }
 

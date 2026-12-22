@@ -11,8 +11,9 @@ use std::time::Duration;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{
     GetExitCodeProcess, INFINITE, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SYNCHRONIZE, WaitForSingleObject,
+    PROCESS_SYNCHRONIZE, SetProcessShutdownParameters, WaitForSingleObject,
 };
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
 
 /// The message kind that says the next dump is of a frozen game, not of a crash:
 /// the main thread's id, the watchdog's id (both `u32`) and the milliseconds since the
@@ -155,6 +156,23 @@ pub fn watch(socket: &Path, game: u32, watcher: Arc<dyn Watcher>) -> io::Result<
     let _ = serving.join();
     let _ = std::fs::remove_file(socket);
     exit
+}
+
+/// Have Windows end this process after the ordinary ones when the PC shuts down or the
+/// player logs off: the helper then sees the game go first, and why ([`session_ending`]).
+pub fn end_after_the_game() {
+    /// Below 0x280, every program's level unless it asks: higher levels end first, and
+    /// 0x100 to 0x1FF is the range an application may take to end late.
+    const LEVEL: u32 = 0x100;
+    // SAFETY: SetProcessShutdownParameters takes plain values and sets this process's own
+    // shutdown order; a refusal leaves the default order.
+    let _ = unsafe { SetProcessShutdownParameters(LEVEL, 0) };
+}
+
+/// Whether Windows is ending this session: shutting down, restarting or logging off.
+pub fn session_ending() -> bool {
+    // SAFETY: GetSystemMetrics takes a plain index and reads a number.
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
 }
 
 struct Handler {
@@ -476,6 +494,20 @@ mod tests {
         assert!(text.contains("\"test worker\""), "{text}");
         assert!(!seen.dump.exists(), "the dump is deleted once read");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_session_is_not_ending_while_tests_run() {
+        // The real answer needs a shutdown; this pins the metric's index and its zero.
+        assert!(!session_ending());
+        end_after_the_game();
+        let (mut level, mut flags) = (0, 0);
+        // SAFETY: both are valid places for the two results.
+        unsafe {
+            windows::Win32::System::Threading::GetProcessShutdownParameters(&mut level, &mut flags)
+        }
+        .unwrap();
+        assert_eq!(level, 0x100);
     }
 
     #[test]

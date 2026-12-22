@@ -81,6 +81,7 @@ impl Rarity {
 /// The saber smiths: who gave a shader's idea ([`Unlockable::smith`]).
 pub(crate) const SOL: &str = "Sol";
 pub(crate) const CREYON: &str = "Creyon";
+pub(crate) const SLASH: &str = "Slash";
 
 /// How to get a shader that holocrons drop ([`Unlockable::how_to_get`]).
 pub(crate) const FROM_HOLOCRONS: &str = "Found in holocrons.";
@@ -116,15 +117,17 @@ pub(crate) const FROM_MYSTERY_BOXES: &str =
 /// ([`crate::economy::blade_cards`]). Before, the card brought the base blade itself (Sol's
 /// the Sun from 20/10/2026, Creyon's the Moon from 26/10/2026) and a Solar copy unlocked the
 /// base blade's extras. The hub's table is `cards::SIGNATURES` and says so in the unlock's
-/// `card`; a new signature adds an entry here and there.
-pub(crate) const SIGNATURE_BLADES: [(&str, &str, &str); 3] = [
-    ("saber_sun_sol", "sjk_alpha_000", "saber_sun"),
-    ("saber_moon_creyon", "sjk_alpha_002", "saber_moon"),
+/// `card`; a new signature adds an entry here and there. Slash's Anduril (22/12/2026) has no
+/// base blade: it is a look of its own, and his card crafts nothing.
+pub(crate) const SIGNATURE_BLADES: [(&str, &str, Option<&str>); 4] = [
+    ("saber_sun_sol", "sjk_alpha_000", Some("saber_sun")),
+    ("saber_moon_creyon", "sjk_alpha_002", Some("saber_moon")),
     (
         "saber_varykino_blossom_kushina",
         "sjk_alpha_014",
-        "saber_varykino_blossom",
+        Some("saber_varykino_blossom"),
     ),
+    ("saber_anduril", "sjk_alpha_005", None),
 ];
 
 /// The card whose Solar copy brings blade `id` ([`SIGNATURE_BLADES`]), if one does.
@@ -136,28 +139,29 @@ pub(crate) fn card_bringing(id: &str) -> Option<&'static str> {
 }
 
 /// The base blade signature blade `id` is the Secret version of, `id` itself for any other
-/// skin: the shader it is drawn with ([`crate::blade_signatures::of`]).
+/// skin and for one with no base: the shader it is drawn with ([`crate::blade_signatures::of`]).
 pub(crate) fn signature_base(id: &str) -> &str {
     SIGNATURE_BLADES
         .iter()
         .find(|(blade, _, _)| *blade == id)
-        .map_or(id, |(_, _, base)| *base)
+        .and_then(|(_, _, base)| *base)
+        .unwrap_or(id)
 }
 
 /// The signature blade of skin `base` (its Secret version), if it has one.
 pub(crate) fn signature_of_base(base: &str) -> Option<&'static str> {
     SIGNATURE_BLADES
         .iter()
-        .find(|(_, _, of)| *of == base)
+        .find(|(_, _, of)| *of == Some(base))
         .map(|(blade, _, _)| *blade)
 }
 
-/// The base blade card `card` crafts for less, if it is a signature card.
+/// The base blade card `card` crafts for less, if it is a signature card with one.
 pub(crate) fn signature_card_base(card: &str) -> Option<&'static str> {
     SIGNATURE_BLADES
         .iter()
         .find(|(_, of, _)| *of == card)
-        .map(|(_, _, base)| *base)
+        .and_then(|(_, _, base)| *base)
 }
 
 /// One unlockable of the catalogue.
@@ -228,7 +232,7 @@ pub(crate) fn blade_skin_named(word: &str) -> Option<&'static Unlockable> {
 }
 
 /// Every unlockable, in the hub's catalogue order (the order profiles list them in).
-pub(crate) static ALL: [Unlockable; 305] = [
+pub(crate) static ALL: [Unlockable; 306] = [
     Unlockable {
         id: "saber_sun",
         number: 1,
@@ -4208,6 +4212,21 @@ pub(crate) static ALL: [Unlockable; 305] = [
         description: "Kushina's own Varykino Blossom: the blade of her idea, with the extras only it may switch on.",
         how_to_get: "Comes with a Solar copy of Kushina's card (SJK Alpha 014), for as long as you hold it. Never found, sold or traded.",
     },
+    // 22/12/2026: Slash's signature blade, his own idea: a steel sword, not a blade of light,
+    // the first with no base blade ([`SIGNATURE_BLADES`]).
+    Unlockable {
+        id: "saber_anduril",
+        number: 306,
+        name: "Anduril blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SLASH,
+        description: "The Flame of the West, Slash's idea: a true sword of bright steel, its name cut down it in silver runes that flash on a swing and blaze on a clash. Lit, seven broken shards of light draw together and are one blade again.",
+        how_to_get: "Comes with a Solar copy of Slash's card (SJK Alpha 005), for as long as you hold it. Never found, sold or traded.",
+    },
 ];
 
 /// The unlockable `id` names (spaces round it and case ignored), if this client knows it.
@@ -4755,7 +4774,7 @@ mod tests {
                 "saber_moon_creyon",
             ]
         );
-        assert!(blade_skins().all(|skin| [SOL, CREYON].contains(&skin.smith)));
+        assert!(blade_skins().all(|skin| [SOL, CREYON, SLASH].contains(&skin.smith)));
     }
 
     /// Sol's tiers (10/10/2026; 26 blades moved 20/10/2026 after Sol's review, 38 more 21/10/2026;
@@ -5102,6 +5121,7 @@ mod tests {
                 "saber_sun_sol",
                 "saber_moon_creyon",
                 "saber_varykino_blossom_kushina",
+                "saber_anduril",
             ]
         );
         let order = blade_skins_by_tier();
@@ -5242,15 +5262,23 @@ mod tests {
                 blade_skin(blade).map(|skin| skin.tier),
                 Some(Rarity::Secret)
             );
+            assert!(!card.is_empty());
+            assert_eq!(card_bringing(blade), Some(card));
+            assert!(crate::blade_signatures::of(blade).is_some(), "{blade}");
+            assert_eq!(signature_card_base(card), base);
+            let Some(base) = base else {
+                // One of its own (Anduril): drawn with its own shader, the version of nothing.
+                assert_eq!(signature_base(blade), blade);
+                assert_eq!(signature_of_base(blade), None);
+                continue;
+            };
             assert!(
                 blade_skin(base).is_some_and(|skin| skin.droppable),
                 "{base}"
             );
             assert!(crate::blade_signatures::of(base).is_some(), "{base}");
-            assert!(!card.is_empty());
             assert_eq!(signature_base(blade), base);
             assert_eq!(signature_of_base(base), Some(blade));
-            assert_eq!(signature_card_base(card), Some(base));
         }
         assert_eq!(card_bringing("saber_sun_sol"), Some("sjk_alpha_000"));
         assert_eq!(card_bringing("saber_moon_creyon"), Some("sjk_alpha_002"));
@@ -5843,6 +5871,7 @@ mod tests {
                     "saber_varykino_blossom_kushina",
                     "Kushina's Varykino Blossom blade",
                 ),
+                ("saber_anduril", "Anduril blade"),
             ]
         );
         assert!(ALL.iter().all(Unlockable::is_blade_skin));

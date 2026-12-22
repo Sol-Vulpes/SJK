@@ -1725,7 +1725,7 @@ fn padlock(ui: &mut MenuCanvas, frame: &Frame, [cx, cy]: [f32; 2], colour: Color
 fn favourites_chip(ui: &mut MenuCanvas, frame: &Frame, on: bool, [right, y]: [f32; 2]) {
     let s = frame.s;
     let words = "Favourites";
-    let width = crate::text::display_width(words, 15.0) + 50.0;
+    let width = crate::text::styled_display_width(words, 15.0) + 50.0;
     let rect = frame.rect(right - width, y, width, 28.0);
     let hovered = ui.token_hovered(FAVOURITES_TOKEN);
     if on || hovered {

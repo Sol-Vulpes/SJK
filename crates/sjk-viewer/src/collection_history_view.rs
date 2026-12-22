@@ -92,7 +92,7 @@ impl Panel {
             } else if inputs.snapshot.is_none() || !inputs.enabled {
                 (
                     "History unavailable",
-                    "The SJK identity is off: turn it on with cl_identity 1.",
+                    "Your history is kept on the SJK hub: turn on Settings > SJK identity to see it.",
                 )
             } else if history.filter != Filter::All {
                 ("Nothing yet", "Nothing of this kind in what was read.")

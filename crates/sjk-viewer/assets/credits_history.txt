@@ -9,6 +9,134 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 22/12/2026 | - | Release 2026.1222.1
+- 84abf38 |  | Release 2026.1222.1
++ 22/12/2026 | - | Windows: SJK starts full screen at once, no small white window first
+- b36f675 |  | Windows: SJK starts full screen at once, no small white window first
++ 22/12/2026 | - | HUD score: only the game HUD's own one hides it; the download hint names the setting
+- 9005693 |  | HUD score: only the game HUD's own one hides it; the download hint names the setting
++ 22/12/2026 | - | First setup: the look pictures taken again, the score once
+- 3634258 |  | First setup: the look pictures taken again, the score once
++ 22/12/2026 | - | Holocron finds, announcements and reward rounds in the PC's own time
+- 78da52a |  | Holocron finds, announcements and reward rounds in the PC's own time
++ 22/12/2026 | - | Search pills: a narrow one asks in one word instead of a cut one
+- cde300b |  | Search pills: a narrow one asks in one word instead of a cut one
++ 22/12/2026 | - | Menus: the last widths follow the text size, and messages name a setting
+- 6c0fbaa |  | Menus: the last widths follow the text size, and messages name a setting
++ 22/12/2026 | - | Interface review: changelog, debug panel and status
+- 063f809 |  | Interface review: changelog, debug panel and status
++ 22/12/2026 | - | Match limits of one read "1 minute", not "1 minutes"
+- a8d5850 |  | Match limits of one read "1 minute", not "1 minutes"
++ 22/12/2026 | - | Holocrons and Cards: say that holocrons drop on any server
+- 6ee6043 |  | Holocrons and Cards: say that holocrons drop on any server
++ 22/12/2026 | - | Key hints: one way to write the caps and their words
+- b32d47d |  | Key hints: one way to write the caps and their words
++ 22/12/2026 | - | World shots: any size, the HUD's passing moments, and no Discord status
+- 38952c5 |  | World shots: any size, the HUD's passing moments, and no Discord status
++ 22/12/2026 | - | Format the match limits and the shots
+- 1d1743e |  | Format the match limits and the shots
++ 22/12/2026 | - | Scoreboard: its header stays readable over a bright sky
+- 5208661 |  | Scoreboard: its header stays readable over a bright sky
++ 22/12/2026 | - | Esc menu: the same words for the same keys, and no capitals
+- 2e0c246 |  | Esc menu: the same words for the same keys, and no capitals
++ 22/12/2026 | - | Chat dock: say only why the chat is off
+- 9d42fce |  | Chat dock: say only why the chat is off
++ 22/12/2026 | - | Settings: SJK identity in the Simple list, and directions that lead to a row
+- 40fba5c |  | Settings: SJK identity in the Simple list, and directions that lead to a row
++ 22/12/2026 | - | Texts: no runs of spaces inside a sentence
+- e88aa8e |  | Texts: no runs of spaces inside a sentence
++ 22/12/2026 | - | Collection: the bake notice no longer covers the keys
+- 6c8c741 |  | Collection: the bake notice no longer covers the keys
++ 22/12/2026 | - | Forge shop: nothing cut or overlapping with larger text
+- c27551d |  | Forge shop: nothing cut or overlapping with larger text
++ 22/12/2026 | - | Main page: the hint reads with its own entry
+- ec7ca71 |  | Main page: the hint reads with its own entry
++ 22/12/2026 | - | Headings: the rule keeps the same distance from every heading
+- 0791613 |  | Headings: the rule keeps the same distance from every heading
++ 22/12/2026 | - | SJK chat: the chosen message's plate goes past its time
+- 3f56599 |  | SJK chat: the chosen message's plate goes past its time
++ 22/12/2026 | - | World shots: the selectors and the player card show
+- d4dc824 |  | World shots: the selectors and the player card show
++ 22/12/2026 | - | HUD: one score, and the feats stand under a vote
+- 84fa493 |  | HUD: one score, and the feats stand under a vote
++ 22/12/2026 | - | Text: small letters keep their edges, dark ones on gold have no shadow
+- 7e6d44f |  | Text: small letters keep their edges, dark ones on gold have no shadow
++ 22/12/2026 | - | Player card and vote: a black name reads on the dark card
+- 47666bd |  | Player card and vote: a black name reads on the dark card
++ 22/12/2026 | - | First setup: "Your setup" in words, as the other headings
+- 12a68d2 |  | First setup: "Your setup" in words, as the other headings
++ 22/12/2026 | - | World shots: the Force and item selectors really show
+- f3a91db |  | World shots: the Force and item selectors really show
++ 22/12/2026 | - | Collection: nothing cut with wider letter spacing
+- 88be25a |  | Collection: nothing cut with wider letter spacing
++ 22/12/2026 | - | Quick wheel editor: the picker's title is measured, not guessed
+- a3a894e |  | Quick wheel editor: the picker's title is measured, not guessed
++ 22/12/2026 | - | First setup: say where to find it again in the menus, not by its command
+- 253720f |  | First setup: say where to find it again in the menus, not by its command
++ 22/12/2026 | - | Players page: "Bot" as on the scoreboard
+- 6608c5f |  | Players page: "Bot" as on the scoreboard
++ 22/12/2026 | - | News: a credit that names several reports stays in one piece
+- aa8299a |  | News: a credit that names several reports stays in one piece
++ 22/12/2026 | - | Collection: no Esc cap on the way out while Escape goes to the hall
+- b3cb90b |  | Collection: no Esc cap on the way out while Escape goes to the hall
++ 22/12/2026 | - | Collection: its title keeps its place between the hall and a kind
+- 2e091a6 |  | Collection: its title keeps its place between the hall and a kind
++ 22/12/2026 | - | Player card tests: a description back over its own test
+- 0076145 |  | Player card tests: a description back over its own test
++ 22/12/2026 | - | Memory and load times: changelog, debug panel and status
+- aa228f5 |  | Memory and load times: changelog, debug panel and status
++ 22/12/2026 | - | Open each PK3 once, on several threads, and read it without a lock
+- 9323930 |  | Open each PK3 once, on several threads, and read it without a lock
++ 22/12/2026 | - | Make the mip chains with a quicker resize, the same to the byte
+- 0c1140d |  | Make the mip chains with a quicker resize, the same to the byte
++ 22/12/2026 | - | Measure world builds and full servers, off the Discord status
+- c490cb8 |  | Measure world builds and full servers, off the Discord status
++ 22/12/2026 | - | Play borrowed emote clips from the rig they were made on
+- 732d454 |  | Play borrowed emote clips from the rig they were made on
++ 22/12/2026 | - | Load maps with many lamps faster under source lighting
+- 0f2145a |  | Load maps with many lamps faster under source lighting
++ 22/12/2026 | - | Make a map's effect pictures while its materials are made
+- 0285827 |  | Make a map's effect pictures while its materials are made
++ 22/12/2026 | - | Stop copying the emote names and the server's settings every frame
+- 2ee0846 |  | Stop copying the emote names and the server's settings every frame
++ 22/12/2026 | - | Add a joining player's model in small steps, its textures only once
+- cda52f1 |  | Add a joining player's model in small steps, its textures only once
++ 22/12/2026 | - | Bug fixes and seasonal menu: changelog, debug panel and status
+- c9a80a8 |  | Bug fixes and seasonal menu: changelog, debug panel and status
++ 22/12/2026 | - | Site, README and the ZIP's README-SJK.txt say what SJK is today
+- a8bd077 |  | Site, README and the ZIP's README-SJK.txt say what SJK is today
++ 22/12/2026 | - | Translator: a hub that is restarting is asked once more, then said plainly
+- be228b7 |  | Translator: a hub that is restarting is asked once more, then said plainly
++ 22/12/2026 | - | Weather off: the map's or server's own rain is not heard either
+- 84d4ea3 |  | Weather off: the map's or server's own rain is not heard either
++ 22/12/2026 | - | Servers and players with accented names: joined, counted, shown
+- ca7389e |  | Servers and players with accented names: joined, counted, shown
++ 22/12/2026 | - | A failed join or start says what to do
+- 93e5fa7 |  | A failed join or start says what to do
++ 22/12/2026 | - | A downloaded map's effect, rig or vehicle can no longer end the game
+- 15b1cea |  | A downloaded map's effect, rig or vehicle can no longer end the game
++ 22/12/2026 | - | Seasonal menu: light snow over the SJK main page around Christmas
+- 7a30185 |  | Seasonal menu: light snow over the SJK main page around Christmas
++ 22/12/2026 | - | Stability fixes: changelog, debug panel and status
+- 1818d35 |  | Stability fixes: changelog, debug panel and status
++ 22/12/2026 | - | Crash guard: a PC shut down with the game open is no crash
+- bb14428 |  | Crash guard: a PC shut down with the game open is no crash
++ 22/12/2026 | - | Build the first world in the background, so a slow first start is no freeze
+- a1a4552 |  | Build the first world in the background, so a slow first start is no freeze
++ 22/12/2026 | - | Hide the window as soon as the game is closed
+- 9570ba1 |  | Hide the window as soon as the game is closed
++ 22/12/2026 | - | Graphics reload on a server: no second copy of the shared textures
+- 1359004 |  | Graphics reload on a server: no second copy of the shared textures
++ 22/12/2026 | - | A graphics card busy for over a second no longer closes the game
+- 8aa6987 |  | A graphics card busy for over a second no longer closes the game
++ 22/12/2026 | - | Credits history: batch of 22/12
+- 611e6ad |  | Credits history: batch of 22/12
++ 22/12/2026 | - | Batch 22/12: credits, debug panel and texts for #521, #522 and #523
+- 9485aa1 |  | Batch 22/12: credits, debug panel and texts for #521, #522 and #523
++ 21/12/2026 | - | Release 2026.1221.1
+- 723c4b7 |  | Release 2026.1221.1
++ 21/12/2026 | - | Credits history: batch of 21/12
+- 79a088d |  | Credits history: batch of 21/12
 + 21/12/2026 | - | Batch 21/12: changelog, credits, debug panel and fixes for #511, #517 and #518
 - f241173 |  | Batch 21/12: changelog, credits, debug panel and fixes for #511, #517 and #518
 + 19/12/2026 | - | Revert "Revert PR #494 (blade near fade): its shader change froze joins on 2026.1218.1"
@@ -4039,6 +4167,28 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 22/12/2026 | SJK #523 | Mute others' duels: silence the duellists' Force sounds too
+- adea4b4 |  | Mute others' duels: silence the duellists' Force sounds too
++ 22/12/2026 | SJK #521 | High ping helper: measured lead, sent velocity, glides, missiles and hits (follow-up to #518)
+- 5ffd985 |  | High ping helper: sent velocity, glides, per-player trust
+- 1429bc1 |  | High ping helper: glide from the guess actually drawn
+- 1f77eed |  | High ping helper: lead by the measured gap, not half the ping
+- b069b64 |  | High ping helper: `highping` console report for testers
+- 26f1980 |  | High ping helper: trust judged over the full reach, lead cap 400 ms
+- d1c7860 |  | High ping helper: carry trusted players on up to 150 ms past the newest snapshot
+- 5e66eab |  | High ping helper: a player falling past the newest snapshot lands on the floor
+- d1c1d87 |  | High ping helper: only a sideways miss counts against a player's trust
+- 77a1723 |  | High ping helper test: a 900 ms ping for the cap (999 and up are no ping)
+- 6b62e22 |  | High ping helper review: pmove_fixed, hovering, crouched floors
+- e8d26f3 |  | High ping helper: thank Figo and Toad, its testers
+- 34b5b33 |  | High ping helper: smooth leads, led missiles and hits
+- c8d0eaa |  | High ping helper: LeadFit compares, as the entity holding it does
+- 3cf347b |  | High ping helper: no trembling against close players
+- a378227 |  | High ping helper: one reach and lead for everyone, 300 ms past the newest
+- b9b4e91 |  | High ping helper: a fall lands on the map's entity floors too
+- 48218b1 |  | High ping helper: a walk stops at walls and steps onto ledges
+- a95eef6 |  | High ping helper review: trace actors only, solids only when due
+- 26d4f21 |  | High ping helper: back to the first test build's reach, no floor traces
 + 21/12/2026 | SJK #518 | High ping helper: one switch for players 100 ms and more from the server
 - fbed06a |  | High ping helper: one switch for players 100 ms and more from the server
 - 31bee46 |  | High ping helper: carry led players on 50 ms past the newest snapshot at most
@@ -4622,6 +4772,8 @@
 - fed9acd |  | Hide duel opponents' bars and send nothing while duelling
 
 = Sanjisan
++ 22/12/2026 | SJK #522 | Devmap: start in the game type g_gametype names
+- 8ae7222 |  | Start devmap in the game type g_gametype names
 + 21/12/2026 | SJK #519 | Rig models: seated hands rest on their thighs and the floor
 - e90171d |  | Rest seated rig models' hands on their thighs and the floor
 + 21/12/2026 | SJK #520 | Crash guard: build again on Linux and macOS

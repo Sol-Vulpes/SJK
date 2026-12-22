@@ -58,14 +58,22 @@ pub(crate) struct Presented {
 
 /// Append all decoded ET_MISSILEs without allocating when `output` has the
 /// documented 1024-entity protocol capacity.
-pub(crate) fn collect(snapshot: &Snapshot, at_time: i32, output: &mut Vec<Presented>) {
+pub(crate) fn collect(
+    snapshot: &Snapshot,
+    missiles: &crate::missile_lead::MissileLead,
+    output: &mut Vec<Presented>,
+) {
     output.clear();
     for state in snapshot
         .entities
         .iter()
         .filter(|state| state.entity_type() == ET_MISSILE)
     {
-        output.push(present(state, at_time));
+        // Led with other players, and hidden once a led one reached what it hits
+        // (`missile_lead`).
+        if let Some(at_time) = missiles.shown(state) {
+            output.push(present(state, at_time));
+        }
     }
 }
 

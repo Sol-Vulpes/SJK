@@ -83,7 +83,7 @@ fn who(inputs: &Inputs<'_>) -> Who {
         return plain(
             "Identity is off",
             &[
-                "Your profile lives on the SJK hub. Switch the identity on in Settings, Network, to show it to other players.",
+                "Your profile lives on the SJK hub. Turn on Settings > SJK identity to show it to other players.",
                 "Your achievements are counted on this PC meanwhile.",
             ],
         );
@@ -95,7 +95,7 @@ fn who(inputs: &Inputs<'_>) -> Who {
         Status::Disabled => plain("Identity is off", &["The settings were just changed."]),
         Status::NoHub => plain(
             "No hub is set",
-            &["Set cl_hubUrl, or use the official hub: Settings, Network, SJK identity key."],
+            &["Set cl_hubUrl, or use the official hub: Settings > SJK identity key."],
         ),
         Status::Registering => plain("Contacting the hub...", &[]),
         Status::Failed(error) => Who {

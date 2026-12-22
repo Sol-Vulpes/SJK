@@ -11,8 +11,9 @@
 //!   same survey that keeps rain off roofs): under open sky the loops play fully, under a
 //!   roof or indoors a fifth of it reaches the ear ([`SHELTERED`]), the rain on the roof.
 //!
-//! Frozen weather (`r_we freeze`) is still, `r_weather 0` silent. Levels ease over
-//! [`EASE`] seconds, so stepping under a roof or a gust coming does not jump.
+//! Frozen weather (`r_we freeze`) is still, `r_weather 0` silent, the map's or server's
+//! own rain ambience ([`RAIN_RECORDINGS`]) included. Levels ease over [`EASE`] seconds, so
+//! stepping under a roof or a gust coming does not jump.
 
 use super::cover::Column;
 use super::effects::Cloud;
@@ -22,6 +23,13 @@ pub(crate) const CVAR: &str = "s_weatherSounds";
 /// The game's own loops (`assets0.pk3`).
 pub(crate) const RAIN_LOOP: &str = "sound/ambience/outdoor/rainy_lp.wav";
 pub(crate) const WIND_LOOP: &str = "sound/ambience/outdoor/windy1_lp.wav";
+/// The game's own recordings of falling rain (`assets0.pk3`; `sound/sound.txt` loops the
+/// first in the ambient set `rainy`, the second in `yavin_ext_rain`). A map or a server
+/// that rains loops them itself, whatever `s_weatherSounds` says, so with the weather off
+/// they are left out: JoF's `T1_Fatal` rains by the server's own weather, and its rain
+/// was still heard with `r_weather 0` (hub report #369).
+pub(crate) const RAIN_RECORDINGS: [&str; 2] =
+    [RAIN_LOOP, "sound/ambience/yavin/yavin_ext_rain.wav"];
 /// Each loop's loudness at a full downpour or gale in the open. The loops play in both
 /// ears at this level, where the game plays its own `rainy` ambient set (the same loop,
 /// at full) at the listener, so at `s_separation` 0.5 a half in each ear

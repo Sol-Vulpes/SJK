@@ -20,6 +20,7 @@ members = [
     "crates/sjk-gpu-memory",
     "crates/sjk-pipeline-cache",
     "crates/sjk-crash-guard",
+    "crates/sjk-window-background",
     "crates/sjk-effect",
     "crates/sjk-model",
     "crates/sjk-model-sync",
@@ -65,6 +66,7 @@ sjk-mediafoundation = { path = "crates/sjk-mediafoundation" }
 sjk-gpu-memory = { path = "crates/sjk-gpu-memory" }
 sjk-pipeline-cache = { path = "crates/sjk-pipeline-cache" }
 sjk-crash-guard = { path = "crates/sjk-crash-guard" }
+sjk-window-background = { path = "crates/sjk-window-background" }
 sjk-model = { path = "crates/sjk-model" }
 sjk-model-sync = { path = "crates/sjk-model-sync" }
 sjk-nav = { path = "crates/sjk-nav" }

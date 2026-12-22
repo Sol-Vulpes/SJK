@@ -144,7 +144,7 @@ pub(super) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
         DRAW_NOTIFY_CVAR,
         false,
         CvarFlags::ARCHIVE,
-        "Console feed: show the newest console lines at the top left while playing (chat          keeps its own box)",
+        "Console feed: show the newest console lines at the top left while playing (chat keeps its own box)",
     ))?;
     cvars.register(CvarDefinition::new(
         COPY_COLORS_CVAR,
@@ -182,7 +182,7 @@ pub(super) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
         (
             "con_ratioFix",
             1,
-            "Classic console: a console of half the screen or less shows the middle of              its background instead of squashing it; disable for custom backgrounds",
+            "Classic console: a console of half the screen or less shows the middle of its background instead of squashing it; disable for custom backgrounds",
         ),
     ] {
         cvars.register(CvarDefinition::new(name, value, CvarFlags::ARCHIVE, help))?;

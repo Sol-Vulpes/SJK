@@ -15,7 +15,7 @@ use super::*;
 use crate::menu_backdrop::Focus;
 use crate::player_menu::StageSabers;
 use crate::saber::{self, Attachment, HAND_BOLT, LEFT_HAND_BOLT};
-use crate::saber_hilts::{HiltBlade, hilt_blades, hilt_sockets};
+use crate::saber_hilts::{HiltBlade, hilt_blades};
 use crate::saber_rgb::BladeColor;
 
 /// The last request the hands were synced to, so a request that has not
@@ -26,12 +26,15 @@ pub(super) struct Request {
     hilts: [Option<String>; 2],
     colors: [[u8; 3]; 2],
     black: [bool; 2],
+    /// The SJK hilt over them, by its id ([`crate::sjk_hilts`]).
+    over: Option<&'static str>,
 }
 
 impl Request {
-    pub(super) fn matches(&self, wanted: &StageSabers<'_>) -> bool {
+    pub(super) fn matches(&self, wanted: &StageSabers<'_>, over: Option<&'static str>) -> bool {
         self.colors == wanted.colors
             && self.black == wanted.black
+            && self.over == over
             && self
                 .hilts
                 .iter()
@@ -44,11 +47,12 @@ impl Request {
         self.hilts.get(hand)?.as_deref()
     }
 
-    pub(super) fn from(wanted: &StageSabers<'_>) -> Self {
+    pub(super) fn from(wanted: &StageSabers<'_>, over: Option<&'static str>) -> Self {
         Self {
             hilts: wanted.hilts.map(|name| name.map(str::to_owned)),
             colors: wanted.colors,
             black: wanted.black,
+            over,
         }
     }
 }
@@ -61,6 +65,8 @@ pub(super) struct StageSaber {
     /// Where the hilt lies on the showcase; `None` without a blade.
     line: Option<Line>,
     draws: Vec<DetachedDraw>,
+    /// A sword's steel blade ([`crate::sjk_hilts`]).
+    steel: Option<StageSteel>,
     materials: DetachedMaterials,
     vertex_buffer: wgpu::Buffer,
     geometry_binding: wgpu::BindGroup,
@@ -91,7 +97,82 @@ pub(super) struct StageSaber {
     float_smoke: [crate::saber_smoke::Emitter; 8],
 }
 
+/// A stage hilt's steel blade: its part of the hilt's own buffers, stood on the blade's
+/// start by an instance of its own, in the hand and on the floating copy.
+struct StageSteel {
+    draws: Vec<DetachedDraw>,
+    /// How far it reaches as modelled.
+    length: f32,
+    /// The blade skin it is for.
+    skin: Option<&'static str>,
+    instances: [wgpu::Buffer; 2],
+    /// Whether it is drawn this frame, in the hand and floating.
+    shown: [bool; 2],
+}
+
 impl StageSaber {
+    /// Draw the steel blade, in the hand (0) or floating (1), while it shows.
+    fn draw_steel<'pass>(
+        &'pass self,
+        pass: &mut wgpu::RenderPass<'pass>,
+        world_materials: &'pass world_materials::Runtime,
+        camera: &'pass wgpu::BindGroup,
+        blended: bool,
+        copy: usize,
+    ) {
+        let Some(steel) = self.steel.as_ref().filter(|steel| steel.shown[copy]) else {
+            return;
+        };
+        world_materials.draw_detached(
+            pass,
+            camera,
+            &self.geometry_binding,
+            &self.vertex_buffer,
+            &self.index_buffer,
+            &steel.instances[copy],
+            &self.materials,
+            &steel.draws,
+            blended,
+        );
+    }
+
+    /// The steel for a blade coloured `color`, moving as `motion` and out to its end or
+    /// not (`full`), on a hilt at `grip` and `rotation` lit as `lit` is: what the blade is
+    /// then drawn with, and the frame its light lies in. Its instance is written and shown
+    /// while it is whole.
+    #[allow(clippy::too_many_arguments)]
+    fn wear_steel(
+        &mut self,
+        queue: &crate::frame_queue::FrameQueue,
+        skins: &crate::saber_skins::LoadedSkins,
+        color: BladeColor,
+        motion: [f32; 4],
+        full: bool,
+        (grip, rotation): (Vec3, Quat),
+        lit: (crate::actor_instance::EntityLight, u32),
+        copy: usize,
+    ) -> Option<(BladeColor, [f32; 3])> {
+        let blade = self.blades[0]?;
+        let steel = self.steel.as_mut()?;
+        let skin = steel.skin.and_then(|id| skins.index_of(id));
+        let worn = crate::saber_hilts::steel_worn(skin, color, motion, full)?;
+        if worn.whole {
+            let mut instance = crate::saber_hilts::steel_instance(
+                steel.length,
+                blade.socket,
+                blade.length,
+                grip,
+                rotation,
+                [1.0; 3],
+            );
+            instance.set_light(lit.0);
+            instance.view_flags |= lit.1;
+            queue.write_buffer(&steel.instances[copy], 0, bytemuck::bytes_of(&instance));
+            steel.shown[copy] = true;
+        }
+        Some((worn.color, crate::saber_hilts::steel_frame(rotation)))
+    }
+
     /// Draw the hilt's opaque or blended surfaces.
     pub(super) fn draw<'pass>(
         &'pass self,
@@ -111,6 +192,7 @@ impl StageSaber {
             &self.draws,
             blended,
         );
+        self.draw_steel(pass, world_materials, camera, blended, 0);
     }
 
     /// Draw the Saber Lab's floating copy of the hilt.
@@ -132,6 +214,7 @@ impl StageSaber {
             &self.draws,
             blended,
         );
+        self.draw_steel(pass, world_materials, camera, blended, 1);
     }
 }
 
@@ -173,18 +256,40 @@ impl GpuState {
             } else {
                 BladeColor::from_rgb(request.colors[hand])
             };
-            self.menu_stage.sabers[hand] = request.hilts[hand]
-                .as_deref()
-                .and_then(|name| self.stage_saber_or_default(name, color));
+            let over = request.over.and_then(crate::sjk_hilts::get);
+            self.menu_stage.sabers[hand] = request.hilts[hand].as_deref().and_then(|name| {
+                // An SJK hilt over it that cannot be shown leaves the saber its own.
+                over.and_then(|over| self.stage_saber_over(name, over, color))
+                    .or_else(|| self.stage_saber_or_default(name, color))
+            });
         }
         self.menu_stage.request = request;
         self.menu_stage.sabers_dirty = true;
     }
 
+    /// The saber `name` with the SJK hilt `over` it; `None` for a staff, or a hilt whose
+    /// model is not here.
+    fn stage_saber_over(
+        &mut self,
+        name: &str,
+        over: &crate::sjk_hilts::SjkHilt,
+        color: BladeColor,
+    ) -> Option<StageSaber> {
+        let dressed = crate::sjk_hilts::over(name, over);
+        self.guarded_stage_saber(&dressed, color)
+            .inspect_err(|error| {
+                crate::log::progress(format_args!(
+                    "player stage could not load the hilt {}: {error}",
+                    over.id
+                ));
+            })
+            .ok()?
+    }
+
     /// `name`'s hilt, or [`hilt_guard::DEFAULT_HILT`]'s when it cannot be shown.
     fn stage_saber_or_default(&mut self, name: &str, color: BladeColor) -> Option<StageSaber> {
         let error = match self.guarded_stage_saber(name, color) {
-            Ok(saber) => return Some(saber),
+            Ok(saber) => return saber,
             Err(error) => error,
         };
         if name.eq_ignore_ascii_case(hilt_guard::DEFAULT_HILT) {
@@ -205,6 +310,7 @@ impl GpuState {
                 ));
             })
             .ok()
+            .flatten()
     }
 
     /// [`Self::build_stage_saber`] with wgpu's errors captured (an uncaptured one
@@ -215,7 +321,7 @@ impl GpuState {
         &mut self,
         name: &str,
         color: BladeColor,
-    ) -> Result<StageSaber, Box<dyn Error>> {
+    ) -> Result<Option<StageSaber>, Box<dyn Error>> {
         let directory = crate::crash_report::directory();
         if hilt_guard::crashed_on(directory.as_deref(), name) {
             return Err("the game closed while loading it last time".into());
@@ -232,29 +338,34 @@ impl GpuState {
         built
     }
 
+    /// `name`'s hilt, or the SJK hilt worn over it (`None` when that saber takes none).
     fn build_stage_saber(
         &mut self,
         name: &str,
         color: BladeColor,
-    ) -> Result<StageSaber, Box<dyn Error>> {
+    ) -> Result<Option<StageSaber>, Box<dyn Error>> {
         let vfs = self.vfs.clone().ok_or("player stage has no VFS")?;
         if self.menu_stage.saber_definitions.is_none() {
             self.menu_stage.saber_definitions = Some(crate::saber_defs::load(&vfs)?);
         }
-        let definition = self
+        let over = crate::sjk_hilts::split(name);
+        let own = over.map_or(name, |(saber, _)| saber);
+        let mut definition = self
             .menu_stage
             .saber_definitions
             .as_ref()
-            .and_then(|definitions| definitions.get(&name.to_ascii_lowercase()))
-            .ok_or_else(|| format!("no saber definition named {name}"))?
+            .and_then(|definitions| definitions.get(&own.to_ascii_lowercase()))
+            .ok_or_else(|| format!("no saber definition named {own}"))?
             .clone();
-        let asset = vfs
-            .read(&definition.model)?
-            .ok_or_else(|| format!("hilt model {} is missing", definition.model))?;
-        let model = Glm::parse(&asset.bytes)?;
-        let sockets = hilt_sockets(&model)?;
+        if let Some((_, hilt)) = over {
+            if definition.num_blades != 1 || definition.is_staff {
+                return Ok(None);
+            }
+            hilt.model.clone_into(&mut definition.model);
+        }
         let mut flattened = FlattenedScene::default();
-        let mut draws = append_static_glm_mesh(&mut flattened, &model)?;
+        let model = crate::saber_hilts::read_hilt_model(&vfs, &definition.model, &mut flattened)?;
+        let (sockets, mut draws) = (model.sockets, model.mesh.draws);
         let blades = hilt_blades(&definition, &sockets);
         let line = showcase_line(&blades, definition.num_blades, &flattened.vertices);
         pad_empty_mesh(&mut flattened, &mut draws);
@@ -265,13 +376,16 @@ impl GpuState {
             &self.shaders,
             &flattened.materials,
         )?;
-        let draws = draws
-            .into_iter()
-            .map(|draw| DetachedDraw {
-                indices: draw.indices,
-                material: draw.material,
-            })
-            .collect();
+        let detached = |draws: Vec<ActorDraw>| {
+            draws
+                .into_iter()
+                .map(|draw| DetachedDraw {
+                    indices: draw.indices,
+                    material: draw.material,
+                })
+                .collect::<Vec<_>>()
+        };
+        let draws = detached(draws);
         let vertex_buffer = self
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -309,12 +423,27 @@ impl GpuState {
                     contents: bytemuck::bytes_of(&instance),
                     usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 });
-        Ok(StageSaber {
+        let steel = model.steel.map(|(steel, length)| StageSteel {
+            draws: detached(steel.draws),
+            length,
+            skin: over.and_then(|(_, hilt)| hilt.steel_skin),
+            instances: std::array::from_fn(|_| {
+                self.device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("SJK player stage steel instance"),
+                        contents: bytemuck::bytes_of(&instance),
+                        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    })
+            }),
+            shown: [false; 2],
+        });
+        Ok(Some(StageSaber {
             color,
             blades,
             num_blades: definition.num_blades,
             line,
             draws,
+            steel,
             materials,
             vertex_buffer,
             geometry_binding,
@@ -330,7 +459,7 @@ impl GpuState {
             clash_seen: None,
             smoke: Default::default(),
             float_smoke: Default::default(),
-        })
+        }))
     }
 
     /// Step every hand's throw for this frame and remember where its hilt
@@ -521,6 +650,9 @@ impl GpuState {
             let Some(saber) = saber else {
                 continue;
             };
+            if let Some(steel) = &mut saber.steel {
+                steel.shown = [false; 2];
+            }
             // A Clash asked for since the last frame strikes every blade of the hilt.
             let clashed = saber.clash_seen.is_some() && saber.clash_seen != clash;
             saber.clash_seen = clash;
@@ -545,13 +677,22 @@ impl GpuState {
                 };
                 saber.ignition[index].retracted(lengths[index], millis);
             }
+            // A sword on its own lies on its side, its face to the eye rather than its edge.
+            let flat = if saber.steel.is_some() {
+                std::f32::consts::FRAC_PI_2
+            } else {
+                0.0
+            };
             let pose = match (&showcase, &lone, actor.hands[hand]) {
-                (Some(view), _, _) => saber
-                    .line
-                    .map(|line| view.pose(&line, View::offset(hand, shown), roll, yaw)),
-                (None, Some((turn, place)), _) => saber
-                    .line
-                    .map(|line| place.pose(&line, View::offset(hand, shown), *turn)),
+                (Some(view), _, _) => saber.line.map(|line| {
+                    let roll = roll + flat.to_degrees();
+                    view.pose(&line, View::offset(hand, shown), roll, yaw)
+                }),
+                (None, Some((turn, place)), _) => saber.line.map(|line| {
+                    let mut turn = *turn;
+                    turn.roll += flat;
+                    place.pose(&line, View::offset(hand, shown), turn)
+                }),
                 (None, None, Some(attachment)) => Some(match stage.flying[hand] {
                     Some(pose) => (pose.grip, pose.rotation),
                     None => saber::world_attachment(actor.origin, actor.rotation, attachment),
@@ -663,8 +804,8 @@ impl GpuState {
                     }
                 }
             }
-            for (index, blade) in saber
-                .blades
+            let blades = saber.blades;
+            for (index, blade) in blades
                 .iter()
                 .take(usize::from(saber.num_blades))
                 .enumerate()
@@ -718,11 +859,33 @@ impl GpuState {
                     _ => (saber::Moments::default(), crate::saber_motion::STILL),
                 };
                 surge[side] = surge[side].max(moments.surge);
-                let pair = saber::Instance::pair(blade, color)
-                    .map(|i| i.with_animation(seconds, seed).with_motion(motion))
+                // A sword's own blade in its own light, as in a match.
+                let full = saber.blades[index].as_ref().map_or(0.0, |b| b.length);
+                let steel = saber.wear_steel(
+                    &self.queue,
+                    &self.blade_skins,
+                    color,
+                    motion,
+                    lengths[index] * out >= full,
+                    (grip, rotation),
+                    (
+                        actor.light,
+                        actor.instance.view_flags & crate::toon_choice::FLAG,
+                    ),
+                    0,
+                );
+                let drawn = steel.map_or(color, |(drawn, _)| drawn);
+                let pair = saber::Instance::pair(blade, drawn)
+                    .map(|i| {
+                        let i = i.with_animation(seconds, seed).with_motion(motion);
+                        match steel {
+                            Some((_, across)) => i.with_frame(across, full),
+                            None => i,
+                        }
+                    })
                     .into_iter()
                     .chain(
-                        saber::skin_extras(blade, color, seconds, seed)
+                        saber::skin_extras(blade, drawn, seconds, seed)
                             .map(move |i| i.with_moments(moments).with_motion(motion)),
                     )
                     .chain(ghosts.into_iter().flat_map(|spec| {
@@ -897,8 +1060,8 @@ impl GpuState {
                     }
                 }
             }
-            for (index, blade) in saber
-                .blades
+            let blades = saber.blades;
+            for (index, blade) in blades
                 .iter()
                 .take(usize::from(saber.num_blades))
                 .enumerate()
@@ -948,12 +1111,33 @@ impl GpuState {
                     ),
                     _ => crate::saber_motion::STILL,
                 };
+                let full = saber.blades[index].as_ref().map_or(0.0, |b| b.length);
+                let steel = saber.wear_steel(
+                    &self.queue,
+                    &self.blade_skins,
+                    color,
+                    reach,
+                    lengths[index] >= full,
+                    (grip, rotation),
+                    (
+                        actor.light,
+                        actor.instance.view_flags & crate::toon_choice::FLAG,
+                    ),
+                    1,
+                );
+                let drawn = steel.map_or(color, |(drawn, _)| drawn);
                 self.saber_instances.extend(
-                    saber::Instance::pair(blade, color)
-                        .map(|i| i.with_animation(seconds, seed).with_motion(reach))
+                    saber::Instance::pair(blade, drawn)
+                        .map(|i| {
+                            let i = i.with_animation(seconds, seed).with_motion(reach);
+                            match steel {
+                                Some((_, across)) => i.with_frame(across, full),
+                                None => i,
+                            }
+                        })
                         .into_iter()
                         .chain(
-                            saber::skin_extras(blade, color, seconds, seed)
+                            saber::skin_extras(blade, drawn, seconds, seed)
                                 .map(move |i| i.with_motion(reach)),
                         ),
                 );

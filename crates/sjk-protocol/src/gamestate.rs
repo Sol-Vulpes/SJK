@@ -64,6 +64,14 @@ impl GameState {
         crate::InfoString::parse(&String::from_utf8_lossy(bytes)).ok()
     }
 
+    /// `CS_SYSTEMINFO` (config string 1) parsed as an info string, read lossily like
+    /// [`Self::server_info`]: `sv_referencedPakNames` lists the server's pk3 files by
+    /// name, and one accented letter in one of them is no UTF-8.
+    pub fn system_info(&self) -> Option<crate::InfoString> {
+        let bytes = self.config_string(1)?;
+        crate::InfoString::parse(&String::from_utf8_lossy(bytes)).ok()
+    }
+
     pub fn config_strings(&self) -> impl Iterator<Item = (usize, &[u8])> {
         self.config_strings
             .iter()

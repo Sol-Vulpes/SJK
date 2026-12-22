@@ -1,6 +1,7 @@
 //! Read-only BaseJKA vote projection and reliable call-vote construction.
 
 use sjk_protocol::GameState;
+use std::borrow::Cow;
 use std::fmt::{self, Write as _};
 
 const CS_VOTE_TIME: usize = 8;
@@ -25,14 +26,15 @@ pub enum LegacyVoteScope {
 }
 
 /// Allocation-free view of one vote in the current gamestate.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VoteState<'a> {
     /// Whether the server's vote-time configstring is non-zero.
     pub active: bool,
     /// Global or team vote scope.
     pub scope: LegacyVoteScope,
-    /// Server-provided display string.
-    pub text: &'a str,
+    /// Server-provided display string, with a player's legacy name bytes decoded
+    /// ([`crate::decode_legacy`]), as the poll's centre print has them.
+    pub text: Cow<'a, str>,
     /// Current affirmative count.
     pub yes: i32,
     /// Current negative count.
@@ -43,7 +45,7 @@ pub struct VoteState<'a> {
 
 impl VoteState<'_> {
     /// Return the rounded-down seconds displayed by `CG_DrawVote`.
-    pub const fn remaining_seconds(self) -> i32 {
+    pub const fn remaining_seconds(&self) -> i32 {
         self.remaining_ms / 1_000
     }
 }
@@ -92,14 +94,16 @@ fn vote_at(
         text: config_text(game, string_index),
         yes: config_i32(game, yes_index),
         no: config_i32(game, no_index),
-        remaining_ms: (VOTE_TIME_MILLIS - server_time.saturating_sub(start)).max(0),
+        remaining_ms: VOTE_TIME_MILLIS
+            .saturating_sub(server_time.saturating_sub(start))
+            .max(0),
     }
 }
 
-fn config_text(game: &GameState, index: usize) -> &str {
+fn config_text(game: &GameState, index: usize) -> Cow<'_, str> {
     game.config_string(index)
-        .and_then(|value| std::str::from_utf8(value).ok())
-        .unwrap_or("")
+        .map(crate::decode_legacy)
+        .unwrap_or_default()
 }
 
 fn config_i32(game: &GameState, index: usize) -> i32 {
@@ -341,7 +345,7 @@ mod tests {
         assert!(print.current(&game));
         let vote = legacy_global_vote(&game, 45_000);
         assert_eq!(
-            VoteAsk::read(vote.text, Some(&print)),
+            VoteAsk::read(&vote.text, Some(&print)),
             VoteAsk::Poll {
                 question: "Do we play ^3CTF^7 next, or ^2duels^7 on ffa3?",
                 asker: "^1Sol^7Fox",
@@ -360,6 +364,19 @@ mod tests {
             }
         );
         assert_eq!(other.to_string(), "A poll by Rain^7");
+    }
+
+    /// A vote that names a player whose name is no UTF-8 used to show an empty card.
+    #[test]
+    fn a_vote_shows_a_name_in_legacy_bytes() {
+        let mut game = voting("41000", "");
+        game.replace_config_string(CS_VOTE_STRING, b"kick Andr\xe9 Kyle".to_vec())
+            .expect("vote string");
+        let vote = legacy_global_vote(&game, 45_000);
+        assert_eq!(
+            VoteAsk::read(&vote.text, None).to_string(),
+            "Kick: André Kyle"
+        );
     }
 
     #[test]

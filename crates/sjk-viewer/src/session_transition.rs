@@ -437,12 +437,17 @@ impl GpuState {
     /// map beside this one held both maps on the graphics card at once, which ran
     /// cards short of memory on a map change or a switch to another server; the
     /// loading screen covers the world either way.
+    ///
+    /// It is built on this world's context, also when a graphics reload builds the next
+    /// map on a new one: it then takes this world's glows, fonts and menu art
+    /// (`shared_textures.rs`) instead of a second copy of them on a card already full
+    /// (out of memory in a reload on a 6 GB card, hub #1229, 21/12/2026).
     fn unload_task(&self) -> Option<WorldInstallTask> {
         if self.map_unloaded || self.resident.session.is_none() || self.demo_session.is_some() {
             return None;
         }
         let mut task = WorldInstallTask::start(
-            Arc::clone(self.graphics_context()),
+            Arc::clone(&self.context),
             [self.size.width, self.size.height],
             self.empty_world_input()?,
             "empty world".to_owned(),
@@ -612,6 +617,8 @@ impl GpuState {
             loaded.world_load_task = self.world_load_task.take();
             loaded.pending_map_reload &= loaded.world_load_task.is_none();
             loaded.resident.after_sequence = self.resident.after_sequence;
+            // A graphics reload builds that map on its new context.
+            loaded.next_context = self.next_context.take();
             // The map transition is reported when the next map is in, not now.
             loaded.transition_report_pending = false;
         }
@@ -626,7 +633,12 @@ impl GpuState {
         let error = if crate::menu_pictures::is_out_of_memory(&error) {
             crate::menu_pictures::after_out_of_memory(self.console.as_mut(), &self.world_load_map)
         } else {
-            error
+            let downloads = self
+                .console
+                .as_ref()
+                .and_then(|console| console.integer_cvar("cl_allowDownload"))
+                != Some(0);
+            crate::menu::join_failure::missing_map_reason(error, downloads)
         };
         let reaction = self.world_load_state.failed();
         debug_assert_eq!(reaction, Reaction::ReturnToMenu);
