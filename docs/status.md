@@ -1,3 +1,25 @@
+## Slow first starts, busy graphics cards, false crash reports (22/12/2026)
+
+`personal/xmas-stability`, from the hub's crash reports. Five changes, one commit each:
+
+- the first world is built on the install worker, as every later one, while the window
+  stays dark, says "SJK is starting" and can be closed
+  ([window_start.rs](../crates/sjk-viewer/src/window_start.rs),
+  [client.md](client.md)); the freeze watchdog runs from just before the window and looks
+  after 6 s instead of 8;
+- before it asks for a window image, SJK waits for the frame shown two before it, in turns
+  of 250 ms, and skips frames until the card has caught up
+  ([frame_lag.rs](../crates/sjk-viewer/src/frame_lag.rs), [rendering.md](rendering.md)):
+  wgpu 30 takes an image that is a second late on Windows for a lost device;
+- a graphics reload on a server builds its empty world on the old context;
+- the window is hidden as soon as the game is closed;
+- the crash guard leaves no report when Windows is ending the session.
+
+Verified: unit tests, five off-screen tests of the reload and the start, and a test program
+that stalls the graphics card (the device was lost 3 times of 3 without the wait, none of 3
+with it); the frame rate off screen moved by -0.9 to +0.5 %. Not verified: a real start with
+an empty driver cache, a real Windows shutdown, AMD cards, or the game itself.
+
 ## Favourite kybers kept on this PC (18/12/2026)
 
 `personal/favourite-kybers`, based on `main` `a1833f589`, Creo's idea ("I have to type the

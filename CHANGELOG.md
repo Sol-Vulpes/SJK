@@ -35,6 +35,11 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - `devmap` in any game type: set `g_gametype` first (`g_gametype 8`, then `devmap mp/ctf1` for Capture the Flag; 3 Duel, 6 Team FFA, 7 Siege), as in the original game. It goes back to FFA when SJK closes _(Sanjisan, PR #522; idea by Erenea)_
 - Mute others' duels (`s_muteDuels`) and a player muted on this PC now silence their Force sounds too: the Force jump, push, pull, grip, speed, rage and the others still played, because the server sends them on their own without naming the player; they now go by the player standing where they are raised _(Kushina, PR #523)_
 - High ping helper (`cg_highPingHelper`), reworked from tests at 145 and 255 ms: other players are drawn ahead by the gap measured between your screen and the server, not half the ping, and glide instead of jumping when a guess was wrong. Players on a lift stay on it, a player who stops no longer slides back, and shots, grapple hooks and hits go with the players. Type `highping` to see what it measures _(Kushina, PR #521; tested by Figo and Toad)_
+- The first start after an update or a new graphics driver no longer looks frozen: SJK used to stand still, sometimes for a minute, while the graphics card prepared the menu. It now does that in the background; the window says "SJK is starting" and can be closed. A start that fails says why instead of just closing _(Sol)_
+- A graphics card that falls a second or more behind no longer closes the game ("GPU device lost"): SJK leaves out frames until the card has caught up _(Sol)_
+- Changing a graphics setting that reloads the game while on a server takes less video memory: a card with 6 GB ran out of it there _(Sol)_
+- The window disappears as soon as you close the game, instead of staying up unresponsive while the graphics driver finishes _(Sol)_
+- Shutting the PC down with SJK open is no longer reported as a crash at the next start _(Sol)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026
 
