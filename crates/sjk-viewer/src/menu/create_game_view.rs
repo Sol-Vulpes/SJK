@@ -12,6 +12,7 @@ use super::levelshot::{Preview, cover_uv};
 use super::sjk::{Frame, TextTarget, color, key_hint, key_hint_width, kit, lit, text, top_bar};
 use crate::connection::local_server::SERVER_MODS;
 use crate::menu_widgets::{MenuCanvas, TextFamily};
+use crate::text::counted::Counted;
 use sjk_ui::{Color, DrawCommand, FontWeight, TextAlign};
 
 /// The rows' column: its left edge and width, a row's height.
@@ -349,16 +350,16 @@ impl CreateGameMenu {
             bots => format!("{bots}, {skill}"),
         };
         let score = match mode.score {
-            ScoreLimit::Frags if draft.fraglimit > 0 => format!("{} frags", draft.fraglimit),
+            ScoreLimit::Frags if draft.fraglimit > 0 => Counted(draft.fraglimit.into(), "frag").to_string(),
             ScoreLimit::Captures if draft.capturelimit > 0 => {
-                format!("{} captures", draft.capturelimit)
+                Counted(draft.capturelimit.into(), "capture").to_string()
             }
             ScoreLimit::None => "Objectives".to_owned(),
             _ => String::new(),
         };
         let limits = match (score.is_empty(), draft.timelimit) {
             (true, 0) => "None".to_owned(),
-            (true, minutes) => format!("{minutes} minutes"),
+            (true, minutes) => Counted(minutes.into(), "minute").to_string(),
             (false, 0) => score,
             (false, minutes) => format!("{score}, {minutes} min"),
         };

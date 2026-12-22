@@ -30,6 +30,7 @@ use crate::menu::sjk::{
     Frame, TextTarget, color, fade_across, key_hint, key_hint_width, kit, text,
 };
 use crate::menu_widgets::{MenuCanvas, TextFamily};
+use crate::text::counted::Counted;
 use crate::text::{TextVertex, UiFont};
 use sjk_identity::Trust;
 use sjk_protocol::{GameState, InfoString};
@@ -1659,21 +1660,21 @@ impl Card {
         self.limit_ms = minutes.saturating_mul(60_000);
         // The one score limit the game type plays to, as the stock about
         // screen shows it (`ingame_about.menu`).
-        let (key, words) = match gametype {
-            Some(3 | 4) => ("duellimit", "duel wins"),
-            Some(8 | 9) => ("capturelimit", "captures"),
-            _ => ("fraglimit", "frags"),
+        let (key, unit) = match gametype {
+            Some(3 | 4) => ("duellimit", "duel win"),
+            Some(8 | 9) => ("capturelimit", "capture"),
+            _ => ("fraglimit", "frag"),
         };
         let score = number(key);
         self.limits.clear();
         if score > 0 {
-            let _ = write!(self.limits, "{score} {words}");
+            let _ = write!(self.limits, "{}", Counted(score.into(), unit));
         }
         if minutes > 0 {
             if !self.limits.is_empty() {
                 self.limits.push_str(", ");
             }
-            let _ = write!(self.limits, "{minutes} minutes");
+            let _ = write!(self.limits, "{}", Counted(minutes.into(), "minute"));
         }
         if self.limits.is_empty() {
             self.limits.push_str("no limits");

@@ -14,6 +14,7 @@ mod bounded;
 mod cell;
 pub(crate) mod charset;
 pub(crate) mod console_font;
+pub(crate) mod counted;
 pub(crate) mod emoji;
 pub(crate) mod logo_glyph;
 pub(crate) mod retail_font;

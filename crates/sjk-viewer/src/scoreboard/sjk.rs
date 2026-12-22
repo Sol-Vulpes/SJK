@@ -27,6 +27,7 @@ use super::classic::{FlagIcons, LocalStatus};
 use super::motion::Motion;
 use crate::menu::sjk::{Frame, color, fade, fade_across, text};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
+use crate::text::counted::Counted;
 use crate::text::{Plain, TextFace, UiFont};
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
 use std::fmt::{self, Write as _};
@@ -355,16 +356,16 @@ impl fmt::Display for LimitWords {
         let Self(limits, gametype) = *self;
         if matches!(gametype, CTF | CTY) {
             if limits.captures > 0 {
-                write!(formatter, " · {} captures", limits.captures)?;
+                write!(formatter, " · {}", Counted(limits.captures.into(), "capture"))?;
             }
         } else if gametype != SIEGE && limits.frags > 0 {
-            write!(formatter, " · {} frags", limits.frags)?;
+            write!(formatter, " · {}", Counted(limits.frags.into(), "frag"))?;
         }
         if matches!(gametype, DUEL | POWER_DUEL) && limits.duel_wins > 0 {
-            write!(formatter, " · {} duel wins", limits.duel_wins)?;
+            write!(formatter, " · {}", Counted(limits.duel_wins.into(), "duel win"))?;
         }
         if limits.minutes > 0 {
-            write!(formatter, " · {} minutes", limits.minutes)?;
+            write!(formatter, " · {}", Counted(limits.minutes.into(), "minute"))?;
         }
         Ok(())
     }
