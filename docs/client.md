@@ -5509,6 +5509,13 @@ command new for them (`DrawCommand::Polygon`, [rendering.md](rendering.md#submis
   saber, the hits, blocks and events they make and their voice commands. Their chat
   still beeps. In the duel the two hear each other as before; when it ends they are
   heard again. It is local: nothing is sent to the server.
+  Force sounds name no player: the server raises each as a temporary entity of its
+  own where the player stands (`EV_PREDEFSOUND`: Force jump, grip, protect, absorb;
+  `EV_GENERAL_SOUND`: push, pull, heal, speed, rage, Mind Trick and the rest). A
+  tracked one (`EF_SOUNDTRACKER`) goes by the player in its `trickedentindex`, the
+  others by the player standing nearest, within 64 units (the viewer counts unless
+  spectating), so a duellist's Force is silent too, as is a locally muted player's.
+  Until 22/12/2026 these still played (Kushina's report).
 - `cg_duelHideOthers` (1, Auto; Settings > Advanced > Gameplay > Hide others in
   duel) hides everyone but you and your duel partner while you, or the player you
   follow, are in a private duel, as JoF EJK does (EternalJK `CG_Player`,

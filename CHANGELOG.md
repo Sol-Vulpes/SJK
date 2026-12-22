@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Mute others' duels (`s_muteDuels`) and a player muted on this PC now silence their Force sounds too: the Force jump, push, pull, grip, speed, rage and the others still played, because the server sends them on their own without naming the player; they now go by the player standing where they are raised _(Kushina)_
+
 ## 2026.1221.1 (Beta) | 21/12/2026
 
 Favourite kybers, a helper for high pings, and rig models that sit properly.
