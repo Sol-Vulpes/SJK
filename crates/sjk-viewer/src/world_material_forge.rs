@@ -337,6 +337,7 @@ pub(super) fn build_passes(
                 && stage.key.depth_write
                 && stage.key.source == wgpu::BlendFactor::One
                 && stage.key.destination == wgpu::BlendFactor::Zero,
+            alpha_tested: stage.gpu.generators[2] != 0.0,
             // Cut-out paint, or surface sprites (grass): alpha-tested, depth-writing.
             light_cutout: stage.gpu.generators[2] != 0.0
                 && stage.key.depth_write

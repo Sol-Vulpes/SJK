@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Duellists' blue figures and the red ring of the box hunt's mark (and the team and card outlines) show only the body: a model's glow planes, effect cards and cut-out hair cards no longer show as whole flat sheets _(Kushina, PR #TBD)_
+
 ## 2026.1221.1 (Beta) | 21/12/2026
 
 Favourite kybers, a helper for high pings, and rig models that sit properly.

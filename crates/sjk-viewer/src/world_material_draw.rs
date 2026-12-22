@@ -105,6 +105,17 @@ impl Runtime {
         self.material(material).map(|entry| entry.blended)
     }
 
+    /// Whether a surface's own material is not solid paint: blended (a glow plane, an
+    /// effect card, glass) or cut out by its first texture's alpha (hair cards, lace).
+    /// A body drawn with one material in its place (the duel figure, an outline's
+    /// mask) leaves such surfaces out: the replacement keeps no holes, and each one
+    /// showed as a whole flat sheet.
+    pub(crate) fn material_see_through(&self, material: usize) -> bool {
+        self.material(material).is_some_and(|entry| {
+            entry.blended || entry.stages.first().is_some_and(|stage| stage.alpha_tested)
+        })
+    }
+
     pub(super) fn material(&self, source: usize) -> Option<&Material> {
         self.source_to_runtime
             .get(source)

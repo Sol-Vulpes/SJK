@@ -70,6 +70,9 @@ struct Submission {
     material: Option<usize>,
     no_depth: bool,
     forced_alpha: bool,
+    /// Only the surfaces whose own material is solid paint
+    /// ([`Runtime::material_see_through`]).
+    solid_only: bool,
 }
 
 impl Submission {
@@ -77,6 +80,7 @@ impl Submission {
         material: None,
         no_depth: false,
         forced_alpha: false,
+        solid_only: false,
     };
 }
 
@@ -102,7 +106,10 @@ impl Queue {
 
     /// Rebuild draw references without cloning meshes or growing storage. Overrides
     /// drawn with one of `outlines` (the player outlines' mask materials) go to
-    /// [`Self::outline`].
+    /// [`Self::outline`]. Those and the ones drawn with `figure` (the duel figure,
+    /// [`crate::duel_ghost`]) draw only the body's solid surfaces: a glow plane, an
+    /// effect card or a cut-out hair card showed as a whole sheet in the figure's blue
+    /// or the outline's ring.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn rebuild(
         &mut self,
@@ -115,6 +122,7 @@ impl Queue {
         instances: &[ActorInstance],
         camera: Vec3,
         outlines: [usize; 3],
+        figure: Option<usize>,
     ) {
         self.opaque.clear();
         self.blended.clear();
@@ -160,6 +168,7 @@ impl Queue {
             {
                 for (index, surface) in draws.iter().enumerate() {
                     if visible.get(index).copied().unwrap_or(true)
+                        && !runtime.material_see_through(surface.material)
                         && self.outline.len() < self.outline.capacity()
                     {
                         self.outline.push(Draw {
@@ -179,6 +188,7 @@ impl Queue {
                 material: entry.material,
                 no_depth: entry.no_depth,
                 forced_alpha: entry.forced_alpha,
+                solid_only: entry.material.is_some() && entry.material == figure,
             };
             self.append_mesh(
                 runtime,
@@ -232,9 +242,12 @@ impl Queue {
             material: override_material,
             no_depth,
             forced_alpha,
+            solid_only,
         } = submission;
         for (index, surface) in draws.iter().enumerate() {
-            if !visible.get(index).copied().unwrap_or(true) {
+            if !visible.get(index).copied().unwrap_or(true)
+                || (solid_only && runtime.material_see_through(surface.material))
+            {
                 continue;
             }
             let material = override_material.unwrap_or(surface.material);
