@@ -1112,7 +1112,7 @@ impl Panel {
             _ => None,
         };
         let words_y = y + height - 30.0;
-        let width = crate::text::display_width(&name, 20.0) * text_scale() + 16.0;
+        let width = crate::text::styled_display_width(&name, 20.0) + 16.0;
         text(
             &mut self.ui,
             TextFamily::Display,
@@ -1127,7 +1127,7 @@ impl Panel {
         if let Some(tier) = tier.filter(|_| inputs.holdings.reason().is_none()) {
             let (held, total) = tier_count(inputs, Some(tier), self.shader_filter.edition);
             let count = format!("{held} of {total}");
-            let count_width = crate::text::display_width(&count, 15.0) * text_scale() + 12.0;
+            let count_width = crate::text::styled_display_width(&count, 15.0) + 12.0;
             text(
                 &mut self.ui,
                 TextFamily::Body,
@@ -1188,7 +1188,7 @@ impl Panel {
         let shown = if self.marks.stars() { 5 } else { 4 };
         for (token, label, lit, chroma) in chips.into_iter().take(shown) {
             let mark = if chroma { MARK + 8.0 } else { 0.0 };
-            let width = crate::text::display_width(label, 15.0) * text_scale() + 36.0 + mark;
+            let width = crate::text::styled_display_width(label, 15.0) + 36.0 + mark;
             let rect = frame.rect(left, y, width, TOOLBAR_HEIGHT);
             let hovered = self.ui.token_hovered(token);
             // Each control is a pill of acrylic glass, lit gold when on.
@@ -1375,7 +1375,7 @@ impl Panel {
             } else {
                 total.to_string()
             };
-            let words_width = crate::text::display_width(&full, 14.0) * text_scale() + 6.0;
+            let words_width = crate::text::styled_display_width(&full, 14.0) + 6.0;
             text(
                 &mut self.ui,
                 TextFamily::Display,
@@ -1461,7 +1461,7 @@ impl Panel {
             );
             if lit {
                 // The order's mark: three bars, shortening.
-                let mark_x = x + crate::text::display_width(label, 15.0) * text_scale() + 8.0;
+                let mark_x = x + crate::text::styled_display_width(label, 15.0) + 8.0;
                 for (bar, length) in [12.0, 8.0, 4.0].into_iter().enumerate() {
                     let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                         rect: frame.rect(mark_x, y + 7.0 + bar as f32 * 4.0, length, 2.0),
@@ -2232,8 +2232,7 @@ impl Panel {
                 TextAlign::End,
             );
             if row.new {
-                let kind_width =
-                    crate::text::display_width(&kind, 21.0) * text_scale() * self.widen;
+                let kind_width = crate::text::styled_display_width(&kind, 21.0) * self.widen;
                 let _ = marks_view::new_sticker(
                     &mut self.ui,
                     frame,
@@ -2253,7 +2252,7 @@ impl Panel {
                     x,
                     y,
                     width,
-                    crate::text::display_width(tag, 15.0) * text_scale() + 40.0,
+                    crate::text::styled_display_width(tag, 15.0) + 40.0,
                 );
                 (name, Some(pill))
             }
@@ -2548,13 +2547,14 @@ impl Panel {
                 forge::Section::Break,
                 "Break down in the Forge".to_owned(),
                 format!(
-                    "{}  +{} kyber shards a copy",
+                    "{}  +{} kyber shards{}",
                     symbols::SHARD,
-                    crate::economy::shards_text(crate::economy::shatter_yield(skin.tier))
+                    crate::economy::shards_text(crate::economy::shatter_yield(skin.tier)),
+                    if own > 1 { " a copy" } else { "" }
                 ),
             ),
         };
-        let width = (crate::text::display_width(&label, 20.0) * text_scale() + 56.0).max(200.0);
+        let width = (crate::text::styled_display_width(&label, 20.0) + 56.0).max(200.0);
         kit::button(
             &mut self.ui,
             frame,
@@ -2653,7 +2653,7 @@ impl Panel {
         );
         if !row.owned {
             let words = "Preview: not yours yet";
-            let pill = crate::text::display_width(words, 16.0) * text_scale() + 40.0;
+            let pill = crate::text::styled_display_width(words, 16.0) + 40.0;
             let rect = frame.rect(x, switch_bottom, pill, 34.0);
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect,
@@ -2877,8 +2877,7 @@ impl Panel {
         tint: sjk_ui::Color,
     ) -> f32 {
         let s = frame.s;
-        let width =
-            14.0 + FACT_ICON + 8.0 + crate::text::display_width(words, 16.0) * text_scale() + 16.0;
+        let width = 14.0 + FACT_ICON + 8.0 + crate::text::styled_display_width(words, 16.0) + 16.0;
         let rect = frame.rect(x, y, width, FACT_HEIGHT);
         let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
             rect,
