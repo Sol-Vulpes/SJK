@@ -1509,6 +1509,17 @@ pub(crate) fn heading_revealed(
     }
 }
 
+/// `prompt` where it fits in `room` (frame pixels), else its first word ("Search" for
+/// "Search kybers"): a narrow search pill never cuts a word.
+fn fitting_prompt(prompt: &str, room: f32) -> &str {
+    // The body family runs about a seventh wider than the display one measured here.
+    if crate::text::styled_display_width(prompt, 17.0) * 1.15 <= room {
+        prompt
+    } else {
+        prompt.split(' ').next().unwrap_or(prompt)
+    }
+}
+
 /// The search pill over `rect` answering to `token`: a lens, the typed
 /// `query` (with a cursor while `active`) or `prompt`, and at its end how many
 /// were `found` while a search is typed, or else the `/` key that opens it.
@@ -1571,11 +1582,13 @@ pub(crate) fn search(
     }
     let text_rect = frame.rect(x + 48.0, y + (height - 24.0) * 0.5, width - 150.0, 24.0);
     if query.is_empty() && !active {
+        // Up to the `/` cap: no count stands there before a search.
+        let room = width - 102.0;
         text(
             canvas,
             TextFamily::Body,
-            format_args!("{prompt}"),
-            text_rect,
+            format_args!("{}", fitting_prompt(prompt, room)),
+            frame.rect(x + 48.0, y + (height - 24.0) * 0.5, room, 24.0),
             17.0 * s,
             color::muted(),
             FontWeight::Regular,
@@ -1808,5 +1821,16 @@ mod fade_tests {
         assert_eq!(draw([1920.0, 1080.0]), FADE_STEPS * 4);
         // A 4:3 window's bands above and below take the edges' depth.
         assert_eq!(draw([1440.0, 1080.0]), FADE_STEPS * 4 + 2);
+    }
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::fitting_prompt;
+
+    #[test]
+    fn a_narrow_search_pill_asks_in_one_word() {
+        assert_eq!(fitting_prompt("Search kybers", 218.0), "Search kybers");
+        assert_eq!(fitting_prompt("Search kybers", 60.0), "Search");
     }
 }
