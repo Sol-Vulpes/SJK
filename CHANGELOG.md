@@ -33,6 +33,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - `devmap` in any game type: set `g_gametype` first (`g_gametype 8`, then `devmap mp/ctf1` for Capture the Flag; 3 Duel, 6 Team FFA, 7 Siege), as in the original game. It goes back to FFA when SJK closes _(Sanjisan, idea by Erenea)_
+- Mute others' duels (`s_muteDuels`) and a player muted on this PC now silence their Force sounds too: the Force jump, push, pull, grip, speed, rage and the others still played, because the server sends them on their own without naming the player; they now go by the player standing where they are raised _(Kushina)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026
 

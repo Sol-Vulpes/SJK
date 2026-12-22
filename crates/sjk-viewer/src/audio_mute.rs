@@ -11,6 +11,13 @@
 //! thrown saber and its events, as `cg_duelGhost 2` hides them
 //! ([`sjk_client::DuelHide::duellists`]), and the hits, blocks and voice commands they
 //! cause. Their chat still beeps. In the duel, the two hear each other as before.
+//!
+//! Force sounds name no player: the server raises them as temporary entities of their
+//! own where the player stands (`G_PreDefSound`'s `EV_PREDEFSOUND`: the Force jump,
+//! grip, protect and absorb; `G_Sound`'s `EV_GENERAL_SOUND`: push, pull, heal, speed,
+//! rage, Mind Trick and the rest). A tracked one (`EF_SOUNDTRACKER`) names its player
+//! in `trickedentindex`; the others are the nearest player's, within
+//! [`NEAREST_PLAYER`] units ([`AudioMute::observe`]).
 
 use sjk_audio::SourceId;
 use sjk_client::DuelHideScope;
@@ -20,6 +27,19 @@ use sjk_protocol::{GameState, Snapshot};
 const ENTITIES: usize = sjk_protocol::ENTITY_CAPACITY;
 /// Game slots the muted mask holds, one bit each.
 const CLIENTS: usize = u64::BITS as usize;
+/// `ET_PLAYER`, and `ET_EVENTS`, the first event entity type.
+const ET_PLAYER: u8 = 1;
+const ET_EVENTS: u8 = 18;
+/// The events Force sounds come as: `EV_PREDEFSOUND` and `EV_GENERAL_SOUND`.
+const EV_PREDEFSOUND: u8 = 40;
+const EV_GENERAL_SOUND: u8 = 76;
+/// `EF_SOUNDTRACKER`: a `G_Sound` on a tracked channel, naming its player in
+/// `trickedentindex`.
+const EF_SOUNDTRACKER: u32 = 1 << 24;
+/// How far from where a player stands a Force sound naming no one is still theirs
+/// (units): the server raises it at the player's origin during the frame, which the
+/// snapshot shows at the frame's end.
+const NEAREST_PLAYER: f32 = 64.0;
 
 /// Archived player preference: a player in no private duel does not hear the players
 /// who duel. Off by default.
@@ -128,6 +148,7 @@ impl AudioMute {
                 self.entities[number / 32] |= 1 << (number % 32);
             }
         }
+        self.mark_force_sounds(snapshot);
         if self.clients == 0 {
             return;
         }
@@ -137,6 +158,37 @@ impl AudioMute {
                 && sjk_client::legacy_thrown_saber_owner(state)
                     .is_some_and(|owner| self.client(owner))
             {
+                self.entities[number / 32] |= 1 << (number % 32);
+            }
+        }
+    }
+
+    /// Silence the Force sounds of the muted players and the duellists, which name no
+    /// player (the module's documentation): a tracked one by its `trickedentindex`,
+    /// the rest by the player standing nearest.
+    fn mark_force_sounds(&mut self, snapshot: &Snapshot) {
+        let silenced = self.clients | self.duellists;
+        if silenced == 0 {
+            return;
+        }
+        let own = snapshot.player.client_num();
+        for state in &snapshot.entities {
+            let number = usize::from(state.number());
+            let kind = state.entity_type();
+            if number >= ENTITIES
+                || kind < ET_EVENTS
+                || !matches!(kind - ET_EVENTS, EV_PREDEFSOUND | EV_GENERAL_SOUND)
+            {
+                continue;
+            }
+            let player = if state.e_flags() & EF_SOUNDTRACKER != 0 {
+                Some(state.tracked_entity_num())
+            } else {
+                nearest_player(snapshot, state.trajectory_base())
+            };
+            if player.is_some_and(|player| {
+                player != own && usize::from(player) < CLIENTS && silenced & (1 << player) != 0
+            }) {
                 self.entities[number / 32] |= 1 << (number % 32);
             }
         }
@@ -171,6 +223,31 @@ impl AudioMute {
                         && source.0 != u32::from(self.own))
             })
     }
+}
+
+/// The player standing nearest `origin` within [`NEAREST_PLAYER`] units: one of the
+/// snapshot's players, or the viewer unless it spectates.
+fn nearest_player(snapshot: &Snapshot, origin: [f32; 3]) -> Option<u16> {
+    let distance = |at: [f32; 3]| {
+        (0..3)
+            .map(|axis| (at[axis] - origin[axis]).powi(2))
+            .sum::<f32>()
+    };
+    let viewer = (!snapshot.player.is_spectator())
+        .then(|| (snapshot.player.client_num(), snapshot.player.origin()));
+    viewer
+        .into_iter()
+        .chain(
+            snapshot
+                .entities
+                .iter()
+                .filter(|state| state.entity_type() == ET_PLAYER)
+                .map(|state| (state.number(), state.trajectory_base())),
+        )
+        .map(|(number, at)| (number, distance(at)))
+        .filter(|(_, squared)| *squared <= NEAREST_PLAYER * NEAREST_PLAYER)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(number, _)| number)
 }
 
 #[cfg(test)]
@@ -298,6 +375,77 @@ mod tests {
         mute.observe(&seen(vec![player(1, false), player(2, false)]));
         assert!(!mute.silences(SourceId(1), None));
         assert!(!mute.silences(SourceId(300), None));
+    }
+
+    /// Player `number` at `x` along the x axis, duelling when `duels`.
+    fn player_at(number: u16, duels: bool, x: f32) -> EntityState {
+        let mut state = player(number, duels);
+        state.set_raw_field(2, x.to_bits());
+        state
+    }
+
+    /// A temporary Force sound at `x`: `EV_PREDEFSOUND` (40) naming no one, or a tracked
+    /// `EV_GENERAL_SOUND` (76) naming `tracked` (`EF_SOUNDTRACKER`, `trickedentindex`).
+    fn force_sound(number: u16, x: f32, tracked: Option<u16>) -> EntityState {
+        let mut state = EntityState::zero(number, &LEGACY_ENTITY_FIELDS);
+        state.set_raw_field(2, x.to_bits());
+        match tracked {
+            None => {
+                state.set_raw_field(8, 18 + 40);
+            }
+            Some(player) => {
+                state.set_raw_field(8, 18 + 76);
+                state.set_raw_field(19, EF_SOUNDTRACKER);
+                state.set_raw_field(58, u32::from(player));
+            }
+        }
+        state
+    }
+
+    /// The user's report on #510: a duellist's Force jump, push, grip and the rest
+    /// were still heard. They name no player, and go by who stands nearest or by the
+    /// tracked player; another player's Force, the viewer's and one far from everyone
+    /// still sound.
+    #[test]
+    fn a_duellists_force_sounds_are_not_heard() {
+        let mut mute = AudioMute::default();
+        mute.set_duels(true);
+        let snapshot = seen(vec![
+            player_at(1, true, 1_000.0),
+            player_at(2, true, 1_100.0),
+            player_at(3, false, 2_000.0),
+            force_sound(400, 1_010.0, None),
+            force_sound(401, 1_095.0, None),
+            force_sound(402, 2_005.0, None),
+            force_sound(403, 0.0, Some(2)),
+            force_sound(404, 5.0, None),
+            force_sound(405, 5_000.0, None),
+        ]);
+        mute.observe(&snapshot);
+        assert!(
+            mute.silences(SourceId(400), None),
+            "a duellist's Force jump"
+        );
+        assert!(mute.silences(SourceId(401), None), "the other's push");
+        assert!(
+            mute.silences(SourceId(403), None),
+            "a tracked loop of theirs"
+        );
+        assert!(!mute.silences(SourceId(402), None), "a player in no duel");
+        assert!(!mute.silences(SourceId(404), None), "the viewer's own");
+        assert!(!mute.silences(SourceId(405), None), "near no one");
+    }
+
+    /// A player muted on this PC: their Force sounds go silent with them.
+    #[test]
+    fn a_muted_players_force_sounds_are_silent() {
+        let mut mute = AudioMute::default();
+        mute.set_clients(1 << 4);
+        mute.observe(&seen(vec![
+            player_at(4, false, 300.0),
+            force_sound(400, 320.0, None),
+        ]));
+        assert!(mute.silences(SourceId(400), None));
     }
 
     /// In the duel, the viewer hears its partner (and nothing changes for it).
