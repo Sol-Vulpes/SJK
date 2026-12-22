@@ -460,7 +460,7 @@ mod tests {
         assert_eq!(helper.error_decay(100.0), 180.0);
         assert_eq!(helper.error_decay(300.0), 300.0, "a longer set value stays");
         helper.forget();
-        helper.observe_ping(1_000);
+        helper.observe_ping(900);
         assert_eq!(helper.lead_millis(), MAX_LEAD);
         assert_eq!(helper.error_decay(100.0), MAX_DECAY);
         helper.observe_ping(sjk_client::NO_MATCH_PING);
