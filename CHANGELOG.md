@@ -30,7 +30,16 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
-## Unreleased
+## 2026.1222.1 (Beta) | 22/12/2026
+
+The Christmas release: quicker starts, joins and maps, fewer crashes, and a cleaner interface.
+
+> Starts right away: SJK opens full screen at once, with no small white window, and the first start after an update no longer looks frozen.
+> Fewer crashes: A graphics card that falls behind for a moment no longer closes the game.
+> Lighter and faster: Over 1 GB less memory with many rig models around, less stutter when players join, quicker map loads.
+> High ping helper: Reworked; other players glide instead of jumping (Settings > Network, off by default).
+> Cleaner interface: Crisp small text, nothing cut with larger text, and plain words when a join or a start fails.
+> Snow: Light snow falls behind the main menu until 6 January; Settings > Interface > Menus turns it off.
 
 - `devmap` in any game type: set `g_gametype` first (`g_gametype 8`, then `devmap mp/ctf1` for Capture the Flag; 3 Duel, 6 Team FFA, 7 Siege), as in the original game. It goes back to FFA when SJK closes _(Sanjisan, PR #522; idea by Erenea)_
 - Mute others' duels (`s_muteDuels`) and a player muted on this PC now silence their Force sounds too: the Force jump, push, pull, grip, speed, rage and the others still played, because the server sends them on their own without naming the player; they now go by the player standing where they are raised _(Kushina, PR #523)_
