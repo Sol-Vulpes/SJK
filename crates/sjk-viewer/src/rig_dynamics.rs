@@ -236,6 +236,9 @@ pub(super) struct Motion {
     turn: f32,
     /// Where it last stood: origin, facing (degrees), time (milliseconds) and source.
     last: Option<(Vec3A, f32, i64, MotionSource)>,
+    /// How wet the actor is, 0 to 1: a wet chain weighs [`WET_WEIGHT`] more at the most,
+    /// and the air and the breeze move it [`WET_STILL`] less.
+    pub(super) soak: f32,
     /// The movement [`Self::inertia`] follows, in the world: smoothed as `world` is, but
     /// taken up at once on the first step after a start, so a player already running when
     /// it starts (a respawn, another body on the mesh) is no jolt.
@@ -250,6 +253,10 @@ pub(super) struct Motion {
     /// The air a gust moves round it, in the model's space ([`Self::blow`]).
     gust: Vec3A,
 }
+
+/// A soaked chain's extra weight, and how much less the air and the breeze move it.
+const WET_WEIGHT: f32 = 0.5;
+const WET_STILL: f32 = 0.5;
 
 impl Motion {
     /// The actor stands at `origin` facing `yaw_degrees` (the game's: +X at 0) at
@@ -1703,6 +1710,8 @@ fn spring(
     } else {
         Vec3A::ZERO
     };
+    let weight = chains.weight(slot) * (1.0 + WET_WEIGHT * motion.soak);
+    let still = 1.0 - WET_STILL * motion.soak;
     // A hair under a whole number of steps is that many: 60 frames a second is one.
     let steps = (step / SPRING_STEP - 1e-3).ceil().max(1.0);
     let step = step / steps;
@@ -1724,7 +1733,7 @@ fn spring(
             } else {
                 Vec3A::ZERO
             };
-            (chains.weight(slot) + air + blown + left, damping)
+            (weight + air * still + blown * still + left, damping)
         };
         *velocity += ((pull * stiffness + pushed) * tempo - *velocity * damping) * step;
         *point += *velocity * step;
@@ -3448,6 +3457,22 @@ mod tests {
         motion.observe([5.0, 0.0, 0.0], 40.0, 199 * 8, (2, false));
         assert_eq!(motion.velocity, Vec3A::ZERO);
         assert_eq!(motion.turn, 0.0);
+    }
+
+    #[test]
+    fn a_soaked_chain_trails_less_behind_a_run() {
+        let mut soaked = running(300.0, 0.0);
+        soaked.soak = 1.0;
+        let dry = strand_tip_in(in_air(1.0), running(300.0, 0.0), 1);
+        let wet = strand_tip_in(in_air(1.0), soaked, 1);
+        assert!(wet.length() > 0.0 && dry.y.abs() > 1.0, "{dry:?}");
+        // Trailing behind the run: the soaked tip less far out from its rest straight down.
+        let out = |tip: Vec3A| (tip.x * tip.x + tip.y * tip.y).sqrt();
+        assert!(out(wet) < out(dry), "{wet:?} {dry:?}");
+        // A dry actor's chain is as before.
+        let mut dry_again = running(300.0, 0.0);
+        dry_again.soak = 0.0;
+        assert_eq!(strand_tip_in(in_air(1.0), dry_again, 1), dry);
     }
 
     #[test]

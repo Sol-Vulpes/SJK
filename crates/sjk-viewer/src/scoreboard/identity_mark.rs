@@ -81,7 +81,7 @@ pub(super) fn width_after(head: f32, side: f32, count: usize) -> f32 {
 
 /// The tick or trust mark `tag` wears, if any.
 fn mark(tag: Tag) -> Option<sjk_ui::TextureId> {
-    crate::ui_renderer::mark_texture(tag.verified, tag.tick, tag.trust)
+    crate::ui_renderer::mark_texture(tag.verified, tag.tick, tag.tick_skin, tag.trust)
 }
 
 /// The width of the marks' head for an emblem `side` across: the emblem's or, `plain`,
@@ -209,6 +209,7 @@ mod tests {
         Tag {
             verified,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             trust: None,
             emoji: Default::default(),
             medals: Medals::from_wire(&list),

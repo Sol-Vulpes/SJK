@@ -275,8 +275,12 @@ fn advance_command(
         return;
     }
     // `bg_pmove.c:6971-6989`: a special jump, a roll (a get-up roll too) or a roll's
-    // end keeps the weapon busy as long as the legs are.
-    if crate::pmove_roll_anim::special_jump(state.legs_anim)
+    // end keeps the weapon busy as long as the legs are. On JA+, a player who set
+    // `cp_pluginDisable` bit 13 attacks out of aerials and cartwheels (VisionJK
+    // `PM_JPSpecialJumpFree`).
+    let free_cartwheel =
+        ja_plus.cartwheel_attacks() && crate::npc_pain::in_cartwheel(state.legs_anim);
+    if crate::pmove_roll_anim::special_jump(state.legs_anim) && !free_cartwheel
         || crate::pmove_roll::in_roll(state)
         || crate::pmove_roll::in_roll_complete(state)
     {

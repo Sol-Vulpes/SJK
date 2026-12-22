@@ -42,6 +42,18 @@ fn rules(legs: usize, torso: usize, weapon: u8, saber: u32, dead: bool) -> PoseA
             && animation_flags(legs) & 64 == 0
             && !special_move(saber)
             && !dead,
+        // JA+: hanging on a ledge the body does not bend with the view (VisionJK
+        // bg_pmove.c BG_G2ClientSpineAngles and BG_G2ClientNeckAngles, BG_InLedgeMove).
+        still_spine: matches!(
+            crate::legacy_animation_name(legs),
+            Some(
+                "BOTH_LEDGE_GRAB"
+                    | "BOTH_LEDGE_HOLD"
+                    | "BOTH_LEDGE_LEFT"
+                    | "BOTH_LEDGE_RIGHT"
+                    | "BOTH_LEDGE_MERCPULL"
+            )
+        ),
         ..Default::default()
     }
 }

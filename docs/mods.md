@@ -141,6 +141,8 @@ Before the mod, `serverconfig` and `pluginDisable` were core commands. A bare
 `serverconfig` is now sent to the server like any unknown command, which
 jaPRO/TaystJK servers answer. TaystJK's completion lists it. EJK's `plugin` is
 `japlus.plugin` on JA+ and `japro.plugin` on jaPRO ([Plugin options](#plugin-options)).
+Since 18/12/2026 `plugindisable` is a core command again, over both: it shows the list of
+the server's family ([Plugin options](#plugin-options), "The `plugindisable` list").
 
 ### Anti-kiss
 
@@ -401,6 +403,16 @@ EternalJK's `plugin` command.
   change in a match reaches the server with the next userinfo update, as a name change
   does.
 
+- **The `plugindisable` list** (18/12/2026, Kushina:
+  [plugin_disable_command.rs](../crates/sjk-viewer/src/plugin_disable_command.rs)). Typing
+  `plugindisable`, or `cp_pluginDisable` alone (under its value), prints the options as a
+  numbered list with On or Off, the same lines as `japlus.plugin` and `japro.plugin`, so a
+  player never adds up bits: `plugindisable 3` switches option 3 on or off, again switches
+  it back. On a JA+ or jaPRO server it is that family's list and numbers; anywhere else both
+  lists, each named (`plugindisable japlus 3`, `plugindisable japro 9`), and a bare number
+  asks which. The numbers are EternalJK's, as the mods' commands; a hidden option (New
+  drain effect, number 0 on JA+) is listed apart and says why when asked for.
+
 | Family | # | Bit | Switch (on while the bit is) | Offered |
 | --- | --- | --- | --- | --- |
 | JA+ | 0 | 0 | New drain effect (set) | No: SJK draws the stock Drain only |
@@ -413,9 +425,9 @@ EternalJK's `plugin` command.
 | JA+ | 7 | 7 | Force Sense screen effect (set) | No: SJK does not draw the Sense ring yet |
 | JA+ | 8 | 8 | Alternate dimension effect (clear) | No: the JA+ plugin's own look |
 | JA+ | 9 | 9 | Staff on the back (clear) | Yes ([holstered_sabers.rs](../crates/sjk-viewer/src/holstered_sabers.rs)); the JA+ server then plays the reach over the shoulder |
-| JA+ | 10 | 10 | Ledge grab (clear) | No: movement |
+| JA+ | 10 | 10 | Ledge grab (clear) | Yes, since 13/12/2026: the prediction follows it where the server allows it (`jp_cinfo` bits 16 and 15) and JA+'s animations are installed (`japlus_gla_anims.pk3`), after VisionJK's rebuild of the JA+ module ([pmove_japlus_ledge.rs](../crates/sjk-game-jka/src/pmove_japlus_ledge.rs), Sanjisan) |
 | JA+ | 11, 12 | 11, 12 | New DFA, attack and alt attack (clear) | No: movement |
-| JA+ | 13 | 13 | Single-player cartwheel (clear) | No: movement |
+| JA+ | 13 | 13 | Attack out of aerials and cartwheels (set); named `NOSPCARTWHEEL`, but JA+ always plays the aerial | Yes, since 14/12/2026: with a 1.3 plugin or later, the prediction drops the special jump's weapon hold for `PM_InCartwheel` animations, after VisionJK's `PM_JPSpecialJumpFree` ([pmove_japlus.rs](../crates/sjk-game-jka/src/pmove_japlus.rs), Sanjisan) |
 | JA+ | 14 | 14 | Download redirect (clear; name and label disagree, unverified) | No: SJK downloads from the game server only |
 | JA+ | 15 | 29 | Holstered sabers (clear) | Yes ([holstered_sabers.rs](../crates/sjk-viewer/src/holstered_sabers.rs)) |
 | jaPRO | 0 | 3 | Black sabers (clear) | Yes |

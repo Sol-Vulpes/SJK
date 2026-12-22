@@ -1331,6 +1331,7 @@ pub(crate) mod tests {
             bio: bio.to_owned(),
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             jkr_creator: false,

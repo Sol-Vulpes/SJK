@@ -17,9 +17,6 @@ sjk-game-stores.workspace = true
 # read on Windows only (the crate answers None elsewhere).
 sjk-gpu-memory.workspace = true
 sjk-pipeline-cache.workspace = true
-# Native crashes reported with their exception code and stack (`crash_guard.rs`); the
-# capture works on Windows only.
-sjk-crash-guard.workspace = true
 bytemuck = { version = "1.25.0", features = ["derive"] }
 glam = "0.33.0"
 image = { version = "0.25.9", default-features = false, features = ["gif", "jpeg", "png", "tga", "webp"] }
@@ -90,6 +87,9 @@ sjk-dedicated = { path = "../sjk-dedicated" }
 # Hand-made GIFs with each disposal method, offsets and transparency, for the chat
 # GIF decoder's compositing tests (`chat_gifs/decode.rs`); `image` already uses it.
 gif = "0.14.2"
+# The crash guard's report texts are tested on every system (`crash_guard.rs`); the game
+# itself uses the crate on Windows only.
+sjk-crash-guard.workspace = true
 
 [features]
 default = ["mod-japlus", "mod-japro", "mod-jof"]
@@ -109,6 +109,9 @@ clipboard-win = "5.4.0"
 # Chat MP4 clips (`chat_gifs/video.rs`): Windows Media Foundation, its DLLs loaded at
 # run time so Windows N editions still start.
 sjk-mediafoundation.workspace = true
+# Native crashes reported with their exception code and stack (`crash_guard.rs`); the
+# capture works on Windows only.
+sjk-crash-guard.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 sjk-mediafoundation = { workspace = true, features = ["test-encoder"] }

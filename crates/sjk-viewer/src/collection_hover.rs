@@ -320,11 +320,19 @@ fn achievement_card(
             Some(at) if at > 0 => Line::held(format!("Unlocked {}", crate::medals::date_text(at))),
             Some(_) => Line::held("Unlocked"),
             None if standing.waiting => Line::status(crate::achievements::WAITING_NOTE),
-            None if kind.goal > 1 && !secret => Line::status(format!(
-                "{} of {} so far",
-                kind.amount(standing.progress.min(kind.goal)),
-                kind.amount(kind.goal)
-            )),
+            None if kind.goal > 1 && !secret => {
+                let count = format!(
+                    "{} of {} so far",
+                    kind.amount(standing.progress.min(kind.goal)),
+                    kind.amount(kind.goal)
+                );
+                Line::status(match standing.rivals {
+                    Some((have, need)) => {
+                        format!("{count}, {have} of {need} different players")
+                    }
+                    None => count,
+                })
+            }
             None => Line::status("Not unlocked yet"),
         },
         None => Line::status("Not unlocked yet"),
@@ -475,7 +483,12 @@ pub(super) fn mark_card(
     marks: &crate::shader_marks::Marks,
     chosen: Option<(&str, bool)>,
 ) -> Option<Card> {
-    if !marks.kept && !matches!(which, MarkToken::SeenAll | MarkToken::NewOnly) {
+    let shown = match which {
+        MarkToken::SeenAll | MarkToken::NewOnly => true,
+        MarkToken::Favourite | MarkToken::Favourites => marks.stars(),
+        MarkToken::Lock => marks.kept,
+    };
+    if !shown {
         return None;
     }
     let card = match which {
@@ -485,11 +498,14 @@ pub(super) fn mark_card(
                 title: format!("{}  Favourite", crate::symbols::EDITION),
                 colour: color::gold_bright(),
                 lines: vec![
-                    Line::how(
+                    Line::how(if marks.kept {
                         "A star: your favourites are listed first, and the Favourites chip \
                          (Shift+F) shows them alone. Kept on the SJK hub, on every PC you \
-                         play on.",
-                    ),
+                         play on."
+                    } else {
+                        "A star: your favourites are listed first, and the Favourites chip \
+                         (Shift+F) shows them alone. Kept on this PC."
+                    }),
                     Line::held(if on {
                         "A favourite: F or a click unstars it."
                     } else {
@@ -630,6 +646,24 @@ mod tests {
         }
     }
 
+    /// A count held back by too few different players says how many it has.
+    #[test]
+    fn a_card_held_back_by_its_rivals_says_how_many_it_has() {
+        let kind = crate::achievements::find("style_blue_100").unwrap();
+        let standing = crate::achievements::Standing {
+            kind,
+            progress: 99,
+            unlocked: None,
+            waiting: false,
+            rivals: Some((3, 10)),
+        };
+        let card = achievement_card(kind, Some(&standing));
+        assert_eq!(
+            card.lines[2].words,
+            "99 of 100 so far, 3 of 10 different players"
+        );
+    }
+
     /// A secret's card keeps its name, what it asks and its count until it is unlocked;
     /// a retired one held says it is no longer obtainable.
     #[test]
@@ -640,6 +674,7 @@ mod tests {
             progress: 0,
             unlocked: None,
             waiting: false,
+            rivals: None,
         };
         let card = achievement_card(kind, Some(&locked));
         assert_eq!(card.title, crate::achievements::SECRET_NAME);
@@ -663,6 +698,7 @@ mod tests {
             progress: 5,
             unlocked: Some(1_791_641_100),
             waiting: false,
+            rivals: None,
         };
         let card = achievement_card(surveyor, Some(&held));
         assert_eq!(card.title, "Surveyor");
@@ -698,6 +734,7 @@ mod tests {
             progress: 37,
             unlocked: None,
             waiting: false,
+            rivals: None,
         };
         let card = achievement_card(kind, Some(&standing));
         assert_eq!(card.lines[2].words, "37 of 100 so far");

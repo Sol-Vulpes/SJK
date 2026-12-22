@@ -26,6 +26,10 @@ override GLOW: bool = false;
 // and the scene's filtering leave: [amount 0..1, unused x3]. Compiled out at 0.
 override SHARPEN: bool = false;
 @group(0) @binding(10) var<uniform> sharpen_controls: vec4<f32>;
+// SMAA's blending weights (`r_fxaa 2`, `post_smaa.wgsl`'s second pass), read when
+// `controls.x` is 2; the scene stands in otherwise. Binding 11 is the colour mood's
+// (`post_grade.wgsl`), 12 to 14 the SMAA passes' own (`post_smaa.wgsl`).
+@group(0) @binding(15) var smaa_weights_image: texture_2d<f32>;
 
 @vertex fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let p = vec2<f32>(f32((index << 1u) & 2u), f32(index & 2u));
@@ -88,6 +92,37 @@ fn with_sharpen(rgb: vec3<f32>, uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     let sharpened = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
     return clamp(sharpened, vec3<f32>(0.0), vec3<f32>(1.0));
 }
+// SMAA's third pass, the neighbourhood blending (SMAANeighborhoodBlendingPS): each pixel
+// mixes with the neighbours across the edges the weights found, by their areas. The mix
+// is in linear light, as SMAA asks (its sRGB reads), of the display values `center` and
+// `sample_at` give; the reference's bilinear reads between two texels are those mixes.
+fn smaa_weight(p: vec2<i32>) -> vec4<f32> {
+    let size = vec2<i32>(textureDimensions(smaa_weights_image));
+    return textureLoad(smaa_weights_image, clamp(p, vec2<i32>(0), size - vec2<i32>(1)), 0);
+}
+fn smaa_linear(p: vec2<i32>) -> vec3<f32> {
+    let size = vec2<i32>(textureDimensions(scene));
+    let texel = clamp(p, vec2<i32>(0), size - vec2<i32>(1));
+    let display = sample_at((vec2<f32>(texel) + 0.5) / vec2<f32>(size));
+    return srgb_decode(clamp(display, vec3<f32>(0.0), vec3<f32>(1.0)));
+}
+fn smaa_blend(position: vec2<f32>, center: vec3<f32>) -> vec3<f32> {
+    let p = vec2<i32>(position);
+    let here = smaa_weight(p);
+    // The right neighbour's left area, the bottom neighbour's top one, this pixel's own.
+    let a = vec4<f32>(smaa_weight(p + vec2<i32>(1, 0)).a, smaa_weight(p + vec2<i32>(0, 1)).g,
+        here.z, here.x);
+    if dot(a, vec4<f32>(1.0)) < 1e-5 { return center; }
+    // The stronger direction wins: along x (right and left) or along y (down and up).
+    let horizontal = max(a.x, a.z) > max(a.y, a.w);
+    let amount = select(a.yw, a.xz, horizontal);
+    let weight = amount / dot(amount, vec2<f32>(1.0));
+    let across = select(vec2<i32>(0, 1), vec2<i32>(1, 0), horizontal);
+    let middle = srgb_decode(clamp(center, vec3<f32>(0.0), vec3<f32>(1.0)));
+    let forward = mix(middle, smaa_linear(p + across), amount.x);
+    let back = mix(middle, smaa_linear(p - across), amount.y);
+    return srgb_encode(weight.x * forward + weight.y * back);
+}
 fn output_color(rgb: vec3<f32>, alpha: f32, uv: vec2<f32>) -> vec4<f32> {
     var encoded = with_glow(with_effects(rgb, uv), uv);
     if controls.z != 1.0 {
@@ -131,6 +166,10 @@ fn output_color(rgb: vec3<f32>, alpha: f32, uv: vec2<f32>) -> vec4<f32> {
     }
     if controls.x == 0.0 {
         return output_color(with_sharpen(center.rgb, uv, pixel), center.a, uv);
+    }
+    if controls.x > 1.5 {
+        let blended = smaa_blend(position.xy, center.rgb);
+        return output_color(with_sharpen(blended, uv, pixel), center.a, uv);
     }
     let nw = luma(sample_at(uv + vec2<f32>(-1.0, -1.0) * pixel));
     let ne = luma(sample_at(uv + vec2<f32>(1.0, -1.0) * pixel));

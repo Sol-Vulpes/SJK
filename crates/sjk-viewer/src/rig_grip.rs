@@ -36,7 +36,7 @@ const FAR_OFF: f32 = 10.0;
 /// elbow's own offset from the shoulder-to-wrist line: a bent arm keeps the side it
 /// bends to, a nearly straight one (whose offset is too small to trust) takes the
 /// bind pose's.
-const POLE_WEIGHT: f32 = 0.05;
+pub(super) const POLE_WEIGHT: f32 = 0.05;
 /// A bind pose whose elbow sits less than this far (in upper arm lengths) off the
 /// shoulder-to-wrist line is straight: its bend says nothing, and the elbow points back.
 const BIND_BENT: f32 = 0.05;
@@ -198,7 +198,7 @@ pub(super) enum Part {
 /// The side the elbow points to in the bind pose (driver model space, -Y the front):
 /// its offset from the shoulder-to-wrist line when the arm is bent, otherwise back
 /// (+Y) across the upper arm. `None` for an upper arm along Y or no length.
-fn bind_pole(shoulder: Vec3A, elbow: Vec3A, wrist: Vec3A) -> Option<Vec3A> {
+pub(super) fn bind_pole(shoulder: Vec3A, elbow: Vec3A, wrist: Vec3A) -> Option<Vec3A> {
     let upper = elbow - shoulder;
     let bent = (wrist - shoulder)
         .try_normalize()
@@ -227,7 +227,7 @@ fn on_hilt(axis: Vec3A, origin: Vec3A, wrist: Vec3A) -> Option<f32> {
     (fade > 1e-3).then_some(fade)
 }
 
-fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+pub(super) fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -235,11 +235,11 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 /// The two-bone solve: the upper arm turned about the shoulder, then the forearm about
 /// the new elbow, keeping both lengths and the elbow's side.
 #[derive(Debug)]
-struct SolvedArm {
-    upper: Affine3A,
-    fore: Affine3A,
+pub(super) struct SolvedArm {
+    pub(super) upper: Affine3A,
+    pub(super) fore: Affine3A,
     /// The wrist where the solve put it (the target, or as near as the arm reaches).
-    wrist: Vec3A,
+    pub(super) wrist: Vec3A,
 }
 
 /// A turn by `rotation` about `centre`.
@@ -251,7 +251,7 @@ pub(super) fn about(centre: Vec3A, rotation: Quat) -> Affine3A {
 
 /// `pole` is the side the elbow should bend to, its length how much it counts (in upper
 /// arm lengths) against the elbow's own offset from the shoulder-to-target line.
-fn solve_arm(
+pub(super) fn solve_arm(
     shoulder: Vec3A,
     elbow: Vec3A,
     wrist: Vec3A,

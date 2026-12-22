@@ -385,7 +385,9 @@ includes:
   the last crash's message; the crash guard (13/12/2026) reads a native crash (a
   graphics driver, Windows, sound) from a memory dump on the player's PC, sends
   only where it happened and deletes the dump, and a lost graphics card is
-  reported as such;
+  reported as such; a game that stops responding for 8 s has every thread's stack
+  recorded by the crash guard (18/12/2026), in its session log and in the report if
+  Windows closes it;
 - ghost replay (`ghost`): a run recorded once and replayed on the same server to film
   a showcase, walking to its start and correcting drift through the movement keys;
 - map edits (18/10/2026): SJK's own fixes to maps, made in game by staff (props and
@@ -1281,7 +1283,7 @@ Blackwolf's VisionJK rebuild of the JA+ 2.4 B7 server module from its Linux bina
 `g_mod japlus`): JA+'s settings and their defaults and the `jp_cinfo` bits come from it,
 and its behaviour is ported into SJK's own code, not its source.
 
-Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 56 pull
+Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 67 pull
 requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK)); her
 ideas are under [Ideas](#ideas):
@@ -1386,6 +1388,22 @@ ideas are under [Ideas](#ideas):
 - #480 rig chains: vary, so the strands of a line stop moving in lockstep.
 - #484 rig chains: float, so a chain rises and drifts under water.
 - #487 explosions and Force waves blow rig chains with drag.
+- #498 the moon tick (10/12/2026), Sol's gift of a tick of their own: a moon among clouds
+  before Kushina's name, once the hub sends it; its picture was made with Google Gemini.
+- #490 wet players (`r_wetPlayers`, off by default): rain and water soak players and
+  their rig chains, which dry out slowly.
+- #492 SMAA anti-aliasing beside FXAA (`r_fxaa 2`).
+- #494 sabers fade close to the camera (`r_saberNearFade`, off by default), so a blade
+  filling the view no longer cuts the frame rate.
+- #510 mute others' duels (`s_muteDuels`, off by default).
+- #511 a pit fall's death scream plays out whole.
+- #512 the AT-ST's head turns up and down with the pilot's aim.
+- #513 the death animation plays once: jump or attack while dead no longer restarts it.
+- #515 the tauntaun's camera stops bouncing when it stops running.
+- #517 `plugindisable`: the JA+ and jaPRO plugin options as a numbered On/Off list in the
+  console.
+- #518 the high ping helper (`cg_highPingHelper`, off by default) for players 100 ms and
+  more from the server.
 
 Hormorn ([Hormorn](https://github.com/Hormorn)), contributor, has 2 pull requests merged
 into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AHormorn)):
@@ -1398,7 +1416,7 @@ into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author
   Hormorn drew the JoF and {{S}} clan artwork, every other player wears the standard one.
 
 Sanjisan ([crazyidiot400-cyber](https://github.com/crazyidiot400-cyber)), contributor and
-player, has 5 pull requests merged into SJK
+player, has 10 pull requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber));
 Sanjisan's ideas are under [Ideas](#ideas):
 
@@ -1411,6 +1429,11 @@ Sanjisan's ideas are under [Ideas](#ideas):
 - #503 rig models keep the saber blade out of their own head in the strong (red) stance:
   the right arm moves the blade aside and the hand stays on the hilt.
 - #506 the main menu's highlight grows to fit a larger menu text size or letter spacing.
+- #504 the UI icon atlas and sheet carry mip levels, so icons drawn small are smooth.
+- #507 JA+ plugin 13: attacks out of aerials and cartwheels, predicted and switchable.
+- #508 JA+ plugin 10: the ledge grab, predicted and switchable.
+- #519 seated rig models rest their hands on their own thighs and flat on the floor.
+- #520 SJK builds on Linux and macOS again after the freeze stacks.
 
 ## Art
 
@@ -1465,7 +1488,13 @@ Rollembones, a player, asked for emotes to stay on while typing: Sol built it as
 Typing keeps emote in Settings > Sound > Emotes (23/10/2026). Rollembones also asked for
 holocrons missed one day to come faster the next, and for activity checks that are not
 chat: Sol built the holocron catch-up (a short day's missing drops, up to 4, at twice
-the speed the next day) and the play signals the hub counts time by (03/11/2026).
+the speed the next day) and the play signals the hub counts time by (03/11/2026), and
+for the most recently placed tag to show on top of the others: Sol built it from the
+order each client sees tags placed in (18/12/2026).
+
+AraLovesPlay, a player, asked not to be put into the match on joining a server: Sol
+built Join as spectator (`cl_joinAsSpectator`, Settings > Network > Connection, off by
+default, 18/12/2026).
 
 Blep, a player, asked for duplicate tags to be broken down, traded and crafted two into
 one: Sol built tag copies (03/11/2026).
@@ -1545,6 +1574,10 @@ Creo also asked to run, swing and look back at his running path as a line in the
 Sol built the strafe trail (`strafetrail`, `cg_strafeTrail`, 09/12/2026) after jaPRO's
 and JoF EternalJK's. He found the Christmas props in the way of his duels and his
 camera: Tactical mode and Do not disturb in a duel now hide the season's decorations.
+Tired of typing his old kyber's name back into the search after trying on a new one, he
+asked for favourite kybers: Sol made the Collection's star work on this PC
+(`cg_favouriteKybers`, 18/12/2026) while the SJK hub keeps no marks of its own, so F stars
+the kyber chosen and the Favourites chip (Shift+F) lists the starred ones alone.
 
 ## Testing
 
@@ -1607,7 +1640,10 @@ hears through the KEMAR dummy head's impulse responses measured by Bill Gardner 
 Keith Martin at the MIT Media Lab (1994, free to use with credit,
 [KEMAR-README.txt](crates/sjk-audio/data/KEMAR-README.txt); turned into minimum-phase
 filters by `scripts/hrtf_kemar.py`) and follows the ideas of Valve's Steam Audio, none of
-its code, the
+its code, the SMAA anti-aliasing is ported from the reference
+[SMAA](https://github.com/iryoku/smaa) by Jorge Jimenez, Jose I. Echevarria, Belen Masia,
+Fernando Navarro and Diego Gutierrez, whose area and search tables it carries unchanged
+under its [MIT license](crates/sjk-viewer/assets/smaa/LICENSE.txt), the
 credits' sign is the galactic credit's of the Star Wars setting, its outline after
 the one drawn on Wikipedia and redrawn by SJK from shapes, and other dependencies
 keep their respective licenses.

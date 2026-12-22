@@ -14,6 +14,8 @@ use sjk_runtime::{
 /// A held animation's timer at or below this has run out, as far as a restart goes:
 /// a frame lands a few milliseconds before the end as often as after it.
 const RAN_OUT_MILLIS: i32 = 50;
+/// `PM_DEAD`: a dead player's animations are the game's death, played once.
+const PM_DEAD: u8 = 5;
 
 /// Persistent no-allocation clock state for the predicted local actor.
 #[derive(Default)]
@@ -53,7 +55,13 @@ impl Tracker {
         let timers = [predicted.legs_timer, predicted.torso_timer];
         let [mut lower, mut upper] =
             sjk_client::legacy_predicted_animation_inputs(predicted, previous, command_time);
-        if let (Some(state), Some(old)) = (previous.as_mut(), self.timers) {
+        // A dead player's death plays once: pressing jump or attack still asks for an
+        // animation, which the death keeps (`BG_StartLegsAnim` and `BG_StartTorsoAnim`
+        // refuse a dead player) while its timer is raised all the same
+        // (`BG_SetAnimFinal`), and that alone read as a restart and dropped the body again
+        // (Kushina's report, 18/12/2026).
+        let dead = predicted.movement_type >= PM_DEAD;
+        if !dead && let (Some(state), Some(old)) = (previous.as_mut(), self.timers) {
             let legs = restart_unseen(&mut state.lower, &lower, old[0], timers[0], command_time);
             let torso = restart_unseen(&mut state.upper, &upper, old[1], timers[1], command_time);
             if legs || torso {
@@ -259,6 +267,26 @@ mod tests {
             assert_eq!(animation.upper.elapsed_millis(next), 0, "{step} ms");
             assert_eq!(animation.lower.elapsed_millis(next), 0, "{step} ms");
         }
+    }
+
+    /// Pressing jump or attack while dead raises the timers of the death the player
+    /// keeps: it does not fall again.
+    #[test]
+    fn a_death_is_not_played_again_when_a_button_raises_its_timer() {
+        let mut tracker = Tracker::default();
+        let entity = EntityId::new(1);
+        let death = "BOTH_DEATH1";
+        let dead = |command_time, timer| MovementState {
+            movement_type: PM_DEAD,
+            ..kicker(command_time, death, death, timer)
+        };
+        tracker.resolve(entity, Some(&dead(1_000, 1_500)), None, None);
+        tracker.resolve(entity, Some(&dead(2_500, 0)), None, None);
+        let animation = tracker
+            .resolve(entity, Some(&dead(2_600, 900)), None, None)
+            .unwrap();
+        assert_eq!(animation.upper.elapsed_millis(2_600), 1_600);
+        assert_eq!(animation.lower.elapsed_millis(2_600), 1_600);
     }
 
     #[test]

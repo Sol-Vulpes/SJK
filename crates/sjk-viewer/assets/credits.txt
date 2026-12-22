@@ -199,6 +199,7 @@ did: Crash reports to the SJK team, and world notes: tell the team what is wrong
 did: Log requests: the SJK team asks a player for their logs, and reads crash reports in game
 did: Crash reports name what ran out of video memory; sent logs keep the crash's message
 did: The crash guard: crashes in drivers and Windows say where; a lost graphics card says so
+did: A game that stops responding notes where every part of it hung, for the crash report
 did: The quick wheel's live Force page and Toys page, Illuminate as a toy
 did: The pilot's vehicle HUD and crosshair, jetpacks, the spawn bubble and Force spheres
 did: Create game and its map picker, Import and the test list in the SJK look
@@ -632,7 +633,7 @@ link: Blackwolf1337's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=
 
 [Kushina]
 github: kushinaSJK
-role: Contributor: 56 merged pull requests; ideas for SJK
+role: Contributor: 67 merged pull requests; ideas for SJK
 did: #373 Rig model hair and other forked chains no longer jump about
 did: #374 Rig chains: limit, clearance, layer lines and levers; a bone's middle collides
 did: #377 Rig hair and capes trail behind a running player and keep out of the arms
@@ -696,6 +697,17 @@ did: #479 Rig chains: inertia, so hair swings on as the player starts, stops or 
 did: #480 Rig chains: vary, so strands no longer move in lockstep
 did: #484 Rig chains: float, so hair and cloth drift up under water
 did: #487 Explosions and Force waves blow rig chains with drag
+did: #490 Wet players: rain and water soak players and their rig chains
+did: #492 SMAA anti-aliasing beside FXAA (r_fxaa 2)
+did: #494 Sabers fade close to the camera (r_saberNearFade)
+did: #498 The moon tick, Sol's gift: a tick of their own
+did: #510 Mute others' duels (s_muteDuels)
+did: #511 A pit fall's death scream plays out whole
+did: #512 The AT-ST's head turns up and down with the pilot's aim
+did: #513 The death animation plays once
+did: #515 The tauntaun's camera stops bouncing when you stop
+did: #517 plugindisable: the plugin options as a numbered list in the console
+did: #518 High ping helper (cg_highPingHelper)
 link: Kushina's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK
 
 [Hormorn]
@@ -722,6 +734,7 @@ role: Ideas for SJK
 did: The chat's backdrop and text outline, so the chat reads over bright maps
 did: The strafe trail: your path as a line in the air (strafetrail)
 did: Christmas decorations hidden under Tactical and Do not disturb in duels
+did: Favourite kybers starred and kept on this PC, the Favourites chip lists them
 
 [Turin]
 role: Ideas for SJK
@@ -731,15 +744,25 @@ did: Chat sounds by kind: private messages heard with public chat off
 role: Ideas for SJK
 did: Emotes kept while typing in the chat
 did: Holocron catch-up after a short day, and holocrons that count real play
+did: The newest placed tag drawn on top of the others
+
+[AraLovesPlay]
+role: Ideas for SJK
+did: Join servers as a spectator instead of being put into the match
 
 [Sanjisan]
 github: crazyidiot400-cyber
-role: Contributor: 5 merged pull requests; ideas for SJK
+role: Contributor: 10 merged pull requests; ideas for SJK
 did: #467 Rig models hold a two-handed hilt with the left hand on it
 did: #477 The left hand eases along the hilt and the elbow keeps its side
 did: #468 Anti-kiss: an allow list lets chosen players kiss
 did: #503 Rig models keep the saber blade out of the head in the red stance
 did: #506 The main menu's highlight fits a larger text size and letter spacing
+did: #504 UI icons carry mip levels, so small icons draw clean
+did: #507 JA+: attacks out of aerials and cartwheels, predicted (plugin 13)
+did: #508 JA+: the ledge grab, predicted and switchable (plugin 10)
+did: #519 Seated rig models rest their hands on their thighs and the floor
+did: #520 SJK builds on Linux and macOS again after the freeze stacks
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
 did: Solfox's and Creyon's hands and seams fixed (03/12/2026)

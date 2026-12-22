@@ -1450,6 +1450,11 @@ pub(crate) struct Standing {
     /// Reached here, waiting for the hub to unlock it (and grant its crystal): not
     /// unlocked yet, nothing announced.
     pub(crate) waiting: bool,
+    /// The different players beaten so far and how many it needs ([`Kind::rivals`]),
+    /// while they are too few and hold its count one short of the goal; `None` once
+    /// there are enough, once unlocked, and for anyone else's achievements (the set is
+    /// this player's own record).
+    pub(crate) rivals: Option<(u64, u64)>,
 }
 
 impl Standing {
@@ -1459,6 +1464,22 @@ impl Standing {
             return 0.0;
         }
         (self.progress as f32 / self.kind.goal.max(1) as f32).clamp(0.0, 1.0)
+    }
+
+    /// What is left to do, for a board: the count to go, with the different players
+    /// still to beat when [`Self::rivals`] holds it back. A count held one short of its
+    /// goal says the players alone, since one more win is not what it waits for
+    /// (players read "99 / 100, 1 more to go" as stuck, 14/12/2026).
+    pub(crate) fn left_note(&self) -> String {
+        let left = self.kind.goal.saturating_sub(self.progress);
+        match self.rivals {
+            Some((have, need)) if left <= 1 => format!("{have} / {need} different players"),
+            Some((have, need)) => format!(
+                "{} more to go, {have} / {need} players",
+                self.kind.amount(left)
+            ),
+            None => format!("{} more to go", self.kind.amount(left)),
+        }
     }
 
     /// Whether it shows as a secret: hidden and not unlocked yet.
@@ -1808,11 +1829,17 @@ impl Record {
                     .or(hub.map(|hub| hub.unlocked).filter(|at| *at > 0));
                 let waiting = confirmed.is_none() && self.awaiting.contains(kind.id);
                 let unlocked = confirmed.or((progress >= kind.goal && !waiting).then_some(0));
+                let rivals = kind
+                    .rivals
+                    .filter(|_| unlocked.is_none() && !waiting)
+                    .map(|(set, need)| (self.count(set), need))
+                    .filter(|(have, need)| have < need);
                 Standing {
                     kind,
                     progress,
                     unlocked,
                     waiting,
+                    rivals,
                 }
             })
             // The Toy Master's the hub named, after the catalogue's: only unlocked ones
@@ -1826,6 +1853,7 @@ impl Record {
                             progress: 1,
                             unlocked: Some(held.unlocked),
                             waiting: false,
+                            rivals: None,
                         })
                     }),
             )
@@ -2407,6 +2435,16 @@ mod tests {
         assert_eq!(record.progress(grandmaster), 99);
         assert_eq!(record.progress(find("style_blue_50").unwrap()), 140);
         assert_eq!(record.hub_counts()["style_blue_100"], 99);
+        // A board says what it waits for: the players, not one more win.
+        let held = standing(&record, &[], "style_blue_100");
+        assert_eq!(held.rivals, Some((3, 10)));
+        assert_eq!(held.left_note(), "3 / 10 different players");
+        assert_eq!(standing(&record, &[], "style_blue_50").rivals, None);
+        let mut early = Record::default();
+        early.add(C::DuelStyleBlue, 40);
+        early.name(C::StyleBlueRivals, "Sol");
+        let early = standing(&early, &[], "style_blue_100");
+        assert_eq!(early.left_note(), "60 more to go, 1 / 10 players");
         assert!(
             record
                 .unlock(1, false)
@@ -2418,6 +2456,7 @@ mod tests {
         }
         assert_eq!(record.count(C::StyleBlueRivals), 10);
         assert_eq!(record.progress(grandmaster), 140);
+        assert_eq!(standing(&record, &[], "style_blue_100").rivals, None);
         assert_eq!(record.hub_counts()["style_blue_100"], 140);
         assert!(
             record

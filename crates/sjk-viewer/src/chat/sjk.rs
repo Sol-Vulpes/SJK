@@ -72,6 +72,11 @@ impl ChatOverlay {
                 } else {
                     sjk_identity::Tick::None
                 },
+                tick_skin: if drop.is_none() {
+                    message.tick_skin
+                } else {
+                    sjk_identity::TickSkin::None
+                },
                 staff: message.staff,
                 creator: message.creator,
                 trust: message.trust.filter(|_| drop.is_none()),
@@ -110,6 +115,7 @@ impl ChatOverlay {
             name: String::new(),
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,
@@ -142,6 +148,7 @@ impl ChatOverlay {
             name: "^1Warrior ^7SmoKeY".to_owned(),
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,
@@ -176,6 +183,7 @@ impl ChatOverlay {
             name: crate::official::words::SENDER.to_owned(),
             verified: false,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,
@@ -426,6 +434,7 @@ mod tests {
             name: "^2Sol".to_owned(),
             verified: id.is_multiple_of(2),
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: false,
             creator: false,
             trust: None,

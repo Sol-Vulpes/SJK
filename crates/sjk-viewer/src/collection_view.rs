@@ -173,6 +173,7 @@ pub(crate) fn row_labels(
         tag_finish: "",
         finisher: "",
         gif_tags: false,
+        favourites: "",
     };
     counts(&inputs).iter().map(|count| count.label()).collect()
 }
@@ -1032,7 +1033,7 @@ impl Panel {
                         // The marks (29/10/2026): the star, and the padlock on what is held.
                         if self.marks.kept && section == forge::Section::Break {
                             keys.push((&["F", "L"], "star, lock"));
-                        } else if self.marks.kept {
+                        } else if self.marks.stars() {
                             keys.push((&["F"], "star"));
                         }
                         let picking = section == forge::Section::Break && self.forge.selecting;
@@ -1076,6 +1077,8 @@ impl Panel {
                 // The marks (29/10/2026): the star and the padlock, and every New one seen.
                 if self.marks.kept && self.shader > 0 {
                     keys.push((&["F", "L"], "star, lock"));
+                } else if self.marks.stars() && self.shader > 0 {
+                    keys.push((&["F"], "star"));
                 }
                 if self.marks.new_count() > 0 {
                     keys.push((&["N"], "all seen"));

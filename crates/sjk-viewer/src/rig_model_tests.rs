@@ -2737,3 +2737,199 @@ fn saber_stances_keep_the_blade_out_of_the_head() {
         }
     }
 }
+
+/// A seated rig's hands against the driver's ([`super::rest`]), on installed rig models:
+/// per hand, how far it is off its own thigh's surface and how high its lowest point is
+/// over the driver's soles, the driver's and the rig's before and after the fit, in the
+/// seated animations; then, over every frame of every animation, which ones the fit
+/// touches, how far it moves a wrist and the most it moves one between two frames beyond
+/// what the pose itself does. `SJK_TEST_RIGS` names the models, comma-separated, each with
+/// its variant if any (`name/variant`; every pack in `base` whose file name holds the
+/// model's, less its underscores, is read); `SJK_TEST_OUT`, a folder, gets the poses as OBJ.
+#[test]
+#[ignore = "needs JKA_GAME_DATA and installed rig models"]
+fn seated_hands_rest_where_the_drivers_do() {
+    let (Some(data), Ok(names)) = (
+        std::env::var_os("JKA_GAME_DATA").map(std::path::PathBuf::from),
+        std::env::var("SJK_TEST_RIGS"),
+    ) else {
+        println!("JKA_GAME_DATA or SJK_TEST_RIGS is not set: skipped");
+        return;
+    };
+    let out = std::env::var_os("SJK_TEST_OUT").map(std::path::PathBuf::from);
+    let names: Vec<(String, String)> = names
+        .split(',')
+        .map(|name| {
+            let name = name.trim().to_ascii_lowercase();
+            let (name, variant) = name.split_once('/').unwrap_or((&name, "default"));
+            (name.to_owned(), variant.to_owned())
+        })
+        .collect();
+    let mut packs: Vec<_> = std::fs::read_dir(data.join("base"))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let file = path.file_name().unwrap().to_string_lossy();
+            let file = file.to_ascii_lowercase();
+            file.ends_with(".pk3")
+                && (file.starts_with("assets")
+                    || names
+                        .iter()
+                        .any(|(name, _)| file.replace('_', "").contains(&name.replace('_', ""))))
+        })
+        .collect();
+    packs.sort();
+    let mut vfs = VirtualFileSystem::new();
+    for pack in &packs {
+        vfs.mount_pk3(pack).unwrap();
+    }
+    let read = |path: &str| vfs.read(path).unwrap().unwrap().bytes;
+    let gla = Gla::parse(&read("models/players/_humanoid/_humanoid.gla")).unwrap();
+    let kyle = sjk_model::Glm::parse(&read("models/players/kyle/model.glm")).unwrap();
+    let config =
+        sjk_model::AnimationConfig::parse(&read("models/players/_humanoid/animation.cfg")).unwrap();
+    let seated = [
+        ("BOTH_STAND5TOSIT3", 99),
+        ("BOTH_SIT2", 0),
+        ("BOTH_SIT6", 0),
+        ("BOTH_SIT6", 20),
+        ("BOTH_SIT7", 0),
+        ("BOTH_KNEES2", 20),
+    ];
+    for (name, variant) in &names {
+        let directory = format!("models/players/{name}");
+        let manifest = super::manifest(&vfs, &directory, variant).unwrap().unwrap();
+        let mut rig = RigModel::load(&vfs, &directory, &manifest, &gla, &kyle).unwrap();
+        let rest = rig.hand_rest.clone().expect("arms and thighs");
+        let mut scratch = Scratch::default();
+        for (animation, frame) in seated {
+            let first = config.get(animation).unwrap().first_frame;
+            let matrices = gla.frame_matrices(first + frame).unwrap();
+            let feet = rig.feet.clone().unwrap();
+            let mut measured = Vec::new();
+            for fit in [None, Some(rest.clone())] {
+                let stage = if fit.is_some() { "after" } else { "before" };
+                rig.hand_rest = fit;
+                rig.pose_after(&matrices, None, &mut scratch, None);
+                measured.push(rest.contacts(&rig, &matrices, &scratch.pose));
+                if let Some(out) = out.as_ref().filter(|_| frame != 20) {
+                    let mut text = String::new();
+                    let mut start = 1;
+                    for surface in &rig.surfaces {
+                        for vertex in &surface.vertices {
+                            let [x, y, z] = skin(vertex, &scratch.palette).0;
+                            text += &format!("v {x} {y} {z}\n");
+                        }
+                        for t in surface.indices.as_chunks::<3>().0 {
+                            let [a, b, c] = [t[0], t[1], t[2]].map(|i| i + start);
+                            text += &format!("f {a} {c} {b}\n");
+                        }
+                        start += u32::try_from(surface.vertices.len()).unwrap();
+                    }
+                    let file = format!("{name}_{variant}_{animation}_{frame}_{stage}.obj");
+                    std::fs::write(out.join(file), text).unwrap();
+                }
+            }
+            let ground = rig.planted(&feet, &matrices, &scratch.pose).unwrap().0;
+            for (side, (before, after)) in measured[0].iter().zip(&measured[1]).enumerate() {
+                println!(
+                    "{name}/{variant} {animation}@{frame} {}: off the thigh {:.1}, rig {:.1} -> {:.1}; over the ground {:.1}, rig {:.1} -> {:.1}",
+                    ["left", "right"][side],
+                    before[0].0,
+                    before[1].0,
+                    after[1].0,
+                    before[0].1 - ground,
+                    before[1].1 - ground,
+                    after[1].1 - ground,
+                );
+            }
+        }
+        let wrists: Vec<usize> = ["lhand", "rhand"]
+            .iter()
+            .map(|bone| {
+                rig.order
+                    .iter()
+                    .copied()
+                    .find(|&j| rig.driven[j].is_some_and(|d| gla.bones[d.bone].name == *bone))
+                    .unwrap()
+            })
+            .collect();
+        // Played at their own speed, 8 ms a pose, from a standing start.
+        for sequence in (0..).map_while(|index| config.get_by_index(index)) {
+            let animation = &sequence.name;
+            let rate = sequence.frames_per_second.abs().max(1.0);
+            let poses = (sequence.frame_count as f32 / rate / 0.008) as usize;
+            let (mut moved, mut most, mut jump) = (0, 0.0_f32, 0.0_f32);
+            let mut last: Option<[Vec3A; 2]> = None;
+            let mut slip = 0.0_f32;
+            let mut rested = Scratch::default();
+            let stand = gla
+                .frame_matrices(config.get("BOTH_STAND1").unwrap().first_frame)
+                .unwrap();
+            rig.hand_rest = Some(rest.clone());
+            rig.pose_after(&stand, None, &mut rested, None);
+            for pose in 0..poses {
+                let at_frame = pose as f32 * 0.008 * rate;
+                let frame = at_frame as usize;
+                let next = (frame + 1).min(sequence.frame_count - 1);
+                let (Ok(mut matrices), Ok(to)) = (
+                    gla.frame_matrices(sequence.first_frame + frame),
+                    gla.frame_matrices(sequence.first_frame + next),
+                ) else {
+                    break;
+                };
+                for (a, b) in matrices
+                    .iter_mut()
+                    .flatten()
+                    .flatten()
+                    .zip(to.iter().flatten().flatten())
+                {
+                    *a += (b - *a) * at_frame.fract();
+                }
+                rig.hand_rest = None;
+                rig.pose_after(&matrices, None, &mut scratch, None);
+                rig.hand_rest = Some(rest.clone());
+                // The feet's ease left out of the comparison.
+                rested.plant = None;
+                rig.pose_after(&matrices, None, &mut rested, Some(0.008));
+                let at = [&scratch, &rested]
+                    .map(|posed| [0, 1].map(|side| posed.pose[wrists[side]].translation));
+                let by = [0, 1].map(|side| at[1][side] - at[0][side]);
+                for (side, bolt) in ["*l_hand", "*r_hand"].iter().enumerate() {
+                    let bone = kyle.surface_bolt_bone(bolt, 0).unwrap();
+                    let hilt = kyle
+                        .surface_bolt_matrix(bolt, 0, &matrices)
+                        .unwrap()
+                        .unwrap();
+                    let [was, is] = [&scratch, &rested].map(|posed| {
+                        let hilt = rig.retarget_bolt(bone, &matrices, Some(posed), hilt);
+                        affine(&hilt)
+                            .inverse()
+                            .transform_point3a(posed.pose[wrists[side]].translation)
+                    });
+                    slip = slip.max(was.distance(is));
+                }
+                let far = by[0].length().max(by[1].length());
+                moved += usize::from(far > 0.05);
+                most = most.max(far);
+                if let Some(last) = last {
+                    for side in 0..2 {
+                        jump = jump.max(by[side].distance(last[side]));
+                    }
+                }
+                last = Some(by);
+            }
+            assert!(
+                slip < 0.05,
+                "{name}/{variant} {animation}: a hand slid {slip} units on its hilt"
+            );
+            if moved > 0 {
+                println!(
+                    "{name}/{variant} {animation}: {moved} of {} poses, at most {most:.1}, a pose's step {jump:.1}",
+                    poses
+                );
+            }
+        }
+    }
+}

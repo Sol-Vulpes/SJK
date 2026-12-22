@@ -232,7 +232,8 @@ pub(crate) struct View {
     /// The player pressed Ready on a gift: the window asks once more (the window sets
     /// it).
     pub(crate) confirming_gift: bool,
-    /// The hub keeps collection marks: the Favourites chip shows (29/10/2026).
+    /// Favourites can be shown (the hub's collection marks, 29/10/2026, or this PC's since
+    /// 18/12/2026): the Favourites chip shows.
     pub(crate) marks_kept: bool,
     /// Only the favourites among the player's own items show (the window sets it).
     pub(crate) favourites_only: bool,
@@ -1829,6 +1830,7 @@ fn header(ui: &mut MenuCanvas, frame: &Frame, view: &View, kicker: &str) {
             name: &view.partner_shown,
             verified: view.trade.with.verified,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             trust: None,
             preview: false,
             lit: false,
@@ -2157,6 +2159,7 @@ impl Toast {
                 name: &initial,
                 verified: false,
                 tick: sjk_identity::Tick::None,
+                tick_skin: sjk_identity::TickSkin::None,
                 trust: None,
                 preview: false,
                 lit: false,

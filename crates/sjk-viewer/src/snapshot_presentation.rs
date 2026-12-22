@@ -195,6 +195,7 @@ impl GpuState {
     /// remote timeline, even when the numeric timestamps happen to increase.
     pub(crate) fn reset_live_presentation(&mut self) {
         self.status_bar.forget_ping();
+        self.high_ping_helper.forget();
         let Some(session) = &self.live_session else {
             return;
         };
@@ -219,6 +220,7 @@ impl GpuState {
         // A blade skin's burns belong to the old timeline: their start times and entity
         // numbers mean nothing on a new one (`disintegration::Forced`).
         self.forced_disintegrations = Default::default();
+        self.wetness = Default::default();
         for mesh in &mut self.actor_meshes {
             mesh.angle_controller = sjk_client::LegacyPlayerAngleController::new();
         }

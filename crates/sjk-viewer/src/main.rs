@@ -8,6 +8,7 @@ mod actor_load;
 mod actor_mesh;
 mod actor_pose;
 mod actor_tint;
+mod actor_wetness;
 mod actor_world_submission;
 mod admin_key_login;
 mod alpha_notice_card;
@@ -130,6 +131,7 @@ mod entity_lighting;
 mod entity_materials;
 mod external_lightmaps;
 mod fall_camera;
+mod favourite_kybers;
 mod first_person_view;
 mod first_person_weapon;
 mod flat_world;
@@ -175,7 +177,9 @@ mod gpu_texture;
 mod graphics_quality;
 mod graphics_reload;
 mod ground_hud;
+mod hang_watch;
 mod held_view;
+mod high_ping_helper;
 mod hitch_log;
 mod holocron_banners;
 mod holocrons;
@@ -191,6 +195,7 @@ mod input_health;
 #[cfg(feature = "mod-jof")]
 mod jof_content;
 mod jof_tag;
+mod join_spectator;
 mod keybind_editor;
 mod kill_debug;
 mod lamp_lights;
@@ -334,6 +339,7 @@ mod player_report;
 mod player_shadows;
 mod player_skin;
 mod playstyle_card;
+mod plugin_disable_command;
 mod pointer_input;
 mod presentation_clock;
 mod profile_card;
@@ -501,6 +507,8 @@ fn main() {
     platform::configure_main_stack();
     platform::raise_open_file_limit();
     crash_report::install();
+    // On this thread, which runs the event loop: it watches that loop for freezes.
+    hang_watch::start();
     if let Err(error) = app_launch::run() {
         log::progress(format_args!("sjk: {error}"));
         crash_report::fatal_error(&error.to_string());
@@ -626,6 +634,8 @@ struct GpuState {
     devmap_bar: devmap_bar::DevBar,
     /// The map's rain, snow and mist (`weather.rs`).
     weather: weather::Runtime,
+    /// How wet each player is (`actor_wetness.rs`).
+    wetness: actor_wetness::Wetness,
     geometry: SharedGeometry,
     entity_instance_buffer: wgpu::Buffer,
     actor_instance_buffer: wgpu::Buffer,
@@ -963,6 +973,8 @@ struct GpuState {
     /// The private duel followed for its lines (`duel_lines.rs`).
     duel_lines: duel_lines::DuelLines,
     lagometer: sjk_client::LagometerSamples,
+    /// The high ping helper's ping (`high_ping_helper.rs`).
+    high_ping_helper: high_ping_helper::HighPingHelper,
     crosshair_scan: crosshair_scan::State,
     auto_switch: auto_switch::Tracker,
     previous_particle_events: HashMap<u16, u16>,
@@ -1732,6 +1744,7 @@ impl GpuState {
             quick_wheel: quick_wheel::QuickWheel::default(),
             devmap_bar: devmap_bar::DevBar::default(),
             weather,
+            wetness: actor_wetness::Wetness::default(),
             geometry,
             entity_instance_buffer,
             actor_instance_buffer,
@@ -1966,6 +1979,7 @@ impl GpuState {
             achievement_tracker: achievements::tracker::Tracker::default(),
             duel_lines: duel_lines::DuelLines::default(),
             lagometer: sjk_client::LagometerSamples::new(),
+            high_ping_helper: high_ping_helper::HighPingHelper::default(),
             auto_switch: auto_switch::Tracker::default(),
             previous_particle_events: HashMap::new(),
             duel_hidden_view: Default::default(),
@@ -2057,6 +2071,8 @@ impl GpuState {
             || self.presentation_clock.sample(Instant::now()),
             demo_playback::Session::current_server_time,
         );
+        // Other players led and corrections softened at a high ping (`high_ping_helper`).
+        self.apply_high_ping_helper();
         prediction_preview::tick(self, game_audio, Instant::now(), presentation_time as i32);
         // The Monitor's monitors, then the Ragdoll's bodies (one may strike) at this
         // frame's time, for the camera and the actors.
@@ -2222,11 +2238,11 @@ impl GpuState {
             view_projection: (projection * view).to_cols_array_2d(),
             camera_position: view_position.to_array(),
             view_forward: (view_target - view_position).normalize().to_array(),
-            _padding: if self.scene_views.sky_only_fog {
-                2.0
-            } else {
-                0.0
-            },
+            _padding: camera_uniform::scene_flags(
+                self.scene_views.sky_only_fog,
+                self.saber_near_fade(),
+                branch == "first-person",
+            ),
             shader_time: presentation_time as f32 * 0.001,
         });
         timing.mark(Phase::Hud);

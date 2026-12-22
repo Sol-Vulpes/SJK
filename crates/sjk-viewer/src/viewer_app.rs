@@ -294,11 +294,12 @@ impl ApplicationHandler for ViewerApplication {
                     .as_ref()
                     .expect("windowed renderer has a window")
                     .request_redraw();
+                crate::hang_watch::beat(None);
             } else {
-                event_loop.set_control_flow(crate::console::wait_control(
-                    gpu.console.as_ref(),
-                    gpu.frame_pacer.deadline(),
-                ));
+                let deadline = gpu.frame_pacer.deadline();
+                event_loop
+                    .set_control_flow(crate::console::wait_control(gpu.console.as_ref(), deadline));
+                crate::hang_watch::beat(Some(deadline));
             }
         }
     }

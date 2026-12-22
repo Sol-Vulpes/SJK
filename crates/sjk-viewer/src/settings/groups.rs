@@ -168,6 +168,10 @@ const MODS_ROWS: &[&str] = &[
     #[cfg(feature = "mod-japlus")]
     "japlus.plugin 9",
     #[cfg(feature = "mod-japlus")]
+    "japlus.plugin 10",
+    #[cfg(feature = "mod-japlus")]
+    "japlus.plugin 13",
+    #[cfg(feature = "mod-japlus")]
     "japlus.plugin 15",
     #[cfg(feature = "mod-japro")]
     "japro.plugin 0",
@@ -542,6 +546,10 @@ impl Group {
                 #[cfg(feature = "mod-japlus")]
                 "japlus.plugin 9",
                 #[cfg(feature = "mod-japlus")]
+                "japlus.plugin 10",
+                #[cfg(feature = "mod-japlus")]
+                "japlus.plugin 13",
+                #[cfg(feature = "mod-japlus")]
                 "japlus.plugin 15",
                 #[cfg(feature = "mod-japro")]
                 "japro.plugin 0",
@@ -763,7 +771,9 @@ impl Group {
                 "rate",
                 "snaps",
                 "cl_maxpackets",
+                crate::high_ping_helper::CVAR,
                 "cl_allowDownload",
+                crate::join_spectator::CVAR,
                 "cl_master",
                 "cl_master2",
             ],

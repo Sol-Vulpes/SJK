@@ -211,6 +211,11 @@ pub(crate) const TABLE: &[Entry] = &[
         "Every blade stock, in its own colour: no kybers, trails or blade extras, yours included",
     ),
     entry(
+        crate::camera_uniform::NEAR_FADE_CVAR,
+        "0",
+        "Blades stay whole right in front of the camera, their glow at full size",
+    ),
+    entry(
         crate::audio::SKIN_SOUNDS_CVAR,
         "0",
         "The stock saber sounds, not the kybers'",
@@ -258,6 +263,11 @@ pub(crate) const TABLE: &[Entry] = &[
         "No lightning in storms",
     ),
     entry(crate::weather::SNOW_COVER_CVAR, "0", "Snow does not settle"),
+    entry(
+        crate::weather::WET_PLAYERS_CVAR,
+        "0",
+        "Rain and water leave players dry",
+    ),
     entry(
         crate::weather::sound::CVAR,
         "0",

@@ -89,6 +89,8 @@ struct Source {
     /// (29/10/2026).
     marks: (u64, u64),
     worn: [Option<&'static str>; 2],
+    /// This PC's favourites' stamp (`crate::favourite_kybers`, 18/12/2026).
+    local: u64,
 }
 
 /// The views built from one [`Source`], kept between builds.
@@ -368,7 +370,7 @@ fn build(
         holocrons: state.list.rules.holocrons,
         resets_in: None,
         confirming_gift: false,
-        marks_kept: marks.kept,
+        marks_kept: marks.stars(),
         favourites_only: false,
         own_row: 0,
         problem: String::new(),
@@ -590,6 +592,13 @@ impl crate::GpuState {
                 text(crate::looks::SECOND_CVAR),
             )
         });
+        // This PC's favourite kybers, starred while the hub keeps no marks.
+        let favourites = self
+            .console
+            .as_ref()
+            .and_then(|console| console.text_cvar(crate::favourite_kybers::CVAR).ok())
+            .unwrap_or_default()
+            .to_owned();
         let seen_revision = crate::shader_marks::revision();
         let trades = &self.trades;
         let seen = [trades.live_seen, trades.ended.map(|(id, _)| id)];
@@ -615,6 +624,7 @@ impl crate::GpuState {
                 minute: if full { hub_now.div_euclid(60) } else { 0 },
                 marks: (snapshot.marks_revision, seen_revision),
                 worn,
+                local: crate::favourite_kybers::stamp(&favourites),
             };
             if last == Some(source) {
                 return Some(None);
@@ -629,6 +639,7 @@ impl crate::GpuState {
                 crate::shader_marks::Marks::of(
                     snapshot.marks.as_ref(),
                     kept,
+                    &favourites,
                     owned,
                     seen,
                     debug,

@@ -654,6 +654,21 @@ pub(crate) struct MysteryBoxes {
 }
 
 impl MysteryBoxes {
+    /// Whether the player's own opening (or DOOM coin roll) is asked or still rolling at
+    /// `now`: the hub has already given what came out, so the holocron and kyber banners
+    /// wait until the roll stops instead of telling it first (hub report #368).
+    pub(crate) fn own_roll_running(&self, now: Instant) -> bool {
+        let rolling = |since: Instant| now.saturating_duration_since(since) < ROLL;
+        self.asked.is_some_and(|(_, at)| rolling(at))
+            || self.doom_asked.is_some_and(|(_, at)| rolling(at))
+            || self.here.iter().any(|here| {
+                here.opening.as_ref().is_some_and(|opening| {
+                    (opening.mine.is_some() || opening.doom == Some(true))
+                        && rolling(opening.started)
+                })
+            })
+    }
+
     /// The boxes standing on the loaded map: each one's id, where it stands and the way
     /// it faces, in degrees.
     pub(crate) fn standing(&self) -> Vec<(i64, Vec3, f32)> {
@@ -2323,6 +2338,9 @@ mod tests {
         let paths: Vec<&str> = state.cues.drain(..).map(|cue| cue.path).collect();
         assert_eq!(paths, [SETTLE]);
         assert_eq!(state.take_prize(7), None);
+        // The holocron banners wait while it rolls (#368).
+        assert!(state.own_roll_running(now + Duration::from_secs(2)));
+        assert!(!state.own_roll_running(now + ROLL));
         // The roll stops: its sound, and the player is told.
         let moments = state.tick(now + ROLL);
         assert_eq!(

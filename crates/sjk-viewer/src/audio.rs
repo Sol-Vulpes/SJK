@@ -7,6 +7,11 @@
 //! mix blocks that took longer than the block duration to render.
 
 pub(crate) mod sjk_chat_sound;
+
+/// `s_pitScreamWhole` (archived, off): a pit death's cry and the server's cut at death
+/// leave the long scream to play to its end
+/// ([`sjk_client::LegacySoundAdapter::set_whole_pit_scream`]).
+pub(crate) const WHOLE_PIT_SCREAM_CVAR: &str = "s_pitScreamWhole";
 pub(crate) mod ui_cues;
 
 use crate::audio_output::{AudioCommand, AudioOutput, LOOPS, SAMPLE_RATE, VOICES};
@@ -122,6 +127,8 @@ pub(crate) struct GameAudio {
     pm_only_chat: bool,
     /// Quiet mode (`chat/quiet.rs`): the sound adapter keeps its chat beeps to its rule.
     quiet_chat: bool,
+    /// [`WHOLE_PIT_SCREAM_CVAR`], read once a frame.
+    whole_pit_scream: bool,
     deferred_starts: u64,
     maximum_deferred_start_ms: f64,
     /// `cg_footsteps`: whether the footstep event family is voiced.
@@ -138,7 +145,8 @@ pub(crate) struct GameAudio {
     holster_sync: holstered_staff::Sync,
     /// `SJK_TRACE_AUDIO=1`: when the next level line is due.
     trace_due: Option<Instant>,
-    /// Players muted on this PC, whose sounds are not played (`audio_mute.rs`).
+    /// Players muted on this PC, and with `s_muteDuels` the players duelling, whose
+    /// sounds are not played (`audio_mute.rs`).
     mute: crate::audio_mute::AudioMute,
     /// The blade skins whose sounds the gamestate's tables get (`saber_skins.rs`).
     blade_skins: Arc<crate::saber_skins::LoadedSkins>,
@@ -317,6 +325,7 @@ impl GameAudio {
             chat_sounds: crate::chat_sounds::Options::default(),
             pm_only_chat: false,
             quiet_chat: false,
+            whole_pit_scream: false,
             deferred_starts: 0,
             maximum_deferred_start_ms: 0.0,
             footsteps: true,
@@ -429,7 +438,8 @@ impl GameAudio {
             self.voice_throttle.observe_time(snapshot.server_time);
             self.voice_throttle.observe_clients(game_state);
             self.holster_sync.observe(snapshot);
-            self.mute.observe(&snapshot.entities);
+            self.mute.observe_game(game_state);
+            self.mute.observe(snapshot);
             let footsteps = self.footsteps;
             for decision in adapter.decisions() {
                 if let Some(handle) = self.transitions.handle(decision, snapshot.server_time)
@@ -497,7 +507,7 @@ impl GameAudio {
             adapter.observe_snapshot(&snapshot);
             self.last_server_time = Some(snapshot.server_time);
             self.voice_throttle.observe_time(snapshot.server_time);
-            self.mute.observe(&snapshot.entities);
+            self.mute.observe(&snapshot);
             let latency = queued_at.elapsed().as_secs_f64() * 1_000.0;
             // Advance all latches, but never compress loading history into one audio block.
             if !self.deferred_snapshots.is_empty() || latency > 300.0 {

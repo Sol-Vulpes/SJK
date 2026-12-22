@@ -24,6 +24,36 @@
 
 # ---- Console & chat ----
 
+[plugindisable-list]
+area: Console & chat
+title: plugindisable: plugin options as a numbered list (Kushina, #517, 21/12/2026)
+change: plugindisable, or cp_pluginDisable alone, lists the server's options with On or Off.
+test: On a JA+ server: plugindisable lists JA+'s; plugindisable 3 switches black sabers.
+test: plugindisable 3 again puts it back; plugindisable 0 says why it is not in SJK.
+test: Off a server: both lists, switched as plugindisable japlus 3 or plugindisable japro 9.
+
+[high-ping-helper]
+area: Gameplay
+title: High ping helper, off by default (Kushina, #518, 21/12/2026)
+change: Settings > Network (cg_highPingHelper): from a 60 ms ping others are drawn ahead.
+test: With a ping of 100 or more, turn it on: players move smoothly, no jumps on turns.
+test: Off, or on a near server: nothing changes.
+note: A player riding a moving lift may stand a little ahead of it while it is on.
+
+[pit-scream-whole]
+area: Audio
+title: Whole pit scream, off by default (Kushina, #511, 21/12/2026)
+change: Settings > Sound > Game sounds (s_pitScreamWhole): only the long scream is heard.
+test: Off: fall into a pit, the death cry cuts the scream after 3 s, as in the stock game.
+test: On: the scream plays to its end; a deadly fall on solid ground sounds as before.
+
+[rig-seated-hands]
+area: Rendering & effects
+title: Seated rig models rest their hands (Sanjisan, #519, 21/12/2026)
+change: amsit2: hands on their own thighs; amsit3: hands flat on the floor.
+test: Wear a rig model (Solfox), amsit2 then amsit3: no hand floats or sinks.
+test: Sit with the saber out: the hilt stays in the hand. Stand up: the hands ease off.
+
 [chat-pictures]
 area: Console & chat
 title: Chat style "pictures": sender pictures instead of SJK/EJK/JoF emblems (14/12/2026)
@@ -3465,6 +3495,33 @@ test: Hold +attack: it fires as before. Hold a chord bound to weapnext: it cycle
 
 # ---- Menus & settings ----
 
+[style-rivals-note]
+area: Menus & settings
+title: Style grandmasters: the board says how many different players are beaten (18/12/2026)
+change: A count held at 99 for too few rivals reads "3 / 10 different players".
+change: Below 99 it reads "60 more to go, 1 / 10 players"; the hover card says it too.
+test: Collection > Achievements > Duels, a grandmaster at 99 / 100: the players count shows.
+test: Beat a new player in a duel in that style: the count of players rises by one.
+note: The players are kept in achievements.json on this PC: another PC starts from 0.
+
+[icon-mips]
+area: Menus & settings
+title: UI icons carry mip levels: small icons draw smooth (PR #504)
+change: The icon atlas and sheet have four levels; the UI samples them half a level sharper.
+test: Esc menu, tools at the top left: the rings are smooth, not jagged.
+test: Crosshair, HUD movement keys, emojis and avatars look as sharp as before.
+note: Costs about 22 MiB more video memory for the icon atlas.
+
+[moon-tick]
+area: Menus & settings
+title: Moon tick skin: Kushina's own tick look, Sol's gift (PR #498)
+change: A tick skin is a look apart from the role: the hub's tick_skin "moon" draws the moon.
+change: The moon replaces the tick's picture for any role; the role, pills and rights stay.
+test: After the hub sends it: the moon follows Kushina's name in chat, plates, scoreboard, card.
+test: Player card: VERIFIED in lilac; the Trusted pill and rights stay as before.
+test: A person with no tick (not verified) shows the trust mark, never the moon.
+note: Nothing shows until the hub is deployed with tick_skin and the skin is set.
+
 [home-bubble-text-size]
 area: Menus & settings
 title: Main menu: the highlight bubble fits a larger text size (PR #506)
@@ -3515,6 +3572,17 @@ change: Hax, cardboard box and Order 66 ones already show only to their holders.
 test: Key without the removed toys' achievements: Collection > Achievements > Fun lacks them.
 test: Key holding the cat's (once the hub retires secret_cat): Toy Master, No longer obtainable.
 note: Needs the hub to mark secret_cat retired; until then nothing changes in game.
+
+[favourite-kybers]
+area: Menus & settings
+title: Collection > Kybers: favourite kybers kept on this PC (Creo, 18/12/2026)
+change: F, or the star on the chosen kyber's card, stars it (cg_favouriteKybers, sorted ids).
+change: Starred kybers come first with a star on the tile; Favourites chip or Shift+F alone.
+change: Only while the hub keeps no marks (today's hub): no padlock then, the star alone.
+test: Kybers: choose your worn kyber, press F: star on its tile and card, listed first.
+test: Try on another kyber, then Favourites chip (or Shift+F): the old one alone, Equip.
+test: Restart the game: the star is still there. F again unstars it; the chip lists none.
+test: Forge > Break down: the same star, Shift+F filters there too.
 
 [kybers-new-filter]
 area: Menus & settings
@@ -4918,6 +4986,38 @@ test: Menu and Force icons look as before, edges not cut.
 
 # ---- Rendering & effects ----
 
+[wet-players]
+area: Rendering & effects
+title: Wet players (r_wetPlayers, off by default) (PR #490)
+change: Rain and water darken and gloss players; wet rig hair and capes hang heavier.
+test: Settings > Graphics > Weather, switch it on; stand in rain or water: the model soaks.
+test: Leave the rain: it dries slowly. A new map or a new player in a slot starts dry.
+test: Off: players are drawn as before.
+note: Untested in a running client by the reviewer.
+
+[saber-near-fade]
+area: Rendering & effects
+title: Fade sabers near camera (r_saberNearFade, off by default) (PR #494)
+change: On, a blade, its trail and its heat fade out within 52 units of a third-person camera.
+test: Settings > Graphics > Image, on: bring a blade up to the camera: it fades, FPS holds.
+test: Off: blades are drawn whole up close, as before. First person is never faded.
+
+[smaa]
+area: Rendering & effects
+title: Anti-aliasing: SMAA beside FXAA (r_fxaa 2) (PR #492)
+change: r_fxaa 0 and 1 keep their meaning; 2 is SMAA, with its MIT area and search tables.
+test: Settings > Graphics, anti-aliasing SMAA: edges cleaner than FXAA, text stays sharp.
+test: Switch between off, FXAA and SMAA in game: each applies without a restart.
+[tags-newest-on-top]
+area: Rendering & effects
+title: Overlapping tags: the one placed last is drawn on top, no flicker (18/12/2026)
+change: Tags draw in the order this client saw them placed (before: by player slot).
+change: The hub sends no placement time: tags already up when you join keep the slot order.
+test: Two clients on a server: A tags a wall, B tags over it: B's tag is on top for both.
+test: A tags the same spot again: A's is now on top. Walk round it: no flicker either way.
+test: cg_toyTags 0 then 1: the tags come back in the same order, nothing jumps on top.
+note: rollembones' idea (Discord #ideas, 10/12/2026).
+
 [gpu-device-lost]
 area: Rendering & effects
 title: A lost GPU device is reported as such, not as an invalid buffer (13/12/2026)
@@ -6177,6 +6277,21 @@ test: Fire in third person, then zoomed in: the beam starts at the gun, not wher
 
 # ---- Audio ----
 
+[mute-duels]
+area: Audio
+title: Mute others' duels (s_muteDuels, off by default) (PR #510)
+change: In no duel yourself, the players duelling are silent; they stay in view.
+test: Settings > Sound > Game sounds > Mute others' duels on; watch a duel: no sound from it.
+test: Their chat still beeps. Duel someone: you hear your partner. After it, all are heard.
+
+[pit-scream]
+area: Audio
+title: Pit falls: the death scream plays out whole (PR #511)
+change: After a pit's scream starts, that player's landing and pain stay silent for 5 s.
+test: Fall into a pit: the scream is not cut by a thud or a pain cry.
+test: Respawn, then land hard from a height: the landing sounds as usual.
+note: For other players this goes beyond stock, which cuts their scream at the landing.
+
 [emote-hide-mute]
 area: Audio
 title: Hide others' emotes, hide or mute single emotes (Slash, mg.perso's idea)
@@ -6267,6 +6382,55 @@ test: s_language francais, snd_restart: taunts and the bots' pain and death voic
 test: s_language english, snd_restart: they are English again.
 
 # ---- Gameplay ----
+
+[death-anim-once]
+area: Gameplay
+title: Death animation plays once (PR #513)
+change: Jump or attack while dead no longer restarts your own death animation.
+test: Die, then press jump and attack while the body lies: it does not fall again.
+test: JA+ held kicks still restart as before.
+
+[atst-head-pitch]
+area: Gameplay
+title: AT-ST: the head turns up and down with the pilot's aim (PR #512)
+change: The walker's thoracic bone takes the pitch, as the stock game; the body stays level.
+test: Board an AT-ST and look up and down: head and guns follow your aim.
+test: Watch another pilot's AT-ST: its head pitches too.
+note: No unit test; unseen in game by author and reviewer.
+
+[tauntaun-seat-bounce]
+area: Gameplay
+title: Tauntaun: the camera stops bouncing when you stop (PR #515)
+change: The rider's seat takes each snapshot's vehicle animation, none lost.
+test: Ride a tauntaun, run, then stop: the camera settles at once.
+test: AT-ST: walk, run and stand changes still do not jump the camera.
+note: Not play-tested by the author.
+
+[japlus-cartwheel-attacks]
+area: Gameplay
+title: JA+: attacks out of aerials and cartwheels, predicted (plugin 13, PR #507)
+change: Settings > Mods > Cartwheel attacks (JA+), off by default; needs a 1.3 plugin name.
+test: JA+ server, switch on: side jump attack, press attack in the aerial: a swing starts.
+test: Switch off: the weapon stays held until the aerial ends. No stutter either way.
+
+[japlus-ledge-grab]
+area: Gameplay
+title: JA+: the ledge grab is predicted (plugin 10, PR #508)
+change: Settings > Mods > Ledge grab (JA+), still off by default; needs japlus_gla_anims.pk3.
+test: JA+ server that allows it, switch on: jump at a ledge, hang, shimmy, climb, drop.
+test: No stutter at com_maxfps 125, 142, 250 and 333. Off: no grab, as before.
+note: Shimmy and drop were not checked from another client's view.
+[join-as-spectator]
+area: Gameplay
+title: Join as spectator: SJK no longer puts you into the match on joining (18/12/2026)
+change: cl_joinAsSpectator (Settings > Network > Connection, off): the join asks for no team.
+change: Off, the join still sends forcechanged "FREE" and drops you into a team as before.
+test: Turn it on, join a TDM or CTF server mid-match: you watch, the team menu is open.
+test: Join red from the menu: you play. Die, map change: you stay in the game, not kicked out.
+test: Join an FFA and a duel server with it on: spectating, no Force menu, team menu open.
+test: Turn it off and join again: you are put into the game at once, as before.
+note: A server with g_teamAutoJoin still places you itself. JA+ server reply not yet seen.
+note: AraLovesPlay's idea (Discord #ideas, 13/12/2026).
 
 [auto-accept-duel]
 area: Gameplay

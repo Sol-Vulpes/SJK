@@ -300,7 +300,7 @@ fn trust_word(hub: &HubInfo) -> &'static str {
 fn trust_colour(hub: &HubInfo, a: f32) -> Option<Color> {
     use sjk_identity::Trust;
     if hub.verified {
-        return crate::ui_renderer::tick_accent(hub.tick.shown(true), a);
+        return crate::ui_renderer::tick_accent(hub.tick.shown(true), hub.tick_skin, a);
     }
     match (hub.verified, hub.trust?) {
         (true, _) | (_, Trust::Unknown) => None,
@@ -318,6 +318,8 @@ pub(crate) struct HubInfo {
     pub(crate) verified: bool,
     /// Their tick, as the hub sent it: small on the emblem's foot, and VERIFIED's colour.
     pub(crate) tick: sjk_identity::Tick,
+    /// Their tick skin, drawn in place of the tick (`ui_renderer::mark_texture`).
+    pub(crate) tick_skin: sjk_identity::TickSkin,
     /// Their trust (`PROTOCOL.md` of the hub, "Trust"): NEW, TRUSTED or CHAT BANNED
     /// where VERIFIED would be.
     pub(crate) trust: Option<sjk_identity::Trust>,
@@ -1563,7 +1565,8 @@ impl State {
                 texture,
                 color: tint,
             });
-            if let Some(mark) = crate::ui_renderer::mark_texture(hub.verified, hub.tick, hub.trust)
+            if let Some(mark) =
+                crate::ui_renderer::mark_texture(hub.verified, hub.tick, hub.tick_skin, hub.trust)
             {
                 let small = side * 0.55;
                 let _ = self.list.push(DrawCommand::TexturedQuad {
@@ -1625,9 +1628,12 @@ impl State {
                         (T_STAFF, CREATOR_COLOUR, 106.0)
                     } else if trusted {
                         // The trusted tick's own colour, so the pill and the tick agree.
-                        let colour =
-                            crate::ui_renderer::tick_accent(sjk_identity::Tick::Trusted, 1.0)
-                                .map_or(STAFF_COLOUR, |colour| [colour.r, colour.g, colour.b]);
+                        let colour = crate::ui_renderer::tick_accent(
+                            sjk_identity::Tick::Trusted,
+                            sjk_identity::TickSkin::None,
+                            1.0,
+                        )
+                        .map_or(STAFF_COLOUR, |colour| [colour.r, colour.g, colour.b]);
                         (T_STAFF, colour, 106.0)
                     } else {
                         (T_STAFF, STAFF_COLOUR, 78.0)
@@ -2192,6 +2198,7 @@ mod tests {
             bio: "\n  Fox of the JoF, maker of SJK.  \nSecond line".to_owned(),
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: true,
             creator: false,
             jkr_creator: false,
@@ -2231,6 +2238,7 @@ mod tests {
                 name: "Sol".to_owned(),
                 verified: true,
                 tick: sjk_identity::Tick::None,
+                tick_skin: sjk_identity::TickSkin::None,
                 trust: None,
                 medals: crate::medals::Medals::from_wire(&[sjk_identity::Medal {
                     id: "bug_hunter".to_owned(),

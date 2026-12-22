@@ -1568,6 +1568,8 @@ that mode for the visit and leaves the player's choice as it was.
       Widescreen FOV (`cg_fovAspectAdjust`, on), Network > Connection's
       Packets per second (`cl_maxpackets`, named stops from 30, the original game's,
       to 1000; SJK's 125) and Download server files (`cl_allowDownload`, on).
+      High ping helper (`cg_highPingHelper`, off) sits under Packets per second
+      ([networking.md](networking.md#high-ping-helper)).
 - **Detail:** on the right (x 1360, 464 wide), the focused setting: its
   category's icon (a search result's own group's) and its name, what it does,
   then its default, range or choices, when a change applies (gold), where a
@@ -2665,7 +2667,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   [unlockables.md](unlockables.md#secret-kybers)). Since 29/10/2026 the player's
   favourites stand first after the stock blade, under a gold "Favourites" heading of their
   own on the wall and in the list by tier (simply first in the list's other orders), a
-  Favourites chip (Shift+F, after Chroma, only on a hub that keeps marks) shows them alone,
+  Favourites chip (Shift+F, after Chroma; the hub's favourites, or since 18/12/2026 this
+  PC's, [Marks](#marks)) shows them alone,
   and the headline is followed by the New count ("2 new" after a New sticker) and Mark all
   seen (N) while a kyber is New, and a New chip (Shift+N, after Chroma, since 09/12/2026)
   lists the New ones alone ([Marks](#marks)). Two views, V or the switches, kept
@@ -2727,7 +2730,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   medal" when a medal brings it) or "How to get it: ...", and Equip (gold), Unequip or
   "Wear the stock blade"; at the foot's right end, on a hub that keeps marks, the star and
   the padlock as two square toggles (44 wide, lit gold while set; the padlock dimmed for a
-  kyber not held, which cannot be locked). F stars or unstars the kyber chosen, L locks
+  kyber not held, which cannot be locked), on any other the star alone in the padlock's
+  place (this PC's favourites, [Marks](#marks)). F stars or unstars the kyber chosen, L locks
   or unlocks it. It opens on what is worn; Enter equips or unequips (`cg_saberSkin`). Under an owned skin whose file
   offers parts (11/10/2026): "Parts" and a tick for each in two columns (three past
   four); a click or the number keys 1 to 6 switch one (`cg_saberSkinOptions`), the
@@ -3116,9 +3120,25 @@ kyber the Kybers tab, the Forge and the trade window list carries its marks:
   one) and to let it go in a trade, and skips it when every duplicate goes; the client
   shows those buttons dimmed with "Locked" rather than failing. A change shows at once
   (`Service::set_mark`) and the hub's answer replaces it; a refusal is said in the console
-  and the hub's marks come back with its next answer. The star and the padlock show only on a hub
+  and the hub's marks come back with its next answer. The padlock shows only on a hub
   whose economy says `marks` (`sjk_identity::MARKS_ABILITY`), detected as `shatter_last`
-  is, so against an older hub nothing of them shows and nothing is asked.
+  is, so against an older hub (the live SJK hub too, as of 18/12/2026) it does not show
+  and nothing is asked.
+- **Favourites on this PC** (18/12/2026, Creo: "is it possible to add favourite
+  sabers/kybers? I have to type the name of my old saber after every time I try on a new
+  one";
+  [favourite_kybers.rs](../crates/sjk-viewer/src/favourite_kybers.rs)): on a hub that
+  keeps no marks, or with none, the star still works, the favourites then kept in the
+  archived `cg_favouriteKybers` (blade skin ids separated by spaces, sorted, each once;
+  an id this build does not know stays in the setting and shows nothing). F or the card's
+  star (alone at the foot's right end, no padlock) writes it at once
+  (`PanelAction::Favourite`); everything else is as above: the star on the tile and the
+  row, favourites first, the Favourites chip (Shift+F) on Kybers and in the Forge's Break
+  down, the trade picker's favourites, and Refine leaving favourites out. Wearing one is
+  the page's usual choose, then Equip or Enter. A hub that says `marks` and has sent
+  them keeps the favourites instead (`Marks::local` false); this PC's list then waits
+  unchanged, not merged. World shot:
+  `world_shot_collection_favourites::duel6_sjk_kybers_favourites` (chip off, then on).
 - **New:** a kyber the player holds and has not looked at since they got it
   (holocrons, gifts, trades, crafts): a gold "New" sticker, outlined in gold on the wall
   (a gold ring round its row in the list, since 10/12/2026; a gold edge down its left before) while it is not the one chosen (Creyon,

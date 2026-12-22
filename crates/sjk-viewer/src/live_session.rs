@@ -163,6 +163,7 @@ impl GpuState {
                     .and_then(sjk_client::ClientSession::snapshot_ping)
                 {
                     self.status_bar.observe_snapshot_ping(ping, now);
+                    self.high_ping_helper.observe_ping(ping);
                 }
             }
             self.present_live_snapshot(&snapshot, true, game_audio, visual_now);
@@ -304,7 +305,17 @@ impl GpuState {
         // (`ghost_replay`).
         let due = self.ghost.stamps(due);
         if let Some(console) = &self.console {
-            session.set_packet_dup(console.packet_dup());
+            // The high ping helper repeats more while snapshots are lost
+            // (`high_ping_helper.rs`).
+            let packet_dup = if console.bool_cvar(crate::high_ping_helper::CVAR) == Some(true) {
+                crate::high_ping_helper::packet_dup(
+                    console.packet_dup(),
+                    crate::high_ping_helper::lost_snapshots(&self.lagometer),
+                )
+            } else {
+                console.packet_dup()
+            };
+            session.set_packet_dup(packet_dup);
         }
         if due.as_slice().is_empty() {
             self.send_due_packet(now);

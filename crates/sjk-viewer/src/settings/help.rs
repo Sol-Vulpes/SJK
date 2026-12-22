@@ -360,6 +360,9 @@ const CHOICE_NAMES: &[(&str, &str, &str)] = &[
     (MOOD_CVAR, "10", MOODS[9].name),
     ("r_dynamicGlowStyle", "0", "Original"),
     ("r_dynamicGlowStyle", "1", "Vulkan"),
+    ("r_fxaa", "0", "Off"),
+    ("r_fxaa", "1", "FXAA"),
+    ("r_fxaa", "2", "SMAA"),
     ("r_superSample", "1", "Off"),
     ("r_superSample", "2", "2x"),
     ("r_superSample", "3", "3x"),
@@ -723,6 +726,14 @@ const HELP: &[(&str, &str)] = &[
     (
         crate::audio::muted_sounds::CVAR,
         "Words, such as ysalamiri hacking: no sound whose file name holds one plays. mutesounds <player> mutes a player.",
+    ),
+    (
+        crate::audio_mute::DUELS_CVAR,
+        "On: while you are in no duel, players in a private duel are not heard (sabers, Force, voice); their chat still beeps.",
+    ),
+    (
+        crate::audio::WHOLE_PIT_SCREAM_CVAR,
+        "On: falling into a pit you hear only the long scream, to its end; the death cry no longer cuts it.",
     ),
     (
         "cg_hitsounds",
@@ -1827,8 +1838,16 @@ const HELP: &[(&str, &str)] = &[
         "Move packets sent a second: fewer delay your moves a little, more use more upload. SJK sends 125, the game 30.",
     ),
     (
+        crate::high_ping_helper::CVAR,
+        "For a ping of 100 or more: others drawn nearer to where the server has them, lost packets covered, corrections smoothed.",
+    ),
+    (
         "cl_allowDownload",
         "Lets a server send the maps and packs you lack when you join, each checked. Off joins with the files you have.",
+    ),
+    (
+        crate::join_spectator::CVAR,
+        "On: you join servers as a spectator with the team menu open, until you pick a team. A server that places players itself still does.",
     ),
     // HUD+
     ("cg_crosshairSize", "Size of the crosshair."),
@@ -2066,10 +2085,17 @@ const HELP: &[(&str, &str)] = &[
         "Saber blades and trails get no glow halo, so each saber's details show; the rest still glows.",
     ),
     (
+        crate::camera_uniform::NEAR_FADE_CVAR,
+        "Blades and trails fade out right before the camera, so one filling the view costs far less. Not in first person.",
+    ),
+    (
         "r_dynamicGlowStyle",
         "How the glow is blurred: like the original renderer, or like EternalJK's Vulkan one.",
     ),
-    ("r_fxaa", "Smooths jagged edges with a light filter."),
+    (
+        "r_fxaa",
+        "Smooths jagged edges: FXAA with a light filter, SMAA by finding each edge's shape, cleaner and a little costlier.",
+    ),
     (
         crate::frame_target::aa::color::SHARPEN_CVAR,
         "Sharpens the world against the blur of edge smoothing and textures, without halos.          0 is off. Menus and HUD are not touched.",
@@ -2173,6 +2199,11 @@ const HELP: &[(&str, &str)] = &[
         crate::weather::SNOW_COVER_CVAR,
         "Falling snow settles on the ground, roofs and ledges under open sky, deeper in drifts \
          and against walls.",
+    ),
+    (
+        crate::weather::WET_PLAYERS_CVAR,
+        "Rain and water soak players: they look darker and glisten, the hair and capes of rig \
+         models hang heavier, and they dry out slowly.",
     ),
     (
         "r_modelPixelLight",

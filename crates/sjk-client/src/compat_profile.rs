@@ -60,9 +60,32 @@ const JAPLUS_USERINFO: [(&str, &str); 3] = [
 /// (`LegacyUserInfo::extension_overrides`).
 pub const PLUGIN_IDENTITY_KEY: &str = "cjp_client";
 
+/// The JA+ plugin's clan password key (`cp_clanPwd`, "none" unless set): the player's cvar of
+/// the same name, when set, replaces the profile's value as [`PLUGIN_IDENTITY_KEY`]'s does,
+/// for every player (hub report #366: `/seta cp_clanPwd` was never sent).
+pub const CLAN_PASSWORD_KEY: &str = "cp_clanPwd";
+
 /// SJK's plugin name on JA+ servers, led by the plugin version the server checks;
 /// the player's `cjp_client` replaces it.
 const SJK_CLIENT: &str = "1.4 SJK";
+
+/// The plugin version a JA+ server reads from the `cjp_client` sent (VisionJK's
+/// `BG_pluginVersion`, gating plugin moves at 1.3 and 1.4): the number it starts
+/// with, as C's `atof` reads it (`1.4 SJK` is 1.4, `1.6.5 JoF` 1.6, `1.4B4` 1.4).
+/// `None` is SJK's own name; a name with no leading number is 0, no plugin.
+pub fn japlus_plugin_version(identity: Option<&str>) -> f32 {
+    let name = identity.unwrap_or(SJK_CLIENT).trim_start();
+    let mut end = 0;
+    let mut point = false;
+    for (index, character) in name.char_indices() {
+        match character {
+            '0'..='9' => end = index + 1,
+            '.' if !point => point = true,
+            _ => break,
+        }
+    }
+    name[..end].parse().unwrap_or(0.0)
+}
 
 /// `cp_pluginDisable` sent to plugin servers when the player has not set one:
 /// EternalJK's value (`codemp/cgame/cg_xcvar.h:166`) rather than the JA+
@@ -222,6 +245,22 @@ mod tests {
     }
 
     #[test]
+    fn the_plugin_version_is_the_names_leading_number() {
+        for (name, version) in [
+            (None, 1.4),
+            (Some("1.4 SJK"), 1.4),
+            (Some("1.6.5 JoF"), 1.6),
+            (Some("1.4B4"), 1.4),
+            (Some("1.4JAPRO"), 1.4),
+            (Some(" 1.2"), 1.2),
+            (Some("SJK"), 0.0),
+            (Some(""), 0.0),
+        ] {
+            assert_eq!(japlus_plugin_version(name), version, "{name:?}");
+        }
+    }
+
+    #[test]
     fn getinfo_game_directory_selects_the_mod_profile() {
         // A getinfo reply has `game` but neither `gamename` nor `fs_game`.
         let ja_plus = info(r"\hostname\JoF\mapname\mp/ffa3\game\japlus");
@@ -320,6 +359,27 @@ mod tests {
         user.extension_overrides[0].1 = "bad\\value".to_owned();
         let ja_plus = info(&payload(&user, CompatProfile::JaPlus { version: None }));
         assert_eq!(ja_plus.get(PLUGIN_IDENTITY_KEY), Some(SJK_CLIENT));
+    }
+
+    #[test]
+    fn the_players_clan_password_replaces_none_on_ja_plus() {
+        let mut user = sjk_network::LegacyUserInfo::with_name("Sol");
+        user.extension_overrides
+            .push((CLAN_PASSWORD_KEY.to_owned(), "secret".to_owned()));
+        let profile = CompatProfile::JaPlus { version: None };
+        let payload = sjk_network::legacy_userinfo_payload_with_extensions(
+            &profile.userinfo_for(&user),
+            profile.userinfo_extensions(),
+        )
+        .unwrap();
+        assert_eq!(info(&payload).get(CLAN_PASSWORD_KEY), Some("secret"));
+        let base = CompatProfile::BaseJka;
+        let payload = sjk_network::legacy_userinfo_payload_with_extensions(
+            &base.userinfo_for(&user),
+            base.userinfo_extensions(),
+        )
+        .unwrap();
+        assert_eq!(info(&payload).get(CLAN_PASSWORD_KEY), None);
     }
 
     #[test]

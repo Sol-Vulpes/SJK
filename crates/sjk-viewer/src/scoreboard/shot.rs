@@ -106,6 +106,7 @@ fn row(client: u8, name: &str, team: u8, score: i32) -> ScoreRow {
             0 => Some(Tag {
                 verified: true,
                 tick: sjk_identity::Tick::None,
+                tick_skin: sjk_identity::TickSkin::None,
                 trust: None,
                 emoji: Default::default(),
                 medals: medals(
@@ -122,6 +123,7 @@ fn row(client: u8, name: &str, team: u8, score: i32) -> ScoreRow {
             11 => Some(Tag {
                 verified: true,
                 tick: sjk_identity::Tick::None,
+                tick_skin: sjk_identity::TickSkin::None,
                 trust: None,
                 emoji: crate::player_identity::NameEmoji::new("🦊"),
                 medals: medals(&["early_contributor"], 1),
@@ -130,6 +132,7 @@ fn row(client: u8, name: &str, team: u8, score: i32) -> ScoreRow {
             3 => Some(Tag {
                 verified: false,
                 tick: sjk_identity::Tick::None,
+                tick_skin: sjk_identity::TickSkin::None,
                 trust: None,
                 emoji: Default::default(),
                 medals: medals(&["early_tester", "bug_hunter"], 2),

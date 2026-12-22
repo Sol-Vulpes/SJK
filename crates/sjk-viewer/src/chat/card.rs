@@ -254,6 +254,7 @@ impl ChatOverlay {
                     hub_name: None,
                     verified: hub.verified,
                     tick: hub.tick,
+                    tick_skin: hub.tick_skin,
                     staff: hub.staff,
                     creator: hub.creator,
                     trust: hub.trust,
@@ -288,6 +289,9 @@ impl ChatOverlay {
                     tick: mark
                         .as_ref()
                         .map_or(sjk_identity::Tick::None, |mark| mark.tick),
+                    tick_skin: mark
+                        .as_ref()
+                        .map_or(sjk_identity::TickSkin::None, |mark| mark.tick_skin),
                     staff: false,
                     creator: false,
                     trust: mark.as_ref().and_then(|mark| mark.trust),
@@ -531,6 +535,7 @@ mod tests {
             name: "^2Sol".to_owned(),
             verified: true,
             tick: sjk_identity::Tick::None,
+            tick_skin: sjk_identity::TickSkin::None,
             staff: true,
             creator: false,
             trust: None,

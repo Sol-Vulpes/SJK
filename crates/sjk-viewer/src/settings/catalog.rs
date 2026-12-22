@@ -323,6 +323,16 @@ pub(super) const AUDIO: &[Setting] = &[
         kind: ValueKind::Text,
     },
     Setting {
+        label: "Mute others' duels",
+        cvar: crate::audio_mute::DUELS_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Whole pit scream",
+        cvar: crate::audio::WHOLE_PIT_SCREAM_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Sound sonar",
         cvar: crate::sound_sonar::CVAR,
         kind: ValueKind::Bool,
@@ -2019,6 +2029,18 @@ pub(super) const GAME: &[Setting] = &[
     },
     #[cfg(feature = "mod-japlus")]
     Setting {
+        label: "Ledge grab (JA+)",
+        cvar: "japlus.plugin 10",
+        kind: ValueKind::Bool,
+    },
+    #[cfg(feature = "mod-japlus")]
+    Setting {
+        label: "Cartwheel attacks (JA+)",
+        cvar: "japlus.plugin 13",
+        kind: ValueKind::Bool,
+    },
+    #[cfg(feature = "mod-japlus")]
+    Setting {
         label: "Holstered sabers (JA+)",
         cvar: "japlus.plugin 15",
         kind: ValueKind::Bool,
@@ -2288,8 +2310,18 @@ pub(super) const NETWORK: &[Setting] = &[
         },
     },
     Setting {
+        label: "High ping helper",
+        cvar: crate::high_ping_helper::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Download server files",
         cvar: "cl_allowDownload",
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Join as spectator",
+        cvar: crate::join_spectator::CVAR,
         kind: ValueKind::Bool,
     },
 ];
@@ -2447,14 +2479,19 @@ pub(super) const RENDER_IMAGE: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Fade sabers near camera",
+        cvar: crate::camera_uniform::NEAR_FADE_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Glow style",
         cvar: "r_dynamicGlowStyle",
         kind: ValueKind::Choice(&["0", "1"]),
     },
     Setting {
-        label: "FXAA (reload)",
+        label: "Anti-aliasing (reload)",
         cvar: "r_fxaa",
-        kind: ValueKind::Bool,
+        kind: ValueKind::Choice(&["0", "1", "2"]),
     },
     Setting {
         label: "Sharpening",
@@ -2818,6 +2855,11 @@ pub(super) const RENDER_WEATHER: &[Setting] = &[
     Setting {
         label: "Snow settles",
         cvar: crate::weather::SNOW_COVER_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Wet players",
+        cvar: crate::weather::WET_PLAYERS_CVAR,
         kind: ValueKind::Bool,
     },
 ];

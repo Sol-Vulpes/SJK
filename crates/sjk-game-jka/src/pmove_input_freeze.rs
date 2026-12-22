@@ -190,7 +190,13 @@ pub(crate) fn apply(
         command.right_move = 0;
         command.up_move = 0;
     }
-    if ja_plus.enabled {
+    // A ledge predicted as the JA+ server plays it takes its keys in
+    // `PM_AdjustAngleForWallGrap` ([`crate::pmove::japlus_ledge`]); the server's own chain
+    // leaves it alone (VisionJK `bg_pmove.c:11089-11091`). Without its animations the
+    // client keeps EternalJK's hold.
+    let ledge_predicted = crate::pmove::japlus_ledge::in_ledge_move(state.legs_anim)
+        && crate::pmove::japlus_ledge::ledge_animations_known(animation_lengths);
+    if ja_plus.enabled && !ledge_predicted {
         japlus_animation_freeze(state, ja_plus, &mut stiffened, &mut lock_view);
     }
     filter_emplaced(state, command, collision, &mut stiffened);
