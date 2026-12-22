@@ -915,7 +915,7 @@ impl Panel {
                 crate::console::collection_panel::Ghosts::Cube,
                 (
                     &crate::terms::say("No holocrons yet"),
-                    &crate::terms::say("Holocrons drop while you play on SJK servers."),
+                    &crate::terms::say("Holocrons drop while you play on any server."),
                 ),
                 Some(crate::console::collection_panel::EmptyButton {
                     label: "Find a server",

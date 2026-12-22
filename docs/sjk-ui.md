@@ -3245,7 +3245,7 @@ the button right), taller as a centred column.
 | Page | Ghosts | Title, line | Action |
 | --- | --- | --- | --- |
 | Cards, no card held | three card outlines with "?" | No cards yet; cards come out of Holocrons (each may hold one, in Normal, Holo or Solar) | Open Holocrons · N waiting (Enter), else Find a server (Enter) |
-| Holocrons tab, none ever | a dim holocron | No holocrons yet; they drop while you play on SJK servers | Find a server |
+| Holocrons tab, none ever | a dim holocron | No holocrons yet; they drop while you play on any server | Find a server |
 | Holocrons tab, no dormant kyber | a grey crystal, in place of the four tiles | No dormant kybers yet; each achievement gives one, once, and the nearest achievement ("Next: Angler 38/50") | See Achievements |
 | Medals, none given | three medal outlines, under the rail | No medals yet; given by the SJK team by hand, for help and events | none |
 | Inventory, a search nothing owned matches | dim rows | Nothing you own matches "..."; what the search reads, Escape clears it | none |

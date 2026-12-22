@@ -255,7 +255,7 @@ impl Panel {
             )
         } else {
             (
-                "Cards come out of Holocrons, and Holocrons drop while you play on SJK servers.",
+                "Cards come out of Holocrons, and Holocrons drop while you play on any server.",
                 "Find a server  (Enter)".to_owned(),
                 super::view::EmptyAction::Servers,
             )
