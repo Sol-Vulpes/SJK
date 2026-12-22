@@ -215,7 +215,7 @@ const REASONS: &[Reason] = &[
         kind: Kind::MapMissing,
         needles: &[DOWNLOADS_OFF],
         title: MAP_MISSING_TITLE,
-        advice: "Turn on Download server files (Settings, Network), or put its PK3 in GameData/base.",
+        advice: "Turn on Settings > Download server files, or put its PK3 in GameData/base.",
         offers: RETRY,
     },
     Reason {

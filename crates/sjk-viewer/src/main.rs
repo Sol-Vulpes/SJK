@@ -2275,7 +2275,11 @@ impl GpuState {
         let text_scale = ui_scale::height_scale(viewport[1]).max(0.85);
         menu_hud::MenuHud::sync(self);
         hud_visibility.menu_hud = self.menu_hud.active();
-        self.hud.menu_score = self.menu_hud.draws_score();
+        // Drawn this frame, not only laid out: the game HUD has none for the dead, a
+        // spectator, a Power Duel or with `cg_drawStatus 0`.
+        self.hud.menu_score = self.menu_hud.draws_score()
+            && menu_hud::readout(self, presentation_time as i32)
+                .is_some_and(|readout| !readout.power_duel);
         self.frame_view = Some(hud::identification::Camera {
             eye: view_position,
             target: view_target,
