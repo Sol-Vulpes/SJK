@@ -2121,7 +2121,7 @@ mod tests {
                     lines: &CHAT,
                     online: 12,
                     live: true,
-                    notice: "Turn the SJK identity on to chat",
+                    notice: "SJK identity is off: turn it on in Settings",
                     measure: None,
                 },
             }),

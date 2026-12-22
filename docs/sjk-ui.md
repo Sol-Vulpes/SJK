@@ -2348,8 +2348,10 @@ keeps its proportions.
   field as a fine line (gold while lit), Open chat. Its messages, field, Open chat and
   sender cards behave as on the main page; a sender's card shows left of the dock,
   level with the name and above the keys, where the match is clear. Without the
-  identity it says "Turn the SJK identity on to chat", as the main page does. Typing in
-  it, every key goes to the field before the console key and the game's bindings
+  identity it says "SJK identity is off: turn it on in Settings", as the main page does,
+  and while the chat is not connected neither "Nobody has said anything yet" nor the
+  field's invitation shows (it could not be sent). Typing in it, every key goes to the
+  field before the console key and the game's bindings
   (`GpuState::sjk_chat_typing`, ahead of `route_console_key`); Escape stops typing,
   and leaving the menu drops the draft.
 - **Profile card:** the main page's [profile card](#profile-card) in the bottom strip
