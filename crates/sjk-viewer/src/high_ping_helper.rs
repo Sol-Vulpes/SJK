@@ -77,6 +77,9 @@ pub(crate) struct HighPingHelper {
     floors: Vec<(sjk_runtime::EntityId, i64, Option<f32>)>,
     /// Storage for the floor traces.
     scratch: sjk_bsp::TraceScratch,
+    /// The map's entity solids a fall can land on (brush models: platforms, bridges,
+    /// doors, lifts, `misc_bsp`; breakable boxes), read once a snapshot.
+    solids: Vec<crate::local_prediction::movers::Collider>,
 }
 
 /// The standing player box (`DEFAULT_MINS_2`/`DEFAULT_MAXS_2`) the floor is traced with,
@@ -89,26 +92,110 @@ const PLAYER_CROUCH_MAXS: [f32; 3] = [15.0, 15.0, 16.0];
 /// swept across at the start's height (stopping at a wall), then down to the lowest
 /// the guess goes. A standing box that starts inside something (a crouched jump under
 /// a low ceiling) sweeps again crouched. `None` when nothing is under it within that.
+///
+/// The map's entity solids (`solids`) are floors too: a platform, bridge or walkway
+/// built as a brush entity (`func_static`, `func_breakable`, a door or lift,
+/// `misc_bsp`) is not in the world's brushes, and traced against those alone a player
+/// landing on one was drawn falling through it until the snapshot that showed them
+/// standing came.
 fn floor_under(
     bsp: &sjk_bsp::Bsp,
     scratch: &mut sjk_bsp::TraceScratch,
+    solids: &[crate::local_prediction::movers::Collider],
     start: [f32; 3],
     end: [f32; 3],
 ) -> Option<f32> {
-    let mask = sjk_client::pmove::PLAYER_CONTENT_MASK;
     let mut bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_MAXS).ok()?;
-    let mut across = bsp.trace_box_with(scratch, start, [end[0], end[1], start[2]], bounds, mask);
+    let level = [end[0], end[1], start[2]];
+    let mut across = sweep(bsp, scratch, solids, start, level, bounds);
     if across.start_solid {
         bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_CROUCH_MAXS).ok()?;
-        across = bsp.trace_box_with(scratch, start, [end[0], end[1], start[2]], bounds, mask);
+        across = sweep(bsp, scratch, solids, start, level, bounds);
     }
     if across.start_solid {
         return None;
     }
     let from = across.end_position;
     let lowest = start[2].min(end[2]) - 1.0;
-    let down = bsp.trace_box_with(scratch, from, [from[0], from[1], lowest], bounds, mask);
+    let down = sweep(
+        bsp,
+        scratch,
+        solids,
+        from,
+        [from[0], from[1], lowest],
+        bounds,
+    );
     (down.fraction < 1.0 && !down.start_solid).then_some(down.end_position[2])
+}
+
+/// What a box swept from `start` to `end` meets first: the map's brushes or one of
+/// `solids` near the sweep.
+fn sweep(
+    bsp: &sjk_bsp::Bsp,
+    scratch: &mut sjk_bsp::TraceScratch,
+    solids: &[crate::local_prediction::movers::Collider],
+    start: [f32; 3],
+    end: [f32; 3],
+    bounds: sjk_bsp::Aabb,
+) -> Sweep {
+    let mask = sjk_client::pmove::PLAYER_CONTENT_MASK;
+    let world = bsp.trace_box_with(scratch, start, end, bounds, mask);
+    let mut best = Sweep {
+        fraction: world.fraction,
+        end_position: world.end_position,
+        start_solid: world.start_solid,
+    };
+    let low: [f32; 3] =
+        std::array::from_fn(|axis| start[axis].min(end[axis]) + bounds.minimums()[axis]);
+    let high: [f32; 3] =
+        std::array::from_fn(|axis| start[axis].max(end[axis]) + bounds.maximums()[axis]);
+    for solid in solids.iter().filter(|solid| near(bsp, solid, low, high)) {
+        let hit = crate::movement_collision::solid_trace(bsp, solid, start, end, bounds, mask);
+        best.start_solid |= hit.start_solid;
+        if hit.fraction < best.fraction {
+            best.fraction = hit.fraction;
+            best.end_position = hit.end_position;
+        }
+    }
+    best
+}
+
+/// A sweep's first hit ([`sweep`]).
+struct Sweep {
+    fraction: f32,
+    end_position: [f32; 3],
+    start_solid: bool,
+}
+
+/// Whether `solid` can reach into the box from `low` to `high` (a rotated brush model
+/// by the sphere round its bounds), so far ones are not traced.
+fn near(
+    bsp: &sjk_bsp::Bsp,
+    solid: &crate::local_prediction::movers::Collider,
+    low: [f32; 3],
+    high: [f32; 3],
+) -> bool {
+    let (minimums, maximums) = match solid.bounds {
+        Some(bounds) => (bounds.minimums(), bounds.maximums()),
+        None => match bsp.render().models().get(solid.model) {
+            Some(model) if solid.rotated => {
+                let radius = (0..3)
+                    .map(|axis| {
+                        let far = model.minimums[axis].abs().max(model.maximums[axis].abs());
+                        far * far
+                    })
+                    .sum::<f32>()
+                    .sqrt();
+                ([-radius; 3], [radius; 3])
+            }
+            Some(model) => (model.minimums, model.maximums),
+            None => return false,
+        },
+    };
+    (0..3).all(|axis| {
+        solid.origin[axis] + minimums[axis] <= high[axis]
+            && solid.origin[axis] + maximums[axis] >= low[axis]
+    })
 }
 
 impl HighPingHelper {
@@ -429,13 +516,28 @@ impl crate::GpuState {
         // traced once a snapshot each, before the lead draws them; none while no one
         // is led.
         helper.floors.clear();
+        helper.solids.clear();
         let leading = helper.lead_millis() > 0;
+        if leading {
+            // Not players, NPCs (vehicles among them) nor missiles: only what is
+            // built into the map, at the newest snapshot.
+            let time = snapshot.server_time;
+            helper.solids.extend(
+                sjk_client::legacy_scene_entities(session.game_state(), snapshot)
+                    .filter(|state| !matches!(state.entity_type(), 1 | 3 | 13))
+                    .filter_map(|state| {
+                        crate::local_prediction::movers::Collider::from_entity(
+                            state, time, time, false,
+                        )
+                    }),
+            );
+        }
         for entity in self.live_world.entities().filter(|_| leading) {
             if helper.exempt.contains(&entity.id) {
                 continue;
             }
             if let Some((start, time, end)) = entity.unfloored_fall() {
-                let floor = floor_under(&self.bsp, &mut helper.scratch, start, end);
+                let floor = floor_under(&self.bsp, &mut helper.scratch, &helper.solids, start, end);
                 helper.floors.push((entity.id, time, floor));
             }
         }

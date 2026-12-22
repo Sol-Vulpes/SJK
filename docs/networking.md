@@ -1156,7 +1156,11 @@ in a remote live game only, never a demo or a local game. Three parts:
   and down to the lowest the guess goes, only while players are led; the guess
   falls no lower than what that hits (`SceneEntity::unfloored_fall`,
   `World::set_floor`). Without it, Toad saw players landing from a jump sink into
-  the ground until the snapshot that showed the landing came.
+  the ground until the snapshot that showed the landing came. The map's entity
+  solids at the newest snapshot count as floor too (brush models: a `func_static`,
+  `func_breakable`, door or lift, `misc_bsp`, and solid boxes; not players, NPCs or
+  missiles; each only when it can reach the sweep): walkways built as entities are
+  not in the world's brushes, and players landing on them still fell through.
   Not across a discontinuity, from samples more than 250 ms apart, at more than 3
   units a millisecond (a jump in place), or from a newest sample more than 150 ms
   behind the time drawn before the lead (a player no longer sent holds where last
