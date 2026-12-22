@@ -611,13 +611,14 @@ impl SceneEntity {
     /// Weigh a new sample against the guess drawn before it came: how far the guess
     /// missed counts against the actor's trust, and the actor glides from the guess.
     fn weigh_guess(&mut self, sample: &MotionSample) {
-        let length = |guess: Guess| {
+        let miss = |guess: Guess, axes: usize| {
             let at = guess.at(sample.time_millis);
-            (0..3)
+            (0..axes)
                 .map(|axis| (at[axis] - sample.transform.translation[axis]).powi(2))
                 .sum::<f32>()
                 .sqrt()
         };
+        let length = |guess: Guess| miss(guess, 3);
         // The guess drawn, taken before this miss changes how far it reaches. Several
         // samples in one frame: the one drawn is from before the first, which a later
         // one is weighed against too; the ones between were never drawn.
@@ -627,14 +628,19 @@ impl SceneEntity {
         };
         // A guess is checked one sample later, but it is drawn up to the whole
         // `MAX_LEAD_PAST_NEWEST` ahead: its miss is scaled to that reach, or a duellist
-        // who misses by a few units each sample would look as sure as a runner.
+        // who misses by a few units each sample would look as sure as a runner. Only
+        // the miss sideways counts: turning is what makes a player hard to carry on,
+        // while a jump's start, a landing or a step up is up and down, which gravity
+        // and the floor take care of. Counted, every jump took the trust away, and the
+        // player, carried on less far, seemed to stop in the air before landing
+        // (Toad's test).
         if let Some(full) = self.guess(MAX_LEAD_PAST_NEWEST)
             && length(full) <= LARGEST_GLIDE
         {
             let span = (sample.time_millis - self.samples[NEWEST].time_millis)
                 .clamp(1, MAX_LEAD_PAST_NEWEST);
             let reach = MAX_LEAD_PAST_NEWEST as f32 / span as f32;
-            self.miss += (length(full) * reach - self.miss) * MISS_WEIGHT;
+            self.miss += (miss(full, 2) * reach - self.miss) * MISS_WEIGHT;
         }
         self.pending_correction =
             drawn
@@ -1090,6 +1096,36 @@ mod motion_history_tests {
         // A new sample needs its own floor.
         world.upsert(id, EntityKind::Actor, at(1_066, 20.0));
         assert!(world.entity(id).unwrap().unfloored_fall().is_some());
+    }
+
+    /// Toad's test: a player jumping while running straight stays trusted, or carried
+    /// on less far they seem to stop in the air before landing. A jump's start misses
+    /// up, not sideways.
+    #[test]
+    fn a_jump_does_not_take_the_trust_away() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        let place = |time, x: f32, z: f32| MotionSample {
+            time_millis: time,
+            transform: Transform {
+                translation: [x, 0.0, z],
+                ..Transform::IDENTITY
+            },
+        };
+        world.upsert(id, EntityKind::Actor, place(1_000, 0.0, 0.0));
+        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
+        world.lead_actors(lead(100, 0), &[]);
+        world.upsert(id, EntityKind::Actor, place(1_025, 7.5, 0.0));
+        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
+        // Off the ground: 10 units up, 270 units a second.
+        world.upsert(id, EntityKind::Actor, place(1_050, 15.0, 10.0));
+        world.set_pose(id, moving([300.0, 0.0, 270.0], false));
+        world.upsert(id, EntityKind::Actor, place(1_075, 22.5, 16.5));
+        world.set_pose(id, moving([300.0, 0.0, 250.0], false));
+        assert_eq!(
+            world.entity(id).unwrap().furthest_past_newest(),
+            MAX_LEAD_PAST_NEWEST
+        );
     }
 
     /// A sample that proves the guess wrong is glided to over `CORRECTION_MILLIS`, from

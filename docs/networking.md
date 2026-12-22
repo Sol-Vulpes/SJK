@@ -1135,7 +1135,10 @@ in a remote live game only, never a demo or a local game. Three parts:
     100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
     `cg_errorDecay` does for our own view. A miss over 96 units (a teleport, a
     respawn) is jumped.
-  - **Trust per player.** How far each guess missed one sample later, scaled up to
+  - **Trust per player.** How far each guess missed sideways one sample later
+    (up and down is a jump's start, a landing or a step, which gravity and the floor
+    handle; counted, each jump took the trust away and the player, carried on less
+    far, seemed to stop in the air before landing), scaled up to
     the full 150 ms it may be drawn ahead (a 25 ms snapshot interval counts six
     times), is averaged per player (three tenths of each new miss). Up to 12 units of
     average miss the player is carried on the whole 150 ms; each unit past that takes
