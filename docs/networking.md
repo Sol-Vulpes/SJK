@@ -1175,8 +1175,9 @@ carried on (average and least, against the full 150 ms), the lost snapshots with
 packet repeat in force, and the correction smoothing.
 
 It cannot change the ping, nor that the server decides hits on its own time. Figo
-tests it at 200+ ping on live servers; the glide and trust parts are not yet
-verified there.
+(about 255 ms) and Toad (about 145 ms) tested it on live servers, with the
+`highping` report, through December 2026; the measured gap, the longer reach and
+the landing came from their tests, and the players' feedback was very good.
 
 ## Prediction regression review, 30/10/2026
 
