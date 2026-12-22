@@ -391,7 +391,9 @@ trading, the help cards...), the clickable ones (`key_hint_button`: the top bar'
 back, the debug panel's toggle, the loading screen's Esc), the in-game menu's tool keys,
 the search pill's `/`, and Key bindings' caps (`keycap::cap`). Same sizes and places as
 before; only the cap changed. The console's caps (drawn on its own text layer) and the
-Use prompt by the crosshair over play keep their own.
+Use prompt by the crosshair over play keep their own. The words are the same everywhere:
+a cap reads as a keyboard's does ("PgUp", "Del", "Esc"), and what the key does follows in
+lower case, a verb where there is one ("Enter open", "Esc back", "Tab next area").
 
 - **The cap**: a small glass key, a lighter top face (the line-work's wash, a white glint
   along its top edge, its own edge) standing on a darker lip (the bottom sixth of its

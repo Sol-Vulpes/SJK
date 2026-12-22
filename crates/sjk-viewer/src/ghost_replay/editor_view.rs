@@ -724,7 +724,7 @@ fn keys(ui: &mut MenuCanvas, frame: &Frame, editor: &Editor) {
     };
     hint_line(ui, frame, right, KEYS_Y, first);
     let second: &[Hint<'_>] = if matches!(editor.focus, START | END) {
-        &[(&["Page Up", "Page Down"], "a second"), (&["Esc"], "look")]
+        &[(&["PgUp", "PgDn"], "a second"), (&["Esc"], "look")]
     } else {
         &[(&["Up", "Down"], "choose"), (&["Esc"], "look")]
     };

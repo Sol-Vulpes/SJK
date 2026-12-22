@@ -1177,12 +1177,12 @@ impl WheelEditor {
                     self.pick_shown().get(picker.highlighted),
                     Some(PickLine::Saved(_))
                 ) {
-                    keys.push((&["Delete"][..], "forget"));
+                    keys.push((&["Del"][..], "forget"));
                 }
                 keys.push((&["Esc"][..], "cancel"));
             }
             (None, None, Some(Confirm::RemovePage(_))) => {
-                keys.extend([(&["Delete"][..], "remove"), (&["Esc"][..], "keep")]);
+                keys.extend([(&["Del"][..], "remove"), (&["Esc"][..], "keep")]);
             }
             (None, None, Some(Confirm::Restore)) => {
                 keys.extend([(&["Enter"][..], "restore"), (&["Esc"][..], "keep")]);
@@ -1195,14 +1195,14 @@ impl WheelEditor {
                     keys.extend([
                         (&["F2"][..], "rename"),
                         (&["Shift", "Up", "Down"][..], "move"),
-                        (&["Delete"][..], "remove"),
+                        (&["Del"][..], "remove"),
                     ]);
                 }
                 (Column::Choices, row) if row < self.choices().len() => {
                     keys.extend([
                         (&["Enter"][..], "change"),
                         (&["Shift", "Up", "Down"][..], "move"),
-                        (&["Delete"][..], "remove"),
+                        (&["Del"][..], "remove"),
                         (&["Left"][..], "pages"),
                     ]);
                 }
