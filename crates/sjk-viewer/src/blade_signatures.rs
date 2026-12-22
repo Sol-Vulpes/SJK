@@ -54,10 +54,9 @@ macro_rules! signature {
 /// Blade Lab designs reworked in full (19/10/2026: the Star Wars rework; the Bleeding Kyber in
 /// round 9), which replace their hand-ported designs (`blade_lab_designs.rs`). Sol's Sun
 /// (blade 001) became one on 20/10/2026, keeping its file's look under its own.
-pub(crate) const SIGNATURES: [Signature; 267] = [
+pub(crate) const SIGNATURES: [Signature; 266] = [
     signature!("sun"),
     signature!("anduril"),
-    signature!("anduril_light"),
     signature!("abyssal_eye"),
     signature!("aurora_wyrm"),
     signature!("between_worlds"),

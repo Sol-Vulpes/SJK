@@ -12096,10 +12096,10 @@ test: Collection > Honors: move the mouse over the big medal, the light follows;
 
 [anduril]
 area: Rendering & effects
-title: Anduril, Slash's blade: a steel sword (306) and a draft of it in light (307)
-change: 306: flat steel blade that turns with the hand, Cirth runes, a drawn winged crossguard.
-change: 307: the same sword as a lightsaber, to compare; only one of the two stays.
-test: debug_collectibles 1, wear each; light it: seven shards join from the hilt up.
+title: Anduril, Slash's blade: a steel sword his Solar card brings (306)
+change: Flat steel blade that turns with the hand, Cirth runes, a drawn winged crossguard.
+change: Slash's card (005) says a Solar copy brings it; steel sounds from the hub's pack.
+test: debug_collectibles 1, wear it; light it: seven shards join from the hilt up.
 test: Swing: a flash runs up the runes; clash: they all blaze, silver sparks.
 test: Look from behind, from the side and in first person: is the guard lined up with the hand?
-note: No sounds and nothing on the hub yet: others see a stock blade.
+note: Its sounds and other players seeing it need the hub deployed with it.

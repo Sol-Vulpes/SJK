@@ -201,7 +201,12 @@ impl Face {
             .find(|(_, card, _)| *card == self.id)
         {
             let blade = crate::unlockables::find(blade)?;
-            let base = crate::unlockables::find(base)?;
+            let Some(base) = base.and_then(crate::unlockables::find) else {
+                return Some(format!(
+                    "A Solar copy brings the {} while you hold it.",
+                    blade.name
+                ));
+            };
             return Some(format!(
                 "A Solar copy brings {} while you hold it; any copy crafts the {} for less.",
                 blade.name, base.name
@@ -799,6 +804,11 @@ mod tests {
             Some(
                 "A Solar copy brings Sol's Sun blade while you hold it; any copy crafts the Sun blade for less."
             )
+        );
+        // Slash's brings Anduril, which has no base blade to craft (22/12/2026).
+        assert_eq!(
+            parse("sjk_alpha_005", FILE).unwrap().brings().as_deref(),
+            Some("A Solar copy brings the Anduril blade while you hold it.")
         );
         let later = FILE.replace("\"artist\"", "\"grants\": \"saber_later\", \"artist\"");
         assert_eq!(parse("x", &later).unwrap().brings(), None);

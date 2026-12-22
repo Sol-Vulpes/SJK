@@ -878,8 +878,8 @@ fn duel6_rule_of_two_blade() {
     });
 }
 
-/// Slash's Anduril (22/12/2026): the steel sword and the draft of it in light beside a stock
-/// blade, broad side to the camera, at three times (`duel6-anduril-blade`).
+/// Slash's Anduril (22/12/2026) beside a stock blade, broad side to the camera, at two times
+/// (`duel6-anduril-blade`).
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
 fn duel6_anduril_blade() {
@@ -910,7 +910,6 @@ fn duel6_anduril_blade() {
         aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
         gpu.saber_skins.shot_blades = vec![
             (blade(11.0), ShotColor::Skin("saber_anduril"), 2),
-            (blade(0.0), ShotColor::Skin("saber_anduril_light"), 3),
             (
                 blade(-11.0),
                 ShotColor::Stock(BladeColor::Retail(crate::saber::Color::Blue)),
