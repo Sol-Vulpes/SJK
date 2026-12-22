@@ -6,8 +6,9 @@
 //! so no one can claim a kill they did not make. Each read says whether the player is
 //! away (typing in the chat, in a menu, spectating, idle), so the hub never picks them
 //! and hands their mark on after a minute (Sol, 31/10/2026). Each hunter has one life
-//! (Sol, 01/11/2026): killed by the mark they are out of the chase, kissed by the mark or
-//! kissing them (JA+'s `amkiss`, [`super::hunt_kiss`]; Sol, 10/12/2026) too, and a player
+//! (Sol, 01/11/2026): killed by the mark they are out of the chase, kissed by the mark
+//! (JA+'s `amkiss`, [`super::hunt_kiss`]; Sol, 10/12/2026) too, while a hunter who kisses
+//! the mark hunts them as a kill does (22/12/2026); and a player
 //! caught teleporting themselves or in noclip ([`super::hunt_watch`]) is out at once; this
 //! client tells the hub each. Once every hunter is out, the mark wins credits. A mark caught cheating
 //! or typing in the chat [`CHAT_LIMIT`] blows up (Sol, 02/11/2026): the hub gives a
@@ -42,6 +43,10 @@ const IDLE: Duration = Duration::from_secs(15);
 /// (the hub hands an away mark on after a minute; this comes first).
 const CHAT_LIMIT: Duration = Duration::from_secs(30);
 const CHAT_WARN: Duration = Duration::from_secs(20);
+/// How long the mark may have the chat open before it makes them away: the hub hands a
+/// mark away within 20 seconds of the pick on at once, so a chat opened for a moment
+/// lost them the mark (22/12/2026).
+const CHAT_GRACE: Duration = Duration::from_secs(10);
 /// The sound source of a mark's explosion, past the alarm's.
 const BLAST_SOURCE: sjk_audio::SourceId = sjk_audio::SourceId(super::SOURCE_BASE | 0x1_0001);
 /// How long after telling the hub the player is out a read that still has them in the
@@ -101,6 +106,12 @@ pub(crate) struct Hunt {
     /// Since when the player, the mark, has been typing in the chat, and whether they
     /// were warned.
     typing: Option<(Instant, bool)>,
+    /// Since when the player has had the chat open, and whether they were the mark as
+    /// they opened it ([`Hunt::chat_away`]).
+    chat_open: Option<(Instant, bool)>,
+    /// The hunter's kiss the player, the mark, already told the hub of, while it lasts:
+    /// one report a kiss.
+    kiss_told: bool,
 }
 
 /// The card at the top of the screen naming the mark (Sol's idea, 28/10/2026), from the
@@ -226,6 +237,18 @@ impl Hunt {
         }
     }
 
+    /// Whether the chat makes the player away at `now` (`typing` or not): at once, but
+    /// for a mark (`marked`) who opened it as the mark, after [`CHAT_GRACE`]. One already
+    /// typing when picked is away at once, so the hub still hands the mark on.
+    fn chat_away(&mut self, typing: bool, marked: bool, now: Instant) -> bool {
+        if !typing {
+            self.chat_open = None;
+            return false;
+        }
+        let (since, as_mark) = *self.chat_open.get_or_insert((now, marked));
+        !(marked && as_mark) || now.saturating_duration_since(since) >= CHAT_GRACE
+    }
+
     /// Whether the player, the mark on slot `own` still in the chase, has stayed in the
     /// chat too long at `now` (`typing` or not): the words of a warning first.
     fn watch_chat(&mut self, typing: bool, now: Instant) -> (bool, Option<String>) {
@@ -314,7 +337,7 @@ enum OutWhy {
     Killed,
     /// Caught teleporting or in noclip.
     Cheat,
-    /// A kiss with the mark ([`super::hunt_kiss`]).
+    /// Kissed by the mark ([`super::hunt_kiss`]).
     Kissed,
 }
 
@@ -341,7 +364,7 @@ fn out_words(slot: u8, own: u8, why: OutWhy, name: &str) -> (bool, String) {
         (false, OutWhy::Cheat) => (false, format!("Box hunt: {name}^7 is out for cheating")),
         (false, OutWhy::Kissed) => (
             false,
-            format!("Box hunt: {name}^7 shared a kiss with the mark and is out. Kiss of death!"),
+            format!("Box hunt: the mark kissed {name}^7, who is out. Kiss of death!"),
         ),
     }
 }
@@ -479,10 +502,13 @@ impl GpuState {
     ) {
         let on = self.box_hunt.on();
         // Away: not playing (a menu, the console, spectating, idle two minutes), typing
-        // in the chat, or, but for the mark, hands off the keys and the mouse for [`IDLE`].
+        // in the chat (the mark after [`CHAT_GRACE`]), or, but for the mark, hands off the
+        // keys and the mouse for [`IDLE`].
         let marked = on && self.mystery_boxes.hunt.marked(own);
+        let typing = self.chat.is_typing();
+        let chat_away = self.mystery_boxes.hunt.chat_away(typing, marked, now);
         let away = !self.actively_playing(now)
-            || self.chat.is_typing()
+            || chat_away
             || idle(crate::holocrons::activity::since_input(now), marked);
         let hunt = &mut self.mystery_boxes.hunt;
         if on && hunt.away != Some(away) {
@@ -732,15 +758,22 @@ impl GpuState {
             );
             hunt.watch.step(sample, now)
         });
-        // A hunter kissing the mark, or kissed by them, is out as if the mark had killed
-        // them.
-        let kissed = in_chase
-            && !marked
-            && chased.is_some_and(|mark| {
-                self.live_session.as_ref().is_some_and(|session| {
-                    super::hunt_kiss::kissed(session.latest_snapshot(), own, mark)
-                })
-            });
+        // The one kissed loses: a hunter the mark kisses is out as if the mark had killed
+        // them, a mark a hunter kisses is hunted by them.
+        let kisser = self
+            .live_session
+            .as_ref()
+            .filter(|_| in_chase)
+            .and_then(|session| super::hunt_kiss::kissed_by(session.latest_snapshot(), own));
+        let kiss = kisser.and_then(|by| {
+            // The hub's event may name the player the mark before a read does.
+            let mark = if marked { own } else { chased? };
+            super::hunt_kiss::outcome(own, mark, hunt.chasers(own), by)
+        });
+        let kissed = kiss == Some(super::hunt_kiss::Kiss::HunterOut);
+        let mark_kissed = kiss == Some(super::hunt_kiss::Kiss::MarkHunted);
+        let kissed_by_hunter = kisser.filter(|_| mark_kissed && !hunt.kiss_told);
+        hunt.kiss_told = mark_kissed;
         // The mark typing in the chat too long blows up.
         let (chatted, warning) = hunt.watch_chat(marked && in_chase && self.chat.is_typing(), now);
         lines.extend(warning.map(|text| (true, text)));
@@ -788,7 +821,7 @@ impl GpuState {
             crate::player_identity::with_service(|service| {
                 service.box_hunt_out(server.to_owned(), out, away);
             });
-        } else if let (true, Some(by)) = (marked, killer) {
+        } else if let (true, Some(by)) = (marked, killer.or(kissed_by_hunter)) {
             hunt.asked = Some(now);
             crate::player_identity::with_service(|service| {
                 service.box_hunt_killed(server.to_owned(), by, away);
@@ -955,7 +988,7 @@ mod tests {
         assert!(
             out_words(4, 2, OutWhy::Kissed, "Jan")
                 .1
-                .contains("Jan^7 shared a kiss with the mark")
+                .contains("the mark kissed Jan^7")
         );
         assert_eq!(
             survived_words(1, 1, 300, 3, "Kyle"),
@@ -1011,6 +1044,23 @@ mod tests {
             blown_words((1, 6), false, (None, false), "Kyle", "a hunter").1,
             "Box hunt: the mark, Kyle^7, blew up for cheating. The hunt is off"
         );
+    }
+
+    #[test]
+    fn a_moment_in_the_chat_does_not_make_the_mark_away() {
+        let now = Instant::now();
+        let mut hunt = Hunt::default();
+        // A hunter is away at once, and so is one picked while typing.
+        assert!(hunt.chat_away(true, false, now));
+        assert!(hunt.chat_away(true, true, now));
+        assert!(!hunt.chat_away(false, true, now));
+        // The mark who opens the chat has a while, each time they open it.
+        assert!(!hunt.chat_away(true, true, now));
+        assert!(hunt.chat_away(true, true, now + CHAT_GRACE));
+        assert!(!hunt.chat_away(false, true, now + CHAT_GRACE));
+        assert!(!hunt.chat_away(true, true, now + CHAT_GRACE));
+        // No longer the mark: away as any hunter typing is.
+        assert!(hunt.chat_away(true, false, now + CHAT_GRACE));
     }
 
     #[test]

@@ -1330,12 +1330,13 @@ pub(crate) const ALL: [Kind; 90] = [
         Client(C::HookBlows),
     )
     .secret(),
-    // Since 10/12/2026 (Sol): a kiss between the mark and a hunter takes the hunter out of
-    // the box hunt as a kill would; the hub counts it for both of them.
+    // Since 10/12/2026 (Sol): the mark's kiss takes a hunter out of the box hunt as a kill
+    // would; the hub counts it for both of them. A hunter's kiss that hunts the mark
+    // (22/12/2026) reaches the hub as a kill, which counts none.
     kind(
         "box_hunt_kiss",
         "Kiss of Death",
-        "Kiss the mark in the box hunt, or kiss a hunter out as the mark.",
+        "Kiss a hunter out of the box hunt as the mark, or be kissed out by the mark.",
         1,
         BoxHunt,
         Hub,

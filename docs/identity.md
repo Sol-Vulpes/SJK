@@ -1260,7 +1260,7 @@ and in the hub (same ids):
 | Reach of the Force (Long Distance Call before 21/11/2026) | `monitor_far` | a player struck with Force-thrown junk 1575 units (40 metres, as the world ping measures) or more from where it was thrown, measured where it met the body (`achievements::MONITOR_FAR`) | client |
 | Bounty Hunter, Big Game Hunter | `box_hunt_mark`, `box_hunt_marks_10` | 1, 10 box hunt marks killed (a free roll won or not) | hub |
 | Still Standing, Most Wanted | `box_hunt_survive`, `box_hunt_survive_5` | 1, 5 marks stayed to the end without a hunter's kill, still in the hunt | hub |
-| Kiss of Death (since 10/12/2026) | `box_hunt_kiss` | a box hunt kiss between the mark and a hunter, which takes the hunter out ([mystery-boxes.md](mystery-boxes.md)); for both of them | hub |
+| Kiss of Death (since 10/12/2026) | `box_hunt_kiss` | the mark's kiss in a box hunt, which takes the hunter kissed out ([mystery-boxes.md](mystery-boxes.md)); for both of them | hub |
 | First Bite, Angler (retired 20/11/2026) | `fish_first`, `fish_50` | 1, 50 fish landed with the Fishing toy ([client.md](client.md#fishing-and-mining-removed)) | client |
 | Every Fish in the Pond (retired 20/11/2026) | `fish_kinds` | every kind of fish landed (12, `achievements::FISH_KINDS`) | client |
 | Echo Angler (retired 20/11/2026) | `echo_angler` | 5 Echoes landed on the line (10 until 04/11/2026) | client |

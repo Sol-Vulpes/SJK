@@ -251,7 +251,7 @@ pub enum HuntOut {
     Cheat,
     /// The mark typed in the chat too long (since 02/11/2026): it blows up.
     Chat,
-    /// Kissed by the mark on slot `by`, or kissing them (JA+'s `amkiss`; Sol, 10/12/2026):
+    /// Kissed by the mark on slot `by` (JA+'s `amkiss`; Sol, 10/12/2026):
     /// out as if the mark had killed them. A hub before then knows no `kiss` and is told
     /// [`HuntOut::Dead`] instead (`crate::hub`).
     Kiss {
