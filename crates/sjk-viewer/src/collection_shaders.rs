@@ -792,7 +792,7 @@ impl Panel {
                 shown_words.as_str()
             }
             unlockables::Holdings::IdentityOff => {
-                "Kybers are kept on the SJK hub: switch the identity on in Settings, Network."
+                "Kybers are kept on the SJK hub: turn on Settings > SJK identity."
             }
             unlockables::Holdings::NoHub => {
                 "Kybers are kept on the SJK hub: no hub is set (cl_hubUrl)."

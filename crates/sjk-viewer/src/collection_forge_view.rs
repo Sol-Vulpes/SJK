@@ -121,7 +121,7 @@ impl Panel {
         let reason = match (self.forge.data.closed.clone(), inputs.holdings.reason()) {
             (Closed::IdentityOff, _) => Some((
                 "The Forge needs the SJK identity",
-                "Switch it on in Settings, Network: your kybers and kyber shards are kept on \
+                "Turn on Settings > SJK identity: your kybers and kyber shards are kept on \
                  the SJK hub.",
             )),
             (_, Some(_)) | (Closed::Waiting, _) => Some((

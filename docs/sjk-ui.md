@@ -1349,8 +1349,10 @@ that mode for the visit and leaves the player's choice as it was.
     feed, chat and its text size) and General (Menus: menu style and text size;
     From another client: import; JoF content: its card, since 16/10/2026, and its
     auto-update switch, and the same for the Sith cloud, since 31/10/2026; SJK
-    online: check for updates, SJK chat, crash reports, settings usage, SJK
-    identity key). They are `settings::Group::Simple`.
+    online: check for updates, SJK identity, SJK chat, crash reports, settings
+    usage, SJK identity key). They are `settings::Group::Simple`. A text that sends
+    the player to a setting names the setting, not its category ("Settings > SJK
+    identity"): the two modes sort them differently, and the search finds each in both.
   - Advanced: First setup, Display, Graphics, Sound, Controls (Mouse until
     12/10/2026: it holds keyboard rows too), Key bindings, Gameplay, Interface,
     HUD, Chat, Quick wheel, Mods, Network (Chat and Mods since 12/10/2026, when

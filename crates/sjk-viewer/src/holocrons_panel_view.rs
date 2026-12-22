@@ -416,7 +416,7 @@ impl Panel {
         let (headline, line): (String, &str) = match (self.data.state, self.data.total()) {
             (State::IdentityOff, _) => (
                 "Identity is off".to_owned(),
-                "Holocrons need the SJK identity: switch it on in Settings, Network.",
+                "Holocrons need the SJK identity: turn on Settings > SJK identity.",
             ),
             (State::NoHub, _) => (
                 "No hub is set".to_owned(),

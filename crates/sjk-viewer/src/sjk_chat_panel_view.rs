@@ -400,11 +400,11 @@ impl Panel {
         );
         let (line, colour) = match inputs.chat {
             _ if !inputs.enabled => (
-                "SJK chat is off (Settings > Network > SJK chat)".to_owned(),
+                "SJK chat is off: turn it on in Settings > SJK chat".to_owned(),
                 color::ember(),
             ),
             None => (
-                "The SJK identity is off: turn it on to chat (Settings > Network)".to_owned(),
+                "SJK identity is off: to chat, turn it on in Settings > SJK identity".to_owned(),
                 color::ember(),
             ),
             Some(_) if reaction_error.is_some() => {
@@ -2484,7 +2484,7 @@ mod tests {
             panel
                 .ui
                 .text_runs()
-                .any(|run| run.starts_with("The SJK identity is off"))
+                .any(|run| run.starts_with("SJK identity is off"))
         );
         off.enabled = false;
         panel.build_with(&off, &fonts.font, [1920.0, 1080.0]);
