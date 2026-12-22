@@ -9230,6 +9230,14 @@ server on `JoFCrucible`). Sources are JoF EJK `codemp/cgame`.
   (`EV_PLAYER_TELEPORT_IN`) ends it. A deadly fall onto solid ground voices no scream
   and sounds as before, and other players' landings are not touched
   ([sound_events.rs](../crates/sjk-client/src/sound_events.rs), `pit_scream`).
+- **A body killed in the air lands silently.** A void with no scream (a map's
+  `trigger_hurt` that kills outright) kills the player in mid-air, and the body that
+  reaches a floor seconds later sent the `fallsplat` impact, the land cry and the fall
+  damage's pain, long after the death. An `EV_OBITUARY` by `MOD_FALLING`,
+  `MOD_TRIGGER_HURT` or the world (`otherEntityNum2` `ENTITYNUM_WORLD`) whose victim is
+  in the air (`groundEntityNum` `ENTITYNUM_NONE`) leaves that body's landing, roll and
+  pain silent until it respawns, 10 s at most (`FELL_DEAD_MS`). The death cry stays; a
+  death on the ground, or by another player in a jump, lands as before.
 
 ## Shader remap controls
 

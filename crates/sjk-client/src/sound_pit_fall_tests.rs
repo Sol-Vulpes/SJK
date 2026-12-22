@@ -1,7 +1,8 @@
 //! A fall to death's scream plays out whole: the landing (`EV_FALL`, `EV_ROLL`), the fall
 //! damage's pain (`EV_PAIN`), the death cry (`EV_DEATH1-3`) and the death's voice mute
 //! (`EV_MUTE_SOUND`) that follow it stay silent until the player respawns. A deadly fall
-//! onto solid ground, with no scream, sounds as before.
+//! onto solid ground, with no scream, sounds as before. A body killed in the air by a
+//! fall or a map's hurt (a void with no scream) lands silently until it respawns.
 use super::*;
 use crate::maintained_sounds::LegacyMaintainedActionKind;
 use sjk_protocol::{CS_PLAYERS, LEGACY_ENTITY_FIELDS, PlayerState};
@@ -303,4 +304,89 @@ fn a_deadly_fall_onto_the_ground_sounds_as_before() {
         actions(&adapter, FALLER),
         [LegacyMaintainedActionKind::Mute]
     );
+}
+
+/// `MOD_TRIGGER_HURT` and `MOD_SABER`.
+const MOD_TRIGGER_HURT: u8 = 41;
+const MOD_SABER: u8 = 3;
+
+/// Player `client`'s entity standing on `ground` (`ENTITYNUM_NONE`, 1023, in the air).
+fn player_on(client: u16, ground: u16) -> EntityState {
+    let mut state = EntityState::zero(client, &LEGACY_ENTITY_FIELDS);
+    state.set_raw_field(8, 1);
+    state.set_raw_field(22, u32::from(ground));
+    state
+}
+
+/// `client`'s death by `means` (`EV_OBITUARY`, the victim in `otherEntityNum`).
+fn obituary(number: u16, client: u16, means: u8) -> EntityState {
+    let mut state = temp_event(number, EV_OBITUARY, client, means);
+    state.set_raw_field(59, u32::from(client));
+    state
+}
+
+/// Killed in the air by a map's hurt (a void with no scream): the body reaching a floor
+/// later makes no impact, land cry or pain; after its respawn a landing sounds again.
+#[test]
+fn a_body_killed_in_the_air_lands_silently() {
+    let mut adapter = adapter();
+    played(
+        &mut adapter,
+        &snapshot(
+            1_000,
+            vec![
+                player_on(FALLER, 1_023),
+                obituary(400, FALLER, MOD_TRIGGER_HURT),
+            ],
+        ),
+    );
+    let landing = played(
+        &mut adapter,
+        &snapshot(4_000, vec![player_event(FALLER, EV_FALL, 60, 1)]),
+    );
+    assert_eq!(landing, []);
+    let pain = played(
+        &mut adapter,
+        &snapshot(4_050, vec![player_event(FALLER, EV_PAIN, 20, 2)]),
+    );
+    assert_eq!(pain, []);
+    played(
+        &mut adapter,
+        &snapshot(
+            5_000,
+            vec![temp_event(402, EV_PLAYER_TELEPORT_IN, FALLER, 0)],
+        ),
+    );
+    let after = played(
+        &mut adapter,
+        &snapshot(5_500, vec![player_event(FALLER, EV_FALL, 60, 3)]),
+    );
+    assert!(
+        after.contains(&(FALLER, "sound/player/fallsplat.wav".to_owned())),
+        "{after:?}"
+    );
+}
+
+/// Only a death by falling or a map's hurt, in the air: killed by a saber in a jump, or
+/// by a map's hurt on the ground, the body's landing sounds as before.
+#[test]
+fn other_deaths_leave_the_landing_as_it_was() {
+    for (ground, means) in [(1_023, MOD_SABER), (1_022, MOD_TRIGGER_HURT)] {
+        let mut adapter = adapter();
+        played(
+            &mut adapter,
+            &snapshot(
+                1_000,
+                vec![player_on(FALLER, ground), obituary(400, FALLER, means)],
+            ),
+        );
+        let landing = played(
+            &mut adapter,
+            &snapshot(2_000, vec![player_event(FALLER, EV_FALL, 60, 1)]),
+        );
+        assert!(
+            landing.contains(&(FALLER, "sound/player/fallsplat.wav".to_owned())),
+            "ground {ground}, means {means}: {landing:?}"
+        );
+    }
 }
