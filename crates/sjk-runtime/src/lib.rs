@@ -224,6 +224,12 @@ const LEAD_EASE: f32 = 0.2;
 /// How long the lowest lead of the newest sample over the screen takes to recover
 /// (milliseconds): it drops at once, as a late snapshot shows.
 const AHEAD_RECOVERY_MILLIS: f32 = 1_000.0;
+/// How fast how far an actor is carried on past the newest sample may change, in
+/// milliseconds per millisecond drawn: slower than [`LEAD_EASE`], so the lead keeps
+/// under it. Changed with each sample's miss, the reach jumped every snapshot and a
+/// player at a high ping, drawn at it, jumped with it: Figo's first test client,
+/// whose reach never changed, did not tremble.
+const REACH_EASE: f32 = 0.1;
 /// Kept under the reach besides, for a snapshot later than the lowest seen.
 const AHEAD_MARGIN_MILLIS: f32 = 10.0;
 /// A newest sample older than this behind the time drawn (before the lead) is not
@@ -418,6 +424,9 @@ pub struct SceneEntity {
     lead_set: bool,
     /// Its lead, fitted under what its guess reaches ([`LeadFit`]).
     lead_fit: LeadFit,
+    /// How far past the newest sample it is carried on (milliseconds), eased toward
+    /// [`Self::trusted_reach`] at [`REACH_EASE`].
+    reach: f32,
 }
 
 /// The samples a time falls between: `(earlier, later, fraction)`.
@@ -449,6 +458,7 @@ impl SceneEntity {
             miss: 0.0,
             lead_set: false,
             lead_fit: LeadFit::default(),
+            reach: MAX_LEAD_PAST_NEWEST as f32,
         }
     }
 
@@ -467,6 +477,13 @@ impl SceneEntity {
     /// The lead to draw it with this frame ([`LeadFit::fit`]): its guess reaches
     /// [`Self::furthest_past_newest`] past its newest sample.
     fn fitted_lead(&mut self, wanted: i64, now_millis: i64, elapsed: f32) -> i64 {
+        let trusted = self.trusted_reach() as f32;
+        self.reach = if self.lead_millis == 0 {
+            trusted
+        } else {
+            let step = REACH_EASE * elapsed;
+            self.reach + (trusted - self.reach).clamp(-step, step)
+        };
         let newest = self.samples[NEWEST].time_millis;
         let interval = newest - self.samples[NEWEST - 1].time_millis;
         let reach = self.furthest_past_newest();
@@ -480,7 +497,15 @@ impl SceneEntity {
         })
     }
 
+    /// How far past the newest sample it is carried on (milliseconds): its
+    /// [`Self::trusted_reach`], eased while it is led.
     pub fn furthest_past_newest(&self) -> i64 {
+        self.reach.round() as i64
+    }
+
+    /// How far past the newest sample its guesses are trusted (milliseconds): the whole
+    /// [`MAX_LEAD_PAST_NEWEST`] while they keep within [`TRUSTED_MISS`], less after.
+    pub fn trusted_reach(&self) -> i64 {
         let trust = (1.0 - (self.miss - TRUSTED_MISS).max(0.0) * MISS_COST).max(LEAST_TRUST);
         (MAX_LEAD_PAST_NEWEST as f32 * trust).round() as i64
     }
@@ -1396,7 +1421,7 @@ mod motion_history_tests {
         world.upsert(id, EntityKind::Actor, place(1_075, 22.5, 16.5));
         world.set_pose(id, moving([300.0, 0.0, 250.0], false));
         assert_eq!(
-            world.entity(id).unwrap().furthest_past_newest(),
+            world.entity(id).unwrap().trusted_reach(),
             MAX_LEAD_PAST_NEWEST
         );
     }
@@ -1464,7 +1489,7 @@ mod motion_history_tests {
             world.upsert(zigzag, EntityKind::Actor, at(time, side));
             world.lead_actors(lead(50, time), &[]);
         }
-        let furthest = |id| world.entity(id).unwrap().furthest_past_newest();
+        let furthest = |id| world.entity(id).unwrap().trusted_reach();
         assert_eq!(furthest(straight), MAX_LEAD_PAST_NEWEST);
         assert!(
             furthest(zigzag) < MAX_LEAD_PAST_NEWEST / 2,
@@ -1472,6 +1497,11 @@ mod motion_history_tests {
             furthest(zigzag)
         );
         assert!(furthest(zigzag) >= (MAX_LEAD_PAST_NEWEST as f32 * LEAST_TRUST) as i64);
+        // Drawn by, the reach eases down rather than jumping with each miss.
+        let eased = world.entity(zigzag).unwrap().furthest_past_newest();
+        assert!(eased > furthest(zigzag), "{eased}");
+        assert!(eased >= MAX_LEAD_PAST_NEWEST - (11.0 * 33.0 * REACH_EASE).ceil() as i64);
+        assert!(eased < MAX_LEAD_PAST_NEWEST);
     }
 
     fn lead(millis: i64, now_millis: i64) -> Lead {

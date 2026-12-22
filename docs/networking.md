@@ -1110,7 +1110,18 @@ in a remote live game only, never a demo or a local game. Three parts:
     per millisecond rather than jumping when the reach changes (`LeadFit`). With the
     whole gap used, a player at a high ping was held at the reach until each
     snapshot came and then jumped on: motion in steps of the snapshot rate, smooth
-    frames that felt like a low frame rate to the testers.
+    frames that felt like a low frame rate to the testers. The reach itself (the
+    trust below) eases at a tenth of a millisecond per millisecond instead of
+    changing with each sample's miss: changed each snapshot, it moved a player drawn
+    at it back and forth every snapshot, which Figo saw as trembling that his first
+    test client, whose reach never changed, did not have.
+  - **Our prediction collides where they are drawn.** Stock collides with other
+    players at `cent->lerpOrigin`, where they are drawn; with the lead that is where
+    the server has them when it runs our commands, so led players' boxes are placed
+    there for prediction too (`LocalPrediction::set_led_boxes`; vehicles keep theirs,
+    shaped by their turn). Against boxes a lead behind, a player pressed against
+    another was stopped where the server let them on and let on where it stopped
+    them, and was pulled back and forth each snapshot.
   - **Lead switched, glided.** While others stay led, a player whose own lead
     switches on or off (onto or off a lift) glides from where it was drawn over
     100 ms instead of jumping the whole lead. A new player, and everyone when the

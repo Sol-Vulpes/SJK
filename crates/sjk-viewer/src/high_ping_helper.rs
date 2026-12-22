@@ -407,6 +407,7 @@ impl crate::GpuState {
                 );
             }
             self.local_prediction.set_error_decay_millis(set_decay);
+            self.local_prediction.set_led_boxes(std::iter::empty());
             self.missile_lead.off(presentation_time);
             return;
         };
@@ -453,6 +454,19 @@ impl crate::GpuState {
         };
         helper.leading = lead.millis > 0;
         self.live_world.lead_actors(lead, &helper.exempt);
+        // Our prediction collides with them where they are drawn: where the server has
+        // them when it runs our commands.
+        self.local_prediction.set_led_boxes(
+            self.live_world
+                .entities()
+                .filter(|entity| {
+                    entity.kind == sjk_runtime::EntityKind::Actor && entity.lead_millis() > 0
+                })
+                .filter_map(|entity| {
+                    let number = u16::try_from(entity.id.get().checked_sub(1)?).ok()?;
+                    Some((number, entity.sample(presentation_time).translation))
+                }),
+        );
         // Missiles in flight with them (`missile_lead`).
         self.missile_lead.update(
             snapshot,
