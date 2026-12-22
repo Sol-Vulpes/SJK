@@ -34,16 +34,18 @@ fn hud_moments_on_a_demo() {
             }
             let _ = frame(&mut gpu, 30);
             for (inventory, name) in [(false, "force"), (true, "items")] {
-                if let Some(session) = gpu.demo_session.as_ref() {
-                    // A little before: what is drawn runs behind the newest snapshot.
-                    let time = session.current_server_time() as i32 - 200;
-                    let player = session.latest_snapshot().player.clone();
-                    let selection = &mut gpu.gameplay_input.selection;
-                    selection.cycle(Some(&player), time, inventory, 1, false);
-                }
+                // Whatever the demo's player carries: some powers, some items, one chosen.
+                gpu.hud.shot_selector = Some(sjk_client::selection::SelectionView {
+                    inventory,
+                    available: if inventory { 0b1010_1110 } else { 0x3_ffff },
+                    selected: 3,
+                    alpha: 1.0,
+                    extensions: &[],
+                });
                 let path = shoot(&mut gpu, 6, &format!("hud-selector-{name}-{tag}"));
                 println!("{}", path.display());
             }
+            gpu.hud.shot_selector = None;
             gpu.debug_feat_command(&["all".to_owned()])
                 .expect("the feats");
             // Past the third medal's arrival (one every `LINE_GAP_MS`).

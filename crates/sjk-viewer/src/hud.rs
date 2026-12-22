@@ -220,6 +220,9 @@ pub(crate) struct HudOverlay {
 
     inventory_bits: u32,
     selector: Option<sjk_client::selection::SelectionView>,
+    /// A selector world shots show whatever the player carries.
+    #[cfg(test)]
+    pub(crate) shot_selector: Option<sjk_client::selection::SelectionView>,
     /// The Force selector is the retail icon bar ([`force_wheel`]), not the list.
     force_wheel_bar: bool,
     /// The bar's map-lifetime pictures.
@@ -520,6 +523,8 @@ impl HudOverlay {
             weapon_shown_ms: None,
             weapon_alpha: 0.0,
             selector: None,
+            #[cfg(test)]
+            shot_selector: None,
             force_wheel_bar: false,
             force_wheel_icons: [None; force_wheel::ICONS],
             extension_icons_tried: 0,
