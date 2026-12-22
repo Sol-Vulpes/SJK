@@ -30,6 +30,10 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Box hunt: a JA+ `amkiss` now takes out the one kissed, not always the hunter: the mark's kiss still puts a hunter out, and a hunter who kisses the mark hunts them, as a kill does _(Sanjisan)_
+
 ## 2026.1221.1 (Beta) | 21/12/2026
 
 Favourite kybers, a helper for high pings, and rig models that sit properly.

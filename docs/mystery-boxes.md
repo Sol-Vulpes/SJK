@@ -375,20 +375,33 @@ left ("2 OF 3 HUNTERS LEFT", from the hub's read). Hunters out only for cheating
 mark nothing: one must have been killed.
 
 **The kiss** (Sol, 10/12/2026: "if you amkiss someone that is hunter or as the hunter, it
-takes them out"): a kiss between the mark and a hunter (JA+'s `amkiss`, whoever kissed
-whom) takes the hunter out as if the mark had killed them. The hub never sees an emote, so
-the hunter's own client watches for it
-([hunt_kiss.rs](../crates/sjk-viewer/src/mystery_box/hunt_kiss.rs)): its player and the
-mark within 160 units, both in the kiss's paired animations (`BOTH_KISSER`,
-`BOTH_KISSER1STOP` for the one kissing, `BOTH_KISSEE` for the one kissed, set by the server
-and never predicted; a view of someone else followed says nothing). It tells the hub
-`POST /v1/box-hunt/out` with `kiss` and the mark's slot; a hub that does not know `kiss`
-yet (`bad_why`) is told `dead` instead, so the kiss still takes the hunter out. The kissed
-hunter reads "Kissed out!" in the centre, the others "<name> shared a kiss with the mark and
-is out. Kiss of death!" (event `out_<slot>_kiss`; a client before then skips it). It counts
-for the mark's win as a kill does, and the hub counts Kiss of Death (`box_hunt_kiss`) for
-the hunter and the mark. Only the mark and a hunter: a hunter kissing another hunter, or
-the mark kissing a player not in the hunt, changes nothing.
+takes them out"): a JA+ `amkiss` between the mark and a hunter takes out the one kissed.
+The mark who kisses a hunter puts them out as if they had killed them; a hunter who kisses
+the mark has hunted them, as a kill does, and wins the free roll within the same limits.
+Until 22/12/2026 the hunter was out whoever kissed whom, so no kiss could take the mark.
+
+The hub never sees an emote, so the kissed player's own client watches for it
+([hunt_kiss.rs](../crates/sjk-viewer/src/mystery_box/hunt_kiss.rs)): its player in the
+kissed half of the paired animations (`BOTH_KISSEE`, what
+[anti-kiss](mods.md#anti-kiss) detects) and the nearest player in the kisser's half
+(`BOTH_KISSER`, `BOTH_KISSER1STOP`) within 160 units, both set by the server and never
+predicted; a view of someone else followed says nothing.
+
+- *A hunter kissed by the mark* tells the hub `POST /v1/box-hunt/out` with `kiss` and the
+  mark's slot; a hub that does not know `kiss` yet (`bad_why`) is told `dead` instead. They
+  read "Kissed out!" in the centre, the others "the mark kissed <name>, who is out. Kiss of
+  death!" (event `out_<slot>_kiss`; a client before 10/12/2026 skips it). It counts for the
+  mark's win as a kill does, and the hub counts Kiss of Death (`box_hunt_kiss`) for both.
+- *The mark kissed by a hunter* tells the hub `POST /v1/box-hunt/killed` with that hunter's
+  slot, once a kiss, when the hunter is among the hub's `chasers` (one who joined since the
+  mark's last read, 20 seconds at most, is not yet). The hub cannot tell it from a kill: the
+  lines say "hunted the mark", and Kiss of Death is not counted. The mark does not die in
+  the game.
+
+A hunter kissing another hunter, or a kiss with a player not in the chase, changes nothing.
+Both need a client since 22/12/2026: an older hunter's still says they are out when they
+kiss the mark, and an older mark's never tells a hunter's kiss. Not checked live yet:
+unit tests cover who is kissed by whom and what it does, not the hub's answer.
 
 A player's report that they are out (killed by the mark, a cheat, or the mark's chat) is
 kept by their client until the hub shows it counted: a read of the hunt at least 5 seconds
