@@ -18,7 +18,7 @@
 //! `cg_main.c:998-1004,1148-1154`.
 
 use crate::legacy_evaluate_trajectory;
-use sjk_protocol::{ENTITY_CAPACITY, GameState, Snapshot};
+use sjk_protocol::{ENTITY_CAPACITY, EntityState, GameState, Snapshot};
 
 const ET_MISSILE: u8 = 3; // codemp/game/bg_public.h:1248
 const EF_NODRAW: u32 = 1 << 8; // codemp/game/bg_public.h:647
@@ -283,6 +283,17 @@ impl LegacyMissileEffects {
         snapshot: &Snapshot,
         presentation_time: i32,
     ) -> LegacyMissileEffectMetrics {
+        self.update_with(snapshot, |_| Some(presentation_time))
+    }
+
+    /// [`Self::update`] with each missile at its own time, `None` leaving it out: the
+    /// high ping helper draws missiles in flight ahead, and hides a led one that has
+    /// reached what it hits until the hit comes.
+    pub fn update_with(
+        &mut self,
+        snapshot: &Snapshot,
+        time: impl Fn(&EntityState) -> Option<i32>,
+    ) -> LegacyMissileEffectMetrics {
         self.requests.clear();
         let mut metrics = LegacyMissileEffectMetrics::default();
         for entity in &snapshot.entities {
@@ -298,6 +309,10 @@ impl LegacyMissileEffects {
                 metrics.suppressed_early_returns += 1;
                 continue;
             }
+            let Some(presentation_time) = time(entity) else {
+                metrics.suppressed_early_returns += 1;
+                continue;
+            };
             let origin = legacy_evaluate_trajectory(
                 entity.trajectory_base(),
                 entity.trajectory_delta(),

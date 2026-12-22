@@ -46,6 +46,8 @@ pub(crate) struct Sinks<'a> {
     pub(crate) trace_scratch: &'a mut sjk_bsp::TraceScratch,
     /// The map's missile and vehicle weapon effects (vehicle shots' `impactFX`).
     pub(crate) missiles: &'a sjk_client::LegacyMissileEffects,
+    /// Hits on players the high ping helper leads, moved with them (`missile_lead`).
+    pub(crate) hit_shift: crate::missile_lead::HitShift<'a>,
 }
 
 /// Observe one accepted snapshot through every snapshot-driven presentation
@@ -72,6 +74,7 @@ pub(crate) fn observe(
         sinks.clash_flare,
         snapshot,
         local,
+        sinks.hit_shift,
         impact_spawn::Sinks {
             particles: sinks.particles,
             auxiliary: sinks.auxiliary,
@@ -299,6 +302,7 @@ impl GpuState {
                     bsp: &self.bsp,
                     trace_scratch: &mut self.trace_scratch,
                     missiles: &self.missile_effects,
+                    hit_shift: crate::missile_lead::HitShift::NONE,
                 },
             );
         });
@@ -427,6 +431,10 @@ impl GpuState {
                     bsp: &self.bsp,
                     trace_scratch: &mut self.trace_scratch,
                     missiles: &self.missile_effects,
+                    hit_shift: crate::missile_lead::HitShift::new(
+                        &self.live_world,
+                        self.high_ping_helper.presented_time(),
+                    ),
                 },
             );
             let toys = self.toy_moments();

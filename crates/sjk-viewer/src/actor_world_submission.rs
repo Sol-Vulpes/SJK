@@ -428,7 +428,10 @@ pub(crate) fn submit(
         detached_camera: gpu.detached_camera,
         detached_flight,
         first_person_saber: saber_body,
-        hooks: grapple_rope::Hooks::collect(snapshot, game_state, presentation_time as i32),
+        // A flying hook led with its player, held where it takes hold (`missile_lead`).
+        hooks: grapple_rope::Hooks::collect(snapshot, game_state, |state| {
+            gpu.missile_lead.held(state)
+        }),
         charges: crate::charge_flash::Charges::collect(
             snapshot,
             gpu.live_session

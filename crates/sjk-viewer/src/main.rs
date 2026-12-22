@@ -221,6 +221,7 @@ mod menu_stage;
 mod menu_widgets;
 mod menu_world;
 mod mimic;
+mod missile_lead;
 mod missile_trails;
 mod missing_saber_probe;
 mod model_materials;
@@ -973,6 +974,8 @@ struct GpuState {
     lagometer: sjk_client::LagometerSamples,
     /// The high ping helper's ping (`high_ping_helper.rs`).
     high_ping_helper: high_ping_helper::HighPingHelper,
+    /// Missiles led with other players (`missile_lead`).
+    missile_lead: missile_lead::MissileLead,
     crosshair_scan: crosshair_scan::State,
     auto_switch: auto_switch::Tracker,
     previous_particle_events: HashMap<u16, u16>,
@@ -1977,6 +1980,7 @@ impl GpuState {
             duel_lines: duel_lines::DuelLines::default(),
             lagometer: sjk_client::LagometerSamples::new(),
             high_ping_helper: high_ping_helper::HighPingHelper::default(),
+            missile_lead: missile_lead::MissileLead::default(),
             auto_switch: auto_switch::Tracker::default(),
             previous_particle_events: HashMap::new(),
             duel_hidden_view: Default::default(),
@@ -3070,6 +3074,7 @@ impl GpuState {
                     self.camera_position.to_array(),
                     active_world,
                     &self.bsp,
+                    &self.missile_lead,
                     predicted,
                 );
             }
@@ -3089,6 +3094,7 @@ impl GpuState {
                 &mut self.missile_effects,
                 snapshot,
                 presentation_time as i32,
+                &self.missile_lead,
                 &mut self.particles,
                 &mut self.effect_aux,
                 &mut self.effects,
@@ -3111,7 +3117,7 @@ impl GpuState {
                     presentation_time as i32,
                 );
             }
-            projectiles::collect(snapshot, presentation_time as i32, &mut self.projectiles);
+            projectiles::collect(snapshot, &self.missile_lead, &mut self.projectiles);
             movers::collect(snapshot, presentation_time as i32, &mut self.movers);
             self.local_prediction.pickups(
                 snapshot,

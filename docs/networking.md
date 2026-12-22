@@ -1096,10 +1096,25 @@ in a remote live game only, never a demo or a local game. Three parts:
 
 - **Other players led.** From an average of 60 ms every actor but our own player
   (the followed one while spectating), the vehicle ridden and players standing on
-  something that moves (a ground entity other than the world or none: a lift, a door,
-  a vehicle, another player; led, they would be drawn off it) is drawn ahead by the
-  measured gap, at most 400 ms (`World::lead_actors` in
-  [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a `Lead`).
+  something drawn as sent (a lift, a door or another mover; our own player, the
+  vehicle ridden, or a player on a lift, however they are stacked; led, they would
+  be drawn off it) is drawn ahead by the measured gap, at most 400 ms
+  (`World::lead_actors` in [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a
+  `Lead`). A player standing on a led player or NPC is led with them: exempted, two
+  players pressed together, one now and then reading as on the other, switched each
+  snapshot and both trembled.
+  - **Never held between snapshots.** Each player's lead is fitted under how far its
+    guess reaches past the newest sample even just before the next one comes (the
+    lowest the newest sample has lately been ahead of the screen, dropping at once
+    and recovering over a second, less 10 ms), and eased at a fifth of a millisecond
+    per millisecond rather than jumping when the reach changes (`LeadFit`). With the
+    whole gap used, a player at a high ping was held at the reach until each
+    snapshot came and then jumped on: motion in steps of the snapshot rate, smooth
+    frames that felt like a low frame rate to the testers.
+  - **Lead switched, glided.** While others stay led, a player whose own lead
+    switches on or off (onto or off a lift) glides from where it was drawn over
+    100 ms instead of jumping the whole lead. A new player, and everyone when the
+    helper is switched, takes their place at once.
   - **The gap, measured.** Each command made is remembered with the time the frame on
     screen drew (`HighPingHelper::command_sent`); the first snapshot that shows it run
     (`commandTime`) was built at most one snapshot interval after the server ran it
@@ -1119,7 +1134,9 @@ in a remote live game only, never a demo or a local game. Three parts:
     for at most 150 ms (`MAX_LEAD_PAST_NEWEST`; only a ping near 150 or more reaches
     that far), as `cg_smoothClients` extrapolates, at the velocity the
   server sent with the newest sample (the pose's `trDelta`, which already has a turn
-  the newest two samples only average; their speed when none is sent), falling at the
+  the newest two samples only average; their speed only when no velocity is sent: a
+  zero sent after a velocity is a stop, and carried on at the average, a player who
+  stopped ran past where they stood and glided back), falling at the
   player's `g_gravity` while in the air (`TR_GRAVITY`, about 9 units over 150 ms);
   in the air on both of the newest two samples, only as fast as their velocities were
   seen to fall, never faster than gravity nor upwards, so a player a jetpack or water
@@ -1154,6 +1171,28 @@ in a remote live game only, never a demo or a local game. Three parts:
     a thirty-sixth off, down to a quarter (38 ms). Unscaled, Figo's first test at
     254 ms showed all 22 players fully trusted, duellists included. A runner keeps the full lead; a duellist changing direction
     every swing is drawn nearer to the samples, where the guess has less to undo.
+
+  - **Missiles with them** ([missile_lead.rs](../crates/sjk-viewer/src/missile_lead.rs)).
+    Missiles are drawn from their trajectories, not the samples; while players are
+    led every missile in flight is evaluated as far ahead (the same fitted lead, at
+    most 150 ms past the newest snapshot), so a shot leaves the led shooter's gun and
+    a flying grapple hook stays at the end of its rope. Its model, trail, light and
+    looping sound follow. Each trajectory is traced against the map once
+    (`MASK_SOLID`, in 50 ms steps when falling): a bolt or rocket is hidden there
+    until its explosion comes, a falling one and a hook are held there; a missile the
+    server still has in flight 100 ms past that point is shown on. One that passes
+    through a led player's drawn box, or our own predicted one (not its shooter's:
+    a player within 64 units of where it set off when it did), is hidden until the
+    hit comes, or shown again if a newer snapshot has it fly on (a miss, a saber
+    deflection).
+  - **Hits with them.** A saber hit, block or clash and a shot's hit on a player
+    come where the server had them, a lead behind where they are drawn: each moves
+    by how far the led players within 48 units of its box then are drawn from there
+    now (their average; none past 192 units, a teleport). Walls stay put
+    (`HitShift`). The sounds are left where they came: a few dozen units, not heard.
+  - **Vehicles.** Riders are seated at their vehicle's led seat (`vehicle_pose`), so
+    a led vehicle and its pilot move together; the vehicle we ride is drawn as the
+    prediction has it.
 
   Only what is drawn moves: command stamps and `cl_timeNudge` are untouched, so
   Heimdall sees nothing new. Switching off clears the lead once, not every frame.

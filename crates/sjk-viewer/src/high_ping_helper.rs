@@ -12,11 +12,14 @@
 //!   about half a ping after we drew them; drawn this much later they stand nearer to
 //!   that. When a snapshot shows a guess was wrong (a sharp turn), the player glides to
 //!   it over [`sjk_runtime::CORRECTION_MILLIS`] instead of jumping, and a player whose
-//!   guesses keep missing (a duellist changing direction) is carried on less far. Our
-//!   own player, the one followed, the vehicle ridden and players standing on a lift or
-//!   another moving thing (which would be led off it) are drawn as before, and the
-//!   command stamps are untouched, so anti-cheats that read them (JoF's Heimdall) see
-//!   nothing new.
+//!   guesses keep missing (a duellist changing direction) is carried on less far, and
+//!   each player's lead is fitted under what its guess reaches so that it is never held
+//!   between snapshots ([`sjk_runtime::LeadFit`]). Our own player, the one followed,
+//!   the vehicle ridden and players standing on a lift or another mover (which would
+//!   be led off it) are drawn as before; one standing on a led player goes with them.
+//!   Missiles, a flying grapple hook and hits on players go with the lead
+//!   ([`crate::missile_lead`]). The command stamps are untouched, so anti-cheats that
+//!   read them (JoF's Heimdall) see nothing new.
 //! - **Lost packets covered.** When snapshots were lost in the last [`LOSS_WINDOW`] (the
 //!   lagometer's red), every packet repeats the commands of two earlier ones, three when
 //!   it keeps happening, instead of `cl_packetdup`'s one, so a lost packet drops no
@@ -133,6 +136,11 @@ impl HighPingHelper {
     }
 
     /// This frame draws the world at `presentation_time` (server time).
+    /// The time the last frame was drawn at, if one was.
+    pub(crate) fn presented_time(&self) -> Option<i64> {
+        self.presented
+    }
+
     pub(crate) fn presented(&mut self, presentation_time: i64) {
         self.presented = Some(presentation_time);
     }
@@ -214,12 +222,48 @@ impl HighPingHelper {
     }
 }
 
-/// The entity of a player standing on something that moves (a lift, a door, a vehicle
-/// or another player), not on the world or in the air: led, it would be drawn off it.
-fn on_moving_ground(entity: &sjk_protocol::EntityState) -> Option<sjk_runtime::EntityId> {
+/// `ET_PLAYER` and `ET_NPC`: what stands on one of these goes with its lead.
+const ET_PLAYER: u8 = 1;
+const ET_NPC: u8 = 13;
+
+/// What `entity` stands on when that is not the world nor nothing: a lift, a door, a
+/// vehicle or another player.
+fn standing_on(entity: &sjk_protocol::EntityState) -> Option<u16> {
     let ground = entity.ground_entity_num();
-    (ground != ON_WORLD && ground != ON_NOTHING)
-        .then(|| sjk_runtime::EntityId::new(u64::from(entity.number()) + 1))
+    (ground != ON_WORLD && ground != ON_NOTHING).then_some(ground)
+}
+
+/// Add to `exempt` the players standing on something drawn as sent: a lift, a door or
+/// another mover (led, they would be drawn off it), or a player or NPC that is itself
+/// exempt (our own player, the vehicle ridden, or one on a lift), however they are
+/// stacked. A player standing on a led player is led with them: exempted, two
+/// players pressed together, one now and then on the other, switched each snapshot.
+fn exempt_standing(snapshot: &sjk_protocol::Snapshot, exempt: &mut Vec<sjk_runtime::EntityId>) {
+    let id = |number: u16| sjk_runtime::EntityId::new(u64::from(number) + 1);
+    let actor = |number: u16| {
+        snapshot
+            .entities
+            .iter()
+            .find(|state| state.number() == number)
+            .is_some_and(|state| matches!(state.entity_type(), ET_PLAYER | ET_NPC))
+    };
+    // A stack is a few high at most; each pass settles one more level.
+    for _ in 0..4 {
+        let before = exempt.len();
+        for state in &snapshot.entities {
+            let Some(ground) = standing_on(state) else {
+                continue;
+            };
+            if !exempt.contains(&id(state.number()))
+                && (!actor(ground) || exempt.contains(&id(ground)))
+            {
+                exempt.push(id(state.number()));
+            }
+        }
+        if exempt.len() == before {
+            break;
+        }
+    }
 }
 
 /// `cl_packetdup` raised for the snapshots lost in the newest [`LOSS_WINDOW`]: to 2 for
@@ -354,10 +398,16 @@ impl crate::GpuState {
                 .is_some_and(|session| !session.is_local());
         let Some(session) = self.live_session.as_ref().filter(|_| on && remote) else {
             if std::mem::take(&mut self.high_ping_helper.leading) {
-                self.live_world
-                    .lead_actors(sjk_runtime::Lead::default(), &[]);
+                self.live_world.lead_actors(
+                    sjk_runtime::Lead {
+                        now_millis: presentation_time,
+                        ..sjk_runtime::Lead::default()
+                    },
+                    &[],
+                );
             }
             self.local_prediction.set_error_decay_millis(set_decay);
+            self.missile_lead.off(presentation_time);
             return;
         };
         // Our own player (or the one followed) and the vehicle ridden are drawn as
@@ -374,9 +424,7 @@ impl crate::GpuState {
                 .exempt
                 .push(sjk_runtime::EntityId::new(u64::from(vehicle) + 1));
         }
-        helper
-            .exempt
-            .extend(snapshot.entities.iter().filter_map(on_moving_ground));
+        exempt_standing(snapshot, &mut helper.exempt);
         // Players in the air land on the floor under their fall, not through it:
         // traced once a snapshot each, before the lead draws them; none while no one
         // is led.
@@ -405,6 +453,18 @@ impl crate::GpuState {
         };
         helper.leading = lead.millis > 0;
         self.live_world.lead_actors(lead, &helper.exempt);
+        // Missiles in flight with them (`missile_lead`).
+        self.missile_lead.update(
+            snapshot,
+            presentation_time,
+            lead.millis,
+            &self.bsp,
+            &self.live_world,
+            own,
+            self.local_prediction
+                .predicted_state()
+                .map(|predicted| predicted.origin),
+        );
         self.local_prediction
             .set_error_decay_millis(self.high_ping_helper.error_decay(set_decay));
     }
@@ -447,15 +507,43 @@ mod tests {
     /// Sol's review of #518: a player on a lift is drawn as sent, not led off it.
     #[test]
     fn only_players_on_moving_ground_are_left_unled() {
-        let mut entity = sjk_protocol::EntityState::zero(5, &sjk_protocol::LEGACY_ENTITY_FIELDS);
-        for (ground, exempt) in [(ON_WORLD, false), (ON_NOTHING, false), (40, true)] {
-            assert!(entity.set_raw_field(22, u32::from(ground)));
-            assert_eq!(
-                on_moving_ground(&entity),
-                exempt.then(|| sjk_runtime::EntityId::new(6)),
-                "ground {ground}"
-            );
-        }
+        let state = |number: u16, kind: u8, ground: u16| {
+            let mut state =
+                sjk_protocol::EntityState::zero(number, &sjk_protocol::LEGACY_ENTITY_FIELDS);
+            state.set_raw_field(8, u32::from(kind));
+            state.set_raw_field(22, u32::from(ground));
+            state
+        };
+        let snapshot = sjk_protocol::Snapshot {
+            message_sequence: 1,
+            reliable_acknowledge: 0,
+            server_commands: Vec::new(),
+            server_time: 1_000,
+            delta_from: None,
+            flags: 0,
+            area_mask: Vec::new(),
+            player: sjk_protocol::PlayerState::zero(),
+            vehicle_player: None,
+            entities: vec![
+                state(5, ET_PLAYER, ON_WORLD),
+                state(6, ET_PLAYER, ON_NOTHING),
+                // On a lift.
+                state(7, ET_PLAYER, 40),
+                state(40, 6, ON_NOTHING),
+                // On a led player: led too, not switched each time they press together.
+                state(8, ET_PLAYER, 9),
+                state(9, ET_PLAYER, ON_WORLD),
+                // On our own player (client 0), and on the one on the lift.
+                state(10, ET_PLAYER, 0),
+                state(11, ET_PLAYER, 7),
+            ],
+            consumed_bits: 0,
+        };
+        let id = |number: u64| sjk_runtime::EntityId::new(number + 1);
+        let mut exempt = vec![id(0)];
+        exempt_standing(&snapshot, &mut exempt);
+        exempt.sort();
+        assert_eq!(exempt, [id(0), id(7), id(10), id(11)]);
     }
 
     #[test]
