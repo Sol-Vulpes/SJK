@@ -2060,7 +2060,11 @@ screen is the player's own stage, every area fixed on the 16:9 frame:
   did not answer"...) in ember, or gold for a wait that passes (full, too soon,
   a restart), a sentence of advice under it ending on the bottom row, and what
   the server said, small, when it says more than the title ("The server said:
-  was kicked: spamming"). A line no entry knows is shown as it came. Servers'
+  was kicked: spamming"; "Details: ..." for what this client or the network found, which
+  is not the server's word). A map the player lacks says where its PK3 goes, or, with
+  `cl_allowDownload 0`, to turn on Download server files; one of another version than the
+  server's says so. Windows words its network errors in its own language, so those are
+  known by their codes (`os error 10054`). A line no entry knows is shown as it came. Servers'
   string references (`@@@SERVER_IS_FULL`, `@@@WAS_KICKED`) are translated from
   the retail string tables before they reach the screen.
 - **Its buttons** stand along the bottom row at the right, each with its key

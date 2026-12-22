@@ -605,7 +605,7 @@ fn error_lines(
         line(
             canvas,
             place,
-            &format!("Server: {}", failure.detail),
+            &format!("{}: {}", failure.detail_label(), failure.detail),
             y,
             12.0,
         );

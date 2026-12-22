@@ -511,7 +511,7 @@ fn main() {
     if let Err(error) = app_launch::run() {
         log::progress(format_args!("sjk: {error}"));
         crash_report::fatal_error(&error.to_string());
-        show_start_failure(&error.to_string());
+        show_start_failure(error.as_ref());
         std::process::exit(1);
     }
     crash_report::clean_exit();
@@ -527,23 +527,32 @@ fn main() {
 /// without this the window only vanished (a laptop with two graphics cards, #sjk player
 /// chat 28-29/10/2026). `SJK_NO_START_DIALOG` leaves it out for unattended runs (the
 /// release's package smoke check), where nobody would close it.
-fn show_start_failure(error: &str) {
+fn show_start_failure(error: &(dyn std::error::Error + 'static)) {
     if std::env::var_os("SJK_NO_START_DIALOG").is_some() {
         return;
     }
     let _ = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title("SJK could not start")
-        .set_description(format!(
-            "{error}
-
-On a laptop with two graphics cards, set sjk.exe to the fast card \
-             (NVIDIA Control Panel > Manage 3D settings, or Windows Settings > Display > \
-             Graphics > High performance) and start it again. Updating the graphics \
-             driver can help too."
-        ))
+        .set_description(start_failure_text(error))
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
+}
+
+/// The start failure's words: a game that was not found says what to do by itself
+/// ([`launch::LaunchError`]); anything else may be the graphics card's.
+fn start_failure_text(error: &(dyn std::error::Error + 'static)) -> String {
+    if error.is::<launch::LaunchError>() {
+        return error.to_string();
+    }
+    format!(
+        "{error}
+
+On a laptop with two graphics cards, set sjk.exe to the fast card \
+         (NVIDIA Control Panel > Manage 3D settings, or Windows Settings > Display > \
+         Graphics > High performance) and start it again. Updating the graphics \
+         driver can help too."
+    )
 }
 
 mod gpu_vertex;

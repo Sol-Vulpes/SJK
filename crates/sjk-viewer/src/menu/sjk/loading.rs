@@ -1139,7 +1139,7 @@ fn draw_failure(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>, sec
         text(
             ui,
             TextFamily::Body,
-            format_args!("The server said: {}", clean(failure.detail)),
+            format_args!("{}: {}", failure.detail_label(), clean(failure.detail)),
             frame.rect(x + 2.0, below, width, 22.0),
             17.0 * s,
             color::muted(),

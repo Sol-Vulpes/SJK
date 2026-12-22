@@ -626,7 +626,12 @@ impl GpuState {
         let error = if crate::menu_pictures::is_out_of_memory(&error) {
             crate::menu_pictures::after_out_of_memory(self.console.as_mut(), &self.world_load_map)
         } else {
-            error
+            let downloads = self
+                .console
+                .as_ref()
+                .and_then(|console| console.integer_cvar("cl_allowDownload"))
+                != Some(0);
+            crate::menu::join_failure::missing_map_reason(error, downloads)
         };
         let reaction = self.world_load_state.failed();
         debug_assert_eq!(reaction, Reaction::ReturnToMenu);
