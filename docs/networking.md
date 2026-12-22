@@ -1111,10 +1111,11 @@ in a remote live game only, never a demo or a local game. Three parts:
     interpolation behind the newest snapshot (and `cl_timeNudge`): at an 80 ms ping
     the gap is about 150 ms, not 40.
   - Within the kept samples the lead is the later pair; past the newest it carries on
-    for at most 100 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
+    for at most 150 ms (`MAX_LEAD_PAST_NEWEST`; only a ping near 150 or more reaches
+    that far), as `cg_smoothClients` extrapolates, at the velocity the
   server sent with the newest sample (the pose's `trDelta`, which already has a turn
   the newest two samples only average; their speed when none is sent), falling at the
-  player's `g_gravity` while in the air (`TR_GRAVITY`, about 4 units over 100 ms).
+  player's `g_gravity` while in the air (`TR_GRAVITY`, about 9 units over 150 ms).
   Not across a discontinuity, from samples more than 250 ms apart, at more than 3
   units a millisecond (a jump in place), or from a newest sample more than 150 ms
   behind the time drawn before the lead (a player no longer sent holds where last
@@ -1126,13 +1127,13 @@ in a remote live game only, never a demo or a local game. Three parts:
     the guess is kept and, at the next frame's led time (`Lead::now_millis`), the
     player glides from exactly where it was drawn to where the samples now put it over
     100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
-    `cg_errorDecay` does for our own view. A miss over 64 units (a teleport, a
+    `cg_errorDecay` does for our own view. A miss over 96 units (a teleport, a
     respawn) is jumped.
   - **Trust per player.** How far each guess missed one sample later, scaled up to
-    the full 100 ms it may be drawn ahead (a 25 ms snapshot interval counts four
-    times), is averaged per player (three tenths of each new miss). Up to 8 units of
-    average miss the player is carried on the whole 100 ms; each unit past that takes
-    a twenty-fourth off, down to a quarter (25 ms). Unscaled, Figo's first test at
+    the full 150 ms it may be drawn ahead (a 25 ms snapshot interval counts six
+    times), is averaged per player (three tenths of each new miss). Up to 12 units of
+    average miss the player is carried on the whole 150 ms; each unit past that takes
+    a thirty-sixth off, down to a quarter (38 ms). Unscaled, Figo's first test at
     254 ms showed all 22 players fully trusted, duellists included. A runner keeps the full lead; a duellist changing direction
     every swing is drawn nearer to the samples, where the guess has less to undo.
 
@@ -1152,7 +1153,7 @@ switch, the averaged ping, the measured gap beside half the ping, how far other
 players are drawn ahead and how many, how far ahead they really show (the lead
 stops where it would reach past the newest snapshot further than a player is
 carried on), how far past the newest snapshot they are
-carried on (average and least, against the full 100 ms), the lost snapshots with the
+carried on (average and least, against the full 150 ms), the lost snapshots with the
 packet repeat in force, and the correction smoothing.
 
 It cannot change the ping, nor that the server decides hits on its own time. Figo

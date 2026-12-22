@@ -213,7 +213,11 @@ pub const MOTION_HISTORY: usize = 4;
 /// The furthest an actor is drawn past its newest sample while led ([`World::lead_actors`]),
 /// for one whose guesses come true; one who keeps turning is carried on less far
 /// ([`SceneEntity::furthest_past_newest`]).
-pub const MAX_LEAD_PAST_NEWEST: i64 = 100;
+///
+/// Only a lead longer than one snapshot interval past this reaches it: about 175 ms,
+/// a ping near 150 or more (Figo's 254 ms test measured a 279 ms gap, of which 100 ms
+/// past the newest snapshot showed barely half).
+pub const MAX_LEAD_PAST_NEWEST: i64 = 150;
 /// A newest sample older than this behind the time drawn (before the lead) is not
 /// extrapolated from: the actor stopped being sent (out of view), and holds where it was
 /// last seen.
@@ -228,13 +232,13 @@ const FASTEST: f32 = 3.0;
 pub const CORRECTION_MILLIS: i64 = 100;
 /// A miss this large (units) is a teleport or a respawn, not a wrong guess: it is
 /// jumped, not glided, and does not count against the actor's trust.
-const LARGEST_GLIDE: f32 = 64.0;
+const LARGEST_GLIDE: f32 = 96.0;
 /// An actor whose guesses would miss by at most this much (units, averaged) over the
 /// full [`MAX_LEAD_PAST_NEWEST`] is carried on that far past its newest sample.
-const TRUSTED_MISS: f32 = 8.0;
+const TRUSTED_MISS: f32 = 12.0;
 /// Each unit of average miss past [`TRUSTED_MISS`] takes this share off how far past
 /// the newest sample the actor is carried on.
-const MISS_COST: f32 = 1.0 / 24.0;
+const MISS_COST: f32 = 1.0 / 36.0;
 /// The least share of [`MAX_LEAD_PAST_NEWEST`] an actor that turns all the time keeps.
 const LEAST_TRUST: f32 = 0.25;
 /// How much of a new miss the actor's average takes in.
