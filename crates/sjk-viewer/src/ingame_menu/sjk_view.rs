@@ -1157,7 +1157,7 @@ fn table_row(
         _ => number(canvas, TABLE_SCORE, 100.0, format_args!("-")),
     }
     match (player.bot, player.ping) {
-        (true, _) => number(canvas, TABLE_PING, 90.0, format_args!("bot")),
+        (true, _) => number(canvas, TABLE_PING, 90.0, format_args!("Bot")),
         (false, Some(ping)) => number(canvas, TABLE_PING, 90.0, format_args!("{ping}")),
         (false, None) => number(canvas, TABLE_PING, 90.0, format_args!("-")),
     }
