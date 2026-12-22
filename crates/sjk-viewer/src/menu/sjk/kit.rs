@@ -1416,6 +1416,12 @@ pub(crate) fn attention_dot(canvas: &mut MenuCanvas, frame: &Frame, [x, y]: [f32
     });
 }
 
+/// A [`heading`]'s words and the room before its rule, in frame pixels: measured at the
+/// player's text size and letter spacing, so the rule never touches the words.
+pub(crate) fn heading_width(label: &str) -> f32 {
+    crate::text::styled_display_width(label, 22.0) + 22.0
+}
+
 /// A sub-heading at (`x`, `y`) with a rule after it to `x + width`.
 pub(crate) fn heading(
     canvas: &mut MenuCanvas,
@@ -1438,8 +1444,7 @@ pub(crate) fn heading_in(
     label: &str,
     colour: Color,
 ) {
-    // Rajdhani SemiBold at 22 is about 8.5 pixels a character.
-    let label_width = 8.5 * label.chars().count() as f32 + 22.0;
+    let label_width = heading_width(label);
     text(
         canvas,
         TextFamily::Display,
@@ -1481,7 +1486,7 @@ pub(crate) fn heading_revealed(
         return;
     }
     let colour = color::holo();
-    let label_width = 8.5 * label.chars().count() as f32 + 22.0;
+    let label_width = heading_width(label);
     effects::reveal_in(
         canvas,
         frame,
