@@ -9,6 +9,12 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 22/12/2026 | - | Batch 22/12: credits, debug panel and texts for #521, #522 and #523
+- 9485aa1 |  | Batch 22/12: credits, debug panel and texts for #521, #522 and #523
++ 21/12/2026 | - | Release 2026.1221.1
+- 723c4b7 |  | Release 2026.1221.1
++ 21/12/2026 | - | Credits history: batch of 21/12
+- 79a088d |  | Credits history: batch of 21/12
 + 21/12/2026 | - | Batch 21/12: changelog, credits, debug panel and fixes for #511, #517 and #518
 - f241173 |  | Batch 21/12: changelog, credits, debug panel and fixes for #511, #517 and #518
 + 19/12/2026 | - | Revert "Revert PR #494 (blade near fade): its shader change froze joins on 2026.1218.1"
@@ -4039,6 +4045,28 @@
 - bc795cb |  | Fixes to changelog, nameplate.rs, client.md
 
 = Kushina
++ 22/12/2026 | SJK #523 | Mute others' duels: silence the duellists' Force sounds too
+- adea4b4 |  | Mute others' duels: silence the duellists' Force sounds too
++ 22/12/2026 | SJK #521 | High ping helper: measured lead, sent velocity, glides, missiles and hits (follow-up to #518)
+- 5ffd985 |  | High ping helper: sent velocity, glides, per-player trust
+- 1429bc1 |  | High ping helper: glide from the guess actually drawn
+- 1f77eed |  | High ping helper: lead by the measured gap, not half the ping
+- b069b64 |  | High ping helper: `highping` console report for testers
+- 26f1980 |  | High ping helper: trust judged over the full reach, lead cap 400 ms
+- d1c7860 |  | High ping helper: carry trusted players on up to 150 ms past the newest snapshot
+- 5e66eab |  | High ping helper: a player falling past the newest snapshot lands on the floor
+- d1c1d87 |  | High ping helper: only a sideways miss counts against a player's trust
+- 77a1723 |  | High ping helper test: a 900 ms ping for the cap (999 and up are no ping)
+- 6b62e22 |  | High ping helper review: pmove_fixed, hovering, crouched floors
+- e8d26f3 |  | High ping helper: thank Figo and Toad, its testers
+- 34b5b33 |  | High ping helper: smooth leads, led missiles and hits
+- c8d0eaa |  | High ping helper: LeadFit compares, as the entity holding it does
+- 3cf347b |  | High ping helper: no trembling against close players
+- a378227 |  | High ping helper: one reach and lead for everyone, 300 ms past the newest
+- b9b4e91 |  | High ping helper: a fall lands on the map's entity floors too
+- 48218b1 |  | High ping helper: a walk stops at walls and steps onto ledges
+- a95eef6 |  | High ping helper review: trace actors only, solids only when due
+- 26d4f21 |  | High ping helper: back to the first test build's reach, no floor traces
 + 21/12/2026 | SJK #518 | High ping helper: one switch for players 100 ms and more from the server
 - fbed06a |  | High ping helper: one switch for players 100 ms and more from the server
 - 31bee46 |  | High ping helper: carry led players on 50 ms past the newest snapshot at most
@@ -4622,6 +4650,8 @@
 - fed9acd |  | Hide duel opponents' bars and send nothing while duelling
 
 = Sanjisan
++ 22/12/2026 | SJK #522 | Devmap: start in the game type g_gametype names
+- 8ae7222 |  | Start devmap in the game type g_gametype names
 + 21/12/2026 | SJK #519 | Rig models: seated hands rest on their thighs and the floor
 - e90171d |  | Rest seated rig models' hands on their thighs and the floor
 + 21/12/2026 | SJK #520 | Crash guard: build again on Linux and macOS
