@@ -7342,6 +7342,10 @@ vectors, with finite values bounded to +/-3600; invalid vectors use defaults:
 | `cg_holsteredStaffPos` | `0 0 0` | Back offset: bolt forward, right, up |
 | `cg_holsteredStaffAng` | `0 0 150` | Back pitch, yaw, roll |
 
+A sword (an SJK hilt with its own steel) does not use these: it goes on the back on
+every server, or where `cg_swordCarry` says
+([unlockables.md](unlockables.md#hilts)).
+
 These are client presentation options; they change no gameplay, wire format
 or animation timing. See [rendering](rendering.md#holstered-saber-hilts) for
 attachment ownership and [status](status.md#holstered-saber-hilts) for limits.

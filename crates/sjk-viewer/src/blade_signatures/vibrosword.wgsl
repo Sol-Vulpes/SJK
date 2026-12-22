@@ -62,8 +62,9 @@ fn vb_age() -> f32 {
     return select(uAge, 1000.0, uAge >= 2000.0);
 }
 
-fn vb_whole() -> bool {
-    return vb_age() > 1.6;
+// on its own hilt the steel is a model, always there: only the light on it is drawn then
+fn vb_model() -> bool {
+    return part(7.0) < 0.5;
 }
 
 // on its own hilt the housing is a model; on any other the blade draws a short one, if it may
@@ -85,6 +86,9 @@ fn vb_mouth(x: f32) -> f32 {
 
 // how far the steel still is down in the housing: it slides out as the motor spins up
 fn vb_down() -> f32 {
+    if vb_model() {
+        return 0.0;
+    }
     var q = clamp((vb_age() - 0.12) / 0.95, 0.0, 1.0);
     q = 1.0 - q;
     return q * q * q * uLength;
@@ -342,8 +346,7 @@ fn sig_mouth(g: vec3<f32>) -> vec3<f32> {
 
 fn sig_vol_solid(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
     var o: vec4<f32> = vec4<f32>(0.0);
-    // its own steel is a model once it is out: only the light on it is drawn then
-    if !vb_whole() || part(7.0) > 0.5 {
+    if !vb_model() {
         var p: vec3<f32>;
         var n: vec3<f32>;
         var u: f32;

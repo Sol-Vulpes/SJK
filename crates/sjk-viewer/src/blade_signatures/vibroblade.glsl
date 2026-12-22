@@ -30,7 +30,8 @@ float vb_y(float y){ return y*40.0/uLength; }
 float vb_edge(float y){ float t = clamp((y - 32.0)/8.0, 0.0, 1.0); return 0.88 - 2.13*(0.3*t + 0.7*t*t*t*t); }
 float vb_spine(float y){ float t = clamp((y - 36.0)/4.0, 0.0, 1.0); return -0.88 - 0.37*t*t; }
 float vb_age(){ return uAge >= 2000.0 ? 1000.0 : uAge; }
-bool vb_whole(){ return vb_age() > 1.6; }
+// on its own hilt the steel is a model, always there: only the light on it is drawn then
+bool vb_model(){ return part(7.0) < 0.5; }
 // on its own hilt the housing is a model; on any other the blade draws a short one, if it may
 bool vb_own(){ return part(6.0) < 0.5; }
 bool vb_housed(){ return part(6.0) > 0.5 && part(1.0) > 0.5; }
@@ -40,7 +41,7 @@ float vb_mouth(float x){
   return vb_housed() ? 3.1 : 0.0;
 }
 // how far the steel still is down in the housing: it slides out as the motor spins up
-float vb_down(){ float q = clamp((vb_age() - 0.12)/0.95, 0.0, 1.0); q = 1.0 - q; return q*q*q*uLength; }
+float vb_down(){ if (vb_model()) return 0.0; float q = clamp((vb_age() - 0.12)/0.95, 0.0, 1.0); q = 1.0 - q; return q*q*q*uLength; }
 
 // ---- the vibration: the edge swings too fast to see, so what shows is where it dwells, a string
 // of lenses between the still points, which creep along it
@@ -224,8 +225,7 @@ vec3 sig_mouth(vec3 g){ return vec3(0.0); }
 
 vec4 sig_vol_solid(vec3 ro, vec3 rd, float px){
   vec4 o = vec4(0.0);
-  // its own steel is a model once it is out: only the light on it is drawn then
-  if (!vb_whole() || part(7.0) > 0.5){
+  if (!vb_model()){
     vec3 p, n;
     float u;
     float a = vb_blade(ro, rd, px, p, n, u);

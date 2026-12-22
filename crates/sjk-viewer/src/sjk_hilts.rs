@@ -12,8 +12,9 @@
 //!
 //! The model comes in a hub pack (`models/sjk/hilts/<name>/hilt.glb`), made as
 //! [`crate::hilt_glb`] says. One with a steel blade is a sword: while its blade wears the
-//! skin [`SjkHilt::steel_skin`] and is all out, the steel is drawn and the skin lays only its
-//! light on it; any other blade comes out of the guard as light.
+//! skin [`SjkHilt::steel_skin`], the steel is always there, carried as a sword is
+//! ([`crate::sword_carry`]: put on the back rather than switched off), and the skin lays only
+//! its light on it; any other blade comes out of the guard as light.
 
 use super::*;
 use crate::unlockables::Rarity;
@@ -46,6 +47,8 @@ pub(crate) struct SjkHilt {
     pub(crate) model: &'static str,
     /// The blade skin its steel blade is for, if the model has one.
     pub(crate) steel_skin: Option<&'static str>,
+    /// How many edges that steel cuts with (`crate::sword_carry` turns them to the cut).
+    pub(crate) edges: u8,
     /// Its name where nothing else says it is a hilt ("Anduril hilt"), as the hub's.
     pub(crate) full_name: &'static str,
 }
@@ -62,6 +65,7 @@ pub(crate) const CATALOGUE: &[SjkHilt] = &[
         smith: "SJK",
         model: "models/sjk/hilts/anduril/hilt.glb",
         steel_skin: Some("saber_anduril"),
+        edges: 2,
         full_name: "Anduril hilt",
     },
     SjkHilt {
@@ -73,6 +77,7 @@ pub(crate) const CATALOGUE: &[SjkHilt] = &[
         smith: "SJK",
         model: "models/sjk/hilts/vibroblade/hilt.glb",
         steel_skin: Some("saber_vibroblade"),
+        edges: 1,
         full_name: "Vibroblade hilt",
     },
     SjkHilt {
@@ -84,6 +89,7 @@ pub(crate) const CATALOGUE: &[SjkHilt] = &[
         smith: "SJK",
         model: "models/sjk/hilts/vibrosword/hilt.glb",
         steel_skin: Some("saber_vibrosword"),
+        edges: 1,
         full_name: "Vibrosword hilt",
     },
 ];

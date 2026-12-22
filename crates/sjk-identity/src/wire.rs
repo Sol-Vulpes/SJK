@@ -1676,6 +1676,15 @@ pub struct Look {
     /// none (absent from older hubs and clients).
     #[serde(default)]
     pub hilt: String,
+    /// The own mix of saber sounds over `saber_sounds` (since 23/12/2026): parts of
+    /// `on`, `hum`, `swing`, `off`, each `part:source@semitones`, apart by `;`. Empty for
+    /// none (absent from older hubs and clients).
+    #[serde(default)]
+    pub saber_mix: String,
+    /// Where a sword is put away (since 23/12/2026): `back_left`, `low` or `hip`; empty for
+    /// over the right shoulder, and absent from older hubs and clients.
+    #[serde(default)]
+    pub sword_rest: String,
 }
 
 /// A tag stuck on the world (`PROTOCOL.md`, "Looks", since 27/10/2026): a tag unlock the
@@ -1754,6 +1763,15 @@ pub struct LookEvent {
     /// none (absent from older hubs and clients).
     #[serde(default)]
     pub hilt: String,
+    /// The own mix of saber sounds over `saber_sounds` (since 23/12/2026): parts of
+    /// `on`, `hum`, `swing`, `off`, each `part:source@semitones`, apart by `;`. Empty for
+    /// none (absent from older hubs and clients).
+    #[serde(default)]
+    pub saber_mix: String,
+    /// Where a sword is put away (since 23/12/2026): `back_left`, `low` or `hip`; empty for
+    /// over the right shoulder, and absent from older hubs and clients.
+    #[serde(default)]
+    pub sword_rest: String,
 }
 
 impl LookEvent {
@@ -1772,6 +1790,8 @@ impl LookEvent {
             tag: self.tag.clone(),
             finisher: self.finisher.clone(),
             hilt: self.hilt.clone(),
+            saber_mix: self.saber_mix.clone(),
+            sword_rest: self.sword_rest.clone(),
         }
     }
 }
@@ -2696,6 +2716,8 @@ mod tests {
                 tag: None,
                 finisher: String::new(),
                 hilt: String::new(),
+                saber_mix: String::new(),
+                sword_rest: String::new(),
             })
         );
         let options: Presence = serde_json::from_str(
@@ -2736,6 +2758,8 @@ mod tests {
                 saber_sounds: String::new(),
                 finisher: String::new(),
                 hilt: String::new(),
+                saber_mix: String::new(),
+                sword_rest: String::new(),
             }
         );
         let options: Feed = serde_json::from_str(

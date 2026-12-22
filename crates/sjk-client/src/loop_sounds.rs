@@ -685,17 +685,26 @@ impl LegacyLoopAdapter {
         vfs: &VirtualFileSystem,
         register: &mut impl FnMut(&str, &[u8]) -> Option<SoundHandle>,
     ) {
-        self.saber_hums_alone = hums.iter().map(|(_, alone)| *alone).collect();
-        self.saber_hums = hums
-            .iter()
-            .map(|(path, _)| {
-                if !sound_present(vfs, path) {
-                    return None;
-                }
-                let index = intern_sound(&mut self.sounds, vfs, path, register);
-                self.sounds[usize::from(index)].handle.map(|_| index)
-            })
-            .collect();
+        self.saber_hums_alone = Vec::new();
+        self.saber_hums = Vec::new();
+        self.add_saber_hums(hums, vfs, register);
+    }
+
+    /// Register more sets' hums after those there are
+    /// (`LegacySoundAdapter::add_saber_sound_sets`).
+    pub(crate) fn add_saber_hums(
+        &mut self,
+        hums: &[(&str, bool)],
+        vfs: &VirtualFileSystem,
+        register: &mut impl FnMut(&str, &[u8]) -> Option<SoundHandle>,
+    ) {
+        for (path, alone) in hums {
+            self.saber_hums_alone.push(*alone);
+            let hum = sound_present(vfs, path)
+                .then(|| intern_sound(&mut self.sounds, vfs, path, register))
+                .filter(|&index| self.sounds[usize::from(index)].handle.is_some());
+            self.saber_hums.push(hum);
+        }
     }
 
     /// Which set's hum each client plays (`None`: its sabers' own).

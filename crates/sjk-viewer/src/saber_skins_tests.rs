@@ -766,6 +766,8 @@ fn following_another_player_draws_their_look_not_the_own_skin() {
         tag: None,
         finisher: String::new(),
         hilt: String::new(),
+        saber_mix: String::new(),
+        sword_rest: String::new(),
     };
     looks.apply_event(5, "Fox", &stock);
     let slots = ViewSlots::of(&game_state, &followed);

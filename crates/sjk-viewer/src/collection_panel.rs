@@ -614,7 +614,7 @@ pub(crate) enum Backstage {
 /// The blade the model on the stage holds while the page shows it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PreviewSkin {
-    /// What the player wears ([`crate::GpuState::local_saber_skin`]).
+    /// What the player wears ([`crate::looks::Looks::own_saber_skin`]).
     Worn,
     /// The stock blade.
     Stock,

@@ -243,20 +243,18 @@ pub(super) fn submit_hilt(
         let mut drawn = color;
         let mut frame = None;
         if let Some(steel) = hilt.steel
-            && let Some(worn) = crate::saber_hilts::steel_worn(steel.skin, color, motion, true)
+            && let Some(worn) = crate::saber_hilts::steel_worn(steel.skin, color)
         {
-            drawn = worn.color;
+            drawn = worn;
             frame = Some(crate::saber_hilts::steel_frame(rotation));
-            if worn.whole {
-                objects[steel.mesh_index].push(crate::saber_hilts::steel_instance(
-                    steel.length,
-                    hilt_blade.socket,
-                    hilt_blade.length,
-                    origin,
-                    rotation,
-                    transform.scale,
-                ));
-            }
+            objects[steel.mesh_index].push(crate::saber_hilts::steel_instance(
+                steel.length,
+                hilt_blade.socket,
+                hilt_blade.length,
+                origin,
+                rotation,
+                transform.scale,
+            ));
         }
         blades.extend(Instance::pair(blade, drawn).map(|i| {
             let i = i

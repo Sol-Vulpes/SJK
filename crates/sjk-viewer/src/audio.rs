@@ -152,6 +152,8 @@ pub(crate) struct GameAudio {
     blade_skins: Arc<crate::saber_skins::LoadedSkins>,
     /// The generation of the blade skins registered in `legacy`, once it is ready.
     saber_sets_generation: Option<u64>,
+    /// How many of the players' own mixes are registered after them.
+    saber_mixes_known: usize,
     /// The toys' volume and per-toy switches (`toy_sounds.rs`), read each frame.
     toy_sounds: crate::toy_sounds::Options,
     /// `cg_fleshSparks` ([`crate::impacts::flesh_sparks`]): below 2 the special saber
@@ -242,23 +244,21 @@ impl GameAudio {
         }
     }
 
-    /// Play `paths` once each, together, at full stereo on the interface's own source
-    /// (a channel each, so one does not cut another): the Saber tab's preview of a sound
-    /// set ([`crate::saber_sound_choice`]). A path not in `vfs` is left out.
-    pub(crate) fn play_preview(&mut self, vfs: &VirtualFileSystem, paths: &[&str]) {
-        for (channel, path) in paths.iter().enumerate() {
-            if let Some(handle) = self.register_vfs_async(vfs, path) {
-                self.output.send(AudioCommand::Play(
-                    handle,
-                    PlayRequest {
-                        origin: None,
-                        source: SourceId(u32::MAX - 2),
-                        channel: interface_channel(channel),
-                        volume: 0.9,
-                        attenuation: sjk_audio::Attenuation::None,
-                    },
-                ));
-            }
+    /// Play `path` once at full stereo on the interface's own source and its channel
+    /// `channel`, which cuts what that channel plays: a saber sound preview's
+    /// ([`crate::saber_sound_choice`]). A path not in `vfs` is left out.
+    pub(crate) fn play_preview(&mut self, vfs: &VirtualFileSystem, channel: usize, path: &str) {
+        if let Some(handle) = self.register_vfs_async(vfs, path) {
+            self.output.send(AudioCommand::Play(
+                handle,
+                PlayRequest {
+                    origin: None,
+                    source: SourceId(u32::MAX - 2),
+                    channel: interface_channel(channel),
+                    volume: 0.9,
+                    attenuation: sjk_audio::Attenuation::None,
+                },
+            ));
         }
     }
 
@@ -302,6 +302,7 @@ impl GameAudio {
             legacy_vfs: None,
             blade_skins: Arc::default(),
             saber_sets_generation: None,
+            saber_mixes_known: 0,
             toy_sounds: Default::default(),
             flesh_sparks: crate::impacts::FLESH_SPARKS_ALL,
             menu_loops: [None; MENU_LOOPS],

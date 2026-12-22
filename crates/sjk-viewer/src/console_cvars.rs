@@ -1283,6 +1283,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Holster server contract: 0 off, 1 auto, 2 force JA+",
         ),
         CvarDefinition::new(
+            crate::sword_carry::CVAR,
+            "back",
+            archive,
+            "Where your sword goes when you put it away: back (over the right shoulder), back_left, low (across the small of the back) or hip",
+        ),
+        CvarDefinition::new(
             crate::holstered_sabers::SWAP_CVAR,
             0.45_f64,
             archive,
@@ -1396,6 +1402,24 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "",
             archive,
             "The saber sounds you hear and other SJK players hear for your sabers: empty follows your kyber, stock the stock sounds, or a kyber you own by unlock id (saber_sun: the Sun blade's)",
+        ),
+        CvarDefinition::new(
+            crate::saber_mix::CVAR,
+            "",
+            archive,
+            "Your own mix of saber sounds over cg_saberSounds, heard by you and other SJK players: part:source@semitones apart by ; with the parts on, hum, swing and off, and a source of set_choir and the like, stock or a kyber you own (on:set_choir@2;hum:saber_sun)",
+        ),
+        CvarDefinition::new(
+            crate::saber_mix::OWN_CVAR,
+            "",
+            archive,
+            "The last mix of saber sounds you made on the Saber sounds page, kept to go back to",
+        ),
+        CvarDefinition::new(
+            crate::saber_mix::LOUDNESS_CVAR,
+            "100 100 100 100",
+            archive,
+            "How loud your saber's draw, hum, swings and putting away are, in per cent up to 130, for your ears only",
         ),
         CvarDefinition::new(
             crate::saber_skin_options::CVAR,

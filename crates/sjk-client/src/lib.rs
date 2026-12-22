@@ -212,7 +212,7 @@ pub use force_profile_negotiation::{
 };
 pub use force_rank_reply::{
     ForceRankReply, force_rank_reply, force_rules_from_serverinfo, free_saber_event,
-    server_force_rules, serverinfo_shows_free_saber,
+    server_force_rules, serverinfo_disables_saber, serverinfo_shows_free_saber,
 };
 pub use ghoul2_pose::{LegacyGhoul2Animator, LegacyGhoul2PosePolicy};
 pub use impact_events::{
@@ -315,8 +315,8 @@ pub use siege_result::siege_round_winner;
 pub use snapshot_ping::NO_MATCH_PING;
 pub use sound_events::{
     LegacyMusicAction, LegacySaberView, LegacySoundAdapter, LegacySoundDecision, LegacySoundEvent,
-    LegacySoundLedger, RegisteredLegacySound, SABER_SOUND_CLIENTS, SaberSoundSet, TOGGLE_REACH,
-    normal_attenuation as legacy_sound_attenuation,
+    LegacySoundLedger, RegisteredLegacySound, SABER_SOUND_CLIENTS, SaberSoundParts, SaberSoundSet,
+    TOGGLE_REACH, normal_attenuation as legacy_sound_attenuation,
 };
 pub use taystjk_cosmetics::{
     CosmeticUnlock, CosmeticUnlockTable, MAX_COSMETIC_UNLOCKS, apply_taystjk_cosmetics,

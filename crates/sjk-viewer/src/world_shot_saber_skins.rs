@@ -135,11 +135,9 @@ fn held_on_the_stage() {
     println!("{}", shoot(&mut gpu, 8, "duel6-sun-blade-held").display());
 }
 
-/// The SJK UI Profile screen's Saber tab from the main page, on the menu map's stage:
-/// the hilt search being typed ("ka") with its matches, and the blade choice offering
-/// the stock blade and every blade skin (made-up grants; the Storm worn, the model
-/// holding it); then a kept search that finds nothing with no skin owned; then Dual
-/// with every skin; the Sounds row under the blade, the Void's sounds chosen. At 1080p, with the menu text at its largest (`ui_textScale` 1.4),
+/// The SJK UI Profile screen's Saber tab from the main page: the saber on its bench over the
+/// menu map, each of its parts' strips in turn and the sounds' page (made-up grants of every
+/// blade skin and SJK hilt; the Storm worn). At 1080p, with the menu text at its largest (`ui_textScale` 1.4),
 /// and at 4K with it, as Sol plays. No canvas runs out of room.
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
@@ -148,10 +146,12 @@ fn duel6_sjk_saber_page() {
         mount_test_packs();
         let unlocks = || {
             crate::unlockables::blade_skins()
-                .map(|skin| sjk_identity::Unlock {
+                .map(|skin| skin.id)
+                .chain(crate::sjk_hilts::CATALOGUE.iter().map(|hilt| hilt.id))
+                .map(|id| sjk_identity::Unlock {
                     holo: 0,
                     solar: 0,
-                    id: skin.id.to_owned(),
+                    id: id.to_owned(),
                     granted: 1_791_336_225,
                     note: String::new(),
                     count: 1,
@@ -186,25 +186,39 @@ fn duel6_sjk_saber_page() {
             if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
                 menu.open_player_hub(console, crate::player_menu::ReturnTarget::MainMenu);
             }
-            // Search typed, then (the same rows: Style, Search, Hilt, Blade, Sounds) the
-            // search kept finding nothing and no skin, then the Sounds row chosen (the
-            // Void's sounds under the Storm blade), then Dual on its blade row.
-            let steps: [(&str, bool, bool, usize, &str); 4] = [
-                ("ka", true, true, 1, "search"),
-                ("zzz", false, false, 3, "none"),
-                ("", false, true, 4, "sounds"),
-                ("", false, true, 3, "dual"),
+            // The hilts with a search typed, then finding nothing with nothing owned; the
+            // kybers, the sounds (the Void's under the Storm blade), the sounds' page, where a
+            // sword goes; then Dual's hilts and its kybers.
+            let steps: [(&str, usize, bool, &str); 8] = [
+                ("ka", 0, true, "search"),
+                ("zzz", 0, false, "none"),
+                ("", 1, true, "kybers"),
+                ("", 2, true, "sounds"),
+                ("", 4, true, "mixer"),
+                ("", 3, true, "carried"),
+                ("", 0, true, "dual"),
+                ("", 1, true, "dual-kybers"),
             ];
-            for (search, typing, owned, row, part) in steps {
+            for (search, strip, owned, part) in steps {
                 if let (Some(menu), Some(console)) =
-                    (gpu.client_menu.as_mut(), gpu.console.as_ref())
+                    (gpu.client_menu.as_mut(), gpu.console.as_mut())
                 {
                     if part == "dual" {
                         menu.player_dual_for_shot();
                     }
-                    menu.player_page_for_shot(1, row);
+                    if part == "carried" {
+                        // The sword SJK_SHOT_HILT names, with its own blade.
+                        let hilt = std::env::var("SJK_SHOT_HILT").unwrap_or_default();
+                        if let Some(hilt) = crate::sjk_hilts::get(&hilt) {
+                            let steel = hilt.steel_skin.unwrap_or_default();
+                            console.set_cvar(crate::sjk_hilts::CVAR, hilt.id);
+                            console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, steel);
+                        }
+                    }
+                    menu.player_page_for_shot(1, 0);
+                    menu.player_bench_for_shot(strip);
                     let owned = if owned { unlocks() } else { Vec::new() };
-                    menu.player_saber_for_shot(console, search, typing, owned);
+                    menu.player_saber_for_shot(console, search, search == "ka", owned);
                 }
                 let _ = frame(&mut gpu, 2);
                 gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
@@ -260,7 +274,8 @@ fn duel6_sjk_saber_blade_2() {
         if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
             menu.open_player_hub(console, crate::player_menu::ReturnTarget::MainMenu);
             menu.player_dual_for_shot();
-            menu.player_page_for_shot(1, 3);
+            menu.player_page_for_shot(1, 0);
+            menu.player_bench_for_shot(1);
             menu.player_saber_for_shot(console, "", false, unlocks());
         }
         let _ = frame(&mut gpu, 2);
