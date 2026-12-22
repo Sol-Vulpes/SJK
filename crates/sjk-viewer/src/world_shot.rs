@@ -164,7 +164,9 @@ pub(crate) fn shoot(gpu: &mut GpuState, frames: u32, name: &str) -> PathBuf {
     let texture = gpu.headless_frame.as_ref().expect("a world shot target");
     let image = read_back(&gpu.device, &gpu.queue, texture);
     std::fs::create_dir_all(directory()).expect("the shot directory");
-    let size = size_override().map_or(String::new(), |[width, height]| format!("-{width}x{height}"));
+    let size = size_override().map_or(String::new(), |[width, height]| {
+        format!("-{width}x{height}")
+    });
     let path = directory().join(format!("{name}{size}.png"));
     image.save(&path).expect("write the shot");
     path
@@ -416,6 +418,8 @@ mod emblem_shots;
 mod fps_help_shots;
 #[path = "world_shot_frame_timings.rs"]
 mod frame_timings_shots;
+#[path = "world_shot_hud_moments.rs"]
+mod hud_moments_shots;
 #[cfg(feature = "mod-jof")]
 #[path = "world_shot_model_sync.rs"]
 mod model_sync_shots;
@@ -423,8 +427,6 @@ mod model_sync_shots;
 mod playstyle_card_shots;
 #[path = "world_shot_small_card.rs"]
 mod small_card;
-#[path = "world_shot_hud_moments.rs"]
-mod hud_moments_shots;
 #[path = "world_shot_status_bar.rs"]
 mod status_bar_shots;
 

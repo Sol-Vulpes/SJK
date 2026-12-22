@@ -356,13 +356,21 @@ impl fmt::Display for LimitWords {
         let Self(limits, gametype) = *self;
         if matches!(gametype, CTF | CTY) {
             if limits.captures > 0 {
-                write!(formatter, " · {}", Counted(limits.captures.into(), "capture"))?;
+                write!(
+                    formatter,
+                    " · {}",
+                    Counted(limits.captures.into(), "capture")
+                )?;
             }
         } else if gametype != SIEGE && limits.frags > 0 {
             write!(formatter, " · {}", Counted(limits.frags.into(), "frag"))?;
         }
         if matches!(gametype, DUEL | POWER_DUEL) && limits.duel_wins > 0 {
-            write!(formatter, " · {}", Counted(limits.duel_wins.into(), "duel win"))?;
+            write!(
+                formatter,
+                " · {}",
+                Counted(limits.duel_wins.into(), "duel win")
+            )?;
         }
         if limits.minutes > 0 {
             write!(formatter, " · {}", Counted(limits.minutes.into(), "minute"))?;

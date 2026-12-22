@@ -350,7 +350,9 @@ impl CreateGameMenu {
             bots => format!("{bots}, {skill}"),
         };
         let score = match mode.score {
-            ScoreLimit::Frags if draft.fraglimit > 0 => Counted(draft.fraglimit.into(), "frag").to_string(),
+            ScoreLimit::Frags if draft.fraglimit > 0 => {
+                Counted(draft.fraglimit.into(), "frag").to_string()
+            }
             ScoreLimit::Captures if draft.capturelimit > 0 => {
                 Counted(draft.capturelimit.into(), "capture").to_string()
             }
