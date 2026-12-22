@@ -256,12 +256,8 @@ pub(crate) fn prepare(
             let Ok(decoded) = decode_image(&asset.bytes, path.as_str()) else {
                 continue;
             };
-            tiles.push(image::imageops::resize(
-                &decoded.into_rgba8(),
-                TILE,
-                TILE,
-                image::imageops::FilterType::Triangle,
-            ));
+            let picture = decoded.into_rgba8();
+            tiles.push(crate::image_shrink::triangle(&picture, TILE, TILE));
         }
         for resized in tiles {
             let tile_x = tile_index % columns;

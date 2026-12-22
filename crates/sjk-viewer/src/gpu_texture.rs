@@ -103,12 +103,8 @@ pub(crate) fn create_r8_texture_mipmapped(
     for level in 0..levels {
         if level > 0 {
             let (w, h) = level_pixels.dimensions();
-            let next = image::imageops::resize(
-                level_pixels,
-                (w / 2).max(1),
-                (h / 2).max(1),
-                image::imageops::FilterType::Triangle,
-            );
+            let next =
+                crate::image_shrink::triangle_gray(level_pixels, (w / 2).max(1), (h / 2).max(1));
             level_image = next;
             level_pixels = &level_image;
         }

@@ -500,6 +500,12 @@ texture cannot select a stale chain by filename. Active uploads may temporarily
 retain evicted data. These budgets do not describe total process memory. Cache
 locking and allocation happen during loading, not during drawing.
 
+The mips are the `image` crate's triangle filter to the byte, made by
+[image_shrink.rs](../crates/sjk-viewer/src/image_shrink.rs), which skips the crate's
+generic pixel and float paths: a 1024x1024 texture's chain takes 3.8 ms instead of 9.1
+(`shrink_cost`), the texture preparation of mp/ffa3 123 to 162 ms instead of 177 to 221
+with four workers (`world_build_cost`, Sol's PC, 22/12/2026).
+
 With texture compression on (`r_textureCompression`, [GPU memory](#gpu-memory)) the
 workers also encode each array's kept levels (those `r_picmip` leaves) into BC1 or BC3
 blocks ([texture_compression.rs](../crates/sjk-viewer/src/texture_compression.rs)), with

@@ -305,6 +305,7 @@ mod holstered_sabers;
 mod identity_command;
 mod identity_frame;
 mod illuminate;
+mod image_shrink;
 mod inline_code;
 mod installed_models;
 mod jetpack;
