@@ -517,6 +517,9 @@ mod chat_sounds_shots;
 #[path = "world_shot_ejk_look.rs"]
 mod ejk_look_shots;
 #[cfg(test)]
+#[path = "world_shot_fog_volume.rs"]
+mod fog_volume_shots;
+#[cfg(test)]
 #[path = "world_shot_footprints.rs"]
 mod footprints_shots;
 #[cfg(test)]

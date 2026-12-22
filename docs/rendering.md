@@ -5767,6 +5767,18 @@ uses it ([fog_volumes.rs](../crates/sjk-viewer/src/fog_volumes.rs) `Table::globa
 [frame_target.rs](../crates/sjk-viewer/src/frame_target.rs) `world_load`); maps without
 global fog keep the night tint, and boxes and clouds still cover the clear as before.
 
+### Fog colours are display values
+
+A `fogparms` colour is what the reference writes to the screen, as a texture's texels are,
+and SJK's scene holds linear light, so `GpuFog::new`
+([fog_volumes.rs](../crates/sjk-viewer/src/fog_volumes.rs)) decodes it once, for brush fogs,
+the global fog and the clear colour. Until 22/12/2026 it was used undecoded: every map fog
+was too bright (0.5 showed as 188 instead of 127). JoF's `bendu_sum_ladder` made it plain:
+its pit's fog is 0.5 and its sky portal shows a flat grey box of texels 128 from down there,
+so the sky stood out dark against the walls and trees that should fade into it (Neffie's
+report). The ignored shots `bendu_summit_pit_sky` and `taspir1_global_fog`
+([world_shot_fog_volume.rs](../crates/sjk-viewer/src/world_shot_fog_volume.rs)) draw both kinds.
+
 ## UI ownership
 
 `sjk-ui` provides renderer-independent retained widgets. The viewer supplies GPU
