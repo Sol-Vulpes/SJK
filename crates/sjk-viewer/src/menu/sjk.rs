@@ -674,22 +674,27 @@ pub(crate) fn top_bar(
     title: &str,
     search: Option<SearchPill<'_>>,
 ) {
-    top_bar_keyed(canvas, frame, (&["Esc"], back), back_token, title, search);
+    top_bar_back(canvas, frame, (back, None), back_token, title, search);
 }
 
-/// [`top_bar`] with the way back's own key caps, none where Escape goes elsewhere.
-pub(crate) fn top_bar_keyed(
+/// [`top_bar`] whose way back reads `bare`, without the Esc key cap, where Escape goes
+/// elsewhere; the title stands where `back` with its cap would put it.
+pub(crate) fn top_bar_back(
     canvas: &mut MenuCanvas,
     frame: &Frame,
-    (keys, back): (&[&str], &str),
+    (back, bare): (&str, Option<&str>),
     back_token: u16,
     title: &str,
     search: Option<SearchPill<'_>>,
 ) {
     let s = frame.s;
     let [x, y] = frame.point(BAR_X, BAR_Y - 12.0);
-    let end = key_hint_button(canvas, back_token, keys, back, x, y, s);
-    let title_x = (end - frame.origin[0]) / s + 22.0;
+    match bare {
+        None => key_hint_button(canvas, back_token, &["Esc"], back, x, y, s),
+        // The words start 4 pixels into a hint: back to the bar's own start.
+        Some(bare) => key_hint_button(canvas, back_token, &[], bare, x - 4.0 * s, y, s),
+    };
+    let title_x = BAR_X + key_hint_width(&["Esc"], back, s) / s + 22.0;
     text(
         canvas,
         TextFamily::Display,

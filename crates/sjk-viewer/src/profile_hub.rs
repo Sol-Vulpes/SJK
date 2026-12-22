@@ -18,7 +18,7 @@
 //! way back does: to the game menu on the screen's entry, or to the main page.
 
 use crate::GpuState;
-use crate::menu::sjk::{Frame, color, text, top_bar, top_bar_keyed};
+use crate::menu::sjk::{Frame, color, text, top_bar, top_bar_back};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
 use crate::player_menu::ReturnTarget;
 use sjk_ui::{DrawCommand, FontWeight, InputEvent, PointerButton, TextAlign, Vec2};
@@ -640,10 +640,10 @@ pub(crate) fn collection_header_as(
     (count, widen): (&str, f32),
 ) {
     // No Esc cap: in a kind, Escape goes to the hall, and this leaves the Collection.
-    top_bar_keyed(
+    top_bar_back(
         canvas,
         frame,
-        (&[], leaving_words(back)),
+        (back, Some(leaving_words(back))),
         back_token,
         COLLECTION,
         None,
@@ -1024,6 +1024,15 @@ impl GpuState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every way back keeps its words where it has no key cap.
+    #[test]
+    fn the_way_out_keeps_its_words_without_the_cap() {
+        for target in [ReturnTarget::MainMenu, ReturnTarget::InGame] {
+            let back = back_words(target);
+            assert_eq!(leaving_words(back), format!("\u{2039} {back}"));
+        }
+    }
 
     #[test]
     fn each_screens_tabs_wrap_within_it() {
