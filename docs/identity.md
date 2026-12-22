@@ -493,7 +493,8 @@ The hub groups reports by kind, the location's file and the message's first line
 aside), so one bug across builds is one group; staff read them on the Staff page's
 Crashes tab ([Log requests](#log-requests)).
 
-After a lost graphics device every panic is one group (`gpu_guard::lost_report`, since
+After a lost graphics device (often a GPU busy for over a second until 22/12/2026, see
+[GPU memory](rendering.md#gpu-memory)) every panic is one group (`gpu_guard::lost_report`, since
 13/12/2026): the message starts with the line `GPU device lost`, then what wgpu said and
 the card's video memory at the loss, then `then at <place>:` and the panic's own message;
 the location is `crates/sjk-viewer/src/gpu_guard.rs`. Before, each buffer the lost device

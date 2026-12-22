@@ -1367,8 +1367,7 @@ process's RAM in Task Manager.
   crash report says which texture a small card could not take; wgpu's own said only
   `Out of Memory` (Vin's crash in the main menu, 21/10/2026).
 - A lost device is named for what it is (`gpu_guard::watch_device_loss`, since
-  13/12/2026). When the driver gives up on the device (mostly a 3 to 6 GB card at the
-  end of its video memory), wgpu drops the errors that follow and only calls the
+  13/12/2026). When the device is lost, wgpu drops the errors that follow and only calls the
   device-lost callback, which SJK did not set: the next buffer SJK made was silently
   invalid and its first use panicked with "Buffer with '...' label is invalid", a
   different crash group for each buffer (about 130 hub reports: 'SJK immutable Q3
@@ -1382,6 +1381,20 @@ process's RAM in Task Manager.
   reported the same way by the crash report's hook, with its own place and message
   below ([Crash reports](identity.md#crash-reports)). Not tried on a real loss: SJK
   cannot cause one on purpose.
+- Most losses were none. Of 20 `GPU device lost` reports read on 22/12/2026, 19 said
+  `Unexpected error variant (driver implementation is at fault)`, on cards far below their
+  budget as well as full ones, within about a second of a map's first frames or in a
+  stall. On Windows wgpu-hal 30 waits at most a second for the window's next image and
+  takes a wait that ran out for a lost device, so a GPU busy for over a second closed the
+  game (with vsync off; with it on the same stall is a harmless timeout). wgpu's fix
+  (gfx-rs/wgpu#11000) is in no release yet. Until it is, SJK waits itself for the frame
+  that image hangs on, the one shown two before, in turns of 250 ms
+  ([frame_lag.rs](../crates/sjk-viewer/src/frame_lag.rs)): a turn that runs out gives the
+  frame up (`FrameStatus::Skip`), and the next one looks again before it draws, so a card
+  far behind gets no more work. Tried with a small program that keeps an RTX 5080 busy
+  for 2.5 s, not in the game: with vsync off the device was lost every time without the
+  wait and never with it, and the frame rate was the same within the noise (1 to 2 %).
+  A real loss still ends the game as above.
 - At start SJK reads the card's video memory before the first map
   ([video_memory.rs](../crates/sjk-viewer/src/video_memory.rs), through
   [sjk-gpu-memory](../crates/sjk-gpu-memory/src/lib.rs): DXGI's high-performance

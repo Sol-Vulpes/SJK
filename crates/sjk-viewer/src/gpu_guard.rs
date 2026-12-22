@@ -7,8 +7,8 @@
 //! the game goes on. What the failed work made is invalid and must be dropped, not
 //! kept in a cache: a later draw that binds it fails validation.
 //!
-//! A lost device (the driver gave up on it, mostly a small card at the end of its
-//! video memory) is named for what it is ([`watch_device_loss`]): wgpu drops the errors
+//! A lost device (the driver gave up on it, or wgpu took a busy card for one:
+//! [`crate::frame_lag`]) is named for what it is ([`watch_device_loss`]): wgpu drops the errors
 //! of a lost device and only calls its device-lost callback, so the next buffer SJK
 //! made was silently invalid and the first use of it panicked with "Buffer with '...'
 //! label is invalid", a different crash for every buffer (about 130 hub reports in

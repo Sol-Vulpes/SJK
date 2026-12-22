@@ -139,6 +139,7 @@ mod floor_spot;
 mod fog_frame;
 mod fog_volumes;
 mod force_overlay_submission;
+mod frame_lag;
 mod frame_pacing;
 mod frame_queue;
 mod frame_split;
