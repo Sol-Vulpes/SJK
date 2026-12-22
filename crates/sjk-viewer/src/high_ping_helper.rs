@@ -37,7 +37,7 @@ pub(crate) const HELP: &str = "Show what the high ping helper measures and does"
 /// The average ping from which other players are led and corrections softened.
 pub(crate) const FROM_PING: f32 = 60.0;
 /// The furthest other players are drawn ahead, in milliseconds.
-pub(crate) const MAX_LEAD: i64 = 250;
+pub(crate) const MAX_LEAD: i64 = 400;
 /// Commands remembered with the time on screen when each was made, waiting for the
 /// snapshot that shows the server ran it.
 const SENT_KEPT: usize = 256;
@@ -232,6 +232,21 @@ impl crate::GpuState {
             .filter(|entity| entity.lead_millis() > 0)
             .map(sjk_runtime::SceneEntity::furthest_past_newest)
             .collect();
+        // How far ahead each led player really shows: the lead, unless it reaches past
+        // the newest snapshot by more than the player is carried on.
+        let shown: Vec<i64> = helper.presented.map_or_else(Vec::new, |presented| {
+            self.live_world
+                .entities()
+                .filter(|entity| entity.lead_millis() > 0)
+                .map(|entity| {
+                    let newest_ahead = entity.current().time_millis - presented;
+                    entity
+                        .lead_millis()
+                        .min(newest_ahead + entity.furthest_past_newest())
+                        .max(0)
+                })
+                .collect()
+        });
         let lead = self
             .live_world
             .entities()
@@ -242,6 +257,12 @@ impl crate::GpuState {
             "drawn ahead {lead} ms (at most {MAX_LEAD}); {} players led",
             led.len()
         ));
+        if let Some(least) = shown.iter().min() {
+            lines.push(format!(
+                "really shown ahead: average {} ms, least {least} ms",
+                shown.iter().sum::<i64>() / shown.len() as i64,
+            ));
+        }
         if let Some(least) = led.iter().min() {
             lines.push(format!(
                 "carried past newest snapshot: average {} ms, least {least} ms (full {}, glide {} ms)",
@@ -395,7 +416,7 @@ mod tests {
         assert_eq!(helper.error_decay(100.0), 180.0);
         assert_eq!(helper.error_decay(300.0), 300.0, "a longer set value stays");
         helper.forget();
-        helper.observe_ping(600);
+        helper.observe_ping(1_000);
         assert_eq!(helper.lead_millis(), MAX_LEAD);
         assert_eq!(helper.error_decay(100.0), MAX_DECAY);
         helper.observe_ping(sjk_client::NO_MATCH_PING);

@@ -1098,7 +1098,7 @@ in a remote live game only, never a demo or a local game. Three parts:
   (the followed one while spectating), the vehicle ridden and players standing on
   something that moves (a ground entity other than the world or none: a lift, a door,
   a vehicle, another player; led, they would be drawn off it) is drawn ahead by the
-  measured gap, at most 250 ms (`World::lead_actors` in
+  measured gap, at most 400 ms (`World::lead_actors` in
   [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a `Lead`).
   - **The gap, measured.** Each command made is remembered with the time the frame on
     screen drew (`HighPingHelper::command_sent`); the first snapshot that shows it run
@@ -1128,10 +1128,12 @@ in a remote live game only, never a demo or a local game. Three parts:
     100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
     `cg_errorDecay` does for our own view. A miss over 64 units (a teleport, a
     respawn) is jumped.
-  - **Trust per player.** How far each guess at the full 100 ms missed is averaged per
-    player (three tenths of each new miss). Up to 4 units of average miss the player
-    is carried on the whole 100 ms; each unit past that takes a sixteenth off, down to
-    a quarter (25 ms). A runner keeps the full lead; a duellist changing direction
+  - **Trust per player.** How far each guess missed one sample later, scaled up to
+    the full 100 ms it may be drawn ahead (a 25 ms snapshot interval counts four
+    times), is averaged per player (three tenths of each new miss). Up to 8 units of
+    average miss the player is carried on the whole 100 ms; each unit past that takes
+    a twenty-fourth off, down to a quarter (25 ms). Unscaled, Figo's first test at
+    254 ms showed all 22 players fully trusted, duellists included. A runner keeps the full lead; a duellist changing direction
     every swing is drawn nearer to the samples, where the guess has less to undo.
 
   Only what is drawn moves: command stamps and `cl_timeNudge` are untouched, so
@@ -1147,7 +1149,9 @@ in a remote live game only, never a demo or a local game. Three parts:
 
 For testers, the console command `highping` prints what it measures and does: the
 switch, the averaged ping, the measured gap beside half the ping, how far other
-players are drawn ahead and how many, how far past the newest snapshot they are
+players are drawn ahead and how many, how far ahead they really show (the lead
+stops where it would reach past the newest snapshot further than a player is
+carried on), how far past the newest snapshot they are
 carried on (average and least, against the full 100 ms), the lost snapshots with the
 packet repeat in force, and the correction smoothing.
 

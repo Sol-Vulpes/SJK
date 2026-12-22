@@ -229,12 +229,12 @@ pub const CORRECTION_MILLIS: i64 = 100;
 /// A miss this large (units) is a teleport or a respawn, not a wrong guess: it is
 /// jumped, not glided, and does not count against the actor's trust.
 const LARGEST_GLIDE: f32 = 64.0;
-/// An actor whose guesses miss by at most this much (units, averaged) is carried on the
-/// full [`MAX_LEAD_PAST_NEWEST`] past its newest sample.
-const TRUSTED_MISS: f32 = 4.0;
+/// An actor whose guesses would miss by at most this much (units, averaged) over the
+/// full [`MAX_LEAD_PAST_NEWEST`] is carried on that far past its newest sample.
+const TRUSTED_MISS: f32 = 8.0;
 /// Each unit of average miss past [`TRUSTED_MISS`] takes this share off how far past
 /// the newest sample the actor is carried on.
-const MISS_COST: f32 = 1.0 / 16.0;
+const MISS_COST: f32 = 1.0 / 24.0;
 /// The least share of [`MAX_LEAD_PAST_NEWEST`] an actor that turns all the time keeps.
 const LEAST_TRUST: f32 = 0.25;
 /// How much of a new miss the actor's average takes in.
@@ -592,10 +592,16 @@ impl SceneEntity {
             Some(pending) => Some(pending.guess),
             None => self.guess(self.furthest_past_newest()),
         };
+        // A guess is checked one sample later, but it is drawn up to the whole
+        // `MAX_LEAD_PAST_NEWEST` ahead: its miss is scaled to that reach, or a duellist
+        // who misses by a few units each sample would look as sure as a runner.
         if let Some(full) = self.guess(MAX_LEAD_PAST_NEWEST)
             && length(full) <= LARGEST_GLIDE
         {
-            self.miss += (length(full) - self.miss) * MISS_WEIGHT;
+            let span = (sample.time_millis - self.samples[NEWEST].time_millis)
+                .clamp(1, MAX_LEAD_PAST_NEWEST);
+            let reach = MAX_LEAD_PAST_NEWEST as f32 / span as f32;
+            self.miss += (length(full) * reach - self.miss) * MISS_WEIGHT;
         }
         self.pending_correction =
             drawn
