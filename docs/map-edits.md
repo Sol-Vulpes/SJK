@@ -100,6 +100,9 @@ from the map's next load, as every lamp edit. The editor, while on, draws every 
 
 The seasons are a table, [seasons.rs](../crates/sjk-viewer/src/map_edits/seasons.rs), one
 entry per season with why (today `xmas`, "Christmas"): a new season is an entry, not code.
+An entry also has its first and last day and whether snow falls in the main menu, which
+the SJK UI alone reads ([Seasonal menu](sjk-ui.md#seasonal-menu)); the map edits do not
+ask the date, they stay until they are taken off the hub.
 An edit's season is, first, its own `"season"` field (`"xmas"`; `""` keeps an edit of a
 season's folder all year); else the season of its placed model's folder (`xmas`:
 `models/map_objects/sjk_xmas/`, Kushina's hub pack `sjk_xmas`); else an entry of the

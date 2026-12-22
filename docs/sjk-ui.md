@@ -474,6 +474,21 @@ The text reveal and the tilt add no shader work (a few text runs; four corners m
 nor do the decrypt, ticker, flip words, focus cards, dock and press (text runs, a clip,
 opacity groups, a scale transform and a few rounded rectangles and icons).
 
+#### Seasonal menu
+
+While a season with snow is on (Christmas, 1 December to 6 January, by this computer's
+clock), light snow falls over the main page, under its words and pictures
+([snow.rs](../crates/sjk-viewer/src/menu/sjk/effects/snow.rs)). The days are the seasonal
+map edits' own table ([seasons.rs](../crates/sjk-viewer/src/map_edits/seasons.rs), `days`
+and `snow`), so another season is an entry there, not code. It is 60 flakes, the 16 near
+ones of five discs that fade out softly: 124 small rounded shapes whose places come from
+their number and the menu clock alone, so nothing is kept or allocated and only the
+pixels under them are drawn. It never shows over a match, on another page, or with
+`ui_effects 0`; `ui_seasonalMenu 0` (Settings > Interface > Menus, "Seasonal menu", on by
+default, live) takes it off alone. Measured on an RTX 5080 at 1920x1080 (22/12/2026,
+`ui_effects_gpu_cost`): 0.5 us of GPU time a frame, against 0.2 us for an empty pass.
+Pictures: `seasonal_menu_shots` (`world_shot_menu_effects.rs`).
+
 #### Hover backdrop
 
 Since `personal/fx-hover` (10/12/2026, Sol: "make backdrops of the things with hover in

@@ -579,6 +579,7 @@ impl Group {
                 super::slider_peek::CVAR,
                 crate::rarity_fx::CVAR,
                 crate::menu::sjk::effects::CVAR,
+                crate::menu::sjk::effects::snow::CVAR,
                 crate::console::collection_panel::hall::CVAR,
                 crate::game_font::CVAR,
                 crate::text::style::SCALE_CVAR,

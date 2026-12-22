@@ -1907,6 +1907,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Seasonal menu",
+        cvar: crate::menu::sjk::effects::snow::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Collection hall",
         cvar: crate::console::collection_panel::hall::CVAR,
         kind: ValueKind::Bool,

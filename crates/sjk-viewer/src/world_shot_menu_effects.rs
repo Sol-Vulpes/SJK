@@ -180,3 +180,42 @@ fn menu_effects_shots() {
         );
     });
 }
+
+/// The main page in summer, then on 24 December with the seasonal menu's snow, at 1080p
+/// and 4K, with the snow at three moments (`docs/sjk-ui.md`, "Seasonal menu").
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn seasonal_menu_shots() {
+    on_big_stack(|| {
+        let cvars = [
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            ("name", "^1Sol^7Vulpes"),
+            (crate::discord_presence::CVAR, "0"),
+        ];
+        for size in [[1920_u32, 1080_u32], [3840, 2160]] {
+            let menu = menu::ClientMenu::new(true, String::new());
+            let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars)
+            else {
+                return;
+            };
+            let _ = frame(&mut gpu, 20);
+            point(&mut gpu, [960.0, 1070.0]);
+            let tall = size[1];
+            let mut pictures = Vec::new();
+            let day = &crate::menu::sjk::effects::snow::DAY_FOR_SHOT;
+            // The first picture is taken as the page fades in; the second replaces it.
+            day.set((7, 1));
+            let before = format!("seasonal-menu-{tall}p-before");
+            for since in [0.0, 4.0] {
+                at(&mut gpu, BASE + since, &before, &mut pictures);
+            }
+            day.set((12, 24));
+            for since in [4.0, 8.0] {
+                let name = format!("seasonal-menu-{tall}p-snow-{since:.0}s");
+                at(&mut gpu, BASE + since, &name, &mut pictures);
+            }
+            day.set((7, 1));
+        }
+    });
+}
