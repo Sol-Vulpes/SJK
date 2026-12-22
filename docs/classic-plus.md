@@ -278,6 +278,8 @@ two clients at once on one GPU can fail). Its tests draw duel6's plan from
 above, views from its spawns, the SJK UI's camera tour, the SJK UI over the map
 and the player screen on duel6's stage (each page, in the SJK UI). Their throwaway profile keeps the identity and the
 update check off.
+`SJK_SHOT_SIZE=1280x720` renders any of them at another size, which joins the file's name;
+no shot reports to Discord (`cl_discordPresence` is off in them all).
 
 The pictures go to `target/menu-snapshots/`. They approximate the UI renderer
 (art without its motion, Inter text only, atlas icons only

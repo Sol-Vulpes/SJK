@@ -30,14 +30,23 @@ pub(crate) fn directory() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/world-shots")
 }
 
-/// A windowless client on `map` (`maps/mp/duel6.bsp`) at `size`, with the
-/// main menu up when `menu` is given; `None` without a GPU adapter.
+/// The window size `SJK_SHOT_SIZE` (`2560x1080`) asks for in place of a shot's own, to look
+/// at any screen in any window; [`shoot`] then adds the size to the picture's name.
+fn size_override() -> Option<[u32; 2]> {
+    let text = std::env::var("SJK_SHOT_SIZE").ok()?;
+    let (width, height) = text.split_once('x').expect("SJK_SHOT_SIZE is WIDTHxHEIGHT");
+    Some([width, height].map(|side| side.trim().parse().expect("SJK_SHOT_SIZE's sides")))
+}
+
+/// A windowless client on `map` (`maps/mp/duel6.bsp`) at `size` (or [`size_override`]'s),
+/// with the main menu up when `menu` is given; `None` without a GPU adapter.
 pub(crate) fn open(
     map: &str,
     size: [u32; 2],
     menu: Option<menu::ClientMenu>,
     cvars: &[(&str, &str)],
 ) -> Option<(GpuState, tempfile::TempDir)> {
+    let size = size_override().unwrap_or(size);
     let (input, directory) = world_input(map, menu, cvars);
     let mut gpu = match pollster::block_on(GpuState::new_for_target(None, size, input)) {
         Ok(gpu) => gpu,
@@ -70,6 +79,8 @@ pub(crate) fn world_input(
     // for updates.
     console.set_cvar("cl_identity", "0");
     console.set_cvar("cl_autoUpdate", "0");
+    // Nor put a status on the Discord of whoever runs the shots.
+    console.set_cvar(crate::discord_presence::CVAR, "0");
     // Nor stop at the alpha notice, unless a shot asks for it.
     console.set_cvar(
         crate::alpha_notice_card::CVAR,
@@ -153,7 +164,8 @@ pub(crate) fn shoot(gpu: &mut GpuState, frames: u32, name: &str) -> PathBuf {
     let texture = gpu.headless_frame.as_ref().expect("a world shot target");
     let image = read_back(&gpu.device, &gpu.queue, texture);
     std::fs::create_dir_all(directory()).expect("the shot directory");
-    let path = directory().join(format!("{name}.png"));
+    let size = size_override().map_or(String::new(), |[width, height]| format!("-{width}x{height}"));
+    let path = directory().join(format!("{name}{size}.png"));
     image.save(&path).expect("write the shot");
     path
 }
@@ -411,6 +423,8 @@ mod model_sync_shots;
 mod playstyle_card_shots;
 #[path = "world_shot_small_card.rs"]
 mod small_card;
+#[path = "world_shot_hud_moments.rs"]
+mod hud_moments_shots;
 #[path = "world_shot_status_bar.rs"]
 mod status_bar_shots;
 
