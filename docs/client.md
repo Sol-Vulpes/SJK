@@ -3825,7 +3825,15 @@ before every merge into `main` (AGENTS.md).
 **The first world** is built on the install worker too, since 22/12/2026
 ([window_start.rs](../crates/sjk-viewer/src/window_start.rs)). The main thread reads the
 map's files, opens the window and the graphics device, paints the window dark, titles it
-"SJK is starting" and turns the event loop while the worker builds; the last focus,
+"SJK is starting" and turns the event loop while the worker builds. On Windows the window
+is made hidden, given its display mode (`r_fullscreen`, `r_resolution`, `r_noborder`) and a
+dark class brush ([sjk-window-background](../crates/sjk-window-background/src/lib.rs)), and
+shown before the device opens: it used to stand there small and white for that long (1.5 s
+on an RTX 5080), then small and dark, and went fullscreen on the first frame. Exclusive
+fullscreen starts as borderless and takes the monitor's mode on the first frame. A world
+that takes over 2 s puts the emblem and "SJK is starting" in the dark
+([words.rs](../crates/sjk-viewer/src/window_start/words.rs)), as a fullscreen window has no
+title to read. The last focus,
 pointer and modifier events are given to the world once it is on show, keys and clicks
 before that are dropped, and closing the window quits. Before, the window answered
 nothing until its world stood: 10 to 60 s with a driver that had compiled nothing yet (a

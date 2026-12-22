@@ -27,11 +27,20 @@
 [start-in-background]
 area: Menus & settings
 title: The first menu world is built in the background (22/12/2026)
-change: The window is dark and titled "SJK is starting" until the menu stands; it can be closed.
-test: Start SJK: dark window, then the menu, the right size, mouse and keys working at once.
-test: Resize or minimise the window while it is dark: the menu comes up at the new size.
+change: The screen is dark until the menu stands; it can be closed (Alt+F4).
+test: Start SJK: dark, then the menu, the right size, mouse and keys working at once.
+test: Windowed: resize or minimise it while it is dark: the menu comes up at the new size.
 test: Close it while it is dark: it goes at once and the next start reports no crash.
 note: Slowest right after an update, when the graphics driver has nothing stored yet.
+
+[no-white-window]
+area: Menus & settings
+title: SJK starts full screen at once, no small white window first (22/12/2026)
+change: Dark in the chosen display mode before the graphics card opens. Windows only.
+test: Start SJK in borderless: dark full screen, then the menu. No white, no small window.
+test: Alt+Tab while it is dark: the desktop comes back, and the menu is right on return.
+test: Start in exclusive fullscreen, and windowed at your r_resolution: right from the start.
+note: A start over 2 s shows the emblem and "SJK is starting" in the dark.
 
 [busy-card]
 area: Rendering & effects

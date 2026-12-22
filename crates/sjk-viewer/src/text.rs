@@ -51,8 +51,8 @@ const MODERN_RASTER_SCALE: f32 = 3.0;
 const SOFT_EDGE_UNITS: f32 = ATLAS_PADDING as f32 * 0.5 / MODERN_RASTER_SCALE;
 /// Mip levels uploaded for the modern atlas (96 px raster down to 12 px).
 pub(crate) const ATLAS_MIP_LEVELS: u32 = 4;
-const INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
-const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
+pub(crate) const INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
+pub(crate) const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
 const RAJDHANI_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Rajdhani-SemiBold.ttf");
 pub(crate) const RAJDHANI_BOLD: &[u8] = include_bytes!("../assets/fonts/Rajdhani-Bold.ttf");
 const EXO2_REGULAR: &[u8] = include_bytes!("../assets/fonts/Exo2-Regular.ttf");

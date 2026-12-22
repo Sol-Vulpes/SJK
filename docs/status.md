@@ -58,6 +58,18 @@ Verified: the tests of the five crates touched, off-screen pictures of the menu 
 4K, and 28,000 broken map and model files with no parser crash. Not verified: the rain, the
 accented joins and the failure texts in a real game; the snow in motion.
 
+## No small white window at the start (22/12/2026)
+
+`personal/start-fullscreen` (Sol's request). On Windows the window is made hidden, set to the
+player's display mode, given a dark background and shown before the graphics device opens
+([window_start.rs](../crates/sjk-viewer/src/window_start.rs),
+[client.md](client.md#launch)); a start over 2 s says "SJK is starting" in the picture.
+Linux and macOS keep the start they had.
+
+Verified: a test window has its dark from the moment it is shown, before a message is handled
+or anything drawn; the long start's picture read back from the graphics card at 720p, 1080p
+and 4K, without a seam. Not verified: a real start, and the three display modes.
+
 ## Slow first starts, busy graphics cards, false crash reports (22/12/2026)
 
 `personal/xmas-stability`, from the hub's crash reports. Five changes, one commit each:

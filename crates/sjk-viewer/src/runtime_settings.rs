@@ -343,7 +343,8 @@ fn fullscreen_for(
     }
 }
 
-fn parse_resolution(value: &str) -> Option<[u32; 2]> {
+/// `r_resolution`'s `value`, `1920x1080`, as width and height.
+pub(crate) fn parse_resolution(value: &str) -> Option<[u32; 2]> {
     let (width, height) = value.split_once('x')?;
     let width = width.parse().ok()?;
     let height = height.parse().ok()?;

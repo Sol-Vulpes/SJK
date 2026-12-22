@@ -100,19 +100,15 @@ impl ApplicationHandler for ViewerApplication {
         } else {
             "SJK world viewer"
         };
-        // Counted as `r_resolution` will be, so a window of the default size is not
-        // resized on the first frame.
-        let high_dpi = self
-            .console
-            .as_ref()
-            .map_or(crate::settings::HIGH_DPI_DEFAULT, crate::settings::high_dpi);
         let attributes = window_icon::with_icons(
             WindowAttributes::default()
                 .with_title(title)
-                .with_inner_size(crate::settings::window_size([1280, 720], high_dpi)),
+                .with_visible(!window_start::HIDDEN_AT_FIRST)
+                .with_inner_size(window_start::inner_size(self.console.as_ref())),
         );
         let result = (|| -> Result<window_start::Starting, Box<dyn Error>> {
             let window = Arc::new(event_loop.create_window(attributes)?);
+            let background = window_start::show(&window, self.console.as_mut());
             let scene = self
                 .scene
                 .take()
@@ -125,6 +121,7 @@ impl ApplicationHandler for ViewerApplication {
                 .ok_or("viewer shader catalog was already consumed")?;
             window_start::Starting::begin(
                 window,
+                background,
                 title,
                 GpuWorldInput {
                     scene,
