@@ -6,8 +6,8 @@
 //! A few dozen flakes, each a small round shape (the near ones a few, one over another,
 //! so they fade out softly) whose place comes from its number and the menu clock alone:
 //! nothing kept, nothing allocated, no shader, texture or pass of its own, and only the
-//! pixels under the flakes are drawn. It lies under the page's words and pictures. Nothing falls with [`CVAR`] or the menus'
-//! effects off (`ui_effects 0`), nor over a match.
+//! pixels under the flakes are drawn. It lies under the page's words and pictures. Nothing
+//! falls with [`CVAR`] or the menus' effects off (`ui_effects 0`), nor over a match.
 
 use super::{enabled, live, push};
 use crate::menu_widgets::MenuCanvas;

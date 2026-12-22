@@ -40,6 +40,12 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Changing a graphics setting that reloads the game while on a server takes less video memory: a card with 6 GB ran out of it there _(Sol)_
 - The window disappears as soon as you close the game, instead of staying up unresponsive while the graphics driver finishes _(Sol)_
 - Shutting the PC down with SJK open is no longer reported as a crash at the next start _(Sol)_
+- Around Christmas (1 December to 6 January) light snow falls behind the main menu's words, never over a match (Settings > Interface > Menus > Seasonal menu, `ui_seasonalMenu`, on by default) _(Sol)_
+- Servers and players with accented names: a server with one accented PK3 name in its list can be joined, players with accents in their name count in the team sizes and can be picked for a kick vote, and a vote or message of the day naming them is shown. A server that lists more than 64 PK3s you do not have can be joined too _(Sol)_
+- When a join or a start fails, SJK says what to do: where a missing map goes, that your copy of the map is another version, that server downloads are off, or where to extract SJK when it does not find the game. Network errors are understood on a Windows in any language _(Sol)_
+- With the weather off (`r_weather 0`), a map's or server's own falling rain is no longer heard either _(Sol, after Groark's report)_
+- The chat translator asks once more when the SJK hub is restarting, and says so plainly when it still does not answer _(Sol, after Groark's report)_
+- An effect, rig or vehicle with impossible numbers in a downloaded PK3 can no longer close the game _(Sol)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026
 

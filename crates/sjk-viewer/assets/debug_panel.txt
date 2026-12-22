@@ -58,6 +58,33 @@ title: Shutting the PC down with SJK open is no crash (22/12/2026)
 change: The crash guard is ended after the game and leaves no report when Windows is closing.
 test: Shut down or restart Windows with SJK open, then start SJK: no crash card.
 
+[seasonal-menu]
+area: Menus & settings
+title: Light snow behind the main menu around Christmas (22/12/2026)
+change: 1 December to 6 January. Settings > Interface > Menus > Seasonal menu (ui_seasonalMenu).
+test: Main menu: a few soft flakes fall behind the words. Off: none, at once.
+test: Join a server, press Esc: no snow over the match.
+note: On by default. If you would rather have it off, only its default has to change.
+
+[failed-join-words]
+area: Menus & settings
+title: A failed join or start says what to do (22/12/2026)
+change: A missing map, another version of it, downloads off, no game found: each has its advice.
+test: cl_allowDownload 0, join a server on a map you lack: it names the setting to turn on.
+test: Join an address where nothing runs: "The server did not answer", with Details below.
+
+[accented-names]
+area: Gameplay
+title: Servers and players with accented names (22/12/2026)
+change: Names with accents no longer block a join or drop a player from counts and votes.
+test: With a player with an accent in their name: they count in the Esc menu's team sizes.
+
+[weather-off-rain]
+area: Audio
+title: Weather off silences the server's own rain (Groark's report #369, 22/12/2026)
+change: r_weather 0 also leaves out the game's two rain recordings a map or server loops.
+test: JoF T1_Fatal in the rain, r_weather 0: no rain seen or heard; 1: both are back.
+
 [devmap-gametype]
 area: Console & chat
 title: devmap starts in the game type g_gametype names (Sanjisan, #522, 22/12/2026)

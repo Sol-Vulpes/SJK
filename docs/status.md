@@ -1,3 +1,24 @@
+## Reported bugs, plain words for failures, hostile packs, seasonal menu (22/12/2026)
+
+`personal/xmas-polish`, from the hub's reports and a reading of what a new player meets:
+
+- config strings are read byte by byte, so one accented PK3 or player name no longer ends a
+  join or drops a player from the team sizes, the kick vote and the vote card
+  ([client.md](client.md));
+- a failed join or start says what to do
+  ([join_failure.rs](../crates/sjk-viewer/src/menu/join_failure.rs));
+- with `r_weather 0` the game's two rain recordings are left out of the loops (report #369);
+  the cause is inferred: the retail map has no rain sound, so the server loops it;
+- a 5xx page that is not the hub's own JSON counts as the hub out of reach, for every hub
+  call; only the translator asks again, once (report #373);
+- an effect, rig or vehicle with numbers out of all measure is held, not a panic;
+- light snow on the SJK UI's main page from 1 December to 6 January, on by default
+  ([sjk-ui.md](sjk-ui.md)).
+
+Verified: the tests of the five crates touched, off-screen pictures of the menu at 1080p and
+4K, and 28,000 broken map and model files with no parser crash. Not verified: the rain, the
+accented joins and the failure texts in a real game; the snow in motion.
+
 ## Slow first starts, busy graphics cards, false crash reports (22/12/2026)
 
 `personal/xmas-stability`, from the hub's crash reports. Five changes, one commit each:
