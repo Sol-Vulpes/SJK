@@ -5071,7 +5071,9 @@ the original cgame reads:
   the whole box, centred. `cg_teamScoresBoxes 0` (Settings > HUD, "SJK team score boxes")
   brings back the classic look: "RED 3" and "BLUE 5" plates under the clock and the flag
   icons at the left. With the scores on, the layouts' score line drops its trailing team
-  scores (`cg_drawScore 2`), which they replace.
+  scores (`cg_drawScore 2`), which they replace. The game HUD has a score line of its own
+  ("Score: 7" beside the Force gauge), so with it the layouts' line shows only where it
+  says more (team scores) or where `cg_drawScoreX` and `cg_drawScoreY` moved it.
 - In Capture the Flag and Capture the Ysalamiri, with `cg_drawFlagStatus` too, each box
   holds its team's flag at the outer edge and says where it is: "At base", its carrier
   (named at once from the broadcast `EV_CTFMESSAGE` that `Team_TouchEnemyFlag` raises with
@@ -5261,7 +5263,7 @@ the session log too.
 All of one kill's feats show at once, in the order of the table's families (HOOKED!,
 First Blood, the chain, the spree, Spree Ended, Revenge). A medal pops in, holds 2.5 s of
 server time and fades over 0.7 s; up to four stack, the newest on top, under the vote,
-timer and warmup line. A medal's plate is edged all round in its family's colour, the edge
+timer and warmup line (and under a vote's card while one shows). A medal's plate is edged all round in its family's colour, the edge
 glowing over its top, and a slow sheen crosses it once as it settles (since 10/12/2026;
 no bar at its side; the glow and sheen keep still with `ui_effects 0` or Tactical mode,
 [hud_light.rs](../crates/sjk-viewer/src/hud_light.rs)). It is part of the HUD's draw list, so it hides with the HUD, and

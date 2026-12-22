@@ -214,6 +214,9 @@ pub(crate) struct HudOverlay {
     pub(crate) flag_status: flag_status::State,
     score_text: String,
     snapshot_text: String,
+    /// The game HUD draws the player's score beside its Force gauge
+    /// ([`crate::menu_hud::MenuHud::draws_score`]).
+    pub(crate) menu_score: bool,
 
     inventory_bits: u32,
     selector: Option<sjk_client::selection::SelectionView>,
@@ -499,6 +502,7 @@ impl HudOverlay {
             flag_status: flag_status::State::default(),
             score_text: String::with_capacity(80),
             snapshot_text: String::with_capacity(96),
+            menu_score: false,
 
             inventory_bits: 0,
             values: None,
@@ -970,6 +974,14 @@ impl HudOverlay {
             self.feats
                 .emit(&mut self.draw_list, viewport, hero_scale, font, self.theme);
             self.place_from(Element::Feats, start, viewport);
+            // A vote's card stands in the same place: the medals show under it.
+            if let Some(vote) = self.element_bounds.get(Element::Vote)
+                && let Some(medals) = self.draw_list.bounds_from(start)
+                && vote.overlaps(medals)
+            {
+                let down = vote.bottom() + 10.0 * hero_scale - medals.y;
+                self.draw_list.translate_from(start, 0.0, down);
+            }
             let start = self.draw_list.len();
             self.flag_status
                 .emit(&mut self.draw_list, viewport, &self.icons, visibility);
