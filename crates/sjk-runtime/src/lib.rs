@@ -213,10 +213,11 @@ pub const MOTION_HISTORY: usize = 4;
 /// The furthest an actor is drawn past its newest sample while led ([`World::lead_actors`]),
 /// the same for every actor ([`SceneEntity::furthest_past_newest`]).
 ///
-/// Long enough for Figo's 279 ms gap (a 254 ms ping) to be shown whole: at 100 ms
-/// past the newest snapshot it showed barely half, and a lead past the reach held the
-/// players there until each snapshot came.
-pub const MAX_LEAD_PAST_NEWEST: i64 = 300;
+/// A longer lead holds the actor there until the next sample comes. Figo's first test
+/// client (a 260 ms ping, a 285 ms gap) carried players on this far and felt right;
+/// test builds carrying them 150 and 300 ms on guessed so much more that players
+/// sank into floors, walked into ledges and jumped back on turns.
+pub const MAX_LEAD_PAST_NEWEST: i64 = 100;
 /// A newest sample older than this behind the time drawn (before the lead) is not
 /// extrapolated from: the actor stopped being sent (out of view), and holds where it was
 /// last seen.
@@ -230,9 +231,8 @@ const FASTEST: f32 = 3.0;
 /// player's own view).
 pub const CORRECTION_MILLIS: i64 = 100;
 /// A miss this large (units) is a teleport or a respawn, not a wrong guess: it is
-/// jumped, not glided. A runner's guess carried the whole [`MAX_LEAD_PAST_NEWEST`]
-/// past a sharp turn misses by more than 96 units, once the limit.
-const LARGEST_GLIDE: f32 = 160.0;
+/// jumped, not glided.
+const LARGEST_GLIDE: f32 = 64.0;
 
 /// How [`World::lead_actors`] draws other players ahead this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -243,16 +243,6 @@ pub struct Lead {
     pub now_millis: i64,
     /// How fast an actor in the air falls, in units a second squared (`g_gravity`).
     pub gravity: f32,
-}
-
-/// What stands in the way of an actor on the ground carried on past its newest sample,
-/// as the viewer traced it ([`World::set_way`]): in milliseconds past that sample.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Way {
-    /// A wall, or something too high to step onto: it goes no further than this.
-    pub blocked_after: Option<i64>,
-    /// A step or a kerb it steps onto: from this on it stands at least this high.
-    pub step: Option<(i64, f32)>,
 }
 
 /// The guess past the newest sample that a led actor is drawn by: from where and when,
@@ -267,10 +257,6 @@ struct Guess {
     furthest: i64,
     /// Past its start by more than this (the lead plus [`STALE_AFTER`]) it holds.
     stale_past: i64,
-    /// In the air it falls no lower than this ([`World::set_floor`]).
-    floor: Option<f32>,
-    /// On the ground, what stands in its way ([`World::set_way`]).
-    way: Way,
 }
 
 impl Guess {
@@ -280,23 +266,11 @@ impl Guess {
         if past <= 0 || past > self.stale_past {
             return self.origin;
         }
-        let carried = past.min(self.furthest);
-        let moved = match self.way.blocked_after {
-            Some(blocked) if !self.airborne => carried.min(blocked),
-            _ => carried,
-        };
-        let seconds = moved as f32 / 1000.0;
+        let seconds = past.min(self.furthest) as f32 / 1000.0;
         let mut at: [f32; 3] =
             std::array::from_fn(|axis| self.origin[axis] + self.velocity[axis] * seconds);
         if self.airborne {
             at[2] -= 0.5 * self.gravity * seconds * seconds;
-            if let Some(floor) = self.floor {
-                at[2] = at[2].max(floor);
-            }
-        } else if let Some((after, height)) = self.way.step
-            && carried >= after
-        {
-            at[2] = at[2].max(height);
         }
         at
     }
@@ -353,12 +327,6 @@ pub struct SceneEntity {
     /// The correction gliding now, and one a new sample brought, waiting for its start.
     correction: Option<Correction>,
     pending_correction: Option<Correction>,
-    /// The floor under its fall from the newest sample at that time, once the viewer
-    /// has looked ([`World::set_floor`]): a guess in the air lands on it.
-    floor: Option<(i64, Option<f32>)>,
-    /// What stands in its way on the ground from the newest sample at that time, once
-    /// the viewer has looked ([`World::set_way`]).
-    way: Option<(i64, Way)>,
     /// Whether [`World::lead_actors`] has set its lead yet: a new one is not glided.
     lead_set: bool,
 }
@@ -388,8 +356,6 @@ impl SceneEntity {
             gravity: 0.0,
             correction: None,
             pending_correction: None,
-            floor: None,
-            way: None,
             lead_set: false,
         }
     }
@@ -620,52 +586,7 @@ impl SceneEntity {
             gravity,
             furthest: furthest.max(0),
             stale_past: STALE_AFTER.saturating_add(self.lead_millis),
-            floor: self
-                .floor
-                .filter(|(time, _)| *time == newest.time_millis)
-                .and_then(|(_, floor)| floor),
-            way: self
-                .way
-                .filter(|(time, _)| *time == newest.time_millis)
-                .map(|(_, way)| way)
-                .unwrap_or_default(),
         })
-    }
-
-    /// A guess on the ground, moving, with its way not looked at yet for its newest
-    /// sample: its start, the newest sample's time, where it ends the full reach on,
-    /// and that reach (milliseconds). The viewer traces the map between them and sets
-    /// what it finds with [`World::set_way`]. Without it a player who stopped at a
-    /// wall or stepped onto a kerb was carried on into it, and pulled back when the
-    /// next sample came (testers: players jumped back stepping onto a ledge).
-    pub fn unchecked_walk(&self) -> Option<([f32; 3], i64, [f32; 3], i64)> {
-        let newest = self.samples[NEWEST].time_millis;
-        if self.way.is_some_and(|(time, _)| time == newest) {
-            return None;
-        }
-        let guess = self.guess(self.furthest_past_newest())?;
-        if guess.airborne || guess.velocity[0].hypot(guess.velocity[1]) < 1.0 {
-            return None;
-        }
-        let seconds = guess.furthest as f32 / 1000.0;
-        let end = std::array::from_fn(|axis| guess.origin[axis] + guess.velocity[axis] * seconds);
-        Some((guess.origin, newest, end, guess.furthest))
-    }
-
-    /// A guess in the air with no floor looked up yet for its newest sample: its start,
-    /// the newest sample's time and where it ends, the full reach on. The viewer traces
-    /// the map between them and sets what it finds with [`World::set_floor`]; without
-    /// it a player landing is drawn sinking into the ground until the sample that
-    /// shows the landing comes.
-    pub fn unfloored_fall(&self) -> Option<([f32; 3], i64, [f32; 3])> {
-        let newest = self.samples[NEWEST].time_millis;
-        if self.floor.is_some_and(|(time, _)| time == newest) {
-            return None;
-        }
-        let guess = self.guess(self.furthest_past_newest())?;
-        guess
-            .airborne
-            .then(|| (guess.origin, newest, guess.at(newest + guess.furthest)))
     }
 
     /// Weigh a new sample against the guess drawn before it came: the actor glides from
@@ -942,22 +863,6 @@ impl World {
         true
     }
 
-    /// The floor under the fall from `id`'s sample at `time_millis` ([`SceneEntity::unfloored_fall`]):
-    /// `None` when nothing is under it within the reach.
-    pub fn set_floor(&mut self, id: EntityId, time_millis: i64, floor: Option<f32>) {
-        if let Some(entity) = self.entities.get_mut(&id) {
-            entity.floor = Some((time_millis, floor));
-        }
-    }
-
-    /// What stands in the way of `id`'s walk from its sample at `time_millis`
-    /// ([`SceneEntity::unchecked_walk`]).
-    pub fn set_way(&mut self, id: EntityId, time_millis: i64, way: Way) {
-        if let Some(entity) = self.entities.get_mut(&id) {
-            entity.way = Some((time_millis, way));
-        }
-    }
-
     pub fn set_pose(&mut self, id: EntityId, pose: Option<PoseState>) -> bool {
         let Some(entity) = self.entities.get_mut(&id) else {
             return false;
@@ -1199,94 +1104,6 @@ mod motion_history_tests {
         assert!((fell + 2.0).abs() < 1e-3, "{fell}");
     }
 
-    /// Toad's test: a player landing from a jump sank into the ground until the
-    /// landing came. With the floor set the guess falls no lower than it.
-    #[test]
-    fn a_falling_actor_lands_on_the_floor() {
-        let mut world = World::new(WorldId::new(1));
-        let id = EntityId::new(2);
-        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
-        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
-        world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
-        world.set_pose(id, moving([300.0, 0.0, -400.0], false));
-        world.lead_actors(lead(150, 1_000), &[]);
-        let z = |world: &World| world.entity(id).unwrap().sample(1_033).translation[2];
-        assert!(
-            z(&world) < -60.0,
-            "unfloored it falls through: {}",
-            z(&world)
-        );
-        let (start, time, end) = world.entity(id).unwrap().unfloored_fall().unwrap();
-        assert_eq!((start[2], time), (0.0, 1_033));
-        assert!(end[2] < -60.0);
-        world.set_floor(id, time, Some(-20.0));
-        assert_eq!(z(&world), -20.0);
-        assert!(
-            world.entity(id).unwrap().unfloored_fall().is_none(),
-            "looked up once"
-        );
-        // A new sample needs its own floor.
-        world.upsert(id, EntityKind::Actor, at(1_066, 20.0));
-        assert!(world.entity(id).unwrap().unfloored_fall().is_some());
-    }
-
-    /// Testers: a player stepping onto a ledge jumped back. Carried on past the newest
-    /// sample, a walk stops at what blocks it and steps up onto a kerb, once the
-    /// viewer has traced its way.
-    #[test]
-    fn a_walk_stops_at_a_wall_and_steps_onto_a_kerb() {
-        let mut world = World::new(WorldId::new(1));
-        let id = EntityId::new(2);
-        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
-        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
-        world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
-        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
-        world.lead_actors(lead(200, 1_000), &[]);
-        let drawn = |world: &World| world.entity(id).unwrap().sample(1_033).translation;
-        assert!((drawn(&world)[0] - 70.0).abs() < 1e-3, "unchecked: on");
-        let (start, time, end, reach) = world.entity(id).unwrap().unchecked_walk().unwrap();
-        assert_eq!((start[0], time, reach), (10.0, 1_033, MAX_LEAD_PAST_NEWEST));
-        assert!((end[0] - (10.0 + 0.3 * MAX_LEAD_PAST_NEWEST as f32)).abs() < 1e-3);
-        // A wall 30 units on: it stops there.
-        world.set_way(
-            id,
-            time,
-            Way {
-                blocked_after: Some(100),
-                step: None,
-            },
-        );
-        assert!(
-            (drawn(&world)[0] - 40.0).abs() < 1e-3,
-            "{:?}",
-            drawn(&world)
-        );
-        assert!(world.entity(id).unwrap().unchecked_walk().is_none(), "once");
-        // A kerb 15 units on, 12 high: it walks on, up on it.
-        world.set_way(
-            id,
-            time,
-            Way {
-                blocked_after: None,
-                step: Some((50, 12.0)),
-            },
-        );
-        let on = drawn(&world);
-        assert!(
-            (on[0] - 70.0).abs() < 1e-3 && (on[2] - 12.0).abs() < 1e-3,
-            "{on:?}"
-        );
-        assert_eq!(
-            world
-                .entity(id)
-                .unwrap()
-                .sample(1_033 - 200 + 40)
-                .translation[2],
-            0.0,
-            "not before it"
-        );
-    }
-
     /// Two players pressed together: one now and then reads as standing on the other,
     /// which leaves it unled for a snapshot. It glides there and back instead of
     /// jumping the whole lead each time.
@@ -1327,7 +1144,7 @@ mod motion_history_tests {
         let id = EntityId::new(2);
         let mut last = f32::MIN;
         // Snapshots 50 ms apart at 300 units a second, frames 7 ms apart drawn a
-        // snapshot behind; Figo's 279 ms gap wanted.
+        // snapshot behind; the whole reach wanted.
         for snapshot in 0..8_i64 {
             let time = 1_000 + 50 * snapshot;
             world.upsert(id, EntityKind::Actor, at(time, 15.0 * snapshot as f32));
@@ -1336,12 +1153,15 @@ mod motion_history_tests {
                 continue;
             }
             for now in (time - 50..time).step_by(7) {
-                world.lead_actors(lead(279, now), &[]);
-                assert_eq!(world.entity(id).unwrap().lead_millis(), 279);
+                world.lead_actors(lead(MAX_LEAD_PAST_NEWEST, now), &[]);
+                assert_eq!(
+                    world.entity(id).unwrap().lead_millis(),
+                    MAX_LEAD_PAST_NEWEST
+                );
                 let x = world.entity(id).unwrap().sample(now).translation[0];
                 assert!(x > last, "held at {now}: {x} after {last}");
                 assert!(
-                    (x - 0.3 * (now + 279 - 1_000) as f32).abs() < 1e-2,
+                    (x - 0.3 * (now + MAX_LEAD_PAST_NEWEST - 1_000) as f32).abs() < 1e-2,
                     "{x} at {now}"
                 );
                 last = x;

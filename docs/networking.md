@@ -1098,22 +1098,23 @@ in a remote live game only, never a demo or a local game. Three parts:
   (the followed one while spectating), the vehicle ridden and players standing on
   something drawn as sent (a lift, a door or another mover; our own player, the
   vehicle ridden, or a player on a lift, however they are stacked; led, they would
-  be drawn off it) is drawn ahead by the measured gap, at most 400 ms
+  be drawn off it) is drawn ahead by the measured gap, at most 250 ms
   (`World::lead_actors` in [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a
   `Lead`). A player standing on a led player or NPC is led with them: exempted, two
   players pressed together, one now and then reading as on the other, switched each
   snapshot and both trembled.
-  - **Never held between snapshots, never sped up.** Every player is carried on the
-    same 300 ms past the newest sample (`MAX_LEAD_PAST_NEWEST`), enough for Figo's
-    279 ms gap to show whole, and the lead is taken as measured. At 100 ms past it
-    the gap showed barely half, and a lead past that reach held players there until
-    each snapshot came: motion in steps of the snapshot rate, smooth frames that felt
-    like a low frame rate. Test builds 3 and 4 instead fitted each player's lead
-    under how far its guess reached and eased it (`LeadFit`), and cut the reach of
-    a player whose guesses missed (a duellist turning every swing) to as little as a
-    quarter: the player jumped back and forth as that reach changed (build 3), or,
-    eased, sped up and slowed down with it (build 4). Figo's first test client of
-    that day, whose reach and lead never changed, had neither; both are gone.
+  - **The same lead and reach for everyone, never changed.** Every player is carried
+    on at most 100 ms past the newest sample (`MAX_LEAD_PAST_NEWEST`), and the lead
+    is taken as measured; a lead past that reach holds the player there until the
+    next snapshot comes. This is what Figo's first test client did (a 260 ms ping, a
+    285 ms gap, 250 drawn ahead), and it felt right. Later test builds carried
+    players on 150 and then 300 ms, enough to show the whole gap, but guessed so
+    much more that players sank into floors, walked into ledges and jumped back on
+    turns, which traces of the floor and the walls only partly mended. They also
+    fitted each player's lead under how far its guess reached and eased it, and cut
+    the reach of a player whose guesses missed (a duellist turning every swing): the
+    player jumped back and forth as that reach changed, or, eased, sped up and
+    slowed down with it. All of that is gone.
   - **Our prediction collides where they are drawn.** Stock collides with other
     players at `cent->lerpOrigin`, where they are drawn; with the lead that is where
     the server has them when it runs our commands, so led players' boxes are placed
@@ -1141,34 +1142,15 @@ in a remote live game only, never a demo or a local game. Three parts:
     interpolation behind the newest snapshot (and `cl_timeNudge`): at an 80 ms ping
     the gap is about 150 ms, not 40.
   - Within the kept samples the lead is the later pair; past the newest it carries on
-    for at most 300 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
+    for at most 100 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
   server sent with the newest sample (the pose's `trDelta`, which already has a turn
   the newest two samples only average; their speed only when no velocity is sent: a
   zero sent after a velocity is a stop, and carried on at the average, a player who
   stopped ran past where they stood and glided back), falling at the
-  player's `g_gravity` while in the air (`TR_GRAVITY`, about 36 units over 300 ms);
+  player's `g_gravity` while in the air (`TR_GRAVITY`, about 4 units over 100 ms);
   in the air on both of the newest two samples, only as fast as their velocities were
   seen to fall, never faster than gravity nor upwards, so a player a jetpack or water
   holds up is not pulled down each snapshot and glided back.
-  A fall lands on the floor: once a snapshot, for each player in the air, the
-  standing player box (crouched when the standing one starts inside something) is
-  swept across to where the guess ends (at the start's height, stopping at a wall)
-  and down to the lowest the guess goes, only while players are led; the guess
-  falls no lower than what that hits (`SceneEntity::unfloored_fall`,
-  `World::set_floor`). Without it, Toad saw players landing from a jump sink into
-  the ground until the snapshot that showed the landing came. The map's entity
-  solids at the newest snapshot count as floor too (brush models: a `func_static`,
-  `func_breakable`, door or lift, `misc_bsp`, and solid boxes; not players, NPCs or
-  missiles; each only when it can reach the sweep): walkways built as entities are
-  not in the world's brushes, and players landing on them still fell through.
-  A walk is traced the same way, once a snapshot for each player moving on the
-  ground (`SceneEntity::unchecked_walk`, `World::set_way`): the standing box swept
-  along the guess a unit up, and when something stops it, again a step (18 units,
-  `STEPSIZE`) higher, as `PM_StepSlideMove` does. One that gets further high steps up
-  where the low sweep stopped, onto what is under the high sweep's end; otherwise
-  the guess stops at the wall. Untraced, a player who stopped at a wall or stepped
-  onto a ledge was carried on into it, and pulled back when the next snapshot came
-  (testers: players jumped back stepping up), the further the longer the reach.
   Not across a discontinuity, from samples more than 250 ms apart, at more than 3
   units a millisecond (a jump in place), or from a newest sample more than 150 ms
   behind the time drawn before the lead (a player no longer sent holds where last
@@ -1180,13 +1162,12 @@ in a remote live game only, never a demo or a local game. Three parts:
     the guess is kept and, at the next frame's led time (`Lead::now_millis`), the
     player glides from exactly where it was drawn to where the samples now put it over
     100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
-    `cg_errorDecay` does for our own view. A miss over 160 units (a teleport, a
-    respawn) is jumped: a runner's guess carried the whole 300 ms past a sharp turn
-    misses by more than the 96 units that once were the limit.
+    `cg_errorDecay` does for our own view. A miss over 64 units (a teleport, a
+    respawn) is jumped.
   - **Missiles with them** ([missile_lead.rs](../crates/sjk-viewer/src/missile_lead.rs)).
     Missiles are drawn from their trajectories, not the samples; while players are
     led every missile in flight is evaluated as far ahead (the players' lead, at
-    most 300 ms past the newest snapshot), so a shot leaves the led shooter's gun and
+    most 100 ms past the newest snapshot), so a shot leaves the led shooter's gun and
     a flying grapple hook stays at the end of its rope. Its model, trail, light and
     looping sound follow. Each trajectory is traced against the map once
     (`MASK_SOLID`, in 50 ms steps when falling): a bolt or rocket is hidden there
@@ -1220,14 +1201,15 @@ For testers, the console command `highping` prints what it measures and does: th
 switch, the averaged ping, the measured gap beside half the ping, how far other
 players are drawn ahead and how many, how far ahead they really show (the lead
 stops where it would reach past the newest snapshot further than a player is
-carried on), how far past the newest snapshot they are carried on at most (300 ms)
+carried on), how far past the newest snapshot they are carried on at most (100 ms)
 and how long a wrong guess glides, the lost snapshots with the
 packet repeat in force, and the correction smoothing.
 
 It cannot change the ping, nor that the server decides hits on its own time. Figo
 (about 255 ms) and Toad (about 145 ms) tested it on live servers, with the
-`highping` report, through December 2026; the measured gap, the longer reach and
-the landing came from their tests, and the players' feedback was very good.
+`highping` report, through December 2026; the measured gap came from their tests,
+and their verdict that the first build, with the short reach, played best; the
+players' feedback was very good.
 
 ## Prediction regression review, 30/10/2026
 

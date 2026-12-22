@@ -11,9 +11,9 @@
 //!   server decides hits and blocks on where it has players when our commands reach it,
 //!   about half a ping after we drew them; drawn this much later they stand nearer to
 //!   that. When a snapshot shows a guess was wrong (a sharp turn), the player glides to
-//!   it over [`sjk_runtime::CORRECTION_MILLIS`] instead of jumping. The reach is long
-//!   enough that a measured lead is never held between snapshots, and the same for
-//!   every player. Our own player, the one followed,
+//!   it over [`sjk_runtime::CORRECTION_MILLIS`] instead of jumping. The lead and the
+//!   reach are the same for every player: guessing further made players sink into
+//!   floors, walk into ledges and jump back on turns. Our own player, the one followed,
 //!   the vehicle ridden and players standing on a lift or another mover (which would
 //!   be led off it) are drawn as before; one standing on a led player goes with them.
 //!   Missiles, a flying grapple hook and hits on players go with the lead
@@ -39,7 +39,7 @@ pub(crate) const HELP: &str = "Show what the high ping helper measures and does"
 /// The average ping from which other players are led and corrections softened.
 pub(crate) const FROM_PING: f32 = 60.0;
 /// The furthest other players are drawn ahead, in milliseconds.
-pub(crate) const MAX_LEAD: i64 = 400;
+pub(crate) const MAX_LEAD: i64 = 250;
 /// Commands remembered with the time on screen when each was made, waiting for the
 /// snapshot that shows the server ran it.
 const SENT_KEPT: usize = 256;
@@ -73,221 +73,6 @@ pub(crate) struct HighPingHelper {
     leading: bool,
     /// The players drawn as sent this frame; kept to spare a per-frame allocation.
     exempt: Vec<sjk_runtime::EntityId>,
-    /// Floors found this frame for players in the air, `(player, sample time, floor)`.
-    floors: Vec<(sjk_runtime::EntityId, i64, Option<f32>)>,
-    /// What stands in the way of players on the ground this frame, `(player, sample
-    /// time, way)`.
-    ways: Vec<(sjk_runtime::EntityId, i64, sjk_runtime::Way)>,
-    /// Storage for the floor traces.
-    scratch: sjk_bsp::TraceScratch,
-    /// The map's entity solids a fall can land on (brush models: platforms, bridges,
-    /// doors, lifts, `misc_bsp`; breakable boxes), read once a snapshot.
-    solids: Vec<crate::local_prediction::movers::Collider>,
-}
-
-/// The standing player box (`DEFAULT_MINS_2`/`DEFAULT_MAXS_2`) the floor is traced with,
-/// and the crouched top (`CROUCH_MAXS_2`) for one that starts inside something.
-const PLAYER_MINS: [f32; 3] = [-15.0, -15.0, -24.0];
-const PLAYER_MAXS: [f32; 3] = [15.0, 15.0, 40.0];
-const PLAYER_CROUCH_MAXS: [f32; 3] = [15.0, 15.0, 16.0];
-
-/// The floor a player in the air guessed from `start` to `end` lands on: the player box
-/// swept across at the start's height (stopping at a wall), then down to the lowest
-/// the guess goes. A standing box that starts inside something (a crouched jump under
-/// a low ceiling) sweeps again crouched. `None` when nothing is under it within that.
-///
-/// The map's entity solids (`solids`) are floors too: a platform, bridge or walkway
-/// built as a brush entity (`func_static`, `func_breakable`, a door or lift,
-/// `misc_bsp`) is not in the world's brushes, and traced against those alone a player
-/// landing on one was drawn falling through it until the snapshot that showed them
-/// standing came.
-fn floor_under(
-    bsp: &sjk_bsp::Bsp,
-    scratch: &mut sjk_bsp::TraceScratch,
-    solids: &[crate::local_prediction::movers::Collider],
-    start: [f32; 3],
-    end: [f32; 3],
-) -> Option<f32> {
-    let mut bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_MAXS).ok()?;
-    let level = [end[0], end[1], start[2]];
-    let mut across = sweep(bsp, scratch, solids, start, level, bounds);
-    if across.start_solid {
-        bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_CROUCH_MAXS).ok()?;
-        across = sweep(bsp, scratch, solids, start, level, bounds);
-    }
-    if across.start_solid {
-        return None;
-    }
-    let from = across.end_position;
-    let lowest = start[2].min(end[2]) - 1.0;
-    let down = sweep(
-        bsp,
-        scratch,
-        solids,
-        from,
-        [from[0], from[1], lowest],
-        bounds,
-    );
-    (down.fraction < 1.0 && !down.start_solid).then_some(down.end_position[2])
-}
-
-/// `STEPSIZE` (`bg_slidemove.c`): the highest a player steps up without a jump.
-const STEP_SIZE: f32 = 18.0;
-
-/// What stands in the way of a player on the ground carried on from `start` to `end`
-/// over `reach` milliseconds: the player box swept along it (a unit up, so the floor
-/// it slides on is not met), and when something stops it, swept again a step higher,
-/// as `PM_StepSlideMove` does. One that gets further that way steps up where the low
-/// sweep stopped, onto what is under the high one's end; otherwise the low sweep's
-/// stop is a wall. Without it a player who stopped at a wall or stepped onto a ledge
-/// was drawn walking into it until the next snapshot pulled them back.
-fn way_ahead(
-    bsp: &sjk_bsp::Bsp,
-    scratch: &mut sjk_bsp::TraceScratch,
-    solids: &[crate::local_prediction::movers::Collider],
-    start: [f32; 3],
-    end: [f32; 3],
-    reach: i64,
-) -> sjk_runtime::Way {
-    let after = |fraction: f32| (fraction * reach as f32).round() as i64;
-    let lift = |point: [f32; 3], height: f32| [point[0], point[1], point[2] + height];
-    let Some(mut bounds) = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_MAXS).ok() else {
-        return sjk_runtime::Way::default();
-    };
-    let mut low = sweep(
-        bsp,
-        scratch,
-        solids,
-        lift(start, 1.0),
-        lift(end, 1.0),
-        bounds,
-    );
-    if low.start_solid {
-        let Some(crouched) = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_CROUCH_MAXS).ok() else {
-            return sjk_runtime::Way::default();
-        };
-        bounds = crouched;
-        low = sweep(
-            bsp,
-            scratch,
-            solids,
-            lift(start, 1.0),
-            lift(end, 1.0),
-            bounds,
-        );
-    }
-    if low.start_solid || low.fraction >= 1.0 {
-        return sjk_runtime::Way::default();
-    }
-    let blocked = sjk_runtime::Way {
-        blocked_after: Some(after(low.fraction)),
-        step: None,
-    };
-    let up = sweep(bsp, scratch, solids, start, lift(start, STEP_SIZE), bounds);
-    let rise = up.end_position[2] - start[2];
-    if up.start_solid || rise < 1.0 {
-        return blocked;
-    }
-    let high = sweep(
-        bsp,
-        scratch,
-        solids,
-        up.end_position,
-        lift(end, rise),
-        bounds,
-    );
-    if high.start_solid || high.fraction <= low.fraction + 1e-3 {
-        return blocked;
-    }
-    let landed = high.end_position;
-    let down = sweep(
-        bsp,
-        scratch,
-        solids,
-        landed,
-        lift(landed, -(rise + 1.0)),
-        bounds,
-    );
-    if down.start_solid || down.fraction >= 1.0 {
-        // Nothing under the high sweep's end within a step: it walks off something.
-        return blocked;
-    }
-    let top = down.end_position[2];
-    let start_height = start[2] + (end[2] - start[2]) * low.fraction;
-    sjk_runtime::Way {
-        blocked_after: (high.fraction < 1.0).then(|| after(high.fraction)),
-        step: (top > start_height + 0.5).then(|| (after(low.fraction), top)),
-    }
-}
-
-/// What a box swept from `start` to `end` meets first: the map's brushes or one of
-/// `solids` near the sweep.
-fn sweep(
-    bsp: &sjk_bsp::Bsp,
-    scratch: &mut sjk_bsp::TraceScratch,
-    solids: &[crate::local_prediction::movers::Collider],
-    start: [f32; 3],
-    end: [f32; 3],
-    bounds: sjk_bsp::Aabb,
-) -> Sweep {
-    let mask = sjk_client::pmove::PLAYER_CONTENT_MASK;
-    let world = bsp.trace_box_with(scratch, start, end, bounds, mask);
-    let mut best = Sweep {
-        fraction: world.fraction,
-        end_position: world.end_position,
-        start_solid: world.start_solid,
-    };
-    let low: [f32; 3] =
-        std::array::from_fn(|axis| start[axis].min(end[axis]) + bounds.minimums()[axis]);
-    let high: [f32; 3] =
-        std::array::from_fn(|axis| start[axis].max(end[axis]) + bounds.maximums()[axis]);
-    for solid in solids.iter().filter(|solid| near(bsp, solid, low, high)) {
-        let hit = crate::movement_collision::solid_trace(bsp, solid, start, end, bounds, mask);
-        best.start_solid |= hit.start_solid;
-        if hit.fraction < best.fraction {
-            best.fraction = hit.fraction;
-            best.end_position = hit.end_position;
-        }
-    }
-    best
-}
-
-/// A sweep's first hit ([`sweep`]).
-struct Sweep {
-    fraction: f32,
-    end_position: [f32; 3],
-    start_solid: bool,
-}
-
-/// Whether `solid` can reach into the box from `low` to `high` (a rotated brush model
-/// by the sphere round its bounds), so far ones are not traced.
-fn near(
-    bsp: &sjk_bsp::Bsp,
-    solid: &crate::local_prediction::movers::Collider,
-    low: [f32; 3],
-    high: [f32; 3],
-) -> bool {
-    let (minimums, maximums) = match solid.bounds {
-        Some(bounds) => (bounds.minimums(), bounds.maximums()),
-        None => match bsp.render().models().get(solid.model) {
-            Some(model) if solid.rotated => {
-                let radius = (0..3)
-                    .map(|axis| {
-                        let far = model.minimums[axis].abs().max(model.maximums[axis].abs());
-                        far * far
-                    })
-                    .sum::<f32>()
-                    .sqrt();
-                ([-radius; 3], [radius; 3])
-            }
-            Some(model) => (model.minimums, model.maximums),
-            None => return false,
-        },
-    };
-    (0..3).all(|axis| {
-        solid.origin[axis] + minimums[axis] <= high[axis]
-            && solid.origin[axis] + maximums[axis] >= low[axis]
-    })
 }
 
 impl HighPingHelper {
@@ -601,63 +386,6 @@ impl crate::GpuState {
                 .push(sjk_runtime::EntityId::new(u64::from(vehicle) + 1));
         }
         exempt_standing(snapshot, &mut helper.exempt);
-        // Players in the air land on the floor under their fall, not through it:
-        // traced once a snapshot each, before the lead draws them; none while no one
-        // is led.
-        helper.floors.clear();
-        helper.ways.clear();
-        helper.solids.clear();
-        let leading = helper.lead_millis() > 0;
-        // Players and NPCs only, once a snapshot each: none at all most frames.
-        let traced = |entity: &&sjk_runtime::SceneEntity| {
-            leading
-                && entity.kind == sjk_runtime::EntityKind::Actor
-                && !helper.exempt.contains(&entity.id)
-        };
-        let due =
-            self.live_world.entities().filter(traced).any(|entity| {
-                entity.unfloored_fall().is_some() || entity.unchecked_walk().is_some()
-            });
-        if due {
-            // Not players, NPCs (vehicles among them) nor missiles: only what is
-            // built into the map, at the newest snapshot.
-            let time = snapshot.server_time;
-            helper.solids.extend(
-                sjk_client::legacy_scene_entities(session.game_state(), snapshot)
-                    .filter(|state| !matches!(state.entity_type(), 1 | 3 | 13))
-                    .filter_map(|state| {
-                        crate::local_prediction::movers::Collider::from_entity(
-                            state, time, time, false,
-                        )
-                    }),
-            );
-        }
-        for entity in self.live_world.entities().filter(|_| due) {
-            if entity.kind != sjk_runtime::EntityKind::Actor || helper.exempt.contains(&entity.id) {
-                continue;
-            }
-            if let Some((start, time, end)) = entity.unfloored_fall() {
-                let floor = floor_under(&self.bsp, &mut helper.scratch, &helper.solids, start, end);
-                helper.floors.push((entity.id, time, floor));
-            }
-            if let Some((start, time, end, reach)) = entity.unchecked_walk() {
-                let way = way_ahead(
-                    &self.bsp,
-                    &mut helper.scratch,
-                    &helper.solids,
-                    start,
-                    end,
-                    reach,
-                );
-                helper.ways.push((entity.id, time, way));
-            }
-        }
-        for &(id, time, floor) in &helper.floors {
-            self.live_world.set_floor(id, time, floor);
-        }
-        for &(id, time, way) in &helper.ways {
-            self.live_world.set_way(id, time, way);
-        }
         let gravity = match player.gravity() {
             gravity if gravity > 0 => gravity as f32,
             _ => DEFAULT_GRAVITY,
