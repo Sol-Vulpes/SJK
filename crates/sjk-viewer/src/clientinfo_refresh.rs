@@ -69,7 +69,8 @@ pub(crate) struct ClientInfoWatch {
 
 /// One material list [`ClientInfoWatch::appended`] keeps.
 pub(crate) struct Appended {
-    materials: Vec<ViewerMaterial>,
+    /// Shared with the workers ([`player_loads::Sources::warm`]).
+    materials: Arc<[ViewerMaterial]>,
     base: usize,
     keys: std::ops::Range<usize>,
 }

@@ -587,19 +587,9 @@ const BORROW_SHARE: f32 = 0.6;
 static SOURCES: LazyLock<Mutex<HashMap<String, Option<Arc<RigModel>>>>> =
     LazyLock::new(Mutex::default);
 
-/// Clips fitted to another rig by [`RigModel::borrowed`], by `<rig file>|<source
-/// folder>|<clip>` (lowercase paths); `None` for a skeleton that does not match.
-/// Cleared with [`SOURCES`].
-static BORROWED: LazyLock<Mutex<HashMap<String, Option<Clip>>>> = LazyLock::new(Mutex::default);
-
-/// Drop the clip lenders [`SOURCES`] keeps and the clips fitted from them
-/// ([`BORROWED`]), so the next load reads them again.
+/// Drop the clip lenders [`SOURCES`] keeps, so the next load reads them again.
 pub(crate) fn forget_sources() {
     SOURCES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .clear();
-    BORROWED
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .clear();
@@ -705,6 +695,42 @@ impl Vertex {
     }
 }
 
+/// Another rig whose clips this one plays: how each joint follows it
+/// ([`RigModel::lent_by`]).
+#[derive(Debug)]
+struct Lender {
+    source: Arc<RigModel>,
+    /// Per joint of the borrowing rig; `None` for one the source lacks, which follows
+    /// its parent.
+    joints: Vec<Option<LentJoint>>,
+}
+
+/// How a joint takes its place from the lending rig's joint of the same name.
+#[derive(Clone, Copy, Debug)]
+struct LentJoint {
+    from: usize,
+    /// From the source joint's bind rotation to this one's.
+    turn: Mat3A,
+    /// For the root and the joint under it, which move as the source's do: this joint's
+    /// bind position from the source's.
+    offset: Option<Vec3A>,
+}
+
+/// A clip made on another rig, posed on that rig and carried over every frame
+/// ([`RigModel::lent_pose`]).
+#[derive(Debug)]
+struct Borrowed {
+    lender: Arc<Lender>,
+    /// The clip's index in the lender's.
+    clip: usize,
+}
+
+impl Borrowed {
+    fn clip(&self) -> &Clip {
+        &self.lender.source.clips[self.clip]
+    }
+}
+
 /// A loaded rig model: joints, bone map and surfaces, shared by every actor wearing it.
 #[derive(Debug)]
 pub(crate) struct RigModel {
@@ -724,7 +750,11 @@ pub(crate) struct RigModel {
     chains: dynamics::Chains,
     /// The joints that look at the player's look target.
     eyes: eyes::Eyes,
+    /// Its own clips.
     pub(crate) clips: Vec<Clip>,
+    /// The installed emotes' clips made on other rigs ([`Self::borrow_clips`]), played
+    /// under the indices after its own.
+    borrowed: Vec<Borrowed>,
     pub(crate) surfaces: Vec<Surface>,
     /// Its body measured on the driver's bones, for a rig loaded to lend its clips
     /// to stock models ([`body`]).
@@ -1016,202 +1046,195 @@ impl RigModel {
         }
         let shells = outline::shells(&rig.surfaces, &manifest.outlines);
         rig.surfaces.extend(shells);
-        rig.borrow_clips(vfs, directory, &path, driver);
+        rig.borrow_clips(vfs, directory, driver);
         Ok(rig)
     }
 
     /// Take the clips of the installed emotes made on other rig models (their file's
-    /// `rig`) that this skeleton can play ([`Self::borrowed`]).
+    /// `rig`) that this skeleton can play ([`Self::lend`]).
     ///
-    /// Each clip is fitted once per rig file and source (kept in [`BORROWED`] until
-    /// `rig_reload`), on all cores: one by one, four rig models on JoF fitted about
-    /// 80 clips each at about 6 ms a clip, 2.4 s of a join's loading screen
-    /// (11/11/2026).
-    fn borrow_clips(&mut self, vfs: &VirtualFileSystem, directory: &str, path: &str, driver: &Gla) {
+    /// Nothing is made here but how the joints pair up. Until 22/12/2026 each clip was
+    /// baked onto this skeleton and kept twice, 60 bytes a joint and frame: about 200 MB
+    /// for each rig model worn on a server, with 72 emotes installed.
+    fn borrow_clips(&mut self, vfs: &VirtualFileSystem, directory: &str, driver: &Gla) {
         let started = std::time::Instant::now();
         let catalogue = crate::emotes::lock().catalogue.clone();
         let catalogue = catalogue.unwrap_or_else(|| crate::emotes::load(vfs));
-        let target = path.to_ascii_lowercase();
-        // (cache key, emote id, source folder, source, clip index): fitted below.
-        let mut jobs: Vec<(String, String, String, Arc<RigModel>, usize)> = Vec::new();
-        let mut cached = 0usize;
+        let mut lenders: Vec<(String, Arc<Lender>)> = Vec::new();
         for emote in catalogue {
             if emote.clip.is_empty() || emote.rig.is_empty() {
                 continue;
             }
             let source_directory = format!("models/players/{}", emote.rig);
+            // Two emotes can lend one clip name; the first that fits is kept.
             if source_directory.eq_ignore_ascii_case(directory)
-                || self.clips.iter().any(|clip| clip.name == emote.clip)
+                || self.clip_named(&emote.clip).is_some()
             {
                 continue;
             }
-            let key = format!(
-                "{target}|{}|{}",
-                source_directory.to_ascii_lowercase(),
-                emote.clip
-            );
-            let known = BORROWED
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .get(&key)
-                .cloned();
-            if let Some(known) = known {
-                if let Some(clip) = known {
-                    self.clips.push(clip);
-                    cached += 1;
+            let known = lenders
+                .iter()
+                .find(|(known, _)| known.eq_ignore_ascii_case(&source_directory));
+            let lender = match known {
+                Some((_, lender)) => lender.clone(),
+                None => {
+                    let Some(source) = source_rig(vfs, &source_directory, driver) else {
+                        continue;
+                    };
+                    let lender = Arc::new(self.lent_by(source));
+                    lenders.push((source_directory.clone(), lender.clone()));
+                    lender
                 }
-                continue;
-            }
-            let Some(source) = source_rig(vfs, &source_directory, driver) else {
-                continue;
             };
-            let Some(index) = source.clips.iter().position(|clip| clip.name == emote.clip) else {
+            let clips = &lender.source.clips;
+            let Some(index) = clips.iter().position(|clip| clip.name == emote.clip) else {
                 crate::log::progress(format_args!(
                     "rig model {directory}: emote {}: {source_directory} has no clip {:?}",
                     emote.id, emote.clip
                 ));
                 continue;
             };
-            jobs.push((key, emote.id.clone(), source_directory, source, index));
-        }
-        let fitted = {
-            let this = &*self;
-            let workers = std::thread::available_parallelism()
-                .map_or(4, usize::from)
-                .clamp(1, 8)
-                .min(jobs.len().max(1));
-            let chunk = jobs.len().div_ceil(workers).max(1);
-            std::thread::scope(|scope| {
-                let handles: Vec<_> = jobs
-                    .chunks(chunk)
-                    .map(|part| {
-                        scope.spawn(move || {
-                            part.iter()
-                                .map(|(_, _, _, source, index)| {
-                                    this.borrowed(source, &source.clips[*index])
-                                })
-                                .collect::<Vec<_>>()
-                        })
-                    })
-                    .collect();
-                handles
-                    .into_iter()
-                    .flat_map(|handle| handle.join().unwrap_or_default())
-                    .collect::<Vec<_>>()
-            })
-        };
-        let mut names = Vec::new();
-        let mut borrowed = BORROWED
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        for ((key, id, source_directory, _, _), clip) in jobs.into_iter().zip(fitted) {
-            match &clip {
-                // Two emotes can lend one clip name; the first that fits is kept.
-                Some(clip) if self.clips.iter().any(|kept| kept.name == clip.name) => {}
-                Some(clip) => {
-                    names.push(clip.name.clone());
-                    self.clips.push(clip.clone());
-                }
-                None => crate::log::progress(format_args!(
-                    "rig model {directory}: emote {id}: the skeleton of {source_directory} \
-                     does not match"
-                )),
+            if !self.lend(lender, index) {
+                crate::log::progress(format_args!(
+                    "rig model {directory}: emote {}: the skeleton of {source_directory} \
+                     does not match",
+                    emote.id
+                ));
             }
-            borrowed.insert(key, clip);
         }
-        drop(borrowed);
-        if !names.is_empty() || cached > 0 {
+        if !self.borrowed.is_empty() {
             crate::log::progress(format_args!(
-                "rig model {directory}: borrowed {} clips ({} fitted, {cached} kept) in {:.1} ms{}{}",
-                names.len() + cached,
-                names.len(),
+                "rig model {directory}: borrowed {} clips of {} rigs in {:.1} ms",
+                self.borrowed.len(),
+                lenders.len(),
                 started.elapsed().as_secs_f64() * 1_000.0,
-                if names.is_empty() { "" } else { ": " },
-                names.join(", ")
             ));
         }
     }
 
-    /// `clip` of rig `source` played on this rig: each joint named as one of the
+    /// How this rig plays the clips of `source`: each joint named as one of the
     /// source's turns from its own bind pose as that one turns from the source's
     /// (model space, so bone rolls may differ), keeping this rig's bone lengths; the
     /// root and the joint under it (Unreal's root and pelvis) also move as the
-    /// source's do. Joints the source lacks follow their parent. `None` when fewer
-    /// than [`BORROW_SHARE`] of the joints the clip moves are found here.
-    pub(crate) fn borrowed(&self, source: &RigModel, clip: &Clip) -> Option<Clip> {
+    /// source's do. Joints the source lacks follow their parent.
+    fn lent_by(&self, source: Arc<RigModel>) -> Lender {
         let names: HashMap<&str, usize> = source
             .joints
             .iter()
             .enumerate()
             .map(|(index, joint)| (joint.name.as_str(), index))
             .collect();
-        let found: Vec<Option<usize>> = self
+        let near_the_root = |joint: usize| {
+            let above = |joint: usize| source.joints[joint].parent;
+            above(joint).and_then(above).is_none()
+        };
+        let joints = self
             .joints
             .iter()
-            .map(|joint| names.get(joint.name.as_str()).copied())
+            .map(|joint| {
+                let from = *names.get(joint.name.as_str())?;
+                let bind = &source.joints[from].bind;
+                Some(LentJoint {
+                    from,
+                    turn: bind.matrix3.inverse() * joint.bind.matrix3,
+                    offset: near_the_root(from).then(|| joint.bind.translation - bind.translation),
+                })
+            })
             .collect();
+        Lender { source, joints }
+    }
+
+    /// Borrow `lender`'s clip `clip`; `false` when fewer than [`BORROW_SHARE`] of the
+    /// joints it moves are found here.
+    fn lend(&mut self, lender: Arc<Lender>, clip: usize) -> bool {
+        let source = &lender.source;
+        let played = &source.clips[clip];
         let moved = (0..source.joints.len())
-            .filter(|&index| clip.animates(index))
+            .filter(|&index| played.animates(index))
             .count();
-        let shared = found
+        let shared = lender
+            .joints
             .iter()
             .flatten()
-            .filter(|&&index| clip.animates(index))
+            .filter(|joint| played.animates(joint.from))
             .count();
         if moved == 0 || (shared as f32) < moved as f32 * BORROW_SHARE {
-            return None;
+            return false;
         }
-        let depth = |joints: &[Joint], mut index: usize| {
-            let mut depth = 0;
-            while let Some(parent) = joints[index].parent {
-                depth += 1;
-                index = parent;
-            }
-            depth
+        self.borrowed.push(Borrowed { lender, clip });
+        true
+    }
+
+    /// The clip named `name`, its own first, and the index it is played under.
+    fn clip_named(&self, name: &str) -> Option<(usize, &Clip)> {
+        self.clips
+            .iter()
+            .chain(self.borrowed.iter().map(Borrowed::clip))
+            .enumerate()
+            .find(|(_, clip)| clip.name == name)
+    }
+
+    /// Whether it can play any clip, its own or borrowed.
+    pub(crate) fn has_clips(&self) -> bool {
+        !self.clips.is_empty() || !self.borrowed.is_empty()
+    }
+
+    /// Every joint's model-space pose while playing the clip of index `clip` at `time`,
+    /// into `out` (`lent` holds the lending rig's); `false` when there is no such clip.
+    fn play_pose(
+        &self,
+        clip: usize,
+        time: f32,
+        lent: &mut Vec<Affine3A>,
+        out: &mut Vec<Affine3A>,
+    ) -> bool {
+        if let Some(own) = self.clips.get(clip) {
+            self.clip_pose(own, time, out);
+            return true;
+        }
+        let Some(borrowed) = clip
+            .checked_sub(self.clips.len())
+            .and_then(|index| self.borrowed.get(index))
+        else {
+            return false;
         };
-        let times = clip.key_times();
-        let mut posed = Vec::new();
-        let mut frames = Vec::with_capacity(times.len());
-        for &time in &times {
-            source.clip_pose(clip, time, &mut posed);
-            let mut global = vec![Affine3A::IDENTITY; self.joints.len()];
-            for &index in &self.order {
-                let joint = &self.joints[index];
-                let follow = match joint.parent {
-                    Some(parent) => global[parent] * joint.local,
-                    None => joint.bind,
-                };
-                global[index] = match found[index] {
-                    Some(from) => {
-                        let model = &source.joints[from];
-                        let matrix3 =
-                            posed[from].matrix3 * model.bind.matrix3.inverse() * joint.bind.matrix3;
-                        let translation = if depth(&source.joints, from) <= 1 {
-                            joint.bind.translation + posed[from].translation
-                                - model.bind.translation
-                        } else {
-                            follow.translation
-                        };
-                        Affine3A {
-                            matrix3,
-                            translation,
-                        }
+        self.lent_pose(borrowed, time, lent, out);
+        true
+    }
+
+    /// [`Self::clip_pose`] of a clip of another rig: posed there, then carried over
+    /// ([`Self::lent_by`]).
+    fn lent_pose(
+        &self,
+        borrowed: &Borrowed,
+        time: f32,
+        lent: &mut Vec<Affine3A>,
+        out: &mut Vec<Affine3A>,
+    ) {
+        let lender = &borrowed.lender;
+        lender.source.clip_pose(borrowed.clip(), time, lent);
+        out.clear();
+        out.resize(self.joints.len(), Affine3A::IDENTITY);
+        for &index in &self.order {
+            let joint = &self.joints[index];
+            let follow = match joint.parent {
+                Some(parent) => out[parent] * joint.local,
+                None => joint.bind,
+            };
+            out[index] = match &lender.joints[index] {
+                Some(from) => {
+                    let posed = &lent[from.from];
+                    Affine3A {
+                        matrix3: posed.matrix3 * from.turn,
+                        translation: match from.offset {
+                            Some(offset) => posed.translation + offset,
+                            None => follow.translation,
+                        },
                     }
-                    None => follow,
-                };
-            }
-            frames.push(
-                self.joints
-                    .iter()
-                    .enumerate()
-                    .map(|(index, joint)| match joint.parent {
-                        Some(parent) => global[parent].inverse() * global[index],
-                        None => joint.above.inverse() * global[index],
-                    })
-                    .collect(),
-            );
+                }
+                None => follow,
+            };
         }
-        Some(Clip::from_frames(&clip.name, &times, &frames))
     }
 
     /// Every joint's model-space pose while playing `clip` at `time`, into `out`.
@@ -1646,6 +1669,7 @@ impl RigModel {
             chains,
             eyes,
             clips,
+            borrowed: Vec::new(),
             surfaces,
             body: None,
             left_grip: None,
@@ -1699,10 +1723,10 @@ impl RigModel {
         remaining: Option<f32>,
         looping: bool,
     ) -> Option<ClipPlay> {
-        let index = self.clips.iter().position(|clip| clip.name == name)?;
+        let (index, clip) = self.clip_named(name)?;
         Some(ClipPlay::new(
             index,
-            self.clips[index].duration,
+            clip.duration,
             seconds,
             remaining,
             looping,
@@ -1759,6 +1783,7 @@ impl RigModel {
             pose,
             retarget,
             clip,
+            lent,
             palette,
             blended,
             dynamics: chain_state,
@@ -1796,7 +1821,7 @@ impl RigModel {
         let ground = planted.map(|(ground, _)| ground);
         *blended = false;
         if let Some(play) = play.filter(|play| play.weight > 0.0)
-            && let Some(source) = self.clips.get(play.clip)
+            && self.play_pose(play.clip, play.time, lent, clip)
         {
             // A clip's pose is the rig's own, standing where its bind pose stands;
             // the driver's pelvis says how far its animations sink the body.
@@ -1810,7 +1835,6 @@ impl RigModel {
                 let offset = offset.get_or_insert(Vec3A::ZERO);
                 offset.z = ground - feet.rig_sole;
             }
-            self.clip_pose(source, play.time, clip);
             retarget.clone_from(pose);
             for ((pose, retarget), clip) in pose.iter_mut().zip(retarget.iter()).zip(clip.iter()) {
                 let mut clip = *clip;
@@ -2090,6 +2114,8 @@ pub(crate) struct Scratch {
     /// clip's own.
     retarget: Vec<Affine3A>,
     clip: Vec<Affine3A>,
+    /// The joints of the rig a borrowed clip was made on ([`RigModel::lent_pose`]).
+    lent: Vec<Affine3A>,
     /// Whether `pose` holds a clip (`retarget` is then valid).
     blended: bool,
     /// This frame's skinning matrices, one per joint.

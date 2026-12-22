@@ -5,8 +5,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Process-unique immutable source identity and the reader's asset-size limit.
 ///
-/// Pair with a normalized virtual path. Clones share identities; independently opened
-/// mounts do not, even if their names match. Loose files deliberately have no identity:
+/// Pair with a normalized virtual path. Clones share identities, and so do mounts of one
+/// PK3 that stayed open and unchanged between them ([`super::pk3_source`]); other mounts do
+/// not, even if their names match. Loose files deliberately have no identity:
 /// their contents can change in place. Mounted archives must remain immutable until remount.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct AssetCacheIdentity(u64, u64);

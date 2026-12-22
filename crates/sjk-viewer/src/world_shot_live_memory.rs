@@ -46,6 +46,47 @@ fn print_memory(label: &str) {
     }
 }
 
+/// `count` bots by name, for a full server: thirty retail models, then the same again.
+pub(super) fn bot_names(count: usize) -> Vec<String> {
+    [
+        "Jedi",
+        "Kyle",
+        "Luke",
+        "Tavion",
+        "Desann",
+        "Reborn",
+        "Alora",
+        "Cultist",
+        "Galak",
+        "Lannik",
+        "Rax",
+        "Shadowtrooper",
+        "Snowtrooper",
+        "Stormtrooper",
+        "Swamptrooper",
+        "Boba",
+        "Chiss",
+        "Gran",
+        "Noghri",
+        "Reelo",
+        "Rodian",
+        "Trandoshan",
+        "Tusken",
+        "Weequay",
+        "Chewbacca",
+        "Jan",
+        "Morgan",
+        "Rosh",
+        "Ugnaught",
+        "Prisoner",
+    ]
+    .iter()
+    .cycle()
+    .take(count)
+    .map(|bot| (*bot).to_owned())
+    .collect()
+}
+
 #[test]
 #[ignore = "renders with the GPU, the installed game data named by JKA_GAME_DATA and a local sjk-server named by JKA_DEDICATED"]
 fn live_map_memory() {
@@ -90,43 +131,7 @@ fn live_map_memory() {
                 map: map.to_owned(),
                 gametype: "ffa",
                 hostname: "SJK memory".into(),
-                bots: [
-                    "Jedi",
-                    "Kyle",
-                    "Luke",
-                    "Tavion",
-                    "Desann",
-                    "Reborn",
-                    "Alora",
-                    "Cultist",
-                    "Galak",
-                    "Lannik",
-                    "Rax",
-                    "Shadowtrooper",
-                    "Snowtrooper",
-                    "Stormtrooper",
-                    "Swamptrooper",
-                    "Boba",
-                    "Chiss",
-                    "Gran",
-                    "Noghri",
-                    "Reelo",
-                    "Rodian",
-                    "Trandoshan",
-                    "Tusken",
-                    "Weequay",
-                    "Chewbacca",
-                    "Jan",
-                    "Morgan",
-                    "Rosh",
-                    "Ugnaught",
-                    "Prisoner",
-                ]
-                .iter()
-                .cycle()
-                .take(bots)
-                .map(|bot| (*bot).to_owned())
-                .collect(),
+                bots: bot_names(bots),
                 bot_skill: 1,
                 fraglimit: 0,
                 timelimit: 0,

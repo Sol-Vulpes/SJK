@@ -307,6 +307,7 @@ mod holstered_sabers;
 mod identity_command;
 mod identity_frame;
 mod illuminate;
+mod image_shrink;
 mod inline_code;
 mod installed_models;
 mod jetpack;
@@ -1129,6 +1130,16 @@ impl GpuState {
         let map_effects = active_game_state
             .map_or_else(LegacyMapEffects::empty, LegacyMapEffects::from_game_state);
         let missile_effects = missile_trails::load(active_game_state, &vfs);
+        let shaders = Arc::new(shaders);
+        let effect_atlas = particle_atlas::prepare_ahead(
+            Arc::clone(&vfs),
+            Arc::clone(&shaders),
+            map_effects
+                .effect_names()
+                .chain(missile_effects.effect_names())
+                .map(str::to_owned)
+                .collect(),
+        )?;
         let size = PhysicalSize::new(target_size[0].max(1), target_size[1].max(1));
         let localization = Localization::load(&vfs);
         menu::attach_world(&mut client_menu, Arc::clone(&vfs), &bsp, console.as_ref());
@@ -1463,20 +1474,7 @@ impl GpuState {
             bsp.render().lightmap_count()
         ));
         let particle_layout = particle_atlas::layout(&device);
-        let required_effect_shaders = effect_assets::required_shaders(
-            &vfs,
-            map_effects
-                .effect_names()
-                .chain(missile_effects.effect_names()),
-        );
-        let mut particle_atlas = particle_atlas::create(
-            &device,
-            &queue,
-            &particle_layout,
-            &vfs,
-            &shaders,
-            &required_effect_shaders,
-        )?;
+        let mut particle_atlas = effect_atlas.finish(&device, &queue, &particle_layout)?;
         let effect_geometry = effect_geometry_gpu::Runtime::new(
             &device,
             &camera_layout,
@@ -1845,7 +1843,7 @@ impl GpuState {
             black_sabers: Default::default(),
             siege_sabers: Default::default(),
             holster_server: Default::default(),
-            shaders: Arc::new(shaders),
+            shaders,
             decal_surfaces,
             map_edits: Default::default(),
             mystery_boxes: Default::default(),

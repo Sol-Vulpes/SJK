@@ -66,10 +66,11 @@ pub(crate) fn world_input(
     let directory = tempfile::tempdir().expect("a profile directory");
     let mut console =
         console::ViewerConsole::new(directory.path().join("config.cfg")).expect("a console");
-    // A throwaway profile must not register an identity with the hub or look
-    // for updates.
+    // A throwaway profile must not register an identity with the hub, look for
+    // updates or show itself on the Discord status of whoever runs it.
     console.set_cvar("cl_identity", "0");
     console.set_cvar("cl_autoUpdate", "0");
+    console.set_cvar(crate::discord_presence::CVAR, "0");
     // Nor stop at the alpha notice, unless a shot asks for it.
     console.set_cvar(
         crate::alpha_notice_card::CVAR,
@@ -302,6 +303,9 @@ mod live_memory;
 #[cfg(test)]
 #[path = "world_shot_movers.rs"]
 mod movers;
+#[cfg(test)]
+#[path = "world_shot_world_build_cost.rs"]
+mod world_build_cost;
 
 #[path = "world_shot_illuminate.rs"]
 mod holocron;
