@@ -50,6 +50,11 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Less stutter when a player with a detailed model joins or changes model: the model goes to the graphics card in small steps (at most 4 ms in one frame, 6 to 32 before), and the pictures of a model already on the server are no longer prepared again _(Sol)_
 - Maps load faster, those with many lamps most of all: on Sol's PC with source lighting `t1_fatal` takes 5 seconds instead of 7.5 and JoFTempleNight 6 instead of 10 _(Sol)_
 - Starting SJK, joining and changing map are quicker with many PK3s installed: each is opened once instead of at every load _(Sol)_
+- Small text is sharper: thin letters no longer lose a stroke at 1080p ("ident ty" for "identity"), and dark words on gold buttons are no longer smeared _(Sol)_
+- Larger or wider menu text (Settings > Interface) no longer cuts or overlaps words in the Collection, the Forge's shop and the quick wheel's editor _(Sol)_
+- The HUD shows your score once with the game HUD, instead of beside and over the Force gauge; medals for kills stand under a running vote, not on it; and a black name can be read on the player card and the vote _(Sol)_
+- The scoreboard's server name, limits and time can be read over a bright sky _(Sol)_
+- Clearer menus: the SJK identity is in Settings' simple list and every text that sends you to a setting names one you can find there; the chat says only why it is off; keys are named the same on every page; "1 minute", not "1 minutes"; and the Holocrons and Cards pages say that holocrons drop on any server _(Sol)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026
 

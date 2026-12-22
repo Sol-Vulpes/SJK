@@ -106,6 +106,28 @@ change: PK3s opened once on several threads; textures, effects and lamps made in
 test: Load JoFTempleNight or t1_fatal: quicker than before, and the lights look the same.
 test: Join a server that sends a PK3: it is found and used at once.
 
+[sharper-text]
+area: Menus & settings
+title: Sharper small text, no smeared gold buttons (22/12/2026)
+change: Letters keep their soft edges; dark letters in the menus have no shadow.
+test: At your size, look at small grey lines and gold buttons (Next, Buy, Equip).
+test: Settings > Interface, larger text and spacing: Collection, Forge and wheel editor cut nothing.
+
+[one-hud-score]
+area: HUD
+title: One score, feats under a vote, black names readable (22/12/2026)
+change: "SCORE" over the Force gauge only shows with team scores or once moved (cg_drawScoreX/Y).
+test: Game HUD in FFA: the score shows once. Team FFA or CTF: the team scores still show.
+test: Call a vote and get a double kill: the medal stands under the vote card.
+
+[menu-words]
+area: Menus & settings
+title: Scoreboard header, key hints and directions (22/12/2026)
+change: One wording for every key hint; texts name a setting that Settings' simple list shows.
+test: Scoreboard on a map with a bright sky: the lines at the top read well, at 4:3 too.
+test: Settings (simple): SJK identity is under General. Esc menu: Tab says next area.
+test: Collection > Kybers: the way out at the top has no Esc key, as Esc goes to the hall.
+
 [devmap-gametype]
 area: Console & chat
 title: devmap starts in the game type g_gametype names (Sanjisan, #522, 22/12/2026)

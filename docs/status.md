@@ -1,3 +1,20 @@
+## Interface: sharper text and a page by page review (22/12/2026)
+
+`personal/xmas-ui`, from off-screen pictures of the menus, the HUD and the scoreboard at
+1080p, 4:3 and with larger text, looked at one by one ([sjk-ui.md](sjk-ui.md)):
+
+- a vector glyph's quad reaches one pixel past its ink, inside its gutter in the atlas
+  ([rendering.md](rendering.md)): strokes thinner than a pixel were lost. The bitmap game
+  fonts are unchanged, and there are no more draws or vertices;
+- widths are measured with the player's text size and letter spacing in the Collection, the
+  Forge's shop, the headings and the quick wheel's editor;
+- with the game HUD the score shows once; feats stand under a vote's card; the player card
+  and the vote card lift black names as the menus do;
+- the scoreboard's top ground keeps its depth behind the small lines;
+- one wording for the key hints, and directions that name a row of Settings' simple list.
+
+Verified: unit tests and the pictures before and after. Not verified: the game itself.
+
 ## Memory, joining players and map loads (22/12/2026)
 
 `personal/xmas-perf`; every number is from Sol's PC (RTX 5080), old and new builds run in
