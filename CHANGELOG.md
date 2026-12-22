@@ -33,6 +33,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - Box hunt: a JA+ `amkiss` now takes out the one kissed, not always the hunter: the mark's kiss still puts a hunter out, and a hunter who kisses the mark hunts them, as a kill does _(Sanjisan)_
+- Box hunt: the mark no longer loses the mark for opening the chat a moment: they count as away only after 10 seconds in it; staying in it 30 seconds still blows them up _(Sanjisan)_
 
 ## 2026.1222.1 (Beta) | 22/12/2026
 

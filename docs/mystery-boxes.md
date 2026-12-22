@@ -309,6 +309,11 @@ getting tagged for the hunt"). Three holes let it happen, and each is closed:
 
 The second and third need the hub's `hunt-in-play`; without it the first alone applies.
 
+**A moment in the chat keeps the mark** (22/12/2026): the chat made the mark away at once,
+so opening it within those 20 seconds lost them the mark. A mark who opens the chat is now
+away only after 10 seconds in it (`hunt::CHAT_GRACE`; closing it starts the count again).
+One already typing when picked is still away at once and handed on.
+
 **In play** (Sol, 31/10/2026; before, 2 players with the toy on, away or not): every read
 of the hunt says whether the player is away: typing in the chat, in a menu, the console
 or a dialog, spectating or following someone, at the intermission, or idle two minutes

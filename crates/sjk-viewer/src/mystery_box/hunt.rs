@@ -43,6 +43,10 @@ const IDLE: Duration = Duration::from_secs(15);
 /// (the hub hands an away mark on after a minute; this comes first).
 const CHAT_LIMIT: Duration = Duration::from_secs(30);
 const CHAT_WARN: Duration = Duration::from_secs(20);
+/// How long the mark may have the chat open before it makes them away: the hub hands a
+/// mark away within 20 seconds of the pick on at once, so a chat opened for a moment
+/// lost them the mark (22/12/2026).
+const CHAT_GRACE: Duration = Duration::from_secs(10);
 /// The sound source of a mark's explosion, past the alarm's.
 const BLAST_SOURCE: sjk_audio::SourceId = sjk_audio::SourceId(super::SOURCE_BASE | 0x1_0001);
 /// How long after telling the hub the player is out a read that still has them in the
@@ -102,6 +106,9 @@ pub(crate) struct Hunt {
     /// Since when the player, the mark, has been typing in the chat, and whether they
     /// were warned.
     typing: Option<(Instant, bool)>,
+    /// Since when the player has had the chat open, and whether they were the mark as
+    /// they opened it ([`Hunt::chat_away`]).
+    chat_open: Option<(Instant, bool)>,
     /// The hunter's kiss the player, the mark, already told the hub of, while it lasts:
     /// one report a kiss.
     kiss_told: bool,
@@ -228,6 +235,18 @@ impl Hunt {
         if let Some((_, state)) = &mut self.state {
             state.chasers.retain(|chaser| *chaser != slot);
         }
+    }
+
+    /// Whether the chat makes the player away at `now` (`typing` or not): at once, but
+    /// for a mark (`marked`) who opened it as the mark, after [`CHAT_GRACE`]. One already
+    /// typing when picked is away at once, so the hub still hands the mark on.
+    fn chat_away(&mut self, typing: bool, marked: bool, now: Instant) -> bool {
+        if !typing {
+            self.chat_open = None;
+            return false;
+        }
+        let (since, as_mark) = *self.chat_open.get_or_insert((now, marked));
+        !(marked && as_mark) || now.saturating_duration_since(since) >= CHAT_GRACE
     }
 
     /// Whether the player, the mark on slot `own` still in the chase, has stayed in the
@@ -483,10 +502,13 @@ impl GpuState {
     ) {
         let on = self.box_hunt.on();
         // Away: not playing (a menu, the console, spectating, idle two minutes), typing
-        // in the chat, or, but for the mark, hands off the keys and the mouse for [`IDLE`].
+        // in the chat (the mark after [`CHAT_GRACE`]), or, but for the mark, hands off the
+        // keys and the mouse for [`IDLE`].
         let marked = on && self.mystery_boxes.hunt.marked(own);
+        let typing = self.chat.is_typing();
+        let chat_away = self.mystery_boxes.hunt.chat_away(typing, marked, now);
         let away = !self.actively_playing(now)
-            || self.chat.is_typing()
+            || chat_away
             || idle(crate::holocrons::activity::since_input(now), marked);
         let hunt = &mut self.mystery_boxes.hunt;
         if on && hunt.away != Some(away) {
@@ -1022,6 +1044,23 @@ mod tests {
             blown_words((1, 6), false, (None, false), "Kyle", "a hunter").1,
             "Box hunt: the mark, Kyle^7, blew up for cheating. The hunt is off"
         );
+    }
+
+    #[test]
+    fn a_moment_in_the_chat_does_not_make_the_mark_away() {
+        let now = Instant::now();
+        let mut hunt = Hunt::default();
+        // A hunter is away at once, and so is one picked while typing.
+        assert!(hunt.chat_away(true, false, now));
+        assert!(hunt.chat_away(true, true, now));
+        assert!(!hunt.chat_away(false, true, now));
+        // The mark who opens the chat has a while, each time they open it.
+        assert!(!hunt.chat_away(true, true, now));
+        assert!(hunt.chat_away(true, true, now + CHAT_GRACE));
+        assert!(!hunt.chat_away(false, true, now + CHAT_GRACE));
+        assert!(!hunt.chat_away(true, true, now + CHAT_GRACE));
+        // No longer the mark: away as any hunter typing is.
+        assert!(hunt.chat_away(true, false, now + CHAT_GRACE));
     }
 
     #[test]
