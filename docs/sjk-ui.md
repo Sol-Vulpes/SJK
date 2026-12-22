@@ -2858,7 +2858,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the player's credits at the panel's top right (the credits' mark and the sum, "credits"
   under), the chosen tier's description and in gold what opening one gives ("Opening it
   gives a sealed card and 30 to 50 credits."), "Next holocron in about 20 minutes of play" with "3 of 8 in 24 h" and
-  a gold bar, and "Recent holocrons" (times in UTC): the newest ten in two columns, each a
+  a gold bar, and "Recent holocrons" (in the PC's own time): the newest ten in two columns, each a
   small picture, the tier's name, `dd/mm/yyyy HH:MM` and, for a gift, "Gift from the SJK
   team" with the note; an opened one dimmed with "Opened". Under the caption, centred on
   the holocron, Open (gold, the oldest of the tier chosen) and Open all (n) (outlined, up
@@ -3822,7 +3822,7 @@ window opens on the main menu or over the game menu, after the medal,
 holocron, reload, FPS and log request cards and before the News panel, never in the
 middle of play. Every card is 920 wide from x 500, as tall as what it holds, centred; its
 head is the mark (SJK's logo, or the gift box U+E028 in gold for rewards, 52), a kicker in
-gold (Rajdhani 19) and on the right the date (`dd/mm/yyyy HH:MM`, UTC) or the round; then
+gold (Rajdhani 19) and on the right the date (`dd/mm/yyyy HH:MM`, the PC's own time) or the round; then
 the title (Rajdhani 32, two lines at most). A click outside the card closes the
 announcement and the round list.
 

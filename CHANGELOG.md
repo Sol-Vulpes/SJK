@@ -54,6 +54,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Larger or wider menu text (Settings > Interface) no longer cuts or overlaps words in the Collection, the Forge's shop and the quick wheel's editor _(Sol)_
 - The HUD shows your score once with the game HUD, instead of beside and over the Force gauge; medals for kills stand under a running vote, not on it; and a black name can be read on the player card and the vote _(Sol)_
 - The scoreboard's server name, limits and time can be read over a bright sky _(Sol)_
+- Holocron finds, announcements and reward rounds show the time of your PC, as the Collection's History does; they were in UTC, an hour or more off for most players _(Sol)_
 - Clearer menus: the SJK identity is in Settings' simple list and every text that sends you to a setting names one you can find there; the chat says only why it is off; keys are named the same on every page; "1 minute", not "1 minutes"; and the Holocrons and Cards pages say that holocrons drop on any server _(Sol)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026

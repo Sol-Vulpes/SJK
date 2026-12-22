@@ -885,7 +885,7 @@ impl Panel {
     }
 
     /// The newest holocrons, two to a row: the tier, when it was found (`dd/mm/yyyy
-    /// HH:MM`, UTC) and, for a gift, who gave it and the team's note.
+    /// HH:MM`, in this PC's time) and, for a gift, who gave it and the team's note.
     fn recent(&mut self, frame: &Frame) {
         let s = frame.s;
         kit::heading(
@@ -893,18 +893,8 @@ impl Panel {
             frame,
             RIGHT_X,
             RECENT_Y + 10.0,
-            RIGHT_WIDTH - 130.0,
+            RIGHT_WIDTH,
             &crate::terms::say("Recent holocrons"),
-        );
-        text(
-            &mut self.ui,
-            TextFamily::Body,
-            format_args!("times in UTC"),
-            frame.rect(RIGHT_X + RIGHT_WIDTH - 130.0, RECENT_Y - 4.0, 130.0, 28.0),
-            14.0 * s,
-            color::quiet(),
-            FontWeight::Regular,
-            TextAlign::End,
         );
         if self.data.recent.is_empty() && self.data.total() == Some(0) {
             // None ever (15/11/2026, "Empty states"): how they come, and where.
