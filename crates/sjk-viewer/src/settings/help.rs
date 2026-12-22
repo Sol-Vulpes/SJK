@@ -2161,7 +2161,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "r_drawfog",
-        "The map's own fog: pits and misty rooms, and its haze. Off hides it all; Original          draws it as the game does.",
+        "The map's own fog: pits and misty rooms, and its haze. Off hides it all; Original draws it as the game does.",
     ),
     (
         crate::weather::CLOUDS_CVAR,

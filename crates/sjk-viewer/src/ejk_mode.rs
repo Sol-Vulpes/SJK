@@ -160,7 +160,7 @@ pub(crate) const TABLE: &[Entry] = &[
     entry(
         crate::chat::style::CVAR,
         "classic",
-        "JoF EJK's chat: the message field at the top left with its channels (cl_console.cpp),          the chat box as CG_ChatBox_DrawStrings lays it out (cg_draw.c), plain names, retail's          drop shadow, SJK chat lines as its cl_sjk.cpp shows them",
+        "JoF EJK's chat: the message field at the top left with its channels (cl_console.cpp), the chat box as CG_ChatBox_DrawStrings lays it out (cg_draw.c), plain names, retail's drop shadow, SJK chat lines as its cl_sjk.cpp shows them",
     ),
     entry(
         "cg_chatBoxFontSize",

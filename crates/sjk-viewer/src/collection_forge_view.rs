@@ -1810,18 +1810,17 @@ impl Panel {
         let list = self.forge.craft_list.clone();
         if list.is_empty() {
             let words: std::borrow::Cow<'_, str> = if total == 0 {
-                "You hold every kyber holocrons drop. New ones join the Forge as they                  come."
-                    .into()
+                "You hold every kyber holocrons drop. New ones join the Forge as they come.".into()
             } else if let [skin] = held.as_slice() {
                 // Hub report #305: crafting refuses a held shader, so say why it is missing.
                 format!(
-                    "You hold the {} already. The Forge crafts only kybers you lack; another                      copy comes from holocrons.",
+                    "You hold the {} already. The Forge crafts only kybers you lack; another copy comes from holocrons.",
                     skin.name
                 )
                 .into()
             } else if !held.is_empty() {
                 format!(
-                    "You hold the {} kybers that match already. The Forge crafts only kybers                      you lack; other copies come from holocrons.",
+                    "You hold the {} kybers that match already. The Forge crafts only kybers you lack; other copies come from holocrons.",
                     held.len()
                 )
                 .into()

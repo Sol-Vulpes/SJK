@@ -726,7 +726,7 @@ fn save(directory: &Path, recording: Recording) -> Result<String, String> {
         .map_err(|error| format!("^1ghost: could not save {}: {error}", path.display()))?;
     let confirmed = run.frames.iter().filter(|frame| frame.confirmed).count();
     Ok(format!(
-        "^2ghost: saved {name} ({:.1} s, {} commands, {}% confirmed by the server).          Start: {}.",
+        "^2ghost: saved {name} ({:.1} s, {} commands, {}% confirmed by the server). Start: {}.",
         run.seconds(),
         run.frames.len(),
         confirmed * 100 / run.frames.len(),

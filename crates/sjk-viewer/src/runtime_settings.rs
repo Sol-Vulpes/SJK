@@ -335,7 +335,7 @@ fn fullscreen_for(
                 .and_then(|size| exclusive_video_mode(window, size, refresh));
             if mode.is_none() {
                 eprintln!(
-                    "exclusive fullscreen unavailable at r_resolution {resolution:?};                     using borderless fullscreen"
+                    "exclusive fullscreen unavailable at r_resolution {resolution:?}; using borderless fullscreen"
                 );
             }
             Some(mode.map_or(Fullscreen::Borderless(None), Fullscreen::Exclusive))
