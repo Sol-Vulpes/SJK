@@ -506,6 +506,16 @@ generic pixel and float paths: a 1024x1024 texture's chain takes 3.8 ms instead 
 (`shrink_cost`), the texture preparation of mp/ffa3 123 to 162 ms instead of 177 to 221
 with four workers (`world_build_cost`, Sol's PC, 22/12/2026).
 
+Two more steps of a world's build stopped waiting on 22/12/2026. The effect atlas is read,
+decoded and laid out on a thread of its own while the materials are made
+(`particle_atlas::prepare_ahead`) and only uploaded in its turn: 127 to 135 ms of the build
+before, 11 to 14 after, on Sol's PC (351 ms was the median of players' logs). The threads
+that compile the map's materials (`world_material_build.rs`, `compile_all`) take four at a
+time instead of an equal share each, which left one of them alone with the largest
+pictures: the first build of a map, its pictures not decoded yet, went from 197 to 399 ms
+to 117 to 159 on `t1_fatal` and from 629 to 1346 ms to 400 to 405 on `JoFTempleNight`.
+The whole build of mp/ffa3 went from 1.62 to 1.65 s to 1.37 to 1.44 s.
+
 With texture compression on (`r_textureCompression`, [GPU memory](#gpu-memory)) the
 workers also encode each array's kept levels (those `r_picmip` leaves) into BC1 or BC3
 blocks ([texture_compression.rs](../crates/sjk-viewer/src/texture_compression.rs)), with

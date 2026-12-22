@@ -596,15 +596,27 @@ fn compile_all(
     let workers = std::thread::available_parallelism()
         .map_or(4, |n| n.get())
         .clamp(1, 16);
-    let chunk = materials.len().div_ceil(workers).max(1);
-    let results: Vec<Result<super::forge::CompiledMaterial, String>> =
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = materials
-                .chunks(chunk)
-                .map(|keys| {
-                    scope.spawn(move || {
-                        let mut cache = ImageCache::with_capacity(64);
-                        keys.iter()
+    // Each thread takes the next few as it is done: with equal shares, one thread held the
+    // others up over the maps' largest pictures.
+    const TAKE: usize = 4;
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut parts: Vec<(usize, Vec<_>)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers.min(materials.len().div_ceil(TAKE)))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut cache = ImageCache::with_capacity(64);
+                    let mut parts = Vec::new();
+                    loop {
+                        let first = next.fetch_add(TAKE, std::sync::atomic::Ordering::Relaxed);
+                        let Some(keys) = materials.get(first..) else {
+                            return parts;
+                        };
+                        if keys.is_empty() {
+                            return parts;
+                        }
+                        let compiled: Vec<Result<super::forge::CompiledMaterial, String>> = keys
+                            .iter()
+                            .take(TAKE)
                             .map(|key| {
                                 let lightmap = lightmaps.get(&key.lightmap).unwrap_or(fallback);
                                 compile_material(
@@ -619,17 +631,21 @@ fn compile_all(
                                 )
                                 .map_err(|error| error.to_string())
                             })
-                            .collect::<Vec<_>>()
-                    })
+                            .collect();
+                        parts.push((first, compiled));
+                    }
                 })
-                .collect();
-            handles
-                .into_iter()
-                .flat_map(|handle| handle.join().expect("material thread"))
-                .collect()
-        });
-    results
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().expect("material thread"))
+            .collect()
+    });
+    parts.sort_unstable_by_key(|&(first, _)| first);
+    parts
         .into_iter()
+        .flat_map(|(_, compiled)| compiled)
         .map(|result| result.map(Some).map_err(|e| e.into()))
         .collect()
 }

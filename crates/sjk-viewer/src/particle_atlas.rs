@@ -376,6 +376,44 @@ pub(crate) fn finish(
     }
 }
 
+/// An atlas a thread is preparing while a world is built ([`prepare_ahead`]).
+pub(crate) struct Ahead(std::thread::JoinHandle<Result<Prepared, String>>);
+
+/// Read, decode and lay out the atlas of a world's `effects` (and of the code's own) on a
+/// thread of its own, while the world's build makes its materials: nothing of it needs the
+/// graphics card before [`Ahead::finish`]. One after the other, a join waited 0.35 s more
+/// for it (the median of the players' logs of December 2026).
+pub(crate) fn prepare_ahead(
+    vfs: Arc<VirtualFileSystem>,
+    shaders: Arc<ShaderCatalog>,
+    effects: Vec<String>,
+) -> std::io::Result<Ahead> {
+    std::thread::Builder::new()
+        .name("sjk-effect-atlas".into())
+        .spawn(move || {
+            let required =
+                effect_assets::required_shaders(&vfs, effects.iter().map(String::as_str));
+            prepare(&vfs, &shaders, &required).map_err(|error| error.to_string())
+        })
+        .map(Ahead)
+}
+
+impl Ahead {
+    /// Wait for the atlas and upload it.
+    pub(crate) fn finish(
+        self,
+        device: &wgpu::Device,
+        queue: &crate::frame_queue::FrameQueue,
+        layout: &wgpu::BindGroupLayout,
+    ) -> Result<ParticleAtlas, Box<dyn Error>> {
+        let prepared = self
+            .0
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+        Ok(finish(device, queue, layout, prepared))
+    }
+}
+
 /// The effect atlas being rebuilt on a worker for shaders a new effect needs. A
 /// server that registers effects mid-match (an admin's NPCs, a mod's effects) used to
 /// rebuild the whole atlas inside one frame: every effect picture read, decoded and
