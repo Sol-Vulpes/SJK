@@ -698,8 +698,11 @@ pub(super) fn build(
             CARD_TOKEN,
         );
     });
-    let chat = extras.chat.as_ref().map(|chat| chat.dock.is_typing());
-    keys(canvas, &frame, view.page, extras.focus, chat);
+    let typing = extras
+        .chat
+        .as_ref()
+        .is_some_and(|chat| chat.dock.is_typing());
+    keys(canvas, &frame, view.page, extras.focus, typing);
     text(
         canvas,
         TextFamily::Display,
@@ -892,27 +895,21 @@ fn entries(canvas: &mut MenuCanvas, frame: &Frame, view: &View<'_>, rows: &Rows<
 }
 
 /// The keys of the page, bottom centre: on the main page those of what has the
-/// keyboard (the list, the row, the card or the chat). `chat` says whether the chat is
-/// docked and typed in.
+/// keyboard (the list, the row, the card or the chat), `typing` in the docked chat or not.
 fn keys(
     canvas: &mut MenuCanvas,
     frame: &Frame,
     page: Page,
     focus: Focus,
-    chat: Option<bool>,
+    typing: bool,
 ) -> [f32; 2] {
-    let typing = chat == Some(true);
-    let (list_tab, card_tab) = if chat.is_some() {
-        ("next area", "chat")
-    } else {
-        ("tools and match", "list")
-    };
     let s = frame.s;
     let back = if page == Page::Main { "resume" } else { "back" };
     let enter = match page {
         Page::Players => "report",
         Page::ReportPlayer => "write",
-        _ => "open",
+        Page::Main | Page::CallVote => "open",
+        _ => "select",
     };
     let rows: [(&[&str], &str); 5] = match (page, focus) {
         (Page::Main, _) if typing => [
@@ -924,28 +921,28 @@ fn keys(
         ],
         (Page::Main, Focus::Chat) => [
             (&["Enter"], "type"),
-            (&["Tab"], "list"),
-            (&["Esc"], "list"),
+            (&["Tab"], "next area"),
+            (&["Esc"], "back"),
             (&[], ""),
             (&[], ""),
         ],
         (Page::Main, Focus::List) => [
             (&["Up", "Down"], "choose"),
             (&["1-7"], "open"),
-            (&["Tab"], list_tab),
+            (&["Tab"], "next area"),
             (&["Enter"], enter),
             (&["Esc"], back),
         ],
         (Page::Main, Focus::Row(_)) => [
             (&["Left", "Right"], "choose"),
-            (&["Tab"], "match"),
+            (&["Tab"], "next area"),
             (&["Enter"], "open"),
-            (&["Down", "Esc"], "list"),
+            (&["Down", "Esc"], "back"),
             (&[], ""),
         ],
         (Page::Main, Focus::Card(control)) => [
             (&["Arrows"], "choose"),
-            (&["Tab"], card_tab),
+            (&["Tab"], "next area"),
             (
                 &["Enter"],
                 match control {
@@ -955,7 +952,7 @@ fn keys(
                     Control::Teams | Control::SiegeClass | Control::CallVote => "open",
                 },
             ),
-            (&["Esc"], "list"),
+            (&["Esc"], "back"),
             (&[], ""),
         ],
         _ => [
@@ -1033,7 +1030,7 @@ fn players_table(
     text(
         canvas,
         TextFamily::Body,
-        format_args!("{} on the server.  {line}", Players(roster.count())),
+        format_args!("{} on the server. {line}", Players(roster.count())),
         frame.rect(TABLE_X, TABLE_TITLE_Y + 38.0, TABLE_WIDTH, 24.0),
         17.0 * s,
         colour,
@@ -1052,10 +1049,10 @@ fn players_table(
             align,
         );
     };
-    head(canvas, TABLE_NAME, 400.0, "NAME", TextAlign::Start);
-    head(canvas, TABLE_SCORE - 100.0, 100.0, "SCORE", TextAlign::End);
-    head(canvas, TABLE_PING - 90.0, 90.0, "PING", TextAlign::End);
-    head(canvas, TABLE_HUB, 150.0, "SJK HUB", TextAlign::Start);
+    head(canvas, TABLE_NAME, 400.0, "Name", TextAlign::Start);
+    head(canvas, TABLE_SCORE - 100.0, 100.0, "Score", TextAlign::End);
+    head(canvas, TABLE_PING - 90.0, 90.0, "Ping", TextAlign::End);
+    head(canvas, TABLE_HUB, 150.0, "SJK hub", TextAlign::Start);
     fade_across(
         canvas,
         frame.rect(TABLE_X, TABLE_TOP - 6.0, TABLE_WIDTH, 1.0),
@@ -2680,7 +2677,7 @@ mod tests {
             })
             .collect();
         let has = |wanted: &str| texts.iter().any(|text| text == wanted);
-        assert!(has("POLL  \u{b7}  18 s left"), "{texts:?}");
+        assert!(has("Poll  \u{b7}  18 s left"), "{texts:?}");
         assert!(has("Asked by ^5JoF^7 Rain"), "{texts:?}");
         assert!(has("9 yes, 3 no"));
         // It fits its fixed part whole: four lines at most, no ellipsis.
@@ -2758,7 +2755,7 @@ mod tests {
             })
             .collect();
         for wanted in [
-            "VOTE  \u{b7}  18 s left",
+            "Vote  \u{b7}  18 s left",
             "4 yes, 1 no",
             "Change map to mp/ffa3",
             "F1",

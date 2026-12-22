@@ -2375,11 +2375,11 @@ keeps its proportions.
   Siege. Join sends `team free`, Spectate `team s`, and both return to the match, as
   the Team page does.
 - **Vote part**, always there on the main page while a server is known:
-  - With no vote: "VOTE", a quiet "No vote is running", a full-width Call a vote
+  - With no vote: "Vote", a quiet "No vote is running", a full-width Call a vote
     button (`call_vote`; it opens the call-vote page) and a quiet line, "A new map,
     game type or limits; kick a player".
   - **The vote on**, from what the client has (`sjk_client::VoteState`, read by
-    `sjk_client::VoteAsk`): "VOTE", "TEAM VOTE" (the player's team's) or "POLL" and
+    `sjk_client::VoteAsk`): "Vote", "Team vote" (the player's team's) or "Poll" and
     the seconds it has left (rounded down, as the HUD counts them) in gold, the count
     ("4 yes, 1 no") at the right, "Asked by" and the asker in their colours for a JA+
     poll, then the question or what is voted in words ("Map: mp/ffa3", "Restart the
@@ -2395,13 +2395,12 @@ keeps its proportions.
     vote, `teamvote`, and returns to the match, as retail's pop-up does.
 - **Keys:** in the bottom strip, centred between the left area and the column (x
   570 to 1400 at most): what has the keyboard: the
-  list's (Up Down choose, 1-7 open, Tab tools and match, or next area with the chat
-  docked, Enter open,
-  Esc resume), the bar's (Left Right choose, Tab match, Enter open, Down or Esc list), the card's
-  (Arrows choose, Tab list or chat, Enter vote, join, spectate or open, Esc list), the
-  chat's (Enter type, Tab list, Esc list; while typing Enter send, Esc stop typing,
-  Backspace erase), and a page's (Up Down choose, Enter open, report on Players, write
-  on Report a player, Esc back).
+  list's (Up Down choose, 1-7 open, Tab next area, Enter open, Esc resume), the bar's
+  (Left Right choose, Tab next area, Enter open, Down or Esc back), the card's (Arrows
+  choose, Tab next area, Enter vote, join, spectate or open, Esc back), the chat's
+  (Enter type, Tab next area, Esc back; while typing Enter send, Esc stop typing,
+  Backspace erase), and a page's (Up Down choose, Enter select, open on Call a vote,
+  report on Players, write on Report a player, Esc back).
 
 Keyboard first: on the main page Up and Down move along the list (passing over
 nothing: every entry can be taken), and 1 to 7 open its entries while the list has
