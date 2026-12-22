@@ -32,7 +32,7 @@ use crate::menu::sjk::{
 use crate::menu_widgets::{MenuCanvas, TextFamily};
 use crate::text::{TextVertex, UiFont};
 use sjk_identity::Trust;
-use sjk_protocol::{GameState, InfoString};
+use sjk_protocol::GameState;
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
 use std::fmt::Write as _;
 
@@ -1598,7 +1598,7 @@ impl Card {
         self.vote_poll = false;
         if vote.active {
             let global = vote.scope == sjk_client::LegacyVoteScope::Global;
-            let ask = sjk_client::VoteAsk::read(vote.text, poll.filter(|_| global));
+            let ask = sjk_client::VoteAsk::read(&vote.text, poll.filter(|_| global));
             let _ = write!(self.vote, "{ask}");
             if let sjk_client::VoteAsk::Poll { asker, .. } = ask {
                 self.vote_poll = true;
@@ -1682,16 +1682,12 @@ impl Card {
         self.playing = 0;
         self.watching = 0;
         for client in 0..sjk_protocol::player_slots() {
-            let Some(text) = crate::player_info::player_info(game, client)
-                .filter(|bytes| !bytes.is_empty())
-                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            let Some(info) =
+                crate::player_info::player_info(game, client).filter(|bytes| !bytes.is_empty())
             else {
                 continue;
             };
-            let team = InfoString::parse(text)
-                .ok()
-                .and_then(|info| info.get_i32("t"));
-            if team == Some(3) {
+            if sjk_client::LegacyClientInfo::new(info).integer("t") == Some(3) {
                 self.watching += 1;
             } else {
                 self.playing += 1;

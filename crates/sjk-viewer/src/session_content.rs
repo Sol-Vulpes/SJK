@@ -26,7 +26,8 @@ impl Selection {
     }
 
     fn from_system_info(raw: &[u8]) -> Result<Self, Box<dyn Error>> {
-        let info = InfoString::parse(std::str::from_utf8(raw)?)?;
+        // A pk3 name with an accented letter is no UTF-8 (`GameState::system_info`).
+        let info = InfoString::parse(&String::from_utf8_lossy(raw))?;
         let checksums = sjk_client::referenced_paks::parse(
             info.get("sv_referencedPaks").unwrap_or(""),
             info.get("sv_referencedPakNames").unwrap_or(""),

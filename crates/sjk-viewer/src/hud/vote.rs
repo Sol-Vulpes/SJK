@@ -126,7 +126,7 @@ impl Card {
                 .map(|_| true);
         }
         self.active = true;
-        let ask = sjk_client::VoteAsk::read(vote.text, poll);
+        let ask = sjk_client::VoteAsk::read(&vote.text, poll);
         self.label
             .push_str(if ask.is_poll() { "POLL" } else { label });
         let _ = write!(self.text, "{ask}");
@@ -208,7 +208,7 @@ fn preview_vote(
     sjk_client::VoteState {
         active: true,
         scope,
-        text: if team { "Leader: Rain" } else { question },
+        text: if team { "Leader: Rain" } else { question }.into(),
         yes: 1 + elapsed / 2_500,
         no: elapsed / 6_000,
         remaining_ms: VOTE_MILLIS as i32 - elapsed,
@@ -290,7 +290,7 @@ impl HudOverlay {
                 self.vote_preview = Preview::Off;
             } else {
                 // A real vote keeps its card.
-                if !global.is_some_and(|vote| vote.active) {
+                if !global.as_ref().is_some_and(|vote| vote.active) {
                     global = Some(preview_vote(
                         elapsed,
                         sjk_client::LegacyVoteScope::Global,
@@ -298,7 +298,7 @@ impl HudOverlay {
                     ));
                     preview[0] = true;
                 }
-                if team && !team_vote.is_some_and(|vote| vote.active) {
+                if team && !team_vote.as_ref().is_some_and(|vote| vote.active) {
                     team_vote = Some(preview_vote(
                         elapsed,
                         sjk_client::LegacyVoteScope::RedTeam,
@@ -772,7 +772,7 @@ mod tests {
             Some(sjk_client::VoteState {
                 active: true,
                 scope: sjk_client::LegacyVoteScope::Global,
-                text: "map mp/ffa3",
+                text: "map mp/ffa3".into(),
                 yes: 14,
                 no: 4,
                 remaining_ms: 12_400,
@@ -848,7 +848,7 @@ mod tests {
             Some(sjk_client::VoteState {
                 active: true,
                 scope: sjk_client::LegacyVoteScope::Global,
-                text: &display,
+                text: display.as_str().into(),
                 yes: 2,
                 no: 1,
                 remaining_ms: 20_000,

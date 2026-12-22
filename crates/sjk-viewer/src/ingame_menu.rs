@@ -9,7 +9,7 @@ use crate::menu::sjk::chat_dock::{self, DockAction};
 use crate::menu::style::MenuStyle;
 use crate::menu_widgets::MenuCanvas;
 use crate::text::{TextVertex, UiFont};
-use sjk_protocol::{GameState, InfoString};
+use sjk_protocol::GameState;
 use sjk_ui::{AbstractAction, DrawList, InputEvent, UiEventKind};
 
 mod about;
@@ -860,13 +860,7 @@ pub(crate) fn team_sizes(game_state: &GameState) -> [usize; 2] {
         let Some(bytes) = crate::player_info::player_info(game_state, client) else {
             continue;
         };
-        let Ok(text) = std::str::from_utf8(bytes) else {
-            continue;
-        };
-        let Ok(info) = InfoString::parse(text) else {
-            continue;
-        };
-        match info.get_i32("t") {
+        match sjk_client::LegacyClientInfo::new(bytes).integer("t") {
             Some(1) => sizes[0] += 1,
             Some(2) => sizes[1] += 1,
             _ => {}
@@ -900,6 +894,20 @@ mod sjk_tests {
         let mut menu = InGameMenu::new();
         menu.set_style(MenuStyle::Sjk, ArtSet::default());
         menu
+    }
+
+    /// A name in legacy bytes (`André Kyle`) hid its player from the team counts.
+    #[test]
+    fn a_player_with_a_legacy_name_counts_in_their_team() {
+        let mut game = sjk_protocol::GameState::empty_local(0);
+        for (client, info) in [
+            (0, &b"n\\Rain\\t\\1"[..]),
+            (1, &b"n\\Andr\xe9 Kyle\\t\\2"[..]),
+        ] {
+            let index = sjk_protocol::player_configstring(client).unwrap();
+            game.replace_config_string(index, info.to_vec()).unwrap();
+        }
+        assert_eq!(team_sizes(&game), [1, 1]);
     }
 
     #[test]

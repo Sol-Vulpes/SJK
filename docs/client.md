@@ -8128,6 +8128,13 @@ connection cannot pass one check only to fail the other on list length.
 Paired checksums, download paths and file contents remain validated; advertised
 BSP checksums are still enforced. This does not change pure-server proofs.
 
+`CS_SYSTEMINFO` and every other config string are bytes, not UTF-8: a name in Latin-1 (a
+PK3 `Forêt.pk3`, a player's `§` or `é`) is read as the game reads it, never refused.
+Until 22/12/2026 one such PK3 in the server's list ended the join with "CS_SYSTEMINFO is
+not UTF-8". A PK3 whose own name is not plain ASCII is still not asked for. A server
+naming more than 64 missing PK3s gets the first 64 asked for (`REQUEST_LIMIT`); before, it
+could not be joined.
+
 References are not a mandatory client install manifest. When the server sets
 `sv_allowDownload 0`, or the client sets `cl_allowDownload 0` (Settings > Network >
 Download server files, since 10/12/2026), UDP transfers are
