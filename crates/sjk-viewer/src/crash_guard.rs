@@ -418,7 +418,10 @@ mod guard {
             std::fs::create_dir_all(config.path().join("logs")).unwrap();
             std::fs::write(
                 config.path().join("logs/session.log"),
-                "[      0.1] first\n[      9.0] newest line\n",
+                format!(
+                    "SJK dev session started 22/12/2026 12:00 UTC (pid {pid})\n\
+                     [      0.1] first\n[      9.0] newest line\n"
+                ),
             )
             .unwrap();
             std::fs::create_dir_all(&dir).unwrap();
@@ -492,6 +495,23 @@ mod guard {
             // A clean exit leaves no marker: nothing more.
             finish(&guard, Some(0), false);
             assert_eq!(pending(&dir).len(), 1);
+        }
+
+        #[test]
+        fn another_sessions_log_stays_out_of_the_report() {
+            let (config, dir) = session(62);
+            std::fs::write(
+                config.path().join("logs/session.log"),
+                "SJK dev session started 18/12/2026 12:00 UTC (pid 5)\n[   1854.4] days old\n",
+            )
+            .unwrap();
+            finish(&guard(&dir, 62), Some(0xCFFF_FFFF), false);
+            let reports = pending(&dir);
+            assert_eq!(reports.len(), 1);
+            assert_eq!(
+                reports[0].log, "stale marker line",
+                "the marker's own lines"
+            );
         }
 
         #[test]

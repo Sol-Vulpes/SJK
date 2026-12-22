@@ -379,8 +379,10 @@ The first line has no offset, so the hub groups crashes in one module under one 
 The backtrace lists the crashing thread's frames as `module+0xoffset` (at most 64; a frame
 found by scanning the stack rather than unwound says so), then the modules they are in
 with their file versions; module names lose their folder. The thread field carries the
-thread's name, when it had one; the log is the newest 150 lines of the session log, and
-the map, server and graphics adapter come from the marker. The game's own frames are
+thread's name, when it had one; the log is the newest 150 lines of the crashed game's own
+session log (its first line names the process), or the marker's lines when neither
+`session.log` nor `previous-session.log` is that game's; the map, server and graphics
+adapter come from the marker. The game's own frames are
 `sjk.exe+0x...`: the release workflow keeps each Windows release's `sjk.pdb` (line
 tables, not in the ZIP) as the `SJK-<version>-windows-x64-symbols` workflow artifact for
 90 days, to turn them into functions and lines.
@@ -515,8 +517,10 @@ console's lines without chat, colour codes removed, and the `log::progress` diag
 is also written to `logs/session.log` beside the configuration, from the first line of
 the session (the lines kept before the configuration was known are written first). A
 start renames the last one `logs/previous-session.log`, so after a freeze or a crash the
-bad session's lines survive the restart. Past 16 MB the file starts again with the
-newest lines. It is written whatever the settings; nothing sends it by itself.
+bad session's lines survive the restart. When the file cannot be made, the trail says why
+(`session log: could not be made: ...`), so a crash report does too. Past 16 MB the file
+starts again with the newest lines. The first line ends with the game's process number.
+It is written whatever the settings; nothing sends it by itself.
 
 **Asking.** A staff member chooses the player on the Staff page, opens the Logs tab and
 presses Request logs; the note field's text goes with it (one line, at most 200
