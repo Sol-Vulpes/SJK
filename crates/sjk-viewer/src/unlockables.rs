@@ -228,7 +228,7 @@ pub(crate) fn blade_skin_named(word: &str) -> Option<&'static Unlockable> {
 }
 
 /// Every unlockable, in the hub's catalogue order (the order profiles list them in).
-pub(crate) static ALL: [Unlockable; 305] = [
+pub(crate) static ALL: [Unlockable; 307] = [
     Unlockable {
         id: "saber_sun",
         number: 1,
@@ -4208,6 +4208,33 @@ pub(crate) static ALL: [Unlockable; 305] = [
         description: "Kushina's own Varykino Blossom: the blade of her idea, with the extras only it may switch on.",
         how_to_get: "Comes with a Solar copy of Kushina's card (SJK Alpha 014), for as long as you hold it. Never found, sold or traded.",
     },
+    // 22/12/2026: Slash's Anduril, of his own idea: a steel sword, not a blade of light.
+    Unlockable {
+        id: "saber_anduril",
+        number: 306,
+        name: "Anduril blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SOL,
+        description: "The Flame of the West, Slash's idea: a true sword of bright steel, its name cut down it in silver runes that flash on a swing and blaze on a clash. Lit, seven broken shards of light draw together and are one blade again.",
+        how_to_get: PERSONAL_THANKS,
+    },
+    Unlockable {
+        id: "saber_anduril_light",
+        number: 307,
+        name: "Anduril light blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SOL,
+        description: "Anduril drawn in light, a draft to compare with the steel one.",
+        how_to_get: PERSONAL_THANKS,
+    },
 ];
 
 /// The unlockable `id` names (spaces round it and case ignored), if this client knows it.
@@ -5102,6 +5129,8 @@ mod tests {
                 "saber_sun_sol",
                 "saber_moon_creyon",
                 "saber_varykino_blossom_kushina",
+                "saber_anduril",
+                "saber_anduril_light",
             ]
         );
         let order = blade_skins_by_tier();
@@ -5843,6 +5872,8 @@ mod tests {
                     "saber_varykino_blossom_kushina",
                     "Kushina's Varykino Blossom blade",
                 ),
+                ("saber_anduril", "Anduril blade"),
+                ("saber_anduril_light", "Anduril light blade"),
             ]
         );
         assert!(ALL.iter().all(Unlockable::is_blade_skin));

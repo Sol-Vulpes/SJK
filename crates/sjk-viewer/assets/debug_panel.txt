@@ -12093,3 +12093,13 @@ change: New-medal pop-up: the medal turns once as it drops in, rocks and settles
 change: Videographer medal retired: hidden everywhere (pop-up, Honors, cards, scoreboard).
 test: Preview a medal pop-up: it turns in, then the shine comes up as it lands; glints follow.
 test: Collection > Honors: move the mouse over the big medal, the light follows; effects 0: plain.
+
+[anduril]
+area: Rendering & effects
+title: Anduril, Slash's blade: a steel sword (306) and a draft of it in light (307)
+change: 306: flat steel blade that turns with the hand, Cirth runes, a drawn winged crossguard.
+change: 307: the same sword as a lightsaber, to compare; only one of the two stays.
+test: debug_collectibles 1, wear each; light it: seven shards join from the hilt up.
+test: Swing: a flash runs up the runes; clash: they all blaze, silver sparks.
+test: Look from behind, from the side and in first person: is the guard lined up with the hand?
+note: No sounds and nothing on the hub yet: others see a stock blade.
