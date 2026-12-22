@@ -767,9 +767,10 @@ impl WheelEditor {
                     .map_or("", |page| page.name.as_str())
             ),
         };
-        // The title's width as the display face sets it, about 10 pixels a
-        // character at this size, with room kept for the search field.
-        let title_width = (title.chars().count() as f32 * 11.0).min(SEARCH_TITLE_MOST);
+        // The title's width as the display face sets it, with room kept for the search
+        // field.
+        let title_width =
+            (crate::text::styled_display_width(&title, 30.0) + 2.0).min(SEARCH_TITLE_MOST);
         text(
             &mut self.ui,
             TextFamily::Display,
