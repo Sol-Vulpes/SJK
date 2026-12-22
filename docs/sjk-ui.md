@@ -263,7 +263,9 @@ in Simple or Interface in Advanced exposes it as **Menu text size**.
 Names keep their colour codes (`^1`...), drawn in a palette lifted to read on
 the ember-brown ground (`text::CodePalette::Legible`, which every text in the UI's
 families uses): black shows as grey, and red, green, blue and magenta are
-lighter with the same hue; the other colours are the game's.
+lighter with the same hue; the other colours are the game's. Dark letters (on a gold
+button) draw without the drop shadow light ones have, which would smear them
+(22/12/2026).
 
 `ui_gameFont` (classic game fonts) does not change the SJK UI's type; it keeps
 applying to the classic screens and the in-game text.

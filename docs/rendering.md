@@ -1354,6 +1354,12 @@ process's RAM in Task Manager.
   level) from the old RGBA upload and from the R8 one, for all eight atlases and a
   distance field, with no pixel different. The emoji atlas stays RGBA (colour
   pictures) and the wide-glyph atlas was already R8.
+- A vector glyph's quad reaches one pixel past its ink on every side, into the atlas's
+  gutter ([text.rs](../crates/sjk-viewer/src/text.rs) `with_soft_edge`, 22/12/2026), so
+  its anti-aliased edge is drawn. Quads as tight as the ink cut it off: at 1080p the
+  stems of small text were one pixel or two by where they fell, and a stroke thinner than
+  a pixel (an `i`, an apostrophe) between two pixel centres was missing ("ident ty"). The
+  game's bitmap fonts keep tight quads, as their letters touch in the atlas.
 - Work on the render thread after a world is built runs inside wgpu error scopes
   ([gpu_guard.rs](../crates/sjk-viewer/src/gpu_guard.rs)) where it can fail alone: the
   menu stage's model (the creator's head, torso and legs), which then is not shown and
