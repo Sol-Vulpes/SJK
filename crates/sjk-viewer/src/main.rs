@@ -181,6 +181,7 @@ mod ground_hud;
 mod hang_watch;
 mod held_view;
 mod high_ping_helper;
+mod hilt_glb;
 mod hitch_log;
 mod holocron_banners;
 mod holocrons;
@@ -394,6 +395,7 @@ mod shared_geometry;
 mod sjk_chat_field;
 mod sjk_chat_frame;
 mod sjk_chat_look;
+mod sjk_hilts;
 mod sjk_packs;
 mod sky_stage;
 mod small_card_notice;
@@ -662,6 +664,8 @@ struct GpuState {
     first_person_view: first_person_view::Tracker,
     model_material_overrides: model_materials::Overrides,
     saber_hilts: Option<saber::HiltCatalog>,
+    /// What the players' SJK hilts were last put on from (`sjk_hilts.rs`).
+    dressed_hilts: sjk_hilts::Dressed,
     /// Who wears which blade skin (`saber_skins.rs`).
     saber_skins: saber_skins::SaberSkins,
     /// The blade skins the packs brought (`sjk_packs.rs`), as uploaded to `saber_gpu`.
@@ -1763,6 +1767,7 @@ impl GpuState {
 
             model_material_overrides,
             saber_hilts,
+            dressed_hilts: Default::default(),
             saber_skins: Default::default(),
             blade_skins: Default::default(),
             saber_states: saber_trail::StateSlab::default(),
@@ -3038,6 +3043,7 @@ impl GpuState {
         self.submit_boomboxes();
         self.submit_holocron_stage(visual_now);
         self.sync_saber_skins(game_audio, presentation_time);
+        self.sync_sjk_hilts();
         let debug_missiles = effect_debug::sync(self.console.as_ref());
         let active_snapshot = first_person_view::presented_snapshot(
             self.live_session.as_ref(),

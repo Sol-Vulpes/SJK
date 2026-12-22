@@ -3172,6 +3172,19 @@ Equip/Unequip, the identity's body and refusals, the hub's look, feed and API), 
 shot `duel6_sjk_finishers` at 16:9 and 4:3. Not verified: the burn in a real match with a
 second SJK client.
 
+## SJK hilts (Anduril first)
+
+22/12/2026, `personal/sjk-hilts` from `main` `cd53602b3`, Sol's decision: hilts and whole
+swords only SJK players see, everyone else seeing the saber the player chose
+([unlockables.md](unlockables.md#hilts)). `crate::sjk_hilts` holds Anduril, `hilt_glb.rs`
+reads its `.glb`, `cg_saberHilt` wears it, `cg_sjkHilts` shows them, the look carries it
+(`sjk_identity::Look::hilt`). Collection > Kybers has a Hilts pill where "Body, soon" was.
+Hub branch `hilts` (`Kind::Hilt`, look `hilt`, `bad_hilt`, `hilt_not_unlocked`, the
+`sjk_hilts` pack) deploys first. Verified on Windows 11: unit tests, and off-screen pictures
+of the menus' stage, the Collection's page and a local match (held, lit, saber off, swung,
+other blades, hilts off: `world_shot_sjk_hilts.rs`). Not verified: the thrown sword's
+picture, two sabers at once, a second SJK client, the live hub, first person.
+
 ## Linux startup stack allowance
 
 03/11/2026, `fix/linux-startup-stack` from `main` `c0d603eb`, Nobara Linux 44

@@ -18,8 +18,8 @@ use sjk_ui::{Color, DrawCommand, FontWeight, TextAlign};
 pub(super) const KIND_SEEN_ALL_TOKEN: u16 = 8_600;
 /// The dark ink on a gold fill.
 const INK: Color = Color::new(0.078, 0.063, 0.02, 1.0);
-/// The finishers page's choice, all of them shown at once ([`Panel::watch_new`]).
-const FINISHERS_PAGE: &str = "finishers page";
+/// The finishers' or hilts' page's choice, all of them shown at once ([`Panel::watch_new`]).
+const EXTRAS_PAGE: &str = "extras page";
 
 /// The New things the pages show, and what they were read from.
 #[derive(Debug, Default)]
@@ -73,7 +73,7 @@ impl Panel {
         let key = chosen.map(|(kind, id)| crate::collection_seen::key_of(kind, id));
         let seen = watch.observe(key, now, || {
             chosen.map_or_else(Vec::new, |(kind, id)| {
-                if id == FINISHERS_PAGE {
+                if id == EXTRAS_PAGE {
                     news.all_of(kind)
                 } else {
                     news.things_of(kind, id)
@@ -87,10 +87,10 @@ impl Panel {
         }
     }
 
-    /// The finishers page is on show: its New finishers are seen once it has stayed a
-    /// second.
-    pub(super) fn watch_finishers(&mut self) {
-        self.watch_new(Some((Kind::Finisher, FINISHERS_PAGE)));
+    /// The finishers' or the hilts' page is on show: its New ones are seen once it has
+    /// stayed a second.
+    pub(super) fn watch_extras(&mut self, kind: Kind) {
+        self.watch_new(Some((kind, EXTRAS_PAGE)));
     }
 
     /// The choice left the page: what it rested on is seen if it had stayed a second.
@@ -107,7 +107,7 @@ impl Panel {
         match self.tab {
             Tab::Cards => Some(Kind::Card),
             Tab::Tags => Some(Kind::Tag),
-            Tab::Shaders if self.finishers_shown => Some(Kind::Finisher),
+            Tab::Shaders if self.saber_page.is_extra() => Some(self.saber_page.kind()),
             _ => None,
         }
     }
@@ -187,6 +187,7 @@ pub(super) fn row_sticker(
     let new = match &item.thing {
         Row::Kyber(id) => news.is_new(Kind::Kyber, id),
         Row::Finisher(id) => news.is_new(Kind::Finisher, id),
+        Row::Hilt(id) => news.is_new(Kind::Hilt, id),
         Row::Tag(id) => news.is_new(Kind::Tag, id),
         Row::Card {
             face: Some(face),

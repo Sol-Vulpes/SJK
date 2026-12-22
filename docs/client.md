@@ -1102,7 +1102,7 @@ or off from it) set it. Each level holds the ones below it:
 | Level | What goes |
 | --- | --- |
 | Minimal (1) | Other players' emotes (playing ones end) and toys, as for a muted player but seen and heard otherwise; the toys' own "See ..." switches, tags and GIF tags off; status balloon pictures return to stock; the playstyle badges over nameplates off (`cg_nameplatePlaystyle 0`, since 10/12/2026); every notification banner in a game, holocrons' included, waits until Tactical is off (holocron notifications went off until 16/11/2026, when the game menu's pop-up still showed the holocron) |
-| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
+| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers or SJK hilts, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
 | Max (3) | Also the flat world (`r_flatWorld`), no server remaps (by default, below), and every other player drawn plain: in `cg_tacticalModel` (`kyle` by default, `model` or `model/skin`; a team game's red or blue kept), the default saber (the stock staff for a staff) in the default blue, without hat, cape or blade skin, as a [blocked player](hub-chat.md#blocking-a-player) is drawn, their names, chat and sounds untouched |
 
 **Server remaps under Tactical** (`cg_tacticalRemaps`, archived, default 3; Settings > Game
@@ -1180,7 +1180,7 @@ own row in Settings and can be changed again there.
 | Scoreboard | `cg_scoreboardStyle classic`, `cg_showClientIDs 0` and `cg_drawScoreboardIcons 0` (JoF EJK's defaults), `cg_scoreboardAfk 0` |
 | Chat | `cg_chatStyle classic` (JoF EJK's message field and chat box, [Chat style](#chat-style)), `cg_chatBoxFontSize 1` (JoF EJK's default and size), `cg_chatBoxEmojis 0`, `cg_chatBoxBackdrop 0`, `cg_chatBoxOutline 0`, `cg_statusBalloons 0` (the stock talk balloon) |
 | Over the players | `cg_nameplate 0`, `cg_nameplatePlaystyle 0`, `cg_worldPings 0`, `r_toonModels 0` |
-| Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `r_saberNearFade 0`, `s_saberSkinSounds 0`, `cg_finishers 0` |
+| Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `r_saberNearFade 0`, `s_saberSkinSounds 0`, `cg_finishers 0`, `cg_sjkHilts 0` |
 | The world | `cg_footprints 0`, `cg_jumpFootsteps 0`, the toys' sight switches (`cg_toyIlluminateShow`, `cg_toyRagdollShow`, `cg_toyDroneShow`, `cg_toyBoomboxShow`, `cg_toyMonitorShow`), `cg_toyTags` and `cg_toyGifTags` at 0 |
 | Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_colorMood 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `r_wetPlayers 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
 
@@ -1241,7 +1241,8 @@ crossed order before the update): its settings are what that build left.
 Finishers gained their viewer's switch with it: `cg_finishers` (archived, on by default;
 Settings > Gameplay > Finishers) plays them on this PC; off, a saber kill leaves the body
 as the game does, while the finisher the player wears still goes to the hub
-([unlockables.md](unlockables.md#finishers)).
+([unlockables.md](unlockables.md#finishers)). So has `cg_sjkHilts` for the SJK hilts
+(22/12/2026, [unlockables.md](unlockables.md#hilts)).
 
 Unit tests (`ejk_mode.rs`): every setting the mode names is registered, has a Settings row
 that offers its value and is named once; on then off gives a profile's settings back

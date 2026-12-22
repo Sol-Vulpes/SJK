@@ -20,7 +20,7 @@ pub(super) fn mount_test_packs() {
     crate::cards::faces::decode_inline_for_shots();
     match std::env::var_os("SJK_TEST_PACKS") {
         Some(directory) => {
-            let skins = crate::sjk_packs::mount(std::path::Path::new(&directory));
+            let skins = crate::sjk_packs::mount_for_shots(std::path::Path::new(&directory));
             println!(
                 "test packs from {}: blade skins {:?}",
                 std::path::Path::new(&directory).display(),

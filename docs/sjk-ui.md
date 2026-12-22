@@ -2681,8 +2681,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
 - **Kybers** (the wall and the list since 25/10/2026,
   [collection_shaders.rs](../crates/sjk-viewer/src/collection_shaders.rs)): "14 of 166
   owned" (or why that is not known) over a line, beside the view switches (three bars:
-  the list; four squares: the wall) and the kinds as pills: Saber with its count, and
-  Body ("soon", not offered yet). Under the line Owned (O), Chroma (C, the kybers that
+  the list; four squares: the wall) and the kinds as pills: Saber with its count, Finishers and
+  Hilts (22/12/2026, [unlockables.md](unlockables.md#hilts), while one is listed). Under the line Owned (O), Chroma (C, the kybers that
   take the wearer's colour) and the search field (`/`, Ctrl+F) to the list's right
   edge; under them the tiers' strip: All, then each tier the player may see, the rarest
   first (Secret's first of all, only for a player who holds one), each its mark and name
@@ -3064,7 +3064,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   from Holocrons and kybers broken down", "DOOM coins, from the WHEEL OF DOOM"), and at the right "N spare copies worth M kyber
   shards", what Break down all duplicates would give (one copy of each kept, never a locked
   one, a medal's or a card's: the Forge's own sum). At y 354 the kind chips (All, Holocrons,
-  Dormant, Kybers, Finishers, Tags, Cards, each with how many are held in all; keys 1 to 7
+  Dormant, Kybers, Finishers, Hilts, Tags, Cards, each with how many are held in all; keys 1 to 8
   or a click show one kind alone) and the sort's segments (Tier, Name, Quantity) over the
   list, and the search field (`/`, Ctrl+F; [text_entry.rs](../crates/sjk-viewer/src/text_entry.rs))
   over the card. The list fills the left two thirds (to x 1188): 14 places 43 high from

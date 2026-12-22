@@ -1594,6 +1594,10 @@ fn look_body(server: &str, look: &Look) -> Value {
     if !look.finisher.is_empty() {
         body["finisher"] = json!(look.finisher);
     }
+    // As the finisher: hubs before 22/12/2026 refuse it.
+    if !look.hilt.is_empty() {
+        body["hilt"] = json!(look.hilt);
+    }
     body
 }
 
@@ -3546,6 +3550,18 @@ mod tests {
         );
     }
 
+    /// A look's SJK hilt (22/12/2026) goes only while one is worn.
+    #[test]
+    fn a_look_body_names_the_hilt_only_when_one_is_worn() {
+        let plain = look_body("1.2.3.4:29070", &Look::default());
+        assert!(plain.get("hilt").is_none());
+        let armed = Look {
+            hilt: "hilt_anduril".to_owned(),
+            ..Look::default()
+        };
+        assert_eq!(look_body("1.2.3.4:29070", &armed)["hilt"], "hilt_anduril");
+    }
+
     /// A look's finisher (04/11/2026) goes only while one is worn.
     #[test]
     fn a_look_body_names_the_finisher_only_when_one_is_worn() {
@@ -3575,6 +3591,7 @@ mod tests {
             saber_sounds: String::new(),
             tag: None,
             finisher: String::new(),
+            hilt: String::new(),
         };
         assert_eq!(
             look_body("1.2.3.4:29070", &look),

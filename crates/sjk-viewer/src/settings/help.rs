@@ -1325,6 +1325,10 @@ const HELP: &[(&str, &str)] = &[
         "Finishers play on saber kills, yours and others'. Off: a body is left as the game leaves it, on this PC.",
     ),
     (
+        crate::sjk_hilts::SHOW_CVAR,
+        "Hilts and swords only SJK draws, yours and others'. Off: everyone holds the saber they chose in the game.",
+    ),
+    (
         crate::duel_blades::CVAR,
         "In a duel you play or follow, and on Duel servers, every blade is a normal one in its own colour.",
     ),

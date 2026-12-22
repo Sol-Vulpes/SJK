@@ -71,6 +71,7 @@ QUIET = {
     "personal/sun-fire-length",
     "personal/secret-tier",
     "personal/anduril",
+    "personal/sjk-hilts",
 }
 
 HEADER = """\

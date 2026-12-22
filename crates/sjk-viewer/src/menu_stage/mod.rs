@@ -468,10 +468,12 @@ impl GpuState {
         let pose = flourish
             .or(scripted.flatten())
             .or(gesture_step.and_then(|step| step.animation));
+        let over = self.stage_hilt().map(|hilt| hilt.id);
         let (stance, request) = match (wanted, preview) {
             (Some(sabers), _) => (
                 Some(pose.unwrap_or(lab_stance.unwrap_or(sabers.stance))),
-                (!self.menu_stage.request.matches(&sabers)).then(|| sabers::Request::from(&sabers)),
+                (!self.menu_stage.request.matches(&sabers, over))
+                    .then(|| sabers::Request::from(&sabers, over)),
             ),
             (None, Some(preview)) => (
                 Some(preview.stance),

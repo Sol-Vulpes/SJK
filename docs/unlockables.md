@@ -2421,7 +2421,7 @@ catalogue is `crate::finishers` (`finishers.rs`), the hub's the unlocks of kind 
 - **Wearing:** one at a time, `cg_saberFinisher` (archived, empty for none), worn and sent
   only while the own profile lists it. Collection > Kybers has a Finishers pill beside
   Saber (and Body, to come): its page lists each finisher as a card, Equip or Unequip
-  while held, how to get it otherwise.
+  while held, how to get it otherwise. (Since 22/12/2026 Body's place is [Hilts](#hilts).)
 - **Seeing them:** `cg_finishers` (archived, on by default; Settings > Gameplay >
   Finishers, 22/11/2026) plays finishers on this PC, the player's own and others'. Off,
   `observe_saber_kills` counts the kills as seen and starts none, so a saber kill leaves the
@@ -2434,6 +2434,47 @@ catalogue is `crate::finishers` (`finishers.rs`), the hub's the unlocks of kind 
   Clients before ignore it.
 - **Getting one:** not droppable yet. The hub grants it by hand (`unlock KEY
   finisher_disintegrate`, the panel or staff); Sol decides when finishers enter holocrons.
+
+## Hilts
+
+Sol's decision, 22/12/2026: saber hilts, and whole swords, of SJK's own, that only SJK
+players see. The game server and every other client keep the saber the player chose in the
+game (`saber1`, `saber2`), so its moves, reach and hits are that saber's. The client's
+catalogue is `crate::sjk_hilts` (`sjk_hilts.rs`), the hub's the unlocks of kind `hilt`; the
+models are in the hub's `sjk_hilts` pack.
+
+- **Anduril** (`hilt_anduril`, Secret): a longsword's winged guard, leather grip and fan
+  pommel. With the Anduril blade (306) it is the whole sword, its blade a model of steel;
+  any other blade comes out of its guard as light. A Solar copy of SJK Alpha 005 (Slash)
+  brings it, as it brings the blade; the hub keeps that in `cards::CARD_HILTS`.
+- **Wearing:** one at a time, `cg_saberHilt` (archived, empty for none), worn and sent only
+  while the own profile lists it. Collection > Kybers has a Hilts pill beside Saber and
+  Finishers, with the finishers' cards; a Secret hilt is listed only for its holders, and the
+  pill shows only while a hilt is listed. The Inventory lists hilts too. It goes over each
+  single saber the player holds, two when they hold two; a staff, or a saber of several
+  blades, keeps its own (`HiltCatalog::takes_hilt`).
+- **Seeing them:** `cg_sjkHilts` (archived, on by default; Settings > Gameplay > SJK hilts).
+  Off, everyone holds the saber they chose. EJK mode and Tactical Medium turn it off, and a
+  muted player is drawn without theirs.
+- **Drawing:** a player's saber is named for both, `single_1+hilt_anduril`
+  (`sjk_hilts::over`), and that name goes wherever a saber's does: in the hand, on the belt,
+  thrown, on a body and on the menus' stage. Until its model is read, or when it cannot be,
+  the saber's own hilt is drawn. The blade keeps the saber's length.
+- **A sword's steel** is a second model in the same file, drawn while the hilt's own blade
+  skin (`steel_skin`) is out and whole, stretched to the saber's blade. The skin's shader is
+  told: its part 6 is off while the hilt has a guard of its own, its part 7 while the steel
+  is drawn, so it draws only its light (runes, flashes, glow). While the blade comes out or
+  goes in the shader draws it all, so the shards still join.
+- **Making one:** a `.glb` exported from Blender (`hilt_glb.rs`), one unit to a game unit,
+  the blade up Z, a sword seen from the front (edges along X). An empty `blade1` marks where
+  the blade starts; objects named `steel` are the sword's blade; a material is named after
+  its shader. The client turns it a quarter round the blade in the hand, so that a sword
+  cuts with its edge: over a match's swings the blade goes mostly along the hilt's Y. Then
+  an entry in `sjk_hilts::CATALOGUE`, one in the hub's catalogue, and the files in the pack.
+- **The look:** the hilt goes to the hub as the look's `hilt` and comes back to other
+  players in presence and look events. A hub before 22/12/2026 refuses the field
+  (`bad_body`): the look goes again without it. A hilt the key does not hold
+  (`hilt_not_unlocked`) is left out until the profile changes. Clients before ignore it.
 
 <a id="medal-shaders"></a>
 

@@ -459,6 +459,7 @@ impl Group {
                 crate::duel_blades::CVAR,
                 crate::stock_blades::CVAR,
                 crate::finishers::SHOW_CVAR,
+                crate::sjk_hilts::SHOW_CVAR,
                 crate::effect_aux::saber_rain_steam::CVAR,
                 "cg_speedTrail",
                 crate::actor_world_submission::force_powers::victim::CVAR,

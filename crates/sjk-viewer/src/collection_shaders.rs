@@ -704,14 +704,16 @@ impl Panel {
             self.second_target = false;
         }
         self.shader_numbers = inputs.holdings.debug();
-        self.finisher_worn = crate::finishers::own(inputs.finisher, |id| {
-            inputs.holdings.debug() || inputs.holdings.unlock(id).is_some()
-        });
-        if self.finishers_shown {
+        self.extras_worn = super::finishers::worn(inputs);
+        if self.saber_page == SaberPage::Hilts && self.saber_page.counts(inputs).1 == 0 {
+            // No hilt is listed (any more): their pill is gone too.
+            self.saber_page = SaberPage::Shaders;
+        }
+        if self.saber_page.is_extra() {
             let owned = unlockables::blade_skins()
                 .filter(|skin| inputs.holdings.unlock(skin.id).is_some())
                 .count();
-            self.finishers_page(frame, inputs, (owned, inputs.holdings.listed_count()));
+            self.extras_page(frame, inputs, (owned, inputs.holdings.listed_count()));
             return;
         }
         if self.shader_sort == ShaderSort::Number && !self.shader_numbers {
@@ -811,15 +813,7 @@ impl Panel {
         // the line's room goes to the kinds' pills.
         self.lead(frame, "", lab.as_deref().unwrap_or(line));
         self.new_count(frame, "");
-        let finishers_held = crate::finishers::CATALOGUE
-            .iter()
-            .filter(|f| inputs.holdings.debug() || inputs.holdings.unlock(f.id).is_some())
-            .count();
-        self.kind_pills(
-            frame,
-            (owned, total),
-            (finishers_held, crate::finishers::CATALOGUE.len()),
-        );
+        self.kind_pills(frame, inputs, (owned, total));
         self.view_switches(frame);
         self.toolbar(frame);
         self.tier_strip(frame, inputs);

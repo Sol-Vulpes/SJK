@@ -225,6 +225,11 @@ pub(crate) const TABLE: &[Entry] = &[
         "0",
         "A saber kill leaves the body as the game does",
     ),
+    entry(
+        crate::sjk_hilts::SHOW_CVAR,
+        "0",
+        "Everyone holds the saber they chose in the game, not an SJK hilt",
+    ),
     // The world.
     entry(
         crate::footprints::PRINTS_CVAR,

@@ -434,7 +434,7 @@ impl Panel {
     /// The tile of the kind on show: the one the hall chooses when the player comes back.
     fn tile_of_kind(&self) -> Option<usize> {
         let tile = match self.tab {
-            Tab::Shaders if self.finishers_shown => Tile::Finishers,
+            Tab::Shaders if self.saber_page == SaberPage::Finishers => Tile::Finishers,
             tab => *tiles().iter().find(|tile| tile.tab() == tab)?,
         };
         tiles().iter().position(|each| *each == tile)
@@ -474,8 +474,8 @@ impl Panel {
         }
         self.show(tile.tab());
         match tile {
-            Tile::Finishers => self.finishers_shown = true,
-            Tile::Shaders => self.finishers_shown = false,
+            Tile::Finishers => self.saber_page = SaberPage::Finishers,
+            Tile::Shaders => self.saber_page = SaberPage::Shaders,
             _ => {}
         }
         PanelAction::None
@@ -601,7 +601,9 @@ impl Panel {
                         let shaders = count(Tab::Shaders);
                         summary.count = shaders.label();
                         summary.share = share(shaders);
-                        summary.new = self.marks.new_count();
+                        // The hilts have no tile of their own: their pill is on this page.
+                        summary.new = self.marks.new_count()
+                            + self.kind_new(crate::collection_seen::Kind::Hilt);
                         let worn =
                             crate::shader_marks::worn_of(inputs.setting, inputs.second, owned);
                         let blade = |skin: &'static Unlockable, note| art::Blade {
@@ -1267,7 +1269,10 @@ impl Panel {
             .and_then(crate::finishers::get)
             .map(|finisher| finisher.name);
         let tag = crate::tags::get(inputs.tag.trim()).map(|tag| tag.name);
-        let rest: Vec<&str> = [finisher, tag].into_iter().flatten().collect();
+        let hilt = crate::sjk_hilts::own(inputs.hilt, held)
+            .and_then(crate::sjk_hilts::get)
+            .map(|hilt| hilt.full_name);
+        let rest: Vec<&str> = [hilt, finisher, tag].into_iter().flatten().collect();
         // Under "Wearing now", over the model's head: below it they stood over its feet.
         let ts = crate::text::style::current().scale.max(1.0);
         let lines_top = GRID_Y + 26.0 * ts;
@@ -1500,7 +1505,7 @@ mod tests {
         assert_eq!(press(&mut panel, KeyCode::Enter), PanelAction::None);
         assert!(!panel.on_hall());
         assert_eq!(panel.tab(), Tab::Shaders);
-        assert!(panel.finishers_shown);
+        assert_eq!(panel.saber_page, SaberPage::Finishers);
         // Escape inside a kind: back to the hall, never closed.
         let action = panel.key(KeyCode::Escape, false, false);
         assert_eq!(action, PanelAction::Close, "the tab's own answer");
@@ -1520,7 +1525,7 @@ mod tests {
         assert_eq!(press(&mut panel, KeyCode::Home), PanelAction::None);
         assert_eq!(press(&mut panel, KeyCode::Enter), PanelAction::None);
         assert_eq!(panel.tab(), Tab::Shaders);
-        assert!(!panel.finishers_shown);
+        assert_eq!(panel.saber_page, SaberPage::Shaders);
         // Back on the hall, Escape leaves the Collection.
         panel.show(Tab::Hall);
         assert_eq!(press(&mut panel, KeyCode::Escape), PanelAction::Close);
