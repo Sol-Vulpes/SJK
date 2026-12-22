@@ -3978,7 +3978,11 @@ The translation shows under its line in the feed, in a light grey, as `» (fr) H
 to the duel?`, and in the console. Why there is none shows as a short local notice:
 the hub needs an update (a hub before translations), the hub has no translator, the
 day's 50 translations are used (until the time the hub gives), the hub's monthly
-budget is spent, or the translator failed.
+budget is spent, the hub did not answer, or the translator failed. A hub that answers
+with a passing fault (a 502 while it restarts, whose body is not its own) is asked once
+more after 0.9 s, quietly, when the first answer came fast; then the notice reads "The
+SJK hub did not answer; try again in a moment" (hub report #373, 14/12/2026: it read
+"unexpected answer from the hub: status 502, not JSON").
 
 Which line is foreign is guessed on this PC, offline (`whatlang`, MIT): colour codes and
 emoji are left out, and a line counts when the guess is sure enough and its language is

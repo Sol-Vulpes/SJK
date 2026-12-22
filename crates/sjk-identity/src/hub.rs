@@ -1138,8 +1138,22 @@ fn read_json_up_to(
         .limit(limit)
         .read_to_string()
         .map_err(|error| HubError::Network(error.to_string()))?;
-    serde_json::from_str(&text)
-        .map_err(|_| HubError::Protocol(format!("status {status}, not JSON")))
+    read_answer(&text, status)
+}
+
+/// The JSON of an answer's `text`. A server error that is not the hub's own JSON is a
+/// page of the proxy in front of it, which stands for the hub while that restarts or
+/// answers 502 itself: not an odd answer but a hub that cannot be reached for now.
+fn read_answer(text: &str, status: u16) -> Result<Value, HubError> {
+    serde_json::from_str(text).map_err(|_| {
+        if status >= 500 {
+            HubError::Network(format!(
+                "it is not answering right now (error {status}), try again in a moment"
+            ))
+        } else {
+            HubError::Protocol(format!("status {status}, not JSON"))
+        }
+    })
 }
 
 /// The error after the hub refused the timestamp twice.
@@ -3975,6 +3989,30 @@ mod tests {
             upload.body(5),
             json!({"request": 5, "logs": "a\n", "build": "2026.1011.2",
                    "os": "Windows 11", "gpu": "RTX"})
+        );
+    }
+
+    #[test]
+    fn a_proxys_error_page_is_a_hub_out_of_reach_and_not_an_odd_answer() {
+        let page = "<html><head><title>502 Bad Gateway</title></head></html>";
+        for status in [502, 503, 504, 530] {
+            let error = read_answer(page, status).unwrap_err();
+            assert!(matches!(error, HubError::Network(_)), "{status}: {error}");
+            let text = error.to_string();
+            assert!(
+                text.contains("try again") && !text.contains("JSON"),
+                "{text}"
+            );
+        }
+        // The hub's own error keeps its code, and a missing route stays what tells an
+        // older hub.
+        assert_eq!(
+            read_answer(r#"{"error":"translate_failed"}"#, 502).unwrap()["error"],
+            "translate_failed"
+        );
+        assert_eq!(
+            read_answer("", 404).unwrap_err(),
+            HubError::Protocol("status 404, not JSON".to_owned())
         );
     }
 
