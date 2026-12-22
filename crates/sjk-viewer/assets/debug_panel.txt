@@ -12116,6 +12116,18 @@ test: Another kyber: it comes out of the guard as light. A staff keeps its own h
 test: Settings > Gameplay > SJK hilts off: everyone holds the normal saber.
 note: Needs the hub's sjk_hilts pack: until it is deployed the normal hilt is drawn.
 
+[vibro-weapons]
+area: Rendering & effects
+title: The vibroblade and the vibrosword of the Old Republic (kybers 307, 308)
+change: Two SJK hilts, real 3D swords: bronze motor housing, lit coils, a moving readout.
+change: Their edge vibrates: blurred lenses creep along it; ice blue one, gold the other.
+test: debug_collectibles 1, wear the Vibroblade hilt and blade, then the Vibrosword's.
+test: Saber off and on: the motor crackles, the steel slides out hot, no jump at the end.
+test: Swing: the edge shakes harder. Clash: it rings, orange sparks. Do the sounds fit?
+test: Throw it and look at it in first person: not seen by the test shots yet.
+test: Their blade on a normal hilt: a short bronze housing at its foot.
+note: Until the hub has them: copy the test sjk_hilts.pk3 into GameData\SJK\assets.
+
 [kyber-tile-blade-stays]
 area: Menus & settings
 title: Collection: a kyber's blade stays on its tile under the pointer (hub 375)

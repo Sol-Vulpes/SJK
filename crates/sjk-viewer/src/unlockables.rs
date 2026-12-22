@@ -232,7 +232,7 @@ pub(crate) fn blade_skin_named(word: &str) -> Option<&'static Unlockable> {
 }
 
 /// Every unlockable, in the hub's catalogue order (the order profiles list them in).
-pub(crate) static ALL: [Unlockable; 306] = [
+pub(crate) static ALL: [Unlockable; 308] = [
     Unlockable {
         id: "saber_sun",
         number: 1,
@@ -4227,6 +4227,33 @@ pub(crate) static ALL: [Unlockable; 306] = [
         description: "The Flame of the West, Slash's idea: a true sword of bright steel, its name cut down it in silver runes that flash on a swing and blaze on a clash. Lit, seven broken shards of light draw together and are one blade again.",
         how_to_get: "Comes with a Solar copy of Slash's card (SJK Alpha 005), for as long as you hold it. Never found, sold or traded.",
     },
+    // 22/12/2026, Sol: the two vibroweapons of the Old Republic, each with an SJK hilt of its own.
+    Unlockable {
+        id: "saber_vibroblade",
+        number: 307,
+        name: "Vibroblade blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SOL,
+        description: "A sword of the Old Republic: a straight steel edge shaken by a motor until it blurs, its still points creeping along it in ice blue. Lit, it slides hot out of its housing. A swing shakes it harder, a clash rings it.",
+        how_to_get: PERSONAL_THANKS,
+    },
+    Unlockable {
+        id: "saber_vibrosword",
+        number: 308,
+        name: "Vibrosword blade",
+        kind: Kind::BladeSkin,
+        tier: Rarity::Secret,
+        chroma: false,
+        droppable: false,
+        edition: crate::editions::ALPHA,
+        smith: SOL,
+        description: "The vibroblade's heavier sister: a long steel edge that sweeps back into a hook, swinging slow and deep in the gold of its coils, the motor's beat climbing the seam up its back.",
+        how_to_get: PERSONAL_THANKS,
+    },
 ];
 
 /// The unlockable `id` names (spaces round it and case ignored), if this client knows it.
@@ -5122,6 +5149,8 @@ mod tests {
                 "saber_moon_creyon",
                 "saber_varykino_blossom_kushina",
                 "saber_anduril",
+                "saber_vibroblade",
+                "saber_vibrosword",
             ]
         );
         let order = blade_skins_by_tier();
@@ -5872,6 +5901,8 @@ mod tests {
                     "Kushina's Varykino Blossom blade",
                 ),
                 ("saber_anduril", "Anduril blade"),
+                ("saber_vibroblade", "Vibroblade blade"),
+                ("saber_vibrosword", "Vibrosword blade"),
             ]
         );
         assert!(ALL.iter().all(Unlockable::is_blade_skin));

@@ -52,17 +52,41 @@ pub(crate) struct SjkHilt {
 
 /// Every SJK hilt this client knows, in the order Collection > Shaders lists them. The hub
 /// keeps the same ids (`crate::unlocks::CATALOGUE` there, kind `hilt`).
-pub(crate) const CATALOGUE: &[SjkHilt] = &[SjkHilt {
-    id: "hilt_anduril",
-    name: "Anduril",
-    tier: Rarity::Secret,
-    description: "A sword's hilt: a winged silver crossguard, a black leather grip and a flared pommel. With the Anduril blade it is the whole sword, in real steel. Any other blade comes out of its guard as light.",
-    how_to_get: "Comes with a Solar copy of Slash's card, SJK Alpha 005.",
-    smith: "SJK",
-    model: "models/sjk/hilts/anduril/hilt.glb",
-    steel_skin: Some("saber_anduril"),
-    full_name: "Anduril hilt",
-}];
+pub(crate) const CATALOGUE: &[SjkHilt] = &[
+    SjkHilt {
+        id: "hilt_anduril",
+        name: "Anduril",
+        tier: Rarity::Secret,
+        description: "A sword's hilt: a winged silver crossguard, a black leather grip and a flared pommel. With the Anduril blade it is the whole sword, in real steel. Any other blade comes out of its guard as light.",
+        how_to_get: "Comes with a Solar copy of Slash's card, SJK Alpha 005.",
+        smith: "SJK",
+        model: "models/sjk/hilts/anduril/hilt.glb",
+        steel_skin: Some("saber_anduril"),
+        full_name: "Anduril hilt",
+    },
+    SjkHilt {
+        id: "hilt_vibroblade",
+        name: "Vibroblade",
+        tier: Rarity::Secret,
+        description: "A sword of the Old Republic: a bronze motor over an upturned guard, its coils alight behind the vents, a readout of its tremor and a blue leather grip. With the Vibroblade blade it is the whole sword, in real steel. Any other blade comes out of its housing as light.",
+        how_to_get: crate::unlockables::PERSONAL_THANKS,
+        smith: "SJK",
+        model: "models/sjk/hilts/vibroblade/hilt.glb",
+        steel_skin: Some("saber_vibroblade"),
+        full_name: "Vibroblade hilt",
+    },
+    SjkHilt {
+        id: "hilt_vibrosword",
+        name: "Vibrosword",
+        tier: Rarity::Secret,
+        description: "The vibroblade's longer sister: a banded motor, a housing that runs up the back of the blade and a grip for two hands. With the Vibrosword blade it is the whole sword, in real steel. Any other blade comes out of its housing as light.",
+        how_to_get: crate::unlockables::PERSONAL_THANKS,
+        smith: "SJK",
+        model: "models/sjk/hilts/vibrosword/hilt.glb",
+        steel_skin: Some("saber_vibrosword"),
+        full_name: "Vibrosword hilt",
+    },
+];
 
 /// The hilt `id` names (spaces round it and case ignored), if this client knows it.
 pub(crate) fn get(id: &str) -> Option<&'static SjkHilt> {
