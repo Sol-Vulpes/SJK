@@ -272,7 +272,7 @@ pub struct Fit {
 /// [`LEAD_EASE`] rather than jumping when that reach changes. Held, a player at a high
 /// ping stood still until each snapshot came and then jumped on, moving in steps of
 /// the snapshot rate: smooth frames that looked like a low frame rate.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LeadFit {
     /// How far the newest sample was ahead of the screen at its lowest lately
     /// (milliseconds; negative when late), just before the next came.
