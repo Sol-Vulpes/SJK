@@ -8194,6 +8194,12 @@ A map that changes retail textures for its own look loses those changes: the
 installed texture is used. Installed packs (in `GameData`) are the player's own
 choice and are not screened.
 
+What a pack holds may still be out of all measure, and never ends the game: an effect's
+numbers are held within 1e9 and a component's count within 4,096 (the largest found in
+390 installed effects is 300; a life of `1e30` ms stopped the client when the effect played), a vehicle
+whose box has crossed sides moves as a point, and a rig's limb with a bone too short to
+bend is left as it is (22/12/2026).
+
 ## Key names and binds
 
 `bind`, the controls editor and the config name keys as stock JA does on Windows:
