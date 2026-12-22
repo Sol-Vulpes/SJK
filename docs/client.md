@@ -2302,6 +2302,11 @@ loops, registered the first time they are heard.
 - Turning `s_weatherSounds` off silences them at once: the loops leave the next frame's
   set and a thunder or gust still sounding is stopped. It plays only these sounds: a
   map's own ambient sounds (`target_speaker`, ambient sets) are the map's and stay.
+- With the weather off (`r_weather 0`), the game's two rain recordings
+  (`RAIN_RECORDINGS`: `rainy_lp` and `yavin_ext_rain`) are left out of every loop, a map's
+  or a server's own included, as no rain falls (hub report #369, 13/12/2026: JoF's
+  `T1_Fatal`, where the server sets the rain, kept its sound). With it on, the default,
+  they play as in the game.
 - Shelter: the weather cover's columns ([rendering.md](rendering.md#weather)) within 192
   units of the listener, every 64, count by nearness; a column counts as open when its
   weather comes down to 64 units above the listener and its sky is above them. Under open

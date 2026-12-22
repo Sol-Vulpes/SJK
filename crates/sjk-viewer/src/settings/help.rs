@@ -2139,7 +2139,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::weather::CVAR,
-        "The rain, snow and mist a map asks for. It stays under open sky: roofs keep it out.",
+        "The rain, snow and mist a map asks for, under open sky. Off, its rain is not heard either.",
     ),
     (
         crate::weather::DENSITY_CVAR,
