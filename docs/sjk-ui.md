@@ -2099,7 +2099,9 @@ Its default, `auto`, shows it while `ui_menuStyle` is `sjk` and the classic
 scoreboard otherwise; a profile's saved old default (`classic`) moves to it
 once, a style chosen after that stays ([client.md](client.md#scoreboard-styles)). No panel: the columns float over
 the game, which is darkened by the UI's ground (a third everywhere, deeper behind
-the header and, from the chat column's edge, behind the columns). It fades in
+the header, at full depth down to under "Killed by" since 22/12/2026 so a bright sky
+does not wash its small lines out, and, from the chat column's edge, behind the
+columns). It fades in
 and out as the classic board does, settling into place as it opens.
 
 - **Header line:** across the top, as the other screens' top bar: the map
