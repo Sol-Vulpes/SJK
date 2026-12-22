@@ -76,6 +76,11 @@ impl Starting {
         self.window.id()
     }
 
+    /// Take the window off the screen: the game closes before its world was there.
+    pub(crate) fn hide(&self) {
+        self.window.set_visible(false);
+    }
+
     /// Keep `event` for the world when it says how the window stands.
     pub(crate) fn hold(&mut self, event: WindowEvent) {
         hold(&mut self.held, event);

@@ -3826,6 +3826,9 @@ it), so a driver that hangs there still freezes the window; the freeze watchdog 
 cannot be built) now reaches the message of `show_start_failure` and leaves a report; it
 used to print the reason and close.
 
+Closing the game hides its window first: dropping the worlds waits for the driver, which
+took seconds with a blade compiling, and Windows called the closed game frozen.
+
 Losing window focus releases held gameplay controls and discards gameplay actions
 already queued for that frame. Synthetic key events on refocus cannot re-press a
 held modifier such as Alt. This allows a saber throw already sent to the server

@@ -327,6 +327,17 @@ impl ApplicationHandler for ViewerApplication {
         }
     }
 
+    /// The window goes before the worlds are dropped, which waits for the driver: with a
+    /// blade still compiling that took seconds, and Windows called the game that had just
+    /// been closed frozen (hub #1209).
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(window) = self.gpu.as_ref().and_then(|gpu| gpu.window.as_ref()) {
+            window.set_visible(false);
+        } else if let Some(starting) = &self.starting {
+            starting.hide();
+        }
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.poll_start(event_loop);
         if self.starting.is_some() {
