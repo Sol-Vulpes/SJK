@@ -3709,13 +3709,13 @@ memory and stalled or crashed games. It shows on the main page when blades are l
 not again that start once closed; the menus under it are not drawn and take no input. The
 same look in every menu style, on the 16:9 frame:
 
-- **Card:** the kit's card over its scrim, 800 wide from x 560, y 300, as tall as its
-  words.
+- **Card:** the kit's card over its scrim, 800 wide from x 560, y 300, 532 tall (fixed:
+  room for seven lines of explanation, a gap and the status line, then the buttons).
 - **Words:** "Blade shaders" in gold (Rajdhani 22), "Blade shaders: 22/300 loaded"
   (Rajdhani 36: blades built this run or kept on this PC, of the loaded signatures, each
   once), a progress bar (the slider's track, gold up to the share loaded), then Exo 2 18
-  (muted): blades left are built in games and can fill video memory and freeze or crash
-  it, so loading them here is recommended, and `cg_stockBlades 1` until all are loaded,
+  (muted): blades left are built in games, which can hold the game up for a moment, so
+  they can be loaded here instead, and `cg_stockBlades 1` until all are loaded,
   then back to 0. Under it in gold: "Loading, one at a time..." or "Paused. Joining a game
   pauses it too."
 - **Buttons:** Close (outlined, 150) and Load or Pause (gold, 170), right-aligned along the

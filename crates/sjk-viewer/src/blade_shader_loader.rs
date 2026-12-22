@@ -217,6 +217,10 @@ const LINE_CHARS: usize = 88;
 /// The buttons along the card's foot, this far under the explanation.
 const BUTTONS_GAP: f32 = 30.0;
 const BUTTON_HEIGHT: f32 = 46.0;
+/// The card's height, fixed as every SJK menu area is: room for the explanation's
+/// [`LINES`], a gap and the status line, then the buttons.
+const CARD_HEIGHT: f32 =
+    BODY_TOP - CARD_TOP + (LINES + 2) as f32 * LINE + BUTTONS_GAP + BUTTON_HEIGHT + MARGIN;
 const BUTTON_GAP: f32 = 14.0;
 const LOAD_WIDTH: f32 = 170.0;
 const CLOSE_WIDTH: f32 = 150.0;
@@ -295,9 +299,9 @@ fn words(progress: Progress, loading: bool) -> (String, String, &'static str) {
     (
         format!("Blade shaders: {loaded}/{total} loaded"),
         "Blade shaders not loaded yet are built while you play, the first time each blade \
-         is seen. That fills video memory and can freeze or crash the game. For your \
-         safety, we recommend loading them here in the main menu: it takes a few minutes \
-         the first time, and you can pause at any time. Until all are loaded, use \
+         is seen, which can hold the game up for a moment then. You can load them here \
+         in the main menu instead: it takes a few minutes the first time, and you can \
+         pause at any time. Until all are loaded, use \
          cg_stockBlades 1 to draw other players' blades stock in games, then set it back \
          to 0."
             .to_owned(),
@@ -360,13 +364,11 @@ impl Card {
             lines.push("");
             lines.push(status);
         }
-        let body_bottom = BODY_TOP + lines.len() as f32 * LINE;
-        let buttons_y = body_bottom + BUTTONS_GAP;
-        let height = buttons_y + BUTTON_HEIGHT + MARGIN - CARD_TOP;
+        let buttons_y = CARD_TOP + CARD_HEIGHT - MARGIN - BUTTON_HEIGHT;
         let ui = &mut self.ui;
         ui.begin_transparent(viewport);
         kit::scrim(ui, viewport);
-        kit::card(ui, &frame, [CARD_X, CARD_TOP, CARD_WIDTH, height]);
+        kit::card(ui, &frame, [CARD_X, CARD_TOP, CARD_WIDTH, CARD_HEIGHT]);
         text(
             ui,
             TextFamily::Display,
@@ -523,6 +525,7 @@ impl crate::GpuState {
             Some(Choice::Toggle) if loading() => {
                 LOADING.store(false, Ordering::Relaxed);
                 self.saber_gpu.loader_pause();
+                self.blade_stills.forget_build_asks();
                 crate::log::progress(format_args!("blade shader loader: paused"));
             }
             Some(Choice::Toggle) => {
