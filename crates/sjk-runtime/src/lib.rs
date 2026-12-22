@@ -267,6 +267,8 @@ struct Guess {
     furthest: i64,
     /// Past its start by more than this (the lead plus [`STALE_AFTER`]) it holds.
     stale_past: i64,
+    /// In the air it falls no lower than this ([`World::set_floor`]).
+    floor: Option<f32>,
 }
 
 impl Guess {
@@ -281,6 +283,9 @@ impl Guess {
             std::array::from_fn(|axis| self.origin[axis] + self.velocity[axis] * seconds);
         if self.airborne {
             at[2] -= 0.5 * self.gravity * seconds * seconds;
+            if let Some(floor) = self.floor {
+                at[2] = at[2].max(floor);
+            }
         }
         at
     }
@@ -336,6 +341,9 @@ pub struct SceneEntity {
     /// The correction gliding now, and one a new sample brought, waiting for its start.
     correction: Option<Correction>,
     pending_correction: Option<Correction>,
+    /// The floor under its fall from the newest sample at that time, once the viewer
+    /// has looked ([`World::set_floor`]): a guess in the air lands on it.
+    floor: Option<(i64, Option<f32>)>,
     /// How far its guesses past the newest sample missed, averaged (units): an actor
     /// that turns all the time is carried on less far.
     miss: f32,
@@ -366,6 +374,7 @@ impl SceneEntity {
             gravity: 0.0,
             correction: None,
             pending_correction: None,
+            floor: None,
             miss: 0.0,
         }
     }
@@ -576,7 +585,27 @@ impl SceneEntity {
             gravity: self.gravity,
             furthest: furthest.max(0),
             stale_past: STALE_AFTER.saturating_add(self.lead_millis),
+            floor: self
+                .floor
+                .filter(|(time, _)| *time == newest.time_millis)
+                .and_then(|(_, floor)| floor),
         })
+    }
+
+    /// A guess in the air with no floor looked up yet for its newest sample: its start,
+    /// the newest sample's time and where it ends, the full reach on. The viewer traces
+    /// the map between them and sets what it finds with [`World::set_floor`]; without
+    /// it a player landing is drawn sinking into the ground until the sample that
+    /// shows the landing comes.
+    pub fn unfloored_fall(&self) -> Option<([f32; 3], i64, [f32; 3])> {
+        let newest = self.samples[NEWEST].time_millis;
+        if self.floor.is_some_and(|(time, _)| time == newest) {
+            return None;
+        }
+        let guess = self.guess(self.furthest_past_newest())?;
+        guess
+            .airborne
+            .then(|| (guess.origin, newest, guess.at(newest + guess.furthest)))
     }
 
     /// Weigh a new sample against the guess drawn before it came: how far the guess
@@ -814,6 +843,14 @@ impl World {
         true
     }
 
+    /// The floor under the fall from `id`'s sample at `time_millis` ([`SceneEntity::unfloored_fall`]):
+    /// `None` when nothing is under it within the reach.
+    pub fn set_floor(&mut self, id: EntityId, time_millis: i64, floor: Option<f32>) {
+        if let Some(entity) = self.entities.get_mut(&id) {
+            entity.floor = Some((time_millis, floor));
+        }
+    }
+
     pub fn set_pose(&mut self, id: EntityId, pose: Option<PoseState>) -> bool {
         let Some(entity) = self.entities.get_mut(&id) else {
             return false;
@@ -1023,6 +1060,36 @@ mod motion_history_tests {
             // 800 units a second squared for 50 ms: half of 800 times 0.05 squared.
             assert!((z + fall).abs() < 1e-3, "grounded {grounded}: {z}");
         }
+    }
+
+    /// Toad's test: a player landing from a jump sank into the ground until the
+    /// landing came. With the floor set the guess falls no lower than it.
+    #[test]
+    fn a_falling_actor_lands_on_the_floor() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
+        world.set_pose(id, moving([300.0, 0.0, -400.0], false));
+        world.lead_actors(lead(150, 1_000), &[]);
+        let z = |world: &World| world.entity(id).unwrap().sample(1_033).translation[2];
+        assert!(
+            z(&world) < -60.0,
+            "unfloored it falls through: {}",
+            z(&world)
+        );
+        let (start, time, end) = world.entity(id).unwrap().unfloored_fall().unwrap();
+        assert_eq!((start[2], time), (0.0, 1_033));
+        assert!(end[2] < -60.0);
+        world.set_floor(id, time, Some(-20.0));
+        assert_eq!(z(&world), -20.0);
+        assert!(
+            world.entity(id).unwrap().unfloored_fall().is_none(),
+            "looked up once"
+        );
+        // A new sample needs its own floor.
+        world.upsert(id, EntityKind::Actor, at(1_066, 20.0));
+        assert!(world.entity(id).unwrap().unfloored_fall().is_some());
     }
 
     /// A sample that proves the guess wrong is glided to over `CORRECTION_MILLIS`, from

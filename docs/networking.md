@@ -1116,6 +1116,12 @@ in a remote live game only, never a demo or a local game. Three parts:
   server sent with the newest sample (the pose's `trDelta`, which already has a turn
   the newest two samples only average; their speed when none is sent), falling at the
   player's `g_gravity` while in the air (`TR_GRAVITY`, about 9 units over 150 ms).
+  A fall lands on the floor: once a snapshot, for each player in the air, the
+  standing player box is swept across to where the guess ends (at the start's
+  height, stopping at a wall) and down to the lowest the guess goes; the guess
+  falls no lower than what that hits (`SceneEntity::unfloored_fall`,
+  `World::set_floor`). Without it, Toad saw players landing from a jump sink into
+  the ground until the snapshot that showed the landing came.
   Not across a discontinuity, from samples more than 250 ms apart, at more than 3
   units a millisecond (a jump in place), or from a newest sample more than 150 ms
   behind the time drawn before the lead (a player no longer sent holds where last

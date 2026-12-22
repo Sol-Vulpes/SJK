@@ -71,6 +71,35 @@ pub(crate) struct HighPingHelper {
     leading: bool,
     /// The players drawn as sent this frame; kept to spare a per-frame allocation.
     exempt: Vec<sjk_runtime::EntityId>,
+    /// Floors found this frame for players in the air, `(player, sample time, floor)`.
+    floors: Vec<(sjk_runtime::EntityId, i64, Option<f32>)>,
+    /// Storage for the floor traces.
+    scratch: sjk_bsp::TraceScratch,
+}
+
+/// The standing player box (`DEFAULT_MINS_2`/`DEFAULT_MAXS_2`) the floor is traced with.
+const PLAYER_MINS: [f32; 3] = [-15.0, -15.0, -24.0];
+const PLAYER_MAXS: [f32; 3] = [15.0, 15.0, 40.0];
+
+/// The floor a player in the air guessed from `start` to `end` lands on: the player box
+/// swept across at the start's height (stopping at a wall), then down to the lowest
+/// the guess goes. `None` when nothing is under it within that.
+fn floor_under(
+    bsp: &sjk_bsp::Bsp,
+    scratch: &mut sjk_bsp::TraceScratch,
+    start: [f32; 3],
+    end: [f32; 3],
+) -> Option<f32> {
+    let bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_MAXS).ok()?;
+    let mask = sjk_client::pmove::PLAYER_CONTENT_MASK;
+    let across = bsp.trace_box_with(scratch, start, [end[0], end[1], start[2]], bounds, mask);
+    if across.start_solid {
+        return None;
+    }
+    let from = across.end_position;
+    let lowest = start[2].min(end[2]) - 1.0;
+    let down = bsp.trace_box_with(scratch, from, [from[0], from[1], lowest], bounds, mask);
+    (down.fraction < 1.0 && !down.start_solid).then_some(down.end_position[2])
 }
 
 impl HighPingHelper {
@@ -340,6 +369,21 @@ impl crate::GpuState {
         helper
             .exempt
             .extend(snapshot.entities.iter().filter_map(on_moving_ground));
+        // Players in the air land on the floor under their fall, not through it:
+        // traced once a snapshot each, before the lead draws them.
+        helper.floors.clear();
+        for entity in self.live_world.entities() {
+            if helper.exempt.contains(&entity.id) {
+                continue;
+            }
+            if let Some((start, time, end)) = entity.unfloored_fall() {
+                let floor = floor_under(&self.bsp, &mut helper.scratch, start, end);
+                helper.floors.push((entity.id, time, floor));
+            }
+        }
+        for &(id, time, floor) in &helper.floors {
+            self.live_world.set_floor(id, time, floor);
+        }
         let gravity = match player.gravity() {
             gravity if gravity > 0 => gravity as f32,
             _ => DEFAULT_GRAVITY,
