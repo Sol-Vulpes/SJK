@@ -32,7 +32,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
-- A body killed in the air lands silently: dying in a void with no scream, the body hitting a floor seconds later no longer plays the impact, the land cry and the fall damage's pain; a death on the ground or by a player's hand sounds as before _(Kushina, PR #TBD)_
+- A body killed in the air lands silently: dying in a void with no scream, the body hitting a floor seconds later no longer plays the impact, the land cry and the fall damage's pain; a death on the ground or by a player's hand sounds as before _(Kushina, PR #524)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026
 
