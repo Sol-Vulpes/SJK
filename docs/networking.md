@@ -1161,6 +1161,14 @@ in a remote live game only, never a demo or a local game. Three parts:
   `func_breakable`, door or lift, `misc_bsp`, and solid boxes; not players, NPCs or
   missiles; each only when it can reach the sweep): walkways built as entities are
   not in the world's brushes, and players landing on them still fell through.
+  A walk is traced the same way, once a snapshot for each player moving on the
+  ground (`SceneEntity::unchecked_walk`, `World::set_way`): the standing box swept
+  along the guess a unit up, and when something stops it, again a step (18 units,
+  `STEPSIZE`) higher, as `PM_StepSlideMove` does. One that gets further high steps up
+  where the low sweep stopped, onto what is under the high sweep's end; otherwise
+  the guess stops at the wall. Untraced, a player who stopped at a wall or stepped
+  onto a ledge was carried on into it, and pulled back when the next snapshot came
+  (testers: players jumped back stepping up), the further the longer the reach.
   Not across a discontinuity, from samples more than 250 ms apart, at more than 3
   units a millisecond (a jump in place), or from a newest sample more than 150 ms
   behind the time drawn before the lead (a player no longer sent holds where last

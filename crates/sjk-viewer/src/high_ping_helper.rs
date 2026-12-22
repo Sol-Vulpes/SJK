@@ -75,6 +75,9 @@ pub(crate) struct HighPingHelper {
     exempt: Vec<sjk_runtime::EntityId>,
     /// Floors found this frame for players in the air, `(player, sample time, floor)`.
     floors: Vec<(sjk_runtime::EntityId, i64, Option<f32>)>,
+    /// What stands in the way of players on the ground this frame, `(player, sample
+    /// time, way)`.
+    ways: Vec<(sjk_runtime::EntityId, i64, sjk_runtime::Way)>,
     /// Storage for the floor traces.
     scratch: sjk_bsp::TraceScratch,
     /// The map's entity solids a fall can land on (brush models: platforms, bridges,
@@ -126,6 +129,95 @@ fn floor_under(
         bounds,
     );
     (down.fraction < 1.0 && !down.start_solid).then_some(down.end_position[2])
+}
+
+/// `STEPSIZE` (`bg_slidemove.c`): the highest a player steps up without a jump.
+const STEP_SIZE: f32 = 18.0;
+
+/// What stands in the way of a player on the ground carried on from `start` to `end`
+/// over `reach` milliseconds: the player box swept along it (a unit up, so the floor
+/// it slides on is not met), and when something stops it, swept again a step higher,
+/// as `PM_StepSlideMove` does. One that gets further that way steps up where the low
+/// sweep stopped, onto what is under the high one's end; otherwise the low sweep's
+/// stop is a wall. Without it a player who stopped at a wall or stepped onto a ledge
+/// was drawn walking into it until the next snapshot pulled them back.
+fn way_ahead(
+    bsp: &sjk_bsp::Bsp,
+    scratch: &mut sjk_bsp::TraceScratch,
+    solids: &[crate::local_prediction::movers::Collider],
+    start: [f32; 3],
+    end: [f32; 3],
+    reach: i64,
+) -> sjk_runtime::Way {
+    let after = |fraction: f32| (fraction * reach as f32).round() as i64;
+    let lift = |point: [f32; 3], height: f32| [point[0], point[1], point[2] + height];
+    let Some(mut bounds) = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_MAXS).ok() else {
+        return sjk_runtime::Way::default();
+    };
+    let mut low = sweep(
+        bsp,
+        scratch,
+        solids,
+        lift(start, 1.0),
+        lift(end, 1.0),
+        bounds,
+    );
+    if low.start_solid {
+        let Some(crouched) = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_CROUCH_MAXS).ok() else {
+            return sjk_runtime::Way::default();
+        };
+        bounds = crouched;
+        low = sweep(
+            bsp,
+            scratch,
+            solids,
+            lift(start, 1.0),
+            lift(end, 1.0),
+            bounds,
+        );
+    }
+    if low.start_solid || low.fraction >= 1.0 {
+        return sjk_runtime::Way::default();
+    }
+    let blocked = sjk_runtime::Way {
+        blocked_after: Some(after(low.fraction)),
+        step: None,
+    };
+    let up = sweep(bsp, scratch, solids, start, lift(start, STEP_SIZE), bounds);
+    let rise = up.end_position[2] - start[2];
+    if up.start_solid || rise < 1.0 {
+        return blocked;
+    }
+    let high = sweep(
+        bsp,
+        scratch,
+        solids,
+        up.end_position,
+        lift(end, rise),
+        bounds,
+    );
+    if high.start_solid || high.fraction <= low.fraction + 1e-3 {
+        return blocked;
+    }
+    let landed = high.end_position;
+    let down = sweep(
+        bsp,
+        scratch,
+        solids,
+        landed,
+        lift(landed, -(rise + 1.0)),
+        bounds,
+    );
+    if down.start_solid || down.fraction >= 1.0 {
+        // Nothing under the high sweep's end within a step: it walks off something.
+        return blocked;
+    }
+    let top = down.end_position[2];
+    let start_height = start[2] + (end[2] - start[2]) * low.fraction;
+    sjk_runtime::Way {
+        blocked_after: (high.fraction < 1.0).then(|| after(high.fraction)),
+        step: (top > start_height + 0.5).then(|| (after(low.fraction), top)),
+    }
 }
 
 /// What a box swept from `start` to `end` meets first: the map's brushes or one of
@@ -541,8 +633,28 @@ impl crate::GpuState {
                 helper.floors.push((entity.id, time, floor));
             }
         }
+        helper.ways.clear();
+        for entity in self.live_world.entities().filter(|_| leading) {
+            if helper.exempt.contains(&entity.id) {
+                continue;
+            }
+            if let Some((start, time, end, reach)) = entity.unchecked_walk() {
+                let way = way_ahead(
+                    &self.bsp,
+                    &mut helper.scratch,
+                    &helper.solids,
+                    start,
+                    end,
+                    reach,
+                );
+                helper.ways.push((entity.id, time, way));
+            }
+        }
         for &(id, time, floor) in &helper.floors {
             self.live_world.set_floor(id, time, floor);
+        }
+        for &(id, time, way) in &helper.ways {
+            self.live_world.set_way(id, time, way);
         }
         let gravity = match player.gravity() {
             gravity if gravity > 0 => gravity as f32,

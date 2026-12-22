@@ -245,6 +245,16 @@ pub struct Lead {
     pub gravity: f32,
 }
 
+/// What stands in the way of an actor on the ground carried on past its newest sample,
+/// as the viewer traced it ([`World::set_way`]): in milliseconds past that sample.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Way {
+    /// A wall, or something too high to step onto: it goes no further than this.
+    pub blocked_after: Option<i64>,
+    /// A step or a kerb it steps onto: from this on it stands at least this high.
+    pub step: Option<(i64, f32)>,
+}
+
 /// The guess past the newest sample that a led actor is drawn by: from where and when,
 /// at what velocity, falling or not, and for how long at most.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -259,6 +269,8 @@ struct Guess {
     stale_past: i64,
     /// In the air it falls no lower than this ([`World::set_floor`]).
     floor: Option<f32>,
+    /// On the ground, what stands in its way ([`World::set_way`]).
+    way: Way,
 }
 
 impl Guess {
@@ -268,7 +280,12 @@ impl Guess {
         if past <= 0 || past > self.stale_past {
             return self.origin;
         }
-        let seconds = past.min(self.furthest) as f32 / 1000.0;
+        let carried = past.min(self.furthest);
+        let moved = match self.way.blocked_after {
+            Some(blocked) if !self.airborne => carried.min(blocked),
+            _ => carried,
+        };
+        let seconds = moved as f32 / 1000.0;
         let mut at: [f32; 3] =
             std::array::from_fn(|axis| self.origin[axis] + self.velocity[axis] * seconds);
         if self.airborne {
@@ -276,6 +293,10 @@ impl Guess {
             if let Some(floor) = self.floor {
                 at[2] = at[2].max(floor);
             }
+        } else if let Some((after, height)) = self.way.step
+            && carried >= after
+        {
+            at[2] = at[2].max(height);
         }
         at
     }
@@ -335,6 +356,9 @@ pub struct SceneEntity {
     /// The floor under its fall from the newest sample at that time, once the viewer
     /// has looked ([`World::set_floor`]): a guess in the air lands on it.
     floor: Option<(i64, Option<f32>)>,
+    /// What stands in its way on the ground from the newest sample at that time, once
+    /// the viewer has looked ([`World::set_way`]).
+    way: Option<(i64, Way)>,
     /// Whether [`World::lead_actors`] has set its lead yet: a new one is not glided.
     lead_set: bool,
 }
@@ -365,6 +389,7 @@ impl SceneEntity {
             correction: None,
             pending_correction: None,
             floor: None,
+            way: None,
             lead_set: false,
         }
     }
@@ -599,7 +624,32 @@ impl SceneEntity {
                 .floor
                 .filter(|(time, _)| *time == newest.time_millis)
                 .and_then(|(_, floor)| floor),
+            way: self
+                .way
+                .filter(|(time, _)| *time == newest.time_millis)
+                .map(|(_, way)| way)
+                .unwrap_or_default(),
         })
+    }
+
+    /// A guess on the ground, moving, with its way not looked at yet for its newest
+    /// sample: its start, the newest sample's time, where it ends the full reach on,
+    /// and that reach (milliseconds). The viewer traces the map between them and sets
+    /// what it finds with [`World::set_way`]. Without it a player who stopped at a
+    /// wall or stepped onto a kerb was carried on into it, and pulled back when the
+    /// next sample came (testers: players jumped back stepping onto a ledge).
+    pub fn unchecked_walk(&self) -> Option<([f32; 3], i64, [f32; 3], i64)> {
+        let newest = self.samples[NEWEST].time_millis;
+        if self.way.is_some_and(|(time, _)| time == newest) {
+            return None;
+        }
+        let guess = self.guess(self.furthest_past_newest())?;
+        if guess.airborne || guess.velocity[0].hypot(guess.velocity[1]) < 1.0 {
+            return None;
+        }
+        let seconds = guess.furthest as f32 / 1000.0;
+        let end = std::array::from_fn(|axis| guess.origin[axis] + guess.velocity[axis] * seconds);
+        Some((guess.origin, newest, end, guess.furthest))
     }
 
     /// A guess in the air with no floor looked up yet for its newest sample: its start,
@@ -899,6 +949,14 @@ impl World {
         }
     }
 
+    /// What stands in the way of `id`'s walk from its sample at `time_millis`
+    /// ([`SceneEntity::unchecked_walk`]).
+    pub fn set_way(&mut self, id: EntityId, time_millis: i64, way: Way) {
+        if let Some(entity) = self.entities.get_mut(&id) {
+            entity.way = Some((time_millis, way));
+        }
+    }
+
     pub fn set_pose(&mut self, id: EntityId, pose: Option<PoseState>) -> bool {
         let Some(entity) = self.entities.get_mut(&id) else {
             return false;
@@ -1169,6 +1227,63 @@ mod motion_history_tests {
         // A new sample needs its own floor.
         world.upsert(id, EntityKind::Actor, at(1_066, 20.0));
         assert!(world.entity(id).unwrap().unfloored_fall().is_some());
+    }
+
+    /// Testers: a player stepping onto a ledge jumped back. Carried on past the newest
+    /// sample, a walk stops at what blocks it and steps up onto a kerb, once the
+    /// viewer has traced its way.
+    #[test]
+    fn a_walk_stops_at_a_wall_and_steps_onto_a_kerb() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
+        world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
+        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
+        world.lead_actors(lead(200, 1_000), &[]);
+        let drawn = |world: &World| world.entity(id).unwrap().sample(1_033).translation;
+        assert!((drawn(&world)[0] - 70.0).abs() < 1e-3, "unchecked: on");
+        let (start, time, end, reach) = world.entity(id).unwrap().unchecked_walk().unwrap();
+        assert_eq!((start[0], time, reach), (10.0, 1_033, MAX_LEAD_PAST_NEWEST));
+        assert!((end[0] - (10.0 + 0.3 * MAX_LEAD_PAST_NEWEST as f32)).abs() < 1e-3);
+        // A wall 30 units on: it stops there.
+        world.set_way(
+            id,
+            time,
+            Way {
+                blocked_after: Some(100),
+                step: None,
+            },
+        );
+        assert!(
+            (drawn(&world)[0] - 40.0).abs() < 1e-3,
+            "{:?}",
+            drawn(&world)
+        );
+        assert!(world.entity(id).unwrap().unchecked_walk().is_none(), "once");
+        // A kerb 15 units on, 12 high: it walks on, up on it.
+        world.set_way(
+            id,
+            time,
+            Way {
+                blocked_after: None,
+                step: Some((50, 12.0)),
+            },
+        );
+        let on = drawn(&world);
+        assert!(
+            (on[0] - 70.0).abs() < 1e-3 && (on[2] - 12.0).abs() < 1e-3,
+            "{on:?}"
+        );
+        assert_eq!(
+            world
+                .entity(id)
+                .unwrap()
+                .sample(1_033 - 200 + 40)
+                .translation[2],
+            0.0,
+            "not before it"
+        );
     }
 
     /// Two players pressed together: one now and then reads as standing on the other,
