@@ -878,6 +878,92 @@ fn duel6_rule_of_two_blade() {
     });
 }
 
+/// Slash's Anduril (22/12/2026) beside a stock blade, broad side to the camera, at two times
+/// (`duel6-anduril-blade`).
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_anduril_blade() {
+    on_big_stack(|| {
+        mount_test_packs();
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1280, 720], None, &[]) else {
+            return;
+        };
+        let (spawn, yaw) = assets::initial_camera(&gpu.bsp).expect("a spawn point");
+        // Looking along the world's x, which a blade with no hilt takes for its front.
+        let yaw = if yaw.cos() >= 0.0 {
+            0.0
+        } else {
+            std::f32::consts::PI
+        };
+        let turn = glam::Quat::from_rotation_z(yaw);
+        let eye = Vec3::from_array(spawn);
+        let ahead = |x: f32, y: f32, z: f32| eye + turn * Vec3::new(x, y, z);
+        let blade = |y: f32| Blade {
+            base: ahead(32.0, y, -22.0).to_array(),
+            direction: (turn * Vec3::new(0.0, y * 0.008, 1.0))
+                .normalize()
+                .to_array(),
+            length: 40.0,
+            radius: 3.0,
+        };
+        let (look_yaw, look_pitch) = look(eye.to_array(), ahead(32.0, 0.0, -3.0).to_array());
+        aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
+        gpu.saber_skins.shot_blades = vec![
+            (blade(11.0), ShotColor::Skin("saber_anduril"), 2),
+            (
+                blade(-11.0),
+                ShotColor::Stock(BladeColor::Retail(crate::saber::Color::Blue)),
+                4,
+            ),
+        ];
+        gpu.saber_skins.shot_seconds = Some(3.0);
+        let started = std::time::Instant::now();
+        while started.elapsed().as_secs() < 20 {
+            let _ = frame(&mut gpu, 10);
+        }
+        println!("signatures built: {:?}", gpu.saber_gpu.signatures_built());
+        let mut shots = Vec::new();
+        for (index, seconds) in [3.0, 10.4].into_iter().enumerate() {
+            gpu.saber_skins.shot_seconds = Some(seconds);
+            shots.push(frame(&mut gpu, if index == 0 { 40 } else { 4 }));
+        }
+        println!(
+            "{}",
+            sheet(&shots, 1, 1280, "duel6-anduril-blade").display()
+        );
+    });
+}
+
+/// Slash's Anduril in the player screen's model's hand (`duel6-anduril-held`).
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_anduril_held() {
+    on_big_stack(|| {
+        mount_test_packs();
+        let menu = menu::ClientMenu::new(true, String::new());
+        let cvars = [
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            (crate::unlockables::SABER_SKIN_CVAR, "saber_anduril"),
+        ];
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1920, 1080], Some(menu), &cvars)
+        else {
+            return;
+        };
+        gpu.looks.shot_owns_unlocks = true;
+        let _ = frame(&mut gpu, 4);
+        if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
+            menu.open_player(console, crate::player_menu::ReturnTarget::MainMenu);
+        }
+        let started = std::time::Instant::now();
+        while started.elapsed().as_secs() < 20 {
+            let _ = frame(&mut gpu, 10);
+        }
+        gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
+        println!("{}", shoot(&mut gpu, 8, "duel6-anduril-held").display());
+    });
+}
+
 /// Sol's Sun blade's own layers (02/12/2026, extras `solar_flare` and `plasma_helix`):
 /// an upright blade up close with all three on, at eight times over its 14-second flare cycle
 /// (so several fall in the eruption), then the Sun blade itself at the eruption's height, which

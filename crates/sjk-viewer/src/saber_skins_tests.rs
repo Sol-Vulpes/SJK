@@ -563,7 +563,11 @@ fn skins_load_from_the_packs_files_with_their_images_and_sounds() {
     // One per loaded skin: the signature blades (01/12/2026) have their own too.
     assert_eq!(
         sets.len(),
-        1 + crate::blade_signatures::SIGNATURES.len() + crate::unlockables::SIGNATURE_BLADES.len()
+        1 + crate::blade_signatures::SIGNATURES.len()
+            + crate::unlockables::SIGNATURE_BLADES
+                .iter()
+                .filter(|(_, _, base)| base.is_some())
+                .count()
     );
     assert_eq!(sets[0].hum, "sound/test/blade/hum.wav");
     assert_eq!(sets[0].swings[1], "sound/test/blade/s2.wav");
