@@ -71,13 +71,6 @@ pub(crate) struct MissileLead {
     /// The missiles in flight of the newest snapshot; kept while each flies.
     flights: Vec<Flight>,
     scratch: TraceScratch,
-    /// The lead fitted under the newest snapshot's reach (`sjk_runtime::LeadFit`), as
-    /// the players' is: never held there until the next comes.
-    fit: sjk_runtime::LeadFit,
-    /// The newest snapshot's time, the one before's, and the last frame's.
-    newest: i32,
-    before: i32,
-    last_presentation: Option<i64>,
 }
 
 /// A missile in flight: one on a trajectory that moves.
@@ -171,8 +164,6 @@ impl MissileLead {
         self.presentation = presentation as i32;
         self.lead = 0;
         self.flights.clear();
-        self.fit.reset();
-        self.last_presentation = None;
     }
 
     /// Lead the missiles of `snapshot` `lead` milliseconds this frame, drawn at
@@ -198,21 +189,8 @@ impl MissileLead {
             self.off(presentation);
             return;
         }
-        if snapshot.server_time != self.newest {
-            (self.before, self.newest) = (self.newest, snapshot.server_time);
-        }
-        let elapsed = self
-            .last_presentation
-            .map_or(0, |last| (presentation - last).clamp(0, 100)) as f32;
-        self.last_presentation = Some(presentation);
-        self.lead = self.fit.fit(sjk_runtime::Fit {
-            wanted: lead,
-            newest: i64::from(self.newest),
-            interval: i64::from(self.newest - self.before),
-            reach: sjk_runtime::MAX_LEAD_PAST_NEWEST,
-            now_millis: presentation,
-            elapsed,
-        }) as i32;
+        // The players' lead, as it is.
+        self.lead = lead.clamp(0, i64::from(i32::MAX)) as i32;
         self.flights.retain(|flight| {
             snapshot.entities.iter().any(|state| {
                 state.number() == flight.number

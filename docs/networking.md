@@ -1103,18 +1103,17 @@ in a remote live game only, never a demo or a local game. Three parts:
   `Lead`). A player standing on a led player or NPC is led with them: exempted, two
   players pressed together, one now and then reading as on the other, switched each
   snapshot and both trembled.
-  - **Never held between snapshots.** Each player's lead is fitted under how far its
-    guess reaches past the newest sample even just before the next one comes (the
-    lowest the newest sample has lately been ahead of the screen, dropping at once
-    and recovering over a second, less 10 ms), and eased at a fifth of a millisecond
-    per millisecond rather than jumping when the reach changes (`LeadFit`). With the
-    whole gap used, a player at a high ping was held at the reach until each
-    snapshot came and then jumped on: motion in steps of the snapshot rate, smooth
-    frames that felt like a low frame rate to the testers. The reach itself (the
-    trust below) eases at a tenth of a millisecond per millisecond instead of
-    changing with each sample's miss: changed each snapshot, it moved a player drawn
-    at it back and forth every snapshot, which Figo saw as trembling that his first
-    test client, whose reach never changed, did not have.
+  - **Never held between snapshots, never sped up.** Every player is carried on the
+    same 300 ms past the newest sample (`MAX_LEAD_PAST_NEWEST`), enough for Figo's
+    279 ms gap to show whole, and the lead is taken as measured. At 100 ms past it
+    the gap showed barely half, and a lead past that reach held players there until
+    each snapshot came: motion in steps of the snapshot rate, smooth frames that felt
+    like a low frame rate. Test builds 3 and 4 instead fitted each player's lead
+    under how far its guess reached and eased it (`LeadFit`), and cut the reach of
+    a player whose guesses missed (a duellist turning every swing) to as little as a
+    quarter: the player jumped back and forth as that reach changed (build 3), or,
+    eased, sped up and slowed down with it (build 4). Figo's first test client of
+    that day, whose reach and lead never changed, had neither; both are gone.
   - **Our prediction collides where they are drawn.** Stock collides with other
     players at `cent->lerpOrigin`, where they are drawn; with the lead that is where
     the server has them when it runs our commands, so led players' boxes are placed
@@ -1142,13 +1141,12 @@ in a remote live game only, never a demo or a local game. Three parts:
     interpolation behind the newest snapshot (and `cl_timeNudge`): at an 80 ms ping
     the gap is about 150 ms, not 40.
   - Within the kept samples the lead is the later pair; past the newest it carries on
-    for at most 150 ms (`MAX_LEAD_PAST_NEWEST`; only a ping near 150 or more reaches
-    that far), as `cg_smoothClients` extrapolates, at the velocity the
+    for at most 300 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
   server sent with the newest sample (the pose's `trDelta`, which already has a turn
   the newest two samples only average; their speed only when no velocity is sent: a
   zero sent after a velocity is a stop, and carried on at the average, a player who
   stopped ran past where they stood and glided back), falling at the
-  player's `g_gravity` while in the air (`TR_GRAVITY`, about 9 units over 150 ms);
+  player's `g_gravity` while in the air (`TR_GRAVITY`, about 36 units over 300 ms);
   in the air on both of the newest two samples, only as fast as their velocities were
   seen to fall, never faster than gravity nor upwards, so a player a jetpack or water
   holds up is not pulled down each snapshot and glided back.
@@ -1170,23 +1168,13 @@ in a remote live game only, never a demo or a local game. Three parts:
     the guess is kept and, at the next frame's led time (`Lead::now_millis`), the
     player glides from exactly where it was drawn to where the samples now put it over
     100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
-    `cg_errorDecay` does for our own view. A miss over 96 units (a teleport, a
-    respawn) is jumped.
-  - **Trust per player.** How far each guess missed sideways one sample later
-    (up and down is a jump's start, a landing or a step, which gravity and the floor
-    handle; counted, each jump took the trust away and the player, carried on less
-    far, seemed to stop in the air before landing), scaled up to
-    the full 150 ms it may be drawn ahead (a 25 ms snapshot interval counts six
-    times), is averaged per player (three tenths of each new miss). Up to 12 units of
-    average miss the player is carried on the whole 150 ms; each unit past that takes
-    a thirty-sixth off, down to a quarter (38 ms). Unscaled, Figo's first test at
-    254 ms showed all 22 players fully trusted, duellists included. A runner keeps the full lead; a duellist changing direction
-    every swing is drawn nearer to the samples, where the guess has less to undo.
-
+    `cg_errorDecay` does for our own view. A miss over 160 units (a teleport, a
+    respawn) is jumped: a runner's guess carried the whole 300 ms past a sharp turn
+    misses by more than the 96 units that once were the limit.
   - **Missiles with them** ([missile_lead.rs](../crates/sjk-viewer/src/missile_lead.rs)).
     Missiles are drawn from their trajectories, not the samples; while players are
-    led every missile in flight is evaluated as far ahead (the same fitted lead, at
-    most 150 ms past the newest snapshot), so a shot leaves the led shooter's gun and
+    led every missile in flight is evaluated as far ahead (the players' lead, at
+    most 300 ms past the newest snapshot), so a shot leaves the led shooter's gun and
     a flying grapple hook stays at the end of its rope. Its model, trail, light and
     looping sound follow. Each trajectory is traced against the map once
     (`MASK_SOLID`, in 50 ms steps when falling): a bolt or rocket is hidden there
@@ -1221,7 +1209,7 @@ switch, the averaged ping, the measured gap beside half the ping, how far other
 players are drawn ahead and how many, how far ahead they really show (the lead
 stops where it would reach past the newest snapshot further than a player is
 carried on), how far past the newest snapshot they are
-carried on (average and least, against the full 150 ms), the lost snapshots with the
+carried on (average and least, against the full 300 ms), the lost snapshots with the
 packet repeat in force, and the correction smoothing.
 
 It cannot change the ping, nor that the server decides hits on its own time. Figo

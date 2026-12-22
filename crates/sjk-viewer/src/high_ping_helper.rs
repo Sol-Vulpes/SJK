@@ -11,10 +11,9 @@
 //!   server decides hits and blocks on where it has players when our commands reach it,
 //!   about half a ping after we drew them; drawn this much later they stand nearer to
 //!   that. When a snapshot shows a guess was wrong (a sharp turn), the player glides to
-//!   it over [`sjk_runtime::CORRECTION_MILLIS`] instead of jumping, and a player whose
-//!   guesses keep missing (a duellist changing direction) is carried on less far, and
-//!   each player's lead is fitted under what its guess reaches so that it is never held
-//!   between snapshots ([`sjk_runtime::LeadFit`]). Our own player, the one followed,
+//!   it over [`sjk_runtime::CORRECTION_MILLIS`] instead of jumping. The reach is long
+//!   enough that a measured lead is never held between snapshots, and the same for
+//!   every player. Our own player, the one followed,
 //!   the vehicle ridden and players standing on a lift or another mover (which would
 //!   be led off it) are drawn as before; one standing on a led player goes with them.
 //!   Missiles, a flying grapple hook and hits on players go with the lead
