@@ -3185,6 +3185,12 @@ of the menus' stage, the Collection's page and a local match (held, lit, saber o
 other blades, hilts off: `world_shot_sjk_hilts.rs`). Not verified: the thrown sword's
 picture, two sabers at once, a second SJK client, the live hub, first person.
 
+22/12/2026, `personal/vibro-weapons` from `main` `6eff5b23a`: the vibroblade and vibrosword,
+two more whole swords with their own blades (307, 308), sounds and animated readouts
+([unlockables.md](unlockables.md#hilts)). Hub branch `vibro-weapons` deploys first. Verified on
+Windows 11: unit tests and off-screen pictures (the menus' stage, a local match). Not
+verified: in a game by a player, first person, two at once, a second client.
+
 ## Linux startup stack allowance
 
 03/11/2026, `fix/linux-startup-stack` from `main` `c0d603eb`, Nobara Linux 44

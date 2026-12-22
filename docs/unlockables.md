@@ -383,6 +383,8 @@ Blades 170 to 299, Creyon's Star Wars round (PR #370, merged 06/11/2026), are th
 | 304 | `saber_moon_creyon` | Creyon's Moon blade | Secret | Creyon | no |
 | 305 | `saber_varykino_blossom_kushina` | Kushina's Varykino Blossom blade | Secret | Sol | no |
 | 306 | `saber_anduril` | Anduril blade | Secret | Slash | no |
+| 307 | `saber_vibroblade` | Vibroblade blade | Secret | Sol | no |
+| 308 | `saber_vibrosword` | Vibrosword blade | Secret | Sol | no |
 
 A client ignores an id it does not know. Both catalogues' tests pin this exact list
 (ids, names, order), so a change to one fails until the other follows.
@@ -767,6 +769,22 @@ the hub's, described in its `scripts/blade_skin_sounds.py` and `saber_skin_sound
   `scripts/anduril_sounds.py`): seven strikes climb as the shards join, swings ring, it hums
   faintly. A draft of it as a lightsaber was made to compare and dropped. Not tried in a game;
   seen in the signature sheets and world shots only (`duel6_anduril_blade`, `duel6_anduril_held`).
+- **Vibroblade and Vibrosword** (22/12/2026, blades 307 and 308, Sol's idea, [Secret](#secret-kybers),
+  given by hand for now; signatures `blade_signatures/vibroblade.glsl` and `vibrosword.glsl`):
+  the two vibroweapons of Knights of the Old Republic, drawn and modelled anew. Steel with one
+  edge, traced as a prism whose edge and spine follow the outline (`vb_edge`, `vb_spine`), which
+  is also their models' ([hilts](#hilts)). What shows of the vibration is where the edge dwells:
+  a string of lenses between still points that creep along it (`vb_wave`, `vb_blur`), two bright
+  limits and the edge caught between them. A beat runs up it from the motor, a swing shakes it
+  harder, a clash rings it in two fronts from the blow and throws orange sparks. Fringes of
+  light race up the ground face (Shimmer on the steel), the motor sparks at its mouth now and
+  then (Motor lightning). Lit, the motor crackles and the steel slides out hot. The vibroblade
+  is quick and ice blue, its point clipped; the vibrosword slow, deep and gold, its point swept
+  back into a hook, its housing running up its back with a lit seam. On a hilt that is not
+  theirs they draw a short motor housing (Motor housing). The two files are one text with
+  their own outline, colours and measures: change both. Their sounds and `.bladeskin` files are
+  in the hub's `sjk_hilts` pack (`scripts/vibro_sounds.py`). Not tried in a game; seen in world
+  shots only (`world_shot_sjk_hilts.rs` with `SJK_SHOT_HILT`).
 - **Speed of the round** (1/11/2026, updates 17 and 18): the round's blades looked like slow motion beside Sol's (their time factors had a median of 0.4 against 1.1). A blade's motion now runs at its own `@speed` (`uTime`), tuned per blade; its cycles and moments keep real time (`uClock`), so a period named in a description is in real seconds. A woven bolt's writhing speed followed the storm's phase and raced, the bug update 16 fixed elsewhere; it is steady now. Update 18 also reworked Trayus (straight point, fine outline, scything arcs, spectral blades), Korriban (cursed flames as real fire), Zeffo (blue to silver), Rakata (six Star Forge suns, a visible god ki body, forked threads), Dromund Kaas (slimmer effects, a smooth run of colour), Bendu (a seam and two winding currents), Kalevala (beskar shards, black lightning) and Ruusan (a dawn haze). Update 19 replaced the bare look of the Mythicals with something each blade is: Zeffo a storm in glass with tomb stones, Trayus with orbiting scythes, Dromund Kaas with devoured worlds, Kalevala a true sword whose shards form a crown, Ruusan with its thought bomb, Tund with its mirage, Ossus with drifting pages, Atollon with gathered lights. Tund went to Legendary; Haruun Kal and Lira San to Rare; Atollon, Ossus and Utapau to Mythical. Update 20, after Creyon named Tund, Prism, Unstable, Neon, Abyssal, World Shift and the beskar blades as what he means: the blade itself must be the effect. Moon is rock, Zeffo a standing wave, Dromund Kaas flesh and veins, Ossus one brush stroke; Crait no longer has a red front climbing it, and Wobani's block of mist is gone. Update 21: `halo(d, w)` is 1 for every negative `d`, so a wave written `halo(y - front, w)` lit everything below its front and snapped back when it wrapped, the sudden resets Creyon saw; every round blade takes `abs()` there now. New blades in place of Ziost Dark Anvil and Nur Shadowflame: Tatooine Krayt Spine and Byss Force Storm. Nihilus (a wound in the blade, no mask at his wish), Zeffo, Vardos Phrik and Nightsister Ichor were rebuilt; Garel Corona went to Common and Trandosha Scorekeeper to Rare. Update 22: Lotho Minor Furnace and Vulptex Spiritfire became Lotho Minor Lavaglass and Vulptex Crystalfire; Hyperlane became a new blade named Fondor Mass Driver under its old unlock id `saber_hyperlane`, so those who own it keep it; Nihilus, Rodia and Polis Massa were rebuilt. rxRibbon stays on Moraband, Bendu, Lehon, Utapau and Tund; 35 other blades draw their paths with `xBeads`, `xDust`, `xComets` or `xPuffs`. Crooked lines writhe with `xZigT` instead of jumping to a new random path. Peridea and Zonama went to Legendary, Nightsister Ichor to Mythical with RGB, and the round's Uncommons have no RGB. Update 23, each Legendary a body of its own: Kuat a ship on the slip, Nar Kreeta racing bars, Wroshyr bark, Iktotch crossing ripples, Kowak a silk cocoon, Mimban bubbling mud. Update 24 (Creyon's last round of the list): seen along the blade, as its wearer does, short zigzags and lumps fold into steps that look like tears (Zeffo's "glitching thunder"), so what runs along a round blade now stays long and slow. Sixty-odd Commons, Uncommons, Rares and Legendaries that were a bright rod with dust became a material of their own (slate, pewter, amber, coral, silk, hide, kolto, a night sky): the blade itself is the effect, written from a short recipe. Ossus Scroll lost its black ink for gold, Utapau Whirlwind became a tornado with no bright strands, Nihilus Hunger lost its arms and eats the light round it, Crait Salt Flats became a chroma, Atollon Gathering a Legendary. Trail styles 28 to 33 are new (Bone, Hunger, Hex, Gilded, Gale, Salt) and style 23 is now Byss's violet storm. Every round blade's file now has the colours its header names, which is what the trail and the Collection icon read. The round's sounds (not in the repository) got a swing made of each blade's own material. Update 25 (Creyon: beside the Legendaries already in the client the new ones looked cheap and bare): a round blade is a bright saber again, with its material showing round a white heart and large effects round it that read from afar, as Reactor's or Big Bang's do; effects rise with the blade as it lights and sink as it goes out; tips are round, not pointed (the Moon keeps its point); nothing small sits in a blade (Kuat's lattice, Iktotch's beads, Vardos's discs, Polis Massa's rocks and Byss's wreckage went); Zeffo's sideways forks, which looked like cuts, went; Wellspring Triad and Kuat Shipwright became chromas. Update 26: `blade_place` takes a place's side from the ray and the axis, not the quad's `blade.x` (under a close perspective a slice of the blade drew mirrored; pixel-identical otherwise); Rakata's trail follows its surge; a round blade's body starts softly in the emitter.rs`, `pipeline_cache/` in the player's folder, one file a blade, Vulkan only) and those not yet there are compiled one by one in the background, so a blade compiles once. Update 27 (Creyon's list after testing): extras on Trayus (Energy aura), Chirrut (cloth, motes always faintly seen), Fondor Mass Driver, Wroshyr and Kalevala; Nihilus's dying worlds slower; the Moon's purple at its ends removed; effects start a little above the hilt. Update 28: Trayus Scythe's run is straight and only its tip curves; Wayland, Sullust, Iridonia, Atollon, Crait, Scipio and Wobani had the stock glow they lean on calmed (it wobbled quickly); the Moon's body takes a chroma's colour, and its shatter costs less (fewer pieces, and a ray skips those far from its height).
 - **Creyon's Star Wars round** (29/10/2026, blades 170 to 269, `feat/blade-round-anime`): a
   hundred blades on Creyon's ideas, every one named for a place, a person or a piece of Star Wars
@@ -2447,6 +2465,18 @@ models are in the hub's `sjk_hilts` pack.
   pommel. With the Anduril blade (306) it is the whole sword, its blade a model of steel;
   any other blade comes out of its guard as light. A Solar copy of SJK Alpha 005 (Slash)
   brings it, as it brings the blade; the hub keeps that in `cards::CARD_HILTS`.
+- **Vibroblade** and **Vibrosword** (`hilt_vibroblade`, `hilt_vibrosword`, Secret, given by
+  hand for now): bronze motor housings over an upturned guard, coils alight behind the vents
+  and a readout of the tremor (animated shaders with `glow` stages), each a whole sword with
+  the blade of its name. Modelled and painted by the hub's `scripts/vibro_hilts.py`; about
+  16,000 triangles each. Their metal is what it mirrors with the paint blended over it, the
+  paint's alpha saying how matt it is. Their one edge leads about half of a match's swings: measured
+  over a set of moves, the blade goes 43 % of its way toward one side and 45 % toward the
+  other, so no turn of the model would do better.
+  Seen from its back a thin sword hides its own lit edge, so there the edge's light spills
+  round it (`sig_vol`): nobody faces a blade they cannot see. `sjk_hilts_up_close`
+  (`world_shot_sjk_hilts.rs`) takes both swords in a local match, from the sides, swung, as
+  they are lit and on the game's own hilt.
 - **Wearing:** one at a time, `cg_saberHilt` (archived, empty for none), worn and sent only
   while the own profile lists it. Collection > Kybers has a Hilts pill beside Saber and
   Finishers, with the finishers' cards; a Secret hilt is listed only for its holders, and the

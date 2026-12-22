@@ -6,13 +6,26 @@
 //!
 //! Run: `JKA_GAME_DATA=<GameData> JKA_DEDICATED=<sjk-server> SJK_TEST_PACKS=<packs> cargo
 //! test -p sjk-viewer sjk_hilts_on -- --ignored --nocapture`; the pictures are in
-//! `target/world-shots`.
+//! `target/world-shots`. `SJK_SHOT_HILT` names another hilt of the catalogue
+//! (`hilt_vibroblade`), shown with its own blade.
 
 use super::graphics_reload::{step, until};
 use super::*;
 use std::time::{Duration, Instant};
 
-const HILT: (&str, &str) = (crate::sjk_hilts::CVAR, "hilt_anduril");
+/// The hilt the shots show: Anduril's, or the one `SJK_SHOT_HILT` names.
+fn hilt() -> &'static crate::sjk_hilts::SjkHilt {
+    let id = std::env::var("SJK_SHOT_HILT").unwrap_or_else(|_| "hilt_anduril".into());
+    crate::sjk_hilts::get(&id).expect("a hilt of the catalogue")
+}
+
+/// The name of a shot's picture: `name`, and which hilt when it is not Anduril's.
+fn picture(name: &str) -> String {
+    match hilt().id {
+        "hilt_anduril" => name.to_owned(),
+        id => format!("{name}-{}", id.trim_start_matches("hilt_")),
+    }
+}
 
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
@@ -20,13 +33,14 @@ fn sjk_hilts_on_the_stage() {
     on_big_stack(|| {
         super::saber_skins::mount_test_packs();
         let mut shots = Vec::new();
-        for skin in ["saber_anduril", "", "saber_sun"] {
+        let own = hilt().steel_skin.unwrap_or_default();
+        for skin in [own, "", "saber_sun"] {
             let menu = menu::ClientMenu::new(true, String::new());
             let cvars = [
                 ("ui_menuStyle", "sjk"),
                 (crate::settings::quick::HIDE_CVAR, "1"),
                 (crate::unlockables::SABER_SKIN_CVAR, skin),
-                HILT,
+                (crate::sjk_hilts::CVAR, hilt().id),
             ];
             let Some((mut gpu, _profile)) =
                 open("maps/mp/duel6.bsp", [1920, 1080], Some(menu), &cvars)
@@ -45,7 +59,10 @@ fn sjk_hilts_on_the_stage() {
             gpu.ui_epoch -= Duration::from_millis(3_000);
             shots.push(frame(&mut gpu, 8));
         }
-        println!("{}", sheet(&shots, 1, 1920, "sjk-hilts-stage").display());
+        println!(
+            "{}",
+            sheet(&shots, 1, 1920, &picture("sjk-hilts-stage")).display()
+        );
     });
 }
 
@@ -73,12 +90,15 @@ fn sjk_hilts_on_a_server() {
         let cvars = [
             ("ui_menuStyle", "sjk"),
             (crate::settings::quick::HIDE_CVAR, "1"),
-            (crate::unlockables::SABER_SKIN_CVAR, "saber_anduril"),
+            (
+                crate::unlockables::SABER_SKIN_CVAR,
+                hilt().steel_skin.unwrap_or_default(),
+            ),
             ("cg_thirdPersonRange", "60"),
             ("cg_thirdPersonAngle", "150"),
             ("cg_thirdPersonVertOffset", "-14"),
             ("cg_draw2D", "0"),
-            HILT,
+            (crate::sjk_hilts::CVAR, hilt().id),
         ];
         let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars) else {
             return;
@@ -105,7 +125,8 @@ fn sjk_hilts_on_a_server() {
         until(&mut gpu, &mut parked, size, 30, "the hilt worn", |gpu| {
             names(gpu)[0]
                 .as_deref()
-                .is_some_and(|name| name.ends_with("+hilt_anduril"))
+                .and_then(crate::sjk_hilts::split)
+                .is_some_and(|(_, worn)| worn == hilt())
         });
         let queue = |gpu: &mut GpuState, command: &str| {
             gpu.console
@@ -155,7 +176,10 @@ fn sjk_hilts_on_a_server() {
             wait(&mut gpu, 2_500);
             shots.push(frame(&mut gpu, 1));
         }
-        println!("{}", sheet(&shots, 3, 1920, "sjk-hilts-match").display());
+        println!(
+            "{}",
+            sheet(&shots, 3, 1920, &picture("sjk-hilts-match")).display()
+        );
         // Off, the saber the player chose in the game.
         queue(&mut gpu, &format!("set {} 0", crate::sjk_hilts::SHOW_CVAR));
         until(&mut gpu, &mut parked, size, 10, "the hilt off", |gpu| {
@@ -164,5 +188,106 @@ fn sjk_hilts_on_a_server() {
                 .flatten()
                 .all(|name| crate::sjk_hilts::split(name).is_none())
         });
+    });
+}
+
+/// Every whole sword of the catalogue but Anduril, close by, in one local game: from three
+/// sides, swung, as it is lit, and its blade on the game's own hilt (`sjk-hilts-close-<name>`).
+#[test]
+#[ignore = "renders with the GPU, the installed game data named by JKA_GAME_DATA and a local sjk-server named by JKA_DEDICATED"]
+fn sjk_hilts_up_close() {
+    on_big_stack(|| {
+        let size = [1600, 1200];
+        super::saber_skins::mount_test_packs();
+        let menu = menu::ClientMenu::new(true, String::new());
+        let cvars = [
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            ("cg_thirdPersonRange", "70"),
+            ("cg_thirdPersonVertOffset", "-8"),
+            ("cg_fov", "50"),
+            ("cg_draw2D", "0"),
+        ];
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars) else {
+            return;
+        };
+        gpu.looks.shot_owns_unlocks = true;
+        let mut parked = crate::menu_world::Parked::new();
+        gpu.start_local_game(crate::connection::local_server::HostSettings {
+            map: "mp/duel6".into(),
+            gametype: "ffa",
+            hostname: "SJK hilts".into(),
+            bots: Vec::new(),
+            bot_skill: 1,
+            fraglimit: 0,
+            timelimit: 0,
+            capturelimit: 0,
+            allow_lan: false,
+            cheats: true,
+            server_mod: crate::connection::local_server::BASE_SERVER_MOD,
+        });
+        until(&mut gpu, &mut parked, size, 120, "joined duel6", |gpu| {
+            gpu.live_map_installed && gpu.live_session.is_some()
+        });
+        gpu.looks.shot_owns_unlocks = true;
+        let queue = |gpu: &mut GpuState, command: &str| {
+            gpu.console
+                .as_mut()
+                .expect("a console")
+                .queue_command(command)
+                .expect("the command queues");
+        };
+        let mut wait = |gpu: &mut GpuState, millis: u64| {
+            let started = Instant::now();
+            while started.elapsed() < Duration::from_millis(millis) {
+                step(gpu, &mut parked, size);
+            }
+        };
+        for hilt in crate::sjk_hilts::CATALOGUE.iter().skip(1) {
+            let skin = hilt.steel_skin.unwrap_or_default();
+            let before = gpu.saber_gpu.signatures_built().0;
+            queue(
+                &mut gpu,
+                &format!("set {} {}", crate::sjk_hilts::CVAR, hilt.id),
+            );
+            queue(
+                &mut gpu,
+                &format!("set {} {skin}", crate::unlockables::SABER_SKIN_CVAR),
+            );
+            wait(&mut gpu, 3_000);
+            // Its blade is drawn plain while its shader compiles.
+            let started = Instant::now();
+            while gpu.saber_gpu.signatures_built().0 <= before
+                && started.elapsed() < Duration::from_secs(60)
+            {
+                wait(&mut gpu, 250);
+            }
+            let mut shots = Vec::new();
+            for angle in [150, 100, 15] {
+                queue(&mut gpu, &format!("set cg_thirdPersonAngle {angle}"));
+                wait(&mut gpu, 700);
+                shots.push(frame(&mut gpu, 1));
+            }
+            queue(&mut gpu, "set cg_thirdPersonAngle 150");
+            wait(&mut gpu, 300);
+            queue(&mut gpu, "+attack");
+            wait(&mut gpu, 330);
+            shots.push(frame(&mut gpu, 1));
+            queue(&mut gpu, "-attack");
+            wait(&mut gpu, 1_500);
+            queue(&mut gpu, "sv_saberswitch");
+            wait(&mut gpu, 1_500);
+            queue(&mut gpu, "sv_saberswitch");
+            for millis in [300, 180, 250, 700] {
+                wait(&mut gpu, millis);
+                shots.push(frame(&mut gpu, 1));
+            }
+            // The same blade out of the hilt the player chose in the game.
+            queue(&mut gpu, &format!("set {} \"\"", crate::sjk_hilts::CVAR));
+            wait(&mut gpu, 2_500);
+            shots.push(frame(&mut gpu, 1));
+            let name = format!("sjk-hilts-close-{}", hilt.id.trim_start_matches("hilt_"));
+            println!("{}", sheet(&shots, 4, 1600, &name).display());
+        }
     });
 }

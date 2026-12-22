@@ -54,9 +54,11 @@ macro_rules! signature {
 /// Blade Lab designs reworked in full (19/10/2026: the Star Wars rework; the Bleeding Kyber in
 /// round 9), which replace their hand-ported designs (`blade_lab_designs.rs`). Sol's Sun
 /// (blade 001) became one on 20/10/2026, keeping its file's look under its own.
-pub(crate) const SIGNATURES: [Signature; 266] = [
+pub(crate) const SIGNATURES: [Signature; 268] = [
     signature!("sun"),
     signature!("anduril"),
+    signature!("vibroblade"),
+    signature!("vibrosword"),
     signature!("abyssal_eye"),
     signature!("aurora_wyrm"),
     signature!("between_worlds"),
@@ -721,9 +723,23 @@ impl Signature {
         [self.wgsl, self.file]
     }
 
+    /// Its own shader; in the shot tests the one in the folder `SJK_SIGNATURE_SOURCE` names,
+    /// if it is there, so a look is tried without building the client again.
+    fn drawn(&self) -> std::borrow::Cow<'static, str> {
+        #[cfg(test)]
+        if let Some(folder) = std::env::var_os("SJK_SIGNATURE_SOURCE") {
+            let name = self.id.trim_start_matches("saber_");
+            let path = std::path::Path::new(&folder).join(format!("{name}.wgsl"));
+            if let Ok(text) = std::fs::read_to_string(path) {
+                return text.into();
+            }
+        }
+        self.wgsl.into()
+    }
+
     /// The shader its pipelines are built from: `saber.wgsl` with its own signature.
     pub(crate) fn module_source(&self) -> String {
-        let mut full = module_source(include_str!("saber.wgsl"), self.wgsl);
+        let mut full = module_source(include_str!("saber.wgsl"), &self.drawn());
         // `@raycache fast`: the round's rays (`lab.glsl`), the hiding only where a piece can show
         if self.meta("raycache") == Some("fast") {
             full = full
