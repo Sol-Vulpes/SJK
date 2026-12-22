@@ -1515,8 +1515,11 @@ impl ShapeRenderer {
         );
     }
 
-    /// A round-capped arc stroke as one quad around its circle; the shader cuts out
-    /// the stroke from a signed distance (mode 3, geometry in `end_color`).
+    /// A round-capped arc stroke as one quad around it ([`sjk_ui::arc_bounds`]); the
+    /// shader cuts out the stroke from a signed distance (mode 3, geometry in
+    /// `end_color`). The quad is the stroke's, not its circle's: a leaning tile's
+    /// straight strokes, pieces of circles thousands of pixels wide, slid off their tile
+    /// under its perspective, and each shaded most of the screen (hub #375, 22/12/2026).
     #[allow(clippy::too_many_arguments)]
     fn push_arc(
         &mut self,
@@ -1540,38 +1543,33 @@ impl ShapeRenderer {
                 band.height * 0.5,
             ]
         });
-        // One pixel of margin leaves room for the anti-aliased edge.
+        // The circle's square, one pixel of margin for the anti-aliased edge: what the
+        // local coordinates are shares of. The quad covers the stroke's part of it.
         let extent = radius + width * 0.5 + 1.0;
-        let rect = Rect::new(
-            center[0] - extent,
-            center[1] - extent,
-            extent * 2.0,
-            extent * 2.0,
-        );
+        let [left, top, right, bottom] = sjk_ui::arc_bounds(radius, width, start, sweep);
         if radius <= 0.0 || width <= 0.0 || self.vertices.len() + 6 > MAX_SHAPE_VERTICES {
             return;
         }
         art::untextured(&mut self.runs, self.vertices.len());
         let position = |x: f32, y: f32| [x / viewport[0] * 2.0 - 1.0, 1.0 - y / viewport[1] * 2.0];
         let tint = [color.r, color.g, color.b, color.a * opacity];
-        let points = [
-            ([rect.x, rect.y], [0.0, 0.0]),
-            ([rect.right(), rect.y], [1.0, 0.0]),
-            ([rect.right(), rect.bottom()], [1.0, 1.0]),
-            ([rect.x, rect.y], [0.0, 0.0]),
-            ([rect.right(), rect.bottom()], [1.0, 1.0]),
-            ([rect.x, rect.bottom()], [0.0, 1.0]),
+        let corners = [
+            [left, top],
+            [right, top],
+            [right, bottom],
+            [left, top],
+            [right, bottom],
+            [left, bottom],
         ];
-        self.vertices
-            .extend(points.map(|(pixel, local)| ShapeVertex {
-                position: position(pixel[0], pixel[1]),
-                local,
-                size: [rect.width, rect.height],
-                start_color: tint,
-                end_color: [radius, width, start, sweep],
-                parameters: [stripe_left, ARC_MODE],
-                uv: [stripe_right, stripe_half],
-            }));
+        self.vertices.extend(corners.map(|[x, y]| ShapeVertex {
+            position: position(center[0] + x, center[1] + y),
+            local: [x, y].map(|at| at / (extent * 2.0) + 0.5),
+            size: [extent * 2.0; 2],
+            start_color: tint,
+            end_color: [radius, width, start, sweep],
+            parameters: [stripe_left, ARC_MODE],
+            uv: [stripe_right, stripe_half],
+        }));
     }
 
     /// A square-ended stroke as one quad along it, one pixel wider on each side for
