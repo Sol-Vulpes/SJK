@@ -58,6 +58,7 @@ pub(crate) fn append_bounded(
                             clip,
                             viewport,
                             font.height * scale,
+                            font.soft_edge(scale),
                         );
                         cursor[0] += ellipsis_width / 3.0;
                     }
@@ -76,6 +77,7 @@ pub(crate) fn append_bounded(
             clip,
             viewport,
             font.height * scale,
+            font.soft_edge(scale),
         );
         cursor[0] += advance;
         if overflow == TextOverflow::Clip && cursor[0] >= clip.right() {
@@ -95,13 +97,19 @@ fn glyph_quad(
     clip: Rect,
     viewport: [f32; 2],
     line: f32,
+    soft_edge: f32,
 ) {
-    let rect = Rect::new(
-        cursor[0] + glyph.offset_x * scale,
-        cursor[1] + glyph.offset_y * scale,
-        glyph.width * scale,
-        glyph.height * scale,
+    let ([x, y, width, height], uv) = with_soft_edge(
+        [
+            cursor[0] + glyph.offset_x * scale,
+            cursor[1] + glyph.offset_y * scale,
+            glyph.width * scale,
+            glyph.height * scale,
+        ],
+        glyph.uv,
+        soft_edge,
     );
+    let rect = Rect::new(x, y, width, height);
     let step = scale.max(1.0);
     if let super::Edge::Ring(tint) = edge {
         // The same glyph in the ring's tint a step out all round, the diagonals too so
@@ -119,7 +127,7 @@ fn glyph_quad(
             [d, d],
         ] {
             let ring = Rect::new(rect.x + dx, rect.y + dy, rect.width, rect.height);
-            clipped_quad(vertices, ring, glyph.uv, tint, clip, viewport);
+            clipped_quad(vertices, ring, uv, tint, clip, viewport);
         }
     } else if matches!(edge, super::Edge::RetailFont | super::Edge::RetailChars) {
         // Retail's shadows lie whole virtual 640x480 units away, in the stretched
@@ -142,24 +150,24 @@ fn glyph_quad(
             clipped_quad(
                 vertices,
                 shadow,
-                glyph.uv,
+                uv,
                 [grey, grey, grey, color[3]],
                 clip,
                 viewport,
             );
         }
-    } else {
+    } else if edge == super::Edge::Shadow {
         let shadow = Rect::new(rect.x + step, rect.y + step, rect.width, rect.height);
         clipped_quad(
             vertices,
             shadow,
-            glyph.uv,
+            uv,
             [0.0, 0.0, 0.0, 0.55 * color[3]],
             clip,
             viewport,
         );
     }
-    clipped_quad(vertices, rect, glyph.uv, color, clip, viewport);
+    clipped_quad(vertices, rect, uv, color, clip, viewport);
 }
 
 fn clipped_quad(
@@ -235,6 +243,37 @@ mod tests {
                 .all(|vertex| vertex.color[0] < 0.1)
         );
         assert_eq!(outlined[17 * 6].color, [1.0; 4]);
+    }
+
+    /// The menus' dark letters (on a gold button) draw no shadow, which would smear them;
+    /// their light ones keep it.
+    #[test]
+    fn dark_menu_letters_have_no_shadow() {
+        let font = test_font();
+        let rect = Rect::new(0.0, 0.0, 200.0, 20.0);
+        let draw = |palette, color| {
+            let mut vertices = Vec::new();
+            append_bounded(
+                &mut vertices,
+                &font,
+                "ab",
+                [0.0, 0.0],
+                rect,
+                rect,
+                1.0,
+                [640.0, 480.0],
+                TextFace::Regular,
+                color,
+                0.0,
+                TextOverflow::Clip,
+                palette,
+            );
+            vertices.len()
+        };
+        let dark = [0.1, 0.07, 0.05, 1.0];
+        assert_eq!(draw(CodePalette::Legible, dark), 2 * 6);
+        assert_eq!(draw(CodePalette::Legible, [1.0; 4]), 2 * 2 * 6);
+        assert_eq!(draw(CodePalette::Game, dark), 2 * 2 * 6);
     }
 
     /// The chat's outline (`cg_chatBoxOutline`): a dark ring round every letter, red

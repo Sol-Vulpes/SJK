@@ -334,7 +334,7 @@ impl ViewerConsole {
             ),
             (
                 "perfmark",
-                "perfmark <text>: a timestamped marker in the client log, to split timing                  runs (SJK_GPU_PHASES, SJK_FRAME_BUDGET) into steps",
+                "perfmark <text>: a timestamped marker in the client log, to split timing runs (SJK_GPU_PHASES, SJK_FRAME_BUDGET) into steps",
             ),
         ] {
             shell.commands.register(command, help, |_| Ok(Vec::new()))?;

@@ -30,6 +30,8 @@ const QUESTION_LINES: usize = 8;
 const QUESTION_FIRST: u32 = 212;
 /// Last vote text id.
 pub(super) const TEXT_LAST: u32 = QUESTION_FIRST + 2 * QUESTION_LINES as u32 - 1;
+/// Every vote text id.
+pub(super) const TEXTS: std::ops::RangeInclusive<u32> = CARD_TEXT_FIRST..=TEXT_LAST;
 /// The question's size on the card: one line large, more lines smaller; their pitch;
 /// on the voted row. In design pixels.
 const QUESTION_ONE: f32 = 30.0;

@@ -182,13 +182,14 @@ fn apply(console: &mut ViewerConsole, dedicated: u64) -> Vec<String> {
     {
         lines.push(format!(
             "Your graphics card has {mib} MiB of video memory: Texture detail set to {picmip} \
-             (Settings, Renderer)."
+             (Settings > Texture detail)."
         ));
     }
     if !crate::menu_pictures::enabled(Some(console))
         && console.set_cvar(crate::menu_pictures::CVAR, "1")
     {
-        lines.push("The menus use pictures to save video memory (Settings, Menu pictures).".into());
+        lines
+            .push("The menus use pictures to save video memory (Settings > Menu pictures).".into());
     }
     lines
 }
@@ -207,7 +208,7 @@ fn compress(console: &mut ViewerConsole, dedicated: u64) -> Option<String> {
         && console.set_cvar(cvar, "1"))
     .then(|| {
         format!(
-            "Your graphics card has {mib} MiB of video memory: Texture compression turned on              (Settings, Graphics, Image)."
+            "Your graphics card has {mib} MiB of video memory: Texture compression turned on (Settings > Texture compression)."
         )
     })
 }

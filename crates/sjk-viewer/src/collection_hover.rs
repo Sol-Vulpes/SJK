@@ -602,7 +602,7 @@ fn tile_card(tile: &crate::cards::binder::Tile) -> Card {
         }
         (Slot::Sealed, _) => {
             lines.push(Line::how(
-                "Sealed: a card of this rarity whose face is picked when it is revealed,                  into the first set that has cards of it.",
+                "Sealed: a card of this rarity whose face is picked when it is revealed, into the first set that has cards of it.",
             ));
             lines.push(Line::status(odds));
         }

@@ -199,8 +199,7 @@ pub(super) fn row_sticker(
         _ => false,
     };
     if new {
-        let name =
-            crate::text::display_width(&item.name, 18.0) * crate::text::style::current().scale;
+        let name = crate::text::styled_display_width(&item.name, 18.0);
         let _ =
             super::marks_view::new_sticker(canvas, frame, [x + name + 12.0, middle - 10.0], 20.0);
     }
@@ -218,8 +217,7 @@ pub(super) fn count_pill(
     let s = frame.s;
     let size = height * 0.66;
     let words = format!("{} new", crate::cards::grouped(count as u64));
-    let width = crate::text::display_width(&words, size) * crate::text::style::current().scale
-        + height * 0.9;
+    let width = crate::text::styled_display_width(&words, size) + height * 0.9;
     let _ = canvas.draw_list_mut().push(DrawCommand::RoundedRect {
         rect: frame.rect(x, y, width, height),
         radius: height * 0.5 * s,
@@ -241,8 +239,7 @@ pub(super) fn count_pill(
 /// The width [`count_pill`] takes for `count` at `height`.
 pub(super) fn count_pill_width(height: f32, count: usize) -> f32 {
     let words = format!("{} new", crate::cards::grouped(count as u64));
-    crate::text::display_width(&words, height * 0.66) * crate::text::style::current().scale
-        + height * 0.9
+    crate::text::styled_display_width(&words, height * 0.66) + height * 0.9
 }
 
 #[cfg(test)]

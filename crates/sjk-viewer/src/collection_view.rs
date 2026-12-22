@@ -894,23 +894,21 @@ impl Panel {
         }
     }
 
-    /// The keys of the tab on show, right-aligned at the bottom.
     /// While the kybers' loops are baked for the first time (`blade_stills::progress`), a
-    /// slim glass line at the bottom left, beside the keys, says so and how far it has come,
-    /// since the Collection can run slowly meanwhile on a modest graphics card (Sol,
-    /// 23/11/2026). Every page and the hall show it.
+    /// line at the bottom left says so and how far it has come, since the Collection can run
+    /// slowly meanwhile on a modest graphics card (Sol, 23/11/2026). Every page and the hall
+    /// show it, under the keys: a page with many keys (Kybers, the Forge) fills their row.
     pub(super) fn bake_notice(&mut self, frame: &Frame) {
         let Some((kept, total)) = crate::blade_stills::progress() else {
             return;
         };
         let s = frame.s;
-        let [x, y, width, height] = [LEFT_X, KEYS_Y - 13.0, 720.0, 46.0];
-        crate::menu::sjk::kit::card(&mut self.ui, frame, [x, y, width, height]);
+        let [x, y] = [LEFT_X, KEYS_Y + 36.0];
         text(
             &mut self.ui,
             TextFamily::Display,
             format_args!("Preparing kyber pictures · {kept} / {total}"),
-            frame.rect(x + 20.0, y + 10.0, 240.0, 26.0),
+            frame.rect(x, y, 270.0, 26.0),
             17.0 * s,
             color::gold_bright(),
             FontWeight::Semibold,
@@ -920,7 +918,7 @@ impl Panel {
             &mut self.ui,
             TextFamily::Display,
             format_args!("Once only: the Collection may be slow until they are done"),
-            frame.rect(x + 256.0, y + 11.0, width - 276.0, 24.0),
+            frame.rect(x + 280.0, y + 1.0, 520.0, 24.0),
             15.0 * s,
             color::muted(),
             FontWeight::Regular,
@@ -928,6 +926,7 @@ impl Panel {
         );
     }
 
+    /// The keys of the tab on show, right-aligned at the bottom.
     fn keys(&mut self, frame: &Frame, inputs: &Inputs<'_>) {
         let s = frame.s;
         let next_tab = crate::terms::say(self.tab.next(true).label());

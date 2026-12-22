@@ -121,7 +121,7 @@ impl Panel {
         let reason = match (self.forge.data.closed.clone(), inputs.holdings.reason()) {
             (Closed::IdentityOff, _) => Some((
                 "The Forge needs the SJK identity",
-                "Switch it on in Settings, Network: your kybers and kyber shards are kept on \
+                "Turn on Settings > SJK identity: your kybers and kyber shards are kept on \
                  the SJK hub.",
             )),
             (_, Some(_)) | (Closed::Waiting, _) => Some((
@@ -911,7 +911,8 @@ impl Panel {
         let s = frame.s;
         let size = 40.0;
         let mark_height = 34.0;
-        let mut right = RIGHT_X;
+        // The glass ends on the page's margin, its words 14 inside it.
+        let mut right = RIGHT_X - 14.0;
         // Each sum counts up after a gain (`docs/sjk-ui.md`, "Effects"), laid out on its
         // final width; the gain stands in its word's place while it shows.
         let now = crate::menu::sjk::effects::live::millis();
@@ -1205,7 +1206,8 @@ impl Panel {
         let time = countdown_text(left);
         let lead = "New offers in";
         let k = self.widen;
-        let time_width = crate::text::display_width(&time, 22.0) * k;
+        // Measured as drawn (text size and letter spacing too), so neither is cut.
+        let time_width = label_width(&time, 22.0, k);
         let lead_width = body_width(lead, 16.0) * k;
         let width = 26.0 + lead_width + 10.0 + time_width + 26.0;
         let height = 36.0;
@@ -1810,18 +1812,17 @@ impl Panel {
         let list = self.forge.craft_list.clone();
         if list.is_empty() {
             let words: std::borrow::Cow<'_, str> = if total == 0 {
-                "You hold every kyber holocrons drop. New ones join the Forge as they                  come."
-                    .into()
+                "You hold every kyber holocrons drop. New ones join the Forge as they come.".into()
             } else if let [skin] = held.as_slice() {
                 // Hub report #305: crafting refuses a held shader, so say why it is missing.
                 format!(
-                    "You hold the {} already. The Forge crafts only kybers you lack; another                      copy comes from holocrons.",
+                    "You hold the {} already. The Forge crafts only kybers you lack; another copy comes from holocrons.",
                     skin.name
                 )
                 .into()
             } else if !held.is_empty() {
                 format!(
-                    "You hold the {} kybers that match already. The Forge crafts only kybers                      you lack; other copies come from holocrons.",
+                    "You hold the {} kybers that match already. The Forge crafts only kybers you lack; other copies come from holocrons.",
                     held.len()
                 )
                 .into()
@@ -4102,8 +4103,8 @@ impl Panel {
 pub(super) fn wishlist_words(list: &[String]) -> String {
     if list.is_empty() {
         return format!(
-            "Your wishlist is empty: wish for up to {} kybers you lack (the toggle on an \
-             offer, on Craft or on the Kybers tab). A wished offer is marked here.",
+            "Your wishlist is empty. The gift button on a kyber you lack adds it ({} at \
+             most); its offer is marked here.",
             crate::wishlist::MAX
         );
     }
@@ -4130,9 +4131,10 @@ fn token_mark(token: u16) -> hover::MarkToken {
 }
 
 /// How wide `words` are in the body family at `size` (frame pixels), near enough for a
-/// chip's room: Exo 2 runs about a seventh wider than the display family.
+/// chip's room: Exo 2 runs about a seventh wider than the display family. At the player's
+/// text size and letter spacing.
 fn body_width(words: &str, size: f32) -> f32 {
-    crate::text::display_width(words, size) * crate::text::style::current().scale * 1.15
+    label_width(words, size, 1.15)
 }
 
 /// Holocron tier `index`'s picture over the square of side `2 * half` frame pixels centred

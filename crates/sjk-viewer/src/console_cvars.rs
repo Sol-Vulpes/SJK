@@ -561,7 +561,7 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::brush_view::TYPES_CVAR,
             "",
             archive,
-            "Brush kinds r_showBrushes shows instead of its set: clip playerclip npcclip shotclip              solid trigger teleport push hurt ladder nodrop slick cushion door lift button train endless weather botclip caulk nodraw breakable travel",
+            "Brush kinds r_showBrushes shows instead of its set: clip playerclip npcclip shotclip solid trigger teleport push hurt ladder nodrop slick cushion door lift button train endless weather botclip caulk nodraw breakable travel",
         ),
         CvarDefinition::new(
             crate::entity_view::CVAR,
@@ -1789,13 +1789,13 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::tactical::CVAR,
             0_i64,
             archive,
-            "Tactical mode: 0 off, 1 minimal (no emotes, toys or pop-ups from others), 2              medium (also Vanilla graphics, no weather, fog or kybers), 3 max (also a              flat world, others plain in cg_tacticalModel with a blue stock saber); your              settings come back when it drops",
+            "Tactical mode: 0 off, 1 minimal (no emotes, toys or pop-ups from others), 2 medium (also Vanilla graphics, no weather, fog or kybers), 3 max (also a flat world, others plain in cg_tacticalModel with a blue stock saber); your settings come back when it drops",
         ),
         CvarDefinition::new(
             crate::tactical::DUEL_CVAR,
             0_i64,
             archive,
-            "Tactical mode while you duel (a private duel, or a Duel server): 0 none, 1              minimal, 2 medium, 3 max; back to cg_tactical when the duel ends",
+            "Tactical mode while you duel (a private duel, or a Duel server): 0 none, 1 minimal, 2 medium, 3 max; back to cg_tactical when the duel ends",
         ),
         CvarDefinition::new(
             crate::tactical::REMAPS_CVAR,

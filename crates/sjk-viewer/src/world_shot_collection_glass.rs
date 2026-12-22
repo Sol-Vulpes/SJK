@@ -165,7 +165,8 @@ fn duel6_collection_glass() {
 }
 
 /// The notice the Collection shows while the kybers' loops are baked for the first time
-/// (23/11/2026): the hall over duel6 at 1080p and 4K, with a progress pretended.
+/// (23/11/2026): the hall, and the Kybers page whose keys fill their row, over duel6 at
+/// 1080p and 4K, with a progress pretended.
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
 fn duel6_collection_bake_notice() {
@@ -199,6 +200,10 @@ fn duel6_collection_bake_notice() {
             let _ = frame(&mut gpu, 90);
             let tag = if size[0] > 2_000 { "4k" } else { "1080" };
             let shot = format!("duel6-collection-bake-notice-{tag}");
+            println!("{}", shoot(&mut gpu, 2, &shot).display());
+            gpu.profile_hub_show_for_shot(Tab::Shaders);
+            let _ = frame(&mut gpu, 60);
+            let shot = format!("duel6-collection-bake-notice-kybers-{tag}");
             println!("{}", shoot(&mut gpu, 2, &shot).display());
         }
         *crate::blade_stills::PRETEND_PROGRESS

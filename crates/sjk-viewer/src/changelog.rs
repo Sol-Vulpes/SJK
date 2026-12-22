@@ -260,10 +260,20 @@ fn credited<'a>(credits: impl Iterator<Item = &'a str>) -> (Vec<String>, Vec<Str
         for part in credit.split(';') {
             let mut pieces = part.split(',').map(str::trim);
             count(&mut people, pieces.next().unwrap_or_default());
-            for piece in pieces {
-                if let Some(client) = piece.strip_prefix("after ") {
-                    count(&mut after, client.trim());
+            while let Some(piece) = pieces.next() {
+                let Some(client) = piece.strip_prefix("after ") else {
+                    continue;
+                };
+                // "after A's, B's and C's reports" is one credit: its commas are its own.
+                let mut client = client.trim().to_owned();
+                while client.ends_with("'s") || client.ends_with('\'') {
+                    let Some(more) = pieces.next() else {
+                        break;
+                    };
+                    client.push_str(", ");
+                    client.push_str(more);
                 }
+                count(&mut after, &client);
             }
         }
     }
@@ -623,6 +633,15 @@ mod tests {
         );
         assert_eq!(people, ["Sol", "Creyon", "Lumaya"]);
         assert_eq!(after, ["OpenJK", "JoF EJK"]);
+        // Several players' reports are one credit, whole; what follows it is not.
+        let (_, after) = credited(
+            [
+                "Sol, after Ann's, Bo's and Cy's reports",
+                "Sol, after Ann's idea, PR #1",
+            ]
+            .into_iter(),
+        );
+        assert_eq!(after, ["Ann's, Bo's and Cy's reports", "Ann's idea"]);
         let third = &digests_of(&releases, "3.0", "2.0")[0];
         assert_eq!(third.intro, "Third.");
         assert_eq!(third.lines, [("Three".to_owned(), "third".to_owned())]);

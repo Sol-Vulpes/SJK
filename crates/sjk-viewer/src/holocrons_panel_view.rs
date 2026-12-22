@@ -416,7 +416,7 @@ impl Panel {
         let (headline, line): (String, &str) = match (self.data.state, self.data.total()) {
             (State::IdentityOff, _) => (
                 "Identity is off".to_owned(),
-                "Holocrons need the SJK identity: switch it on in Settings, Network.",
+                "Holocrons need the SJK identity: turn on Settings > SJK identity.",
             ),
             (State::NoHub, _) => (
                 "No hub is set".to_owned(),
@@ -915,7 +915,7 @@ impl Panel {
                 crate::console::collection_panel::Ghosts::Cube,
                 (
                     &crate::terms::say("No holocrons yet"),
-                    &crate::terms::say("Holocrons drop while you play on SJK servers."),
+                    &crate::terms::say("Holocrons drop while you play on any server."),
                 ),
                 Some(crate::console::collection_panel::EmptyButton {
                     label: "Find a server",
@@ -1063,7 +1063,7 @@ impl Panel {
             TextAlign::Center,
         );
         let line: &str = match count {
-            Some(0) => "None held yet: shown dimmed",
+            Some(0) => "None held yet",
             Some(1) => "1 held",
             None => "Not known yet",
             Some(_) => "",

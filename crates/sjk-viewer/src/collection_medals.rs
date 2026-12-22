@@ -57,7 +57,7 @@ pub(super) fn showing(inputs: &Inputs<'_>) -> ((String, &'static str), Vec<Showi
     let headline = match (inputs.enabled, &awards) {
         (false, _) => (
             "Identity is off".to_owned(),
-            "Your medals are kept on the SJK hub: switch the identity on in Settings, Network, to see them.",
+            "Your medals are kept on the SJK hub: turn on Settings > SJK identity to see them.",
         ),
         (true, None) => (
             "Contacting the hub...".to_owned(),

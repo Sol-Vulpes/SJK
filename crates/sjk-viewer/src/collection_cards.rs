@@ -83,7 +83,7 @@ fn headline(
         } else {
             (
                 "Identity is off".to_owned(),
-                "Your cards are kept on the SJK hub: switch the identity on in Settings, Network, to see them."
+                "Your cards are kept on the SJK hub: turn on Settings > SJK identity to see them."
                     .to_owned(),
             )
         };
@@ -255,7 +255,7 @@ impl Panel {
             )
         } else {
             (
-                "Cards come out of Holocrons, and Holocrons drop while you play on SJK servers.",
+                "Cards come out of Holocrons, and Holocrons drop while you play on any server.",
                 "Find a server  (Enter)".to_owned(),
                 super::view::EmptyAction::Servers,
             )

@@ -1547,7 +1547,10 @@ mod tests {
                     .filter(|vertex| vertex.colour()[3] > 0.8)
                     .map(|vertex| vertex.window_position(viewport)[0])
                     .fold(f32::MIN, f32::max);
-                let gap = dot.x - ink;
+                // A letter's quad reaches past its ink by its soft edge, where the
+                // column's end does not cut it.
+                let edge = font.soft_edge(NAME_SIZE * s * style.scale / font.height);
+                let gap = dot.x - ink + if label == long { 0.0 } else { edge };
                 let column_end = frame.point(LABEL_X + NAME_COLUMN, 0.0)[0];
                 let case = format!("{label:?} at {viewport:?} in {style:?}");
                 if label == long {

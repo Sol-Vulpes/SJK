@@ -712,7 +712,8 @@ pub(crate) fn build(
                 canvas,
                 TextFamily::Body,
                 format_args!("{}", crate::terms::say(entry.hint)),
-                frame.rect(x + 2.0, y + 38.0 + (tall - size) * 0.58, 520.0, 24.0),
+                // Nearer its own entry than the next one down.
+                frame.rect(x + 2.0, y + 31.0 + (tall - size) * 0.58, 520.0, 24.0),
                 18.0 * s,
                 color::muted(),
                 FontWeight::Regular,
@@ -978,7 +979,7 @@ fn launcher(canvas: &mut MenuCanvas, frame: &Frame) {
         HIDE_LAUNCHER_TOKEN,
     );
     let hint = if canvas.token_hovered(HIDE_LAUNCHER_TOKEN) {
-        "Hides it for good: Settings > Interface > SJK Launcher notice brings it back"
+        "Hides it for good: Settings > SJK Launcher notice brings it back"
     } else {
         "It installs and updates Sun JK for you, and helps when the game won't start"
     };

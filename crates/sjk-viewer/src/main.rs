@@ -2275,6 +2275,7 @@ impl GpuState {
         let text_scale = ui_scale::height_scale(viewport[1]).max(0.85);
         menu_hud::MenuHud::sync(self);
         hud_visibility.menu_hud = self.menu_hud.active();
+        self.hud.menu_score = self.menu_hud.draws_score();
         self.frame_view = Some(hud::identification::Camera {
             eye: view_position,
             target: view_target,

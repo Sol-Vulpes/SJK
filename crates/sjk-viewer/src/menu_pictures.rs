@@ -108,7 +108,7 @@ pub(crate) fn after_out_of_memory(
     let saved = console.and_then(|console| {
         if !enabled(Some(console)) && console.set_cvar(CVAR, "1") {
             return Some(
-                "The menus now use pictures to save memory (Settings, Menu pictures); a lower \
+                "The menus now use pictures to save memory (Settings > Menu pictures); a lower \
                  graphics preset may help too."
                     .to_owned(),
             );
@@ -117,7 +117,7 @@ pub(crate) fn after_out_of_memory(
         let picmip = console.integer_cvar(cvar).unwrap_or(0).max(0) + 1;
         (picmip <= AUTO_PICMIP_MAX && console.set_cvar(cvar, &picmip.to_string())).then(|| {
             format!(
-                "Textures are now smaller to save memory (Settings, Texture detail {picmip}); \
+                "Textures are now smaller to save memory (Settings > Texture detail: {picmip}); \
                  join again to use them."
             )
         })

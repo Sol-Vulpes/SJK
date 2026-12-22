@@ -263,7 +263,9 @@ in Simple or Interface in Advanced exposes it as **Menu text size**.
 Names keep their colour codes (`^1`...), drawn in a palette lifted to read on
 the ember-brown ground (`text::CodePalette::Legible`, which every text in the UI's
 families uses): black shows as grey, and red, green, blue and magenta are
-lighter with the same hue; the other colours are the game's.
+lighter with the same hue; the other colours are the game's. Dark letters (on a gold
+button) draw without the drop shadow light ones have, which would smear them
+(22/12/2026).
 
 `ui_gameFont` (classic game fonts) does not change the SJK UI's type; it keeps
 applying to the classic screens and the in-game text.
@@ -391,7 +393,9 @@ trading, the help cards...), the clickable ones (`key_hint_button`: the top bar'
 back, the debug panel's toggle, the loading screen's Esc), the in-game menu's tool keys,
 the search pill's `/`, and Key bindings' caps (`keycap::cap`). Same sizes and places as
 before; only the cap changed. The console's caps (drawn on its own text layer) and the
-Use prompt by the crosshair over play keep their own.
+Use prompt by the crosshair over play keep their own. The words are the same everywhere:
+a cap reads as a keyboard's does ("PgUp", "Del", "Esc"), and what the key does follows in
+lower case, a verb where there is one ("Enter open", "Esc back", "Tab next area").
 
 - **The cap**: a small glass key, a lighter top face (the line-work's wash, a white glint
   along its top edge, its own edge) standing on a darker lip (the bottom sixth of its
@@ -1362,8 +1366,10 @@ that mode for the visit and leaves the player's choice as it was.
     feed, chat and its text size) and General (Menus: menu style and text size;
     From another client: import; JoF content: its card, since 16/10/2026, and its
     auto-update switch, and the same for the Sith cloud, since 31/10/2026; SJK
-    online: check for updates, SJK chat, crash reports, settings usage, SJK
-    identity key). They are `settings::Group::Simple`.
+    online: check for updates, SJK identity, SJK chat, crash reports, settings
+    usage, SJK identity key). They are `settings::Group::Simple`. A text that sends
+    the player to a setting names the setting, not its category ("Settings > SJK
+    identity"): the two modes sort them differently, and the search finds each in both.
   - Advanced: First setup, Display, Graphics, Sound, Controls (Mouse until
     12/10/2026: it holds keyboard rows too), Key bindings, Gameplay, Interface,
     HUD, Chat, Quick wheel, Mods, Network (Chat and Mods since 12/10/2026, when
@@ -2116,7 +2122,9 @@ Its default, `auto`, shows it while `ui_menuStyle` is `sjk` and the classic
 scoreboard otherwise; a profile's saved old default (`classic`) moves to it
 once, a style chosen after that stays ([client.md](client.md#scoreboard-styles)). No panel: the columns float over
 the game, which is darkened by the UI's ground (a third everywhere, deeper behind
-the header and, from the chat column's edge, behind the columns). It fades in
+the header, at full depth down to under "Killed by" since 22/12/2026 so a bright sky
+does not wash its small lines out, and, from the chat column's edge, behind the
+columns). It fades in
 and out as the classic board does, settling into place as it opens.
 
 - **Header line:** across the top, as the other screens' top bar: the map
@@ -2363,8 +2371,10 @@ keeps its proportions.
   field as a fine line (gold while lit), Open chat. Its messages, field, Open chat and
   sender cards behave as on the main page; a sender's card shows left of the dock,
   level with the name and above the keys, where the match is clear. Without the
-  identity it says "Turn the SJK identity on to chat", as the main page does. Typing in
-  it, every key goes to the field before the console key and the game's bindings
+  identity it says "SJK identity is off: turn it on in Settings", as the main page does,
+  and while the chat is not connected neither "Nobody has said anything yet" nor the
+  field's invitation shows (it could not be sent). Typing in it, every key goes to the
+  field before the console key and the game's bindings
   (`GpuState::sjk_chat_typing`, ahead of `route_console_key`); Escape stops typing,
   and leaving the menu drops the draft.
 - **Profile card:** the main page's [profile card](#profile-card) in the bottom strip
@@ -2390,11 +2400,11 @@ keeps its proportions.
   Siege. Join sends `team free`, Spectate `team s`, and both return to the match, as
   the Team page does.
 - **Vote part**, always there on the main page while a server is known:
-  - With no vote: "VOTE", a quiet "No vote is running", a full-width Call a vote
+  - With no vote: "Vote", a quiet "No vote is running", a full-width Call a vote
     button (`call_vote`; it opens the call-vote page) and a quiet line, "A new map,
     game type or limits; kick a player".
   - **The vote on**, from what the client has (`sjk_client::VoteState`, read by
-    `sjk_client::VoteAsk`): "VOTE", "TEAM VOTE" (the player's team's) or "POLL" and
+    `sjk_client::VoteAsk`): "Vote", "Team vote" (the player's team's) or "Poll" and
     the seconds it has left (rounded down, as the HUD counts them) in gold, the count
     ("4 yes, 1 no") at the right, "Asked by" and the asker in their colours for a JA+
     poll, then the question or what is voted in words ("Map: mp/ffa3", "Restart the
@@ -2410,13 +2420,12 @@ keeps its proportions.
     vote, `teamvote`, and returns to the match, as retail's pop-up does.
 - **Keys:** in the bottom strip, centred between the left area and the column (x
   570 to 1400 at most): what has the keyboard: the
-  list's (Up Down choose, 1-7 open, Tab tools and match, or next area with the chat
-  docked, Enter open,
-  Esc resume), the bar's (Left Right choose, Tab match, Enter open, Down or Esc list), the card's
-  (Arrows choose, Tab list or chat, Enter vote, join, spectate or open, Esc list), the
-  chat's (Enter type, Tab list, Esc list; while typing Enter send, Esc stop typing,
-  Backspace erase), and a page's (Up Down choose, Enter open, report on Players, write
-  on Report a player, Esc back).
+  list's (Up Down choose, 1-7 open, Tab next area, Enter open, Esc resume), the bar's
+  (Left Right choose, Tab next area, Enter open, Down or Esc back), the card's (Arrows
+  choose, Tab next area, Enter vote, join, spectate or open, Esc back), the chat's
+  (Enter type, Tab next area, Esc back; while typing Enter send, Esc stop typing,
+  Backspace erase), and a page's (Up Down choose, Enter select, open on Call a vote,
+  report on Players, write on Report a player, Esc back).
 
 Keyboard first: on the main page Up and Down move along the list (passing over
 nothing: every entry can be taken), and 1 to 7 open its entries while the list has
@@ -3115,7 +3124,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the next kind directly, as on the Profile screen; Escape, once the kind's own uses of it
   are done (a field, a note, a card up close), comes back to the hall on that kind's
   tile, as a click on the breadcrumb's Collection does; the way back at the top still
-  leaves the Collection; hovering a thing chooses it; a click on Equip, Unequip, the toy
+  leaves the Collection, so in a kind it reads "‹ Main menu" without the Esc cap
+  (22/12/2026: "Esc Main menu" there named a key that goes to the hall); hovering a thing chooses it; a click on Equip, Unequip, the toy
   or its switch acts.
 
 ### Marks
@@ -3264,7 +3274,7 @@ the button right), taller as a centred column.
 | Page | Ghosts | Title, line | Action |
 | --- | --- | --- | --- |
 | Cards, no card held | three card outlines with "?" | No cards yet; cards come out of Holocrons (each may hold one, in Normal, Holo or Solar) | Open Holocrons · N waiting (Enter), else Find a server (Enter) |
-| Holocrons tab, none ever | a dim holocron | No holocrons yet; they drop while you play on SJK servers | Find a server |
+| Holocrons tab, none ever | a dim holocron | No holocrons yet; they drop while you play on any server | Find a server |
 | Holocrons tab, no dormant kyber | a grey crystal, in place of the four tiles | No dormant kybers yet; each achievement gives one, once, and the nearest achievement ("Next: Angler 38/50") | See Achievements |
 | Medals, none given | three medal outlines, under the rail | No medals yet; given by the SJK team by hand, for help and events | none |
 | Inventory, a search nothing owned matches | dim rows | Nothing you own matches "..."; what the search reads, Escape clears it | none |

@@ -49,7 +49,7 @@ pub(crate) const TIPS: [Tip; 34] = [
         "client.md, Invisible brushes",
     ),
     tip(
-        "Turn on Feats in Settings > HUD for multi-kill and spree medals with an announcer.",
+        "Turn on Settings > Feats for multi-kill and spree medals with an announcer.",
         "client.md, Feats",
     ),
     tip(
@@ -132,12 +132,12 @@ pub(crate) const TIPS: [Tip; 34] = [
         "client.md, Hats and capes",
     ),
     tip(
-        "Sound sonar (Settings > Sound) draws arcs round the crosshair towards the sounds \
+        "Settings > Sound sonar draws arcs round the crosshair towards the sounds \
          you hear.",
         "client.md, Sound sonar",
     ),
     tip(
-        "Settings > HUD > Local time puts your PC's clock on the HUD.",
+        "Settings > Local time puts your PC's clock on the HUD.",
         "client.md, Local time clock",
     ),
     tip(
@@ -145,7 +145,7 @@ pub(crate) const TIPS: [Tip; 34] = [
         "client.md, Menu style",
     ),
     tip(
-        "Menu effects too busy? Settings > Interface > Menus turns them off.",
+        "Menu effects too busy? Settings > Menu effects turns them off.",
         "sjk-ui.md, Effects",
     ),
     tip(
@@ -158,7 +158,7 @@ pub(crate) const TIPS: [Tip; 34] = [
         "client.md, Kill feed",
     ),
     tip(
-        "Settings > Chat > Save game chat logs keeps your matches' chat on disk.",
+        "Settings > Save game chat logs keeps your matches' chat on disk.",
         "client.md, Chat logs",
     ),
     tip(
