@@ -1534,7 +1534,9 @@ second build: about 3 s in release, 1.4 s of it hidden behind the file read, abo
 The world shots above build their client from a fresh profile, whose renderer cvars are
 their defaults: the Experimental preset, not the SJK (recommended) one players start on.
 `SJK_SHOT_CVARS` (`name=value`, comma separated) sets more cvars on any world shot's
-profile, after the shot's own (`world_shot::world_input`).
+profile, after the shot's own (`world_shot::world_input`). That profile
+shows nothing on the Discord status of whoever runs the shot (it did until 22/12/2026) and
+registers no identity.
 `low_end_vram_audit` (`world_shot_vram.rs`) builds each map at each preset
 (`graphics_quality::preset_cvars`) and texture detail and prints every label, the
 allocator's reserved bytes and what DXGI says the process uses (`VideoMemory::usage`);
