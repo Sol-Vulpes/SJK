@@ -1089,7 +1089,7 @@ is still not done.
 
 `cg_highPingHelper` (archived, off; Settings > Network, under Packets per second;
 Kushina, 18/12/2026, [high_ping_helper.rs](../crates/sjk-viewer/src/high_ping_helper.rs))
-is one switch for players far from the server, 100 ms and more. It goes by an
+is one switch for players far from the server, from a ping of 60. It goes by an
 average of the snapshot ping (a sixteenth of the way a snapshot, our own commands'
 snapshots only, 999 left out), forgotten with the session's presentation, and works
 in a remote live game only, never a demo or a local game. Three parts:
@@ -1220,8 +1220,8 @@ For testers, the console command `highping` prints what it measures and does: th
 switch, the averaged ping, the measured gap beside half the ping, how far other
 players are drawn ahead and how many, how far ahead they really show (the lead
 stops where it would reach past the newest snapshot further than a player is
-carried on), how far past the newest snapshot they are
-carried on (average and least, against the full 300 ms), the lost snapshots with the
+carried on), how far past the newest snapshot they are carried on at most (300 ms)
+and how long a wrong guess glides, the lost snapshots with the
 packet repeat in force, and the correction smoothing.
 
 It cannot change the ping, nor that the server decides hits on its own time. Figo

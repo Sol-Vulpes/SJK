@@ -1,5 +1,5 @@
 //! The high ping helper (`cg_highPingHelper`, Settings > Network): one switch for players
-//! far from the server (100 ms and more), with three parts that only change what this
+//! far from the server (a ping of [`FROM_PING`] and more), with three parts that only change what this
 //! client draws and how often it repeats its own commands.
 //!
 //! - **Other players led.** At a ping of [`FROM_PING`] or more every other player is
@@ -485,12 +485,11 @@ impl crate::GpuState {
                 millis(ping.map(|ping| ping / 2.0)),
             ),
         ];
-        let led: Vec<i64> = self
+        let led = self
             .live_world
             .entities()
             .filter(|entity| entity.lead_millis() > 0)
-            .map(sjk_runtime::SceneEntity::furthest_past_newest)
-            .collect();
+            .count();
         // How far ahead each led player really shows: the lead, unless it reaches past
         // the newest snapshot by more than the player is carried on.
         let shown: Vec<i64> = helper.presented.map_or_else(Vec::new, |presented| {
@@ -513,8 +512,7 @@ impl crate::GpuState {
             .max()
             .unwrap_or(0);
         lines.push(format!(
-            "drawn ahead {lead} ms (at most {MAX_LEAD}); {} players led",
-            led.len()
+            "drawn ahead {lead} ms (at most {MAX_LEAD}); {led} players led"
         ));
         if let Some(least) = shown.iter().min() {
             lines.push(format!(
@@ -522,10 +520,9 @@ impl crate::GpuState {
                 shown.iter().sum::<i64>() / shown.len() as i64,
             ));
         }
-        if let Some(least) = led.iter().min() {
+        if led > 0 {
             lines.push(format!(
-                "carried past newest snapshot: average {} ms, least {least} ms (full {}, glide {} ms)",
-                led.iter().sum::<i64>() / led.len() as i64,
+                "carried on at most {} ms past the newest snapshot; wrong guesses glide over {} ms",
                 sjk_runtime::MAX_LEAD_PAST_NEWEST,
                 sjk_runtime::CORRECTION_MILLIS,
             ));
@@ -608,9 +605,20 @@ impl crate::GpuState {
         // traced once a snapshot each, before the lead draws them; none while no one
         // is led.
         helper.floors.clear();
+        helper.ways.clear();
         helper.solids.clear();
         let leading = helper.lead_millis() > 0;
-        if leading {
+        // Players and NPCs only, once a snapshot each: none at all most frames.
+        let traced = |entity: &&sjk_runtime::SceneEntity| {
+            leading
+                && entity.kind == sjk_runtime::EntityKind::Actor
+                && !helper.exempt.contains(&entity.id)
+        };
+        let due =
+            self.live_world.entities().filter(traced).any(|entity| {
+                entity.unfloored_fall().is_some() || entity.unchecked_walk().is_some()
+            });
+        if due {
             // Not players, NPCs (vehicles among them) nor missiles: only what is
             // built into the map, at the newest snapshot.
             let time = snapshot.server_time;
@@ -624,19 +632,13 @@ impl crate::GpuState {
                     }),
             );
         }
-        for entity in self.live_world.entities().filter(|_| leading) {
-            if helper.exempt.contains(&entity.id) {
+        for entity in self.live_world.entities().filter(|_| due) {
+            if entity.kind != sjk_runtime::EntityKind::Actor || helper.exempt.contains(&entity.id) {
                 continue;
             }
             if let Some((start, time, end)) = entity.unfloored_fall() {
                 let floor = floor_under(&self.bsp, &mut helper.scratch, &helper.solids, start, end);
                 helper.floors.push((entity.id, time, floor));
-            }
-        }
-        helper.ways.clear();
-        for entity in self.live_world.entities().filter(|_| leading) {
-            if helper.exempt.contains(&entity.id) {
-                continue;
             }
             if let Some((start, time, end, reach)) = entity.unchecked_walk() {
                 let way = way_ahead(

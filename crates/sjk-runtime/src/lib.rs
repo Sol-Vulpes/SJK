@@ -678,8 +678,9 @@ impl SceneEntity {
                 .sum::<f32>()
                 .sqrt()
         };
-        // The guess drawn. Several samples in one frame: the one drawn is from before the first, which a later
-        // one is weighed against too; the ones between were never drawn.
+        // The guess drawn. Several samples in one frame: the one drawn is from before
+        // the first, which a later one is weighed against too; the ones between were
+        // never drawn.
         let drawn = match self.pending_correction {
             Some(pending) => pending.guess,
             None => self.guess(self.furthest_past_newest()),
