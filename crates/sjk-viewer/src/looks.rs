@@ -111,6 +111,10 @@ pub(crate) struct Worn {
     pub(crate) finisher: Option<&'static str>,
     /// The SJK hilt worn (`crate::sjk_hilts`), a catalogue id; `None` for the saber's own.
     pub(crate) hilt: Option<&'static str>,
+    /// Their own mix over those sounds (`crate::saber_mix`).
+    pub(crate) mix: crate::saber_mix::Mix,
+    /// Where they put a sword away (`crate::sword_carry`).
+    pub(crate) sword_rest: crate::sword_carry::Rest,
 }
 
 /// Archived: the local player's second saber's blade skin, for two sabers: empty for the
@@ -181,6 +185,8 @@ impl Worn {
             sounds: crate::saber_sound_choice::SoundChoice::parse(&look.saber_sounds),
             finisher: crate::finishers::get(&look.finisher).map(|finisher| finisher.id),
             hilt: crate::sjk_hilts::get(&look.hilt).map(|hilt| hilt.id),
+            mix: crate::saber_mix::Mix::parse(&look.saber_mix),
+            sword_rest: crate::sword_carry::Rest::parse(&look.sword_rest),
         }
     }
 
@@ -208,6 +214,19 @@ impl Worn {
     /// shader's only while the own profile lists it (`owned`).
     pub(crate) fn with_sounds(mut self, setting: &str, owned: impl Fn(&str) -> bool) -> Self {
         self.sounds = crate::saber_sound_choice::SoundChoice::own(setting, owned);
+        self
+    }
+
+    /// The same look with the mix `setting` (`cg_saberMix`) writes, a shader's part only
+    /// while the own profile lists it (`owned`).
+    pub(crate) fn with_mix(mut self, setting: &str, owned: impl Fn(&str) -> bool) -> Self {
+        self.mix = crate::saber_mix::Mix::own(setting, owned);
+        self
+    }
+
+    /// The same look with a sword put away where `setting` (`cg_swordCarry`) says.
+    pub(crate) fn with_sword_rest(mut self, setting: &str) -> Self {
+        self.sword_rest = crate::sword_carry::Rest::parse(setting);
         self
     }
 
@@ -257,6 +276,8 @@ impl Worn {
             sounds: Default::default(),
             finisher: None,
             hilt: None,
+            mix: Default::default(),
+            sword_rest: Default::default(),
         }
     }
 
@@ -327,6 +348,14 @@ impl Worn {
             tag: None,
             finisher: self.finisher.unwrap_or_default().to_owned(),
             hilt: self.hilt.unwrap_or_default().to_owned(),
+            saber_mix: self.mix.wire(),
+            // The right shoulder is what a look without the field means; and it says
+            // nothing of a player without a sword.
+            sword_rest: match self.sword_rest {
+                crate::sword_carry::Rest::Back => String::new(),
+                _ if self.hilt.is_none() => String::new(),
+                rest => rest.word().to_owned(),
+            },
         }
     }
 }
@@ -372,6 +401,8 @@ pub(crate) struct Looks {
     /// `cg_saberSkinOptions` as last read (twice a second), for the skins the
     /// Collection shows on the model.
     own_options: String,
+    /// `s_saberMixLoudness` as last read: the own mix's parts, on this PC only.
+    loudness: crate::saber_mix::Loudness,
     /// `cg_saberSkin` and `cg_saberSkin2` as last seen, so a change (Equip in the
     /// Collection) is taken at once rather than at the next half second.
     own_settings: (String, String),
@@ -398,6 +429,7 @@ impl Default for Looks {
             muted: 0,
             unseen: 0,
             own_options: String::new(),
+            loudness: Default::default(),
             own_settings: (String::new(), String::new()),
             #[cfg(test)]
             shot_owns_unlocks: false,
@@ -430,6 +462,28 @@ impl Looks {
     /// they chose others ([`Worn::sound_skin`]).
     pub(crate) fn sound_skin_id(&self, client: usize) -> Option<&'static str> {
         self.shown(client)?.sound_skin()
+    }
+
+    /// The mix the player in `client` made over those sounds (none for a slot out of range or
+    /// muted on this PC).
+    pub(crate) fn sound_mix(&self, client: usize) -> crate::saber_mix::Mix {
+        self.shown(client)
+            .map_or_else(Default::default, |worn| worn.mix)
+    }
+
+    /// Where the player in `client` puts a sword away.
+    pub(crate) fn sword_rest(&self, client: usize) -> crate::sword_carry::Rest {
+        self.shown(client)
+            .map_or_else(Default::default, |worn| worn.sword_rest)
+    }
+
+    /// How loud the own mix's parts are, on this PC only (`s_saberMixLoudness`).
+    pub(crate) fn own_loudness(&self) -> crate::saber_mix::Loudness {
+        self.loudness
+    }
+
+    pub(crate) fn set_own_loudness(&mut self, loudness: crate::saber_mix::Loudness) {
+        self.loudness = loudness;
     }
 
     /// The options the player in `client` switched off on their blade skin.
@@ -697,6 +751,8 @@ mod tests {
             tag: None,
             finisher: String::new(),
             hilt: String::new(),
+            saber_mix: String::new(),
+            sword_rest: String::new(),
         }
     }
 

@@ -15,7 +15,7 @@
 //! submission (in the hand, thrown, first person) asks it for each entity's blades, and
 //! the audio adapter gets its sound overrides from it every frame
 //! ([`GpuState::sync_saber_skins`]). The local player's entry is its own skin, gated by
-//! its hub profile ([`GpuState::local_saber_skin`]), in its own slot (the game state's,
+//! its hub profile ([`crate::looks::Looks::own_saber_skin`]), in its own slot (the game state's,
 //! also while it follows someone); every other client's is the look the hub relayed
 //! for its slot (`GpuState::looks`), taken again only when it or the loaded skins
 //! change. A skin whose pack is not loaded is the player's stock blade.
@@ -1435,7 +1435,7 @@ impl LoadedSkins {
                     off: &sounds.off,
                     hum: &sounds.hum,
                     swings: [&sounds.swings[0], &sounds.swings[1], &sounds.swings[2]],
-                    replace: sounds.replace,
+                    replace: sjk_client::SaberSoundParts::all(sounds.replace),
                 }
             })
             .collect()
@@ -1747,7 +1747,7 @@ impl SaberSkins {
         &mut self,
         revision: u64,
         generation: u64,
-        of: impl Fn(usize) -> (Option<SkinColor>, Second, Option<SkinIndex>),
+        mut of: impl FnMut(usize) -> (Option<SkinColor>, Second, Option<SkinIndex>),
     ) {
         if self.taken_at == Some((revision, generation)) {
             return;
@@ -1950,19 +1950,10 @@ impl SaberSkins {
 }
 
 impl GpuState {
-    /// The skin the local player wears: `cg_saberSkin` only while the own hub profile
-    /// lists that unlock (`Looks::own_saber_skin`, read twice a second) and its pack is
-    /// loaded; with no identity, no hub, the unlock missing or no pack, the stock blade.
-    pub(crate) fn local_saber_skin(&self) -> Option<SkinColor> {
-        let own = self.looks.own();
-        own.saber_skin
-            .and_then(|id| self.blade_skins.color_with(id, own.options_off))
-    }
-
     /// Once a frame, before the session's sabers are submitted: the loaded skins when a
     /// pack brought new ones (their parameters and pairs uploaded, their sounds
     /// registered again), every other client's entry from the hub's looks when they or
-    /// the skins changed, the local player's from [`Self::local_saber_skin`] in its own
+    /// the skins changed, the local player's from [`crate::looks::Looks::own_saber_skin`] in its own
     /// slot (the game state's: following someone, the snapshot's player state is theirs,
     /// and they wear their own look), and every client's sound override to the audio
     /// adapter. No allocation unless skins were loaded: a few compares, and 32-entry
@@ -2015,7 +2006,8 @@ impl GpuState {
         let stock = crate::stock_blades::StockBlades::read(self.console.as_ref());
         self.saber_skins.set_stock(stock);
         self.admit_smoke_shaders();
-        let (looks, skins) = (&self.looks, &self.blade_skins);
+        self.saber_mixes.follow(&self.blade_skins);
+        let (looks, skins, mixes) = (&self.looks, &self.blade_skins, &mut self.saber_mixes);
         let second = |second: crate::looks::SecondSkin, off| match second {
             crate::looks::SecondSkin::Same => Second::Same,
             crate::looks::SecondSkin::Own(id) => {
@@ -2027,31 +2019,40 @@ impl GpuState {
                 let skin = looks
                     .saber_skin_id(client)
                     .and_then(|id| skins.color_with(id, looks.options_off(client)));
-                let sound = looks
-                    .sound_skin_id(client)
-                    .and_then(|id| skins.index_of(id));
+                let sound = mixes.number(
+                    skins,
+                    looks
+                        .sound_skin_id(client)
+                        .and_then(|id| skins.index_of(id)),
+                    looks.sound_mix(client),
+                    crate::saber_mix::Loudness::default(),
+                );
                 (
                     skin,
                     second(looks.second_skin(client), looks.options_off2(client)),
                     sound,
                 )
             });
-        let skin = self.local_saber_skin();
-        let own = self.looks.own();
+        let own = looks.own();
+        let skin = own
+            .saber_skin
+            .and_then(|id| skins.color_with(id, own.options_off));
         let own_second = second(own.second, own.options_off2);
-        let sound = own
-            .sound_skin()
-            .and_then(|id| self.blade_skins.index_of(id));
+        let sound = mixes.number(
+            skins,
+            own.sound_skin().and_then(|id| skins.index_of(id)),
+            own.mix,
+            looks.own_loudness(),
+        );
         self.saber_skins
             .set_local_each(client, skin, own_second, sound);
         // Their signatures built ahead, before their blades first draw (`build_ahead`).
         let (revision, worn) = self.saber_skins.worn_ahead();
         self.saber_gpu.build_ahead(revision, worn);
-        if let Some(preview) = crate::saber_sound_choice::take_preview() {
-            self.play_sound_preview(game_audio, preview);
-        }
+        self.play_sound_previews(game_audio);
         if let Some(audio) = game_audio {
             audio.follow_blade_skins(&self.blade_skins);
+            audio.follow_saber_mixes(&self.saber_mixes);
             audio.set_saber_sound_overrides(&self.saber_skins.sound_sets());
         }
         #[cfg(test)]

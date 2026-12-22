@@ -1598,6 +1598,13 @@ fn look_body(server: &str, look: &Look) -> Value {
     if !look.hilt.is_empty() {
         body["hilt"] = json!(look.hilt);
     }
+    // Hubs before 23/12/2026 refuse these two.
+    if !look.saber_mix.is_empty() {
+        body["saber_mix"] = json!(look.saber_mix);
+    }
+    if !look.sword_rest.is_empty() {
+        body["sword_rest"] = json!(look.sword_rest);
+    }
     body
 }
 
@@ -3562,6 +3569,21 @@ mod tests {
         assert_eq!(look_body("1.2.3.4:29070", &armed)["hilt"], "hilt_anduril");
     }
 
+    /// A look's saber sound mix and sword's place (23/12/2026) go only when there are any.
+    #[test]
+    fn a_look_body_names_the_mix_and_the_swords_place_only_when_chosen() {
+        let plain = look_body("1.2.3.4:29070", &Look::default());
+        assert!(plain.get("saber_mix").is_none() && plain.get("sword_rest").is_none());
+        let mixed = Look {
+            saber_mix: "on:set_choir@2".to_owned(),
+            sword_rest: "hip".to_owned(),
+            ..Look::default()
+        };
+        let body = look_body("1.2.3.4:29070", &mixed);
+        assert_eq!(body["saber_mix"], "on:set_choir@2");
+        assert_eq!(body["sword_rest"], "hip");
+    }
+
     /// A look's finisher (04/11/2026) goes only while one is worn.
     #[test]
     fn a_look_body_names_the_finisher_only_when_one_is_worn() {
@@ -3592,6 +3614,8 @@ mod tests {
             tag: None,
             finisher: String::new(),
             hilt: String::new(),
+            saber_mix: String::new(),
+            sword_rest: String::new(),
         };
         assert_eq!(
             look_body("1.2.3.4:29070", &look),

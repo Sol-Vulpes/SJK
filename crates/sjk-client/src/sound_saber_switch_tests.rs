@@ -27,7 +27,7 @@ const SKIN: SaberSoundSet<'static> = SaberSoundSet {
         "sound/sjk/skin_swing2.wav",
         "sound/sjk/skin_swing3.wav",
     ],
-    replace: false,
+    replace: SaberSoundParts::all(false),
 };
 
 const SABERS: &str = r#"

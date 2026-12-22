@@ -291,3 +291,115 @@ fn sjk_hilts_up_close() {
         }
     });
 }
+
+/// A sword as it is carried (`crate::sword_carry`), the one `SJK_SHOT_HILT` names: held from
+/// the front, the side and behind, running, in three cuts, put away and on the back from both
+/// sides, beside another weapon, and drawn (`sword-carry-<name>`).
+#[test]
+#[ignore = "renders with the GPU, the installed game data named by JKA_GAME_DATA and a local sjk-server named by JKA_DEDICATED"]
+fn swords_are_carried() {
+    on_big_stack(|| {
+        let size = [1200, 1000];
+        super::saber_skins::mount_test_packs();
+        let menu = menu::ClientMenu::new(true, String::new());
+        let cvars = [
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            ("cg_thirdPersonRange", "85"),
+            ("cg_thirdPersonVertOffset", "-4"),
+            ("cg_fov", "50"),
+            ("cg_draw2D", "0"),
+            (crate::sjk_hilts::CVAR, hilt().id),
+            (
+                crate::unlockables::SABER_SKIN_CVAR,
+                hilt().steel_skin.unwrap_or_default(),
+            ),
+        ];
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars) else {
+            return;
+        };
+        gpu.looks.shot_owns_unlocks = true;
+        let mut parked = crate::menu_world::Parked::new();
+        gpu.start_local_game(crate::connection::local_server::HostSettings {
+            map: "mp/duel6".into(),
+            gametype: "ffa",
+            hostname: "SJK swords".into(),
+            bots: Vec::new(),
+            bot_skill: 1,
+            fraglimit: 0,
+            timelimit: 0,
+            capturelimit: 0,
+            allow_lan: false,
+            cheats: true,
+            server_mod: crate::connection::local_server::BASE_SERVER_MOD,
+        });
+        until(&mut gpu, &mut parked, size, 120, "joined duel6", |gpu| {
+            gpu.live_map_installed && gpu.live_session.is_some()
+        });
+        gpu.looks.shot_owns_unlocks = true;
+        let mut wait = |gpu: &mut GpuState, millis: u64| {
+            let started = Instant::now();
+            while started.elapsed() < Duration::from_millis(millis) {
+                step(gpu, &mut parked, size);
+            }
+        };
+        wait(&mut gpu, 3_000);
+        let started = Instant::now();
+        while gpu.saber_gpu.signatures_built().0 == 0 && started.elapsed().as_secs() < 60 {
+            wait(&mut gpu, 250);
+        }
+        let mut shots = Vec::new();
+        // What is asked, how long after it the picture is, and from which side.
+        let steps: &[(&str, u64)] = &[
+            ("set cg_thirdPersonAngle 160", 500),
+            ("set cg_thirdPersonAngle 90", 500),
+            ("set cg_thirdPersonAngle 270", 500),
+            ("set cg_thirdPersonAngle 20", 500),
+            ("set cg_thirdPersonAngle 120;+forward", 600),
+            ("-forward;set cg_thirdPersonAngle 160;+attack", 200),
+            ("", 200),
+            ("", 200),
+            ("", 200),
+            ("-attack", 0),
+            ("", 1_500),
+            // Put away, seen from behind; then all round.
+            ("set cg_thirdPersonAngle 40;sv_saberswitch", 90),
+            ("", 90),
+            ("", 130),
+            ("", 900),
+            ("set cg_thirdPersonAngle 0", 400),
+            ("set cg_thirdPersonAngle 90", 400),
+            ("set cg_thirdPersonAngle 160", 400),
+            ("set cg_thirdPersonAngle 0;set cg_swordCarry back_left", 400),
+            ("set cg_swordCarry low", 400),
+            ("set cg_thirdPersonAngle 90", 400),
+            ("set cg_thirdPersonAngle 0;set cg_swordCarry hip", 400),
+            ("set cg_thirdPersonAngle 270", 400),
+            ("set cg_swordCarry back", 0),
+            ("set cg_thirdPersonAngle 40;+forward", 500),
+            ("-forward;give all;weapon 4", 1_300),
+            ("weapon 1", 1_500),
+            // Drawn.
+            ("sv_saberswitch", 60),
+            ("", 70),
+            ("", 70),
+            ("", 90),
+            ("", 400),
+        ];
+        for (commands, millis) in steps {
+            for command in commands.split(';').filter(|command| !command.is_empty()) {
+                gpu.console
+                    .as_mut()
+                    .expect("a console")
+                    .queue_command(command)
+                    .expect("the command queues");
+            }
+            if *millis > 0 {
+                wait(&mut gpu, *millis);
+                shots.push(frame(&mut gpu, 1));
+            }
+        }
+        let name = format!("sword-carry-{}", hilt().id.trim_start_matches("hilt_"));
+        println!("{}", sheet(&shots, 5, 1200, &name).display());
+    });
+}

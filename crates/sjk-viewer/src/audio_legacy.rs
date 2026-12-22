@@ -143,6 +143,7 @@ impl GameAudio {
         self.legacy = None;
         self.holster_sync = Default::default();
         self.saber_sets_generation = None;
+        self.saber_mixes_known = 0;
         self.legacy_load = None;
         self.sound_table_refresh = None;
         self.deferred_snapshots.clear();
@@ -280,7 +281,7 @@ impl GameAudio {
             }
             let handle = SoundHandle(*next_handle);
             *next_handle = next_handle.wrapping_add(1);
-            output.decode(handle, bytes, path.rsplit('.').next().unwrap_or("wav"));
+            output.decode_file(handle, bytes, path);
             handles.insert(key, handle);
             Some(handle)
         });
@@ -289,5 +290,48 @@ impl GameAudio {
             let _ = self.register_vfs_async(&vfs, path);
         }
         self.saber_sets_generation = Some(skins.generation());
+        self.saber_mixes_known = 0;
+    }
+
+    /// Register the players' mixes made since the last call after the blade skins' sets
+    /// ([`Self::follow_blade_skins`], called first): their files are decoded, a part changed
+    /// in pitch or loudness from its original.
+    pub(crate) fn follow_saber_mixes(&mut self, mixes: &crate::saber_mix::Mixes) {
+        if self.saber_mixes_known >= mixes.len()
+            || self.saber_sets_generation != Some(self.blade_skins.generation())
+        {
+            return;
+        }
+        let (Some(adapter), Some(vfs)) = (self.legacy.as_mut(), self.legacy_vfs.as_ref()) else {
+            return;
+        };
+        let sets = mixes.sets(self.saber_mixes_known);
+        self.saber_mixes_known = mixes.len();
+        let paths = sets
+            .iter()
+            .flat_map(|set| [set.on, set.off, set.hum].into_iter().chain(set.swings));
+        let vfs = match vfs
+            .with_lower(self.blade_skins.packs())
+            .and_then(|vfs| crate::saber_mix::with_tuned(&vfs, paths))
+        {
+            Ok(vfs) => vfs,
+            Err(error) => {
+                crate::log::progress(format_args!("saber sound mixes: {error}"));
+                return;
+            }
+        };
+        let (handles, next_handle, output) =
+            (&mut self.handles, &mut self.next_handle, &self.output);
+        adapter.add_saber_sound_sets(&sets, &vfs, |path, bytes| {
+            let key = path.to_ascii_lowercase();
+            if let Some(handle) = handles.get(&key) {
+                return Some(*handle);
+            }
+            let handle = SoundHandle(*next_handle);
+            *next_handle = next_handle.wrapping_add(1);
+            output.decode_file(handle, bytes, path);
+            handles.insert(key, handle);
+            Some(handle)
+        });
     }
 }

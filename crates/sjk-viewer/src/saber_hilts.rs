@@ -56,49 +56,36 @@ pub(crate) struct Steel {
     pub(crate) mesh_index: usize,
     /// How far it reaches from the blade's start as modelled.
     pub(crate) length: f32,
+    /// How many edges it cuts with ([`crate::sword_carry`]).
+    pub(crate) edges: u8,
     /// The number of the skin it is for among the loaded ones, once that is loaded.
     pub(crate) skin: Option<crate::saber_skins::SkinIndex>,
 }
 
-/// Seconds after lighting before a sword's steel is whole: the skin draws the joining of its
-/// shards until then (`an_whole` in `anduril.glsl`).
-const STEEL_WHOLE: f32 = 1.6;
-
-/// What a blade that wears its hilt's own steel is drawn with.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct SteelWorn {
-    /// The blade's colour, its skin told what the hilt draws itself.
-    pub(crate) color: crate::saber_rgb::BladeColor,
-    /// Whether the steel is drawn as geometry now.
-    pub(crate) whole: bool,
+impl Steel {
+    /// Whether a blade wearing `skin` is the one this steel is for: the hilt is then a sword.
+    pub(crate) fn worn_by(&self, skin: Option<crate::saber_skins::SkinColor>) -> bool {
+        skin.is_some_and(|skin| self.skin == Some(skin.index))
+    }
 }
 
-/// Whether a blade coloured `color` is the one the steel is for, and how it is then drawn:
-/// `motion` is its motion ([`crate::saber_motion`]), `full` whether it is out to its end.
+/// How a blade coloured `color` is drawn on a hilt whose steel is for the skin numbered
+/// `skin`, when that is the one it wears: its skin told what the hilt draws itself.
 pub(crate) fn steel_worn(
     skin: Option<crate::saber_skins::SkinIndex>,
     color: crate::saber_rgb::BladeColor,
-    motion: [f32; 4],
-    full: bool,
-) -> Option<SteelWorn> {
+) -> Option<crate::saber_rgb::BladeColor> {
     use crate::blade_skin_file::extras::Section;
     let crate::saber_rgb::BladeColor::Skin(worn) = color else {
         return None;
     };
-    if skin != Some(worn.index) {
-        return None;
-    }
-    // The lane tells seconds since it was lit, or [`GOING_OUT`] and more as it goes in.
-    let whole = full && (STEEL_WHOLE..crate::saber_motion::GOING_OUT).contains(&motion[2]);
     // Read by the signature as its parts 6 and 7 (`SIG_PART_BITS`): the hilt has its own
     // guard, and its own steel.
-    let mut off = worn.off | Section::Blobs.bit();
-    if whole {
-        off |= Section::Front.bit();
-    }
-    Some(SteelWorn {
-        color: crate::saber_rgb::BladeColor::Skin(crate::saber_skins::SkinColor { off, ..worn }),
-        whole,
+    (skin == Some(worn.index)).then(|| {
+        crate::saber_rgb::BladeColor::Skin(crate::saber_skins::SkinColor {
+            off: worn.off | Section::Blobs.bit() | Section::Front.bit(),
+            ..worn
+        })
     })
 }
 
@@ -311,7 +298,12 @@ impl HiltCatalog {
         }
         let definition = self.definitions.get(name)?;
         if let Some(model) = self.model_cache.get(&definition.model) {
-            let hilt = defined_hilt(definition, model, steel_skin(&self.steel_skins, name));
+            let hilt = defined_hilt(
+                definition,
+                model,
+                steel_skin(&self.steel_skins, name),
+                edges(name),
+            );
             self.hilts.insert(name.to_owned(), hilt);
             return None;
         }
@@ -325,7 +317,7 @@ impl HiltCatalog {
             steel: None,
             sockets: self.fallback_sockets,
         };
-        let hilt = defined_hilt(definition, &stand_in, None);
+        let hilt = defined_hilt(definition, &stand_in, None, 1);
         self.hilts.insert(name.to_owned(), hilt);
         Some(model)
     }
@@ -354,7 +346,12 @@ impl HiltCatalog {
             if let Some(definition) = self.definitions.get(name)
                 && definition.model == model
             {
-                *hilt = defined_hilt(definition, &cached, steel_skin(&self.steel_skins, name));
+                *hilt = defined_hilt(
+                    definition,
+                    &cached,
+                    steel_skin(&self.steel_skins, name),
+                    edges(name),
+                );
             }
         }
         self.model_cache.insert(model.to_owned(), cached);
@@ -466,6 +463,11 @@ fn steel_skin(
         .copied()
 }
 
+/// How many edges the steel of the hilt worn in `name` has.
+fn edges(name: &str) -> u8 {
+    crate::sjk_hilts::split(name).map_or(1, |(_, hilt)| hilt.edges)
+}
+
 fn append_hilt(
     vfs: &VirtualFileSystem,
     definition: &crate::saber_defs::Definition,
@@ -480,7 +482,7 @@ fn append_hilt(
         model_cache.insert(definition.model.clone(), cached);
         cached
     };
-    Ok(defined_hilt(definition, &cached, None))
+    Ok(defined_hilt(definition, &cached, None, 1))
 }
 
 /// `definition`'s hilt drawn as `model`, its steel (if any) for the skin numbered `skin`.
@@ -488,12 +490,14 @@ fn defined_hilt(
     definition: &crate::saber_defs::Definition,
     model: &CachedModel,
     skin: Option<crate::saber_skins::SkinIndex>,
+    edges: u8,
 ) -> Hilt {
     Hilt {
         mesh_index: model.mesh,
         steel: model.steel.map(|(mesh_index, length)| Steel {
             mesh_index,
             length,
+            edges,
             skin,
         }),
         blades: hilt_blades(definition, &model.sockets),
@@ -847,6 +851,7 @@ mod lookup_tests {
         let steel = Steel {
             mesh_index: 6,
             length: 40.0,
+            edges: 2,
             skin: Some(9),
         };
         assert_eq!(dressed.steel, Some(steel));
@@ -885,42 +890,33 @@ mod lookup_tests {
         assert_eq!(catalog.get(&name).mesh_index, 3);
     }
 
-    /// The steel is drawn once the blade is all out and its shards have joined, and not as
-    /// it goes in; only with the skin it is for.
+    /// The steel is drawn only with the skin it is for, which then leaves it, and the guard,
+    /// to the hilt.
     #[test]
-    fn steel_shows_while_its_own_blade_is_whole() {
+    fn steel_is_for_its_own_blade() {
         use crate::blade_skin_file::extras::Section;
         use crate::saber_rgb::BladeColor;
-        let lit = |seconds: f32| [0.0, 1_000.0, seconds, 1_000.0];
         let color = BladeColor::Skin(crate::saber_skins::tests::sample_color());
-        let BladeColor::Skin(worn) = color else {
+        let BladeColor::Skin(skin) = color else {
             unreachable!()
         };
-        let mine = Some(worn.index);
-        let off = |worn: SteelWorn| match worn.color {
-            BladeColor::Skin(skin) => skin.off,
-            _ => 0,
+        let Some(BladeColor::Skin(worn)) = steel_worn(Some(skin.index), color) else {
+            panic!("worn by its own skin");
         };
-        let joining = steel_worn(mine, color, lit(0.5), true).unwrap();
-        assert!(!joining.whole);
-        assert_eq!(off(joining) & Section::Front.bit(), 0);
-        let whole = steel_worn(mine, color, lit(1.6), true).unwrap();
-        assert!(whole.whole);
-        assert_ne!(off(whole) & Section::Front.bit(), 0);
-        assert!(
-            steel_worn(mine, color, crate::saber_motion::STILL, true)
-                .unwrap()
-                .whole
-        );
-        assert!(!steel_worn(mine, color, lit(9.0), false).unwrap().whole);
-        let going = lit(crate::saber_motion::GOING_OUT + 0.1);
-        assert!(!steel_worn(mine, color, going, true).unwrap().whole);
-        assert_eq!(
-            steel_worn(Some(worn.index + 1), color, lit(9.0), true),
-            None
-        );
-        assert_eq!(steel_worn(None, color, lit(9.0), true), None);
+        let both = Section::Front.bit() | Section::Blobs.bit();
+        assert_eq!(worn.off & both, both);
+        assert_eq!(steel_worn(Some(skin.index + 1), color), None);
+        assert_eq!(steel_worn(None, color), None);
+        let mut steel = Steel {
+            mesh_index: 0,
+            length: 40.0,
+            edges: 1,
+            skin: None,
+        };
+        assert!(!steel.worn_by(Some(skin)) && !steel.worn_by(None));
+        steel.skin = Some(skin.index);
+        assert!(steel.worn_by(Some(skin)) && !steel.worn_by(None));
         let stock = BladeColor::Retail(crate::saber::Color::Blue);
-        assert_eq!(steel_worn(mine, stock, lit(9.0), true), None);
+        assert_eq!(steel_worn(Some(skin.index), stock), None);
     }
 }

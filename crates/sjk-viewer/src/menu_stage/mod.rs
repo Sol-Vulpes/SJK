@@ -97,6 +97,8 @@ pub(crate) struct MenuStage {
     /// The Collection's Shaders tab: the saber on its own, turned so, before the
     /// backdrop camera (or on the live preview's showcase), and no model drawn.
     lone: Option<crate::console::collection_panel::SaberTurn>,
+    /// The Saber page's bench shows it, larger ([`crate::player_menu::BenchSaber`]).
+    bench: Option<crate::player_menu::BenchSaber>,
     /// The Collection's Saber Lab tab: the model holds and swings the saber while a copy
     /// of it floats as [`Self::lone`] places it, on the tab's right.
     lab: Option<crate::console::collection_panel::LabStage>,
@@ -242,7 +244,13 @@ impl GpuState {
                 wish.on_both || wish.on_second,
             ]
         });
-        let lone = wish.and_then(|wish| wish.saber);
+        let bench = self
+            .client_menu
+            .as_ref()
+            .and_then(menu::ClientMenu::bench_saber);
+        let collection_saber = wish.and_then(|wish| wish.saber);
+        let lone = collection_saber.or(bench.map(|bench| bench.turn));
+        self.menu_stage.bench = bench.filter(|_| collection_saber.is_none());
         if lone.is_some() != self.menu_stage.lone.is_some() {
             // Into or out of the lone saber: the hilts' places are written again.
             self.menu_stage.sabers_dirty = true;
@@ -254,7 +262,7 @@ impl GpuState {
         self.menu_stage
             .ease_hall_turn(wish.is_some_and(|wish| wish.hall), now);
         if let Some(menu) = &mut self.client_menu {
-            menu.set_collection_saber(self.menu_stage.lone.is_some());
+            menu.set_collection_saber(collection_saber.is_some());
         }
         self.menu_stage.holocron_wanted = wish.is_some_and(|wish| wish.holocron);
         let staged = menu_backdrop::standalone_menu_visible(self)

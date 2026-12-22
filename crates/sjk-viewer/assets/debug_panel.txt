@@ -12122,11 +12122,27 @@ title: The vibroblade and the vibrosword of the Old Republic (kybers 307, 308)
 change: Two SJK hilts, real 3D swords: bronze motor housing, lit coils, a moving readout.
 change: Their edge vibrates: blurred lenses creep along it; ice blue one, gold the other.
 test: debug_collectibles 1, wear the Vibroblade hilt and blade, then the Vibrosword's.
-test: Saber off and on: the motor crackles, the steel slides out hot, no jump at the end.
+change: Held edge forward; saber off puts them on your back, saber on draws them (Anduril too).
+test: Stand, run, turn round: the lit edge looks ahead of you. Attack: it leads each cut.
+test: Saber off and on: over the shoulder, no jump; the motor starts once in the hand.
+test: Another weapon, a duel, a death, a jetpack: is the sword where it should be?
+test: cg_swordCarry back, back_left, low, hip: which one looks best?
 test: Swing: the edge shakes harder. Clash: it rings, orange sparks. Do the sounds fit?
 test: Throw it and look at it in first person: not seen by the test shots yet.
 test: Their blade on a normal hilt: a short bronze housing at its foot.
 note: Until the hub has them: copy the test sjk_hilts.pk3 into GameData\SJK\assets.
+
+[saber-bench]
+area: Menus & settings
+title: A whole page for the saber, and a mixer for its sounds
+change: Profile > Saber: the saber alone, large; a drag turns it. Hilt, Kyber, Sounds, Carried.
+change: Eight free sound sets; each of the four sounds from any set, with its pitch and loudness.
+test: Click each callout, then do it all with the arrows, Enter and Esc. Dual and Staff too.
+test: From the main menu and from a match: is the saber in the same place, does it turn?
+test: Sounds > Open the sounds page: listen to the eight sets. Which ones do you not like?
+test: Mix one, wear a whole set, choose Your own mix again: it comes back as you made it.
+test: Loudness at 0: you hear nothing, the others still hear your saber.
+note: The sets need the sjk_sounds pack; others hear a mix once the hub is updated.
 
 [kyber-tile-blade-stays]
 area: Menus & settings

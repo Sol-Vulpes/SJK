@@ -14,6 +14,8 @@
 //! once when the screen opens or a choice is made.
 
 use crate::console::ViewerConsole;
+use crate::sjk_hilts::SjkHilt;
+use crate::sword_carry::Rest;
 use crate::unlockables::{self, Holdings, SABER_SKIN_CVAR, Unlockable};
 use std::sync::Arc;
 
@@ -38,6 +40,11 @@ pub(super) struct BladeChoice {
     /// The first choice the row shows while the player browses it (the wheel, the
     /// arrows); `None` keeps the chosen one in view.
     browsed: Option<usize>,
+    /// The SJK hilts the player's profile lists, the one worn over the game's hilt
+    /// (`cg_saberHilt`), and where a sword is put away (`cg_swordCarry`).
+    hilts: Vec<&'static SjkHilt>,
+    hilt: Option<&'static SjkHilt>,
+    rest: Rest,
     /// The blade skins the hub's packs brought, the swatches' looks.
     skins: Arc<crate::saber_skins::LoadedSkins>,
     /// What a world shot or test shows in place of the own profile's unlocks.
@@ -55,6 +62,9 @@ impl BladeChoice {
             hint: hint(&Holdings::IdentityOff),
             next_read: 0.0,
             browsed: None,
+            hilts: Vec::new(),
+            hilt: None,
+            rest: Rest::default(),
             skins: Default::default(),
             #[cfg(test)]
             preview: None,
@@ -79,6 +89,14 @@ impl BladeChoice {
         let second = console
             .text_value(crate::looks::SECOND_CVAR)
             .unwrap_or_default();
+        self.rest = Rest::parse(
+            console
+                .text_value(crate::sword_carry::CVAR)
+                .unwrap_or_default(),
+        );
+        let hilt = console
+            .text_value(crate::sjk_hilts::CVAR)
+            .unwrap_or_default();
         #[cfg(test)]
         if let Some(unlocks) = &self.preview {
             let holdings = Holdings::Known(unlocks);
@@ -90,6 +108,7 @@ impl BladeChoice {
                 &holdings,
                 [setting, second],
             );
+            (self.hilts, self.hilt) = hilts(&holdings, hilt);
             return;
         }
         let enabled = console.bool_cvar("cl_identity") == Some(true);
@@ -107,6 +126,7 @@ impl BladeChoice {
                 &holdings,
                 [setting, second],
             );
+            (self.hilts, self.hilt) = hilts(&holdings, hilt);
         });
         if read.is_none() {
             Self::take(
@@ -117,6 +137,7 @@ impl BladeChoice {
                 &Holdings::IdentityOff,
                 [setting, second],
             );
+            (self.hilts, self.hilt) = (Vec::new(), None);
         }
     }
 
@@ -210,6 +231,49 @@ impl BladeChoice {
         self.owned.is_empty().then_some(self.hint)
     }
 
+    /// The SJK hilts the player may wear.
+    pub(super) fn hilts(&self) -> &[&'static SjkHilt] {
+        &self.hilts
+    }
+
+    /// The SJK hilt worn over the game's.
+    pub(super) fn hilt(&self) -> Option<&'static SjkHilt> {
+        self.hilt
+    }
+
+    /// Wear `hilt` over the game's, or none.
+    pub(super) fn wear_hilt(
+        &mut self,
+        console: &mut ViewerConsole,
+        hilt: Option<&'static SjkHilt>,
+    ) {
+        let _ = console.set_cvar(crate::sjk_hilts::CVAR, hilt.map_or("", |hilt| hilt.id));
+        self.hilt = hilt;
+    }
+
+    /// Whether the hilt worn is a steel sword: it is while its own blade is on it.
+    pub(super) fn is_sword(&self) -> bool {
+        self.hilt
+            .and_then(|hilt| hilt.steel_skin)
+            .is_some_and(|steel| self.worn.is_some_and(|worn| worn.id == steel))
+    }
+
+    /// Where a sword is put away.
+    pub(super) fn rest(&self) -> Rest {
+        self.rest
+    }
+
+    /// Put a sword away at `rest`.
+    pub(super) fn carry(&mut self, console: &mut ViewerConsole, rest: Rest) {
+        let _ = console.set_cvar(crate::sword_carry::CVAR, rest.word());
+        self.rest = rest;
+    }
+
+    /// The blade skins loaded.
+    pub(super) fn skins(&self) -> &crate::saber_skins::LoadedSkins {
+        &self.skins
+    }
+
     /// The loaded look of blade skin `id`, when its pack has come.
     pub(super) fn look(&self, id: &str) -> Option<&crate::saber_skins::LoadedSkin> {
         self.skins.get(id)
@@ -263,6 +327,21 @@ impl BladeChoice {
         self.pick(console, next);
         self.browsed = None;
     }
+}
+
+/// The SJK hilts `holdings` list, and the one of them `setting` chooses.
+fn hilts(
+    holdings: &Holdings<'_>,
+    setting: &str,
+) -> (Vec<&'static SjkHilt>, Option<&'static SjkHilt>) {
+    let held = |id: &str| holdings.unlock(id).is_some();
+    (
+        crate::sjk_hilts::CATALOGUE
+            .iter()
+            .filter(|hilt| held(hilt.id))
+            .collect(),
+        crate::sjk_hilts::own(setting, held).and_then(crate::sjk_hilts::get),
+    )
 }
 
 /// Why `holdings` offer no blade skin, in a few words.

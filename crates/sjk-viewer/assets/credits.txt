@@ -34,6 +34,7 @@ role: Creator and developer of Sun JK
 did: Sun JK itself: its name, emblem, website, releases and self-updates
 did: Servers with more than 32 player slots: up to 64 players shown, every score row
 did: The steel-and-sun emblem, drawn from its geometry, its sun alive in the menus
+did: A page of its own for the saber, and a mixer for its sounds with eight free sets
 did: The gold starburst in 3D, its hidden JK in the sword: menus, icons, chat and site
 did: The emblem in layers and the Esc menu on its dial, with a vote card of its own
 did: Soft scrims fitted to what the menus show; polls shown whole, in their colours

@@ -38,9 +38,23 @@ pub(crate) fn submit(
     lights: &mut crate::dynamic_lights::PointLightList,
     attacking: Option<bool>,
     core_scale: f32,
+    carry: &crate::sword_carry::Carry,
     smoke: &mut crate::saber_smoke::Sink<'_>,
 ) -> bool {
     if equipment.kind != HeldItemKind::EnergyBlade {
+        if let Some(catalog) = catalog {
+            put_away(
+                entity_id,
+                skins,
+                hands,
+                (actor_origin, actor_rotation, scale),
+                catalog,
+                states,
+                hilts,
+                presentation_time,
+                carry,
+            );
+        }
         return false;
     }
     let Some(catalog) = catalog else {
@@ -65,13 +79,51 @@ pub(crate) fn submit(
         };
         let two_sabers = hands[1].is_some();
         let hilt = catalog.get(name);
-        let (grip, weapon_rotation) =
+        let (mut grip, mut weapon_rotation) =
             saber::world_attachment(actor_origin, actor_rotation, attachment);
+        // A sword is never put out: its edge turns to the cut, and off it is on the back.
+        let own_skin = crate::saber_skins::skin_of_blade(skins, two_sabers, saber_index, false);
+        let sword = hilt.steel.filter(|steel| steel.worn_by(own_skin));
+        let mut drawn_out = true;
+        if let Some(steel) = sword
+            && let Some(state) = states.blade_mut(entity_id, saber_index, 0)
+        {
+            weapon_rotation = state.sword.held(
+                actor_rotation,
+                weapon_rotation,
+                steel.edges,
+                attacking.unwrap_or(false),
+                presentation_time,
+            );
+            if let Some(back) = carry.places[saber_index] {
+                let wanted = blade_is_active(&equipment, saber_index, 0)
+                    || (carry.dead && state.sword.in_hand());
+                let way = state.sword.way(wanted, presentation_time);
+                drawn_out = way >= 1.0;
+                (grip, weapon_rotation) =
+                    crate::sword_carry::flight(back, (grip, weapon_rotation), way);
+            }
+        }
         // In the body's look: a duellist's figure takes its hilts (hub #323).
         hilts.push(
             hilt.mesh_index,
             ActorInstance::new(grip.to_array(), weapon_rotation.to_array(), scale),
         );
+        if let Some(steel) = sword
+            && let Some(blade) = hilt.blade(0)
+        {
+            hilts.push(
+                steel.mesh_index,
+                crate::saber_hilts::steel_instance(
+                    steel.length,
+                    blade.socket,
+                    blade.length,
+                    grip,
+                    weapon_rotation,
+                    scale,
+                ),
+            );
+        }
         let stock = black_sabers.color(
             entity_id,
             saber_index,
@@ -104,9 +156,9 @@ pub(crate) fn submit(
             let Some(mut hilt_blade) = hilt.blade(blade_index) else {
                 continue;
             };
-            let start = hilt_blade.socket;
             hilt_blade.socket = hilt_blade.socket.scaled(scale);
-            let active = blade_is_active(&equipment, saber_index, blade_index);
+            // A sword's light waits till it is in the hand.
+            let active = blade_is_active(&equipment, saber_index, blade_index) && drawn_out;
             let Some((state, petal_queue)) =
                 states.blade_and_petals(entity_id, saber_index, blade_index)
             else {
@@ -313,30 +365,13 @@ pub(crate) fn submit(
                     .any_orthonormal_vector();
             // The hilt's own leans in smoothly as the blade comes round to point forward.
             let mut across = (square + own * 0.15).normalize_or(own).to_array();
-            // A sword's own blade in its own light (`sjk_hilts.rs`): the steel stands on the
-            // hilt once it is whole, and the light lies along it.
+            // A sword's own blade in its own light (`sjk_hilts.rs`), which lies along the steel.
             let mut drawn = color;
             if let Some(steel) = hilt.steel
-                && let Some(worn) = crate::saber_hilts::steel_worn(
-                    steel.skin,
-                    color,
-                    motion,
-                    length >= hilt_blade.length,
-                )
+                && let Some(worn) = crate::saber_hilts::steel_worn(steel.skin, color)
             {
-                drawn = worn.color;
+                drawn = worn;
                 across = crate::saber_hilts::steel_frame(weapon_rotation);
-                if worn.whole {
-                    let steel_at = crate::saber_hilts::steel_instance(
-                        steel.length,
-                        start,
-                        hilt_blade.length,
-                        grip,
-                        weapon_rotation,
-                        scale,
-                    );
-                    hilts.push(steel.mesh_index, steel_at);
-                }
             }
             saber_instances.extend(
                 Instance::pair_flickering(blade, drawn, hilt_blade.length, flicker).map(|i| {
@@ -453,6 +488,57 @@ pub(crate) fn submit(
         }
     }
     true
+}
+
+/// The swords of an actor holding something else, on their back or on their way there from
+/// the hand; nothing for a hilt that is no sword.
+#[allow(clippy::too_many_arguments)]
+fn put_away(
+    entity_id: u64,
+    skins: [Option<crate::saber_skins::SkinColor>; 2],
+    hands: [Option<(&str, saber::Attachment)>; 2],
+    (origin, rotation, scale): (Vec3, Quat, [f32; 3]),
+    catalog: &HiltCatalog,
+    states: &mut StateSlab,
+    hilts: &mut crate::bolt_on_look::BoltOns<'_>,
+    now: i64,
+    carry: &crate::sword_carry::Carry,
+) {
+    let two_sabers = hands[1].is_some();
+    for (index, hand) in hands.into_iter().enumerate() {
+        let (Some((name, attachment)), Some(back)) = (hand, carry.places[index]) else {
+            continue;
+        };
+        let hilt = catalog.get(name);
+        let skin = crate::saber_skins::skin_of_blade(skins, two_sabers, index, false);
+        let Some(steel) = hilt.steel.filter(|steel| steel.worn_by(skin)) else {
+            continue;
+        };
+        let (Some(blade), Some(state)) = (hilt.blade(0), states.blade_mut(entity_id, index, 0))
+        else {
+            continue;
+        };
+        let (grip, turn) = saber::world_attachment(origin, rotation, attachment);
+        let turn = state.sword.held(rotation, turn, steel.edges, false, now);
+        let way = state.sword.way(false, now);
+        let (grip, turn) = crate::sword_carry::flight(back, (grip, turn), way);
+        // Lit again, it is lit anew.
+        state.extension.update(false, blade.length, now);
+        state.ignition.update(false, now);
+        let mut instance = ActorInstance::new(grip.to_array(), turn.to_array(), scale);
+        instance.view_flags = carry.view_flags;
+        hilts.push(hilt.mesh_index, instance);
+        let mut instance = crate::saber_hilts::steel_instance(
+            steel.length,
+            blade.socket,
+            blade.length,
+            grip,
+            turn,
+            scale,
+        );
+        instance.view_flags = carry.view_flags;
+        hilts.push(steel.mesh_index, instance);
+    }
 }
 
 /// Partial holster keeps primary blade 1 but retracts staff extras and saber 2.

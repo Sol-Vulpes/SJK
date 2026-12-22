@@ -3191,6 +3191,17 @@ two more whole swords with their own blades (307, 308), sounds and animated read
 Windows 11: unit tests and off-screen pictures (the menus' stage, a local match). Not
 verified: in a game by a player, first person, two at once, a second client.
 
+23/12/2026, `personal/swords-and-saber-menu` from `main` `ea62897ee`, after Sol's test: a
+sword is held edge forward and goes on the back (or low, or on the hip, `cg_swordCarry`)
+instead of switching off; both vibro models have more detail and new sounds. The Saber page
+is the bench, the saber alone with a callout on each part, and its Sounds open a mixer: eight
+free sound sets, each of the four sounds from any set with its pitch and loudness
+([sjk-ui.md](sjk-ui.md#character), [unlockables.md](unlockables.md#saber-sounds)). Hub branch
+`swords-and-saber-menu` (`saber_mix`, `sword_rest`, the `sjk_sounds` pack) deploys first; on
+a hub from before, the look goes without the two. Verified: unit tests, and off-screen
+pictures of every page and of a local match. Not verified: in a game by a player, the sounds
+by ear, a second client.
+
 ## Linux startup stack allowance
 
 03/11/2026, `fix/linux-startup-stack` from `main` `c0d603eb`, Nobara Linux 44

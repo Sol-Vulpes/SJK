@@ -778,7 +778,8 @@ the hub's, described in its `scripts/blade_skin_sounds.py` and `saber_skin_sound
   limits and the edge caught between them. A beat runs up it from the motor, a swing shakes it
   harder, a clash rings it in two fronts from the blow and throws orange sparks. Fringes of
   light race up the ground face (Shimmer on the steel), the motor sparks at its mouth now and
-  then (Motor lightning). Lit, the motor crackles and the steel slides out hot. The vibroblade
+  then (Motor lightning). The steel is
+  always there; drawn, the motor crackles and its light runs up it. The vibroblade
   is quick and ice blue, its point clipped; the vibrosword slow, deep and gold, its point swept
   back into a hook, its housing running up its back with a lit seam. On a hilt that is not
   theirs they draw a short motor housing (Motor housing). The two files are one text with
@@ -1083,7 +1084,7 @@ Built.
   identity, no hub, the hub not answered yet or the unlock missing, the stock blade
   shows and nothing is sent. The looks read it twice a second and gate it
   (`Looks::own_saber_skin`); the renderer takes the gated skin from there
-  (`GpuState::local_saber_skin`, [saber_skins.rs](../crates/sjk-viewer/src/saber_skins.rs)),
+  (`Looks::own_saber_skin`, [saber_skins.rs](../crates/sjk-viewer/src/saber_skins.rs)),
   for the hand, first person, a thrown saber, the sounds and the Character page's
   preview.
 - `cg_saberSkin2` (archived, default empty, `looks::SECOND_CVAR`; 21/10/2026, Creyon):
@@ -2375,15 +2376,30 @@ heard with apart from the kyber they wear, and every SJK player hears that choic
   switching off, hum and swings whatever the blade, the stock one included. A kyber's
   sounds hold only while the own hub profile lists it, as for wearing it
   (`SoundChoice::own`); one not owned (or taken back) follows the blade, the setting kept.
-- Chosen on the Profile screen's Saber tab, the Sounds row under the Blade row
+- Chosen on the Profile screen's Saber page, its Sounds strip, or on the page it opens
   ([player_menu/saber_sounds.rs](../crates/sjk-viewer/src/player_menu/saber_sounds.rs),
   [sjk-ui.md](sjk-ui.md#character)): "Follow kyber (<the blade worn>)", "Stock sounds",
-  then the owned kybers, the rarest tier first as the Blade row lists them (the same
-  holdings). Left and Right (or a click on the control's halves) write the setting;
-  Preview, or Enter on the row, plays the choice's ignition and hum once, as the worn
-  blade would be heard with it (a kyber whose pack is not loaded plays the stock
-  ones). An SJK UI page, drawn in its look in every menu style; the classic menus set the
-  cvar from the console.
+  "Your own mix" once there is one, the eight SJK sets below, then the owned kybers. Choosing
+  one plays it. An SJK UI page, drawn in its look in every menu style; the classic menus set
+  the cvars from the console.
+- **Sound sets and mixes** (23/12/2026, Sol;
+  [saber_mix.rs](../crates/sjk-viewer/src/saber_mix.rs)). Eight sets are free for everyone:
+  Unstable, Choir, Colossus, Whisper, Steel, Turbine, Song and Arcade (`SETS`, ids
+  `set_unstable` and so on), their files `sound/sjk/sabers/<set>/on|off|hum|swing1..3.wav` in
+  the hub's `sjk_sounds` pack; a set whose pack is not there plays as if it was not chosen.
+  Any of the four sounds (`on`, `hum`, `swing`, `off`) may come from another set, at another
+  pitch: `cg_saberMix` (archived) is `on:set_choir@2;hum:saber_sun;swing:@-3`, a source empty
+  for the part as the whole set plays it, `stock`, a set or a held kyber, and up to five
+  semitones either way. A whole SJK set is a mix of its four parts. `cg_saberMixOwn` keeps the
+  last mix made by hand, so trying a whole set does not lose it; it never leaves the client.
+- `s_saberMixLoudness` ("100 100 100 100", 0 to 130 % for on, hum, swing and off) is how
+  loud the player hears their own saber. It is for their ears only and is never sent: a saber
+  others cannot hear would be an unfair advantage.
+- A mix is sent with the look as `saber_mix`, and a sword's place as `sword_rest`, each only
+  when chosen. The hub takes both since 23/12/2026 (400 `bad_saber_mix` or `bad_sword_rest`,
+  403 `mix_not_unlocked` for a kyber in the mix the key does not hold; a kyber taken back
+  clears a mix using it). A hub from before answers 400 `bad_body`, and the look goes again
+  at once without the two. Older clients ignore them and hear `saber_sounds`.
 - Sent with the look as `saber_sounds`, only when not following (`Worn::to_look`), and
   read back from presence and feed looks (`Worn::of`; an unknown id, a newer client's
   kyber, follows the blade). A look without the field, from an older client or hub,
@@ -2469,14 +2485,27 @@ models are in the hub's `sjk_hilts` pack.
   hand for now): bronze motor housings over an upturned guard, coils alight behind the vents
   and a readout of the tremor (animated shaders with `glow` stages), each a whole sword with
   the blade of its name. Modelled and painted by the hub's `scripts/vibro_hilts.py`; about
-  16,000 triangles each. Their metal is what it mirrors with the paint blended over it, the
-  paint's alpha saying how matt it is. Their one edge leads about half of a match's swings: measured
-  over a set of moves, the blade goes 43 % of its way toward one side and 45 % toward the
-  other, so no turn of the model would do better.
+  27,000 triangles each, painted at 2048. Their metal is what it mirrors with the paint blended over it, the
+  paint's alpha saying how matt it is.
   Seen from its back a thin sword hides its own lit edge, so there the edge's light spills
   round it (`sig_vol`): nobody faces a blade they cannot see. `sjk_hilts_up_close`
   (`world_shot_sjk_hilts.rs`) takes both swords in a local match, from the sides, swung, as
   they are lit and on the game's own hilt.
+- **Carrying a sword** (22/12/2026, Sol's test: the edge looked backward, and a sword of metal
+  is not switched off): `sword_carry.rs`, only while the hilt's own blade skin is worn.
+  - The edge looks ahead of its wearer at rest and leads each cut of an attack, a backhand's
+    too: the hilt turns round its blade, as a wrist would do it, and the blade itself stays
+    where the animation puts it. A sword with two edges (`SjkHilt::edges`) turns a quarter at
+    most.
+  - Switching the saber off puts the sword on the back (360 ms, over the shoulder); switching
+    it on draws it (270 ms), and only then its light or motor starts. It is also on the back
+    beside another weapon. `cg_swordCarry` (archived) says where: `back` (over the right
+    shoulder), `back_left`, `low` (across the small of the back) or `hip`. The others
+    see the choice too, once the hub carries it (`sword_rest`).
+  - Not on the back: with `cg_drawHolsteredSaber` off, where the server's `g_weaponDisable`
+    (`g_duelWeaponDisable` in a duel) takes the saber away, and on a body, which keeps its
+    sword in the hand.
+  - `swords_are_carried` (`world_shot_sjk_hilts.rs`) takes it all in a local match.
 - **Wearing:** one at a time, `cg_saberHilt` (archived, empty for none), worn and sent only
   while the own profile lists it. Collection > Kybers has a Hilts pill beside Saber and
   Finishers, with the finishers' cards; a Secret hilt is listed only for its holders, and the
@@ -2490,16 +2519,16 @@ models are in the hub's `sjk_hilts` pack.
   (`sjk_hilts::over`), and that name goes wherever a saber's does: in the hand, on the belt,
   thrown, on a body and on the menus' stage. Until its model is read, or when it cannot be,
   the saber's own hilt is drawn. The blade keeps the saber's length.
-- **A sword's steel** is a second model in the same file, drawn while the hilt's own blade
-  skin (`steel_skin`) is out and whole, stretched to the saber's blade. The skin's shader is
+- **A sword's steel** is a second model in the same file, always drawn while the hilt's own
+  blade skin (`steel_skin`) is worn, in the hand or on the back, stretched to the saber's blade. The skin's shader is
   told: its part 6 is off while the hilt has a guard of its own, its part 7 while the steel
-  is drawn, so it draws only its light (runes, flashes, glow). While the blade comes out or
-  goes in the shader draws it all, so the shards still join.
+  is drawn, so it draws only its light (runes, flashes, glow). Anduril's shards
+  join on another hilt only; on its own the steel is whole and its runes kindle.
 - **Making one:** a `.glb` exported from Blender (`hilt_glb.rs`), one unit to a game unit,
   the blade up Z, a sword seen from the front (edges along X). An empty `blade1` marks where
   the blade starts; objects named `steel` are the sword's blade; a material is named after
-  its shader. The client turns it a quarter round the blade in the hand, so that a sword
-  cuts with its edge: over a match's swings the blade goes mostly along the hilt's Y. Then
+  its shader. The client turns it a quarter round the blade, so its edge lies along the hilt's
+  Y, from where the carrying above turns it. Then
   an entry in `sjk_hilts::CATALOGUE`, one in the hub's catalogue, and the files in the pack.
 - **The look:** the hilt goes to the hub as the look's `hilt` and comes back to other
   players in presence and look events. A hub before 22/12/2026 refuses the field
