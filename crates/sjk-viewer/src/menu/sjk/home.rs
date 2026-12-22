@@ -710,7 +710,8 @@ pub(crate) fn build(
                 canvas,
                 TextFamily::Body,
                 format_args!("{}", crate::terms::say(entry.hint)),
-                frame.rect(x + 2.0, y + 38.0 + (tall - size) * 0.58, 520.0, 24.0),
+                // Nearer its own entry than the next one down.
+                frame.rect(x + 2.0, y + 31.0 + (tall - size) * 0.58, 520.0, 24.0),
                 18.0 * s,
                 color::muted(),
                 FontWeight::Regular,
