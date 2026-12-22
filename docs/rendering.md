@@ -554,13 +554,27 @@ memory and the same 302 shared textures. Not holding the images in the shared te
 as well (keys by content rather than address) would free only 200 to 350 MiB more of
 that: the rest is held by other world structures.
 
-Lamp extraction uses up to four workers for ordinary maps as well as large ones,
+Lamp extraction uses up to eight workers for ordinary maps as well as large ones,
 preserving emitter output order. Each emitter reuses sorted neighboring patch
 IDs while its spatial cell and patch count remain unchanged; live patch moments
 and the lowest-eligible-patch selection are preserved. Emission masks use an
 exact single-cell reduction for aligned power-of-two blocks and the previous
 area-overlap calculation for other dimensions. These changes reduce preparation
 work without reducing source count, texture resolution or lighting quality.
+
+The lamp grid's crowded cells are split on up to eight threads and stored by one in the
+order of the cells (`lamp_grid_refine.rs`), and the movers share the threads that look for
+the lamps each can block (`mover_occlusion::find_lamps`): a map with 208 small movers used
+to start four threads for each. Both give the lists one thread gives. World build with
+source lighting on Sol's PC, `world_build_cost`, two rounds of four builds, 22/12/2026:
+
+| Map | Build before | After | Refining the grid | Movers' lamps |
+| --- | --- | --- | --- | --- |
+| `t1_fatal`, 13,142 lamps | 7.4 to 7.5 s | 4.7 to 4.9 s | 2.0 to 0.4 s | 0.73 to 0.22 s |
+| `JoFTempleNight`, 32,966 lamps | 9.7 to 9.8 s | 6.1 to 6.3 s | 1.0 to 0.2 s | 2.0 to 0.44 s |
+
+(The build times also hold the same day's two changes above, to the effect atlas and the
+materials: about 0.2 to 0.4 s of the difference.)
 
 A material whose emission mask would cut it into more than 4,096 patches is cooked
 again from a coarser mask, one level (four times fewer texels) then two, and last
