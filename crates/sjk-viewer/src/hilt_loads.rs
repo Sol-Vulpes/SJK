@@ -108,17 +108,17 @@ impl GpuState {
                     None
                 }
             },
-            Stage::Uploading(mut read) => match read.textures.pop() {
-                Some(texture) => {
-                    self.world_materials.upload_prepared_texture(
-                        &self.device,
-                        &self.queue,
-                        texture,
-                    );
+            Stage::Uploading(mut read) => {
+                if self.world_materials.upload_next_texture(
+                    &self.device,
+                    &self.queue,
+                    &mut read.textures,
+                ) {
                     Some(Stage::Uploading(read))
+                } else {
+                    self.install_hilt(&model, *read)
                 }
-                None => self.install_hilt(&model, *read),
-            },
+            }
             Stage::Compiling(hilt, receiver) => match receiver.try_recv() {
                 Err(TryRecvError::Empty) => Some(Stage::Compiling(hilt, receiver)),
                 compiled => {

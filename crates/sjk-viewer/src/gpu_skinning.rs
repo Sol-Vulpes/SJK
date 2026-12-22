@@ -112,14 +112,15 @@ fn capacities(device: &wgpu::Device, shared: usize, records: usize, joints: usiz
     ]
 }
 
-/// Skin records per shared vertex range: the range and its records.
-type SkinRecords = Vec<(std::ops::Range<usize>, Vec<Vertex>)>;
-
-/// One mesh's skin records with joints offset by `base`, and for each of its shared
-/// vertex ranges the records' indices. GLM-local bone references are resolved here.
-fn skin_records(mesh: &ActorMesh, base: usize) -> Result<SkinRecords, Box<dyn Error>> {
+/// One mesh's skin records, those of its vertex ranges one after another, with the joints
+/// counted from the mesh's own first ([`rebase`]). GLM-local bone references are resolved
+/// here. A loader's worker makes them: 74,000 vertices took a render thread 22 ms.
+pub(crate) fn skin_records(mesh: &ActorMesh) -> Result<Vec<Vertex>, String> {
+    let count = mesh.vertex_ranges.iter().map(|range| range.vertices.len());
+    let mut records = Vec::with_capacity(count.sum());
     if let Some(rig) = &mesh.preview.rig {
-        return rig_skin_records(mesh, rig, base);
+        rig_skin_records(mesh, rig, &mut records)?;
+        return Ok(records);
     }
     let model = &mesh.preview.mesh;
     let visible: Vec<_> = model.lods[0]
@@ -129,76 +130,79 @@ fn skin_records(mesh: &ActorMesh, base: usize) -> Result<SkinRecords, Box<dyn Er
         .filter(|(_, h)| h.flags & 2 == 0)
         .map(|(s, _)| s)
         .collect();
-    mesh.vertex_ranges
-        .iter()
-        .map(|range| {
-            // Match the CPU path's checked lookup: hidden surfaces shorten `visible`,
-            // and custom content must not panic the world load.
-            let surface = *visible
-                .get(range.surface_index)
-                .ok_or("skin source surface missing from the visible LOD")?;
-            if surface.vertices.len() != range.vertices.len() {
-                return Err("skin source topology differs from render topology".into());
+    for range in &mesh.vertex_ranges {
+        // Match the CPU path's checked lookup: hidden surfaces shorten `visible`,
+        // and custom content must not panic the world load.
+        let surface = *visible
+            .get(range.surface_index)
+            .ok_or("skin source surface missing from the visible LOD")?;
+        if surface.vertices.len() != range.vertices.len() {
+            return Err("skin source topology differs from render topology".into());
+        }
+        for source in &surface.vertices {
+            if source.weights.len() > 4 {
+                return Err("skin has more than four weights".into());
             }
-            let records = surface
-                .vertices
-                .iter()
-                .map(|source| {
-                    if source.weights.len() > 4 {
-                        return Err("skin has more than four weights".into());
-                    }
-                    let mut vertex = Vertex::zeroed();
-                    vertex.position[..3].copy_from_slice(&source.position);
-                    vertex.position[3] = source.weights.len() as f32;
-                    vertex.normal[..3].copy_from_slice(&source.normal);
-                    for (slot, weight) in source.weights.iter().enumerate() {
-                        vertex.joints[slot] =
-                            (base + surface.bone_references[weight.bone_reference]).try_into()?;
-                        vertex.weights[slot] = weight.weight;
-                    }
-                    Ok(vertex)
-                })
-                .collect::<Result<Vec<Vertex>, Box<dyn Error>>>()?;
-            Ok((range.vertices.clone(), records))
-        })
-        .collect()
+            let mut vertex = Vertex::zeroed();
+            vertex.position[..3].copy_from_slice(&source.position);
+            vertex.position[3] = source.weights.len() as f32;
+            vertex.normal[..3].copy_from_slice(&source.normal);
+            for (slot, weight) in source.weights.iter().enumerate() {
+                vertex.joints[slot] = u32::try_from(surface.bone_references[weight.bone_reference])
+                    .map_err(|error| error.to_string())?;
+                vertex.weights[slot] = weight.weight;
+            }
+            records.push(vertex);
+        }
+    }
+    Ok(records)
 }
 
 /// [`skin_records`] for a rig model: its own joints, its surfaces' vertices.
 fn rig_skin_records(
     mesh: &ActorMesh,
     rig: &crate::rig_model::RigModel,
-    base: usize,
-) -> Result<SkinRecords, Box<dyn Error>> {
-    mesh.vertex_ranges
-        .iter()
-        .map(|range| {
-            let surface = rig
-                .surfaces
-                .get(range.surface_index)
-                .ok_or("rig surface missing")?;
-            if surface.vertices.len() != range.vertices.len() {
-                return Err("rig surface topology differs from render topology".into());
+    records: &mut Vec<Vertex>,
+) -> Result<(), String> {
+    for range in &mesh.vertex_ranges {
+        let surface = rig
+            .surfaces
+            .get(range.surface_index)
+            .ok_or("rig surface missing")?;
+        if surface.vertices.len() != range.vertices.len() {
+            return Err("rig surface topology differs from render topology".into());
+        }
+        records.extend(surface.vertices.iter().map(|source| {
+            let mut vertex = Vertex::zeroed();
+            vertex.position[..3].copy_from_slice(&source.position);
+            vertex.position[3] = source.influences() as f32;
+            vertex.normal[..3].copy_from_slice(&source.normal);
+            for slot in 0..4 {
+                vertex.joints[slot] = u32::from(source.joints[slot]);
+                vertex.weights[slot] = source.weights[slot];
             }
-            let records = surface
-                .vertices
-                .iter()
-                .map(|source| {
-                    let mut vertex = Vertex::zeroed();
-                    vertex.position[..3].copy_from_slice(&source.position);
-                    vertex.position[3] = source.influences() as f32;
-                    vertex.normal[..3].copy_from_slice(&source.normal);
-                    for slot in 0..4 {
-                        vertex.joints[slot] =
-                            (base + usize::from(source.joints[slot])).try_into()?;
-                        vertex.weights[slot] = source.weights[slot];
-                    }
-                    Ok(vertex)
-                })
-                .collect::<Result<Vec<Vertex>, Box<dyn Error>>>()?;
-            Ok((range.vertices.clone(), records))
-        })
-        .collect()
+            vertex
+        }));
+    }
+    Ok(())
+}
+
+/// Move `records` from their mesh's own joints to those starting at `base` in the shared
+/// palettes. The shader reads as many joints as `position.w` says.
+fn rebase(records: &mut [Vertex], base: u32) {
+    for vertex in records {
+        let used = vertex.position[3] as usize;
+        for joint in vertex.joints.iter_mut().take(used) {
+            *joint += base;
+        }
+    }
+}
+
+/// Where an appended mesh's records and joints lie ([`Buffers::reserve_actor`]).
+#[derive(Clone, Copy)]
+pub(crate) struct Slot {
+    first_record: usize,
+    first_joint: u32,
 }
 
 /// Joints in `mesh`'s palette: its rig's joints, or its GLM's bones.
@@ -247,11 +251,13 @@ impl Buffers {
         let mut joint_count = 0;
         for mesh in meshes {
             let base = joint_count;
-            for (range, records) in skin_records(mesh, base)? {
-                for (index, vertex) in range.zip(records) {
-                    lookup[index] = u32::try_from(vertices.len() + 1)?;
-                    vertices.push(vertex);
-                }
+            let mut records = skin_records(mesh)?;
+            rebase(&mut records, u32::try_from(base)?);
+            let mut record = vertices.len();
+            vertices.append(&mut records);
+            for index in mesh.vertex_ranges.iter().flat_map(|r| r.vertices.clone()) {
+                record += 1;
+                lookup[index] = u32::try_from(record)?;
             }
             let count = palette_len(mesh);
             joint_count += count;
@@ -291,32 +297,38 @@ impl Buffers {
         })
     }
 
-    /// Palette-skin a mesh appended to the shared buffers after world load (a player who
-    /// joined, changed model, or whose client info arrived after the gamestate). Without
-    /// this every such actor was skinned on the CPU and re-uploaded each frame. The
-    /// lookup covers `shared_vertices`; a mesh that cannot be palette skinned stays on
-    /// the CPU path by itself. Written into the buffers' spare room; only past it are they
-    /// made again, with room to spare again. The caller rebinds the geometry group.
-    pub(crate) fn append_actor(
+    /// Whether the scene skins on the GPU, so an appended mesh is to have a slot here.
+    pub(crate) fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// Room for the `records` skin records of a mesh appended to the shared buffers after
+    /// world load (a player who joined, changed model, or whose client info arrived after
+    /// the gamestate), and its palette. Without this every such actor was skinned on the
+    /// CPU and re-uploaded each frame. The lookup covers `shared_vertices`; a mesh that
+    /// cannot be palette skinned stays on the CPU path by itself. The room is the buffers'
+    /// spare room; only past it are they made again, with room to spare again. The caller
+    /// rebinds the geometry group, and draws the mesh once [`Self::write_records`] and
+    /// [`Self::write_lookup`] have filled the room.
+    pub(crate) fn reserve_actor(
         &mut self,
         device: &wgpu::Device,
         queue: &crate::frame_queue::FrameQueue,
         shared_vertices: u32,
+        records: usize,
         mesh: &mut ActorMesh,
-    ) -> Result<bool, Box<dyn Error>> {
-        if !self.enabled {
-            return Ok(false);
-        }
+    ) -> Result<Slot, Box<dyn Error>> {
         let base = self.staged.len();
-        let records = skin_records(mesh, base)?;
         let first = self.vertex_count;
-        let appended: Vec<Vertex> = records
-            .iter()
-            .flat_map(|(_, r)| r.iter().copied())
-            .collect();
         let bones = palette_len(mesh);
         let shared = shared_vertices as usize;
-        let total = first + appended.len();
+        let total = first + records;
+        // The lookup's last key, one past the last record.
+        u32::try_from(total)?;
+        let slot = Slot {
+            first_record: first,
+            first_joint: u32::try_from(base)?,
+        };
         let short = |buffer: &wgpu::Buffer, count: usize, size: usize| {
             buffer.size() < count as u64 * size as u64
         };
@@ -330,28 +342,55 @@ impl Buffers {
                 capacities(device, shared, total, base + bones),
             );
         }
-        queue.write_buffer(
-            &self.vertices,
-            (first * std::mem::size_of::<Vertex>()) as u64,
-            bytemuck::cast_slice(&appended),
-        );
-        let mut record = u32::try_from(first)? + 1;
-        for (range, skinned) in &records {
-            let keys: Vec<u32> = (record..record + skinned.len() as u32).collect();
-            queue.write_buffer(
-                &self.lookup,
-                range.start as u64 * 4,
-                bytemuck::cast_slice(&keys),
-            );
-            record += skinned.len() as u32;
-        }
         self.vertex_count = total;
         self.staged.resize(base + bones, Joint::zeroed());
         mesh.gpu_palette = Some(Palette {
             offset: (base * std::mem::size_of::<Joint>()) as u64,
             count: bones,
         });
-        Ok(true)
+        Ok(slot)
+    }
+
+    /// Write `records`, the mesh's from the `from`th on, into its `slot`; their joints
+    /// become the slot's here.
+    pub(crate) fn write_records(
+        &self,
+        queue: &crate::frame_queue::FrameQueue,
+        slot: Slot,
+        from: usize,
+        records: &mut [Vertex],
+    ) {
+        rebase(records, slot.first_joint);
+        if !records.is_empty() {
+            queue.write_buffer(
+                &self.vertices,
+                ((slot.first_record + from) * std::mem::size_of::<Vertex>()) as u64,
+                bytemuck::cast_slice(records),
+            );
+        }
+    }
+
+    /// Point `mesh`'s shared vertices at its records in `slot`.
+    pub(crate) fn write_lookup(
+        &self,
+        queue: &crate::frame_queue::FrameQueue,
+        slot: Slot,
+        mesh: &ActorMesh,
+    ) {
+        // Checked by `reserve_actor`.
+        let mut record = slot.first_record as u32 + 1;
+        for range in &mesh.vertex_ranges {
+            let next = record + range.vertices.len() as u32;
+            let keys: Vec<u32> = (record..next).collect();
+            if !keys.is_empty() {
+                queue.write_buffer(
+                    &self.lookup,
+                    range.vertices.start as u64 * 4,
+                    bytemuck::cast_slice(&keys),
+                );
+            }
+            record = next;
+        }
     }
 
     /// Make the lookup, the records and the joints again with at least `sizes` bytes, the

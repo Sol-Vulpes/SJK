@@ -879,7 +879,7 @@ Heimdall's kicks). A windowless client (world shots) takes every step in the fra
 
 The same worker also builds the model's texture mip chains (`warm_entity_materials`
 with `mipmapped`), and the render thread uploads them under their material keys
-(`Runtime::upload_prepared_texture`, one a frame) before appending the materials, as the map
+(`Runtime::upload_next_texture`, one a frame) before appending the materials, as the map
 loader does (`world_texture_prepare.rs`). Built on the render thread, a chain cost
 6.5 ms for a 1024x1024 texture and 25 ms for a 2048x2048 one (release build): 56 and
 182 ms hitches for two player models in Sol's log, with their pipelines already off
@@ -909,8 +909,12 @@ appended once in a world is reused by every later install of the same list
 32 to 55 ms a time with its textures cached. A reused list still asks for what its
 pipelines lack (`Runtime::reused_pipeline_jobs`), so a second player on a model whose
 pipelines are still compiling for the first waits too rather than compiling them on its
-first draw, and textures already up cost no frame. The worker also builds the model's body
-copy, which a later frame of its own puts in the body pool drawing with the model's
+first draw, and textures already up cost no frame. A worker prepares no texture and no
+material for a list the world already has (`Sources::warm`): until 22/12/2026 it made them
+all for every further player on one model, and the render thread, which had no use for
+them, spent 8 to 24 ms of one frame giving the memory back. What is left of a model's
+pictures once they are up is freed on a thread too (`WarmTextures`). The worker also
+builds the model's body copy, which a later frame of its own puts in the body pool drawing with the model's
 materials (as one hilt mesh serves every player): a player's first death with a model
 built that copy on the render thread (`corpse_actors.rs`), the 35 to 310 ms
 `pose+skin+upload` hitches of the same log at kills. Only a body the player will leave is
@@ -923,10 +927,11 @@ vertices, skin)`, a pooled body `body copy <model>: ...`.
 
 Once the textures are up, the rest of a player's or NPC's model goes in over as many
 frames as it needs ([actor_install.rs](../crates/sjk-viewer/src/actor_install.rs)): its
-materials, its geometry, its skin, the next one left to the next frame once a frame has
-spent 1 ms on them, so a stock model still goes in at once. The worker makes the geometry's
-quad lookup too. In Kushina's 10/12/2026 logs (GTX 1660, full public servers, 7.0 ms
-median frame) whole installs in one frame cost:
+materials, the room for it in the shared buffers, then its bytes 512 KiB at a time, the
+next step left to the next frame once a frame has spent 1 ms on them, so a stock model
+still goes in at once. Nothing draws the model before its last byte. The worker makes the
+geometry's quad lookup and the GPU skin's records too. In Kushina's 10/12/2026 logs (GTX
+1660, full public servers, 7.0 ms median frame) whole installs in one frame cost:
 
 | Model | Materials | Geometry | Skin |
 | --- | --- | --- | --- |
@@ -939,7 +944,14 @@ median frame) whole installs in one frame cost:
 The skin's time was its buffers made again for every model and body copy: the copy of the
 old ones is a submission of its own, which waits for the frames in flight
 (`frame_queue.rs`). The log does not say what the stock models' materials spent their time
-on. Not measured since.
+on.
+
+Until 22/12/2026 the geometry and the skin were a step each, whatever their size: 20 to 31
+ms in one frame for 70,000 to 80,000 vertices in players' logs of December 2026. On Sol's
+PC (`live_map_cost` with 16 bots all in `kushinasjkv2`, 70,395 vertices) a whole install,
+materials included, held one frame 6 to 32 ms before; after, the longest took 3.8 ms of
+one frame, when the skin buffers grew, and the others logged at most 1.6. The log line now says
+over how many frames an install went and the most it took in one.
 
 ## Which graphics card
 

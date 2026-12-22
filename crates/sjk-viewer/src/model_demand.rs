@@ -252,9 +252,10 @@ impl GpuState {
             return false;
         }
         if let Some((mesh, scene, mut textures)) = models.uploading.take() {
-            if let Some(texture) = textures.pop() {
-                self.world_materials
-                    .upload_prepared_texture(&self.device, &self.queue, texture);
+            if self
+                .world_materials
+                .upload_next_texture(&self.device, &self.queue, &mut textures)
+            {
                 self.config_string_refresh.models.uploading = Some((mesh, scene, textures));
                 return true;
             }
