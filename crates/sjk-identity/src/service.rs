@@ -1201,6 +1201,8 @@ struct Worker {
     /// The hub refused a look's `finisher` as an unknown field (a hub from before
     /// 04/11/2026): looks go without it until the hub changes.
     finisher_unsupported: bool,
+    /// As that, for a look's `hilt` (a hub from before 22/12/2026).
+    hilt_unsupported: bool,
     /// The feed id of the last look the hub took from this worker.
     look_id: Option<u64>,
     /// When the own profile may next be read early ([`Worker::profile_soon`]).
@@ -1591,6 +1593,7 @@ impl Worker {
             look_refused: Vec::new(),
             look_sounds_unsupported: false,
             finisher_unsupported: false,
+            hilt_unsupported: false,
             look_refused_for: Vec::new(),
             saber2_unknown: None,
             extras_unknown: None,
@@ -2248,6 +2251,7 @@ impl Worker {
         self.hub = None;
         self.look_sounds_unsupported = false;
         self.finisher_unsupported = false;
+        self.hilt_unsupported = false;
         self.registered = false;
         self.name_sent = None;
         self.saber2_unknown = None;
@@ -4014,6 +4018,9 @@ impl Worker {
         if self.finisher_unsupported || self.look_refused.contains(&look.finisher) {
             look.finisher.clear();
         }
+        if self.hilt_unsupported || self.look_refused.contains(&look.hilt) {
+            look.hilt.clear();
+        }
         if self.tag_unknown.is_some()
             || look
                 .tag
@@ -4090,14 +4097,35 @@ impl Worker {
                 }
                 self.due_look = now;
             }
-            // A hub from before 27/10/2026 refuses the tag, the newest field: the look goes
+            // A hub from before 22/12/2026 refuses the hilt: the look goes again without
+            // it, the newest field, before any older one is suspected.
+            Err(HubError::Rejected {
+                status: 400, code, ..
+            }) if code == "bad_body" && !look.hilt.is_empty() => {
+                self.hilt_unsupported = true;
+                self.due_look = now;
+            }
+            // A hub from before 27/10/2026 refuses the tag, the next newest: the look goes
             // again without it (before the older fields are suspected).
             Err(HubError::Rejected { code, .. }) if code == "bad_body" && look.tag.is_some() => {
                 self.tag_unknown = Some(now + SABER2_RETRY);
                 self.due_look = now;
             }
+            // A hilt the key does not hold, or one the hub does not know, as a finisher.
+            Err(HubError::Rejected { code, .. })
+                if (code == "hilt_not_unlocked" || code == "bad_hilt") && !look.hilt.is_empty() =>
+            {
+                self.profile_soon(now);
+                self.look_refused_for = lock(&self.snapshot)
+                    .me
+                    .as_ref()
+                    .map(|me| me.unlocks.clone())
+                    .unwrap_or_default();
+                self.look_refused.push(look.hilt.clone());
+                self.due_look = now;
+            }
             // A hub from before 04/11/2026 refuses the finisher: the look goes again
-            // without it, the newest field, before any older one is suspected.
+            // without it.
             Err(HubError::Rejected {
                 status: 400, code, ..
             }) if code == "bad_body" && !look.finisher.is_empty() => {
@@ -6504,6 +6532,11 @@ mod tests {
             } else {
                 format!("{second} finisher {}", look.finisher)
             };
+            let second = if look.hilt.is_empty() {
+                second
+            } else {
+                format!("{second} hilt {}", look.hilt)
+            };
             Fake::record(
                 self,
                 if look.saber_sounds.is_empty() {
@@ -8185,6 +8218,7 @@ mod tests {
             saber_sounds: String::new(),
             tag: None,
             finisher: String::new(),
+            hilt: String::new(),
         }
     }
 
@@ -8709,6 +8743,46 @@ mod tests {
         worker.tick(at);
         assert!(worker.look_claim.is_none());
         assert!(worker.due_claim <= at + Duration::from_millis(50));
+    }
+
+    /// A hub from before SJK hilts (22/12/2026) refuses `hilt` as an unknown field: the look
+    /// goes again at once without it, its finisher kept. A hilt the key does not hold, or the
+    /// hub does not know, is left out the same way.
+    #[test]
+    fn a_hilt_an_older_hub_refuses_or_the_key_lacks_is_left_out() {
+        let t0 = Instant::now();
+        for (status, code) in [
+            (400, "bad_body"),
+            (403, "hilt_not_unlocked"),
+            (400, "bad_hilt"),
+        ] {
+            let fake = Fake::default();
+            fake.owned.lock().unwrap().push("saber_sun".to_owned());
+            let (mut worker, _) = worker(&fake, t0);
+            worker.handle(Command::Configure(on("https://hub")), t0);
+            worker.handle(Command::Enter(here(3, "Sol")), t0);
+            worker.tick(t0);
+            let sent = fake.looks().len();
+            fake.look_refusals
+                .lock()
+                .unwrap()
+                .push_back(refused(status, code));
+            let at = t0 + LOOK_EVERY;
+            let armed = Look {
+                hilt: "hilt_anduril".to_owned(),
+                finisher: "finisher_disintegrate".to_owned(),
+                ..lit("saber_sun")
+            };
+            worker.handle(Command::Look(armed), at);
+            worker.tick(at);
+            worker.tick(at);
+            let plain = "look 1.2.3.4:29070 \"saber_sun\" true finisher finisher_disintegrate";
+            assert_eq!(
+                fake.looks()[sent..],
+                [format!("{plain} hilt hilt_anduril"), plain.to_owned()],
+                "{code}"
+            );
+        }
     }
 
     /// A hub from before finishers (04/11/2026) refuses `finisher` as an unknown field:

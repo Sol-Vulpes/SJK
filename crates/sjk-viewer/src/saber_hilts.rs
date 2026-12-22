@@ -45,6 +45,87 @@ pub(crate) struct Hilt {
     pub(crate) no_wall_marks: bool,
     /// The `.sab` `saberColor` an NPC's blade wears without an override.
     pub(crate) default_color: sjk_client::LegacySaberColor,
+    /// The steel blade of an SJK hilt that is a sword.
+    pub(crate) steel: Option<Steel>,
+}
+
+/// A sword's steel blade ([`crate::hilt_glb`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Steel {
+    /// Its object mesh.
+    pub(crate) mesh_index: usize,
+    /// How far it reaches from the blade's start as modelled.
+    pub(crate) length: f32,
+    /// The number of the skin it is for among the loaded ones, once that is loaded.
+    pub(crate) skin: Option<crate::saber_skins::SkinIndex>,
+}
+
+/// Seconds after lighting before a sword's steel is whole: the skin draws the joining of its
+/// shards until then (`an_whole` in `anduril.glsl`).
+const STEEL_WHOLE: f32 = 1.6;
+
+/// What a blade that wears its hilt's own steel is drawn with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SteelWorn {
+    /// The blade's colour, its skin told what the hilt draws itself.
+    pub(crate) color: crate::saber_rgb::BladeColor,
+    /// Whether the steel is drawn as geometry now.
+    pub(crate) whole: bool,
+}
+
+/// Whether a blade coloured `color` is the one the steel is for, and how it is then drawn:
+/// `motion` is its motion ([`crate::saber_motion`]), `full` whether it is out to its end.
+pub(crate) fn steel_worn(
+    skin: Option<crate::saber_skins::SkinIndex>,
+    color: crate::saber_rgb::BladeColor,
+    motion: [f32; 4],
+    full: bool,
+) -> Option<SteelWorn> {
+    use crate::blade_skin_file::extras::Section;
+    let crate::saber_rgb::BladeColor::Skin(worn) = color else {
+        return None;
+    };
+    if skin != Some(worn.index) {
+        return None;
+    }
+    // The lane tells seconds since it was lit, or [`GOING_OUT`] and more as it goes in.
+    let whole = full && (STEEL_WHOLE..crate::saber_motion::GOING_OUT).contains(&motion[2]);
+    // Read by the signature as its parts 6 and 7 (`SIG_PART_BITS`): the hilt has its own
+    // guard, and its own steel.
+    let mut off = worn.off | Section::Blobs.bit();
+    if whole {
+        off |= Section::Front.bit();
+    }
+    Some(SteelWorn {
+        color: crate::saber_rgb::BladeColor::Skin(crate::saber_skins::SkinColor { off, ..worn }),
+        whole,
+    })
+}
+
+/// Where a sword's steel stands, for a hilt drawn at `grip`, `rotation` and `scale`: on the
+/// blade's start (`socket`, at the hilt's own size), `length` long as the saber's blade is.
+pub(crate) fn steel_instance(
+    steel_length: f32,
+    socket: BladeSocket,
+    length: f32,
+    grip: glam::Vec3,
+    rotation: glam::Quat,
+    scale: [f32; 3],
+) -> crate::actor_instance::ActorInstance {
+    let along = length / steel_length.max(1.0);
+    let root = socket.origin[2];
+    let up = glam::Vec3::Z * (root * scale[2] - root * along);
+    crate::actor_instance::ActorInstance::new(
+        (grip + rotation * up).to_array(),
+        rotation.to_array(),
+        [scale[0], scale[1], along],
+    )
+}
+
+/// A direction across the blade that turns with a sword's hilt, its faces' own
+/// ([`crate::saber::Instance::with_frame`]), so the skin's light lies on the steel.
+pub(crate) fn steel_frame(rotation: glam::Quat) -> [f32; 3] {
+    (rotation * crate::hilt_glb::FACES).to_array()
 }
 
 impl Hilt {
@@ -99,16 +180,23 @@ pub(crate) struct HiltCatalog {
     model_cache: BTreeMap<String, CachedModel>,
     /// Names whose load failed; not retried.
     failed: BTreeSet<String>,
+    /// Sabers with an SJK hilt over them whose model is on its way: their own hilt answers
+    /// for them meanwhile.
+    dressing: BTreeSet<String>,
+    /// The numbers of the blade skins the SJK hilts' steel is for, by skin id.
+    steel_skins: BTreeMap<&'static str, crate::saber_skins::SkinIndex>,
 }
 
 impl HiltCatalog {
     /// Recognize shared hilt meshes by catalog ownership, never by asset path.
     pub(crate) fn uses_mesh(&self, index: usize) -> bool {
-        self.model_cache.values().any(|(mesh, _)| *mesh == index)
+        self.model_cache
+            .values()
+            .any(|model| model.mesh == index || model.steel.is_some_and(|(mesh, _)| mesh == index))
     }
     /// Animation-event overrides from the same catalog as the visible hilt.
     pub(crate) fn animation_sound(&self, name: &str, path: &str, variant: usize) -> Option<&str> {
-        let definition = self.definitions.get(name)?;
+        let definition = self.definition(name)?;
         if path.starts_with("sound/weapons/saber/saberspin") {
             definition.sound_spin.as_deref()
         } else if path.starts_with("sound/weapons/saber/saberhup")
@@ -121,7 +209,44 @@ impl HiltCatalog {
     }
 
     pub(crate) fn get(&self, name: &str) -> Hilt {
-        self.hilts.get(name).copied().unwrap_or(self.fallback)
+        self.hilts
+            .get(name)
+            .or_else(|| self.hilts.get(crate::sjk_hilts::split(name)?.0))
+            .copied()
+            .unwrap_or(self.fallback)
+    }
+
+    /// The definition of the saber `name`, whatever is worn over it.
+    fn definition(&self, name: &str) -> Option<&crate::saber_defs::Definition> {
+        self.definitions
+            .get(name)
+            .or_else(|| self.definitions.get(crate::sjk_hilts::saber(name)))
+    }
+
+    /// Whether an SJK hilt can go over the saber `name`: any with one blade. A saber this
+    /// installation does not have is drawn as the fallback, which has one.
+    pub(crate) fn takes_hilt(&self, name: &str) -> bool {
+        let definition = self
+            .definitions
+            .get(name)
+            .or_else(|| self.definitions.get(&name.to_ascii_lowercase()));
+        definition.is_none_or(|definition| definition.num_blades == 1 && !definition.is_staff)
+    }
+
+    /// The loaded blade skins changed: `number` gives a skin's number among them.
+    pub(crate) fn follow_skins(
+        &mut self,
+        number: impl Fn(&str) -> Option<crate::saber_skins::SkinIndex>,
+    ) {
+        self.steel_skins = crate::sjk_hilts::CATALOGUE
+            .iter()
+            .filter_map(|hilt| Some((hilt.steel_skin?, number(hilt.steel_skin?)?)))
+            .collect();
+        for (name, hilt) in &mut self.hilts {
+            if let Some(steel) = &mut hilt.steel {
+                steel.skin = steel_skin(&self.steel_skins, name);
+            }
+        }
     }
 
     /// [`Self::get`] for a name as the server wrote it (an NPC's `npcSaber1`
@@ -142,8 +267,7 @@ impl HiltCatalog {
     /// Whether the saber `name` is a staff (or any one hilt with more blades), as its
     /// definition says; an unknown saber is not.
     pub(crate) fn is_staff(&self, name: &str) -> bool {
-        self.definitions
-            .get(name)
+        self.definition(name)
             .or_else(|| self.definitions.get(&name.to_ascii_lowercase()))
             .is_some_and(|definition| definition.is_staff)
     }
@@ -152,6 +276,7 @@ impl HiltCatalog {
         name.eq_ignore_ascii_case("none")
             || self.hilts.contains_key(name)
             || self.failed.contains(name)
+            || self.dressing.contains(name)
             || !self.definitions.contains_key(name)
     }
 
@@ -161,33 +286,68 @@ impl HiltCatalog {
     /// on the fallback hilt's mesh: a staff is carried as a staff meanwhile. `None` when
     /// [`Self::get`] already has its lasting answer, a model another saber brought in
     /// included.
+    ///
+    /// A saber with an SJK hilt over it ([`crate::sjk_hilts::over`]) is its own definition
+    /// with the hilt's model; [`Self::get`] answers with the saber's own hilt until that is
+    /// in, so ask for the saber itself too.
     pub(crate) fn want(&mut self, name: &str) -> Option<String> {
+        let worn = crate::sjk_hilts::split(name);
+        if let Some((saber, hilt)) = worn
+            && !self.definitions.contains_key(name)
+        {
+            let own = self
+                .definitions
+                .get(saber)
+                .cloned()
+                .unwrap_or_else(default_definition);
+            let dressed = crate::saber_defs::Definition {
+                model: hilt.model.to_owned(),
+                ..own
+            };
+            self.definitions.insert(name.to_owned(), dressed);
+        }
         if self.is_resolved(name) {
             return None;
         }
         let definition = self.definitions.get(name)?;
-        if let Some((mesh, sockets)) = self.model_cache.get(&definition.model) {
-            let hilt = defined_hilt(definition, *mesh, sockets);
+        if let Some(model) = self.model_cache.get(&definition.model) {
+            let hilt = defined_hilt(definition, model, steel_skin(&self.steel_skins, name));
             self.hilts.insert(name.to_owned(), hilt);
             return None;
         }
         let model = definition.model.clone();
-        let hilt = defined_hilt(definition, self.fallback.mesh_index, &self.fallback_sockets);
+        if worn.is_some() {
+            self.dressing.insert(name.to_owned());
+            return Some(model);
+        }
+        let stand_in = CachedModel {
+            mesh: self.fallback.mesh_index,
+            steel: None,
+            sockets: self.fallback_sockets,
+        };
+        let hilt = defined_hilt(definition, &stand_in, None);
         self.hilts.insert(name.to_owned(), hilt);
         Some(model)
     }
 
     /// The hilt model `model` is drawable as object mesh `mesh`: every wanted saber that
     /// uses it is drawn with it.
-    pub(crate) fn loaded(&mut self, model: &str, mesh: usize, sockets: [Option<BladeSocket>; 8]) {
+    pub(crate) fn loaded(&mut self, model: &str, cached: CachedModel) {
+        let ready = |name: &String| {
+            let definition = self.definitions.get(name);
+            definition.is_some_and(|definition| definition.model == model)
+        };
+        for name in self.dressing.extract_if(.., ready) {
+            self.hilts.insert(name, self.fallback);
+        }
         for (name, hilt) in &mut self.hilts {
             if let Some(definition) = self.definitions.get(name)
                 && definition.model == model
             {
-                *hilt = defined_hilt(definition, mesh, &sockets);
+                *hilt = defined_hilt(definition, &cached, steel_skin(&self.steel_skins, name));
             }
         }
-        self.model_cache.insert(model.to_owned(), (mesh, sockets));
+        self.model_cache.insert(model.to_owned(), cached);
     }
 
     /// The hilt model `model` cannot be loaded: the sabers using it are drawn as the
@@ -195,6 +355,11 @@ impl HiltCatalog {
     pub(crate) fn load_failed(&mut self, model: &str) {
         let definitions = &self.definitions;
         let failed = &mut self.failed;
+        failed.extend(self.dressing.extract_if(.., |name| {
+            definitions
+                .get(name)
+                .is_some_and(|definition| definition.model == model)
+        }));
         self.hilts.retain(|name, _| {
             let lost = definitions
                 .get(name)
@@ -228,7 +393,7 @@ pub(crate) fn load_hilts<'a>(
     let fallback = append_hilt(vfs, &default, scene, object_meshes, &mut model_cache)?;
     let fallback_sockets = model_cache
         .get(&default.model)
-        .map_or([None; 8], |(_, sockets)| *sockets);
+        .map_or([None; 8], |model| model.sockets);
     let mut hilts = BTreeMap::new();
     hilts.insert("single_1".to_owned(), fallback);
     for name in required {
@@ -249,6 +414,8 @@ pub(crate) fn load_hilts<'a>(
         definitions,
         model_cache,
         failed: BTreeSet::new(),
+        dressing: BTreeSet::new(),
+        steel_skins: BTreeMap::new(),
     })
 }
 
@@ -273,7 +440,24 @@ fn default_definition() -> crate::saber_defs::Definition {
     }
 }
 
-type CachedModel = (usize, [Option<BladeSocket>; 8]);
+/// A hilt model in the object buffers.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CachedModel {
+    pub(crate) mesh: usize,
+    /// Its steel blade's mesh and that blade's length ([`Steel`]).
+    pub(crate) steel: Option<(usize, f32)>,
+    pub(crate) sockets: [Option<BladeSocket>; 8],
+}
+
+/// The number of the skin the steel of the hilt worn in `name` is for.
+fn steel_skin(
+    skins: &BTreeMap<&'static str, crate::saber_skins::SkinIndex>,
+    name: &str,
+) -> Option<crate::saber_skins::SkinIndex> {
+    skins
+        .get(crate::sjk_hilts::split(name)?.1.steel_skin?)
+        .copied()
+}
 
 fn append_hilt(
     vfs: &VirtualFileSystem,
@@ -282,27 +466,30 @@ fn append_hilt(
     object_meshes: &mut Vec<StaticModelMesh>,
     model_cache: &mut BTreeMap<String, CachedModel>,
 ) -> Result<Hilt, Box<dyn Error>> {
-    let (mesh_index, sockets) = if let Some(cached) = model_cache.get(&definition.model) {
+    let cached = if let Some(cached) = model_cache.get(&definition.model) {
         *cached
     } else {
-        let (mesh, sockets) = read_hilt_model(vfs, &definition.model, scene)?;
-        let cached = (object_meshes.len(), sockets);
-        object_meshes.push(mesh);
+        let cached = read_hilt_model(vfs, &definition.model, scene)?.place(object_meshes);
         model_cache.insert(definition.model.clone(), cached);
         cached
     };
-    Ok(defined_hilt(definition, mesh_index, &sockets))
+    Ok(defined_hilt(definition, &cached, None))
 }
 
-/// `definition`'s hilt drawn with object mesh `mesh_index`, its blades on `sockets`.
+/// `definition`'s hilt drawn as `model`, its steel (if any) for the skin numbered `skin`.
 fn defined_hilt(
     definition: &crate::saber_defs::Definition,
-    mesh_index: usize,
-    sockets: &[Option<BladeSocket>; 8],
+    model: &CachedModel,
+    skin: Option<crate::saber_skins::SkinIndex>,
 ) -> Hilt {
     Hilt {
-        mesh_index,
-        blades: hilt_blades(definition, sockets),
+        mesh_index: model.mesh,
+        steel: model.steel.map(|(mesh_index, length)| Steel {
+            mesh_index,
+            length,
+            skin,
+        }),
+        blades: hilt_blades(definition, &model.sockets),
         num_blades: definition.num_blades,
         is_staff: definition.is_staff,
         no_dlight: definition.no_dlight,
@@ -362,22 +549,44 @@ pub(crate) fn hilt_sockets(model: &Glm) -> Result<[Option<BladeSocket>; 8], Box<
     Ok(sockets)
 }
 
-/// Read the hilt model `path` into `scene`: its mesh and blade sockets. Any thread.
+/// A hilt model as read: its mesh, its steel blade's with that blade's length, and its
+/// blade sockets.
+pub(crate) struct HiltModel {
+    pub(crate) mesh: StaticModelMesh,
+    pub(crate) steel: Option<(StaticModelMesh, f32)>,
+    pub(crate) sockets: [Option<BladeSocket>; 8],
+}
+
+impl HiltModel {
+    /// Put its meshes after the object meshes there are.
+    pub(crate) fn place(self, meshes: &mut Vec<StaticModelMesh>) -> CachedModel {
+        let mesh = meshes.len();
+        meshes.push(self.mesh);
+        let steel = self.steel.map(|(steel, length)| {
+            meshes.push(steel);
+            (meshes.len() - 1, length)
+        });
+        CachedModel {
+            mesh,
+            steel,
+            sockets: self.sockets,
+        }
+    }
+}
+
+/// Read the hilt model `path` (a GLM, or an SJK hilt's glTF) into `scene`. Any thread.
 pub(crate) fn read_hilt_model(
     vfs: &VirtualFileSystem,
     path: &str,
     scene: &mut FlattenedScene,
-) -> Result<(StaticModelMesh, [Option<BladeSocket>; 8]), Box<dyn Error>> {
+) -> Result<HiltModel, Box<dyn Error>> {
     let asset = vfs
         .read(path)?
         .ok_or_else(|| format!("hilt model {path} is missing"))?;
-    let model = Glm::parse(&asset.bytes)?;
-    let sockets = hilt_sockets(&model)?;
-    let draws = append_static_glm_mesh(scene, &model)?;
-    let mesh = StaticModelMesh {
+    let mesh = |draws, variant: &str| StaticModelMesh {
         appearance: Appearance {
             model: path.to_owned(),
-            variant: String::new(),
+            variant: variant.to_owned(),
         },
         draws,
         center: [0.0; 3],
@@ -385,7 +594,21 @@ pub(crate) fn read_hilt_model(
         turning_bone: None,
         eweb_part: None,
     };
-    Ok((mesh, sockets))
+    if crate::hilt_glb::is(path) {
+        let read = crate::hilt_glb::read(&asset.bytes, scene)?;
+        return Ok(HiltModel {
+            mesh: mesh(read.hilt, ""),
+            steel: (!read.steel.is_empty()).then(|| (mesh(read.steel, "steel"), read.steel_length)),
+            sockets: read.sockets,
+        });
+    }
+    let model = Glm::parse(&asset.bytes)?;
+    let sockets = hilt_sockets(&model)?;
+    Ok(HiltModel {
+        mesh: mesh(append_static_glm_mesh(scene, &model)?, ""),
+        steel: None,
+        sockets,
+    })
 }
 
 #[cfg(test)]
@@ -462,6 +685,7 @@ mod lookup_tests {
             no_dlight: false,
             no_wall_marks: false,
             default_color,
+            steel: None,
         }
     }
 
@@ -482,6 +706,8 @@ mod lookup_tests {
             definitions: BTreeMap::new(),
             model_cache: BTreeMap::new(),
             failed: BTreeSet::new(),
+            dressing: BTreeSet::new(),
+            steel_skins: BTreeMap::new(),
         };
         for name in ["desann", "Desann", "DESANN"] {
             let found = catalog.get_any_case(name);
@@ -521,6 +747,8 @@ mod lookup_tests {
                 .into(),
             model_cache: BTreeMap::new(),
             failed: BTreeSet::new(),
+            dressing: BTreeSet::new(),
+            steel_skins: BTreeMap::new(),
         };
         assert_eq!(catalog.want("unknown"), None);
         assert_eq!(catalog.want("a").as_deref(), Some("staff.glm"));
@@ -531,7 +759,12 @@ mod lookup_tests {
 
         sockets[0] = socket(9.0);
         sockets[1] = socket(-9.0);
-        catalog.loaded("staff.glm", 5, sockets);
+        let model = CachedModel {
+            mesh: 5,
+            steel: None,
+            sockets,
+        };
+        catalog.loaded("staff.glm", model);
         let own = catalog.get("a");
         assert_eq!(own.mesh_index, 5);
         assert_eq!(own.blade(0).unwrap().socket.origin[2], 9.0);
@@ -546,5 +779,141 @@ mod lookup_tests {
         assert!(!catalog.get("c").is_staff);
         assert_eq!(catalog.want("c"), None);
         assert_eq!(catalog.get("a").mesh_index, 5);
+    }
+
+    /// An SJK hilt over a saber: the saber's own hilt until the model is in, then the hilt
+    /// on that saber's blade, its steel for the skin it was made for; a staff takes none.
+    #[test]
+    fn an_sjk_hilt_goes_over_a_saber_once_its_model_is_in() {
+        let mut sockets = [None; 8];
+        sockets[0] = Some(BladeSocket {
+            origin: [0.0, 0.0, 4.0],
+            direction: [0.0, 0.0, 1.0],
+        });
+        let saber = |name: &str, num_blades| crate::saber_defs::Definition {
+            name: name.to_owned(),
+            model: format!("{name}.glm"),
+            num_blades,
+            is_staff: num_blades > 1,
+            blade_lengths: [32.0; 8],
+            ..default_definition()
+        };
+        let mut catalog = HiltCatalog {
+            hilts: BTreeMap::from([(
+                "own".to_owned(),
+                hilt(3, sjk_client::LegacySaberColor::Random),
+            )]),
+            fallback: hilt(0, sjk_client::LegacySaberColor::Random),
+            fallback_sockets: sockets,
+            definitions: [("own", 1), ("staff", 2)]
+                .map(|(name, blades)| (name.to_owned(), saber(name, blades)))
+                .into(),
+            model_cache: BTreeMap::new(),
+            failed: BTreeSet::new(),
+            dressing: BTreeSet::new(),
+            steel_skins: BTreeMap::new(),
+        };
+        assert!(catalog.takes_hilt("own") && catalog.takes_hilt("Own"));
+        assert!(!catalog.takes_hilt("staff"));
+        assert!(catalog.takes_hilt("a_saber_not_installed"));
+        let worn = crate::sjk_hilts::get("hilt_anduril").unwrap();
+        let name = crate::sjk_hilts::over("own", worn);
+        assert_eq!(catalog.want(&name).as_deref(), Some(worn.model));
+        assert_eq!(catalog.want(&name), None, "asked for once");
+        assert_eq!(catalog.get(&name).mesh_index, 3, "its own meanwhile");
+        assert_eq!(catalog.get_any_case("Own+hilt_anduril").mesh_index, 3);
+
+        catalog.follow_skins(|id| (id == "saber_anduril").then_some(9));
+        let model = CachedModel {
+            mesh: 5,
+            steel: Some((6, 40.0)),
+            sockets,
+        };
+        catalog.loaded(worn.model, model);
+        let dressed = catalog.get(&name);
+        assert_eq!(dressed.mesh_index, 5);
+        assert_eq!(
+            dressed.blade(0).unwrap().length,
+            32.0,
+            "the saber's own blade"
+        );
+        let steel = Steel {
+            mesh_index: 6,
+            length: 40.0,
+            skin: Some(9),
+        };
+        assert_eq!(dressed.steel, Some(steel));
+        assert!(catalog.uses_mesh(5) && catalog.uses_mesh(6) && !catalog.uses_mesh(7));
+        assert_eq!(catalog.get("own").mesh_index, 3, "taken off");
+        // The skins loaded again under other numbers.
+        catalog.follow_skins(|_| Some(2));
+        assert_eq!(catalog.get(&name).steel.unwrap().skin, Some(2));
+        // Over a saber this installation lacks, it is there at once.
+        let other = crate::sjk_hilts::over("a_saber_not_installed", worn);
+        assert_eq!(catalog.want(&other), None);
+        assert_eq!(catalog.get(&other).mesh_index, 5);
+    }
+
+    /// A hilt whose model cannot be read leaves the saber's own.
+    #[test]
+    fn an_sjk_hilt_that_fails_leaves_the_saber_its_own() {
+        let mut catalog = HiltCatalog {
+            hilts: BTreeMap::from([(
+                "own".to_owned(),
+                hilt(3, sjk_client::LegacySaberColor::Random),
+            )]),
+            fallback: hilt(0, sjk_client::LegacySaberColor::Random),
+            fallback_sockets: [None; 8],
+            definitions: BTreeMap::new(),
+            model_cache: BTreeMap::new(),
+            failed: BTreeSet::new(),
+            dressing: BTreeSet::new(),
+            steel_skins: BTreeMap::new(),
+        };
+        let worn = crate::sjk_hilts::get("hilt_anduril").unwrap();
+        let name = crate::sjk_hilts::over("own", worn);
+        let model = catalog.want(&name).unwrap();
+        catalog.load_failed(&model);
+        assert_eq!(catalog.want(&name), None, "not asked for again");
+        assert_eq!(catalog.get(&name).mesh_index, 3);
+    }
+
+    /// The steel is drawn once the blade is all out and its shards have joined, and not as
+    /// it goes in; only with the skin it is for.
+    #[test]
+    fn steel_shows_while_its_own_blade_is_whole() {
+        use crate::blade_skin_file::extras::Section;
+        use crate::saber_rgb::BladeColor;
+        let lit = |seconds: f32| [0.0, 1_000.0, seconds, 1_000.0];
+        let color = BladeColor::Skin(crate::saber_skins::tests::sample_color());
+        let BladeColor::Skin(worn) = color else {
+            unreachable!()
+        };
+        let mine = Some(worn.index);
+        let off = |worn: SteelWorn| match worn.color {
+            BladeColor::Skin(skin) => skin.off,
+            _ => 0,
+        };
+        let joining = steel_worn(mine, color, lit(0.5), true).unwrap();
+        assert!(!joining.whole);
+        assert_eq!(off(joining) & Section::Front.bit(), 0);
+        let whole = steel_worn(mine, color, lit(1.6), true).unwrap();
+        assert!(whole.whole);
+        assert_ne!(off(whole) & Section::Front.bit(), 0);
+        assert!(
+            steel_worn(mine, color, crate::saber_motion::STILL, true)
+                .unwrap()
+                .whole
+        );
+        assert!(!steel_worn(mine, color, lit(9.0), false).unwrap().whole);
+        let going = lit(crate::saber_motion::GOING_OUT + 0.1);
+        assert!(!steel_worn(mine, color, going, true).unwrap().whole);
+        assert_eq!(
+            steel_worn(Some(worn.index + 1), color, lit(9.0), true),
+            None
+        );
+        assert_eq!(steel_worn(None, color, lit(9.0), true), None);
+        let stock = BladeColor::Retail(crate::saber::Color::Blue);
+        assert_eq!(steel_worn(mine, stock, lit(9.0), true), None);
     }
 }

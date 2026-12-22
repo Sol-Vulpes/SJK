@@ -1,4 +1,6 @@
-//! A reader for skinned glTF 2.0 models (`.gltf` with external buffers, or `.glb`):
+//! A reader for glTF 2.0 models (`.gltf` with external buffers, or `.glb`), skinned
+//! ([`parse`]) or rigid ([`parse_static`]: the triangle meshes of its nodes, and the
+//! nodes that hold none, as marks on the model). For a skinned one:
 //! the first skin's joints in their bind and rest poses, every triangle primitive of
 //! the meshes that skin deforms, and the animations' channels that move those
 //! joints. It reads what a player model needs and nothing else: no morph targets,
@@ -106,6 +108,49 @@ pub fn parse(
     bytes: &[u8],
     resolve: impl Fn(&str) -> Option<Vec<u8>>,
 ) -> Result<GltfModel, GltfError> {
+    let (document, buffers) = open(bytes, resolve)?;
+    let reader = Reader {
+        document: &document,
+        buffers,
+    };
+    reader.model()
+}
+
+/// A rigid model: every node's place in the scene, and the meshes of those that have one.
+#[derive(Clone, Debug, Default)]
+pub struct StaticGltf {
+    pub nodes: Vec<StaticNode>,
+}
+
+/// One node of a [`StaticGltf`].
+#[derive(Clone, Debug, Default)]
+pub struct StaticNode {
+    pub name: String,
+    /// Where it is in the scene, row-major 3x4 (its parents' transforms applied).
+    pub transform: [[f32; 4]; 3],
+    /// Its mesh's triangle lists, already in the scene's space; none for a mark.
+    pub primitives: Vec<GltfPrimitive>,
+}
+
+/// Read a rigid `.gltf` or `.glb` model, as [`parse`] reads a skinned one. Skins and
+/// animations are left out.
+pub fn parse_static(
+    bytes: &[u8],
+    resolve: impl Fn(&str) -> Option<Vec<u8>>,
+) -> Result<StaticGltf, GltfError> {
+    let (document, buffers) = open(bytes, resolve)?;
+    let reader = Reader {
+        document: &document,
+        buffers,
+    };
+    reader.rigid()
+}
+
+/// The document of a `.gltf` or `.glb` and its buffers.
+fn open(
+    bytes: &[u8],
+    resolve: impl Fn(&str) -> Option<Vec<u8>>,
+) -> Result<(Value, Vec<Vec<u8>>), GltfError> {
     let (json, binary) = split_glb(bytes)?;
     let document: Value =
         serde_json::from_slice(json).map_err(|e| error(format!("bad JSON: {e}")))?;
@@ -125,11 +170,7 @@ pub fn parse(
             },
         )
         .collect::<Result<Vec<_>, _>>()?;
-    let reader = Reader {
-        document: &document,
-        buffers,
-    };
-    reader.model()
+    Ok((document, buffers))
 }
 
 fn split_glb(bytes: &[u8]) -> Result<(&[u8], Option<&[u8]>), GltfError> {
@@ -253,6 +294,14 @@ fn invert_affine(m: &Mat4) -> Option<Mat4> {
     Some(out)
 }
 
+/// `a × b`: `b` applied first.
+fn multiply(a: &Mat4, b: &Mat4) -> Mat4 {
+    std::array::from_fn(|at| {
+        let (column, row) = (at / 4, at % 4);
+        (0..4).map(|k| a[k * 4 + row] * b[column * 4 + k]).sum()
+    })
+}
+
 /// A node's local transform: its `matrix`, or its translation, rotation and scale.
 fn local_matrix(node: &Value) -> Mat4 {
     let numbers = |key: &str| -> Option<Vec<f32>> {
@@ -308,6 +357,72 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    fn rigid(&self) -> Result<StaticGltf, GltfError> {
+        let nodes = array(self.document, "nodes");
+        let mut parents = vec![None; nodes.len()];
+        for (parent, node) in nodes.iter().enumerate() {
+            for child in array(node, "children") {
+                if let Some(slot) = child
+                    .as_u64()
+                    .and_then(|child| parents.get_mut(child as usize))
+                {
+                    *slot = Some(parent);
+                }
+            }
+        }
+        let nodes = nodes
+            .iter()
+            .enumerate()
+            .map(|(number, node)| {
+                let mut world = local_matrix(node);
+                let mut parent = parents[number];
+                let mut guard = 0;
+                while let Some(above) = parent {
+                    guard += 1;
+                    if guard > nodes.len() {
+                        return Err(error("a node is its own parent"));
+                    }
+                    world = multiply(&local_matrix(&nodes[above]), &world);
+                    parent = parents[above];
+                }
+                let transform = rows(&world);
+                // Normals take the inverse transpose, so a scaled node keeps them square.
+                let upright =
+                    invert_affine(&world).ok_or_else(|| error("a node's transform is singular"))?;
+                let mesh = index(node, "mesh").and_then(|m| array(self.document, "meshes").get(m));
+                let mut primitives = Vec::new();
+                for primitive in mesh.map_or(&[][..], |mesh| array(mesh, "primitives")) {
+                    if index(primitive, "mode").is_some_and(|mode| mode != 4) {
+                        continue;
+                    }
+                    let mut read = self.primitive(primitive)?;
+                    for position in &mut read.positions {
+                        let [x, y, z] = *position;
+                        *position = transform.map(|r| r[0] * x + r[1] * y + r[2] * z + r[3]);
+                    }
+                    for normal in &mut read.normals {
+                        let turned: [f32; 3] = std::array::from_fn(|column| {
+                            (0..3).map(|k| upright[column * 4 + k] * normal[k]).sum()
+                        });
+                        let length = turned.iter().map(|v| v * v).sum::<f32>().sqrt();
+                        *normal = turned.map(|v| v / length.max(1e-12));
+                    }
+                    primitives.push(read);
+                }
+                Ok(StaticNode {
+                    name: node
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned(),
+                    transform,
+                    primitives,
+                })
+            })
+            .collect::<Result<Vec<_>, GltfError>>()?;
+        Ok(StaticGltf { nodes })
+    }
+
     fn model(&self) -> Result<GltfModel, GltfError> {
         let nodes = array(self.document, "nodes");
         let skin = array(self.document, "skins")
@@ -838,6 +953,67 @@ mod tests {
         );
         assert_eq!(channel.times, vec![0.0, 0.5]);
         assert_eq!(channel.values[1], [0.0, 0.0, 0.70710677, 0.70710677]);
+    }
+
+    /// Read as a rigid model, a mesh stands where its nodes put it, its normals turned and
+    /// not stretched, and a node without a mesh is a mark with its place.
+    #[test]
+    fn a_rigid_model_reads_its_meshes_in_place_and_its_marks() {
+        let (json, mut bin) = tiny();
+        for _ in 0..3 {
+            for value in [0.0f32, 0.6, 0.8] {
+                bin.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        // A quarter turn about +Z and twice as tall, one metre along X under its parent.
+        let json = json
+            .replace(r#""byteLength": 224}"#, r#""byteLength": 260}"#)
+            .replace(
+                r#"{"buffer": 0, "byteOffset": 96, "byteLength": 128}"#,
+                r#"{"buffer": 0, "byteOffset": 96, "byteLength": 128},
+                {"buffer": 0, "byteOffset": 224, "byteLength": 36}"#,
+            )
+            .replace(
+                r#"{"bufferView": 3, "componentType": 5126, "count": 2, "type": "MAT4"}"#,
+                r#"{"bufferView": 3, "componentType": 5126, "count": 2, "type": "MAT4"},
+                {"bufferView": 4, "componentType": 5126, "count": 3, "type": "VEC3"}"#,
+            )
+            .replace(r#"{"POSITION": 0, "#, r#"{"POSITION": 0, "NORMAL": 4, "#)
+            .replace(
+                r#"{"name": "Armature", "#,
+                r#"{"name": "Armature", "translation": [1, 0, 0], "#,
+            )
+            .replace(
+                r#"{"name": "Body", "mesh": 0, "skin": 0}"#,
+                r#"{"name": "Body", "mesh": 0, "scale": [1, 2, 1],
+                    "rotation": [0, 0, 0.70710677, 0.70710677]}"#,
+            );
+        let model = parse_static(json.as_bytes(), |_| Some(bin.clone())).expect("the model");
+        let near = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5);
+        let body = model.nodes.iter().find(|node| node.name == "Body").unwrap();
+        let primitive = &body.primitives[0];
+        assert_eq!(primitive.material.as_deref(), Some("Body"));
+        assert!(
+            near(primitive.positions[0], [-1.0, 0.0, 0.0]),
+            "{primitive:?}"
+        );
+        assert!(
+            near(primitive.positions[1], [1.0, 1.0, 0.0]),
+            "{primitive:?}"
+        );
+        // (0, 0.6, 0.8) on a face stretched along Y leans to Z, then turns to -X.
+        let length = (0.3f32 * 0.3 + 0.8 * 0.8).sqrt();
+        assert!(
+            near(primitive.normals[0], [-0.3 / length, 0.0, 0.8 / length]),
+            "{primitive:?}"
+        );
+        let mark = model
+            .nodes
+            .iter()
+            .find(|node| node.name == "spine")
+            .unwrap();
+        assert!(mark.primitives.is_empty());
+        assert_eq!(mark.transform.map(|row| row[3]), [1.0, 1.0, 0.0]);
     }
 
     #[test]

@@ -31,7 +31,7 @@ pub(crate) fn loaded_pair(generation: u64) -> LoadedSkins {
     LoadedSkins::of(skins.into(), generation)
 }
 
-fn sample_color() -> SkinColor {
+pub(crate) fn sample_color() -> SkinColor {
     loaded_sample(1).color_of("saber_tidal").unwrap()
 }
 
@@ -765,6 +765,7 @@ fn following_another_player_draws_their_look_not_the_own_skin() {
         saber_sounds: String::new(),
         tag: None,
         finisher: String::new(),
+        hilt: String::new(),
     };
     looks.apply_event(5, "Fox", &stock);
     let slots = ViewSlots::of(&game_state, &followed);

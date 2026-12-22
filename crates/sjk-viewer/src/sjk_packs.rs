@@ -51,6 +51,13 @@ pub(crate) fn mount_at_start(config_directory: &Path) {
     mount(directory);
 }
 
+/// Keep `directory` itself as the cache folder, so the game data a world shot opens has its
+/// packs' files too (the SJK hilts' models).
+#[cfg(test)]
+pub(crate) fn mount_for_shots(directory: &Path) -> Arc<LoadedSkins> {
+    mount(DIRECTORY.get_or_init(|| directory.to_owned()))
+}
+
 /// The generation of the skins mounted last; `GpuState` takes them when it differs.
 pub(crate) fn generation() -> u64 {
     GENERATION.load(Ordering::Acquire)

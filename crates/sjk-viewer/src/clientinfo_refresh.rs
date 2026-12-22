@@ -309,6 +309,8 @@ impl GpuState {
                 (appearance, names, body)
             }
         };
+        let mut saber_names = saber_names;
+        self.dress_sabers(client, &mut saber_names);
         for name in saber_names.iter().flatten() {
             self.want_hilt(name);
         }

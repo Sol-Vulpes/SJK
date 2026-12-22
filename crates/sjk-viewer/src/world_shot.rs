@@ -413,6 +413,8 @@ mod graphics_reload;
 
 #[path = "world_shot_saber_kill.rs"]
 mod saber_kill;
+#[path = "world_shot_sjk_hilts.rs"]
+mod sjk_hilts;
 
 #[path = "world_shot_emblem.rs"]
 mod emblem_shots;

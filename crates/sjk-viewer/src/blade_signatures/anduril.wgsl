@@ -6,6 +6,8 @@
 // @part Clash sparks
 // @room 9
 // @solid 1
+// @solidnear 1
+// @nearpull 1.2
 // @moments own
 // @trail starlight
 // @palette {"corona.rim_cool":[0.35,0.5,0.75],"corona.rim_hot":[0.7,0.85,1.0],"corona.inner":[0.9,0.96,1.0],"core.white":[1.0,1.0,1.0],"core.fringe_cool":[0.45,0.6,0.85],"core.fringe_hot":[0.85,0.93,1.0],"light.color":[0.72,0.86,1.0],"trail":[0.75,0.88,1.0]}
@@ -17,6 +19,8 @@
 // together from the hilt up, each joint flashing, and cool to steel, and the runes kindle one
 // after another behind them. A swing sends a flash up the runes, a clash sets them all blazing.
 // Its hilt gains the sword's winged silver crossguard, which its wearer can take off.
+// On the SJK hilt made for it (`sjk_hilts.rs`) the sword is a model, guard and all: this draws the
+// shards as they join, then only the runes and the light on the steel (parts 6 and 7 off).
 const AN_RUNE: vec3<f32> = vec3<f32>(0.86, 0.94, 1.0);
 
 const AN_MOON: vec3<f32> = vec3<f32>(0.50, 0.70, 1.0);
@@ -324,12 +328,45 @@ fn an_steel(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, px: f32) -> vec3<f32> {
     return c;
 }
 
+// The runes and the light on a blade that is a model: the dark of the cuts laid on its steel, then
+// what shines over it, as one layer.
+fn an_light(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
+    var p: vec3<f32>;
+    var n: vec3<f32>;
+    var tn: f32;
+    let a = an_blade(ro, rd, -1.0, px, &p, &n, &tn);
+    if a <= 0.0 {
+        return vec4<f32>(0.0);
+    }
+    var o: vec4<f32> = vec4<f32>(0.0);
+    if part(0.0) > 0.5 {
+        let f = select(p, ro - rd * ro.z / rd.z, abs(rd.z) > 0.05);
+        let s = an_script(select(f.x, -f.x, n.z >= 0.0), f.y, px / max(abs(rd.z), 0.12)) * smoothstep(0.1, 0.4, abs(rd.z));
+        let lit = an_lit(p.y);
+        let cut = 0.62 * max(s.x, s.y * 0.8);
+        let ink = s.x * clamp(0.6 + 0.5 * lit, 0.0, 1.0);
+        let shine = mix(AN_RUNE, vec3<f32>(1.0), clamp(lit - 0.6, 0.0, 1.0)) * (0.72 + 0.4 * lit);
+        o = vec4(shine * ink + AN_MOON * s.y * 0.12 * lit * (1.0 - ink), 1.0 - (1.0 - cut) * (1.0 - ink));
+    }
+    var gleam = 0.3 * clamp(uClash, 0.0, 1.0);
+    if part(2.0) > 0.5 {
+        let at = glsl_mod(uClock * 9.0, uLength * 2.6);
+        gleam += 0.22 * halo(abs(p.y - at + abs(p.x) * 1.5), 1.6);
+    }
+    gleam = clamp(gleam, 0.0, 1.0) * (1.0 - o.a);
+    o = vec4(o.rgb + AN_WHITE * gleam, o.a + gleam);
+    return vec4(o.rgb / max(o.a, 0.001), o.a * a);
+}
+
 // the sword at the ray, whole or in shards, with its runes
 fn an_sword(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
     var p: vec3<f32>;
     var n: vec3<f32>;
     var tn: f32;
     if an_whole() {
+        if part(7.0) < 0.5 {
+            return an_light(ro, rd, px);
+        }
         let a = an_blade(ro, rd, -1.0, px, &p, &n, &tn);
         if a <= 0.0 {
             return vec4<f32>(0.0);
@@ -458,7 +495,7 @@ fn sig_core(c: vec3<f32>, b: vec2<f32>, px: f32) -> vec3<f32> {
 
 fn sig_vol_solid(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
     var o = an_sword(ro, rd, px);
-    if part(1.0) > 0.5 {
+    if part(1.0) > 0.5 && part(6.0) > 0.5 {
         var g = an_guard(ro, rd, px);
         g.a *= rxLife(0.05, 0.35, 0.2);
         o = vec4(mix(o.rgb, g.rgb, g.a), max(o.a, g.a));

@@ -12103,3 +12103,15 @@ test: debug_collectibles 1, wear it; light it: seven shards join from the hilt u
 test: Swing: a flash runs up the runes; clash: they all blaze, silver sparks.
 test: Look from behind, from the side and in first person: is the guard lined up with the hand?
 note: Its sounds and other players seeing it need the hub deployed with it.
+
+[sjk-hilts]
+area: Rendering & effects
+title: SJK hilts: Anduril is a real 3D sword
+change: Hilts and swords only SJK players see; others see the saber you chose in the game.
+change: Collection > Kybers has a Hilts page (where Body, soon was); cg_saberHilt, cg_sjkHilts.
+test: debug_collectibles 1, wear the Anduril hilt and blade: guard, grip, pommel, steel.
+test: Saber off: the hilt alone in hand; on again: the shards join, then steel.
+test: Swing, throw it, hold two sabers, die with it, look in first person.
+test: Another kyber: it comes out of the guard as light. A staff keeps its own hilt.
+test: Settings > Gameplay > SJK hilts off: everyone holds the normal saber.
+note: Needs the hub's sjk_hilts pack: until it is deployed the normal hilt is drawn.
