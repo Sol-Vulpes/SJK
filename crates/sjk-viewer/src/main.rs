@@ -430,6 +430,7 @@ mod weather;
 mod wgsl_source;
 mod wheel_of_doom;
 mod window_icon;
+mod window_start;
 mod wishlist;
 mod world_materials;
 mod world_muzzles;
@@ -1020,11 +1021,9 @@ struct GpuState {
 use assets::GpuWorldInput;
 
 impl GpuState {
-    async fn new(window: Arc<Window>, input: GpuWorldInput) -> Result<Self, Box<dyn Error>> {
-        let size = window.inner_size();
-        Self::new_for_target(Some(window), [size.width, size.height], input).await
-    }
-
+    /// A world drawn off screen (world shots, tests); the window's first one is built by
+    /// [`window_start`].
+    #[cfg(test)]
     async fn new_for_target(
         window: Option<Arc<Window>>,
         target_size: [u32; 2],
@@ -1127,7 +1126,6 @@ impl GpuState {
         let device = &context.device;
         let queue = &context.queue;
         let window = &context.window;
-        let surface = &context.surface;
         let format = context.format;
         let vsync = console
             .as_ref()
@@ -1148,11 +1146,8 @@ impl GpuState {
             alpha_mode: context.alpha_mode,
             view_formats: ui_target::surface_view_formats(format, context.ui_direct),
         };
-        if console.is_some()
-            && let Some(surface) = &surface
-        {
-            surface.configure(&device, &configuration);
-        }
+        // The surface stays as it is: another world may still draw to it. Whoever puts this
+        // one on show configures it, on the window's thread ([`Self::resize`]).
 
         let mut flattened = scene_flatten::prepare(&scene, &bsp, &shaders)?;
         load_profile.mark("flatten-bsp")?;

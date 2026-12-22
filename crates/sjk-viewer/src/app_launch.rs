@@ -145,9 +145,14 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         gpu: None,
         menu_world: crate::menu_world::Parked::new(),
         boot_map: map_path,
+        starting: None,
+        failed: None,
     };
     event_loop.run_app(&mut application)?;
-    Ok(())
+    match application.failed.take() {
+        Some(error) => Err(error.into()),
+        None => Ok(()),
+    }
 }
 
 pub(super) fn map_path_from_gamestate(game_state: &GameState) -> Result<String, Box<dyn Error>> {

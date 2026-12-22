@@ -3800,7 +3800,8 @@ main thread boxed: through the worker's channel, `WorldInstallPoll::Ready`,
 was a stack copy, and the main thread's nested frames (`window_event` 3.1 MB,
 `Destination::poll`, `WorldInstallTask::poll` and the channel's `try_recv` about
 1.9 MB each) overflowed its 8 MiB while joining JoF's public server (02/11/2026).
-Building the menu's first world on the main thread came within 2 MiB of the same
+Building the menu's first world on the main thread, as it was until 22/12/2026, came
+within 2 MiB of the same
 8 MiB with a clean profile and overflowed it with JoF content loaded (03/11/2026),
 so the client reserves 64 MiB for its main thread on Windows and macOS
 ([`build.rs`](../crates/sjk-viewer/build.rs)). Linux raises its inherited soft stack
@@ -3809,6 +3810,21 @@ limit or changing the hard limit; a restrictive hard limit or failed adjustment 
 logged ([`main_stack.rs`](../crates/sjk-viewer/src/platform/main_stack.rs)). The client's start must fit in a quarter of
 that: [startup_stack.rs](../crates/sjk-viewer/src/startup_stack.rs) checks it, run
 before every merge into `main` (AGENTS.md).
+
+**The first world** is built on the install worker too, since 22/12/2026
+([window_start.rs](../crates/sjk-viewer/src/window_start.rs)). The main thread reads the
+map's files, opens the window and the graphics device, paints the window dark, titles it
+"SJK is starting" and turns the event loop while the worker builds; the last focus,
+pointer and modifier events are given to the world once it is on show, keys and clicks
+before that are dropped, and closing the window quits. Before, the window answered
+nothing until its world stood: 10 to 60 s with a driver that had compiled nothing yet (a
+first start, a new version or driver), in which Windows and the launcher offered to end
+it. Of the reports of a freeze ended from the launcher read that day, most had never
+drawn a frame. Opening the device stays on the main thread (the window's surface needs
+it), so a driver that hangs there still freezes the window; the freeze watchdog records it
+([Crash reports](identity.md#crash-reports)). A start that fails (no device, a world that
+cannot be built) now reaches the message of `show_start_failure` and leaves a report; it
+used to print the reason and close.
 
 Losing window focus releases held gameplay controls and discards gameplay actions
 already queued for that frame. Synthetic key events on refocus cannot re-press a

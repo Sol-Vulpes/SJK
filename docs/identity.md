@@ -409,9 +409,10 @@ respond). [hang_watch.rs](../crates/sjk-viewer/src/hang_watch.rs) is a watchdog 
 winit calls after each batch of events, minimised or hidden too (the loop still wakes at
 its frame deadline); a beat says until when the loop may sleep, and that time never
 counts, nor a pause of the whole process (the watchdog's own one-second look coming 4 s
-late or more: the PC asleep, a debugger). Nothing is watched before the first beat, so
-the start before the window is not. 8 s without a beat (past Windows' 5 s "not
-responding", and longer than the loads the loop runs inline take) makes the watchdog
+late or more: the PC asleep, a debugger). Nothing is watched before the first beat, which
+comes just before the window and the graphics device are made: a driver that hangs there
+is recorded too (since 22/12/2026; before, nothing was until the first world stood). 6 s
+without a beat (past Windows' 5 s "not responding"; 8 s until 22/12/2026) makes the watchdog
 ask the guard, once per freeze, for the stacks: on a connection of its own (a dump
 request ends its connection in `minidumper`, and the crash handler's must stay), it sends
 the main thread's id, its own and the time frozen, then asks for a dump without an
@@ -421,7 +422,7 @@ walks every thread's stack with the same unwind tables, deletes the dump and wri
 (not into the trail, whose lines before the freeze the report's log is for):
 
 ```text
-Main thread 14212, no frame for 8 s:
+Main thread 14212, no frame for 6 s:
   0: ntdll.dll+0x16a054
   1: ntdll.dll+0x88fd2
   2: KERNELBASE.dll+0xddce7
@@ -452,7 +453,7 @@ Task Manager), the guard's exit-code report carries it as its backtrace, its thr
 ```text
 SJK closed with exit code 0xCFFFFFFF, caught by the crash guard after 312 s
 It had stopped responding: a freeze of 40 s, the main thread showing no frame until the
-end. Every thread's stack, taken 8 s into the freeze, is the backtrace.
+end. Every thread's stack, taken 6 s into the freeze, is the backtrace.
 ```
 
 If beats come again, the game recovered: the watchdog removes the file, so no report
