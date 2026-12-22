@@ -577,12 +577,23 @@ impl SceneEntity {
             Some(pose) => (averaged, !pose.grounded && averaged[2] != 0.0),
             None => (averaged, false),
         };
+        // In the air on both samples, it falls as fast as it was seen to, never faster
+        // than gravity nor upwards: a jetpack or water holds a player up, and pulled
+        // down by gravity each guess sank and glided back. Just off the ground (or
+        // with no earlier pose), gravity.
+        let gravity = match (self.poses[NEWEST - 1], self.poses[NEWEST]) {
+            (Some(before), Some(now)) if !before.grounded && !now.grounded => {
+                let seen = (before.velocity[2] - now.velocity[2]) * 1000.0 / gap as f32;
+                seen.clamp(0.0, self.gravity)
+            }
+            _ => self.gravity,
+        };
         Some(Guess {
             origin: newest.transform.translation,
             from_millis: newest.time_millis,
             velocity,
             airborne,
-            gravity: self.gravity,
+            gravity,
             furthest: furthest.max(0),
             stale_past: STALE_AFTER.saturating_add(self.lead_millis),
             floor: self
@@ -1058,6 +1069,8 @@ mod motion_history_tests {
         let mut world = World::new(WorldId::new(1));
         let id = EntityId::new(2);
         world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        // Just off the ground: gravity.
+        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
         world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
         for (grounded, fall) in [(false, 1.0), (true, 0.0)] {
             world.set_pose(id, moving([300.0, 0.0, 0.0], grounded));
@@ -1068,6 +1081,32 @@ mod motion_history_tests {
         }
     }
 
+    /// A player held up in the air (a jetpack, water) is not pulled down: it falls only
+    /// as fast as it was seen to, at most at gravity.
+    #[test]
+    fn a_hovering_actor_does_not_fall() {
+        let mut world = World::new(WorldId::new(1));
+        let id = EntityId::new(2);
+        world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        world.set_pose(id, moving([300.0, 0.0, 0.0], false));
+        world.upsert(id, EntityKind::Actor, at(1_025, 7.5));
+        world.set_pose(id, moving([300.0, 0.0, 0.0], false));
+        world.lead_actors(lead(50, 1_000), &[]);
+        let z = |world: &World, time| world.entity(id).unwrap().sample(time).translation[2];
+        assert!(
+            z(&world, 1_025).abs() < 1e-3,
+            "hovering: {}",
+            z(&world, 1_025)
+        );
+        // Now losing 20 units a second in 25 ms: 800 a second squared, a fall.
+        world.upsert(id, EntityKind::Actor, at(1_050, 15.0));
+        world.set_pose(id, moving([300.0, 0.0, -20.0], false));
+        world.lead_actors(lead(50, 1_000), &[]);
+        let fell = world.entity(id).unwrap().sampled(1_100).translation[2];
+        // 20 units a second for 50 ms, and half of 800 times 0.05 squared.
+        assert!((fell + 2.0).abs() < 1e-3, "{fell}");
+    }
+
     /// Toad's test: a player landing from a jump sank into the ground until the
     /// landing came. With the floor set the guess falls no lower than it.
     #[test]
@@ -1075,6 +1114,7 @@ mod motion_history_tests {
         let mut world = World::new(WorldId::new(1));
         let id = EntityId::new(2);
         world.upsert(id, EntityKind::Actor, at(1_000, 0.0));
+        world.set_pose(id, moving([300.0, 0.0, 0.0], true));
         world.upsert(id, EntityKind::Actor, at(1_033, 10.0));
         world.set_pose(id, moving([300.0, 0.0, -400.0], false));
         world.lead_actors(lead(150, 1_000), &[]);

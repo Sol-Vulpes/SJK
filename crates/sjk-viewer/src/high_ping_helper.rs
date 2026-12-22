@@ -77,22 +77,29 @@ pub(crate) struct HighPingHelper {
     scratch: sjk_bsp::TraceScratch,
 }
 
-/// The standing player box (`DEFAULT_MINS_2`/`DEFAULT_MAXS_2`) the floor is traced with.
+/// The standing player box (`DEFAULT_MINS_2`/`DEFAULT_MAXS_2`) the floor is traced with,
+/// and the crouched top (`CROUCH_MAXS_2`) for one that starts inside something.
 const PLAYER_MINS: [f32; 3] = [-15.0, -15.0, -24.0];
 const PLAYER_MAXS: [f32; 3] = [15.0, 15.0, 40.0];
+const PLAYER_CROUCH_MAXS: [f32; 3] = [15.0, 15.0, 16.0];
 
 /// The floor a player in the air guessed from `start` to `end` lands on: the player box
 /// swept across at the start's height (stopping at a wall), then down to the lowest
-/// the guess goes. `None` when nothing is under it within that.
+/// the guess goes. A standing box that starts inside something (a crouched jump under
+/// a low ceiling) sweeps again crouched. `None` when nothing is under it within that.
 fn floor_under(
     bsp: &sjk_bsp::Bsp,
     scratch: &mut sjk_bsp::TraceScratch,
     start: [f32; 3],
     end: [f32; 3],
 ) -> Option<f32> {
-    let bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_MAXS).ok()?;
     let mask = sjk_client::pmove::PLAYER_CONTENT_MASK;
-    let across = bsp.trace_box_with(scratch, start, [end[0], end[1], start[2]], bounds, mask);
+    let mut bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_MAXS).ok()?;
+    let mut across = bsp.trace_box_with(scratch, start, [end[0], end[1], start[2]], bounds, mask);
+    if across.start_solid {
+        bounds = sjk_bsp::Aabb::new(PLAYER_MINS, PLAYER_CROUCH_MAXS).ok()?;
+        across = bsp.trace_box_with(scratch, start, [end[0], end[1], start[2]], bounds, mask);
+    }
     if across.start_solid {
         return None;
     }
@@ -149,27 +156,28 @@ impl HighPingHelper {
     /// what was on screen when the command was made is how far ahead they should be
     /// drawn. It takes in the whole round, the interpolation and `cl_timeNudge`, which
     /// half the ping leaves out.
+    ///
+    /// The command is the newest made at or before `acknowledged`: with `pmove_fixed`
+    /// the server rounds a command's time up to its `pmove_msec` (`ClientThink_real`),
+    /// so `commandTime` need not be any stamp sent. Nothing made since the snapshot
+    /// before (a lost packet), or no frame length to go by, measures nothing.
     pub(crate) fn observe_execution(&mut self, server_time: i32, acknowledged: i32) {
         let frame = self
             .last_snapshot
             .replace(server_time)
             .map(|before| server_time - before)
-            .filter(|frame| (1..=LONGEST_FRAME).contains(frame))
-            .unwrap_or(0);
-        while self
-            .sent
-            .front()
-            .is_some_and(|(stamp, _)| *stamp < acknowledged)
-        {
+            .filter(|frame| (1..=LONGEST_FRAME).contains(frame));
+        let mut run = None;
+        while let Some(&(stamp, presented)) = self.sent.front() {
+            if stamp > acknowledged {
+                break;
+            }
+            run = Some(presented);
             self.sent.pop_front();
         }
-        let Some(&(stamp, presented)) = self.sent.front() else {
+        let (Some(presented), Some(frame)) = (run, frame) else {
             return;
         };
-        if stamp != acknowledged {
-            return;
-        }
-        self.sent.pop_front();
         let gap = (i64::from(server_time) - i64::from(frame) / 2 - presented) as f32;
         if !(0.0..=1_000.0).contains(&gap) {
             return;
@@ -370,9 +378,11 @@ impl crate::GpuState {
             .exempt
             .extend(snapshot.entities.iter().filter_map(on_moving_ground));
         // Players in the air land on the floor under their fall, not through it:
-        // traced once a snapshot each, before the lead draws them.
+        // traced once a snapshot each, before the lead draws them; none while no one
+        // is led.
         helper.floors.clear();
-        for entity in self.live_world.entities() {
+        let leading = helper.lead_millis() > 0;
+        for entity in self.live_world.entities().filter(|_| leading) {
             if helper.exempt.contains(&entity.id) {
                 continue;
             }
@@ -420,6 +430,13 @@ mod tests {
         helper.observe_execution(1_145, 499); // Not ours yet.
         helper.observe_execution(1_170, 501); // 500 was run before, 501 in this frame.
         assert_eq!(helper.lead_millis(), 1_170 - 12 - 1_001);
+        // `pmove_fixed` rounds 503 up to 504: still 503's, the newest at or before it.
+        helper.observe_execution(1_195, 504);
+        let lead = helper.lead_millis();
+        assert!(lead > 157 && lead < 170, "{lead}");
+        // Nothing made since: nothing measured.
+        helper.observe_execution(1_220, 504);
+        assert_eq!(helper.lead_millis(), lead);
         // A gap past `MAX_LEAD` is held to it.
         helper.measured = Some(900.0);
         assert_eq!(helper.lead_millis(), MAX_LEAD);

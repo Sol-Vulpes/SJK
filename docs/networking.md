@@ -1107,6 +1107,11 @@ in a remote live game only, never a demo or a local game. Three parts:
     the snapshot's time, less the time on screen, is how far behind the server's view
     of the other players the screen was when the player acted
     (`HighPingHelper::observe_execution`, averaged a sixteenth of the way a sample).
+    The command is the newest made at or before `commandTime`: with `pmove_fixed`
+    the server rounds a command's time up to `pmove_msec` (`ClientThink_real`), so
+    `commandTime` need not be a stamp sent, and matching it exactly measured nothing
+    on those servers. A snapshot with no new command run (a lost packet), or no
+    interval to the one before, measures nothing.
     Half the ping, used until a gap is measured, leaves out the way back to us and the
     interpolation behind the newest snapshot (and `cl_timeNudge`): at an 80 ms ping
     the gap is about 150 ms, not 40.
@@ -1115,10 +1120,14 @@ in a remote live game only, never a demo or a local game. Three parts:
     that far), as `cg_smoothClients` extrapolates, at the velocity the
   server sent with the newest sample (the pose's `trDelta`, which already has a turn
   the newest two samples only average; their speed when none is sent), falling at the
-  player's `g_gravity` while in the air (`TR_GRAVITY`, about 9 units over 150 ms).
+  player's `g_gravity` while in the air (`TR_GRAVITY`, about 9 units over 150 ms);
+  in the air on both of the newest two samples, only as fast as their velocities were
+  seen to fall, never faster than gravity nor upwards, so a player a jetpack or water
+  holds up is not pulled down each snapshot and glided back.
   A fall lands on the floor: once a snapshot, for each player in the air, the
-  standing player box is swept across to where the guess ends (at the start's
-  height, stopping at a wall) and down to the lowest the guess goes; the guess
+  standing player box (crouched when the standing one starts inside something) is
+  swept across to where the guess ends (at the start's height, stopping at a wall)
+  and down to the lowest the guess goes, only while players are led; the guess
   falls no lower than what that hits (`SceneEntity::unfloored_fall`,
   `World::set_floor`). Without it, Toad saw players landing from a jump sink into
   the ground until the snapshot that showed the landing came.
