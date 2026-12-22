@@ -1175,6 +1175,13 @@ frees, after the first map. Measured on Sol's PC (RTX 5080, Vanilla, 30/11/2026)
   now shared by the whole process by path and content, held weakly, and parsed under
   one lock ([player_assets.rs](../crates/sjk-viewer/src/player_assets.rs)
   `shared_gla`): one copy.
+- Every rig model kept each installed emote's clip baked onto its own skeleton, twice:
+  1.1 GB of the heap with 28 bots on ffa3 and Sol's packs installed (22/12/2026). The
+  clips are now played from the model they were made on
+  ([rig-models.md](rig-models.md)), and a track that never changes keeps one key:
+  3799 and 3665 to 2612 and 2409 MiB private in play there (`live_map_memory`, two runs
+  each). It grew with every different rig model seen until the game closed: 8 to 13 GB
+  after some hours in players' logs of December 2026.
 - A model's mesh (`PlayerPreview::mesh`) is an `Arc` shared by its slot, body and limb
   copies instead of a deep copy each (0.6 MiB a retail model, more for community ones),
   and a new body or limb copy takes the place of an idle copy of a model no one wears

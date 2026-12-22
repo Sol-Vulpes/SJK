@@ -3656,9 +3656,9 @@ first frame 8.7 s after connecting, the server's first snapshot at 1.4 s):
   the remaps against the session's own and the real `cg_remaps` mode
   (`remap_mode_for` reads it without writing the map's choice), which costs little
   when nothing differs.
-- A rig model fits the emote clips it borrows from other rigs on all cores, once per
-  rig file and source until `rig_reload` (`rig_model.rs`, `BORROWED`), and logs one
-  line for them.
+- A rig model plays the emote clips it borrows from other rigs straight from them
+  ([rig-models.md](rig-models.md)) instead of fitting each to its own skeleton first,
+  and logs one line for them.
 
 Finishing the browser's world with the gamestate instead of building a second one
 is not done: the build makes the pickup, first-person weapon, jetpack and hilt

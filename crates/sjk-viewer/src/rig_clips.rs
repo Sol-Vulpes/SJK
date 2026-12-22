@@ -4,6 +4,7 @@
 
 use glam::{Affine3A, Mat3A, Quat, Vec3A};
 use sjk_model::gltf::{GltfAnimation, GltfPath};
+use std::sync::Arc;
 
 /// How long a clip takes to fade in over the driver's pose, and out again.
 pub(crate) const FADE_SECONDS: f32 = 0.25;
@@ -59,12 +60,46 @@ impl Rest {
 
 #[derive(Clone, Debug)]
 struct Track<T> {
-    times: Vec<f32>,
+    /// Shared by the clip's tracks keyed at the same times ([`KeyTimes`]).
+    times: Arc<[f32]>,
     values: Vec<T>,
     step: bool,
 }
 
-impl<T: Copy> Track<T> {
+/// The key times of one clip's tracks, each list kept once: an exported clip keys
+/// every joint at the same frames.
+#[derive(Default)]
+struct KeyTimes(Vec<Arc<[f32]>>);
+
+impl KeyTimes {
+    fn share(&mut self, times: &[f32]) -> Arc<[f32]> {
+        if let Some(known) = self.0.iter().find(|known| ***known == *times) {
+            return known.clone();
+        }
+        let times: Arc<[f32]> = times.into();
+        self.0.push(times.clone());
+        times
+    }
+}
+
+impl<T: Copy + PartialEq> Track<T> {
+    /// A track of `values` at `times`, one for each. One that never changes keeps its
+    /// first key alone, which plays the same: most joints of an exported clip only
+    /// turn, so their positions and scales are one value a few hundred times over.
+    fn new(times: &[f32], mut values: Vec<T>, step: bool, known: &mut KeyTimes) -> Self {
+        let mut keys = times.len();
+        if values.windows(2).all(|pair| pair[0] == pair[1]) {
+            keys = keys.min(1);
+            values.truncate(1);
+            values.shrink_to_fit();
+        }
+        Self {
+            times: known.share(&times[..keys]),
+            values,
+            step,
+        }
+    }
+
     /// The value at `time`, held before the first key and after the last.
     fn sample(&self, time: f32, mix: impl Fn(T, T, f32) -> T) -> T {
         let next = self.times.partition_point(|&key| key <= time);
@@ -104,48 +139,31 @@ impl Clip {
     /// `animation` for a skeleton of `joints` joints.
     pub(super) fn new(animation: &GltfAnimation, joints: usize, convert: Convert) -> Self {
         let mut tracks: Vec<JointTracks> = (0..joints).map(|_| JointTracks::default()).collect();
+        let mut known = KeyTimes::default();
         let mut duration = 0.0f32;
         for channel in &animation.channels {
             let Some(slot) = tracks.get_mut(channel.joint) else {
                 continue;
             };
             duration = duration.max(channel.times.last().copied().unwrap_or(0.0));
-            let times = channel.times.clone();
-            let step = channel.step;
             let vector = |value: &[f32; 4]| Vec3A::new(value[0], value[1], value[2]);
+            let values = channel.values.iter();
             match channel.path {
                 GltfPath::Translation => {
-                    slot.translation = Some(Track {
-                        times,
-                        values: channel
-                            .values
-                            .iter()
-                            .map(|v| convert.translation(vector(v)))
-                            .collect(),
-                        step,
-                    });
+                    let values = values.map(|v| convert.translation(vector(v))).collect();
+                    slot.translation =
+                        Some(Track::new(&channel.times, values, channel.step, &mut known));
                 }
                 GltfPath::Rotation => {
-                    slot.rotation = Some(Track {
-                        times,
-                        values: channel
-                            .values
-                            .iter()
-                            .map(|v| convert.rotation(Quat::from_xyzw(v[0], v[1], v[2], v[3])))
-                            .collect(),
-                        step,
-                    });
+                    let values = values
+                        .map(|v| convert.rotation(Quat::from_xyzw(v[0], v[1], v[2], v[3])))
+                        .collect();
+                    slot.rotation =
+                        Some(Track::new(&channel.times, values, channel.step, &mut known));
                 }
                 GltfPath::Scale => {
-                    slot.scale = Some(Track {
-                        times,
-                        values: channel
-                            .values
-                            .iter()
-                            .map(|v| convert.scale(vector(v)))
-                            .collect(),
-                        step,
-                    });
+                    let values = values.map(|v| convert.scale(vector(v))).collect();
+                    slot.scale = Some(Track::new(&channel.times, values, channel.step, &mut known));
                 }
             }
         }
@@ -157,9 +175,11 @@ impl Clip {
     }
 
     /// A clip of `joints.len()` joints from `frames`, each one local transform per
-    /// joint, keyed at `times` (a clip borrowed from another rig, [`super::RigModel`]).
+    /// joint, keyed at `times`.
+    #[cfg(test)]
     pub(super) fn from_frames(name: &str, times: &[f32], frames: &[Vec<Affine3A>]) -> Self {
         let count = frames.first().map_or(0, Vec::len);
+        let mut known = KeyTimes::default();
         let joints = (0..count)
             .map(|joint| {
                 let mut translations = Vec::with_capacity(frames.len());
@@ -177,19 +197,10 @@ impl Clip {
                     rotations.push(rotation);
                     scales.push(Vec3A::from(scale));
                 }
-                let track = |values| Track {
-                    times: times.to_vec(),
-                    values,
-                    step: false,
-                };
                 JointTracks {
-                    translation: Some(track(translations)),
-                    rotation: Some(Track {
-                        times: times.to_vec(),
-                        values: rotations,
-                        step: false,
-                    }),
-                    scale: Some(track(scales)),
+                    translation: Some(Track::new(times, translations, false, &mut known)),
+                    rotation: Some(Track::new(times, rotations, false, &mut known)),
+                    scale: Some(Track::new(times, scales, false, &mut known)),
                 }
             })
             .collect();
@@ -198,27 +209,6 @@ impl Clip {
             duration: times.last().copied().unwrap_or(0.0),
             joints,
         }
-    }
-
-    /// Every key time of the clip, in order.
-    pub(super) fn key_times(&self) -> Vec<f32> {
-        let mut times: Vec<f32> = self
-            .joints
-            .iter()
-            .flat_map(|tracks| {
-                [
-                    tracks.translation.as_ref().map(|t| t.times.as_slice()),
-                    tracks.rotation.as_ref().map(|t| t.times.as_slice()),
-                    tracks.scale.as_ref().map(|t| t.times.as_slice()),
-                ]
-            })
-            .flatten()
-            .flatten()
-            .copied()
-            .collect();
-        times.sort_by(f32::total_cmp);
-        times.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
-        times
     }
 
     /// Whether the clip moves joint `index` itself.
