@@ -12115,3 +12115,18 @@ test: Swing, throw it, hold two sabers, die with it, look in first person.
 test: Another kyber: it comes out of the guard as light. A staff keeps its own hilt.
 test: Settings > Gameplay > SJK hilts off: everyone holds the normal saber.
 note: Needs the hub's sjk_hilts pack: until it is deployed the normal hilt is drawn.
+
+[kyber-tile-blade-stays]
+area: Menus & settings
+title: Collection: a kyber's blade stays on its tile under the pointer (hub 375)
+change: Straight strokes are drawn as large as they look, not as a huge circle.
+test: Collection > Kybers right after starting, while the pictures still bake.
+test: Move the pointer over the tiles: every blade leans with its tile, none slides off.
+note: The HUD's arcs, the quick wheel and the chroma marks use the same drawing: look at them.
+
+[map-fog-colour]
+area: Rendering & effects
+title: Map fog has the colour its map gives it (Neffie, BenduSummit)
+change: Every map's fog was too bright: now as dark as in the original game.
+test: {JoF}BenduSummit, down in the pit: the grey sky and the fogged walls are one grey.
+test: A foggy map you know well: its far walls are darker than before. Too dark anywhere?

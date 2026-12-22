@@ -9,6 +9,9 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 22/12/2026 | - | Map fog in its own colour, kyber blades stay on their tile
+- cc1df78 |  | Collection: a kyber's blade stays on its leaning tile (hub #375)
+- 826b291 |  | Map fog has the colour its map gives it
 + 22/12/2026 | - | Release 2026.1222.1
 - 84abf38 |  | Release 2026.1222.1
 + 22/12/2026 | - | Windows: SJK starts full screen at once, no small white window first

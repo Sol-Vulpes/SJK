@@ -30,6 +30,11 @@ The site (site/assets/site.js, parseChangelog) reads the release headings,
 introductions and recap lines too.
 Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
+## Unreleased
+
+- Collection: a kyber's blade stays on its tile when the pointer is on it. Until its picture was ready the blade slid onto the tiles beside it; menus with many of these blades also cost the graphics card less _(Sol, after headshotsmcgee117's report)_
+- Map fog has the colour its map gives it: every map's fog was too bright, so a sky made to match it stood out dark against the fogged walls, as down in the pit of BenduSummit; distant walls in fog are now darker, as in the original game _(Sol, after Neffie's report)_
+
 ## 2026.1222.1 (Beta) | 22/12/2026
 
 The Christmas release: quicker starts, joins and maps, fewer crashes, and a cleaner interface.
