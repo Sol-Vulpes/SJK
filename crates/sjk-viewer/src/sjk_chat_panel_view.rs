@@ -497,7 +497,7 @@ impl Panel {
         for (index, (message, laid)) in messages.range(first..end).zip(&laid).enumerate() {
             let token = MESSAGE_BASE + index as u16;
             let tall = laid.height();
-            let row = [LIST_X - 18.0, y - 4.0, LIST_WIDTH + 18.0, tall - 4.0];
+            let row = [LIST_X - 18.0, y - 4.0, LIST_WIDTH + 36.0, tall - 4.0];
             if self.focus == token || self.selected == Some(message.id) {
                 crate::menu::sjk::lit::focus_band(&mut self.ui, frame, row);
             } else {
