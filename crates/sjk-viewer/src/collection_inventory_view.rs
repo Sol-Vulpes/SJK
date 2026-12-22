@@ -219,7 +219,7 @@ impl Panel {
                 TextAlign::Start,
             );
             let words_x = x + mark_width + figure_width + 6.0;
-            let words_width = crate::text::display_width(&words, 14.0) + 8.0;
+            let words_width = crate::text::styled_display_width(&words, 14.0) + 8.0;
             text(
                 &mut self.ui,
                 TextFamily::Body,

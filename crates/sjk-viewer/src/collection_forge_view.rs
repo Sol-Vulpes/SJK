@@ -2956,7 +2956,7 @@ impl Panel {
         };
         let open = reach && self.forge.data.can_trade;
         let button_y = bottom - PAD - 56.0;
-        let button = (crate::text::display_width(&label, 18.0) + 48.0).max(330.0);
+        let button = (crate::text::styled_display_width(&label, 18.0) + 48.0).max(330.0);
         kit::button(
             &mut self.ui,
             frame,

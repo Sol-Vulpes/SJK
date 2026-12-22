@@ -2436,7 +2436,7 @@ impl Panel {
             }
         });
         if let Some((label, primary)) = label {
-            let button_width = (crate::text::display_width(label, 18.0) + 56.0).max(180.0);
+            let button_width = (crate::text::styled_display_width(label, 18.0) + 56.0).max(180.0);
             kit::button(
                 &mut self.ui,
                 frame,
@@ -2786,7 +2786,7 @@ impl Panel {
         };
         // Drawn in the face it is measured in, with room to spare (Creyon, 21/10/2026: in
         // the body face it was wider than measured and cut to "Both sab...").
-        let label_width = crate::text::display_width(both_word, 16.0) + 16.0;
+        let label_width = crate::text::styled_display_width(both_word, 16.0) + 16.0;
         let hovered = self.ui.token_hovered(BOTH_TOKEN);
         let after = kit::tick(&mut self.ui, frame, left, middle, self.both, hovered);
         text(

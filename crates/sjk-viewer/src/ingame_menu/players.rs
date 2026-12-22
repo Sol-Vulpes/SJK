@@ -45,7 +45,7 @@ impl Gate {
     pub(crate) const fn reason(self) -> Option<&'static str> {
         match self {
             Self::Open => None,
-            Self::NoIdentity => Some("Reporting needs the SJK identity on (cl_identity 1)"),
+            Self::NoIdentity => Some("To report, turn on Settings > SJK identity"),
             Self::Offline => Some("Not connected to the SJK hub yet"),
             Self::NotVerified => Some("Only verified SJK players can report players"),
             Self::Local => Some("Players can be reported on online servers only"),

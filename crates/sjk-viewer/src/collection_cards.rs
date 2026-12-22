@@ -850,7 +850,7 @@ impl Panel {
             } else {
                 format!("Go to the {}", skin.name)
             };
-            let width = crate::text::display_width(&label, 18.0) + 48.0;
+            let width = crate::text::styled_display_width(&label, 18.0) + 48.0;
             crate::menu::sjk::kit::button(
                 &mut self.ui,
                 frame,
