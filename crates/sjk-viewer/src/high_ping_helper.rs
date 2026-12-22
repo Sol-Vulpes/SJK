@@ -98,12 +98,12 @@ impl HighPingHelper {
         self.last_snapshot = None;
     }
 
-    /// This frame draws the world at `presentation_time` (server time).
     /// The time the last frame was drawn at, if one was.
     pub(crate) fn presented_time(&self) -> Option<i64> {
         self.presented
     }
 
+    /// This frame draws the world at `presentation_time` (server time).
     pub(crate) fn presented(&mut self, presentation_time: i64) {
         self.presented = Some(presentation_time);
     }

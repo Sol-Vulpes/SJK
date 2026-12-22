@@ -79,7 +79,7 @@ migrated, except where the table says so. Where each is documented:
 | `r_toonModels` | on (Sol, 08/11/2026): players' own toon shading choices (`cg_toonModel`, off) show; saved values reset once by the what's-new card | [Toon models](rendering.md#toon-models) |
 | `cg_statusBalloons` | 1, SJK animations (Sol, 09/11/2026, release 2026.1109.2); choices: stock, SJK, clan static or clan animated | [Status balloons](client.md#status-balloons) |
 | `r_wetPlayers` | off (rain and water leave players as stock draws them; on soaks them) | [Wet players](rendering.md#weather) |
-| `cg_highPingHelper` | off (other players drawn where the server sent them, as in the stock game; on, from a 60 ms ping they are drawn ahead, lost packets are covered and corrections smoothed; Kushina, PR #518) | [High ping helper](networking.md#high-ping-helper) |
+| `cg_highPingHelper` | off (other players drawn where the server sent them, as in the stock game; on, from a 60 ms ping they are drawn ahead, lost packets are covered and corrections smoothed; Kushina, PRs #518 and #521) | [High ping helper](networking.md#high-ping-helper) |
 | `s_pitScreamWhole` | off (a pit death's cry and the server's cut at death stop the scream, as in the stock game; on, only the long scream is heard, to its end) | [Sound events](client.md) |
 | `s_muteDuels` | off (the players duelling are heard, as in the stock game; on, a player in no duel does not hear them) | [Private duels](client.md) |
 | `cg_hitMarker` | off (red damage-direction indicator) | [Client](client.md#launch) |

@@ -26,7 +26,7 @@
 
 [devmap-gametype]
 area: Console & chat
-title: devmap starts in the game type g_gametype names (Sanjisan, idea by Erenea)
+title: devmap starts in the game type g_gametype names (Sanjisan, #522, 22/12/2026)
 change: g_gametype (0 FFA, 3 Duel, 6 Team FFA, 7 Siege, 8 CTF...) picks the next devmap's mode.
 test: g_gametype 8, then devmap mp/ctf1: Capture the Flag, with flags and teams, cheats on.
 test: g_gametype 5, then devmap mp/ffa3: refused with the list of numbers, no map change.
@@ -42,11 +42,18 @@ test: Off a server: both lists, switched as plugindisable japlus 3 or plugindisa
 
 [high-ping-helper]
 area: Gameplay
-title: High ping helper, off by default (Kushina, #518, 21/12/2026)
+title: High ping helper, off by default (Kushina, #518 and #521, 22/12/2026)
 change: Settings > Network (cg_highPingHelper): from a 60 ms ping others are drawn ahead.
 test: With a ping of 60 or more, turn it on: players move smoothly, no jumps on turns.
 test: Off, or on a near server: nothing changes.
-note: A player riding a moving lift may stand a little ahead of it while it is on.
+test: highping in the console: the gap measured and how far others are drawn ahead.
+test: Players on a lift stay on it; shots leave the shooter's gun and stop at walls.
+
+[mute-duels-force]
+area: Audio
+title: Mute others' duels silences their Force sounds too (Kushina, #523, 22/12/2026)
+change: With s_muteDuels 1, a duellist's Force jump, push, grip and speed are silent as well.
+test: Watch a duel with s_muteDuels 1: no Force sound from the two; yours still sound.
 
 [pit-scream-whole]
 area: Audio

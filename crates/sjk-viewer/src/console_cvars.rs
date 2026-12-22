@@ -1721,7 +1721,7 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::high_ping_helper::CVAR,
             false,
             archive,
-            "High ping helper: from a 60 ms ping draws other players and missiles ahead by the measured gap to the server (at most 400 ms), gliding when a guess was wrong, repeats more commands while packets are lost and smooths corrections longer",
+            "High ping helper: from a 60 ms ping draws other players and missiles ahead by the measured gap to the server (at most 250 ms), gliding when a guess was wrong, repeats more commands while packets are lost and smooths corrections longer",
         ),
         CvarDefinition::new(
             "cl_timeNudge",
