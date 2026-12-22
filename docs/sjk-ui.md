@@ -3105,7 +3105,8 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   the next kind directly, as on the Profile screen; Escape, once the kind's own uses of it
   are done (a field, a note, a card up close), comes back to the hall on that kind's
   tile, as a click on the breadcrumb's Collection does; the way back at the top still
-  leaves the Collection; hovering a thing chooses it; a click on Equip, Unequip, the toy
+  leaves the Collection, so in a kind it reads "‹ Main menu" without the Esc cap
+  (22/12/2026: "Esc Main menu" there named a key that goes to the hall); hovering a thing chooses it; a click on Equip, Unequip, the toy
   or its switch acts.
 
 ### Marks

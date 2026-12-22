@@ -1063,7 +1063,7 @@ impl Panel {
             TextAlign::Center,
         );
         let line: &str = match count {
-            Some(0) => "None held yet: shown dimmed",
+            Some(0) => "None held yet",
             Some(1) => "1 held",
             None => "Not known yet",
             Some(_) => "",

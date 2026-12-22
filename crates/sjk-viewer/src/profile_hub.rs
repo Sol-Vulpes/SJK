@@ -18,7 +18,7 @@
 //! way back does: to the game menu on the screen's entry, or to the main page.
 
 use crate::GpuState;
-use crate::menu::sjk::{Frame, color, text, top_bar};
+use crate::menu::sjk::{Frame, color, text, top_bar, top_bar_keyed};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
 use crate::player_menu::ReturnTarget;
 use sjk_ui::{DrawCommand, FontWeight, InputEvent, PointerButton, TextAlign, Vec2};
@@ -555,6 +555,16 @@ pub(crate) fn back_words(target: ReturnTarget) -> &'static str {
     }
 }
 
+/// The way back's words where no key cap stands before them: an arrow and `back`
+/// ([`back_words`], or "Back").
+fn leaving_words(back: &str) -> &'static str {
+    match back {
+        "Main menu" => "\u{2039} Main menu",
+        "Game menu" => "\u{2039} Game menu",
+        _ => "\u{2039} Back",
+    }
+}
+
 /// The player's name as the screen's title: "Padawan" while it is empty, as retail's
 /// default name.
 pub(crate) fn title(name: &str) -> &str {
@@ -629,7 +639,15 @@ pub(crate) fn collection_header_as(
     kind: &str,
     (count, widen): (&str, f32),
 ) {
-    top_bar(canvas, frame, back, back_token, COLLECTION, None);
+    // No Esc cap: in a kind, Escape goes to the hall, and this leaves the Collection.
+    top_bar_keyed(
+        canvas,
+        frame,
+        (&[], leaving_words(back)),
+        back_token,
+        COLLECTION,
+        None,
+    );
     breadcrumb(canvas, frame, kind, count, widen);
 }
 

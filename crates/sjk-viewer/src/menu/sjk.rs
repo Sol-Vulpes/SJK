@@ -674,9 +674,21 @@ pub(crate) fn top_bar(
     title: &str,
     search: Option<SearchPill<'_>>,
 ) {
+    top_bar_keyed(canvas, frame, (&["Esc"], back), back_token, title, search);
+}
+
+/// [`top_bar`] with the way back's own key caps, none where Escape goes elsewhere.
+pub(crate) fn top_bar_keyed(
+    canvas: &mut MenuCanvas,
+    frame: &Frame,
+    (keys, back): (&[&str], &str),
+    back_token: u16,
+    title: &str,
+    search: Option<SearchPill<'_>>,
+) {
     let s = frame.s;
     let [x, y] = frame.point(BAR_X, BAR_Y - 12.0);
-    let end = key_hint_button(canvas, back_token, &["Esc"], back, x, y, s);
+    let end = key_hint_button(canvas, back_token, keys, back, x, y, s);
     let title_x = (end - frame.origin[0]) / s + 22.0;
     text(
         canvas,
