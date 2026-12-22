@@ -1,6 +1,7 @@
 //! Siege selection metadata, loaded only when opening the selector.
 //! TaystJK codemp/ui/ui_main.c:8730-8810; game/bg_saga.c:773-823,1255-1366.
 
+use sjk_client::LegacyClientInfo;
 use sjk_game_jka::siege_class::{MAX_SIEGE_CLASSES, MAX_SIEGE_CLASSES_PER_TEAM, MAX_SIEGE_TEAMS};
 use sjk_protocol::{GameState, InfoString};
 use sjk_vfs::VirtualFileSystem;
@@ -14,8 +15,9 @@ pub(super) struct Classes {
 
 /// Reject commands outside Siege, just as UI_SetSiegeTeams does.
 pub(crate) fn is_siege(game: Option<&GameState>) -> bool {
-    game.and_then(GameState::server_info)
-        .is_some_and(|info| info.get_i32("g_gametype") == Some(7))
+    // Asked every frame: read in place, without a copy of every key.
+    game.and_then(|game| game.config_string(0))
+        .is_some_and(|info| LegacyClientInfo::new(info).integer("g_gametype") == Some(7))
 }
 
 fn local_info(game: &GameState) -> Option<InfoString> {

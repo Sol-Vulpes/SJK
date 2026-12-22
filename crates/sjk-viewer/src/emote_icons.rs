@@ -66,17 +66,24 @@ pub(crate) fn service(
         let Some(catalogue) = state.catalogue.as_ref() else {
             return;
         };
-        catalogue
-            .iter()
-            .filter(|def| !def.icon.is_empty())
-            .take(CELLS)
-            .map(|def| (def.id.clone(), def.icon.clone()))
+        let wanted = || {
+            catalogue
+                .iter()
+                .filter(|def| !def.icon.is_empty())
+                .take(CELLS)
+                .map(|def| (def.id.as_str(), def.icon.as_str()))
+        };
+        // Asked every frame: nothing is copied while the same pictures are served.
+        let icons = lock();
+        let served = icons.served.iter().map(|(id, path)| (&**id, &**path));
+        if icons.renderer == Some(renderer.id()) && served.eq(wanted()) {
+            return;
+        }
+        wanted()
+            .map(|(id, path)| (id.to_owned(), path.to_owned()))
             .collect()
     };
     let mut icons = lock();
-    if icons.served == wanted && icons.renderer == Some(renderer.id()) {
-        return;
-    }
     icons.cells.clear();
     for (cell, (id, path)) in wanted.iter().enumerate() {
         match decode(vfs, path) {
