@@ -2,7 +2,7 @@
 //! TaystJK codemp/ui/ui_main.c:8730-8810; game/bg_saga.c:773-823,1255-1366.
 
 use sjk_game_jka::siege_class::{MAX_SIEGE_CLASSES, MAX_SIEGE_CLASSES_PER_TEAM, MAX_SIEGE_TEAMS};
-use sjk_protocol::{GameState, InfoString};
+use sjk_protocol::GameState;
 use sjk_vfs::VirtualFileSystem;
 
 /// The map's two allowed class lists, in theme order.
@@ -18,16 +18,15 @@ pub(crate) fn is_siege(game: Option<&GameState>) -> bool {
         .is_some_and(|info| info.get_i32("g_gametype") == Some(7))
 }
 
-fn local_info(game: &GameState) -> Option<InfoString> {
+fn local_info(game: &GameState) -> Option<sjk_client::LegacyClientInfo<'_>> {
     let client = usize::try_from(game.client_num).ok()?;
-    let text = std::str::from_utf8(crate::player_info::player_info(game, client)?).ok()?;
-    InfoString::parse(text).ok()
+    crate::player_info::player_info(game, client).map(sjk_client::LegacyClientInfo::new)
 }
 
 /// Local clientinfo, not the followed player's team in a spectator snapshot.
 pub(crate) fn local_team(game: &GameState) -> u8 {
     local_info(game)
-        .and_then(|info| info.get_i32("t"))
+        .and_then(|info| info.integer("t"))
         .and_then(|team| u8::try_from(team).ok())
         .unwrap_or(3)
 }
@@ -37,14 +36,14 @@ pub(crate) fn unchanged_choice(game: &GameState, command: &str) -> bool {
     let Some(info) = local_info(game) else {
         return false;
     };
-    let team = info.get_i32("t");
+    let team = info.integer("t");
     if command == "team spectator" {
         return team == Some(3);
     }
     let name = command
         .strip_prefix("siegeclass \"")
         .and_then(|s| s.strip_suffix('"'));
-    matches!(team, Some(1 | 2)) && name.is_some_and(|name| info.get("siegeclass") == Some(name))
+    matches!(team, Some(1 | 2)) && name.is_some_and(|name| info.text("siegeclass") == Some(name))
 }
 
 impl Classes {

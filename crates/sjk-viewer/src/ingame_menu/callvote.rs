@@ -1,7 +1,7 @@
 //! Fixed-capacity call-vote catalogue and page controller.
 
 use super::Page;
-use sjk_protocol::{GameState, InfoString};
+use sjk_protocol::GameState;
 use sjk_vfs::VirtualFileSystem;
 
 pub(super) const PAGE_ITEMS: usize = 16;
@@ -216,20 +216,14 @@ impl State {
 
     fn read_players(&mut self, game_state: &GameState) {
         for client in 0..sjk_protocol::player_slots() {
-            let Some(text) = crate::player_info::player_info(game_state, client)
-                .and_then(|value| std::str::from_utf8(value).ok())
+            let Some(name) = crate::player_info::player_info(game_state, client)
+                .and_then(|info| sjk_client::LegacyClientInfo::new(info).name())
             else {
-                continue;
-            };
-            let Ok(info) = InfoString::parse(text) else {
-                continue;
-            };
-            let Some(name) = info.get("n").or_else(|| info.get("name")) else {
                 continue;
             };
             self.players[self.player_len].client_num = client as u8;
             self.players[self.player_len].name.clear();
-            self.players[self.player_len].name.push_str(name);
+            self.players[self.player_len].name.push_str(&name);
             self.player_len += 1;
         }
     }
@@ -522,6 +516,20 @@ mod tests {
             }
         }
         assert_eq!(opening_row(Page::CallVote), None);
+    }
+
+    /// A name in legacy bytes kept its player out of the kick page.
+    #[test]
+    fn a_player_with_a_legacy_name_can_be_voted_out() {
+        let mut game = GameState::empty_local(0);
+        let index = sjk_protocol::player_configstring(3).unwrap();
+        game.replace_config_string(index, b"n\\Andr\xe9 Kyle\\t\\0".to_vec())
+            .unwrap();
+        let mut state = State::new();
+        state.read_players(&game);
+        assert_eq!(state.player_len, 1);
+        assert_eq!(state.players[0].client_num, 3);
+        assert_eq!(state.players[0].name, "André Kyle");
     }
 
     fn names(maps: &[VoteMap]) -> Vec<&str> {

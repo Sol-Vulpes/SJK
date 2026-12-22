@@ -386,9 +386,16 @@ impl LegacyLocalSounds {
         if self.timelimit > 0 && self.announcer_time < time {
             let msec = time.wrapping_sub(self.level_start_time);
             let warnings = self.timelimit_warnings;
-            if warnings & 4 == 0 && msec > (self.timelimit * 60 + 2) * 1_000 {
+            if warnings & 4 == 0
+                && msec
+                    > self
+                        .timelimit
+                        .saturating_mul(60)
+                        .saturating_add(2)
+                        .saturating_mul(1_000)
+            {
                 self.timelimit_warnings |= 1 | 2 | 4;
-            } else if warnings & 2 == 0 && msec > (self.timelimit - 1) * 60_000 {
+            } else if warnings & 2 == 0 && msec > (self.timelimit - 1).saturating_mul(60_000) {
                 self.timelimit_warnings |= 1 | 2;
                 self.announce(
                     LegacySoundEvent::OneMinuteWarning,
@@ -479,7 +486,7 @@ impl LegacyLocalSounds {
             self.warmup_count = 0;
             return;
         }
-        let mut seconds = (self.warmup - time) / 1_000;
+        let mut seconds = self.warmup.saturating_sub(time) / 1_000;
         if seconds < 0 {
             self.warmup = 0;
             seconds = 0;

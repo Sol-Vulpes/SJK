@@ -2302,6 +2302,11 @@ loops, registered the first time they are heard.
 - Turning `s_weatherSounds` off silences them at once: the loops leave the next frame's
   set and a thunder or gust still sounding is stopped. It plays only these sounds: a
   map's own ambient sounds (`target_speaker`, ambient sets) are the map's and stay.
+- With the weather off (`r_weather 0`), the game's two rain recordings
+  (`RAIN_RECORDINGS`: `rainy_lp` and `yavin_ext_rain`) are left out of every loop, a map's
+  or a server's own included, as no rain falls (hub report #369, 13/12/2026: JoF's
+  `T1_Fatal`, where the server sets the rain, kept its sound). With it on, the default,
+  they play as in the game.
 - Shelter: the weather cover's columns ([rendering.md](rendering.md#weather)) within 192
   units of the listener, every 64, count by nearness; a column counts as open when its
   weather comes down to 64 units above the listener and its sky is above them. Under open
@@ -4003,7 +4008,11 @@ The translation shows under its line in the feed, in a light grey, as `» (fr) H
 to the duel?`, and in the console. Why there is none shows as a short local notice:
 the hub needs an update (a hub before translations), the hub has no translator, the
 day's 50 translations are used (until the time the hub gives), the hub's monthly
-budget is spent, or the translator failed.
+budget is spent, the hub did not answer, or the translator failed. A hub that answers
+with a passing fault (a 502 while it restarts, whose body is not its own) is asked once
+more after 0.9 s, quietly, when the first answer came fast; then the notice reads "The
+SJK hub did not answer; try again in a moment" (hub report #373, 14/12/2026: it read
+"unexpected answer from the hub: status 502, not JSON").
 
 Which line is foreign is guessed on this PC, offline (`whatlang`, MIT): colour codes and
 emoji are left out, and a line counts when the guess is sure enough and its language is
@@ -8151,6 +8160,13 @@ connection cannot pass one check only to fail the other on list length.
 Paired checksums, download paths and file contents remain validated; advertised
 BSP checksums are still enforced. This does not change pure-server proofs.
 
+`CS_SYSTEMINFO` and every other config string are bytes, not UTF-8: a name in Latin-1 (a
+PK3 `Forêt.pk3`, a player's `§` or `é`) is read as the game reads it, never refused.
+Until 22/12/2026 one such PK3 in the server's list ended the join with "CS_SYSTEMINFO is
+not UTF-8". A PK3 whose own name is not plain ASCII is still not asked for. A server
+naming more than 64 missing PK3s gets the first 64 asked for (`REQUEST_LIMIT`); before, it
+could not be joined.
+
 References are not a mandatory client install manifest. When the server sets
 `sv_allowDownload 0`, or the client sets `cl_allowDownload 0` (Settings > Network >
 Download server files, since 10/12/2026), UDP transfers are
@@ -8209,6 +8225,12 @@ every map using that texture would take up). Each download logs what it lost
 A map that changes retail textures for its own look loses those changes: the
 installed texture is used. Installed packs (in `GameData`) are the player's own
 choice and are not screened.
+
+What a pack holds may still be out of all measure, and never ends the game: an effect's
+numbers are held within 1e9 and a component's count within 4,096 (the largest found in
+390 installed effects is 300; a life of `1e30` ms stopped the client when the effect played), a vehicle
+whose box has crossed sides moves as a point, and a rig's limb with a bone too short to
+bend is left as it is (22/12/2026).
 
 ## Key names and binds
 

@@ -1608,6 +1608,10 @@ const HELP: &[(&str, &str)] = &[
         "SJK UI flourishes: a lamp over titles, meteors, a light round the focused button, sparkles. Off keeps the menus still.",
     ),
     (
+        crate::menu::sjk::effects::snow::CVAR,
+        "Light snow over the SJK UI's main page from 1 December to 6 January, never over a match. Off keeps the page clear.",
+    ),
+    (
         crate::console::collection_panel::hall::CVAR,
         "The Collection opens on its hall, a tile to each kind with what is new in it. Off: your kybers, then the kind you used last.",
     ),
@@ -2139,7 +2143,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::weather::CVAR,
-        "The rain, snow and mist a map asks for. It stays under open sky: roofs keep it out.",
+        "The rain, snow and mist a map asks for, under open sky. Off, its rain is not heard either.",
     ),
     (
         crate::weather::DENSITY_CVAR,

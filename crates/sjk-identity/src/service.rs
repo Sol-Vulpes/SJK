@@ -82,6 +82,11 @@ const MODEL_CHECKS_MAX: usize = 256;
 /// First wait after a failure, doubled up to [`RETRY_MAX`].
 const RETRY_MIN: Duration = Duration::from_secs(10);
 const RETRY_MAX: Duration = Duration::from_secs(120);
+/// A translation that failed for a passing reason is asked once more after
+/// [`TRANSLATE_AGAIN`], when its first try failed within [`TRANSLATE_AGAIN_WITHIN`] (a
+/// hub that let the request time out is not waited for twice).
+const TRANSLATE_AGAIN: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 900 });
+const TRANSLATE_AGAIN_WITHIN: Duration = Duration::from_secs(3);
 /// Longest the worker sleeps without looking at its commands.
 const IDLE_MAX: Duration = Duration::from_secs(60);
 /// Shortest time between two looks sent: the hub takes one a second.
@@ -1776,7 +1781,16 @@ impl Worker {
                     Some(kept) => Ok(kept),
                     None => match (self.hub.as_mut(), self.registered) {
                         (Some(hub), true) => {
-                            let result = hub.translate(&self.identity, text, to);
+                            let asked = Instant::now();
+                            let mut result = hub.translate(&self.identity, text, to);
+                            // The hub restarting or its translator hiccuping: one quiet
+                            // second try, unless the first took its time to fail.
+                            if result.as_ref().is_err_and(TranslateError::passing)
+                                && asked.elapsed() < TRANSLATE_AGAIN_WITHIN
+                            {
+                                std::thread::sleep(TRANSLATE_AGAIN);
+                                result = hub.translate(&self.identity, text, to);
+                            }
                             if let Ok(translation) = &result {
                                 self.translations.put(&kept_as, translation.clone());
                             }
@@ -7970,6 +7984,26 @@ mod tests {
         assert_eq!(
             lock_chat(&worker.chat).translations.back().unwrap().result,
             Err(crate::TranslateError::BadText)
+        );
+        // The hub out of reach: asked a second time, then said in plain words.
+        let before = fake.log().len();
+        fake.fail.store(true, Ordering::SeqCst);
+        worker.handle(Command::Translate(8, "bonjour".into(), "en".into()), t0);
+        fake.fail.store(false, Ordering::SeqCst);
+        assert_eq!(
+            fake.log()[before..],
+            ["translate bonjour", "translate bonjour"]
+        );
+        let failed = lock_chat(&worker.chat)
+            .translations
+            .back()
+            .unwrap()
+            .result
+            .clone()
+            .unwrap_err();
+        assert_eq!(
+            failed.to_string(),
+            "The SJK hub did not answer; try again in a moment"
         );
         worker.handle(Command::Translate(7, "salut".into(), "slovak".into()), t0);
         assert_eq!(

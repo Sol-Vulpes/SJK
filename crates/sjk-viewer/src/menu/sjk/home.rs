@@ -609,6 +609,8 @@ pub(crate) fn build(
     canvas.push_opacity(reveal);
     // The page's fades, the Esc menu's: fixed, whatever the page shows.
     super::kit::fades(canvas, &frame);
+    // Around Christmas, light snow under everything the page says.
+    effects::snow::snow(canvas, viewport, s);
 
     // The emblem in its ring, the sunburst's warmth behind it.
     let centre = frame.point(RING[0], RING[1]);
@@ -1445,6 +1447,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The snow around Christmas is drawn first: it must leave the page all the room the
+    /// canvas has for its own shapes, or the last of them would be missing.
+    #[test]
+    fn the_christmas_snow_leaves_the_page_its_room() {
+        let servers = [server("JoF"), server("KR"), server("EU"), server("US")];
+        let drawn = |day| {
+            effects::snow::DAY_FOR_SHOT.set(day);
+            let mut canvas = MenuCanvas::new();
+            build(
+                &mut canvas,
+                [1920.0, 1080.0],
+                &mut Home::default(),
+                &view(&servers, Some(dock())),
+                1.0,
+            );
+            let list = canvas.draw_list();
+            assert!(list.commands().len() + 100 < list.limit(), "room to spare");
+            list.commands().len()
+        };
+        let summer = drawn((7, 1));
+        assert!(drawn((12, 24)) >= summer);
     }
 
     fn dock() -> ChatDock<'static> {

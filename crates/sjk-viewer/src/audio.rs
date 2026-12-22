@@ -168,6 +168,8 @@ pub(crate) struct GameAudio {
     /// levels, the setting, and the generation their loops were registered in.
     weather_levels: crate::weather::sound::Levels,
     weather_sounds: bool,
+    /// `r_weather 0`: the map's or server's own rain ambience is left out too.
+    weather_off: bool,
     weather_registered: Option<u64>,
     /// When the weather's last thunder or gust started, so turning `s_weatherSounds` off
     /// stops one still sounding (and nothing else).
@@ -307,6 +309,7 @@ impl GameAudio {
             crackle_roll: 0,
             weather_levels: Default::default(),
             weather_sounds: false,
+            weather_off: false,
             weather_registered: None,
             weather_cue_at: None,
             map_music: None,
@@ -703,6 +706,7 @@ impl GameAudio {
         bsp: &Bsp,
         missiles: &crate::missile_lead::MissileLead,
     ) {
+        let hushed = self.hushed_rain();
         let Some(adapter) = &mut self.legacy else {
             return;
         };
@@ -714,6 +718,7 @@ impl GameAudio {
         let mute = &self.mute;
         for decision in adapter.loop_decisions() {
             if let Some(handle) = decision.handle
+                && !hushed.contains(&Some(handle))
                 && !mute.silences(decision.request.source, None)
             {
                 self.output.send(AudioCommand::SetLoop(
@@ -735,6 +740,7 @@ impl GameAudio {
         });
         for decision in adapter.maintained_loop_decisions() {
             if let Some(handle) = decision.handle
+                && !hushed.contains(&Some(handle))
                 && !mute.silences(decision.request.source, None)
             {
                 self.output.send(AudioCommand::SetLoop(

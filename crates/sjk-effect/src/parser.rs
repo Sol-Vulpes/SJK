@@ -5,6 +5,21 @@ use crate::{
     Range, VectorRange,
 };
 
+/// The largest number an effect may hold: 11 days in milliseconds, a map 7,000 times over.
+/// Nothing in the retail game or the packs players use comes near (all under a million).
+const LARGEST: f32 = 1.0e9;
+
+/// The most primitives a component spawns at once: the largest found in 390 installed
+/// effects is 300, and the client draws 4,096 particles at most.
+const MOST_SPAWNED: f32 = 4_096.0;
+
+/// `token` as a number, held within [`LARGEST`]: a downloaded map's effect may hold
+/// anything, and a life of `1e30` or `inf` milliseconds is no time a clock can add.
+fn number(token: &str) -> Option<f32> {
+    let value = token.parse::<f32>().ok().filter(|value| !value.is_nan())?;
+    Some(value.clamp(-LARGEST, LARGEST))
+}
+
 pub(crate) fn parse(source: &str) -> Result<EffectDefinition, EffectError> {
     let tokens = tokenize(source);
     let mut cursor = Cursor::new(&tokens);
@@ -29,7 +44,13 @@ fn parse_component(cursor: &mut Cursor<'_>, kind: ComponentKind) -> Result<Compo
             return Ok(component);
         }
         match key.to_ascii_lowercase().as_str() {
-            "count" => component.count = parse_range(cursor)?,
+            "count" => {
+                let count = parse_range(cursor)?;
+                component.count = Range {
+                    minimum: count.minimum.min(MOST_SPAWNED),
+                    maximum: count.maximum.min(MOST_SPAWNED),
+                };
+            }
             "life" => component.life = parse_range(cursor)?,
             "delay" => component.delay = parse_range(cursor)?,
             "origin" => component.origin = parse_vector_range(cursor)?,
@@ -142,7 +163,7 @@ fn parse_range(cursor: &mut Cursor<'_>) -> Result<Range, EffectError> {
     let minimum = cursor.number()?;
     let maximum = cursor
         .peek()
-        .and_then(|value| value.parse::<f32>().ok())
+        .and_then(number)
         .map_or(minimum, |_| cursor.number().unwrap_or(minimum));
     Ok(Range { minimum, maximum })
 }
@@ -184,7 +205,7 @@ fn parse_rgb_ranges(cursor: &mut Cursor<'_>) -> Result<[Range; 3], EffectError> 
 fn parse_numbers(cursor: &mut Cursor<'_>, limit: usize) -> Result<Vec<f32>, EffectError> {
     let mut values = Vec::new();
     while values.len() < limit {
-        let Some(value) = cursor.peek().and_then(|token| token.parse::<f32>().ok()) else {
+        let Some(value) = cursor.peek().and_then(number) else {
             break;
         };
         cursor.next();
@@ -316,10 +337,7 @@ fn skip_value(cursor: &mut Cursor<'_>) {
         Some("}" | "]") => {}
         Some(_) => {
             cursor.next();
-            while cursor
-                .peek()
-                .is_some_and(|token| token.parse::<f32>().is_ok())
-            {
+            while cursor.peek().is_some_and(|token| number(token).is_some()) {
                 cursor.next();
             }
         }
@@ -409,15 +427,36 @@ impl<'a> Cursor<'a> {
         let token = self
             .next()
             .ok_or_else(|| EffectError::Parse("expected number at end of effect".into()))?;
-        token
-            .parse()
-            .map_err(|_| EffectError::Parse(format!("expected number, found {token:?}")))
+        number(token).ok_or_else(|| EffectError::Parse(format!("expected number, found {token:?}")))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::{ComponentKind, Range, parse_effect};
+
+    /// A map's own effect with a life no clock can add ended the client the moment it
+    /// played (`Duration::from_secs_f32`), and a count of a billion never came back.
+    #[test]
+    fn numbers_out_of_all_measure_are_held() {
+        let effect = parse_effect(
+            "Light { count 1000000000 life inf delay 1e38 origin 1e30 0 0 }\n\
+             Particle { count 2 300 life 1500 }",
+        )
+        .unwrap();
+        let light = &effect.components[0];
+        assert_eq!(light.count.maximum, 4_096.0);
+        for range in [light.life, light.delay] {
+            assert!(range.minimum <= 1.0e9 && range.maximum <= 1.0e9);
+        }
+        assert_eq!(light.origin.minimum[0], 1.0e9);
+        let particle = &effect.components[1];
+        assert_eq!(
+            (particle.count.minimum, particle.count.maximum),
+            (2.0, 300.0)
+        );
+        assert_eq!(particle.life.minimum, 1_500.0);
+    }
 
     /// The retail `effects/mp/drain.efx` (assets1.pk3), byte for byte apart from tabs.
     const DRAIN: &str = "Electricity

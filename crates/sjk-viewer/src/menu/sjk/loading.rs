@@ -42,7 +42,7 @@ use crate::menu_widgets::{MenuCanvas, TextFamily};
 use crate::player_menu::{ModelPreview, PreviewArea};
 use crate::server_browser::ServerEntry;
 use crate::text::Plain;
-use sjk_protocol::{GameState, InfoString};
+use sjk_protocol::GameState;
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
 use std::fmt::{self, Write as _};
 
@@ -186,7 +186,7 @@ impl Facts {
     /// day, as `CG_DrawInformation` does.
     pub(crate) fn from_game(game: &GameState) -> Self {
         let info = server_info(game);
-        let system = config_text(game, 1).and_then(|text| InfoString::parse(text).ok());
+        let system = game.system_info();
         let value = |key: &str| info.as_ref().and_then(|info| info.get(key)).unwrap_or("");
         let number = |key: &str| value(key).trim().parse::<i32>().unwrap_or(0);
         let gametype = number("g_gametype");
@@ -248,10 +248,10 @@ impl Facts {
         }
         Self {
             hostname: printable(value("sv_hostname")),
-            title: clean(config_text(game, CS_MESSAGE).unwrap_or("")),
+            title: clean(&config_text(game, CS_MESSAGE)),
             rules,
             setup: setup.join(" \u{b7} "),
-            motd: clean(config_text(game, CS_MOTD).unwrap_or("")),
+            motd: clean(&config_text(game, CS_MOTD)),
         }
     }
 }
@@ -1139,7 +1139,7 @@ fn draw_failure(ui: &mut MenuCanvas, frame: &Frame, failed: &FailedView<'_>, sec
         text(
             ui,
             TextFamily::Body,
-            format_args!("The server said: {}", clean(failure.detail)),
+            format_args!("{}: {}", failure.detail_label(), clean(failure.detail)),
             frame.rect(x + 2.0, below, width, 22.0),
             17.0 * s,
             color::muted(),

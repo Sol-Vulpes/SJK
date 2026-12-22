@@ -931,7 +931,8 @@ the NVIDIA Control Panel fixed it). Three things handle it now:
   discrete before integrated and Vulkan before DX12, each failure written to the log
   ([gpu_context.rs](../crates/sjk-viewer/src/gpu_context.rs), `open_device`).
 - **A message when nothing opens.** A start that fails shows a dialog with the error and
-  what to try (setting `sjk.exe` to the fast card, updating the driver) before the
+  what to try (setting `sjk.exe` to the fast card, updating the driver; for a game that was
+  not found, where to extract SJK instead, `start_failure_text`) before the
   game closes, as well as the crash report (`main.rs`, `show_start_failure`); a release
   build on Windows has no console. `SJK_NO_START_DIALOG` set leaves the dialog out, for
   unattended runs: the release's package smoke check, whose client fails on purpose,
