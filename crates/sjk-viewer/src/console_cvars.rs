@@ -1004,6 +1004,13 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             archive,
             "Chance (0-100) that games you host cut off limbs",
         ),
+        // The local server's in the reference; not archived there either.
+        CvarDefinition::new(
+            crate::connection::local_game::devmap::GAMETYPE_CVAR,
+            0_i64,
+            CvarFlags::NONE,
+            "Game type the next devmap starts in: 0 FFA, 1 Holocron, 2 Jedi Master, 3 Duel, 4 Power Duel, 6 Team FFA, 7 Siege, 8 CTF, 9 CTY",
+        ),
         // The reference's `g_forceRegenTime` default (`g_xcvar.h`), and EternalJK's for
         // its duels.
         CvarDefinition::new(

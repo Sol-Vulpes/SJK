@@ -17,7 +17,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 #[path = "local_game.rs"]
-mod local_game;
+pub(crate) mod local_game;
 #[path = "local_server.rs"]
 pub(crate) mod local_server;
 #[path = "connection_task.rs"]

@@ -3371,6 +3371,12 @@ binding press are ignored rather than synthesizing a button release.
 Run `devmap mp/ffa3` in the client console to start and join an owned local
 FFA server with cheats enabled, no bots and no match limits. Other installed
 maps work too, including `devmap t2_rancor`; `maps/` and `.bsp` are optional.
+Set `g_gametype` first for another game type, by its stock number: `g_gametype 8`, then
+`devmap mp/ctf1`, starts Capture the Flag (0 FFA, 1 Holocron, 2 Jedi Master, 3 Duel,
+4 Power Duel, 6 Team FFA, 7 Siege, 8 CTF, 9 CTY). It is read when `devmap` runs, so a
+running map keeps its game type until the next `devmap`; any other number is refused
+with the list. It lasts until SJK closes and does not touch Create game, which has its
+own mode row.
 The command appears in console completion/help. It uses the same `sjk-dedicated`
 binary lookup as Create game (`JKA_DEDICATED` overrides the adjacent binary).
 

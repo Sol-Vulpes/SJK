@@ -24,6 +24,14 @@
 
 # ---- Console & chat ----
 
+[devmap-gametype]
+area: Console & chat
+title: devmap starts in the game type g_gametype names (Sanjisan, idea by Erenea)
+change: g_gametype (0 FFA, 3 Duel, 6 Team FFA, 7 Siege, 8 CTF...) picks the next devmap's mode.
+test: g_gametype 8, then devmap mp/ctf1: Capture the Flag, with flags and teams, cheats on.
+test: g_gametype 5, then devmap mp/ffa3: refused with the list of numbers, no map change.
+test: Restart SJK, devmap mp/ffa3: FFA again.
+
 [plugindisable-list]
 area: Console & chat
 title: plugindisable: plugin options as a numbered list (Kushina, #517, 21/12/2026)
