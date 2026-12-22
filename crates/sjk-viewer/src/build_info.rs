@@ -28,6 +28,14 @@ pub(crate) fn hub_agent() -> &'static str {
     AGENT.get_or_init(|| format_agent(VERSION, COMMIT))
 }
 
+/// The build as a crash report names it: its version, and for a dev build its commit too
+/// (`dev 474caf6`), as every dev build has the same version. No parentheses: the hub takes
+/// letters, digits, spaces and `_-./` there.
+pub(crate) fn report_build() -> &'static str {
+    static BUILD: OnceLock<String> = OnceLock::new();
+    BUILD.get_or_init(|| format_report_build(VERSION, COMMIT))
+}
+
 /// Whether this build is SJK `min` or newer, as the hub's minimum client counts it (the
 /// hub's `PROTOCOL.md`, "Minimum client"): a dev build always is.
 pub(crate) fn meets_min(min: &str) -> bool {
@@ -55,13 +63,26 @@ fn version_meets(version: &str, min: &str) -> bool {
         }
         Some(numbers)
     }
-    if version == "dev" || version.ends_with("-dev") {
+    if is_dev(version) {
         return true;
     }
     let Some(min) = numbers(min) else {
         return true;
     };
     numbers(version).is_some_and(|version| version >= min)
+}
+
+/// Whether `version` is a local build's, not a release's.
+fn is_dev(version: &str) -> bool {
+    version == "dev" || version.ends_with("-dev")
+}
+
+fn format_report_build(version: &str, commit: &str) -> String {
+    if is_dev(version) && !commit.is_empty() {
+        format!("{version} {commit}")
+    } else {
+        version.to_owned()
+    }
 }
 
 fn format_agent(version: &str, commit: &str) -> String {
@@ -162,6 +183,13 @@ mod tests {
         );
         assert_eq!(format_label("dev", "", ""), "SJK dev");
         assert_eq!(format_label("dev", "", "474caf6"), "SJK dev \u{b7} 474caf6");
+    }
+
+    #[test]
+    fn a_report_names_the_commit_of_a_dev_build() {
+        assert_eq!(format_report_build("dev", "474caf6"), "dev 474caf6");
+        assert_eq!(format_report_build("dev", ""), "dev");
+        assert_eq!(format_report_build("2026.1222.1", "474caf6"), "2026.1222.1");
     }
 
     #[test]
