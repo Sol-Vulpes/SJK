@@ -2094,7 +2094,6 @@ mod tests {
         assert!(unnamed.texts[T_VERIFIED].is_empty());
     }
 
-    /// Every medal there is fits one line; a second one waits for more medals.
     /// A black name (`^0`) draws in the menus' readable grey, not black on the dark card.
     #[test]
     fn a_black_name_reads_on_the_card() {
@@ -2112,6 +2111,7 @@ mod tests {
         assert!(letters.iter().all(|colour| colour[1] > 0.15), "{letters:?}");
     }
 
+    /// Every medal there is fits one line; a second one waits for more medals.
     #[test]
     fn the_whole_catalogue_fits_one_line_of_names() {
         let medal = |id: &str| sjk_identity::Medal {
