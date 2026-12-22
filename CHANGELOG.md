@@ -33,6 +33,17 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 ## Unreleased
 
 - Spectator free flight (`cg_spectatorFreeFly`, Settings > Camera, off by default): spectating, the camera flies like the drone, through walls and close to anything, on any server and whatever `cg_noPredict` or the jaPRO movement style, from joining, a map change or after following someone, instead of an invisible player-sized box; attack still locks onto a player to follow. The server still moves its spectator as that box, which stops at the first wall, and sends only the players seen from there: past a wall a room can look empty _(Kushina, PR #514)_
+
+## 2026.1221.1 (Beta) | 21/12/2026
+
+Favourite kybers, a helper for high pings, and rig models that sit properly.
+
+> Favourite kybers: Star the kybers you like in the Collection and find them first in the list.
+> High ping helper: Far from the server? A new switch in Settings > Network draws other players closer to where they really are.
+> Sitting right: Rig models rest their hands on their thighs or the floor when they sit.
+> Lighter sabers up close: A blade right in front of the camera can fade out instead of costing frames.
+> Small fixes: Quit really quits after an update, and mystery boxes no longer spoil what is inside.
+
 - Whole pit scream (`s_pitScreamWhole`, Settings > Sound > Game sounds, off by default): falling into a pit, only the long scream is heard, to its end; the death cry and the server's cut at death no longer stop it (a deadly fall onto solid ground sounds as before) _(Kushina, PR #511)_
 - Falling into a pit: a landing in a roll no longer cuts the death scream either _(Kushina, PR #511)_
 - High ping helper (`cg_highPingHelper`, Settings > Network, off by default): for a ping of 100 or more, other players are drawn nearer to where the server has them (half your ping ahead, at most 100 ms), lost packets are covered by repeating more commands, and prediction corrections glide instead of jumping _(Kushina, PR #518)_
