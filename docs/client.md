@@ -5263,7 +5263,8 @@ the session log too.
 All of one kill's feats show at once, in the order of the table's families (HOOKED!,
 First Blood, the chain, the spree, Spree Ended, Revenge). A medal pops in, holds 2.5 s of
 server time and fades over 0.7 s; up to four stack, the newest on top, under the vote,
-timer and warmup line (and under a vote's card while one shows). A medal's plate is edged all round in its family's colour, the edge
+timer and warmup line (and under a vote's card while one shows; its question takes the
+menus' lifted name colours, as the player card). A medal's plate is edged all round in its family's colour, the edge
 glowing over its top, and a slow sheen crosses it once as it settles (since 10/12/2026;
 no bar at its side; the glow and sheen keep still with `ui_effects 0` or Tactical mode,
 [hud_light.rs](../crates/sjk-viewer/src/hud_light.rs)). It is part of the HUD's draw list, so it hides with the HUD, and
@@ -6278,7 +6279,8 @@ world shot `card_outline_on_a_demo`
 ([world_shot_card_outline.rs](../crates/sjk-viewer/src/world_shot_card_outline.rs))
 plays the demo `SJK_TEST_DEMO` names off screen, pins the card on another player and
 renders the ring from an orbit around them and from behind the recorder. It shows what
-the server already publishes to every client (name with its colour codes, model and its
+the server already publishes to every client (name with its colour codes, in the
+menus' lifted colours so a black letter reads on the dark card, model and its
 head icon, saber hilts with their blade colours, the hat and cape worn, bot skill; not
 the duel wins and losses), the kyber they wear (a live swatch, as the Collection
 draws it, and its name; only when it draws on their blade on this PC: worn by their

@@ -1087,7 +1087,14 @@ impl HudOverlay {
             &self.draw_list,
             |id| self.resolve_text(id),
             |id, _| text_values::retail_font(id),
-            |_| crate::text::CodePalette::Game,
+            // The vote's card is dark, as the menus: a black name must read on it.
+            |id| {
+                if vote::TEXTS.contains(&id.0) {
+                    crate::text::CodePalette::Legible
+                } else {
+                    crate::text::CodePalette::Game
+                }
+            },
             (vertices, font),
             viewport,
             crate::text::TextStyle::NEUTRAL,
