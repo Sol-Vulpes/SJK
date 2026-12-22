@@ -338,6 +338,10 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ),
     (crate::ghost_replay::COMMAND, crate::ghost_replay::HELP),
     (crate::mimic::COMMAND, crate::mimic::HELP),
+    (
+        crate::high_ping_helper::COMMAND,
+        crate::high_ping_helper::HELP,
+    ),
     ("colorname", "Apply selected name colors"),
     ("colorstring", "Configure outgoing chat colors"),
     ("vid_restart", restarts::VID_RESTART_HELP),
@@ -1496,6 +1500,7 @@ impl crate::GpuState {
                     .set_minimized(true);
             }
             "fakenoclip" => return self.fake_noclip_command(),
+            crate::high_ping_helper::COMMAND => return Ok(self.high_ping_report()),
             crate::ghost_replay::COMMAND | crate::mimic::COMMAND if !self.showcase_enabled() => {
                 return Err(crate::ghost_replay::showcase_off(&name));
             }

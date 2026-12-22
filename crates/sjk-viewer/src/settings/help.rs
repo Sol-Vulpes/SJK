@@ -1839,7 +1839,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::high_ping_helper::CVAR,
-        "For a ping of 100 or more: others drawn nearer to where the server has them, lost packets covered, corrections smoothed.",
+        "For a ping of 60 or more: others drawn nearer to where the server has them, lost packets covered, corrections smoothed.",
     ),
     (
         "cl_allowDownload",

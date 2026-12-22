@@ -44,7 +44,7 @@ test: Off a server: both lists, switched as plugindisable japlus 3 or plugindisa
 area: Gameplay
 title: High ping helper, off by default (Kushina, #518, 21/12/2026)
 change: Settings > Network (cg_highPingHelper): from a 60 ms ping others are drawn ahead.
-test: With a ping of 100 or more, turn it on: players move smoothly, no jumps on turns.
+test: With a ping of 60 or more, turn it on: players move smoothly, no jumps on turns.
 test: Off, or on a near server: nothing changes.
 note: A player riding a moving lift may stand a little ahead of it while it is on.
 
