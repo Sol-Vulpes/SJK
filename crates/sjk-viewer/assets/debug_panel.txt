@@ -85,6 +85,27 @@ title: Weather off silences the server's own rain (Groark's report #369, 22/12/2
 change: r_weather 0 also leaves out the game's two rain recordings a map or server loops.
 test: JoF T1_Fatal in the rain, r_weather 0: no rain seen or heard; 1: both are back.
 
+[borrowed-emotes]
+area: Rendering & effects
+title: Rig models play borrowed emotes from the rig they were made on (22/12/2026)
+change: No baked copy for each model any more, about 200 MB less for each different one.
+test: On a rig model (Solfox, VinFox), play three or four emotes made for another model.
+test: Hands, feet and hips sit as before; the emote starts and ends softly.
+
+[model-in-steps]
+area: Rendering & effects
+title: A joining player's model goes in by small steps (22/12/2026)
+change: 1 ms of work a frame instead of one long frame. Players, NPCs, hilts and props.
+test: On a full server, change model a few times and watch others join: no hitch, no holes.
+test: A dead body, an NPC and a new hilt look right the first time they show.
+
+[faster-loads]
+area: Rendering & effects
+title: Faster starts, joins and map loads (22/12/2026)
+change: PK3s opened once on several threads; textures, effects and lamps made in parallel.
+test: Load JoFTempleNight or t1_fatal: quicker than before, and the lights look the same.
+test: Join a server that sends a PK3: it is found and used at once.
+
 [devmap-gametype]
 area: Console & chat
 title: devmap starts in the game type g_gametype names (Sanjisan, #522, 22/12/2026)

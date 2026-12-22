@@ -1,3 +1,25 @@
+## Memory, joining players and map loads (22/12/2026)
+
+`personal/xmas-perf`; every number is from Sol's PC (RTX 5080), old and new builds run in
+turns:
+
+- borrowed emote clips are posed on the rig they were made on instead of baked onto each rig
+  model ([rig-models.md](rig-models.md)): private memory with 28 bots on `mp/ffa3` 3.7 to 3.8
+  GB before, 2.3 to 2.6 after;
+- a model added to a match goes into the shared buffers 512 KiB at a time, 1 ms a frame
+  ([rendering.md](rendering.md)): at most 3.8 ms in one frame, 6 to 32 before, for a model of
+  70,000 vertices;
+- an open PK3 is shared by every mount and read without a lock
+  ([architecture.md](architecture.md)): 506 mounts in 142 to 168 ms, 645 to 690 before;
+- lamps, mip chains and effect pictures are made on more threads: `t1_fatal` builds in 4.7 to
+  4.9 s (7.4 to 7.5 before), JoFTempleNight in 6.1 to 6.3 s (9.7 to 9.8 before), `mp/ffa3` in
+  1.37 to 1.44 s (1.62 to 1.65 before the last step).
+
+The steady frame time did not change. Verified: unit tests (the lamp table and the mip bytes
+are the ones made before), a GPU test that a model written in pieces is the one a map load
+writes, and spawn views of two maps. Not verified: the game itself, and any weaker graphics
+card. Known and left: the room of a departed player's model is reused only at the next map.
+
 ## Reported bugs, plain words for failures, hostile packs, seasonal menu (22/12/2026)
 
 `personal/xmas-polish`, from the hub's reports and a reading of what a new player meets:

@@ -46,6 +46,10 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - With the weather off (`r_weather 0`), a map's or server's own falling rain is no longer heard either _(Sol, after Groark's report)_
 - The chat translator asks once more when the SJK hub is restarting, and says so plainly when it still does not answer _(Sol, after Groark's report)_
 - An effect, rig or vehicle with impossible numbers in a downloaded PK3 can no longer close the game _(Sol)_
+- Much less memory with rig models around: each one kept its own copy of every installed emote, about 200 MB a model. With 28 bots on `mp/ffa3` SJK now takes 2.3 to 2.6 GB of memory instead of 3.7 to 3.8 _(Sol)_
+- Less stutter when a player with a detailed model joins or changes model: the model goes to the graphics card in small steps (at most 4 ms in one frame, 6 to 32 before), and the pictures of a model already on the server are no longer prepared again _(Sol)_
+- Maps load faster, those with many lamps most of all: on Sol's PC with source lighting `t1_fatal` takes 5 seconds instead of 7.5 and JoFTempleNight 6 instead of 10 _(Sol)_
+- Starting SJK, joining and changing map are quicker with many PK3s installed: each is opened once instead of at every load _(Sol)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026
 
