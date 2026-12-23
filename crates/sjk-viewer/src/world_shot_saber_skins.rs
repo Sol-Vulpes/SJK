@@ -137,7 +137,7 @@ fn held_on_the_stage() {
 
 /// The SJK UI Profile screen's Saber tab from the main page: the saber on its bench over the
 /// menu map, each of its parts' strips in turn and the sounds' page (made-up grants of every
-/// blade skin and SJK hilt; the Storm worn). At 1080p, with the menu text at its largest (`ui_textScale` 1.4),
+/// blade skin; the Storm worn). At 1080p, with the menu text at its largest (`ui_textScale` 1.4),
 /// and at 4K with it, as Sol plays. No canvas runs out of room.
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
@@ -147,7 +147,6 @@ fn duel6_sjk_saber_page() {
         let unlocks = || {
             crate::unlockables::blade_skins()
                 .map(|skin| skin.id)
-                .chain(crate::sjk_hilts::CATALOGUE.iter().map(|hilt| hilt.id))
                 .map(|id| sjk_identity::Unlock {
                     holo: 0,
                     solar: 0,
@@ -188,14 +187,15 @@ fn duel6_sjk_saber_page() {
             }
             // The hilts with a search typed, then finding nothing with nothing owned; the
             // kybers, the sounds (the Void's under the Storm blade), the sounds' page, where a
-            // sword goes; then Dual's hilts and its kybers.
-            let steps: [(&str, usize, bool, &str); 8] = [
+            // sword goes and the sword itself; then Dual's hilts and its kybers.
+            let steps: [(&str, usize, bool, &str); 9] = [
                 ("ka", 0, true, "search"),
                 ("zzz", 0, false, "none"),
                 ("", 1, true, "kybers"),
                 ("", 2, true, "sounds"),
                 ("", 4, true, "mixer"),
                 ("", 3, true, "carried"),
+                ("", 0, true, "sword"),
                 ("", 0, true, "dual"),
                 ("", 1, true, "dual-kybers"),
             ];
@@ -204,15 +204,14 @@ fn duel6_sjk_saber_page() {
                     (gpu.client_menu.as_mut(), gpu.console.as_mut())
                 {
                     if part == "dual" {
+                        console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, "saber_storm");
                         menu.player_dual_for_shot();
                     }
                     if part == "carried" {
-                        // The sword SJK_SHOT_HILT names, with its own blade.
+                        // The sword SJK_SHOT_HILT names.
                         let hilt = std::env::var("SJK_SHOT_HILT").unwrap_or_default();
                         if let Some(hilt) = crate::sjk_hilts::get(&hilt) {
-                            let steel = hilt.steel_skin.unwrap_or_default();
-                            console.set_cvar(crate::sjk_hilts::CVAR, hilt.id);
-                            console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, steel);
+                            console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, hilt.skin);
                         }
                     }
                     menu.player_page_for_shot(1, 0);

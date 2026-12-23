@@ -44,19 +44,11 @@ pub(crate) enum Kind {
     Card,
     Tag,
     Finisher,
-    /// An SJK hilt (`crate::sjk_hilts`).
-    Hilt,
 }
 
 impl Kind {
     /// Every kind.
-    pub(crate) const ALL: [Self; 5] = [
-        Self::Kyber,
-        Self::Card,
-        Self::Tag,
-        Self::Finisher,
-        Self::Hilt,
-    ];
+    pub(crate) const ALL: [Self; 4] = [Self::Kyber, Self::Card, Self::Tag, Self::Finisher];
 
     /// Its word in the file.
     pub(crate) const fn word(self) -> &'static str {
@@ -65,7 +57,6 @@ impl Kind {
             Self::Card => "card",
             Self::Tag => "tag",
             Self::Finisher => "finisher",
-            Self::Hilt => "hilt",
         }
     }
 
@@ -239,8 +230,6 @@ pub(crate) fn held(me: &sjk_identity::Profile) -> Vec<Thing> {
             things.push(Thing::new(Kind::Kyber, &unlock.id, 0));
         } else if crate::finishers::get(&unlock.id).is_some() {
             things.push(Thing::new(Kind::Finisher, &unlock.id, 0));
-        } else if crate::sjk_hilts::get(&unlock.id).is_some() {
-            things.push(Thing::new(Kind::Hilt, &unlock.id, 0));
         } else if crate::tags::get(&unlock.id).is_some_and(|tag| !tag.free) {
             let normal = unlock
                 .count
@@ -739,13 +728,13 @@ mod tests {
         let things = held(&me);
         assert!(things.contains(&thing(Kind::Kyber, skin.id, 0)));
         assert!(things.contains(&thing(Kind::Finisher, finisher.id, 0)));
-        assert!(things.contains(&thing(Kind::Hilt, "hilt_anduril", 0)));
+        assert!(!things.iter().any(|thing| thing.id == "hilt_anduril"));
         assert!(things.contains(&thing(Kind::Tag, dropped.id, 0)));
         assert!(things.contains(&thing(Kind::Tag, dropped.id, 2)));
         assert!(!things.contains(&thing(Kind::Tag, dropped.id, 1)));
         assert!(things.contains(&thing(Kind::Card, "sjk_alpha_000", 1)));
         assert!(!things.iter().any(|thing| thing.id == free.id));
-        assert_eq!(things.len(), 6, "{things:?}");
+        assert_eq!(things.len(), 5, "{things:?}");
     }
 
     /// A New thing is seen once it has stayed chosen a second; a sweep sees nothing, and

@@ -128,8 +128,8 @@ pub(super) enum SaberRow {
     SecondBlue,
     /// SJK UI: the part of the saber the bench's strip holds (`saber_bench.rs`).
     Part,
-    /// SJK UI: the SJK hilt worn over the game's (`cg_saberHilt`).
-    SjkHilt,
+    /// SJK UI: a saber, or one of the swords held (`crate::sjk_hilts`).
+    Sword,
     /// SJK UI: where a sword is put away (`cg_swordCarry`).
     Rest,
     /// SJK UI: draw the saber.
@@ -157,7 +157,7 @@ impl SaberRow {
             Self::SecondHilt => "Second hilt",
             Self::SecondBlade => "Second blade colour",
             Self::Part => "Part",
-            Self::SjkHilt => "SJK hilt",
+            Self::Sword => "Sword",
             Self::Rest => "Carried",
             Self::Draw => "Draw it",
             Self::OpenMixer => "Open the sounds page",
@@ -290,13 +290,16 @@ impl PlayerMenu {
         rows.push(SaberRow::Part);
         match part {
             Part::Hilt => {
-                if self.has_sjk_hilts() {
-                    rows.push(SaberRow::SjkHilt);
+                if self.offers_swords() {
+                    rows.push(SaberRow::Sword);
                 }
-                rows.push(SaberRow::Search);
-                rows.push(SaberRow::Hilt);
-                if self.saber.style() == saber::SaberStyle::Dual {
-                    rows.push(SaberRow::SecondHilt);
+                // A sword has no hilt to choose.
+                if !self.only_swords() {
+                    rows.push(SaberRow::Search);
+                    rows.push(SaberRow::Hilt);
+                    if self.saber.style() == saber::SaberStyle::Dual {
+                        rows.push(SaberRow::SecondHilt);
+                    }
                 }
             }
             Part::Kyber => {

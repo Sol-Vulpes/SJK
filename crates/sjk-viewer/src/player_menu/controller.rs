@@ -426,7 +426,7 @@ impl PlayerMenu {
                         return;
                     }
                     SaberRow::Part => return self.step_part(direction),
-                    SaberRow::SjkHilt => return self.step_sjk_hilt(console, direction),
+                    SaberRow::Sword => return self.step_sword(console, direction),
                     SaberRow::Rest => return self.step_rest(console, direction),
                     SaberRow::Mix(part, control) => {
                         return self.step_mix(console, usize::from(part), control, direction);

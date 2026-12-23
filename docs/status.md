@@ -3172,7 +3172,7 @@ Equip/Unequip, the identity's body and refusals, the hub's look, feed and API), 
 shot `duel6_sjk_finishers` at 16:9 and 4:3. Not verified: the burn in a real match with a
 second SJK client.
 
-## SJK hilts (Anduril first)
+## SJK swords (Anduril first)
 
 22/12/2026, `personal/sjk-hilts` from `main` `cd53602b3`, Sol's decision: hilts and whole
 swords only SJK players see, everyone else seeing the saber the player chose
@@ -3201,6 +3201,12 @@ free sound sets, each of the four sounds from any set with its pitch and loudnes
 a hub from before, the look goes without the two. Verified: unit tests, and off-screen
 pictures of every page and of a local match. Not verified: in a game by a player, the sounds
 by ear, a second client.
+
+23/12/2026, same branch, after Sol's next test: a sword is one thing. Its blade skin brings
+its hilt, so `cg_saberHilt`, the Collection's Hilts page and the Inventory's Hilts are gone,
+and the Saber page offers Lightsaber or a sword, which has no hilt and no kyber to choose.
+Collection > Kybers has "My saber", the way to that page. Other players' swords come from
+their look's `saber`, so nothing here waits for the hub.
 
 ## Linux startup stack allowance
 

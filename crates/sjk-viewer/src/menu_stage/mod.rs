@@ -476,7 +476,7 @@ impl GpuState {
         let pose = flourish
             .or(scripted.flatten())
             .or(gesture_step.and_then(|step| step.animation));
-        let over = self.stage_hilt().map(|hilt| hilt.id);
+        let over = self.stage_swords();
         let (stance, request) = match (wanted, preview) {
             (Some(sabers), _) => (
                 Some(pose.unwrap_or(lab_stance.unwrap_or(sabers.stance))),

@@ -26,12 +26,16 @@ pub(super) struct Request {
     hilts: [Option<String>; 2],
     colors: [[u8; 3]; 2],
     black: [bool; 2],
-    /// The SJK hilt over them, by its id ([`crate::sjk_hilts`]).
-    over: Option<&'static str>,
+    /// The swords in their place, by their ids ([`crate::sjk_hilts`]).
+    over: [Option<&'static str>; 2],
 }
 
 impl Request {
-    pub(super) fn matches(&self, wanted: &StageSabers<'_>, over: Option<&'static str>) -> bool {
+    pub(super) fn matches(
+        &self,
+        wanted: &StageSabers<'_>,
+        over: [Option<&'static str>; 2],
+    ) -> bool {
         self.colors == wanted.colors
             && self.black == wanted.black
             && self.over == over
@@ -47,7 +51,7 @@ impl Request {
         self.hilts.get(hand)?.as_deref()
     }
 
-    pub(super) fn from(wanted: &StageSabers<'_>, over: Option<&'static str>) -> Self {
+    pub(super) fn from(wanted: &StageSabers<'_>, over: [Option<&'static str>; 2]) -> Self {
         Self {
             hilts: wanted.hilts.map(|name| name.map(str::to_owned)),
             colors: wanted.colors,
@@ -226,7 +230,7 @@ impl GpuState {
     /// now, so the pair is seen as Equip will leave it. With the target switch on the
     /// second, the shader goes there and the first keeps what it wears. The Saber Lab's tab
     /// dresses both.
-    pub(super) fn stage_skins(&self) -> [Option<crate::saber_skins::SkinColor>; 2] {
+    pub(crate) fn stage_skins(&self) -> [Option<crate::saber_skins::SkinColor>; 2] {
         let shown = match self.menu_stage.skin_override {
             Some(crate::console::collection_panel::PreviewSkin::Stock) => Some(None),
             Some(crate::console::collection_panel::PreviewSkin::Skin(id)) => Some(
@@ -257,9 +261,9 @@ impl GpuState {
             } else {
                 BladeColor::from_rgb(request.colors[hand])
             };
-            let over = request.over.and_then(crate::sjk_hilts::get);
+            let over = request.over[hand].and_then(crate::sjk_hilts::get);
             self.menu_stage.sabers[hand] = request.hilts[hand].as_deref().and_then(|name| {
-                // An SJK hilt over it that cannot be shown leaves the saber its own.
+                // A sword that cannot be shown leaves the saber its own hilt.
                 over.and_then(|over| self.stage_saber_over(name, over, color))
                     .or_else(|| self.stage_saber_or_default(name, color))
             });
@@ -427,7 +431,7 @@ impl GpuState {
         let steel = model.steel.map(|(steel, length)| StageSteel {
             draws: detached(steel.draws),
             length,
-            skin: over.and_then(|(_, hilt)| hilt.steel_skin),
+            skin: over.map(|(_, hilt)| hilt.skin),
             edges: over.map_or(1, |(_, hilt)| hilt.edges),
             instances: std::array::from_fn(|_| {
                 self.device

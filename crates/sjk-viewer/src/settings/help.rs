@@ -1326,7 +1326,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::sjk_hilts::SHOW_CVAR,
-        "Hilts and swords only SJK draws, yours and others'. Off: everyone holds the saber they chose in the game.",
+        "Swords only SJK draws, yours and others'. Off: everyone holds the saber they chose in the game.",
     ),
     (
         crate::duel_blades::CVAR,

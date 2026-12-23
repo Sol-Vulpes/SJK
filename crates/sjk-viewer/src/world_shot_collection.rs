@@ -392,7 +392,7 @@ fn duel6_sjk_collection() {
 /// The Loadouts card over the Collection (Lex's idea, 03/11/2026), two slots kept, at
 /// 1080 lines and 4:3; the Shaders tab's Loadouts button under the tally first.
 /// The Shaders tab's Finishers page (Sol, 04/11/2026), Disintegrate held and worn, and its
-/// Hilts page (22/12/2026), Anduril's held and worn, then the Inventory's chips over both,
+/// Kybers page with a sword worn (Anduril), then the Inventory's chips over both,
 /// at 1080 lines and 4:3.
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
@@ -405,7 +405,6 @@ fn duel6_sjk_finishers() {
             ("name", "^1Sol^7Vulpes"),
             (crate::discord_presence::CVAR, "0"),
             (crate::finishers::CVAR, "finisher_disintegrate"),
-            (crate::sjk_hilts::CVAR, "hilt_anduril"),
             (crate::unlockables::SABER_SKIN_CVAR, "saber_anduril"),
         ];
         let extra = |id: &str| sjk_identity::Unlock {
@@ -426,7 +425,7 @@ fn duel6_sjk_finishers() {
             let _ = frame(&mut gpu, 10);
             if let Some(console) = gpu.console.as_mut() {
                 console.preview_profile(preview());
-                let held = ["finisher_disintegrate", "hilt_anduril", "saber_anduril"].map(extra);
+                let held = ["finisher_disintegrate", "saber_anduril"].map(extra);
                 let unlocks = [sun()].into_iter().chain(held).collect();
                 console.preview_collection(Some(unlocks), 0.8);
                 console.open_profile_hub_page(Tab::Shaders, ReturnTarget::MainMenu);
@@ -437,15 +436,15 @@ fn duel6_sjk_finishers() {
             println!("{}", shoot(&mut gpu, 120, &name).display());
             assert!(!overflowed(&gpu), "{suffix}");
             if let Some(console) = gpu.console.as_mut() {
-                console.preview_extras(crate::console::collection_panel::SaberPage::Hilts);
+                console.preview_extras(crate::console::collection_panel::SaberPage::Shaders);
             }
-            let name = format!("duel6-collection-hilts{suffix}");
+            let name = format!("duel6-collection-sword{suffix}");
             println!("{}", shoot(&mut gpu, 120, &name).display());
             assert!(!overflowed(&gpu), "{suffix}");
             if let Some(console) = gpu.console.as_mut() {
                 console.open_profile_hub_page(Tab::Inventory, ReturnTarget::MainMenu);
             }
-            let name = format!("duel6-collection-hilts-inventory{suffix}");
+            let name = format!("duel6-collection-sword-inventory{suffix}");
             println!("{}", shoot(&mut gpu, 30, &name).display());
             assert!(!overflowed(&gpu), "{suffix}");
         }

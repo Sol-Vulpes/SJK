@@ -172,7 +172,6 @@ pub(crate) fn row_labels(
         tag: "",
         tag_finish: "",
         finisher: "",
-        hilt: "",
         gif_tags: false,
         favourites: "",
     };
@@ -661,7 +660,7 @@ impl Panel {
         };
         // A card asking on the Forge covers the page: the header is left out under it.
         if !asking && self.tab == Tab::Shaders && self.saber_page.is_extra() {
-            // The Finishers and Hilts pills' pages are not kybers: the breadcrumb says so.
+            // The Finishers pill's page is not kybers: the breadcrumb says so.
             let (held, total) = self.saber_page.counts(inputs);
             let count = Count {
                 held: Some(held),
@@ -937,7 +936,7 @@ impl Panel {
             }
             Tab::Inventory => {
                 keys.push((&["Up", "Down"], "choose"));
-                keys.push((&["1-8"], "kind"));
+                keys.push((&["1-7"], "kind"));
                 keys.push((&["S"], "sort"));
                 keys.push((&["/"], "search"));
                 for offer in self.inventory.offers.iter().filter(|offer| offer.enabled) {
@@ -1057,7 +1056,7 @@ impl Panel {
                     }
                 }
             }
-            // The finishers' and hilts' pages have no rows to step: only Tab and Escape, below.
+            // The finishers' page has no rows to step: only Tab and Escape, below.
             Tab::Shaders if self.saber_page.is_extra() => {}
             Tab::Shaders => {
                 if self.grid {
