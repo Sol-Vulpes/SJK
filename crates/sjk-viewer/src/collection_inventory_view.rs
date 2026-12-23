@@ -546,7 +546,7 @@ impl Panel {
                 let texture = crate::tag_icons::texture(crate::tags::BLANK);
                 self.square_picture(frame, texture, middle, side, item.colour);
             }
-            Thing::Finisher(_) | Thing::Hilt(_) => {
+            Thing::Finisher(_) => {
                 if let Some(rarity) = item.rarity {
                     let size = if large { 26.0 } else { 12.0 };
                     let steps = f32::from(kit::tier_step(rarity).max(1));
@@ -677,7 +677,7 @@ impl Panel {
         let picture_height = match item.thing {
             Thing::Card { .. } => 196.0,
             Thing::Kyber(_) => 112.0,
-            Thing::Finisher(_) | Thing::Hilt(_) => 90.0,
+            Thing::Finisher(_) => 90.0,
             _ => 130.0,
         };
         self.inventory_picture(frame, item, [x, y, width, picture_height], inputs, true);
@@ -688,7 +688,6 @@ impl Panel {
             Thing::Holocron(_) => "Holocron",
             Thing::Crystal(_) => "Dormant kyber",
             Thing::Finisher(_) => "Finisher",
-            Thing::Hilt(_) => "Hilt",
             Thing::Tag(_) | Thing::GifTags => "Tag",
             Thing::Card { .. } => "Card",
         };
@@ -982,12 +981,6 @@ fn facts(item: &Item, inputs: &Inputs<'_>) -> Vec<String> {
             }
             came(id, &mut lines);
         }
-        Thing::Hilt(id) => {
-            if let Some(hilt) = crate::sjk_hilts::get(id) {
-                lines.push(hilt.description.to_owned());
-            }
-            came(id, &mut lines);
-        }
         Thing::Tag(id) => {
             if let Some(tag) = crate::tags::get(id) {
                 lines.push(tag.collection().heading.to_owned());
@@ -1040,28 +1033,21 @@ fn facts(item: &Item, inputs: &Inputs<'_>) -> Vec<String> {
 /// "You hold 3 copies · 2 spare": what is held of `item`.
 fn held_words(item: &Item, standing: &Standing) -> String {
     let count = item.count;
-    let things = match item.thing {
-        Thing::Kyber(_)
-        | Thing::Tag(_)
-        | Thing::Card { .. }
-        | Thing::Finisher(_)
-        | Thing::Hilt(_) => {
-            if count == 1 {
-                "copy"
-            } else {
-                "copies"
+    let things =
+        match item.thing {
+            Thing::Kyber(_) | Thing::Tag(_) | Thing::Card { .. } | Thing::Finisher(_) => {
+                if count == 1 { "copy" } else { "copies" }
             }
-        }
-        Thing::GifTags => {
-            if count == 1 {
-                "GIF tag"
-            } else {
-                "GIF tags"
+            Thing::GifTags => {
+                if count == 1 {
+                    "GIF tag"
+                } else {
+                    "GIF tags"
+                }
             }
-        }
-        Thing::Holocron(_) => "to open",
-        Thing::Crystal(_) => "to attune",
-    };
+            Thing::Holocron(_) => "to open",
+            Thing::Crystal(_) => "to attune",
+        };
     let mut words = format!("You hold {} {things}", crate::cards::grouped(count));
     if matches!(item.thing, Thing::Kyber(_)) {
         let spare = standing.own.saturating_sub(1);

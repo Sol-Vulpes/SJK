@@ -433,8 +433,8 @@ pub(crate) enum PanelAction {
     Wear(&'static str),
     /// Set `cg_saberFinisher` to this finisher's id (`""` for none, `crate::finishers`).
     WearFinisher(&'static str),
-    /// Set `cg_saberHilt` to this SJK hilt's id (`""` for none, `crate::sjk_hilts`).
-    WearHilt(&'static str),
+    /// Open the Saber page of the Profile screen.
+    SaberPage,
     /// Set `cg_saberSkin2` to this (`""`: the first saber's skin, `stock`, or an id).
     WearSecond(&'static str),
     /// Set `cg_saberSkin` to `first` and `cg_saberSkin2` to `second` (what the second wore,
@@ -701,8 +701,6 @@ pub(crate) struct Inputs<'a> {
     pub(crate) tag_finish: &'a str,
     /// `cg_saberFinisher`: the finisher worn, when held (`crate::finishers`).
     pub(crate) finisher: &'a str,
-    /// `cg_saberHilt`: the SJK hilt worn, when held (`crate::sjk_hilts`).
-    pub(crate) hilt: &'a str,
     /// `cg_toyGifTags`: GIF tags are on on this PC (off by default).
     pub(crate) gif_tags: bool,
     /// `cg_favouriteKybers`: this PC's favourite kybers ([`crate::favourite_kybers`]),
@@ -894,9 +892,9 @@ pub(crate) struct Panel {
     shader_owned: Vec<&'static str>,
     shader_count: usize,
     /// What the Shaders tab shows (its kinds' pills, `collection_finishers.rs`), and the
-    /// finisher and the hilt worn as last drawn.
+    /// finisher worn as last drawn.
     saber_page: SaberPage,
-    extras_worn: [Option<&'static str>; 2],
+    extras_worn: Option<&'static str>,
     shader_filter: ShaderFilter,
     /// The Shaders tab offers Secret's chip: the player holds a Secret shader, as the last
     /// frame's holdings said ([`Panel::tier_chips`]).
@@ -1108,7 +1106,7 @@ impl Panel {
             shader_owned: Vec::new(),
             shader_count: 1 + Holdings::IdentityOff.listed_count(),
             saber_page: SaberPage::default(),
-            extras_worn: [None; 2],
+            extras_worn: None,
             shader_filter: ShaderFilter::default(),
             unique_chip: false,
             search_focus: false,
@@ -2144,7 +2142,7 @@ impl Panel {
             self.extras_note = false;
             return PanelAction::None;
         }
-        // The finishers' and hilts' pages have no rows to step: Escape and Tab only.
+        // The finishers' page has no rows to step: Escape and Tab only.
         if self.tab == Tab::Shaders && self.saber_page.is_extra() {
             return match key {
                 KeyCode::Escape | KeyCode::Tab => self.key_any(key, shift, illuminate, false),
@@ -3085,7 +3083,6 @@ mod tests {
             tag: "",
             tag_finish: "",
             finisher: "",
-            hilt: "",
             gif_tags: false,
             favourites: "",
         }
@@ -3940,11 +3937,12 @@ mod tests {
 
     /// Finishers (04/11/2026): the Shaders tab's Finishers pill shows them, a held one's
     /// Equip wears it and its Unequip takes it off, an unheld one has no button, and the
-    /// Saber pill goes back to the shaders. The Hilts pill does the same for the hilts.
+    /// Saber pill goes back to the shaders. "My saber" after them opens the Saber page. A
+    /// sword's hilt is nothing of its own, held or not (Sol, 23/12/2026).
     #[test]
-    fn the_finishers_and_hilts_pills_show_them_and_equip_a_held_one() {
+    fn the_finishers_pill_shows_them_and_equips_a_held_one() {
         use super::finishers::{
-            EXTRA_WEAR_BASE, FINISHERS_KIND_TOKEN, HILTS_KIND_TOKEN, SABER_KIND_TOKEN,
+            EXTRA_WEAR_BASE, FINISHERS_KIND_TOKEN, SABER_KIND_TOKEN, SABER_PAGE_TOKEN,
         };
         let click = |panel: &mut Panel, token: u16| {
             let rect = panel.ui.rect_for(token).expect("a pointer area");
@@ -3979,8 +3977,6 @@ mod tests {
         assert_eq!(click(&mut panel, FINISHERS_KIND_TOKEN), PanelAction::None);
         panel.build(&none, &fonts.font, [1920.0, 1080.0]);
         assert!(panel.ui.rect_for(EXTRA_WEAR_BASE).is_none());
-        // A Secret hilt is listed only for its holders: no pill of theirs.
-        assert!(panel.ui.rect_for(HILTS_KIND_TOKEN).is_none());
         assert!(!panel.overflowed());
         // Held: Equip wears it; worn, Unequip takes it off.
         let holding = inputs(Holdings::Known(&held), "");
@@ -3998,23 +3994,14 @@ mod tests {
             click(&mut panel, EXTRA_WEAR_BASE),
             PanelAction::WearFinisher("")
         );
-        // The hilts the same way, on their own pill.
-        assert_eq!(click(&mut panel, HILTS_KIND_TOKEN), PanelAction::None);
-        panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);
+        // The Saber page is the SJK UI's.
+        assert_eq!(click(&mut panel, SABER_PAGE_TOKEN), PanelAction::SaberPage);
         assert!(!panel.overflowed());
-        assert_eq!(
-            click(&mut panel, EXTRA_WEAR_BASE),
-            PanelAction::WearHilt("hilt_anduril")
-        );
-        let wearing = Inputs {
-            hilt: "hilt_anduril",
-            ..wearing
-        };
+        panel.hub = false;
         panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);
-        assert_eq!(
-            click(&mut panel, EXTRA_WEAR_BASE),
-            PanelAction::WearHilt("")
-        );
+        assert!(panel.ui.rect_for(SABER_PAGE_TOKEN).is_none());
+        panel.hub = true;
+        panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);
         // The Saber pill brings the shaders back.
         assert_eq!(click(&mut panel, SABER_KIND_TOKEN), PanelAction::None);
         panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);

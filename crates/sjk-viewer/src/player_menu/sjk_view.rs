@@ -2795,7 +2795,7 @@ mod tests {
             } else {
                 &[SaberRow::Search, SaberRow::Hilt]
             };
-            let strips: [&[SaberRow]; 4] = [
+            let strips: [&[SaberRow]; 3] = [
                 hilts,
                 &[
                     SaberRow::Skin,
@@ -2805,7 +2805,6 @@ mod tests {
                     SaberRow::Blue,
                 ],
                 &[SaberRow::Sounds, SaberRow::OpenMixer],
-                &[SaberRow::Rest],
             ];
             for (part, strip) in strips.into_iter().enumerate().rev() {
                 let callout = menu
@@ -2884,6 +2883,8 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
         let mut menu = drawn(ProfilePage::Saber, false);
+        console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, "saber_vibrosword");
+        menu.saber_for_shot(&console, "", false, vec![unlock("saber_vibrosword")]);
         menu.bench_for_shot(3);
         draw(&mut menu);
         let hip = menu.canvas.rect_for(bench::REST_BASE + 3).expect("the hip");
@@ -2893,31 +2894,56 @@ mod tests {
         assert_eq!(console.text_value(crate::sword_carry::CVAR), Some("back"));
     }
 
-    /// The SJK hilts show only to a player who has some, and only those: a Secret one they
-    /// have not is never named. A click wears one, "None" takes it off.
+    /// A sword is one thing (Sol, 23/12/2026): only those held are offered, one taken has no
+    /// hilt and no kyber to choose, and going back to the lightsaber brings its kybers back.
     #[test]
-    fn only_the_sjk_hilts_held_are_offered() {
+    fn a_sword_is_held_whole() {
+        use crate::unlockables::SABER_SKIN_CVAR;
         let directory = tempfile::tempdir().unwrap();
         let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
         let mut menu = drawn(ProfilePage::Saber, false);
-        assert_eq!(menu.saber_row(SaberRow::SjkHilt), None);
-        let held = &crate::sjk_hilts::CATALOGUE[0];
-        menu.saber_for_shot(&console, "", false, vec![unlock(held.id)]);
+        assert_eq!(menu.saber_row(SaberRow::Sword), None);
+        console.set_cvar(SABER_SKIN_CVAR, "saber_sun");
+        console.set_cvar(crate::looks::SECOND_CVAR, "saber_sun");
+        let held = ["saber_sun", "saber_vibrosword"].map(unlock).to_vec();
+        menu.saber_for_shot(&console, "", false, held);
         draw(&mut menu);
-        assert!(menu.saber_row(SaberRow::SjkHilt).is_some());
-        let tile = |menu: &PlayerMenu, at| menu.canvas.rect_for(bench::SJK_HILT_BASE + at);
-        assert!(tile(&menu, 2).is_none(), "a hilt not held");
-        let first = tile(&menu, 1).expect("the hilt held");
-        click(&mut menu, &mut console, middle_of(first));
-        assert_eq!(console.text_value(crate::sjk_hilts::CVAR), Some(held.id));
-        assert!(!menu.blade_choice.is_sword(), "not under a stock blade");
+        let part = |menu: &PlayerMenu, at| menu.canvas.rect_for(bench::PART_BASE + at);
+        let tile = |menu: &PlayerMenu, at| menu.canvas.rect_for(bench::SWORD_BASE + at);
+        assert!(menu.saber_row(SaberRow::Hilt).is_some());
+        assert!(part(&menu, 1).is_some(), "the kyber");
+        assert!(part(&menu, 3).is_none(), "a saber hangs on the belt");
+        assert_eq!(menu.blade_choice.count(), 2, "a sword is no kyber");
+        assert!(tile(&menu, 2).is_none(), "a sword not held");
+        let sword = tile(&menu, 1).expect("the sword held");
+        click(&mut menu, &mut console, middle_of(sword));
+        assert_eq!(
+            console.text_value(SABER_SKIN_CVAR),
+            Some("saber_vibrosword")
+        );
+        assert_eq!(console.text_value(crate::looks::SECOND_CVAR), Some(""));
         draw(&mut menu);
-        let none = tile(&menu, 0).expect("none");
-        click(&mut menu, &mut console, middle_of(none));
-        assert_eq!(console.text_value(crate::sjk_hilts::CVAR), Some(""));
+        assert!(!menu.canvas.overflowed());
+        for row in [SaberRow::Hilt, SaberRow::Search, SaberRow::Skin] {
+            assert_eq!(menu.saber_row(row), None, "{row:?}");
+        }
+        assert!(part(&menu, 1).is_none(), "a sword has no kyber");
+        assert!(part(&menu, 3).is_some(), "it is put away somewhere");
+        // The keys go past the part it does not have.
+        menu.step_part(1);
+        assert_eq!(menu.bench_part(), Some(bench::Part::Sounds));
+        menu.step_part(-1);
+        let saber = tile(&menu, 0).expect("the lightsaber");
+        click(&mut menu, &mut console, middle_of(saber));
+        assert_eq!(console.text_value(SABER_SKIN_CVAR), Some("saber_sun"));
+        assert_eq!(
+            console.text_value(crate::looks::SECOND_CVAR),
+            Some("saber_sun")
+        );
+        assert!(menu.saber_row(SaberRow::Hilt).is_some());
         // A staff keeps the game's hilt.
         menu.saber.set_style(SaberStyle::Staff, None);
-        assert_eq!(menu.saber_row(SaberRow::SjkHilt), None);
+        assert_eq!(menu.saber_row(SaberRow::Sword), None);
     }
 
     fn unlock(id: &str) -> sjk_identity::Unlock {

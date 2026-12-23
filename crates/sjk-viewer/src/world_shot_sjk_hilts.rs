@@ -33,14 +33,13 @@ fn sjk_hilts_on_the_stage() {
     on_big_stack(|| {
         super::saber_skins::mount_test_packs();
         let mut shots = Vec::new();
-        let own = hilt().steel_skin.unwrap_or_default();
+        let own = hilt().skin;
         for skin in [own, "", "saber_sun"] {
             let menu = menu::ClientMenu::new(true, String::new());
             let cvars = [
                 ("ui_menuStyle", "sjk"),
                 (crate::settings::quick::HIDE_CVAR, "1"),
                 (crate::unlockables::SABER_SKIN_CVAR, skin),
-                (crate::sjk_hilts::CVAR, hilt().id),
             ];
             let Some((mut gpu, _profile)) =
                 open("maps/mp/duel6.bsp", [1920, 1080], Some(menu), &cvars)
@@ -90,15 +89,11 @@ fn sjk_hilts_on_a_server() {
         let cvars = [
             ("ui_menuStyle", "sjk"),
             (crate::settings::quick::HIDE_CVAR, "1"),
-            (
-                crate::unlockables::SABER_SKIN_CVAR,
-                hilt().steel_skin.unwrap_or_default(),
-            ),
+            (crate::unlockables::SABER_SKIN_CVAR, hilt().skin),
             ("cg_thirdPersonRange", "60"),
             ("cg_thirdPersonAngle", "150"),
             ("cg_thirdPersonVertOffset", "-14"),
             ("cg_draw2D", "0"),
-            (crate::sjk_hilts::CVAR, hilt().id),
         ];
         let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars) else {
             return;
@@ -167,7 +162,7 @@ fn sjk_hilts_on_a_server() {
         }
         queue(&mut gpu, "-altattack");
         wait(&mut gpu, 2_500);
-        // Another blade out of the same guard, then the stock one.
+        // A kyber: the lightsaber again, then the stock blade.
         for skin in ["saber_sun", ""] {
             queue(
                 &mut gpu,
@@ -192,7 +187,7 @@ fn sjk_hilts_on_a_server() {
 }
 
 /// Every whole sword of the catalogue but Anduril, close by, in one local game: from three
-/// sides, swung, as it is lit, and its blade on the game's own hilt (`sjk-hilts-close-<name>`).
+/// sides, swung and as it is lit (`sjk-hilts-close-<name>`).
 #[test]
 #[ignore = "renders with the GPU, the installed game data named by JKA_GAME_DATA and a local sjk-server named by JKA_DEDICATED"]
 fn sjk_hilts_up_close() {
@@ -244,12 +239,8 @@ fn sjk_hilts_up_close() {
             }
         };
         for hilt in crate::sjk_hilts::CATALOGUE.iter().skip(1) {
-            let skin = hilt.steel_skin.unwrap_or_default();
+            let skin = hilt.skin;
             let before = gpu.saber_gpu.signatures_built().0;
-            queue(
-                &mut gpu,
-                &format!("set {} {}", crate::sjk_hilts::CVAR, hilt.id),
-            );
             queue(
                 &mut gpu,
                 &format!("set {} {skin}", crate::unlockables::SABER_SKIN_CVAR),
@@ -282,10 +273,6 @@ fn sjk_hilts_up_close() {
                 wait(&mut gpu, millis);
                 shots.push(frame(&mut gpu, 1));
             }
-            // The same blade out of the hilt the player chose in the game.
-            queue(&mut gpu, &format!("set {} \"\"", crate::sjk_hilts::CVAR));
-            wait(&mut gpu, 2_500);
-            shots.push(frame(&mut gpu, 1));
             let name = format!("sjk-hilts-close-{}", hilt.id.trim_start_matches("hilt_"));
             println!("{}", sheet(&shots, 4, 1600, &name).display());
         }
@@ -309,11 +296,7 @@ fn swords_are_carried() {
             ("cg_thirdPersonVertOffset", "-4"),
             ("cg_fov", "50"),
             ("cg_draw2D", "0"),
-            (crate::sjk_hilts::CVAR, hilt().id),
-            (
-                crate::unlockables::SABER_SKIN_CVAR,
-                hilt().steel_skin.unwrap_or_default(),
-            ),
+            (crate::unlockables::SABER_SKIN_CVAR, hilt().skin),
         ];
         let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", size, Some(menu), &cvars) else {
             return;

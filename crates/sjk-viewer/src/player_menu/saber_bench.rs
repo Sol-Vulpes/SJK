@@ -1,7 +1,9 @@
 //! The SJK UI's Saber page (`docs/sjk-ui.md`, Character; Sol, 22/12/2026): the bench. The
 //! player's saber lies across the screen on its own, large, turned by a drag, with a callout
 //! on each of its parts ([`Part`]). Under it one strip holds what the chosen part can be: the
-//! hilts, the kybers and the blade's colour, the sounds, or where a sword is put away.
+//! hilts, the kybers and the blade's colour, or the sounds. A sword is one thing (Sol,
+//! 23/12/2026): held in place of the saber it has neither hilt nor kyber to choose, and where
+//! it is put away instead.
 //!
 //! From the sounds a page of their own opens, the mixer (`saber_mixer.rs`).
 
@@ -34,12 +36,12 @@ const BELOW_Y: f32 = 584.0;
 /// How far from the middle each of Dual's sabers lies.
 const DUAL_OFF: f32 = 80.0;
 
-/// Tokens: the callouts, the drag over the saber, the SJK hilts' tiles, the places for a
+/// Tokens: the callouts, the drag over the saber, the swords' tiles, the places for a
 /// sword, and the strip's buttons.
 pub(super) const PART_BASE: u16 = 8_000;
 pub(super) const TURN: u16 = 8_005;
 const DRAW_IT: u16 = 8_006;
-pub(super) const SJK_HILT_BASE: u16 = 8_010;
+pub(super) const SWORD_BASE: u16 = 8_010;
 pub(super) const REST_BASE: u16 = 8_060;
 pub(super) const OPEN_MIXER: u16 = 8_066;
 
@@ -51,9 +53,9 @@ const KYBER_LINES: usize = 2;
 /// The colour's column, right of the kybers.
 const COLOUR_X: f32 = 1_290.0;
 
-/// An SJK hilt's tile.
-const HILT_TILE: [f32; 2] = [250.0, 74.0];
-const HILT_TILE_GAP: f32 = 12.0;
+/// A sword's tile.
+const SWORD_TILE: [f32; 2] = [250.0, 74.0];
+const SWORD_TILE_GAP: f32 = 12.0;
 
 /// Radians a window pixel of drag turns the saber, how far its tip may come round, and how
 /// fast it rolls on its own.
@@ -78,8 +80,9 @@ impl Part {
     pub(in super::super) const ALL: [Self; 4] =
         [Self::Hilt, Self::Kyber, Self::Sounds, Self::Carried];
 
-    fn label(self) -> &'static str {
+    fn label(self, sword: bool) -> &'static str {
         match self {
+            Self::Hilt if sword => "Sword",
             Self::Hilt => "Hilt",
             Self::Kyber => "Kyber",
             Self::Sounds => "Sounds",
@@ -192,9 +195,29 @@ impl PlayerMenu {
         self.on_bench() && self.bench.mixing
     }
 
-    /// Whether the saber held is a steel sword now (a staff keeps the game's hilt).
-    fn holds_sword(&self) -> bool {
-        self.saber.style() != SaberStyle::Staff && self.blade_choice.is_sword()
+    /// The swords in the hands now (a staff stays a staff, and one saber has no second).
+    fn swords_held(&self) -> [Option<&'static crate::unlockables::Unlockable>; 2] {
+        let [first, second] = self.blade_choice.swords_worn();
+        match self.saber.style() {
+            SaberStyle::Staff => [None; 2],
+            SaberStyle::Dual => [first, second],
+            _ => [first, None],
+        }
+    }
+
+    /// Whether swords are all that is held: there is no hilt and no kyber to choose.
+    pub(in super::super) fn only_swords(&self) -> bool {
+        let [first, second] = self.swords_held();
+        first.is_some() && (second.is_some() || self.saber.style() != SaberStyle::Dual)
+    }
+
+    /// Whether what is held has part `part`.
+    fn has_part(&self, part: Part) -> bool {
+        match part {
+            Part::Hilt | Part::Sounds => true,
+            Part::Kyber => !self.only_swords(),
+            Part::Carried => self.swords_held().iter().any(Option::is_some),
+        }
     }
 
     #[cfg(test)]
@@ -224,13 +247,25 @@ impl PlayerMenu {
 
     /// The part of the saber the strip holds, or whether the mixer is open in its place.
     pub(in super::super) fn bench_part(&self) -> Option<Part> {
-        (!self.bench.mixing).then_some(self.bench.part)
+        (!self.bench.mixing).then(|| self.open_part_held())
+    }
+
+    /// The part chosen, or the hilt when what is held now has no such part.
+    fn open_part_held(&self) -> Part {
+        Some(self.bench.part)
+            .filter(|part| self.has_part(*part))
+            .unwrap_or_default()
     }
 
     pub(in super::super) fn step_part(&mut self, direction: isize) {
-        let at = self.bench.part as usize;
-        let next = super::super::controller::wrap(at, direction, Part::ALL.len());
-        self.open_part(Part::ALL[next]);
+        let mut at = self.open_part_held() as usize;
+        loop {
+            at = super::super::controller::wrap(at, direction, Part::ALL.len());
+            if self.has_part(Part::ALL[at]) {
+                break;
+            }
+        }
+        self.open_part(Part::ALL[at]);
     }
 
     fn open_part(&mut self, part: Part) {
@@ -266,30 +301,30 @@ impl PlayerMenu {
         self.bench.drawing = true;
     }
 
-    /// The SJK hilts the player may wear, after `None` for the saber's own.
-    fn sjk_hilt_choices(&self) -> Vec<Option<&'static crate::sjk_hilts::SjkHilt>> {
+    /// What may be held: the saber (`None`), then the swords the player has.
+    fn sword_choices(&self) -> Vec<Option<&'static crate::unlockables::Unlockable>> {
         std::iter::once(None)
-            .chain(self.blade_choice.hilts().iter().copied().map(Some))
+            .chain(self.blade_choice.swords().map(Some))
             .collect()
     }
 
-    pub(in super::super) fn has_sjk_hilts(&self) -> bool {
-        self.saber.style() != SaberStyle::Staff && !self.blade_choice.hilts().is_empty()
+    pub(in super::super) fn offers_swords(&self) -> bool {
+        self.saber.style() != SaberStyle::Staff && self.blade_choice.swords().next().is_some()
     }
 
-    pub(in super::super) fn step_sjk_hilt(
-        &mut self,
-        console: &mut ViewerConsole,
-        direction: isize,
-    ) {
-        let choices = self.sjk_hilt_choices();
-        let worn = self.blade_choice.hilt().map(|hilt| hilt.id);
-        let at = choices
+    /// Which of [`Self::sword_choices`] is held.
+    fn sword_chosen(&self) -> usize {
+        let held = self.swords_held()[0].map(|sword| sword.id);
+        self.sword_choices()
             .iter()
-            .position(|choice| choice.map(|hilt| hilt.id) == worn)
-            .unwrap_or(0);
-        let next = super::super::controller::wrap(at, direction, choices.len());
-        self.blade_choice.wear_hilt(console, choices[next]);
+            .position(|choice| choice.map(|sword| sword.id) == held)
+            .unwrap_or(0)
+    }
+
+    pub(in super::super) fn step_sword(&mut self, console: &mut ViewerConsole, direction: isize) {
+        let choices = self.sword_choices();
+        let next = super::super::controller::wrap(self.sword_chosen(), direction, choices.len());
+        self.blade_choice.take_sword(console, choices[next]);
     }
 
     pub(in super::super) fn step_rest(&mut self, console: &mut ViewerConsole, direction: isize) {
@@ -332,11 +367,11 @@ impl PlayerMenu {
             if activate {
                 self.open_mixer();
             }
-        } else if let Some(choice) = at(SJK_HILT_BASE, self.sjk_hilt_choices().len()) {
-            self.selected = row(self, SaberRow::SjkHilt)?;
+        } else if let Some(choice) = at(SWORD_BASE, self.sword_choices().len()) {
+            self.selected = row(self, SaberRow::Sword)?;
             if activate {
-                let choice = self.sjk_hilt_choices()[choice];
-                self.blade_choice.wear_hilt(console, choice);
+                let choice = self.sword_choices()[choice];
+                self.blade_choice.take_sword(console, choice);
             }
         } else if let Some(rest) = at(REST_BASE, Rest::ALL.len()) {
             self.selected = row(self, SaberRow::Rest)?;
@@ -346,7 +381,7 @@ impl PlayerMenu {
         } else if (activate || hover)
             && [
                 SaberRow::Part,
-                SaberRow::SjkHilt,
+                SaberRow::Sword,
                 SaberRow::Rest,
                 SaberRow::Draw,
                 SaberRow::OpenMixer,
@@ -427,7 +462,9 @@ impl PlayerMenu {
             );
         }
         for part in Part::ALL {
-            self.sjk_callout(frame, part);
+            if self.has_part(part) {
+                self.sjk_callout(frame, part);
+            }
         }
         let row = self.saber_row(SaberRow::Draw);
         kit::button(
@@ -454,7 +491,7 @@ impl PlayerMenu {
             rect: frame.rect(LEFT, RULE_Y, RIGHT - LEFT, 1.0),
             color: color::alpha(color::holo(), 0.22),
         });
-        match self.bench.part {
+        match self.open_part_held() {
             Part::Hilt => self.sjk_hilt_strip(frame),
             Part::Kyber => self.sjk_kyber_strip(frame),
             Part::Sounds => self.sjk_sounds_strip(frame),
@@ -465,28 +502,31 @@ impl PlayerMenu {
     /// What `part` is now, in a few words.
     fn part_value(&self, part: Part) -> String {
         match part {
-            Part::Hilt => match self.blade_choice.hilt() {
-                Some(hilt) if self.has_sjk_hilts() => hilt.name.to_owned(),
-                _ => {
-                    let catalog = catalog_of(&self.loader);
-                    let first = self.saber.hilt_label(catalog, false);
-                    if self.saber.style() == SaberStyle::Dual {
-                        format!("{first}, {}", self.saber.hilt_label(catalog, true))
-                    } else {
-                        first.to_owned()
-                    }
+            Part::Hilt => {
+                let catalog = catalog_of(&self.loader);
+                let [first, second] = self.swords_held();
+                let hilt = |sword: Option<&'static crate::unlockables::Unlockable>, second| {
+                    sword.map_or_else(
+                        || self.saber.hilt_label(catalog, second),
+                        |sword| sword.shown_name(),
+                    )
+                };
+                let (first, second) = (hilt(first, false), hilt(second, true));
+                if self.saber.style() == SaberStyle::Dual && first != second {
+                    format!("{first}, {second}")
+                } else {
+                    first.to_owned()
                 }
-            },
+            }
             Part::Kyber => self.blade_choice.worn().map_or_else(
                 || {
                     crate::menu::classic::view::Sentence(blade_word(self.saber.color(false)))
                         .to_string()
                 },
-                |skin| skin.name.to_owned(),
+                |skin| skin.shown_name().to_owned(),
             ),
             Part::Sounds => self.sound_choice.label(self.blade_choice.worn()),
-            Part::Carried if self.holds_sword() => self.blade_choice.rest().label().to_owned(),
-            Part::Carried => "On your belt".to_owned(),
+            Part::Carried => self.blade_choice.rest().label().to_owned(),
         }
     }
 
@@ -498,7 +538,7 @@ impl PlayerMenu {
         let y = if above { ABOVE_Y } else { BELOW_Y };
         let [width, height] = CALLOUT;
         let token = PART_BASE + part as u16;
-        let open = self.bench.part == part;
+        let open = self.open_part_held() == part;
         let focused = open && self.saber_row(SaberRow::Part) == Some(self.selected);
         let hovered = self.canvas.token_hovered(token);
         let line = color::alpha(
@@ -545,10 +585,11 @@ impl PlayerMenu {
                 ),
             });
         }
+        let label = part.label(self.only_swords());
         text(
             &mut self.canvas,
             TextFamily::Body,
-            format_args!("{}", part.label()),
+            format_args!("{label}"),
             frame.rect(x + 18.0, y + 6.0, width - 36.0, 20.0),
             15.0 * s,
             color::muted(),
@@ -578,58 +619,56 @@ impl PlayerMenu {
         kit::heading(&mut self.canvas, frame, x, HEAD_Y, width, label);
     }
 
-    /// The hilts: the SJK ones the player has as tiles, then the game's in columns.
+    /// The saber or a sword, as tiles for a player who has one; then the game's hilts in
+    /// columns, or what the sword is.
     fn sjk_hilt_strip(&mut self, frame: &Frame) {
         let mut x = LEFT;
-        if let Some(row) = self.saber_row(SaberRow::SjkHilt) {
-            let width = HILT_TILE[0] * 2.0 + HILT_TILE_GAP;
+        if let Some(row) = self.saber_row(SaberRow::Sword) {
+            let width = SWORD_TILE[0] * 2.0 + SWORD_TILE_GAP;
             let area = [x - 12.0, STRIP_Y, width + 24.0, STRIP];
             if self.selected == row {
                 crate::menu::sjk::lit::focus_band(&mut self.canvas, frame, area);
             }
             self.canvas
                 .hit_region(row as u16, frame.rect(area[0], area[1], area[2], area[3]));
-            self.sjk_strip_heading(frame, x, width, "SJK hilts");
-            let worn = self.blade_choice.hilt().map(|hilt| hilt.id);
+            self.sjk_strip_heading(frame, x, width, "Saber or sword");
             // Three lines of two; past them the chosen one's line is kept in view.
-            let choices = self.sjk_hilt_choices();
-            let chosen = choices
-                .iter()
-                .position(|choice| choice.map(|hilt| hilt.id) == worn)
-                .unwrap_or(0);
+            let (choices, chosen) = (self.sword_choices(), self.sword_chosen());
             let first = (chosen / 2).saturating_sub(2) * 2;
             for (at, choice) in choices.iter().enumerate().skip(first).take(6) {
                 let place = at - first;
                 let tile = [
-                    x + (place % 2) as f32 * (HILT_TILE[0] + HILT_TILE_GAP),
-                    BODY_Y + (place / 2) as f32 * (HILT_TILE[1] + 6.0),
-                    HILT_TILE[0],
-                    HILT_TILE[1],
+                    x + (place % 2) as f32 * (SWORD_TILE[0] + SWORD_TILE_GAP),
+                    BODY_Y + (place / 2) as f32 * (SWORD_TILE[1] + 6.0),
+                    SWORD_TILE[0],
+                    SWORD_TILE[1],
                 ];
                 let (name, note, tint) = match choice {
-                    Some(hilt) => (
-                        hilt.name,
-                        match hilt.steel_skin {
-                            Some(_) if at == chosen && !self.holds_sword() => {
-                                "Its own kyber makes it steel"
-                            }
-                            Some(_) => "A steel sword",
-                            None => "Only SJK players see it",
-                        },
-                        hilt.tier.colour(),
-                    ),
-                    None => ("None", "The hilt from the game", color::muted()),
+                    Some(sword) => (sword.shown_name(), "A steel sword", sword.tier.colour()),
+                    None => ("Lightsaber", "A hilt and a kyber", color::text()),
                 };
                 self.sjk_choice_tile(
                     frame,
                     tile,
-                    SJK_HILT_BASE + at as u16,
+                    SWORD_BASE + at as u16,
                     at == chosen,
                     [name, note],
                     tint,
                 );
             }
             x += width + 40.0;
+        }
+        if self.only_swords()
+            && let Some(sword) = self.swords_held()[0]
+        {
+            self.sjk_strip_heading(frame, x, RIGHT - x, sword.shown_name());
+            let y = self.sjk_words(frame, [x, BODY_Y + 4.0], sword.description);
+            self.sjk_words(
+                frame,
+                [x, y + 14.0],
+                "Players without SJK see the lightsaber you had.",
+            );
+            return;
         }
         let area = [x - 12.0, STRIP_Y, RIGHT - x + 12.0, STRIP];
         if self.saber.style() == SaberStyle::Dual {
@@ -871,7 +910,7 @@ impl PlayerMenu {
         text(
             &mut self.canvas,
             TextFamily::Body,
-            format_args!("{}", skin.map_or("Stock blade", |skin| skin.name)),
+            format_args!("{}", skin.map_or("Stock blade", |skin| skin.shown_name())),
             frame.rect(x, y + height + 4.0, width, 22.0),
             15.0 * s,
             if chosen {
@@ -939,7 +978,6 @@ impl PlayerMenu {
 
     /// Where a sword goes when it is put away.
     fn sjk_carried_strip(&mut self, frame: &Frame) {
-        let s = frame.s;
         let Some(row) = self.saber_row(SaberRow::Rest) else {
             return;
         };
@@ -969,23 +1007,31 @@ impl PlayerMenu {
             );
         }
         let x = LEFT + width + 60.0;
-        let words = if self.holds_sword() {
-            "A steel sword is never switched off: put it away and it goes here, draw it and its light comes on. Every SJK player sees it where you choose."
-        } else {
-            "A lightsaber switches off and hangs on your belt. A steel sword, an SJK hilt with its own blade, is never switched off: it goes where you choose here."
-        };
-        for (line, words) in wrap(words, 62).enumerate() {
+        self.sjk_words(
+            frame,
+            [x, BODY_Y + 4.0],
+            "A steel sword is never switched off: put it away and it goes here, draw it and its light comes on. Every SJK player sees it where you choose.",
+        );
+    }
+
+    /// `words` in lines from `[x, y]` to the right edge; answers where they end.
+    fn sjk_words(&mut self, frame: &Frame, [x, y]: [f32; 2], words: &str) -> f32 {
+        let columns = ((RIGHT - x) / 14.0) as usize;
+        let mut end = y;
+        for words in wrap(words, columns) {
             text(
                 &mut self.canvas,
                 TextFamily::Body,
                 format_args!("{words}"),
-                frame.rect(x, BODY_Y + 4.0 + line as f32 * 28.0, RIGHT - x, 28.0),
-                19.0 * s,
+                frame.rect(x, end, RIGHT - x, 28.0),
+                19.0 * frame.s,
                 color::alpha(color::text(), 0.85),
                 FontWeight::Regular,
                 TextAlign::Start,
             );
+            end += 28.0;
         }
+        end
     }
 }
 

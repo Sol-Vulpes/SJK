@@ -9,6 +9,8 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 23/12/2026 | - | A sword is one thing, and My saber in the Collection
+- 26f2d22 |  | A sword is one thing: its blade brings its hilt, and hilts are for kybers
 + 23/12/2026 | - | Swords on the back, the saber page, a mixer for saber sounds
 - a64f6ce |  | Swords carried on the back, a page for the saber, and a mixer for its sounds
 + 22/12/2026 | - | Crash reports carry the crashed game's own log

@@ -109,8 +109,6 @@ pub(crate) struct Worn {
     pub(crate) sounds: crate::saber_sound_choice::SoundChoice,
     /// The finisher worn (`crate::finishers`), a catalogue id; `None` for none.
     pub(crate) finisher: Option<&'static str>,
-    /// The SJK hilt worn (`crate::sjk_hilts`), a catalogue id; `None` for the saber's own.
-    pub(crate) hilt: Option<&'static str>,
     /// Their own mix over those sounds (`crate::saber_mix`).
     pub(crate) mix: crate::saber_mix::Mix,
     /// Where they put a sword away (`crate::sword_carry`).
@@ -184,17 +182,18 @@ impl Worn {
                 .fold(0, |toys, bit| toys | bit),
             sounds: crate::saber_sound_choice::SoundChoice::parse(&look.saber_sounds),
             finisher: crate::finishers::get(&look.finisher).map(|finisher| finisher.id),
-            hilt: crate::sjk_hilts::get(&look.hilt).map(|hilt| hilt.id),
             mix: crate::saber_mix::Mix::parse(&look.saber_mix),
             sword_rest: crate::sword_carry::Rest::parse(&look.sword_rest),
         }
     }
 
-    /// The same look with the SJK hilt `setting` (`cg_saberHilt`) chooses, while the own
-    /// profile lists it (`owned`).
-    pub(crate) fn with_hilt(mut self, setting: &str, owned: impl Fn(&str) -> bool) -> Self {
-        self.hilt = crate::sjk_hilts::own(setting, owned);
-        self
+    /// The swords this look's sabers are, by the skin each wears; `None` for a lightsaber.
+    pub(crate) fn swords(&self) -> [Option<&'static crate::sjk_hilts::SjkHilt>; 2] {
+        let second = match self.second {
+            SecondSkin::Same => self.saber_skin,
+            SecondSkin::Own(skin) => skin,
+        };
+        [self.saber_skin, second].map(|skin| crate::sjk_hilts::sword(skin?))
     }
 
     /// The same look with the finisher `setting` (`cg_saberFinisher`) chooses, while the
@@ -275,7 +274,6 @@ impl Worn {
             options_off2: 0,
             sounds: Default::default(),
             finisher: None,
-            hilt: None,
             mix: Default::default(),
             sword_rest: Default::default(),
         }
@@ -347,13 +345,14 @@ impl Worn {
             // The tag goes on by the frame (`looks_frame.rs`): it is not part of [`Worn`].
             tag: None,
             finisher: self.finisher.unwrap_or_default().to_owned(),
-            hilt: self.hilt.unwrap_or_default().to_owned(),
+            // A hilt for a kyber, which this client has none of: a sword brings its own.
+            hilt: String::new(),
             saber_mix: self.mix.wire(),
             // The right shoulder is what a look without the field means; and it says
             // nothing of a player without a sword.
             sword_rest: match self.sword_rest {
                 crate::sword_carry::Rest::Back => String::new(),
-                _ if self.hilt.is_none() => String::new(),
+                _ if self.swords() == [None; 2] => String::new(),
                 rest => rest.word().to_owned(),
             },
         }
@@ -497,10 +496,10 @@ impl Looks {
         crate::finishers::get(self.shown(client)?.finisher?)
     }
 
-    /// The SJK hilt the player in `client` wears (`None` for none, and for a slot out of
-    /// range or muted on this PC).
-    pub(crate) fn hilt(&self, client: usize) -> Option<&'static crate::sjk_hilts::SjkHilt> {
-        crate::sjk_hilts::get(self.shown(client)?.hilt?)
+    /// The swords the player in `client` wears, one a saber (none for a slot out of range or
+    /// muted on this PC).
+    pub(crate) fn swords(&self, client: usize) -> [Option<&'static crate::sjk_hilts::SjkHilt>; 2] {
+        self.shown(client).map_or([None; 2], Worn::swords)
     }
 
     /// Whether the player in `client` has their Illuminate holocron lit (and is not

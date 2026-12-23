@@ -849,11 +849,14 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
   alone across the screen, large, and a drag turns it. The model does not stand on this page.
   From a game it is the page's own live preview; from the main menu it lies on the menu map's
   stage (`menu_stage`, `BENCH_SABER`). Four callouts point at its parts and say what each is
-  now: **Hilt** and **Kyber** above, **Sounds** and **Carried** below. The chosen one is gold,
+  now: **Hilt** and **Kyber** above, **Sounds** below; for a sword, which is one thing (Sol,
+  23/12/2026), **Sword** above, **Sounds** and **Carried** below. The chosen one is gold,
   and the strip under the rule holds what it can be. Single, Staff and Dual are at the top
   right, and Draw it again puts the blade away and lights it, with its sound. Up and Down
   go through Style, Part, the strip's rows and Draw; Left and Right change the row.
-  - **Hilt:** the SJK hilts held (None first: the hilt from the game), then the saber's hilts as a list, two
+  - **Hilt:** for a player with a sword, "Lightsaber" and each sword held as tiles: a sword
+    goes in both hands and the strip says what it is; Lightsaber brings back the kybers worn
+    before it. Then the saber's hilts as a list, two
     lists for Dual. The hilts come in the game's load order, as JoF EJK lists them
     (`legacy_saber_load_order`), the retail game's first under "Jedi Academy" with their
     count, the community's under "Community" (`HiltLines`; the rule in
@@ -871,7 +874,7 @@ on the 16:9 frame, dark behind the form on the left and clear over the model.
     (`cg_saberSkin2`; Dual's second colour with it).
   - **Sounds:** the whole set (Follow kyber, Stock sounds, the own mix once there is one, the
     eight SJK sets, the owned kybers), its four parts to hear, and Open the sounds page.
-  - **Carried:** where a sword is put away, over the right or left shoulder, low on the back
+  - **Carried** (a sword only): where it is put away, over the right or left shoulder, low on the back
     or on the hip (`cg_swordCarry`, [unlockables.md](unlockables.md#hilts)).
 - **Saber sounds, the mixer** (23/12/2026, Sol;
   [saber_mixer.rs](../crates/sjk-viewer/src/player_menu/saber_mixer.rs)): a page of its own,
@@ -2674,7 +2677,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   [collection_shaders.rs](../crates/sjk-viewer/src/collection_shaders.rs)): "14 of 166
   owned" (or why that is not known) over a line, beside the view switches (three bars:
   the list; four squares: the wall) and the kinds as pills: Saber with its count, Finishers and
-  Hilts (22/12/2026, [unlockables.md](unlockables.md#hilts), while one is listed). Under the line Owned (O), Chroma (C, the kybers that
+  "My saber", which opens Profile > Saber (23/12/2026). Under the line Owned (O), Chroma (C, the kybers that
   take the wearer's colour) and the search field (`/`, Ctrl+F) to the list's right
   edge; under them the tiers' strip: All, then each tier the player may see, the rarest
   first (Secret's first of all, only for a player who holds one), each its mark and name
@@ -3056,7 +3059,7 @@ Holocrons tab's Shop, a blade card's Forge link) open that kind directly.
   from Holocrons and kybers broken down", "DOOM coins, from the WHEEL OF DOOM"), and at the right "N spare copies worth M kyber
   shards", what Break down all duplicates would give (one copy of each kept, never a locked
   one, a medal's or a card's: the Forge's own sum). At y 354 the kind chips (All, Holocrons,
-  Dormant, Kybers, Finishers, Hilts, Tags, Cards, each with how many are held in all; keys 1 to 8
+  Dormant, Kybers, Finishers, Tags, Cards, each with how many are held in all; keys 1 to 7
   or a click show one kind alone) and the sort's segments (Tier, Name, Quantity) over the
   list, and the search field (`/`, Ctrl+F; [text_entry.rs](../crates/sjk-viewer/src/text_entry.rs))
   over the card. The list fills the left two thirds (to x 1188): 14 places 43 high from

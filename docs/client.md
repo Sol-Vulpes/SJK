@@ -1102,7 +1102,7 @@ or off from it) set it. Each level holds the ones below it:
 | Level | What goes |
 | --- | --- |
 | Minimal (1) | Other players' emotes (playing ones end) and toys, as for a muted player but seen and heard otherwise; the toys' own "See ..." switches, tags and GIF tags off; status balloon pictures return to stock; the playstyle badges over nameplates off (`cg_nameplatePlaystyle 0`, since 10/12/2026); every notification banner in a game, holocrons' included, waits until Tactical is off (holocron notifications went off until 16/11/2026, when the game menu's pop-up still showed the holocron) |
-| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers or SJK hilts, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
+| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers or SJK swords, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
 | Max (3) | Also the flat world (`r_flatWorld`), no server remaps (by default, below), and every other player drawn plain: in `cg_tacticalModel` (`kyle` by default, `model` or `model/skin`; a team game's red or blue kept), the default saber (the stock staff for a staff) in the default blue, without hat, cape or blade skin, as a [blocked player](hub-chat.md#blocking-a-player) is drawn, their names, chat and sounds untouched |
 
 **Server remaps under Tactical** (`cg_tacticalRemaps`, archived, default 3; Settings > Game
@@ -1241,7 +1241,7 @@ crossed order before the update): its settings are what that build left.
 Finishers gained their viewer's switch with it: `cg_finishers` (archived, on by default;
 Settings > Gameplay > Finishers) plays them on this PC; off, a saber kill leaves the body
 as the game does, while the finisher the player wears still goes to the hub
-([unlockables.md](unlockables.md#finishers)). So has `cg_sjkHilts` for the SJK hilts
+([unlockables.md](unlockables.md#finishers)). So has `cg_sjkHilts` for the swords
 (22/12/2026, [unlockables.md](unlockables.md#hilts)).
 
 Unit tests (`ejk_mode.rs`): every setting the mode names is registered, has a Settings row
@@ -7342,7 +7342,7 @@ vectors, with finite values bounded to +/-3600; invalid vectors use defaults:
 | `cg_holsteredStaffPos` | `0 0 0` | Back offset: bolt forward, right, up |
 | `cg_holsteredStaffAng` | `0 0 150` | Back pitch, yaw, roll |
 
-A sword (an SJK hilt with its own steel) does not use these: it goes on the back on
+A sword only SJK players see does not use these: it goes on the back on
 every server, or where `cg_swordCarry` says
 ([unlockables.md](unlockables.md#hilts)).
 

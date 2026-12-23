@@ -128,9 +128,6 @@ impl ViewerConsole {
             PanelAction::WearFinisher(id) => {
                 let _ = self.set_cvar(crate::finishers::CVAR, id);
             }
-            PanelAction::WearHilt(id) => {
-                let _ = self.set_cvar(crate::sjk_hilts::CVAR, id);
-            }
             PanelAction::WearSecond(id) => {
                 let _ = self.set_cvar(crate::looks::SECOND_CVAR, id);
             }
@@ -274,6 +271,7 @@ impl ViewerConsole {
                 self.close_collection_panel();
                 self.pending_servers = true;
             }
+            PanelAction::SaberPage => self.pending_saber_page = true,
             PanelAction::OpenHolocron(slot) => {
                 self.collection_panel_action(PanelAction::Hub(Tab::Holocrons));
                 self.holocrons_panel.open_on(slot);
@@ -347,6 +345,11 @@ impl ViewerConsole {
     /// The Toys tab asked to turn Quests on (`true`) or off, once.
     pub(crate) fn take_quests_request(&mut self) -> Option<bool> {
         self.pending_quests.take()
+    }
+
+    /// The Kybers page asked for the Profile screen's Saber page, once.
+    pub(crate) fn take_saber_page_request(&mut self) -> bool {
+        std::mem::take(&mut self.pending_saber_page)
     }
 
     /// An empty Collection or Holocrons page asked for the server list, once.
@@ -488,10 +491,6 @@ impl ViewerConsole {
             .unwrap_or_default()
             .to_owned();
         let gif_tags = self.bool_cvar(crate::tags::GIF_SHOW_CVAR) == Some(true);
-        let hilt = self
-            .text_cvar(crate::sjk_hilts::CVAR)
-            .unwrap_or_default()
-            .to_owned();
         let finisher = self
             .text_cvar(crate::finishers::CVAR)
             .unwrap_or_default()
@@ -577,7 +576,6 @@ impl ViewerConsole {
                 tag: &tag,
                 tag_finish: &tag_finish,
                 finisher: &finisher,
-                hilt: &hilt,
                 gif_tags,
                 favourites: &favourites,
             };
@@ -610,7 +608,6 @@ impl ViewerConsole {
             tag: &tag,
             tag_finish: &tag_finish,
             finisher: &finisher,
-            hilt: &hilt,
             gif_tags,
             favourites: &favourites,
         };
@@ -792,7 +789,7 @@ impl ViewerConsole {
         self.collection_panel.open_loadouts_for_shot(store);
     }
 
-    /// Show the Shaders tab's Finishers or Hilts page, for a world shot.
+    /// Show the Shaders tab's Finishers page, for a world shot.
     #[cfg(test)]
     pub(crate) fn preview_extras(&mut self, page: super::collection_panel::SaberPage) {
         self.collection_panel.show_extras(page);

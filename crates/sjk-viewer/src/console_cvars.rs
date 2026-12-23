@@ -1374,16 +1374,10 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "The kyber your second saber wears, by unlock id; empty for the same as the first (cg_saberSkin), stock for the stock blade",
         ),
         CvarDefinition::new(
-            crate::sjk_hilts::CVAR,
-            "",
-            archive,
-            "The SJK hilt over your saber's own, by unlock id (hilt_anduril), worn once your SJK profile holds it; only SJK players see it; empty for none",
-        ),
-        CvarDefinition::new(
             crate::sjk_hilts::SHOW_CVAR,
             true,
             archive,
-            "Draw SJK hilts, yours and other players' (off: everyone holds the saber they chose in the game)",
+            "Draw the swords only SJK players see, yours and other players' (off: everyone holds the saber they chose in the game)",
         ),
         CvarDefinition::new(
             crate::finishers::CVAR,

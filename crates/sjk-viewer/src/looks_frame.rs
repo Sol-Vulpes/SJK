@@ -86,7 +86,6 @@ impl GpuState {
             let second_setting = text(crate::looks::SECOND_CVAR);
             let sounds = text(crate::saber_sound_choice::CVAR);
             let finisher = text(crate::finishers::CVAR);
-            let hilt = text(crate::sjk_hilts::CVAR);
             let mix = text(crate::saber_mix::CVAR);
             let rest = text(crate::sword_carry::CVAR);
             self.looks
@@ -107,7 +106,6 @@ impl GpuState {
                 .with_second(&second_setting, &held_options, owned)
                 .with_sounds(&sounds, owned)
                 .with_finisher(&finisher, owned)
-                .with_hilt(&hilt, owned)
                 .with_mix(&mix, owned)
                 .with_sword_rest(&rest);
             let debug = self
@@ -120,7 +118,6 @@ impl GpuState {
                     .with_second(&second_setting, &options, |_| true)
                     .with_sounds(&sounds, |_| true)
                     .with_finisher(&finisher, |_| true)
-                    .with_hilt(&hilt, |_| true)
                     .with_mix(&mix, |_| true)
                     .with_sword_rest(&rest)
             } else if crate::saber_lab::active() {
@@ -130,7 +127,6 @@ impl GpuState {
                     .with_second(&second_setting, &options, lab)
                     .with_sounds(&sounds, lab)
                     .with_finisher(&finisher, owned)
-                    .with_hilt(&hilt, owned)
                     .with_mix(&mix, lab)
                     .with_sword_rest(&rest)
             } else {

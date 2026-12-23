@@ -2455,7 +2455,7 @@ catalogue is `crate::finishers` (`finishers.rs`), the hub's the unlocks of kind 
 - **Wearing:** one at a time, `cg_saberFinisher` (archived, empty for none), worn and sent
   only while the own profile lists it. Collection > Kybers has a Finishers pill beside
   Saber (and Body, to come): its page lists each finisher as a card, Equip or Unequip
-  while held, how to get it otherwise. (Since 22/12/2026 Body's place is [Hilts](#hilts).)
+  while held, how to get it otherwise. (Since 23/12/2026 "My saber" is in Body's place: it opens Profile > Saber.)
 - **Seeing them:** `cg_finishers` (archived, on by default; Settings > Gameplay >
   Finishers, 22/11/2026) plays finishers on this PC, the player's own and others'. Off,
   `observe_saber_kills` counts the kills as seen and starts none, so a saber kill leaves the
@@ -2471,28 +2471,27 @@ catalogue is `crate::finishers` (`finishers.rs`), the hub's the unlocks of kind 
 
 ## Hilts
 
-Sol's decision, 22/12/2026: saber hilts, and whole swords, of SJK's own, that only SJK
-players see. The game server and every other client keep the saber the player chose in the
+Sol's decision, 22/12/2026: whole swords of SJK's own, each a hilt and a steel blade, that
+only SJK players see. The game server and every other client keep the saber the player chose in the
 game (`saber1`, `saber2`), so its moves, reach and hits are that saber's. The client's
 catalogue is `crate::sjk_hilts` (`sjk_hilts.rs`), the hub's the unlocks of kind `hilt`; the
 models are in the hub's `sjk_hilts` pack.
 
 - **Anduril** (`hilt_anduril`, Secret): a longsword's winged guard, leather grip and fan
-  pommel. With the Anduril blade (306) it is the whole sword, its blade a model of steel;
-  any other blade comes out of its guard as light. A Solar copy of SJK Alpha 005 (Slash)
+  pommel, its blade (306) a model of steel. A Solar copy of SJK Alpha 005 (Slash)
   brings it, as it brings the blade; the hub keeps that in `cards::CARD_HILTS`.
 - **Vibroblade** and **Vibrosword** (`hilt_vibroblade`, `hilt_vibrosword`, Secret, given by
   hand for now): bronze motor housings over an upturned guard, coils alight behind the vents
-  and a readout of the tremor (animated shaders with `glow` stages), each a whole sword with
-  the blade of its name. Modelled and painted by the hub's `scripts/vibro_hilts.py`; about
+  and a readout of the tremor (animated shaders with `glow` stages), with the blades of their
+  names (307, 308). Modelled and painted by the hub's `scripts/vibro_hilts.py`; about
   27,000 triangles each, painted at 2048. Their metal is what it mirrors with the paint blended over it, the
   paint's alpha saying how matt it is.
   Seen from its back a thin sword hides its own lit edge, so there the edge's light spills
   round it (`sig_vol`): nobody faces a blade they cannot see. `sjk_hilts_up_close`
-  (`world_shot_sjk_hilts.rs`) takes both swords in a local match, from the sides, swung, as
-  they are lit and on the game's own hilt.
+  (`world_shot_sjk_hilts.rs`) takes both swords in a local match, from the sides, swung and as
+  they are lit.
 - **Carrying a sword** (22/12/2026, Sol's test: the edge looked backward, and a sword of metal
-  is not switched off): `sword_carry.rs`, only while the hilt's own blade skin is worn.
+  is not switched off): `sword_carry.rs`, for every sword.
   - The edge looks ahead of its wearer at rest and leads each cut of an attack, a backhand's
     too: the hilt turns round its blade, as a wrist would do it, and the blade itself stays
     where the animation puts it. A sword with two edges (`SjkHilt::edges`) turns a quarter at
@@ -2506,13 +2505,16 @@ models are in the hub's `sjk_hilts` pack.
     (`g_duelWeaponDisable` in a duel) takes the saber away, and on a body, which keeps its
     sword in the hand.
   - `swords_are_carried` (`world_shot_sjk_hilts.rs`) takes it all in a local match.
-- **Wearing:** one at a time, `cg_saberHilt` (archived, empty for none), worn and sent only
-  while the own profile lists it. Collection > Kybers has a Hilts pill beside Saber and
-  Finishers, with the finishers' cards; a Secret hilt is listed only for its holders, and the
-  pill shows only while a hilt is listed. The Inventory lists hilts too. It goes over each
-  single saber the player holds, two when they hold two; a staff, or a saber of several
-  blades, keeps its own (`HiltCatalog::takes_hilt`).
-- **Seeing them:** `cg_sjkHilts` (archived, on by default; Settings > Gameplay > SJK hilts).
+- **Wearing:** a sword is one thing (Sol, 23/12/2026): its blade skin (`cg_saberSkin`,
+  `cg_saberSkin2` for a second saber) brings its hilt (`sjk_hilts::sword`), and neither goes
+  with anything else. Hilts are for kybers: a sword has neither to choose. There is no
+  setting, no page and no Inventory row for a sword's hilt; the hub's `hilt_` unlocks that
+  come with a sword are left unlisted. Profile > Saber offers "Lightsaber" and the swords held
+  ([sjk-ui.md](sjk-ui.md)); Collection > Kybers equips one as any kyber, and shows it whole
+  on the stage. Each of two sabers goes by its own skin, so a sword and a lightsaber can be
+  held together; a staff, or a saber of several blades, keeps its own hilt
+  (`HiltCatalog::takes_hilt`).
+- **Seeing them:** `cg_sjkHilts` (archived, on by default; Settings > Gameplay > SJK swords).
   Off, everyone holds the saber they chose. EJK mode and Tactical Medium turn it off, and a
   muted player is drawn without theirs.
 - **Drawing:** a player's saber is named for both, `single_1+hilt_anduril`
@@ -2530,10 +2532,9 @@ models are in the hub's `sjk_hilts` pack.
   its shader. The client turns it a quarter round the blade, so its edge lies along the hilt's
   Y, from where the carrying above turns it. Then
   an entry in `sjk_hilts::CATALOGUE`, one in the hub's catalogue, and the files in the pack.
-- **The look:** the hilt goes to the hub as the look's `hilt` and comes back to other
-  players in presence and look events. A hub before 22/12/2026 refuses the field
-  (`bad_body`): the look goes again without it. A hilt the key does not hold
-  (`hilt_not_unlocked`) is left out until the profile changes. Clients before ignore it.
+- **The look:** other players' swords come from the kyber in their look (`saber`, `saber2`):
+  nothing more is sent, so a hub that knows the skin is enough. The look's `hilt` field stays
+  in the protocol for hilts that go with a kyber; this client sends none.
 
 <a id="medal-shaders"></a>
 

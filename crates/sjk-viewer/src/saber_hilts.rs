@@ -227,7 +227,7 @@ impl HiltCatalog {
     ) {
         self.steel_skins = crate::sjk_hilts::CATALOGUE
             .iter()
-            .filter_map(|hilt| Some((hilt.steel_skin?, number(hilt.steel_skin?)?)))
+            .filter_map(|hilt| Some((hilt.skin, number(hilt.skin)?)))
             .collect();
         for (name, hilt) in &mut self.hilts {
             if let Some(steel) = &mut hilt.steel {
@@ -458,9 +458,7 @@ fn steel_skin(
     skins: &BTreeMap<&'static str, crate::saber_skins::SkinIndex>,
     name: &str,
 ) -> Option<crate::saber_skins::SkinIndex> {
-    skins
-        .get(crate::sjk_hilts::split(name)?.1.steel_skin?)
-        .copied()
+    skins.get(crate::sjk_hilts::split(name)?.1.skin).copied()
 }
 
 /// How many edges the steel of the hilt worn in `name` has.

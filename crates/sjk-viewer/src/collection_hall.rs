@@ -601,14 +601,12 @@ impl Panel {
                         let shaders = count(Tab::Shaders);
                         summary.count = shaders.label();
                         summary.share = share(shaders);
-                        // The hilts have no tile of their own: their pill is on this page.
-                        summary.new = self.marks.new_count()
-                            + self.kind_new(crate::collection_seen::Kind::Hilt);
+                        summary.new = self.marks.new_count();
                         let worn =
                             crate::shader_marks::worn_of(inputs.setting, inputs.second, owned);
                         let blade = |skin: &'static Unlockable, note| art::Blade {
                             id: Some(skin.id),
-                            name: skin.name.to_owned(),
+                            name: skin.shown_name().to_owned(),
                             colour: skin.tier.colour(),
                             tier: Some(skin.tier),
                             note,
@@ -1261,7 +1259,7 @@ impl Panel {
         };
         let worn = crate::shader_marks::worn_of(inputs.setting, inputs.second, owned);
         let (blade, blade_colour, blade_tier) = match worn[0].and_then(unlockables::blade_skin) {
-            Some(skin) => (skin.name, skin.tier.colour(), Some(skin.tier)),
+            Some(skin) => (skin.shown_name(), skin.tier.colour(), Some(skin.tier)),
             None => ("Stock blade", inputs.stock, None),
         };
         let held = |id: &str| inputs.holdings.debug() || inputs.holdings.unlock(id).is_some();
@@ -1269,10 +1267,7 @@ impl Panel {
             .and_then(crate::finishers::get)
             .map(|finisher| finisher.name);
         let tag = crate::tags::get(inputs.tag.trim()).map(|tag| tag.name);
-        let hilt = crate::sjk_hilts::own(inputs.hilt, held)
-            .and_then(crate::sjk_hilts::get)
-            .map(|hilt| hilt.full_name);
-        let rest: Vec<&str> = [hilt, finisher, tag].into_iter().flatten().collect();
+        let rest: Vec<&str> = [finisher, tag].into_iter().flatten().collect();
         // Under "Wearing now", over the model's head: below it they stood over its feet.
         let ts = crate::text::style::current().scale.max(1.0);
         let lines_top = GRID_Y + 26.0 * ts;

@@ -298,6 +298,8 @@ pub(crate) struct ViewerConsole {
     pending_quests: Option<bool>,
     /// An empty Collection page asked for the server list (15/11/2026).
     pending_servers: bool,
+    /// The Kybers page asked for the Profile screen's Saber page (23/12/2026).
+    pending_saber_page: bool,
     /// The Monitor toy is on, mirrored as [`Self::illuminate_lit`] is.
     monitor_on: bool,
     /// The Toys tab asked to turn the Monitor on (`true`) or off, not yet taken.

@@ -4227,7 +4227,7 @@ pub(crate) static ALL: [Unlockable; 308] = [
         description: "The Flame of the West, Slash's idea: a true sword of bright steel, its name cut down it in silver runes that flash on a swing and blaze on a clash. Lit, seven broken shards of light draw together and are one blade again.",
         how_to_get: "Comes with a Solar copy of Slash's card (SJK Alpha 005), for as long as you hold it. Never found, sold or traded.",
     },
-    // 22/12/2026, Sol: the two vibroweapons of the Old Republic, each with an SJK hilt of its own.
+    // 22/12/2026, Sol: the two vibroweapons of the Old Republic, whole swords as Anduril.
     Unlockable {
         id: "saber_vibroblade",
         number: 307,
@@ -4255,6 +4255,16 @@ pub(crate) static ALL: [Unlockable; 308] = [
         how_to_get: PERSONAL_THANKS,
     },
 ];
+
+impl Unlockable {
+    /// Its name on a page: a sword's without the "blade" its unlock ends in, for it is whole.
+    pub(crate) fn shown_name(&self) -> &'static str {
+        match crate::sjk_hilts::sword(self.id) {
+            Some(_) => self.name.trim_end_matches(" blade"),
+            None => self.name,
+        }
+    }
+}
 
 /// The unlockable `id` names (spaces round it and case ignored), if this client knows it.
 pub(crate) fn find(id: &str) -> Option<&'static Unlockable> {

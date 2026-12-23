@@ -458,7 +458,7 @@ fn held_words(word: &str, count: u32) -> String {
 
 impl Row {
     fn name(self) -> &'static str {
-        self.skin.map_or("Stock blade", |skin| skin.name)
+        self.skin.map_or("Stock blade", |skin| skin.shown_name())
     }
 
     /// The colour its name is always drawn in, if it has one (DOOM's red,
@@ -705,10 +705,6 @@ impl Panel {
         }
         self.shader_numbers = inputs.holdings.debug();
         self.extras_worn = super::finishers::worn(inputs);
-        if self.saber_page == SaberPage::Hilts && self.saber_page.counts(inputs).1 == 0 {
-            // No hilt is listed (any more): their pill is gone too.
-            self.saber_page = SaberPage::Shaders;
-        }
         if self.saber_page.is_extra() {
             let owned = unlockables::blade_skins()
                 .filter(|skin| inputs.holdings.unlock(skin.id).is_some())
@@ -2704,13 +2700,13 @@ impl Panel {
             crate::saber_skins::Pair::Staff => ("1st half", "Other half"),
         };
         let first = inputs.holdings.worn_blade_skin(inputs.setting);
-        let first_name = first.map_or("Stock blade", |skin| skin.name);
+        let first_name = first.map_or("Stock blade", |skin| skin.shown_name());
         let second_name = match inputs.second.trim() {
             "" => "Same as the 1st",
             crate::looks::STOCK_SECOND => "Stock blade",
             id => unlockables::blade_skin(id)
                 .filter(|skin| inputs.holdings.unlock(skin.id).is_some())
-                .map_or("Same as the 1st", |skin| skin.name),
+                .map_or("Same as the 1st", |skin| skin.shown_name()),
         };
         let (width, height) = (236.0, 52.0);
         for (index, (word, name, token)) in [
