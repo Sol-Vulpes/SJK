@@ -2274,6 +2274,18 @@ as far either way; the manifest word) and a probe on an installed rig's back hai
 gravity 800 changed its bends 2.7 degrees on average with `shape` and 7.2 without. Not tried in
 a game.
 
+## Rig models blink and shut their eyes when dead (25/12/2026)
+
+25/12/2026, `feat/rig-blink` based on `main` `ac68196a3`. Rig models kept their eyes open where
+stock heads blink (`CG_G2PlayerHeadAnims`), dead or alive. A `lid <joint> <degrees> [<down>
+[<forward>]]` line in `sjk_rig.cfg` now names a joint that shuts an eye; the lids follow the
+stock head timers (a blink every 4 to 8 seconds, now and then a wink), eased, and stay shut on
+a dead player and on the body left behind ([rig-models.md](rig-models.md#eyelids)). Rigs without
+such a line are unchanged. Covered by unit tests (the timers' shut eyes, the turn and slide, the
+easing, death, a playing clip, the manifest line). The turn was tried outside the engine on an
+installed rig with one joint per lid: 25 degrees on the upper and -6 on the lower lid shut both
+eyes, from the front and the side. Not tried in a game.
+
 ## Rig model eyes follow the look target (19/11/2026)
 
 19/11/2026, `feat/rig-eye-look` based on `main` `afd16b60`. A rig model's `sjk_rig.cfg` can

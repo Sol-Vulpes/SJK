@@ -167,6 +167,40 @@ fn an_eyes_line_names_the_joints_that_look() {
 }
 
 #[test]
+fn lid_lines_shut_the_eyes_of_the_dead_but_not_under_a_clip() {
+    let parsed = manifest("lid head 30\nlid lid_r -6 0.4\n");
+    let named: Vec<_> = parsed
+        .lids
+        .iter()
+        .map(|line| (line.joint.as_str(), line.degrees, line.down))
+        .collect();
+    assert_eq!(named, [("head", 30.0, 0.0), ("lid_r", -6.0, 0.4)]);
+    assert!(Manifest::parse("lid head").is_err());
+
+    let load = |text: &str| RigModel::fit(rig(), "", &manifest(text), &driver()).unwrap();
+    let bones = vec![identity_rows(); driver().bones.len()];
+    let palette = |rig: &RigModel, dead: bool, play: Option<ClipPlay>| {
+        let mut scratch = Scratch::default();
+        scratch.shut_eyes([dead; 2], dead);
+        rig.pose_after(&bones, play, &mut scratch, None);
+        scratch.palette
+    };
+    let (plain, lidded) = (load(""), load("lid head 30"));
+    assert!(!plain.wants_shut_eyes() && lidded.wants_shut_eyes());
+    assert_eq!(palette(&plain, true, None), palette(&lidded, false, None));
+    assert_ne!(palette(&plain, true, None), palette(&lidded, true, None));
+    let nod = ClipPlay {
+        clip: 0,
+        time: 0.5,
+        weight: 1.0,
+    };
+    assert_eq!(
+        palette(&lidded, true, Some(nod)),
+        palette(&lidded, false, Some(nod))
+    );
+}
+
+#[test]
 fn outline_lines_are_read_in_order_and_a_bad_one_rejects_the_manifest() {
     let parsed = manifest("outline 0.4 #2a1a1a\noutline Hair 0.3\noutline Eyes none\n");
     let named: Vec<_> = parsed

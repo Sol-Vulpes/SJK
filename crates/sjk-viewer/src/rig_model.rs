@@ -197,6 +197,8 @@ pub(crate) struct Manifest {
     pub(crate) layers: Vec<(String, String, Option<f32>)>,
     /// The `eyes` line's joints, which turn towards the player's look target ([`eyes`]).
     pub(crate) eyes: Vec<String>,
+    /// `lid` lines: the joints that shut the eyes, and how ([`lids`]).
+    pub(crate) lids: Vec<lids::Line>,
     /// `roundlight` lines: a glTF material lit as if round ([`round_normals`]), and how
     /// much (0 to 1).
     pub(crate) rounds: Vec<(String, f32)>,
@@ -356,6 +358,7 @@ impl Manifest {
             dynamic: Vec::new(),
             layers: Vec::new(),
             eyes: Vec::new(),
+            lids: Vec::new(),
             rounds: Vec::new(),
             outlines: Vec::new(),
         };
@@ -419,6 +422,7 @@ impl Manifest {
                 ["eyes", joints @ ..] if !joints.is_empty() => manifest
                     .eyes
                     .extend(joints.iter().map(|joint| (*joint).to_owned())),
+                ["lid", rest @ ..] => manifest.lids.push(lids::parse(rest).ok_or_else(bad)?),
                 ["outline", rest @ ..] => manifest
                     .outlines
                     .push(outline::parse(rest).ok_or_else(bad)?),
@@ -750,6 +754,8 @@ pub(crate) struct RigModel {
     chains: dynamics::Chains,
     /// The joints that look at the player's look target.
     eyes: eyes::Eyes,
+    /// The joints that shut the eyes.
+    lids: lids::Lids,
     /// Its own clips.
     pub(crate) clips: Vec<Clip>,
     /// The installed emotes' clips made on other rigs ([`Self::borrow_clips`]), played
@@ -1480,6 +1486,21 @@ impl RigModel {
             })
             .collect();
         let eyes = eyes::Eyes::new(&joints, &eye_joints);
+        let lid_joints: Vec<(usize, &lids::Line)> = manifest
+            .lids
+            .iter()
+            .filter_map(|line| {
+                let found = joint_index(&line.joint);
+                if found.is_none() {
+                    crate::log::progress(format_args!(
+                        "rig model {base}: {MANIFEST}: no joint {:?} for a lid",
+                        line.joint
+                    ));
+                }
+                found.map(|joint| (joint, line))
+            })
+            .collect();
+        let lids = lids::Lids::new(&joints, &lid_joints);
         // Alignments first (an `As` entry reads another's), then the driven joints.
         let mut aligned: Vec<Option<Mat3A>> = vec![None; joints.len()];
         for entry in &map {
@@ -1668,6 +1689,7 @@ impl RigModel {
             lift: manifest.lift,
             chains,
             eyes,
+            lids,
             clips,
             borrowed: Vec::new(),
             surfaces,
@@ -1746,6 +1768,11 @@ impl RigModel {
         !self.eyes.is_empty()
     }
 
+    /// Whether it has lids, so [`Scratch::shut_eyes`] is worth calling.
+    pub(crate) fn wants_shut_eyes(&self) -> bool {
+        !self.lids.is_empty()
+    }
+
     /// Whether a chain floats in water, so [`Scratch::swim_in`] is worth calling.
     pub(crate) fn wants_water(&self) -> bool {
         !self.chains.is_empty() && self.chains.wants_water()
@@ -1788,6 +1815,7 @@ impl RigModel {
             blended,
             dynamics: chain_state,
             eyes: eye_state,
+            lids: lid_state,
             look,
             ground: found_ground,
             water: found_water,
@@ -1820,6 +1848,7 @@ impl RigModel {
         }
         let ground = planted.map(|(ground, _)| ground);
         *blended = false;
+        let mut clip_share = 0.0;
         if let Some(play) = play.filter(|play| play.weight > 0.0)
             && self.play_pose(play.clip, play.time, lent, clip)
         {
@@ -1846,6 +1875,7 @@ impl RigModel {
                 };
             }
             *blended = true;
+            clip_share = play.weight.min(1.0);
         }
         // Seated, its hands go where the driver's rest; before the chains, which hang from
         // the arms and torso as drawn.
@@ -1859,6 +1889,10 @@ impl RigModel {
             // The target where the eyes stand before the lift raises the rig.
             let target = look.map(|point| point - Vec3A::Z * self.lift);
             self.eyes.turn(pose, eye_state, target, step);
+        }
+        if !self.lids.is_empty() {
+            self.lids
+                .shut(&self.joints, pose, lid_state, 1.0 - clip_share, step);
         }
         if !self.chains.is_empty() {
             // The ground where the chains stand before the lift raises the rig.
@@ -2124,6 +2158,8 @@ pub(crate) struct Scratch {
     dynamics: dynamics::State,
     /// The actor's eye turns, and the point they look at, in the model's space.
     eyes: eyes::State,
+    /// Its lids, and what the game wants of them.
+    lids: lids::State,
     look: Option<Vec3A>,
     /// The ground under the actor in the model's space: a point on it and its upward normal.
     ground: Option<(Vec3A, Vec3A)>,
@@ -2173,6 +2209,12 @@ impl Scratch {
     /// The point the actor's eyes look at, in the model's space (`None`: straight ahead).
     pub(crate) fn look_at(&mut self, point: Option<[f32; 3]>) {
         self.look = point.map(Vec3A::from_array);
+    }
+
+    /// Which eyes are to be shut, `[left, right]`, and whether that is because the player is
+    /// `dead`: the rig's lids ease there.
+    pub(crate) fn shut_eyes(&mut self, shut: [bool; 2], dead: bool) {
+        self.lids.want(shut, dead);
     }
 
     /// The ground under the actor ([`ground_plane`]), which its colliding chains stay above;
@@ -2313,6 +2355,8 @@ mod dynamics;
 mod eyes;
 #[path = "rig_grip.rs"]
 mod grip;
+#[path = "rig_lids.rs"]
+mod lids;
 #[path = "rig_outline.rs"]
 pub(crate) mod outline;
 #[path = "rig_rest.rs"]

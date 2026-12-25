@@ -136,6 +136,8 @@ impl FloatRandom {
 #[derive(Clone, Copy, Debug)]
 pub struct LegacyHeadAnimTimers {
     blink: f32,
+    /// The blink in progress is a wink.
+    wink: bool,
     frown: f32,
     aux: f32,
     random: FloatRandom,
@@ -146,6 +148,7 @@ impl LegacyHeadAnimTimers {
     pub const fn new(seed: u32) -> Self {
         Self {
             blink: 0.0,
+            wink: false,
             frown: 0.0,
             aux: 0.0,
             random: FloatRandom(seed),
@@ -157,6 +160,12 @@ impl LegacyHeadAnimTimers {
         self.blink < 0.0
     }
 
+    /// Which eyes are shut now, `[left, right]`: by a blink, a wink or death. For a model
+    /// whose eyelids are its own, which cannot take [`BlinkChange::eye_angles`].
+    pub fn shut_eyes(&self) -> [bool; 2] {
+        [self.blinking(), self.blinking() && !self.wink]
+    }
+
     /// Step the timers at cgame's `cg.time` (`CG_G2PlayerHeadAnims`).
     pub fn step(&mut self, time_millis: i64, dead: bool) -> HeadAnimStep {
         let time = time_millis as f32;
@@ -165,6 +174,7 @@ impl LegacyHeadAnimTimers {
             // "Dead people close their eyes and don't make faces!" The eye bones keep
             // what they have; the blink ends on the first living frame.
             self.blink = -1.0;
+            self.wink = false;
             step.face = Some(FaceAnimation::Dead);
             return step;
         }
@@ -181,6 +191,7 @@ impl LegacyHeadAnimTimers {
         } else if self.blink < time {
             let wink = self.random.flrand((0.0, 1.0)) > WINK_THRESHOLD;
             step.blink = Some(BlinkChange::Shut { wink });
+            self.wink = wink;
             self.blink = -(time + BLINK_SHUT_MILLIS);
         }
         // `S_GetVoiceVolume` is 0: not talking, so the aux and frown timers run.
@@ -266,6 +277,35 @@ mod tests {
         let winks = shuts.iter().filter(|wink| **wink).count();
         let share = winks as f32 / shuts.len() as f32;
         assert!((0.03..0.07).contains(&share), "{winks} of {}", shuts.len());
+    }
+
+    #[test]
+    fn the_shut_eyes_follow_blinks_winks_and_death() {
+        let mut timers = LegacyHeadAnimTimers::new(99);
+        assert_eq!(timers.shut_eyes(), [false; 2]);
+        let (mut shut, mut winks) = ([false; 2], 0);
+        for time in 1_000..1_000_000 {
+            match timers.step(time, false).blink {
+                Some(BlinkChange::Shut { wink }) => {
+                    shut = [true, !wink];
+                    winks += u32::from(wink);
+                }
+                Some(BlinkChange::Open) => shut = [false; 2],
+                None => {}
+            }
+            assert_eq!(timers.shut_eyes(), shut, "at {time}");
+        }
+        assert!(winks > 0);
+        // Killed in the middle of a wink: both eyes.
+        let mut time = 1_000_000;
+        while timers.shut_eyes() != [true, false] {
+            timers.step(time, false);
+            time += 1;
+        }
+        timers.step(time, true);
+        assert_eq!(timers.shut_eyes(), [true; 2]);
+        timers.step(time + 1, false);
+        assert_eq!(timers.shut_eyes(), [false; 2]);
     }
 
     #[test]

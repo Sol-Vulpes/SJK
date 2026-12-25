@@ -365,7 +365,8 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
     }
     // `CG_G2PlayerHeadAnims` follows the player angles: blinks and the face's
     // expressions. A rig model maps the stock skeleton onto its own bones, whose eyes
-    // a stock blink would turn the wrong way, so it keeps its face.
+    // a stock blink would turn the wrong way: the same timers shut the lids its manifest
+    // names instead, if any, and it makes no faces. A body's eyes stay shut.
     if mesh.animator.humanoid() && !mesh.corpse_pool && mesh.preview.rig.is_none() {
         let dead = dead(snapshot, mesh.entity_id, mesh.entity_id == local_entity);
         mesh.animator.head_anims(
@@ -374,6 +375,18 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
             presentation_time,
             dead,
         );
+    }
+    if mesh.animator.humanoid()
+        && mesh
+            .preview
+            .rig
+            .as_ref()
+            .is_some_and(|rig| rig.wants_shut_eyes())
+    {
+        let dead =
+            mesh.corpse_pool || dead(snapshot, mesh.entity_id, mesh.entity_id == local_entity);
+        let shut = mesh.animator.shut_eyes(presentation_time, dead);
+        mesh.preview.rig_pose.shut_eyes(shut, dead);
     }
     mesh.animator.requested = Some(state);
     Ok(())
