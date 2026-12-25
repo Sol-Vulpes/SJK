@@ -346,6 +346,13 @@ impl LegacyGhoul2Animator {
         }
     }
 
+    /// Step the head timers as [`Self::head_anims`] does but leave the skeleton as it is,
+    /// for a model drawn on other bones: which eyes are shut now, `[left, right]`.
+    pub fn shut_eyes(&mut self, time_millis: i64, dead: bool) -> [bool; 2] {
+        self.head_timers.step(time_millis, dead);
+        self.head_timers.shut_eyes()
+    }
+
     /// `CG_G2SetHeadAnim`: `G2API_SetBoneAnim` on `face` at `cg.time`, without
     /// `BONE_ANIM_BLEND`, every frame the expression lasts, so it holds its first frame
     /// and plays on once cgame stops setting it (`FACE_DEAD` then freezes on its last

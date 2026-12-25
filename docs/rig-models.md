@@ -452,6 +452,23 @@ turning with the eye would drag the skin round it. The turn comes after the anim
 any clip and before the dynamic chains. A joint the line names that the glTF does not have
 is logged when the model loads.
 
+### Eyelids
+
+A `lid <joint> <degrees> [<down> [<forward>]]` line names a joint that shuts an eye, one line
+per lid. The stock head blinks by turning its `leye` and `reye` bones (`CG_G2SetHeadBlink`),
+which a rig does not follow; its lids blink on the same timers instead: every 4 to 8 seconds
+for 300 ms, now and then a wink (the left eye alone: the lids at +X in the glTF), and they
+fall shut over half a second when the player dies and stay shut on the body. A blink eases in
+and out over 80 ms, the blend time the stock call passes along.
+
+The line says what shut looks like: the joint turned by `degrees` about the model's
+left-right axis, its front down when positive, then slid `down` and `forward` by game units,
+both 0 when left out. An upper lid takes a positive turn, a lower lid a small negative one,
+for example `lid L_eye_lid_upper_mid 25` with `lid L_eye_lid_lower_mid -6`. Joints under a
+lid (lashes) go along. A joint without weights shuts nothing, so look at the skin weights
+first: some face rigs come with lid joints no vertex follows. While an emote's clip plays the
+face is the clip's, and a rig without `lid` lines keeps its eyes open as before.
+
 ### Round light (anime faces)
 
 A face modelled for anime is drawn flat in its own engine: its nose, lips and cheeks carry
@@ -655,6 +672,7 @@ in the hand by 0.05. Other held poses it touches: kneeling (`BOTH_KNEES1`), ridi
 | Rig surfaces put in the shared vertex buffer | `append_rig_mesh` in [actor_load.rs](../crates/sjk-viewer/src/actor_load.rs) |
 | Per-frame pose and palette upload (GPU and CPU paths) | [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `rig_skin_records` in [gpu_skinning.rs](../crates/sjk-viewer/src/gpu_skinning.rs) |
 | Eyes on the look target | `Eyes` and `turn` in [rig_eyes.rs](../crates/sjk-viewer/src/rig_eyes.rs), `look_point` and `Scratch::look_at` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs) |
+| Eyelids that blink and shut on the dead | `Lids`, `State` and `shut` in [rig_lids.rs](../crates/sjk-viewer/src/rig_lids.rs), `Scratch::shut_eyes` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs) |
 | Dynamic joints (tails, capes), their settings and body capsules | `Settings`, `Capsule`, `Chains`, `simulate` and `on_the_ground` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs), `ground_under` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `ground_plane` and `Scratch::stand_on` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `dynamic_settings` and `body_capsules` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `RigModel::pose_after` |
 | Feet planted on the driver's ground | `Feet`, `Soles`, `sole`, `RigModel::with_feet`, `with_soles` and `planted` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), the ignored tests `feet_against_the_driver` and `walk_against_the_driver` |
 | Outlines: lines, shells, their shader | `parse`, `shells` and `mount` in [rig_outline.rs](../crates/sjk-viewer/src/rig_outline.rs), `RigModel::load`, the vertex colour in `rig_gpu_vertex` ([actor_load.rs](../crates/sjk-viewer/src/actor_load.rs)) |
@@ -685,6 +703,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `scale <n>` or `scale auto` | game units per glTF metre | `auto` |
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
+| `lid <joint> <degrees> [<down> [<forward>]]` | this joint shuts an eye in a blink and on the dead: turned that far, its front down, then slid by game units (see [Eyelids](#eyelids)) | none; 0, 0 |
 | `roundlight <material> [<share>]` | that glTF material is lit as if round, its normals turned by the share (0 to 1) out from its middle (see [Round light](#round-light-anime-faces)) | none; share 0.7 |
 | `outline <width> [#rrggbb]`, `outline <material> <width> [#rrggbb]`, `outline <material> none` | a toon outline round every surface, or one glTF material's own, width in game units (see [Outlines](#outlines)) | none; black |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
@@ -696,7 +715,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`, `float`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`, `float`, `lid`) does not load at all,
 rather than dropping that line.
 
 ### Variants
