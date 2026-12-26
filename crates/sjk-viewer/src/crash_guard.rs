@@ -15,7 +15,9 @@
 //!   game waits for that, so the report is on disk before the game ends and neither
 //!   the launcher nor the next start writes a second, vaguer one;
 //! - when the game ended with its marker still there and no report of its own (a fast
-//!   fail, which no handler sees, or the game killed), it keeps one with the exit code;
+//!   fail, which no handler sees, or the game killed), it keeps one with the exit code,
+//!   unless Windows was shutting down or logging off, which closes the game like any
+//!   other program (the guard asks to be ended after it);
 //! - when the game froze (its freeze watchdog, `hang_watch`, asked through
 //!   [`record_freeze`]), the guard writes a dump of the running game, walks every
 //!   thread's stack, deletes the dump and writes the stacks to `freeze-<pid>.txt`
@@ -336,13 +338,16 @@ mod guard {
             failed: Mutex::new(None),
             froze: Mutex::new(None),
         });
+        sjk_crash_guard::end_after_the_game();
         let exit = sjk_crash_guard::watch(Path::new(socket), pid, guard.clone());
-        finish(&guard, exit.ok());
+        finish(&guard, exit.ok(), sjk_crash_guard::session_ending());
     }
 
     /// After the game ended with `exit`: a report from its exit code when it left its
-    /// marker and no report, and its marker gone.
-    fn finish(guard: &Guard, exit: Option<u32>) {
+    /// marker and no report, and its marker gone. No report when Windows was `ending` the
+    /// session (a shutdown, a restart, logging off) and closed the game with everything
+    /// else, unless the exit code is an error's: that game was crashing or frozen.
+    fn finish(guard: &Guard, exit: Option<u32>, ending: bool) {
         // Still there: the game had not recovered from the freeze it recorded.
         let freeze_file = freeze_path(&guard.dir, guard.pid);
         let stacks = std::fs::read_to_string(&freeze_file).ok();
@@ -354,7 +359,8 @@ mod guard {
         }
         let reported = guard.reported.load(Ordering::Relaxed)
             || sjk_identity::crash::written_by(&guard.dir, guard.pid);
-        if !reported {
+        let closed = ending && exit.is_none_or(|code| code < 0xC000_0000);
+        if !reported && !closed {
             // Without an exit code the next start's look at the marker says what it can.
             let Some(code) = exit else {
                 return;
@@ -412,7 +418,10 @@ mod guard {
             std::fs::create_dir_all(config.path().join("logs")).unwrap();
             std::fs::write(
                 config.path().join("logs/session.log"),
-                "[      0.1] first\n[      9.0] newest line\n",
+                format!(
+                    "SJK dev session started 22/12/2026 12:00 UTC (pid {pid})\n\
+                     [      0.1] first\n[      9.0] newest line\n"
+                ),
             )
             .unwrap();
             std::fs::create_dir_all(&dir).unwrap();
@@ -447,7 +456,7 @@ mod guard {
                 ..Crash::default()
             };
             guard.crashed(Ok(crash));
-            finish(&guard, Some(0xC000_0005));
+            finish(&guard, Some(0xC000_0005), false);
             let reports = pending(&dir);
             assert_eq!(
                 reports.len(),
@@ -474,7 +483,7 @@ mod guard {
         fn an_end_without_a_crash_is_reported_with_its_exit_code_once() {
             let (_config, dir) = session(52);
             let guard = guard(&dir, 52);
-            finish(&guard, Some(0xC000_0409));
+            finish(&guard, Some(0xC000_0409), false);
             let reports = pending(&dir);
             assert_eq!(reports.len(), 1);
             assert!(
@@ -484,7 +493,39 @@ mod guard {
             );
             assert!(!crash_report::marker_path(&dir, 52).exists());
             // A clean exit leaves no marker: nothing more.
-            finish(&guard, Some(0));
+            finish(&guard, Some(0), false);
+            assert_eq!(pending(&dir).len(), 1);
+        }
+
+        #[test]
+        fn another_sessions_log_stays_out_of_the_report() {
+            let (config, dir) = session(62);
+            std::fs::write(
+                config.path().join("logs/session.log"),
+                "SJK dev session started 18/12/2026 12:00 UTC (pid 5)\n[   1854.4] days old\n",
+            )
+            .unwrap();
+            finish(&guard(&dir, 62), Some(0xCFFF_FFFF), false);
+            let reports = pending(&dir);
+            assert_eq!(reports.len(), 1);
+            assert_eq!(
+                reports[0].log, "stale marker line",
+                "the marker's own lines"
+            );
+        }
+
+        #[test]
+        fn a_game_windows_closed_with_the_session_is_no_crash() {
+            // Shutting down: whatever code Windows ended it with, and its marker goes.
+            for (pid, exit) in [(58, Some(0)), (59, Some(0x4001_0004)), (60, None)] {
+                let (_config, dir) = session(pid);
+                finish(&guard(&dir, pid), exit, true);
+                assert!(pending(&dir).is_empty(), "{exit:?}");
+                assert!(!crash_report::marker_path(&dir, pid).exists());
+            }
+            // A game that stopped answering first is still reported.
+            let (_config, dir) = session(61);
+            finish(&guard(&dir, 61), Some(0xCFFF_FFFF), true);
             assert_eq!(pending(&dir).len(), 1);
         }
 
@@ -499,7 +540,7 @@ mod guard {
             };
             sjk_identity::crash::write_pending(&dir, &own).unwrap();
             let guard = guard(&dir, 53);
-            finish(&guard, Some(101));
+            finish(&guard, Some(101), false);
             assert_eq!(pending(&dir).len(), 1);
             assert!(!crash_report::marker_path(&dir, 53).exists());
         }
@@ -530,7 +571,7 @@ mod guard {
                 stacks.starts_with("Main thread 3, no frame for 8 s:\n"),
                 "{stacks}"
             );
-            finish(&guard, Some(0xCFFF_FFFF));
+            finish(&guard, Some(0xCFFF_FFFF), false);
             let reports = pending(&dir);
             assert_eq!(reports.len(), 1);
             let report = &reports[0];
@@ -563,7 +604,7 @@ mod guard {
             guard.froze(Ok(freeze()));
             // The game recovered: it removed the stacks (`forget_freeze`).
             std::fs::remove_file(freeze_path(&dir, 56)).unwrap();
-            finish(&guard, Some(1));
+            finish(&guard, Some(1), false);
             let reports = pending(&dir);
             assert_eq!(reports.len(), 1);
             assert!(!reports[0].message.contains("stopped responding"));
@@ -576,7 +617,7 @@ mod guard {
             let guard = guard(&dir, 57);
             guard.froze(Ok(freeze()));
             std::fs::remove_file(crash_report::marker_path(&dir, 57)).unwrap();
-            finish(&guard, Some(0));
+            finish(&guard, Some(0), false);
             assert!(pending(&dir).is_empty());
             assert!(!freeze_path(&dir, 57).exists());
         }
@@ -586,7 +627,7 @@ mod guard {
             let (_config, dir) = session(54);
             let guard = guard(&dir, 54);
             guard.message(SEND, &[0]);
-            finish(&guard, Some(1));
+            finish(&guard, Some(1), false);
             assert!(pending(&dir).is_empty());
             assert!(dir.join("last-crash.txt").exists());
         }
@@ -619,7 +660,8 @@ mod tests {
         );
         assert_eq!(
             exit_message(1, 3, Some("the dump could not be written")),
-            "SJK closed with exit code 1, caught by the crash guard after 3 s\n\
+            "SJK closed with exit code 1: ended from outside (Task Manager or another \
+             program), caught by the crash guard after 3 s\n\
              No crash dump: the dump could not be written"
         );
     }

@@ -34,9 +34,27 @@ pub(crate) struct Season {
     pub(crate) folders: &'static [&'static str],
     /// Edits of it published before edits carried their season, which no folder tells.
     pub(crate) edits: &'static [Pinned],
+    /// Its first and last day, `(month, day)`, on this computer's clock (it may run over
+    /// the new year). The map's edits do not ask: they are taken off the hub instead.
+    pub(crate) days: [(u8, u8); 2],
+    /// Whether light snow falls over the SJK UI's main page in it
+    /// ([`crate::menu::sjk::effects::snow`]).
+    pub(crate) snow: bool,
     /// What the season is and where it comes from.
     #[allow(dead_code)]
     pub(crate) why: &'static str,
+}
+
+impl Season {
+    /// Whether it is on at `(month, day)`.
+    fn covers(&self, day: (u8, u8)) -> bool {
+        let [first, last] = self.days;
+        if first <= last {
+            (first..=last).contains(&day)
+        } else {
+            day >= first || day <= last
+        }
+    }
 }
 
 /// One edit of a season, by its map, its BSP checksum and its id (ids are kept when a
@@ -62,6 +80,8 @@ pub(crate) const SEASONS: &[Season] = &[Season {
               sjk_xmas props, all published 04/12/2026 in Kushina's Christmas session (hub \
               revision 7 read 10/12/2026)",
     }],
+    days: [(12, 1), (1, 6)],
+    snow: true,
     why: "Kushina's Christmas decorations: the hub pack sjk_xmas (04/12/2026, 24 props) \
           placed on 12 maps from 04/12/2026, temporary (Sol: the pack leaves the hub after \
           the season)",
@@ -72,6 +92,11 @@ pub(crate) fn find(id: &str) -> Option<&'static Season> {
     SEASONS
         .iter()
         .find(|season| season.id.eq_ignore_ascii_case(id))
+}
+
+/// The season on at `month` and `day`, if any.
+pub(crate) fn on(month: u8, day: u8) -> Option<&'static Season> {
+    SEASONS.iter().find(|season| season.covers((month, day)))
 }
 
 /// What the editor and the edits list call season `id`: its name, or the id of a season

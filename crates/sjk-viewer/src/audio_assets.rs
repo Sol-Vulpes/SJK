@@ -446,7 +446,7 @@ impl GameAudio {
                 if resolved.starts_with("music/") {
                     self.output.decode_music(handle, &asset.bytes, extension);
                 } else {
-                    self.output.decode(handle, &asset.bytes, extension);
+                    self.output.decode_file(handle, &asset.bytes, &resolved);
                 }
                 self.handles.insert(resolved.clone(), handle);
                 if let Some(without) = resolved

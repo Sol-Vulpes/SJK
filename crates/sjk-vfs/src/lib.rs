@@ -4,10 +4,12 @@ mod cache_identity;
 mod path;
 mod pk3_directory;
 mod pk3_fingerprint;
+mod pk3_source;
 pub use cache_identity::AssetCacheIdentity;
 pub use pk3_directory::{
     ASSETS_DIRECTORY, assets_folders, pk3_search_order, pk3_search_order_merged,
 };
+pub use pk3_source::{OpenPk3s, open_pk3s};
 
 pub use path::{VirtualPath, VirtualPathError};
 
@@ -18,11 +20,12 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{
-    Arc, Mutex,
+    Arc,
     atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
 use md4::{Digest, Md4};
+use pk3_source::Pk3Source;
 
 const DEFAULT_MAX_ASSET_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -106,10 +109,13 @@ impl Pk3Fingerprint {
             path: archive_path.to_owned(),
             source,
         })?;
-        let archive = zip::ZipArchive::new(file).map_err(|source| VfsError::Zip {
-            path: archive_path.to_owned(),
-            source,
-        })?;
+        // The directory is parsed in reads of a few bytes.
+        let archive = zip::ZipArchive::new(io::BufReader::with_capacity(64 * 1024, file)).map_err(
+            |source| VfsError::Zip {
+                path: archive_path.to_owned(),
+                source,
+            },
+        )?;
         let entry_crcs = pk3_fingerprint::catalog(archive).map_err(|source| VfsError::Io {
             operation: "read PK3 checksum catalogue",
             path: archive_path.to_owned(),
@@ -202,9 +208,11 @@ impl VirtualFileSystem {
         self.add_mount(source.name.clone(), Arc::new(source))
     }
 
+    /// Mounts a PK3 over what is mounted already. One that something else in the process
+    /// still mounts is not read again while its file stays the same ([`pk3_source`]).
     pub fn mount_pk3(&mut self, archive: impl AsRef<Path>) -> Result<MountId, VfsError> {
-        let source = Pk3Source::open(archive.as_ref(), |_| true)?;
-        self.add_mount(source.name.clone(), Arc::new(source))
+        let source = Pk3Source::shared(archive.as_ref())?;
+        self.add_mount_as(source.name.clone(), source.cache_identity, source)
     }
 
     /// Mounts an archive with only the entries `keep` accepts: the others are
@@ -432,6 +440,17 @@ impl VirtualFileSystem {
         name: Arc<str>,
         source: Arc<dyn AssetSourceBackend>,
     ) -> Result<MountId, VfsError> {
+        self.add_mount_as(name, cache_identity::next(), source)
+    }
+
+    /// [`Self::add_mount`] for a source other file systems may hold under the same
+    /// `cache_identity`.
+    fn add_mount_as(
+        &mut self,
+        name: Arc<str>,
+        cache_identity: u64,
+        source: Arc<dyn AssetSourceBackend>,
+    ) -> Result<MountId, VfsError> {
         let id = MountId(self.next_mount_id);
         self.next_mount_id = self
             .next_mount_id
@@ -441,7 +460,7 @@ impl VirtualFileSystem {
             id,
             name,
             source,
-            cache_identity: cache_identity::next(),
+            cache_identity,
         });
         Ok(id)
     }
@@ -464,6 +483,10 @@ trait AssetSourceBackend: Send + Sync {
     /// The size of `path` in bytes, without reading it; `None` when it cannot be told.
     fn size(&self, path: &VirtualPath) -> Option<u64>;
     fn entry_count(&self) -> usize;
+    /// A PK3's own path and its checksum, `None` for any other source.
+    fn pk3_checksum(&self) -> Option<(i32, &Path)> {
+        None
+    }
     fn append_paths(&self, output: &mut BTreeSet<VirtualPath>);
     /// The name `path` has in this source, letter case kept.
     fn original_name(&self, path: &VirtualPath) -> Option<String>;
@@ -656,142 +679,6 @@ impl AssetSourceBackend for DirectorySource {
             .collect();
         components.reverse();
         Some(components.join("/"))
-    }
-}
-
-struct Pk3Source {
-    name: Arc<str>,
-    archive_path: PathBuf,
-    entries: HashMap<VirtualPath, usize>,
-    archive: Mutex<zip::ZipArchive<File>>,
-}
-
-impl Pk3Source {
-    fn open(
-        archive_path: &Path,
-        mut keep: impl FnMut(&VirtualPath) -> bool,
-    ) -> Result<Self, VfsError> {
-        let archive_path = archive_path.canonicalize().map_err(|source| VfsError::Io {
-            operation: "canonicalize PK3",
-            path: archive_path.to_owned(),
-            source,
-        })?;
-        let file = File::open(&archive_path).map_err(|source| VfsError::Io {
-            operation: "open PK3",
-            path: archive_path.clone(),
-            source,
-        })?;
-        let archive = zip::ZipArchive::new(file).map_err(|source| VfsError::Zip {
-            path: archive_path.clone(),
-            source,
-        })?;
-        let mut entries = HashMap::new();
-
-        // Like OpenJK codemp FS_LoadZipFile, mount from the central directory.
-        // Opening each local header here makes an unused broken map prevent
-        // startup. Payload/header validation belongs in read(). file_names()
-        // and by_index() use the same central-directory index order.
-        for (index, name) in archive.file_names().enumerate() {
-            if name.ends_with(['/', '\\']) {
-                continue;
-            }
-
-            let virtual_path =
-                VirtualPath::new(name).map_err(|source| VfsError::InvalidArchivePath {
-                    archive: archive_path.clone(),
-                    entry: name.to_owned(),
-                    source,
-                })?;
-            if !keep(&virtual_path) {
-                continue;
-            }
-            // A later entry wins, matching the VFS mount precedence rule.
-            entries.insert(virtual_path, index);
-        }
-
-        let name: Arc<str> = archive_path.to_string_lossy().into_owned().into();
-        Ok(Self {
-            name,
-            archive_path,
-            entries,
-            archive: Mutex::new(archive),
-        })
-        .inspect(|_| {
-            LIVE_PK3_ARCHIVES.fetch_add(1, Ordering::Relaxed);
-        })
-    }
-}
-
-impl Drop for Pk3Source {
-    fn drop(&mut self) {
-        LIVE_PK3_ARCHIVES.fetch_sub(1, Ordering::Relaxed);
-    }
-}
-
-impl AssetSourceBackend for Pk3Source {
-    fn cacheable(&self) -> bool {
-        true
-    }
-    fn read(&self, path: &VirtualPath, max_bytes: u64) -> Result<Option<Vec<u8>>, VfsError> {
-        let Some(index) = self.entries.get(path).copied() else {
-            return Ok(None);
-        };
-        let mut archive = self.archive.lock().map_err(|_| VfsError::Io {
-            operation: "lock PK3",
-            path: self.archive_path.clone(),
-            source: io::Error::other("PK3 reader lock was poisoned"),
-        })?;
-        let mut entry = archive.by_index(index).map_err(|source| VfsError::Zip {
-            path: self.archive_path.clone(),
-            source,
-        })?;
-        ensure_size(path, entry.size(), max_bytes)?;
-
-        let mut bytes = Vec::with_capacity(entry.size().min(usize::MAX as u64) as usize);
-        entry
-            .by_ref()
-            .take(max_bytes.saturating_add(1))
-            .read_to_end(&mut bytes)
-            .map_err(|source| VfsError::Io {
-                operation: "decompress PK3 asset",
-                path: self.archive_path.clone(),
-                source,
-            })?;
-        ensure_size(path, bytes.len() as u64, max_bytes)?;
-        Ok(Some(bytes))
-    }
-
-    fn contains(&self, path: &VirtualPath) -> bool {
-        self.entries.contains_key(path)
-    }
-
-    fn size(&self, path: &VirtualPath) -> Option<u64> {
-        let index = self.entries.get(path).copied()?;
-        let mut archive = self.archive.lock().ok()?;
-        // The raw entry: its header gives the size, nothing is inflated.
-        Some(archive.by_index_raw(index).ok()?.size())
-    }
-
-    fn entry_count(&self) -> usize {
-        self.entries.len()
-    }
-
-    fn append_paths(&self, output: &mut BTreeSet<VirtualPath>) {
-        output.extend(self.entries.keys().cloned());
-    }
-
-    fn original_name(&self, path: &VirtualPath) -> Option<String> {
-        let index = self.entries.get(path).copied()?;
-        let archive = self.archive.lock().ok()?;
-        archive
-            .name_for_index(index)
-            .map(|name| name.replace('\\', "/"))
-    }
-
-    fn append_in_order(&self, output: &mut Vec<VirtualPath>) {
-        let mut entries: Vec<_> = self.entries.iter().collect();
-        entries.sort_unstable_by_key(|(_, index)| **index);
-        output.extend(entries.into_iter().map(|(path, _)| path.clone()));
     }
 }
 

@@ -16,7 +16,8 @@
 //! ([`DrawCommand::PushTransform`]). None draws a pass, a texture or a blur of its own.
 //!
 //! The gallery's second page's elements (a glowing edge, a shimmer, a decrypt, a ticker,
-//! flip words, focus cards, a dock and a press with its ripple) are in [`elements`].
+//! flip words, focus cards, a dock and a press with its ripple) are in [`elements`]; the
+//! main page's snow around Christmas in [`snow`].
 
 use super::{Frame, color, text};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
@@ -25,6 +26,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(crate) mod elements;
 pub(crate) mod live;
+pub(crate) mod snow;
 
 /// The setting that turns the flourishes on or off.
 pub(crate) const CVAR: &str = "ui_effects";

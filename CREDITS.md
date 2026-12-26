@@ -1283,7 +1283,7 @@ Blackwolf's VisionJK rebuild of the JA+ 2.4 B7 server module from its Linux bina
 `g_mod japlus`): JA+'s settings and their defaults and the `jp_cinfo` bits come from it,
 and its behaviour is ported into SJK's own code, not its source.
 
-Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 67 pull
+Kushina ([kushinaSJK](https://github.com/kushinaSJK)), contributor and player, has 69 pull
 requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK)); her
 ideas are under [Ideas](#ideas):
@@ -1416,7 +1416,7 @@ into SJK ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author
   Hormorn drew the JoF and {{S}} clan artwork, every other player wears the standard one.
 
 Sanjisan ([crazyidiot400-cyber](https://github.com/crazyidiot400-cyber)), contributor and
-player, has 10 pull requests merged into SJK
+player, has 11 pull requests merged into SJK
 ([all of them](https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3Acrazyidiot400-cyber));
 Sanjisan's ideas are under [Ideas](#ideas):
 
@@ -1466,6 +1466,9 @@ falling blossoms like the Spectral's, and a branch with a flower where the blade
 (and one day a wooden hilt). Sol built it as the Varykino Blossom, a Mythical saber shader
 (blade 166, 21/10/2026), with all of it but the hilt, which waits for custom hilts.
 Kushina also gave the idea of the Angel blade (05/11/2026).
+
+Erenea, a player, had the idea of `devmap` starting in any game type, as in the original
+game; Sanjisan built it (PR #522, 22/12/2026).
 
 Foshin, a player, gave the idea of the blade that came back as the Malachor Rose
 (blade 300, 07/11/2026), the 131st blade of Creyon's round.
@@ -1592,6 +1595,10 @@ and the world's resolution count the screen's points, as in EternalJK.
 
 Blep, a player, reported that a whisper ending with a backslash left unencrypted
 through the game server; Sol fixed it (26/10/2026).
+
+Figo (about 255 ms) and Toad (about 145 ms), players, tested the builds of Kushina's high
+ping helper on live servers in December 2026 (PRs #518 and #521); the gap it measures and
+how far it carries other players on come from their reports.
 
 ## Tools
 

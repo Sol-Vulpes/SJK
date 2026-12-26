@@ -181,7 +181,7 @@ def instructions(platform, revision, name="SJK", repository=DEFAULT_REPOSITORY, 
                        "SJK also looks inside the Mac edition's app bundle in Steam's library. If it is\n"
                        "not found, extract into a GameData folder holding base/ copied from a Windows\n"
                        "installation (assets0.pk3 through assets3.pk3).\n"
-                       "macOS builds are experimental: they have not been played on a Mac yet.",
+                       "macOS builds are experimental: reports are welcome.",
     }[platform]
     label = f"{name} {version}" if version else f"{name} playtest build"
     return f"""{label} - {platform}
@@ -204,8 +204,8 @@ Close {name} before replacing its executables; retain your {profile} folder when
 
 REQUIREMENTS
 {requirements}
-This is a playtest build. Startup checks do not establish full GPU/gameplay
-compatibility on every system. Windows graphical runtime testing is still pending.
+Keep the graphics driver up to date. On a laptop with two graphics cards, let {name}
+use the fast one.
 
 SOURCE AND LICENSES
 {repository}/tree/{revision}

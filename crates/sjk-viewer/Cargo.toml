@@ -16,6 +16,8 @@ sjk-game-stores.workspace = true
 # The graphics card's video memory, for the small-card settings (`video_memory.rs`);
 # read on Windows only (the crate answers None elsewhere).
 sjk-gpu-memory.workspace = true
+# The dark a new window has before the graphics card draws in it (`window_start.rs`).
+sjk-window-background.workspace = true
 sjk-pipeline-cache.workspace = true
 bytemuck = { version = "1.25.0", features = ["derive"] }
 glam = "0.33.0"

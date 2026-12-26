@@ -214,9 +214,15 @@ pub(crate) struct HudOverlay {
     pub(crate) flag_status: flag_status::State,
     score_text: String,
     snapshot_text: String,
+    /// The game HUD draws the player's score beside its Force gauge
+    /// ([`crate::menu_hud::MenuHud::draws_score`]).
+    pub(crate) menu_score: bool,
 
     inventory_bits: u32,
     selector: Option<sjk_client::selection::SelectionView>,
+    /// A selector world shots show whatever the player carries.
+    #[cfg(test)]
+    pub(crate) shot_selector: Option<sjk_client::selection::SelectionView>,
     /// The Force selector is the retail icon bar ([`force_wheel`]), not the list.
     force_wheel_bar: bool,
     /// The bar's map-lifetime pictures.
@@ -499,6 +505,7 @@ impl HudOverlay {
             flag_status: flag_status::State::default(),
             score_text: String::with_capacity(80),
             snapshot_text: String::with_capacity(96),
+            menu_score: false,
 
             inventory_bits: 0,
             values: None,
@@ -516,6 +523,8 @@ impl HudOverlay {
             weapon_shown_ms: None,
             weapon_alpha: 0.0,
             selector: None,
+            #[cfg(test)]
+            shot_selector: None,
             force_wheel_bar: false,
             force_wheel_icons: [None; force_wheel::ICONS],
             extension_icons_tried: 0,
@@ -970,6 +979,14 @@ impl HudOverlay {
             self.feats
                 .emit(&mut self.draw_list, viewport, hero_scale, font, self.theme);
             self.place_from(Element::Feats, start, viewport);
+            // A vote's card stands in the same place: the medals show under it.
+            if let Some(vote) = self.element_bounds.get(Element::Vote)
+                && let Some(medals) = self.draw_list.bounds_from(start)
+                && vote.overlaps(medals)
+            {
+                let down = vote.bottom() + 10.0 * hero_scale - medals.y;
+                self.draw_list.translate_from(start, 0.0, down);
+            }
             let start = self.draw_list.len();
             self.flag_status
                 .emit(&mut self.draw_list, viewport, &self.icons, visibility);
@@ -1075,7 +1092,14 @@ impl HudOverlay {
             &self.draw_list,
             |id| self.resolve_text(id),
             |id, _| text_values::retail_font(id),
-            |_| crate::text::CodePalette::Game,
+            // The vote's card is dark, as the menus: a black name must read on it.
+            |id| {
+                if vote::TEXTS.contains(&id.0) {
+                    crate::text::CodePalette::Legible
+                } else {
+                    crate::text::CodePalette::Game
+                }
+            },
             (vertices, font),
             viewport,
             crate::text::TextStyle::NEUTRAL,

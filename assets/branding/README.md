@@ -12,7 +12,7 @@ both are in git history.)
 | File | Size | Used by |
 | --- | --- | --- |
 | `sjk-logo.png` | 1024, transparent | The emblem's layers at rest, with a share of its lights and bloom, for anything large |
-| `sjk-logo-512.png` | 512, transparent | README and release notes |
+| `sjk-logo-512.png` | 512, transparent | README and release notes, and the dark screen of a long start (`window_start/words.rs`) |
 | `emblem-logo.png` | 1024, transparent | The menu emblem's body ([emblem.rs](../../crates/sjk-viewer/src/menu/emblem.rs)): the 3D starburst straight on, without what turns, the sword or bloom |
 | `emblem-ticks.png`, `emblem-dots.png`, `emblem-neon.png` | 512, additive | The dish's three turning rings as light, framed on the dish alone (0.68 of the emblem's 2.2 units): ticks, dots, and the four neon arcs with their glints |
 | `emblem-top.png` | 1024, transparent | The sword and the band's brackets, drawn over the rings |

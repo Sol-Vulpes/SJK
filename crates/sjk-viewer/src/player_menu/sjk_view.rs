@@ -11,6 +11,11 @@
 //!
 //! Positions are pixels of the SJK UI's 16:9 frame ([`Frame`]).
 
+#[path = "saber_bench.rs"]
+pub(crate) mod bench;
+#[path = "saber_mixer.rs"]
+pub(super) mod mixer;
+
 use super::force::{GT_TEAM, NextLevel, POWER_NAMES, POWER_NOTES};
 use super::force_icons::{power_texture, side_texture};
 use super::rows::{
@@ -32,13 +37,12 @@ const TABS: [&str; 3] = ["Character", "Saber", "Force"];
 
 /// The top bar's middle line; the tabs stand under it ([`crate::profile_hub::tabs`]).
 const BAR_Y: f32 = 87.0;
-/// The form's column, its rows' top and height, where a row's name starts
-/// and where its control ends, and a control's usual width.
+/// The form's column, its rows' top and height, where a row's control
+/// ends, and a control's usual width.
 const COLUMN_X: f32 = 96.0;
 const COLUMN_WIDTH: f32 = 664.0;
 const ROWS_TOP: f32 = 214.0;
 const ROW: f32 = 52.0;
-const LABEL_X: f32 = COLUMN_X + 22.0;
 const CONTROL_RIGHT: f32 = COLUMN_X + COLUMN_WIDTH - 10.0;
 const CONTROL_WIDTH: f32 = 330.0;
 /// A control's height inside its row.
@@ -95,64 +99,30 @@ const HILT_SCROLL: u16 = 1_090;
 /// second's to `HILT_BASE + HILT_STRIDE + i`.
 const HILT_BASE: u16 = 1_100;
 const HILT_STRIDE: u16 = 300;
-/// A hilt list's sub-heading, its rows' height and how many show: six of two
-/// columns for Single and Staff, four for each of Dual's two lists side by side,
-/// which leave room for both blades.
+/// A hilt list's sub-heading, its rows' height and how many show.
 const HILT_HEAD: f32 = 32.0;
 const HILT_ROW: f32 = 34.0;
-const HILT_ROWS: usize = 6;
-const DUAL_HILT_ROWS: usize = 3;
+const HILT_ROWS: usize = 7;
 /// The hilt search's field, at the right of the lists' heading line: beside one
 /// list's heading, and beside Dual's "Left hand".
 const SEARCH_WIDTH: f32 = 240.0;
 const DUAL_SEARCH_WIDTH: f32 = 160.0;
-/// The blade choice's swatches (the Collection's, shrunk) and the gap between
-/// them, from `SKIN_X` so that the ones shown (at most `SKIN_SHOWN` of the stock
-/// blade and every blade skin owned, scrolled to keep the chosen one in view)
-/// end at the controls' edge.
-const SKIN_HEIGHT: f32 = 44.0;
-const SKIN_WIDTH: f32 = SKIN_HEIGHT * 400.0 / 224.0;
-const SKIN_GAP: f32 = 6.0;
-/// A chroma's mark in its blade swatch's corner.
-const CHROMA_MARK: f32 = 14.0;
-const SKIN_SHOWN: usize = 6;
-const SKIN_X: f32 =
-    CONTROL_RIGHT - SKIN_SHOWN as f32 * SKIN_WIDTH - (SKIN_SHOWN - 1) as f32 * SKIN_GAP;
+/// A chroma's mark in its blade tile's corner.
+const CHROMA_MARK: f32 = 16.0;
 /// Blade choice `i` (0 the stock blade) answers to `SKIN_BASE + i`.
 const SKIN_BASE: u16 = 7_300;
-/// The blade row's wheel area and its arrows, which browse it a row's width at a time.
+/// The blade tiles' wheel area and scrollbar.
 const SKIN_SCROLL: u16 = 7_797;
 /// The Sounds row's Preview button.
 const SOUND_PREVIEW: u16 = 7_790;
 /// Its width, left of the row's ‹ › control.
 const PREVIEW_WIDTH: f32 = 118.0;
-const SKIN_PREV: u16 = 7_798;
-const SKIN_NEXT: u16 = 7_799;
 /// The blade row's switch between the first blade and the second (two sabers or a
 /// staff): "1" answers to `SKIN_TARGET`, "2" to the next.
 const SKIN_TARGET: u16 = 7_791;
-/// The switch's two chips: their side, the gap between them, and the room left of the
-/// swatches' first chevron.
+/// The switch's two chips: their side and the gap between them.
 const TARGET_CHIP: f32 = 24.0;
 const TARGET_GAP: f32 = 4.0;
-const TARGET_RIGHT: f32 = SKIN_X - 18.0;
-
-/// The first of the blade choices the row shows: the chosen one kept third from
-/// the left where it can be, the window never past either end.
-fn skin_window(chosen: usize, count: usize) -> usize {
-    chosen
-        .saturating_sub(2)
-        .min(count.saturating_sub(SKIN_SHOWN))
-}
-
-/// Hilt lines a list shows for `style`.
-fn hilt_rows(style: SaberStyle) -> usize {
-    if style == SaberStyle::Dual {
-        DUAL_HILT_ROWS
-    } else {
-        HILT_ROWS
-    }
-}
 
 /// A hilt list's lines when the retail game's hilts are told from the community's
 /// (the rule in `AGENTS.md`): the retail ones under a "Jedi Academy" line, the
@@ -387,8 +357,14 @@ impl PlayerMenu {
                 color: color::alpha(color::space(), 0.5),
             });
         }
-        scrims(&mut self.canvas, viewport, &frame);
-        if in_game || self.model_lifted() {
+        let bench = self.page == ProfilePage::Saber;
+        if bench {
+            let mixing = self.is_mixing();
+            bench_scrims(&mut self.canvas, viewport, &frame, mixing);
+        } else {
+            scrims(&mut self.canvas, viewport, &frame);
+        }
+        if (in_game && !bench) || self.model_lifted() {
             self.sjk_preview(&frame);
         }
         self.sjk_top(&frame);
@@ -402,7 +378,10 @@ impl PlayerMenu {
             ProfilePage::Saber => self.sjk_saber(&frame),
             ProfilePage::Force => self.sjk_force(&frame),
         }
-        self.sjk_caption(&frame);
+        // The bench names each part where it is.
+        if !bench {
+            self.sjk_caption(&frame);
+        }
         // Under the model's feet: it turns when dragged (`sjk_outfit.rs`).
         self.sjk_turn_hint(
             &frame,
@@ -420,6 +399,10 @@ impl PlayerMenu {
     pub(super) fn sjk_scrollbar_to(&mut self, token: u16, first: usize) {
         if let Some(list) = token.checked_sub(HILT_SCROLL).filter(|list| *list < 2) {
             self.sjk_hilts[usize::from(list)].first = first;
+        } else if token == SKIN_SCROLL {
+            self.scroll_kybers(first);
+        } else {
+            self.scroll_sets(token, first);
         }
     }
 
@@ -462,6 +445,12 @@ impl PlayerMenu {
                 }
             }
             ProfilePage::Saber => {
+                if let Some(result) = self
+                    .mixer_pointer(kind, token, wheel, console)
+                    .or_else(|| self.bench_pointer(kind, token, console))
+                {
+                    return Some(result);
+                }
                 let hilt_row = |second: bool| {
                     self.saber_row(if second {
                         SaberRow::SecondHilt
@@ -475,7 +464,7 @@ impl PlayerMenu {
                         self.selected = row;
                     } else if activate {
                         self.selected = row;
-                        self.preview_sounds();
+                        self.preview_sounds(None);
                     } else {
                         return None;
                     }
@@ -496,30 +485,14 @@ impl PlayerMenu {
                     }
                     return Some(PlayerMenuResult::None);
                 }
-                let browse = match token {
-                    SKIN_PREV if activate => -(SKIN_SHOWN as isize),
-                    SKIN_NEXT if activate => SKIN_SHOWN as isize,
-                    _ if kind == UiEventKind::Wheel
-                        && (token == SKIN_SCROLL
-                            || token == SKIN_PREV
-                            || token == SKIN_NEXT
-                            || token
-                                .checked_sub(SKIN_BASE)
-                                .is_some_and(|c| usize::from(c) < self.blade_choice.count())) =>
-                    {
-                        if wheel > 0.0 {
-                            -1
-                        } else {
-                            1
-                        }
-                    }
-                    _ => 0,
-                };
-                if browse != 0 {
+                let over_kybers = token == SKIN_SCROLL
+                    || token
+                        .checked_sub(SKIN_BASE)
+                        .is_some_and(|choice| usize::from(choice) < self.blade_choice.count());
+                if kind == UiEventKind::Wheel && over_kybers {
                     self.selected = skin_row?;
-                    self.blade_choice
-                        .browse(self.blade_first, browse, SKIN_SHOWN);
-                } else if [SKIN_SCROLL, SKIN_PREV, SKIN_NEXT].contains(&token) {
+                    self.browse_kybers(if wheel > 0.0 { -1 } else { 1 });
+                } else if token == SKIN_SCROLL {
                     if hover {
                         self.selected = skin_row?;
                     } else {
@@ -614,30 +587,13 @@ impl PlayerMenu {
     }
 
     /// The rows of the Saber and Force pages in the order they show them
-    /// (`None` on the Character page, whose rows go in their own order): the
-    /// Saber page's hilt lists before its blades (Dual's two side by side),
-    /// the Force page's groups ([`force_key_order`]).
+    /// (`None` on the Character page, whose rows go in their own order): the Force
+    /// page's by its groups ([`force_key_order`]).
     fn sjk_key_order(&self) -> Option<Vec<usize>> {
         match self.page {
             ProfilePage::Character => None,
             ProfilePage::Force => Some(force_key_order(self.force.allocation().side)),
-            ProfilePage::Saber => {
-                let rows = self.saber_rows();
-                let first = |row: &SaberRow| {
-                    !matches!(
-                        row,
-                        SaberRow::Style | SaberRow::Search | SaberRow::Hilt | SaberRow::SecondHilt
-                    )
-                };
-                Some(
-                    rows.iter()
-                        .enumerate()
-                        .filter(|(_, row)| !first(row))
-                        .chain(rows.iter().enumerate().filter(|(_, row)| first(row)))
-                        .map(|(index, _)| index)
-                        .collect(),
-                )
-            }
+            ProfilePage::Saber => Some((0..self.saber_rows().len()).collect()),
         }
     }
 
@@ -660,8 +616,12 @@ impl PlayerMenu {
     /// ([`crate::menu_stage::preview`]): standing right of the form, holding
     /// the saber draft lit in its style's stance, as the stage model does on
     /// the menu map. On the menu map the stage holds it instead, until a drag lifts it
-    /// off ([`Self::model_lifted`]).
+    /// off ([`Self::model_lifted`]). The Saber page's is the saber alone ([`bench`]).
     pub(super) fn sjk_model_preview(&self) -> Option<ModelPreview> {
+        if self.page == ProfilePage::Saber {
+            return (self.return_target == ReturnTarget::InGame && !self.is_mixing())
+                .then(bench::preview);
+        }
         (self.return_target == ReturnTarget::InGame || self.model_lifted()).then_some(
             ModelPreview {
                 area: PreviewArea::Sjk(MODEL_AREA),
@@ -737,6 +697,7 @@ impl PlayerMenu {
         let s = frame.s;
         let [x, y] = frame.point(COLUMN_X, BAR_Y - 12.0);
         let back = match self.return_target {
+            _ if self.is_mixing() => "Saber",
             ReturnTarget::MainMenu => "Main menu",
             ReturnTarget::InGame => "Game menu",
         };
@@ -976,171 +937,91 @@ impl PlayerMenu {
         }
     }
 
-    /// The saber page: the style as three buttons, the hilts as a list (two
-    /// side by side for Dual: the right hand's and the left's), then each
-    /// blade's colour and its channels.
-    fn sjk_saber(&mut self, frame: &Frame) {
-        let rows = self.saber_rows();
-        let style = self.saber.style();
-        // The style: the row, then its three buttons over it.
-        let style_area = [COLUMN_X, ROWS_TOP, COLUMN_WIDTH, ROW];
-        let focused = self.sjk_row(frame, 0, style_area, SaberRow::Style.label());
-        let middle = ROWS_TOP + ROW * 0.5;
+    /// A blade's colour row on `area`: the palette's chips, or a channel's slider.
+    fn sjk_colour_row(&mut self, frame: &Frame, index: usize, row: SaberRow, area: Area) {
+        let focused = self.sjk_row(frame, index, area, row.label());
+        let right = area[0] + area[2] - 10.0;
+        let middle = area[1] + area[3] * 0.5;
         let control = [
-            CONTROL_RIGHT - CONTROL_WIDTH,
+            right - CONTROL_WIDTH,
             middle - CONTROL * 0.5,
             CONTROL_WIDTH,
             CONTROL,
         ];
-        self.sjk_targets(frame, 0, control, style_area);
-        let current = STYLES.iter().position(|each| *each == style).unwrap_or(0);
-        kit::segments(
-            &mut self.canvas,
-            frame,
-            CONTROL_RIGHT,
-            middle,
-            &STYLES.map(SaberStyle::label),
-            current,
-            focused,
-            STYLE_BASE,
-        );
-        // The hilts, the search in their heading line (beside the second list's
-        // for Dual).
-        let lists_top = ROWS_TOP + ROW + 8.0;
-        let half = (COLUMN_WIDTH - GUTTER) * 0.5;
-        let height = HILT_HEAD + hilt_rows(style) as f32 * HILT_ROW + 12.0;
-        if style == SaberStyle::Dual {
-            for (second, x, heading, search) in [
-                (false, COLUMN_X, "Right hand", None),
-                (
-                    true,
-                    COLUMN_X + half + GUTTER,
-                    "Left hand",
-                    Some(DUAL_SEARCH_WIDTH),
-                ),
-            ] {
-                let area = [x, lists_top, half, height];
-                self.sjk_hilt_list(frame, second, area, 1, heading, search);
-            }
-        } else {
-            let heading = if style == SaberStyle::Staff {
-                "Staff"
-            } else {
-                "Hilt"
-            };
-            self.sjk_hilt_list(
-                frame,
-                false,
-                [COLUMN_X, lists_top, COLUMN_WIDTH, height],
-                2,
-                heading,
-                Some(SEARCH_WIDTH),
-            );
-        }
-        // The blade, then each blade's colour.
-        let mut top = lists_top + height + 10.0;
-        for (index, row) in rows.iter().enumerate() {
-            if matches!(
-                row,
-                SaberRow::Style | SaberRow::Search | SaberRow::Hilt | SaberRow::SecondHilt
-            ) {
-                continue;
-            }
-            if *row == SaberRow::Skin {
-                self.sjk_blade_choice(frame, index, top);
-                top += ROW;
-                continue;
-            }
-            if *row == SaberRow::Sounds {
-                self.sjk_sound_choice(frame, index, top);
-                top += ROW;
-                continue;
-            }
-            let area = [COLUMN_X, top, COLUMN_WIDTH, ROW];
-            let focused = self.sjk_row(frame, index, area, row.label());
-            let middle = top + ROW * 0.5;
-            let control = [
-                CONTROL_RIGHT - CONTROL_WIDTH,
-                middle - CONTROL * 0.5,
-                CONTROL_WIDTH,
-                CONTROL,
-            ];
-            top += ROW;
-            if row.is_blade() {
-                let custom = self.saber.custom_rgb(row.second());
-                let chips = PALETTE.map(|index| saber_color(index, custom));
-                let active = super::saber::palette_position(self.saber.color(row.second()));
-                // The custom chip says so: its tint alone can pass for a stock colour
-                // or for black (Dave's test of #130, 28/10/2026).
-                let labels = PALETTE.map(|index| {
-                    if index == super::saber::RGB_COLOR_INDEX {
-                        "RGB"
-                    } else {
-                        ""
-                    }
-                });
-                kit::chips(
-                    &mut self.canvas,
-                    frame,
-                    control,
-                    &chips,
-                    &labels,
-                    active,
-                    focused,
-                );
-                self.sjk_targets(frame, index, control, area);
-                continue;
-            }
-            let Some(channel) = row.channel() else {
-                continue;
-            };
-            let value = self.saber.channel(row.second(), channel);
-            let ratio = f32::from(value) / 255.0;
-            let track_x = CONTROL_RIGHT - NUMBER_WIDTH - 18.0 - TRACK_WIDTH;
-            kit::slider(
+        if row.is_blade() {
+            let custom = self.saber.custom_rgb(row.second());
+            let chips = PALETTE.map(|index| saber_color(index, custom));
+            let active = super::saber::palette_position(self.saber.color(row.second()));
+            // The custom chip says so: its tint alone can pass for a stock colour
+            // or for black (Dave's test of #130, 28/10/2026).
+            let labels = PALETTE.map(|index| {
+                if index == super::saber::RGB_COLOR_INDEX {
+                    "RGB"
+                } else {
+                    ""
+                }
+            });
+            kit::chips(
                 &mut self.canvas,
                 frame,
-                track_x,
-                middle,
-                TRACK_WIDTH,
-                ratio,
+                control,
+                &chips,
+                &labels,
+                active,
                 focused,
             );
-            let number = frame.rect(
-                CONTROL_RIGHT - NUMBER_WIDTH - 6.0,
-                middle - 15.0,
-                NUMBER_WIDTH + 6.0,
-                30.0,
-            );
-            let edit = self.numeric.as_ref().filter(|edit| edit.row == index);
-            let value_target = edit.map_or(number, |edit| edit.sjk_field(number, frame.s));
-            match edit {
-                Some(edit) => edit.draw_sjk(&mut self.canvas, number, frame.s),
-                None => text(
-                    &mut self.canvas,
-                    TextFamily::Display,
-                    format_args!("{value}"),
-                    number,
-                    21.0 * frame.s,
-                    if focused {
-                        color::text()
-                    } else {
-                        color::alpha(color::text(), 0.9)
-                    },
-                    FontWeight::Regular,
-                    TextAlign::End,
-                ),
-            }
-            // The track takes the pointer a little beyond its ends.
-            let track = [track_x - 10.0, middle - 16.0, TRACK_WIDTH + 20.0, 32.0];
-            self.sjk_targets(frame, index, track, area);
-            // After the row: the region registered last takes the pointer
-            // where they overlap.
-            self.canvas.hit_region(
-                crate::menu_widgets::numeric::VALUE_BASE + index as u16,
-                value_target,
-            );
+            self.sjk_targets(frame, index, control, area);
+            return;
         }
+        let Some(channel) = row.channel() else {
+            return;
+        };
+        let value = self.saber.channel(row.second(), channel);
+        let ratio = f32::from(value) / 255.0;
+        let track_x = right - NUMBER_WIDTH - 18.0 - TRACK_WIDTH;
+        kit::slider(
+            &mut self.canvas,
+            frame,
+            track_x,
+            middle,
+            TRACK_WIDTH,
+            ratio,
+            focused,
+        );
+        let number = frame.rect(
+            right - NUMBER_WIDTH - 6.0,
+            middle - 15.0,
+            NUMBER_WIDTH + 6.0,
+            30.0,
+        );
+        let edit = self.numeric.as_ref().filter(|edit| edit.row == index);
+        let value_target = edit.map_or(number, |edit| edit.sjk_field(number, frame.s));
+        match edit {
+            Some(edit) => edit.draw_sjk(&mut self.canvas, number, frame.s),
+            None => text(
+                &mut self.canvas,
+                TextFamily::Display,
+                format_args!("{value}"),
+                number,
+                21.0 * frame.s,
+                if focused {
+                    color::text()
+                } else {
+                    color::alpha(color::text(), 0.9)
+                },
+                FontWeight::Regular,
+                TextAlign::End,
+            ),
+        }
+        // The track takes the pointer a little beyond its ends.
+        let track = [track_x - 10.0, middle - 16.0, TRACK_WIDTH + 20.0, 32.0];
+        self.sjk_targets(frame, index, track, area);
+        // After the row: the region registered last takes the pointer
+        // where they overlap.
+        self.canvas.hit_region(
+            crate::menu_widgets::numeric::VALUE_BASE + index as u16,
+            value_target,
+        );
     }
 
     /// One hilt list on `area` under its `heading`: the hilts the search lists
@@ -1165,7 +1046,7 @@ impl PlayerMenu {
                 SaberRow::Hilt
             })
             .unwrap_or(1);
-        let shown_lines = hilt_rows(self.saber.style());
+        let shown_lines = HILT_ROWS;
         // How many hilts the search lists, and where the chosen one is among them.
         let (count, chosen, retail, headed) =
             catalog_of(&self.loader).map_or((0, None, 0, false), |catalog| {
@@ -1195,11 +1076,10 @@ impl PlayerMenu {
             .scroll_region(HILT_SCROLL + list as u16, frame.rect(x, y, width, height));
         let field_x = search.map(|field| x + width - 12.0 - field);
         // The heading's rule runs to the field, or is left out where only a stub
-        // of it would show (beside Dual's "Left hand"; the kit puts the rule 8.5
-        // pixels a character and 22 after the label).
+        // of it would show (beside Dual's "Left hand").
         let rule_width = field_x.map_or(width - 34.0, |field_x| {
             let room = field_x - 16.0 - (x + 22.0);
-            let label = 8.5 * heading.chars().count() as f32 + 22.0;
+            let label = kit::heading_width(heading);
             if room - label < 24.0 { 0.0 } else { room }
         });
         kit::heading(
@@ -1396,197 +1276,13 @@ impl PlayerMenu {
             .hit_region(row as u16, frame.rect(x, y, width, height));
     }
 
-    /// The blade row at `top`: the stock blade in the first blade's colour, then
-    /// each blade skin the player owns, as the Collection's swatches shrunk, the
-    /// one worn ringed gold; under the row's name the name of the one under the
-    /// pointer (or worn); with no skin to offer, a line saying why.
-    fn sjk_blade_choice(&mut self, frame: &Frame, index: usize, top: f32) {
-        use crate::console::collection_panel::swatch;
-        let s = frame.s;
-        let area = [COLUMN_X, top, COLUMN_WIDTH, ROW];
-        let focused = index == self.selected;
-        if focused {
-            crate::menu::sjk::lit::focus_band(&mut self.canvas, frame, area);
-        }
-        let count = self.blade_choice.count();
-        let chosen = self.blade_choice.chosen();
-        let first = self
-            .blade_choice
-            .first(skin_window(chosen, count), SKIN_SHOWN);
-        let shown = count.min(SKIN_SHOWN);
-        let y = top + (ROW - SKIN_HEIGHT) * 0.5;
-        let span = shown as f32 * (SKIN_WIDTH + SKIN_GAP) - SKIN_GAP;
-        self.sjk_targets(frame, index, [SKIN_X, y, span, SKIN_HEIGHT], area);
-        // The wheel over the row browses it, as do the arrows at its ends.
-        self.canvas
-            .scroll_region(SKIN_SCROLL, frame.rect(SKIN_X, y, span, SKIN_HEIGHT));
-        self.blade_first = first;
-        let seconds = crate::menu::art::motion::seconds() as f32;
-        // Two sabers or a staff: the row dresses the blade its switch names; Dual's second
-        // stock blade in the second's colour.
-        let two = self.two_blades();
-        if !two {
-            self.blade_choice.set_target(false);
-        }
-        let second = two && self.blade_choice.second_target();
-        let dual_second = second && self.saber.style() == SaberStyle::Dual;
-        let colour = saber_color(
-            self.saber.color(dual_second),
-            self.saber.custom_rgb(dual_second),
-        );
-        let mut named = chosen;
-        // More blades on either side than the row shows: a chevron there.
-        for (more, x, mark, token) in [
-            (first > 0, SKIN_X - 14.0, "‹", SKIN_PREV),
-            (first + shown < count, SKIN_X + span + 3.0, "›", SKIN_NEXT),
-        ] {
-            if more {
-                let hovered = self.canvas.token_hovered(token);
-                text(
-                    &mut self.canvas,
-                    TextFamily::Body,
-                    format_args!("{mark}"),
-                    frame.rect(x, y, 11.0, SKIN_HEIGHT),
-                    if hovered { 26.0 } else { 22.0 } * s,
-                    if hovered {
-                        Color::new(1.0, 1.0, 1.0, 1.0)
-                    } else {
-                        color::gold_bright()
-                    },
-                    FontWeight::Regular,
-                    TextAlign::Center,
-                );
-                self.canvas
-                    .hit_region(token, frame.rect(x - 4.0, y, 19.0, SKIN_HEIGHT));
-            }
-        }
-        for choice in first..first + shown {
-            let x = SKIN_X + (choice - first) as f32 * (SKIN_WIDTH + SKIN_GAP);
-            let rect = [x, y, SKIN_WIDTH, SKIN_HEIGHT];
-            let token = SKIN_BASE + choice as u16;
-            let hovered = self.canvas.token_hovered(token);
-            if hovered {
-                named = choice;
-            }
-            match self.blade_choice.get(choice).flatten() {
-                None => swatch::small_stock(self.canvas.draw_list_mut(), frame, rect, colour),
-                Some(skin) => {
-                    if hovered || choice == chosen {
-                        crate::blade_pictures::focus(skin.id);
-                    }
-                    let look = self.blade_choice.look(skin.id);
-                    let _ = swatch::small_blade(
-                        self.canvas.draw_list_mut(),
-                        frame,
-                        rect,
-                        look,
-                        seconds,
-                        swatch::chroma_turn(look, swatch::rgb_bytes(colour)),
-                    );
-                    // A thin edge in the shader's tier colour.
-                    let _ = self.canvas.draw_list_mut().push(DrawCommand::Border {
-                        rect: frame.rect(x, y, SKIN_WIDTH, SKIN_HEIGHT),
-                        radius: 4.0 * s,
-                        width: 1.2 * s,
-                        color: color::alpha(skin.tier.colour(), 0.85),
-                    });
-                    // Its tier's effects, small (the row holds owned shaders only).
-                    crate::rarity_fx::draw(
-                        self.canvas.draw_list_mut(),
-                        crate::rarity_fx::Item::of(skin.tier, true, crate::rarity_fx::Size::Small),
-                        frame.rect(x, y, SKIN_WIDTH, SKIN_HEIGHT),
-                        4.0 * s,
-                        s,
-                        seconds,
-                    );
-                    // A chroma's mark in the swatch's top right corner, over the glass.
-                    if skin.chroma {
-                        swatch::chroma_mark(
-                            self.canvas.draw_list_mut(),
-                            frame,
-                            x + SKIN_WIDTH - CHROMA_MARK - 3.0,
-                            y + 3.0,
-                            CHROMA_MARK,
-                            1.0,
-                        );
-                    }
-                }
-            }
-            if choice == chosen || hovered {
-                let _ = self.canvas.draw_list_mut().push(DrawCommand::Border {
-                    rect: frame.rect(x - 2.0, y - 2.0, SKIN_WIDTH + 4.0, SKIN_HEIGHT + 4.0),
-                    radius: 6.0 * s,
-                    width: if choice == chosen { 2.5 * s } else { 1.5 * s },
-                    color: if choice == chosen {
-                        color::gold_bright()
-                    } else {
-                        Color::new(1.0, 1.0, 1.0, 0.6)
-                    },
-                });
-            }
-            self.canvas
-                .hit_region(token, frame.rect(x, y, SKIN_WIDTH, SKIN_HEIGHT));
-        }
-        // The row's name, and under it the blade's; with two blades, the switch "1" "2"
-        // after the name (the blade it dresses lit gold, as the Kybers page's switch).
-        let label_right = if two {
-            self.sjk_blade_target(frame, top + 5.0, second);
-            TARGET_RIGHT - 2.0 * TARGET_CHIP - TARGET_GAP - 6.0
-        } else {
-            SKIN_X - 16.0
-        };
-        text(
-            &mut self.canvas,
-            TextFamily::Body,
-            format_args!("{}", SaberRow::Skin.label()),
-            frame.rect(LABEL_X, top + 4.0, label_right - LABEL_X, 24.0),
-            19.0 * s,
-            if focused {
-                Color::new(1.0, 1.0, 1.0, 1.0)
-            } else {
-                color::alpha(color::text(), 0.88)
-            },
-            FontWeight::Regular,
-            TextAlign::Start,
-        );
-        let skin = self.blade_choice.get(named).flatten();
-        text(
-            &mut self.canvas,
-            TextFamily::Body,
-            format_args!("{}", skin.map_or("Stock blade", |skin| skin.name)),
-            frame.rect(LABEL_X, top + 28.0, SKIN_X - LABEL_X - 16.0, 20.0),
-            15.0 * s,
-            if skin.is_some() {
-                color::gold_bright()
-            } else {
-                color::muted()
-            },
-            FontWeight::Regular,
-            TextAlign::Start,
-        );
-        if let Some(hint) = self.blade_choice.hint() {
-            let x = SKIN_X + SKIN_WIDTH + 16.0;
-            text(
-                &mut self.canvas,
-                TextFamily::Body,
-                format_args!("{hint}"),
-                frame.rect(x, top + (ROW - 22.0) * 0.5, CONTROL_RIGHT - x, 22.0),
-                15.0 * s,
-                color::muted(),
-                FontWeight::Regular,
-                TextAlign::Start,
-            );
-        }
-    }
-
-    /// The blade row's switch at `y`: two round chips, "1" for the first blade and "2"
+    /// The blade tiles' switch ending at `right`, on `y`: two round chips, "1" for the first blade and "2"
     /// for the second saber's (the staff's other half's), the one the row dresses
     /// (`second`) lit gold.
-    fn sjk_blade_target(&mut self, frame: &Frame, y: f32, second: bool) {
+    fn sjk_blade_target(&mut self, frame: &Frame, right: f32, y: f32, second: bool) {
         let s = frame.s;
         for (index, digit) in ["1", "2"].into_iter().enumerate() {
-            let x =
-                TARGET_RIGHT - (2 - index) as f32 * TARGET_CHIP - (1 - index) as f32 * TARGET_GAP;
+            let x = right - (2 - index) as f32 * TARGET_CHIP - (1 - index) as f32 * TARGET_GAP;
             let token = SKIN_TARGET + index as u16;
             let lit = second == (index == 1);
             let hovered = self.canvas.token_hovered(token);
@@ -1630,15 +1326,13 @@ impl PlayerMenu {
         }
     }
 
-    /// The Sounds row at `top`: Preview, then the saber sounds chosen apart from the
-    /// blade as a ‹ › control (following the shader names the one heard).
-    fn sjk_sound_choice(&mut self, frame: &Frame, index: usize, top: f32) {
-        let area = [COLUMN_X, top, COLUMN_WIDTH, ROW];
+    /// The Sounds row on `area`: Preview, then the whole set heard as a ‹ › control
+    /// (following the shader names the one heard).
+    fn sjk_sound_choice(&mut self, frame: &Frame, index: usize, area: Area) {
         let focused = self.sjk_row(frame, index, area, SaberRow::Sounds.label());
-        let middle = top + ROW * 0.5;
         let control = [
-            CONTROL_RIGHT - CONTROL_WIDTH,
-            middle - CONTROL * 0.5,
+            area[0] + area[2] - 10.0 - CONTROL_WIDTH,
+            area[1] + (area[3] - CONTROL) * 0.5,
             CONTROL_WIDTH,
             CONTROL,
         ];
@@ -1669,10 +1363,11 @@ impl PlayerMenu {
         );
     }
 
-    /// Play the Sounds row's choice as the blade worn would be heard with it.
-    pub(super) fn preview_sounds(&self) {
+    /// Play `part` of the saber's sounds, or all of them, as they are heard with the blade
+    /// worn.
+    pub(super) fn preview_sounds(&self, part: Option<crate::saber_mix::Part>) {
         self.sound_choice
-            .preview(self.blade_choice.worn().map(|skin| skin.id));
+            .preview(self.blade_choice.worn().map(|skin| skin.id), part);
     }
 
     /// The Force page: mastery and points over their meter, the two sides,
@@ -2461,19 +2156,8 @@ impl PlayerMenu {
                     format!("{} skin", crate::menu::classic::view::Sentence(skin)),
                 )
             }
-            ProfilePage::Saber => (
-                crate::menu::classic::view::Sentence(
-                    &self.saber.style().label().to_ascii_lowercase(),
-                )
-                .to_string(),
-                format!(
-                    "{}, {}",
-                    self.saber.hilt_label(catalog_of(&self.loader), false),
-                    self.blade_choice
-                        .worn()
-                        .map_or(blade_word(self.saber.color(false)), |skin| skin.name)
-                ),
-            ),
+            // Not drawn there.
+            ProfilePage::Saber => return,
             ProfilePage::Force => (
                 match self.force.allocation().side {
                     ForceSide::Light => "Light side".to_owned(),
@@ -2529,23 +2213,8 @@ impl PlayerMenu {
             } else {
                 TABS[(self.page.index() + 1) % TABS.len()]
             };
-            if self.page == ProfilePage::Saber
-                && self.saber_rows().get(self.selected) == Some(&SaberRow::Sounds)
-            {
-                keys.push((&["Enter"][..], "preview"));
-            }
-            if self.page == ProfilePage::Saber
-                && self.saber_rows().get(self.selected) == Some(&SaberRow::Skin)
-                && self.two_blades()
-            {
-                keys.push((
-                    &["Enter"][..],
-                    if self.blade_choice.second_target() {
-                        "blade 1"
-                    } else {
-                        "blade 2"
-                    },
-                ));
+            if let Some(does) = self.enter_does() {
+                keys.push((&["Enter"][..], does));
             }
             keys.push((&["Tab"][..], next));
         }
@@ -2562,6 +2231,25 @@ impl PlayerMenu {
         }
     }
 
+    /// What Enter does on the Saber page's row that has the keyboard, beside what Left and
+    /// Right do.
+    fn enter_does(&self) -> Option<&'static str> {
+        if self.page != ProfilePage::Saber {
+            return None;
+        }
+        match self.saber_rows().get(self.selected)? {
+            SaberRow::Sounds | SaberRow::Mix(_, mixer::Control::Source) => Some("hear it"),
+            SaberRow::Mix(..) => Some("as it was made"),
+            SaberRow::Part => Some("choose"),
+            SaberRow::Skin if self.two_blades() => Some(if self.blade_choice.second_target() {
+                "blade 1"
+            } else {
+                "blade 2"
+            }),
+            _ => None,
+        }
+    }
+
     /// What kind of row has the keyboard.
     fn sjk_row_kind(&self) -> RowKind {
         match self.page {
@@ -2573,6 +2261,7 @@ impl PlayerMenu {
             },
             ProfilePage::Saber => match self.saber_rows().get(self.selected) {
                 Some(SaberRow::Search) => RowKind::Type,
+                Some(SaberRow::Draw | SaberRow::OpenMixer | SaberRow::PlayAll) => RowKind::Act,
                 _ => RowKind::Step,
             },
             ProfilePage::Force if (FORCE_RESET_ROW..=FORCE_APPLY_ROW).contains(&self.selected) => {
@@ -2673,55 +2362,59 @@ fn scrims(canvas: &mut crate::menu_widgets::MenuCanvas, viewport: [f32; 2], fram
     );
 }
 
+/// Dark behind the bench's strip and its title, clear where the saber lies; behind the
+/// sounds' page (`mixing`), dark all over.
+fn bench_scrims(
+    canvas: &mut crate::menu_widgets::MenuCanvas,
+    viewport: [f32; 2],
+    frame: &Frame,
+    mixing: bool,
+) {
+    let [width, height] = viewport;
+    let space = |alpha| color::alpha(color::space(), alpha);
+    let y = |frame_y: f32| frame.point(0.0, frame_y)[1];
+    if mixing {
+        let _ = canvas.draw_list_mut().push(DrawCommand::SolidRect {
+            rect: sjk_ui::Rect::new(0.0, 0.0, width, height),
+            color: space(0.86),
+        });
+        return;
+    }
+    let _ = canvas.draw_list_mut().push(DrawCommand::SolidRect {
+        rect: sjk_ui::Rect::new(0.0, 0.0, width, y(660.0)),
+        color: space(0.1),
+    });
+    fade(
+        canvas,
+        sjk_ui::Rect::new(0.0, 0.0, width, y(290.0)),
+        space(0.8),
+        space(0.0),
+    );
+    fade(
+        canvas,
+        sjk_ui::Rect::new(0.0, y(540.0), width, y(660.0) - y(540.0)),
+        space(0.0),
+        space(0.8),
+    );
+    let _ = canvas.draw_list_mut().push(DrawCommand::SolidRect {
+        rect: sjk_ui::Rect::new(0.0, y(660.0), width, height - y(660.0)),
+        color: space(0.88),
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    // The grid's eight tiles fill the column.
-    // Dual sabers (the style, the hilt lists, the blade and eight blade colour
-    // rows) end above the keys, as one saber with its six-line list does.
-    const _: () = assert!(
-        ROWS_TOP
-            + ROW
-            + 8.0
-            + HILT_HEAD
-            + DUAL_HILT_ROWS as f32 * HILT_ROW
-            + 12.0
-            + 10.0
-            + 10.0 * ROW
-            < BOTTOM
-    );
-    const _: () = assert!(
-        ROWS_TOP + ROW + 8.0 + HILT_HEAD + HILT_ROWS as f32 * HILT_ROW + 12.0 + 10.0 + 6.0 * ROW
-            < BOTTOM
-    );
-    // The Sounds row's Preview leaves its name room.
-    const _: () = assert!(CONTROL_RIGHT - CONTROL_WIDTH - 12.0 - PREVIEW_WIDTH - LABEL_X > 110.0);
+    // The hilts' list ends above the keys.
+    const _: () = assert!(680.0 + HILT_HEAD + 6.0 + HILT_ROWS as f32 * HILT_ROW <= BOTTOM);
+    // The Sounds row's Preview leaves its name room on the bench.
+    const _: () = assert!(800.0 - 10.0 - CONTROL_WIDTH - 12.0 - PREVIEW_WIDTH - 22.0 > 110.0);
     // Dual's search field leaves "Left hand" room at the largest text
     // (`ui_textScale` 1.5; Rajdhani SemiBold at 22 is 8.5 pixels a character).
     const _: () = assert!(
         (COLUMN_WIDTH - GUTTER) * 0.5 - 12.0 - DUAL_SEARCH_WIDTH - 22.0 > 1.5 * 8.5 * 9.0 + 8.0
     );
-    // The blade choice's swatches leave the row's name room.
-    const _: () = assert!(SKIN_X - LABEL_X > 110.0);
-    // The switch "1" "2" leaves "Blade" its room (Inter at 19 is about 47 wide).
-    const _: () = assert!(TARGET_RIGHT - 2.0 * TARGET_CHIP - TARGET_GAP - 6.0 - LABEL_X > 48.0);
-
-    #[test]
-    fn the_blade_choice_scrolls_to_keep_the_chosen_one_shown() {
-        // Every blade skin and the stock one: more than the row shows.
-        let count = crate::unlockables::ALL.len() + 1;
-        assert!(count > SKIN_SHOWN);
-        for chosen in 0..count {
-            let first = skin_window(chosen, count);
-            assert!((first..first + SKIN_SHOWN).contains(&chosen), "{chosen}");
-            assert!(first + SKIN_SHOWN <= count);
-        }
-        assert_eq!(skin_window(0, count), 0);
-        assert_eq!(skin_window(count - 1, count), count - SKIN_SHOWN);
-        // Few enough to show them all: no scrolling.
-        assert_eq!(skin_window(3, 4), 0);
-    }
     // Force: the groups under the sides, the actions under Lightsaber, and the
     // power box above the keys.
     const _: () = assert!(
@@ -2876,6 +2569,8 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
         let mut menu = drawn(ProfilePage::Saber, false);
+        menu.bench_for_shot(1);
+        draw(&mut menu);
         let row = menu
             .saber_rows()
             .iter()
@@ -3087,38 +2782,240 @@ mod tests {
         assert!(!menu.canvas.overflowed());
     }
 
+    /// Each part of the bench has its own rows between the parts and "Draw it", in the order
+    /// the keys go through them, and its callout opens it; the page fits its canvas.
     #[test]
-    fn dual_sabers_take_both_lists_before_the_blades() {
-        let menu = drawn(ProfilePage::Saber, true);
-        let rows = menu.saber_rows();
-        let order: Vec<SaberRow> = menu
-            .sjk_key_order()
-            .unwrap()
-            .into_iter()
-            .map(|index| rows[index])
-            .collect();
-        assert_eq!(
-            order[..7],
-            [
-                SaberRow::Style,
-                SaberRow::Search,
-                SaberRow::Hilt,
-                SaberRow::SecondHilt,
-                SaberRow::Skin,
-                SaberRow::Sounds,
-                SaberRow::Blade
-            ]
-        );
-        assert_eq!(order.len(), rows.len());
-        // Both lists take the pointer, and the page fits its canvas.
-        for list in 0..2 {
-            assert!(menu.canvas.rect_for(HILT_SCROLL + list).is_some());
+    fn the_bench_holds_the_part_whose_callout_is_clicked() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        for dual in [false, true] {
+            let mut menu = drawn(ProfilePage::Saber, dual);
+            let hilts: &[SaberRow] = if dual {
+                &[SaberRow::Search, SaberRow::Hilt, SaberRow::SecondHilt]
+            } else {
+                &[SaberRow::Search, SaberRow::Hilt]
+            };
+            let strips: [&[SaberRow]; 3] = [
+                hilts,
+                &[
+                    SaberRow::Skin,
+                    SaberRow::Blade,
+                    SaberRow::Red,
+                    SaberRow::Green,
+                    SaberRow::Blue,
+                ],
+                &[SaberRow::Sounds, SaberRow::OpenMixer],
+            ];
+            for (part, strip) in strips.into_iter().enumerate().rev() {
+                let callout = menu
+                    .canvas
+                    .rect_for(bench::PART_BASE + part as u16)
+                    .expect("a callout");
+                click(&mut menu, &mut console, middle_of(callout));
+                draw(&mut menu);
+                assert!(!menu.canvas.overflowed(), "part {part}");
+                let rows = menu.saber_rows();
+                assert_eq!(rows[..2], [SaberRow::Style, SaberRow::Part]);
+                assert_eq!(rows[2..rows.len() - 1], *strip, "part {part}");
+                assert_eq!(rows[rows.len() - 1], SaberRow::Draw);
+                assert_eq!(menu.selected, 1);
+                // Enter goes down into the strip.
+                menu.activate(&mut console);
+                assert_eq!(menu.selected, 2);
+            }
+            for list in 0..2 {
+                assert_eq!(
+                    menu.canvas.rect_for(HILT_SCROLL + list).is_some(),
+                    list == 0 || dual
+                );
+            }
         }
-        assert!(!menu.canvas.overflowed());
         assert!(
             drawn(ProfilePage::Character, false)
                 .sjk_key_order()
                 .is_none()
+        );
+    }
+
+    fn middle_of(rect: sjk_ui::Rect) -> sjk_ui::Vec2 {
+        sjk_ui::Vec2::new(rect.x + rect.width * 0.5, rect.y + rect.height * 0.5)
+    }
+
+    /// The page dressing the second saber shows its colour, and the saber lies on the bench
+    /// rather than in the model's hands until the sounds' page opens; a drag turns it, and
+    /// "Draw it" puts it away a moment.
+    #[test]
+    fn the_saber_lies_on_the_bench_turned_and_drawn() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        let mut menu = drawn(ProfilePage::Saber, true);
+        menu.bench_for_shot(1);
+        menu.blade_choice.set_target(true);
+        assert_eq!(menu.saber_rows()[3], SaberRow::SecondBlade);
+        assert!(!menu.stage_sabers(true).thrown);
+        let before = menu.bench_saber().expect("the saber").turn;
+        let start = middle_of(menu.canvas.rect_for(bench::TURN).expect("the saber's area"));
+        let end = sjk_ui::Vec2::new(start.x + 60.0, start.y);
+        let button = sjk_ui::PointerButton::Primary;
+        for event in [
+            sjk_ui::InputEvent::PointerMove(start),
+            sjk_ui::InputEvent::PointerPress {
+                position: start,
+                button,
+            },
+            sjk_ui::InputEvent::PointerMove(end),
+        ] {
+            let _ = menu.handle_pointer(event, &mut console);
+        }
+        assert!(menu.bench_saber().unwrap().turn.yaw > before.yaw + 0.1);
+        assert!(menu.bench_saber().unwrap().lit);
+        menu.draw_saber();
+        assert!(!menu.bench_saber().unwrap().lit);
+        menu.bench_for_shot(4);
+        assert!(menu.bench_saber().is_none() && menu.is_mixing());
+        menu.set_page(ProfilePage::Character);
+        assert!(menu.bench_saber().is_none() && !menu.is_mixing());
+    }
+
+    /// Where a sword is put away is chosen from the four places and written at once.
+    #[test]
+    fn a_swords_place_is_chosen_on_the_bench() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        let mut menu = drawn(ProfilePage::Saber, false);
+        console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, "saber_vibrosword");
+        menu.saber_for_shot(&console, "", false, vec![unlock("saber_vibrosword")]);
+        menu.bench_for_shot(3);
+        draw(&mut menu);
+        let hip = menu.canvas.rect_for(bench::REST_BASE + 3).expect("the hip");
+        click(&mut menu, &mut console, middle_of(hip));
+        assert_eq!(console.text_value(crate::sword_carry::CVAR), Some("hip"));
+        menu.adjust(&mut console, 1);
+        assert_eq!(console.text_value(crate::sword_carry::CVAR), Some("back"));
+    }
+
+    /// A sword is one thing (Sol, 23/12/2026): only those held are offered, one taken has no
+    /// hilt and no kyber to choose, and going back to the lightsaber brings its kybers back.
+    #[test]
+    fn a_sword_is_held_whole() {
+        use crate::unlockables::SABER_SKIN_CVAR;
+        let directory = tempfile::tempdir().unwrap();
+        let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        let mut menu = drawn(ProfilePage::Saber, false);
+        assert_eq!(menu.saber_row(SaberRow::Sword), None);
+        console.set_cvar(SABER_SKIN_CVAR, "saber_sun");
+        console.set_cvar(crate::looks::SECOND_CVAR, "saber_sun");
+        let held = ["saber_sun", "saber_vibrosword"].map(unlock).to_vec();
+        menu.saber_for_shot(&console, "", false, held);
+        draw(&mut menu);
+        let part = |menu: &PlayerMenu, at| menu.canvas.rect_for(bench::PART_BASE + at);
+        let tile = |menu: &PlayerMenu, at| menu.canvas.rect_for(bench::SWORD_BASE + at);
+        assert!(menu.saber_row(SaberRow::Hilt).is_some());
+        assert!(part(&menu, 1).is_some(), "the kyber");
+        assert!(part(&menu, 3).is_none(), "a saber hangs on the belt");
+        assert_eq!(menu.blade_choice.count(), 2, "a sword is no kyber");
+        assert!(tile(&menu, 2).is_none(), "a sword not held");
+        let sword = tile(&menu, 1).expect("the sword held");
+        click(&mut menu, &mut console, middle_of(sword));
+        assert_eq!(
+            console.text_value(SABER_SKIN_CVAR),
+            Some("saber_vibrosword")
+        );
+        assert_eq!(console.text_value(crate::looks::SECOND_CVAR), Some(""));
+        draw(&mut menu);
+        assert!(!menu.canvas.overflowed());
+        for row in [SaberRow::Hilt, SaberRow::Search, SaberRow::Skin] {
+            assert_eq!(menu.saber_row(row), None, "{row:?}");
+        }
+        assert!(part(&menu, 1).is_none(), "a sword has no kyber");
+        assert!(part(&menu, 3).is_some(), "it is put away somewhere");
+        // The keys go past the part it does not have.
+        menu.step_part(1);
+        assert_eq!(menu.bench_part(), Some(bench::Part::Sounds));
+        menu.step_part(-1);
+        let saber = tile(&menu, 0).expect("the lightsaber");
+        click(&mut menu, &mut console, middle_of(saber));
+        assert_eq!(console.text_value(SABER_SKIN_CVAR), Some("saber_sun"));
+        assert_eq!(
+            console.text_value(crate::looks::SECOND_CVAR),
+            Some("saber_sun")
+        );
+        assert!(menu.saber_row(SaberRow::Hilt).is_some());
+        // A staff keeps the game's hilt.
+        menu.saber.set_style(SaberStyle::Staff, None);
+        assert_eq!(menu.saber_row(SaberRow::Sword), None);
+    }
+
+    fn unlock(id: &str) -> sjk_identity::Unlock {
+        sjk_identity::Unlock {
+            holo: 0,
+            solar: 0,
+            id: id.to_owned(),
+            granted: 1_791_336_225,
+            note: String::new(),
+            count: 1,
+            medal: None,
+            card: None,
+        }
+    }
+
+    /// The sounds' page: a click takes a whole set, a part's control steps where it comes
+    /// from, its sliders set its loudness and pitch, and Escape goes back to the bench.
+    #[test]
+    fn the_sounds_page_mixes_the_parts() {
+        use crate::saber_mix::{CVAR, LOUDNESS_CVAR, SETS};
+        let directory = tempfile::tempdir().unwrap();
+        let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
+        let mut menu = drawn(ProfilePage::Saber, false);
+        menu.bench_for_shot(2);
+        draw(&mut menu);
+        let open = menu.canvas.rect_for(bench::OPEN_MIXER).expect("the button");
+        click(&mut menu, &mut console, middle_of(open));
+        assert!(menu.is_mixing());
+        draw(&mut menu);
+        assert!(!menu.canvas.overflowed());
+        let set = menu.canvas.rect_for(mixer::SET_BASE + 2).expect("a set");
+        click(&mut menu, &mut console, middle_of(set));
+        let id = SETS[0].id;
+        assert_eq!(
+            console.text_value(CVAR).unwrap(),
+            format!("on:{id};hum:{id};swing:{id};off:{id}")
+        );
+        assert!(crate::saber_sound_choice::take_preview().is_some());
+        draw(&mut menu);
+        let at = |menu: &PlayerMenu, part, control, along: f32| {
+            let row = menu.saber_row(SaberRow::Mix(part, control)).unwrap();
+            let rect = menu.canvas.rect_for(row as u16).expect("its control");
+            sjk_ui::Vec2::new(rect.x + rect.width * along, rect.y + rect.height * 0.5)
+        };
+        for (part, control, along) in [
+            (1, mixer::Control::Source, 0.8),
+            (2, mixer::Control::Loudness, 0.0),
+            (3, mixer::Control::Pitch, 1.0),
+        ] {
+            let point = at(&menu, part, control, along);
+            click(&mut menu, &mut console, point);
+            draw(&mut menu);
+        }
+        let hum = SETS[1].id;
+        assert_eq!(
+            console.text_value(CVAR).unwrap(),
+            format!("on:{id};hum:{hum};swing:{id};off:{id}@5")
+        );
+        assert_eq!(console.text_value(LOUDNESS_CVAR), Some("100 100 0 100"));
+        // Enter puts a slider back.
+        menu.activate(&mut console);
+        assert!(!console.text_value(CVAR).unwrap().contains('@'));
+        assert_eq!(menu.escape(), PlayerMenuResult::None);
+        assert!(!menu.is_mixing());
+        assert_eq!(
+            menu.saber_rows()[menu.selected],
+            SaberRow::OpenMixer,
+            "where it was opened"
+        );
+        assert_eq!(
+            menu.escape(),
+            PlayerMenuResult::Back(ReturnTarget::MainMenu)
         );
     }
 
@@ -3240,7 +3137,7 @@ mod tests {
         assert_eq!(menu.saber.listed(catalog, false).count(), 1);
     }
 
-    /// The blade row offers the stock blade and every skin owned, drawn as the
+    /// The kybers offer the stock blade and every skin owned, drawn as the
     /// Collection's swatches with all their effects within the canvas (Dual too); a
     /// click on one wears it as Equip does, and the caption names it.
     #[test]
@@ -3262,6 +3159,7 @@ mod tests {
         };
         for dual in [false, true] {
             let mut menu = drawn(ProfilePage::Saber, dual);
+            menu.bench_for_shot(1);
             menu.blade_choice.set_looks(looks());
             menu.blade_choice.preview = Some(
                 crate::unlockables::ALL
@@ -3286,16 +3184,23 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(40));
             }
             let row = menu.saber_row(SaberRow::Skin).expect("a blade row");
-            // The stock blade chosen: the first six shown, the rest scrolled off.
+            // The stock blade chosen: the first two lines shown, the rest scrolled off.
             let choices = crate::unlockables::ALL.len() + 1;
             for choice in 0..choices {
                 assert_eq!(
                     menu.canvas.rect_for(SKIN_BASE + choice as u16).is_some(),
-                    choice < SKIN_SHOWN,
+                    choice < 12,
                     "{choice}"
                 );
             }
-            // The second skin of the row, the rarest listed first.
+            // The wheel goes a line on, wearing nothing, and back.
+            for (wheel, first) in [(-1.0, 6), (1.0, 0)] {
+                let _ =
+                    menu.sjk_pointer(sjk_ui::UiEventKind::Wheel, SKIN_SCROLL, wheel, &mut console);
+                draw(&mut menu);
+                assert_eq!(menu.blade_first, first);
+            }
+            // The second skin, the rarest listed first.
             let second = menu.canvas.rect_for(SKIN_BASE + 2).unwrap();
             click(
                 &mut menu,
@@ -3321,7 +3226,7 @@ mod tests {
         }
     }
 
-    /// The Sounds row under the blade, Single and Dual within the canvas: a click on
+    /// The Sounds row on the bench, Single and Dual within the canvas: a click on
     /// its control's right half steps the sounds on (writing `cg_saberSounds`), and
     /// Preview (or Enter on the row) asks for the choice as the worn blade is heard.
     #[test]
@@ -3330,9 +3235,10 @@ mod tests {
             let directory = tempfile::tempdir().unwrap();
             let mut console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
             let mut menu = drawn(ProfilePage::Saber, dual);
+            menu.bench_for_shot(2);
+            draw(&mut menu);
             assert!(!menu.canvas.overflowed(), "dual {dual}");
             let row = menu.saber_row(SaberRow::Sounds).expect("a sounds row");
-            assert_eq!(menu.saber_row(SaberRow::Skin), Some(row - 1));
             let control = menu.canvas.rect_for(row as u16).unwrap();
             click(
                 &mut menu,
@@ -3363,7 +3269,7 @@ mod tests {
                 ),
             );
             assert_eq!(
-                crate::saber_sound_choice::take_preview(),
+                crate::saber_sound_choice::take_preview().map(|preview| preview.whole),
                 Some(None),
                 "the stock sounds"
             );
@@ -3374,7 +3280,7 @@ mod tests {
             );
             menu.activate(&mut console);
             assert_eq!(
-                crate::saber_sound_choice::take_preview(),
+                crate::saber_sound_choice::take_preview().map(|preview| preview.whole),
                 Some(None),
                 "following the stock blade"
             );

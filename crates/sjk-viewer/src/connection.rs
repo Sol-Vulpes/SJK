@@ -17,7 +17,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 #[path = "local_game.rs"]
-mod local_game;
+pub(crate) mod local_game;
 #[path = "local_server.rs"]
 pub(crate) mod local_server;
 #[path = "connection_task.rs"]
@@ -581,11 +581,7 @@ fn join_socket(
 /// Report what a pure server demands of us, so a refused join can be read
 /// against it. `sv_referencedPakNames` is the list our `cp` has to answer.
 fn log_pure_requirements(game_state: &GameState) {
-    let Some(system_info) = game_state
-        .config_string(1)
-        .and_then(|raw| std::str::from_utf8(raw).ok())
-        .and_then(|text| InfoString::parse(text).ok())
-    else {
+    let Some(system_info) = game_state.system_info() else {
         return;
     };
     let paks = system_info.get("sv_referencedPakNames").unwrap_or("<none>");

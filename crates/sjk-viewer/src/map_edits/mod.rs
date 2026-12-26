@@ -359,7 +359,7 @@ impl GpuState {
             .is_some_and(|console| !console.map_edits_on())
         {
             return Err(format!(
-                "SJK map edits are off (Settings > Game, {CVAR} 1 turns them on)"
+                "SJK map edits are off (Settings > SJK map edits, or {CVAR} 1, turns them on)"
             ));
         }
         if !crate::player_identity::hub_on() {

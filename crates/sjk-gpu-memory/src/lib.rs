@@ -214,24 +214,32 @@ pub fn process_cpu_seconds() -> Option<f64> {
 pub struct CountingAllocator;
 
 static HEAP_IN_USE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static HEAP_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 impl CountingAllocator {
     /// Bytes allocated through it and not yet freed.
     pub fn in_use() -> usize {
         HEAP_IN_USE.load(std::sync::atomic::Ordering::Relaxed)
     }
+
+    /// Allocations and reallocations made through it since the process started.
+    pub fn calls() -> usize {
+        HEAP_CALLS.load(std::sync::atomic::Ordering::Relaxed)
+    }
 }
 
 // SAFETY: every call goes on to the system allocator with its arguments unchanged; the
-// counter only adds and subtracts sizes.
+// counters only add and subtract.
 unsafe impl std::alloc::GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        HEAP_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         HEAP_IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
         // SAFETY: the caller's contract for `alloc` is the system allocator's.
         unsafe { std::alloc::System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        HEAP_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         HEAP_IN_USE.fetch_add(layout.size(), std::sync::atomic::Ordering::Relaxed);
         // SAFETY: as for `alloc`.
         unsafe { std::alloc::System.alloc_zeroed(layout) }
@@ -244,6 +252,7 @@ unsafe impl std::alloc::GlobalAlloc for CountingAllocator {
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
+        HEAP_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         HEAP_IN_USE.fetch_add(new_size, std::sync::atomic::Ordering::Relaxed);
         HEAP_IN_USE.fetch_sub(layout.size(), std::sync::atomic::Ordering::Relaxed);
         // SAFETY: as for `dealloc`, with the caller's new size.

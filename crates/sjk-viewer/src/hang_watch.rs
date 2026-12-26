@@ -14,18 +14,19 @@
 //! dropped, so no report carries them. A freeze that lasts until the game ends (Windows
 //! closing it, the player ending it) leaves them in the guard's report.
 //!
-//! The watchdog starts with the first beat, so the start before the window (the first
-//! world's load) is not watched. When its own sleep overshoots by seconds the whole
-//! process was paused (the PC asleep, a debugger): that time counts as a beat.
+//! The watchdog starts with the first beat, just before the window and the graphics
+//! device are made, so what comes earlier (reading the first map's files) is not
+//! watched. When its own sleep overshoots by seconds the whole process was paused (the PC
+//! asleep, a debugger): that time counts as a beat.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 /// How long the loop may stand before its stacks are recorded: past Windows' own
-/// "not responding" (5 s) and longer than the slowest loads the loop runs inline
-/// (a world swap, a graphics reload) take on a slow PC, so those are not recorded.
-pub(crate) const FREEZE_AFTER: Duration = Duration::from_secs(8);
+/// "not responding" (5 s), and soon after it, as a player ends a game that looks frozen.
+/// A slow swap that recovers costs one dump, and no report carries it.
+pub(crate) const FREEZE_AFTER: Duration = Duration::from_secs(6);
 /// How often the watchdog looks.
 const TICK: Duration = Duration::from_secs(1);
 /// A look this late means the whole process was paused, not the loop alone.
@@ -194,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn a_freeze_is_recorded_once_after_eight_seconds() {
+    fn a_freeze_is_recorded_once_after_six_seconds() {
         let mut watchdog = Watchdog::default();
         let beat = 10 * S;
         let mut events = Vec::new();
@@ -203,7 +204,7 @@ mod tests {
                 events.push((second, event));
             }
         }
-        assert_eq!(events, [(18, Event::Froze { frozen_ms: 8 * S })]);
+        assert_eq!(events, [(16, Event::Froze { frozen_ms: 6 * S })]);
     }
 
     #[test]
@@ -219,13 +220,13 @@ mod tests {
             watchdog.look(22 * S, 21_500, 0),
             Some(Event::Recovered { frozen_ms: 11_500 })
         );
-        for second in 23..31 {
+        for second in 23..29 {
             assert_eq!(watchdog.look(second * S, 22_900, 0), None, "{second}");
         }
         // A second freeze is a new one.
         assert_eq!(
-            watchdog.look(31 * S, 22_900, 0),
-            Some(Event::Froze { frozen_ms: 8_100 })
+            watchdog.look(29 * S, 22_900, 0),
+            Some(Event::Froze { frozen_ms: 6_100 })
         );
     }
 
@@ -241,12 +242,12 @@ mod tests {
     fn an_announced_sleep_does_not_count() {
         let mut watchdog = Watchdog::default();
         // A minimised window's loop said it sleeps until 30 s.
-        for second in 11..38 {
+        for second in 11..36 {
             assert_eq!(watchdog.look(second * S, 10 * S, 30 * S), None, "{second}");
         }
         assert_eq!(
-            watchdog.look(38 * S, 10 * S, 30 * S),
-            Some(Event::Froze { frozen_ms: 8 * S })
+            watchdog.look(36 * S, 10 * S, 30 * S),
+            Some(Event::Froze { frozen_ms: 6 * S })
         );
     }
 
@@ -256,13 +257,13 @@ mod tests {
         assert_eq!(watchdog.look(11 * S, 10 * S, 0), None);
         // The PC slept: the next look comes an hour later, the loop had no turn yet.
         assert_eq!(watchdog.look(3_611 * S, 10 * S, 0), None);
-        for second in 3_612..3_619 {
+        for second in 3_612..3_617 {
             assert_eq!(watchdog.look(second * S, 10 * S, 0), None, "{second}");
         }
-        // Still standing 8 s after the wake: that is a freeze.
+        // Still standing 6 s after the wake: that is a freeze.
         assert_eq!(
-            watchdog.look(3_619 * S, 10 * S, 0),
-            Some(Event::Froze { frozen_ms: 8 * S })
+            watchdog.look(3_617 * S, 10 * S, 0),
+            Some(Event::Froze { frozen_ms: 6 * S })
         );
     }
 

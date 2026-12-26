@@ -1869,7 +1869,7 @@ impl State {
 
     /// Resolve the card's text ids at submission.
     pub(crate) fn append(&self, vertices: &mut Vec<TextVertex>, font: &UiFont, viewport: [f32; 2]) {
-        crate::ui_renderer::append_text_commands(
+        crate::ui_renderer::append_text_commands_where(
             &self.list,
             |id| {
                 self.card
@@ -1877,10 +1877,13 @@ impl State {
                     .get(id.0 as usize)
                     .map_or("", String::as_str)
             },
+            |_, _| true,
             vertices,
             font,
             viewport,
             crate::text::TextStyle::NEUTRAL,
+            // A dark card, as the menus: a black name (`^0`) must read on it.
+            crate::text::CodePalette::Legible,
         );
     }
 }
@@ -2089,6 +2092,23 @@ mod tests {
         );
         assert_eq!(unnamed.texts[T_HUB], "SJK player");
         assert!(unnamed.texts[T_VERIFIED].is_empty());
+    }
+
+    /// A black name (`^0`) draws in the menus' readable grey, not black on the dark card.
+    #[test]
+    fn a_black_name_reads_on_the_card() {
+        let viewport = [1920.0, 1080.0];
+        let card = card_from(&info("n|^0Shadow|"), None, None);
+        let state = State::preview(card, [900.0, 500.0], viewport, false);
+        let mut vertices = Vec::new();
+        state.append(&mut vertices, &crate::text::test_font(), viewport);
+        let letters: Vec<_> = vertices
+            .iter()
+            .map(TextVertex::colour)
+            .filter(|colour| colour[3] > 0.8)
+            .collect();
+        assert!(!letters.is_empty());
+        assert!(letters.iter().all(|colour| colour[1] > 0.15), "{letters:?}");
     }
 
     /// Every medal there is fits one line; a second one waits for more medals.

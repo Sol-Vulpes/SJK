@@ -139,6 +139,7 @@ mod floor_spot;
 mod fog_frame;
 mod fog_volumes;
 mod force_overlay_submission;
+mod frame_lag;
 mod frame_pacing;
 mod frame_queue;
 mod frame_split;
@@ -180,6 +181,7 @@ mod ground_hud;
 mod hang_watch;
 mod held_view;
 mod high_ping_helper;
+mod hilt_glb;
 mod hitch_log;
 mod holocron_banners;
 mod holocrons;
@@ -221,6 +223,7 @@ mod menu_stage;
 mod menu_widgets;
 mod menu_world;
 mod mimic;
+mod missile_lead;
 mod missile_trails;
 mod missing_saber_probe;
 mod model_materials;
@@ -306,6 +309,7 @@ mod holstered_sabers;
 mod identity_command;
 mod identity_frame;
 mod illuminate;
+mod image_shrink;
 mod inline_code;
 mod installed_models;
 mod jetpack;
@@ -361,6 +365,7 @@ mod saber_gpu;
 mod saber_hilt_command;
 mod saber_hilts;
 mod saber_lab;
+mod saber_mix;
 mod saber_motion;
 mod saber_persona;
 mod saber_petals;
@@ -392,6 +397,7 @@ mod shared_geometry;
 mod sjk_chat_field;
 mod sjk_chat_frame;
 mod sjk_chat_look;
+mod sjk_hilts;
 mod sjk_packs;
 mod sky_stage;
 mod small_card_notice;
@@ -406,6 +412,7 @@ mod status_balloons_frame;
 mod status_bar;
 mod stock_blades;
 mod strafe_trail;
+mod sword_carry;
 mod symbols;
 mod tactical;
 mod terms;
@@ -431,6 +438,7 @@ mod weather;
 mod wgsl_source;
 mod wheel_of_doom;
 mod window_icon;
+mod window_start;
 mod wishlist;
 mod world_materials;
 mod world_muzzles;
@@ -512,7 +520,7 @@ fn main() {
     if let Err(error) = app_launch::run() {
         log::progress(format_args!("sjk: {error}"));
         crash_report::fatal_error(&error.to_string());
-        show_start_failure(&error.to_string());
+        show_start_failure(error.as_ref());
         std::process::exit(1);
     }
     crash_report::clean_exit();
@@ -528,23 +536,32 @@ fn main() {
 /// without this the window only vanished (a laptop with two graphics cards, #sjk player
 /// chat 28-29/10/2026). `SJK_NO_START_DIALOG` leaves it out for unattended runs (the
 /// release's package smoke check), where nobody would close it.
-fn show_start_failure(error: &str) {
+fn show_start_failure(error: &(dyn std::error::Error + 'static)) {
     if std::env::var_os("SJK_NO_START_DIALOG").is_some() {
         return;
     }
     let _ = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title("SJK could not start")
-        .set_description(format!(
-            "{error}
-
-On a laptop with two graphics cards, set sjk.exe to the fast card \
-             (NVIDIA Control Panel > Manage 3D settings, or Windows Settings > Display > \
-             Graphics > High performance) and start it again. Updating the graphics \
-             driver can help too."
-        ))
+        .set_description(start_failure_text(error))
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
+}
+
+/// The start failure's words: a game that was not found says what to do by itself
+/// ([`launch::LaunchError`]); anything else may be the graphics card's.
+fn start_failure_text(error: &(dyn std::error::Error + 'static)) -> String {
+    if error.is::<launch::LaunchError>() {
+        return error.to_string();
+    }
+    format!(
+        "{error}
+
+On a laptop with two graphics cards, set sjk.exe to the fast card \
+         (NVIDIA Control Panel > Manage 3D settings, or Windows Settings > Display > \
+         Graphics > High performance) and start it again. Updating the graphics \
+         driver can help too."
+    )
 }
 
 mod gpu_vertex;
@@ -651,10 +668,16 @@ struct GpuState {
     first_person_view: first_person_view::Tracker,
     model_material_overrides: model_materials::Overrides,
     saber_hilts: Option<saber::HiltCatalog>,
+    /// What the players' SJK hilts were last put on from (`sjk_hilts.rs`).
+    dressed_hilts: sjk_hilts::Dressed,
     /// Who wears which blade skin (`saber_skins.rs`).
     saber_skins: saber_skins::SaberSkins,
     /// The blade skins the packs brought (`sjk_packs.rs`), as uploaded to `saber_gpu`.
     blade_skins: std::sync::Arc<saber_skins::LoadedSkins>,
+    /// The players' own mixes of saber sounds (`cg_saberMix`).
+    saber_mixes: saber_mix::Mixes,
+    /// The sounds page's preview playing.
+    sound_preview: saber_sound_choice::Playing,
     saber_states: saber_trail::StateSlab,
     saber_trail_segments: saber_trail::SegmentPool,
     /// Blade skins' smoke ribbons, and the frame they were last moved to.
@@ -975,6 +998,8 @@ struct GpuState {
     lagometer: sjk_client::LagometerSamples,
     /// The high ping helper's ping (`high_ping_helper.rs`).
     high_ping_helper: high_ping_helper::HighPingHelper,
+    /// Missiles led with other players (`missile_lead`).
+    missile_lead: missile_lead::MissileLead,
     crosshair_scan: crosshair_scan::State,
     auto_switch: auto_switch::Tracker,
     previous_particle_events: HashMap<u16, u16>,
@@ -1022,11 +1047,9 @@ struct GpuState {
 use assets::GpuWorldInput;
 
 impl GpuState {
-    async fn new(window: Arc<Window>, input: GpuWorldInput) -> Result<Self, Box<dyn Error>> {
-        let size = window.inner_size();
-        Self::new_for_target(Some(window), [size.width, size.height], input).await
-    }
-
+    /// A world drawn off screen (world shots, tests); the window's first one is built by
+    /// [`window_start`].
+    #[cfg(test)]
     async fn new_for_target(
         window: Option<Arc<Window>>,
         target_size: [u32; 2],
@@ -1119,6 +1142,16 @@ impl GpuState {
         let map_effects = active_game_state
             .map_or_else(LegacyMapEffects::empty, LegacyMapEffects::from_game_state);
         let missile_effects = missile_trails::load(active_game_state, &vfs);
+        let shaders = Arc::new(shaders);
+        let effect_atlas = particle_atlas::prepare_ahead(
+            Arc::clone(&vfs),
+            Arc::clone(&shaders),
+            map_effects
+                .effect_names()
+                .chain(missile_effects.effect_names())
+                .map(str::to_owned)
+                .collect(),
+        )?;
         let size = PhysicalSize::new(target_size[0].max(1), target_size[1].max(1));
         let localization = Localization::load(&vfs);
         menu::attach_world(&mut client_menu, Arc::clone(&vfs), &bsp, console.as_ref());
@@ -1129,7 +1162,6 @@ impl GpuState {
         let device = &context.device;
         let queue = &context.queue;
         let window = &context.window;
-        let surface = &context.surface;
         let format = context.format;
         let vsync = console
             .as_ref()
@@ -1150,11 +1182,8 @@ impl GpuState {
             alpha_mode: context.alpha_mode,
             view_formats: ui_target::surface_view_formats(format, context.ui_direct),
         };
-        if console.is_some()
-            && let Some(surface) = &surface
-        {
-            surface.configure(&device, &configuration);
-        }
+        // The surface stays as it is: another world may still draw to it. Whoever puts this
+        // one on show configures it, on the window's thread ([`Self::resize`]).
 
         let mut flattened = scene_flatten::prepare(&scene, &bsp, &shaders)?;
         load_profile.mark("flatten-bsp")?;
@@ -1457,20 +1486,7 @@ impl GpuState {
             bsp.render().lightmap_count()
         ));
         let particle_layout = particle_atlas::layout(&device);
-        let required_effect_shaders = effect_assets::required_shaders(
-            &vfs,
-            map_effects
-                .effect_names()
-                .chain(missile_effects.effect_names()),
-        );
-        let mut particle_atlas = particle_atlas::create(
-            &device,
-            &queue,
-            &particle_layout,
-            &vfs,
-            &shaders,
-            &required_effect_shaders,
-        )?;
+        let mut particle_atlas = effect_atlas.finish(&device, &queue, &particle_layout)?;
         let effect_geometry = effect_geometry_gpu::Runtime::new(
             &device,
             &camera_layout,
@@ -1760,8 +1776,11 @@ impl GpuState {
 
             model_material_overrides,
             saber_hilts,
+            dressed_hilts: Default::default(),
             saber_skins: Default::default(),
             blade_skins: Default::default(),
+            saber_mixes: Default::default(),
+            sound_preview: Default::default(),
             saber_states: saber_trail::StateSlab::default(),
             saber_trail_segments: saber_trail::SegmentPool::default(),
             smoke_ribbons: saber_ribbons::Ribbons::default(),
@@ -1840,7 +1859,7 @@ impl GpuState {
             black_sabers: Default::default(),
             siege_sabers: Default::default(),
             holster_server: Default::default(),
-            shaders: Arc::new(shaders),
+            shaders,
             decal_surfaces,
             map_edits: Default::default(),
             mystery_boxes: Default::default(),
@@ -1980,6 +1999,7 @@ impl GpuState {
             duel_lines: duel_lines::DuelLines::default(),
             lagometer: sjk_client::LagometerSamples::new(),
             high_ping_helper: high_ping_helper::HighPingHelper::default(),
+            missile_lead: missile_lead::MissileLead::default(),
             auto_switch: auto_switch::Tracker::default(),
             previous_particle_events: HashMap::new(),
             duel_hidden_view: Default::default(),
@@ -2072,7 +2092,7 @@ impl GpuState {
             demo_playback::Session::current_server_time,
         );
         // Other players led and corrections softened at a high ping (`high_ping_helper`).
-        self.apply_high_ping_helper();
+        self.apply_high_ping_helper(i64::from(presentation_time as i32));
         prediction_preview::tick(self, game_audio, Instant::now(), presentation_time as i32);
         // The Monitor's monitors, then the Ragdoll's bodies (one may strike) at this
         // frame's time, for the camera and the actors.
@@ -2271,6 +2291,11 @@ impl GpuState {
         let text_scale = ui_scale::height_scale(viewport[1]).max(0.85);
         menu_hud::MenuHud::sync(self);
         hud_visibility.menu_hud = self.menu_hud.active();
+        // Drawn this frame, not only laid out: the game HUD has none for the dead, a
+        // spectator, a Power Duel or with `cg_drawStatus 0`.
+        self.hud.menu_score = self.menu_hud.draws_score()
+            && menu_hud::readout(self, presentation_time as i32)
+                .is_some_and(|readout| !readout.power_duel);
         self.frame_view = Some(hud::identification::Camera {
             eye: view_position,
             target: view_target,
@@ -3041,6 +3066,7 @@ impl GpuState {
         self.submit_boomboxes();
         self.submit_holocron_stage(visual_now);
         self.sync_saber_skins(game_audio, presentation_time);
+        self.sync_sjk_hilts();
         let debug_missiles = effect_debug::sync(self.console.as_ref());
         let active_snapshot = first_person_view::presented_snapshot(
             self.live_session.as_ref(),
@@ -3085,6 +3111,7 @@ impl GpuState {
                     self.camera_position.to_array(),
                     active_world,
                     &self.bsp,
+                    &self.missile_lead,
                     predicted,
                 );
             }
@@ -3104,6 +3131,7 @@ impl GpuState {
                 &mut self.missile_effects,
                 snapshot,
                 presentation_time as i32,
+                &self.missile_lead,
                 &mut self.particles,
                 &mut self.effect_aux,
                 &mut self.effects,
@@ -3126,7 +3154,7 @@ impl GpuState {
                     presentation_time as i32,
                 );
             }
-            projectiles::collect(snapshot, presentation_time as i32, &mut self.projectiles);
+            projectiles::collect(snapshot, &self.missile_lead, &mut self.projectiles);
             movers::collect(snapshot, presentation_time as i32, &mut self.movers);
             self.local_prediction.pickups(
                 snapshot,

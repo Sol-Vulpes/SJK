@@ -9,20 +9,13 @@
 //! (`CL_SendPureChecksums`, `codemp/client/cl_main.cpp:1154-1160,1382`).
 
 use crate::GameState;
-use sjk_protocol::InfoString;
 
 /// Whether this server demands pure clients (`sv_pure` in the systeminfo).
 pub fn legacy_server_is_pure(game_state: &GameState) -> bool {
-    let Some(system_info) = game_state.config_string(1) else {
-        return false;
-    };
-    let Ok(system_info) = std::str::from_utf8(system_info) else {
-        return false;
-    };
-    let Ok(system_info) = InfoString::parse(system_info) else {
-        return false;
-    };
-    system_info.get_i32("sv_pure").is_some_and(|pure| pure != 0)
+    game_state
+        .config_string(1)
+        .and_then(|info| crate::LegacyClientInfo::new(info).integer("sv_pure"))
+        .is_some_and(|pure| pure != 0)
 }
 
 /// The `cp` reliable command for a pure server, or `None` when the server does

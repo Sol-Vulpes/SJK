@@ -55,7 +55,7 @@ pub(crate) fn collect(vertices: &[Corner], indices: &[u32], emitters: &[Emitter<
         std::thread::available_parallelism()
             .map_or(1, usize::from)
             .saturating_sub(1)
-            .clamp(1, 4)
+            .clamp(1, 8)
     } else {
         1
     };

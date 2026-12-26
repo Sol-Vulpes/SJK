@@ -29,8 +29,8 @@ pub(crate) struct Loaded {
     pub(crate) cache: GlaCache,
     /// Why the requested model could not be loaded; its stand-in is drawn.
     pub(crate) failed: Option<String>,
-    /// Its textures' mip chains and its materials, made here.
-    pub(crate) textures: crate::world_materials::WarmTextures,
+    /// Its textures' mip chains and its materials, made here ([`Sources::warm`]).
+    pub(crate) textures: Option<crate::world_materials::WarmTextures>,
     /// The same model again, for the body pool.
     pub(crate) body: Option<Built>,
 }
@@ -93,6 +93,29 @@ pub(crate) struct Sources {
     pub(crate) lightmap: wgpu::TextureView,
     pub(crate) cache: GlaCache,
     pub(crate) mipmapped: bool,
+    /// The material lists of the actors the world already has.
+    pub(crate) appended: Vec<Arc<[ViewerMaterial]>>,
+}
+
+impl Sources {
+    /// The textures and materials of an actor drawing with `materials`, made ready for the
+    /// render thread; nothing for a list the world has already. Every further player on one
+    /// model had all its pictures decoded and resized again, only to be freed.
+    pub(crate) fn warm(
+        &self,
+        materials: &[ViewerMaterial],
+    ) -> Option<crate::world_materials::WarmTextures> {
+        if self.appended.iter().any(|known| **known == *materials) {
+            return None;
+        }
+        Some(crate::world_materials::warm_entity_materials(
+            &self.vfs,
+            &self.shaders,
+            &self.lightmap,
+            materials,
+            self.mipmapped,
+        ))
+    }
 }
 
 impl Loads {
@@ -213,17 +236,11 @@ impl Loads {
 
 /// The worker: the model (its stand-in when it cannot be loaded), its mesh and its
 /// textures.
-fn prepare(request: Request, sources: Sources) -> Prepared {
-    let Sources {
-        vfs,
-        shaders,
-        lightmap,
-        mut cache,
-        mipmapped,
-    } = sources;
+fn prepare(request: Request, mut sources: Sources) -> Prepared {
+    let mut cache = std::mem::take(&mut sources.cache);
     let mut load = |appearance: &Appearance| {
         load_player_appearance_with(
-            &vfs,
+            &sources.vfs,
             &appearance.model,
             &appearance.variant,
             [0.0; 3],
@@ -274,13 +291,7 @@ fn prepare(request: Request, sources: Sources) -> Prepared {
         request.saber_names,
     )
     .map_err(|error| error.to_string())?;
-    let textures = crate::world_materials::warm_entity_materials(
-        &vfs,
-        &shaders,
-        &lightmap,
-        &scene.materials,
-        mipmapped,
-    );
+    let textures = sources.warm(&scene.materials);
     Ok(Loaded {
         built: Built::new(mesh, scene),
         cache,
@@ -299,6 +310,9 @@ impl GpuState {
             lightmap: self.world_materials.entity_lightmap(),
             cache: self.clientinfo_watch.gla_cache.clone(),
             mipmapped: self.world_materials.mipmapped(),
+            appended: (self.clientinfo_watch.appended.iter())
+                .map(|appended| Arc::clone(&appended.materials))
+                .collect(),
         })
     }
 

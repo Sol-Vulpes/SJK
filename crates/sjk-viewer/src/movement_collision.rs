@@ -141,6 +141,12 @@ impl MovementCollision for BspMovementCollision<'_> {
     }
 }
 
+/// The moving body's box; a point when its sides cross or are no numbers, as a vehicle
+/// definition of a server's own pack may make them (a negative width).
+fn mover_hull(minimums: [f32; 3], maximums: [f32; 3]) -> Aabb {
+    Aabb::new(minimums, maximums).unwrap_or(Aabb::POINT)
+}
+
 fn trace_for_actor(
     world: &BspMovementCollision<'_>,
     actor: Option<ClipActor>,
@@ -150,7 +156,7 @@ fn trace_for_actor(
     end: [f32; 3],
     content_mask: u32,
 ) -> MovementTrace {
-    let bounds = Aabb::new(minimums, maximums).expect("pmove produces valid bounds");
+    let bounds = mover_hull(minimums, maximums);
     let trace = world.bsp.trace_box_with(
         &mut world.scratch.borrow_mut(),
         start,
@@ -342,6 +348,17 @@ mod bsp_instance_tests {
     /// Where the instance stands: in the main map's void, as JoF places its arenas.
     const ORIGIN: [f32; 3] = [8000.0, 0.0, 0.0];
     const INSTANCE: u16 = 300;
+
+    #[test]
+    fn a_vehicle_with_a_negative_width_moves_as_a_point() {
+        assert_eq!(
+            mover_hull([20.0, 20.0, -24.0], [-20.0, -20.0, 8.0]),
+            Aabb::POINT
+        );
+        assert_eq!(mover_hull([f32::NAN; 3], [1.0; 3]), Aabb::POINT);
+        let hull = mover_hull([-15.0, -15.0, -24.0], [15.0, 15.0, 40.0]);
+        assert_eq!(hull.maximums(), [15.0, 15.0, 40.0]);
+    }
 
     fn map(brushes: &[CollisionBrush]) -> Bsp {
         let shaders = [CollisionShader {

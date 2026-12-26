@@ -96,6 +96,8 @@ struct Inner {
     /// Frames handed to the submit thread and not yet submitted.
     in_flight: Mutex<u32>,
     idle: Condvar,
+    /// The frames shown last, whatever world drew them ([`crate::frame_lag`]).
+    shown: crate::frame_lag::Shown,
 }
 
 /// Shared handle to the device queue; clones share one recording.
@@ -112,6 +114,7 @@ impl FrameQueue {
                 recording: Mutex::new(Writes::default()),
                 in_flight: Mutex::new(0),
                 idle: Condvar::new(),
+                shown: crate::frame_lag::Shown::default(),
             }),
         }
     }
@@ -180,6 +183,11 @@ impl FrameQueue {
         let mut writes = self.recording();
         writes.apply(&self.inner.queue);
         self.inner.queue.submit(buffers)
+    }
+
+    /// The frames shown last on the window, for the wait before its next image.
+    pub(crate) fn shown(&self) -> &crate::frame_lag::Shown {
+        &self.inner.shown
     }
 
     pub(crate) fn get_timestamp_period(&self) -> f32 {

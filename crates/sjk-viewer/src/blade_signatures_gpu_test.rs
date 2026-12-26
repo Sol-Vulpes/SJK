@@ -18,6 +18,27 @@ use wgpu::util::DeviceExt;
 const WIDTH: u32 = 240;
 const HEIGHT: u32 = 300;
 
+/// A signature, or with `SJK_SIGNATURE_SOURCE` naming a folder of sources the one its `.wgsl` and
+/// `.bladeskin` there make, so a shader is tried without building the client again.
+fn live(signature: &Signature) -> Signature {
+    let read = |built_in: &'static str, extension: &str| {
+        std::env::var_os("SJK_SIGNATURE_SOURCE")
+            .and_then(|folder| {
+                let name = signature.id.trim_start_matches("saber_");
+                std::fs::read_to_string(
+                    std::path::Path::new(&folder).join(format!("{name}.{extension}")),
+                )
+                .ok()
+            })
+            .map_or(built_in, |text| &*text.leak())
+    };
+    Signature {
+        id: signature.id,
+        wgsl: read(signature.wgsl, "wgsl"),
+        file: read(signature.file, "bladeskin"),
+    }
+}
+
 #[test]
 #[ignore = "requires an available GPU; uses no installed game assets"]
 fn every_signature_draws_its_blade_and_nothing_at_the_edge() {
@@ -156,7 +177,8 @@ fn every_signature_draws_its_blade_and_nothing_at_the_edge() {
             .iter()
             .map(|signature| {
                 let def =
-                    crate::blade_skin_file::parse(signature.id, signature.default_file()).unwrap();
+                    crate::blade_skin_file::parse(signature.id, live(signature).default_file())
+                        .unwrap();
                 crate::saber_skins::LoadedSkin::new(
                     signature.id,
                     def,
@@ -181,7 +203,7 @@ fn every_signature_draws_its_blade_and_nothing_at_the_edge() {
         }],
     });
     for (_, skin) in skins.iter() {
-        let signature = skin.signature.unwrap();
+        let signature = &live(skin.signature.unwrap());
         if only
             .as_ref()
             .is_some_and(|only| !only.iter().any(|id| id == signature.id))
@@ -412,7 +434,11 @@ fn every_signature_draws_its_blade_and_nothing_at_the_edge() {
             )
             .map(|i| {
                 let i = i.with_animation(seconds, 7).with_motion(motion);
-                if picture {
+                // `SJK_SIGNATURE_FRAME=<degrees>`: held by a hilt turned so far from facing the camera.
+                if let Ok(turn) = std::env::var("SJK_SIGNATURE_FRAME") {
+                    let turn = turn.parse::<f32>().unwrap().to_radians();
+                    i.with_frame([turn.sin(), -turn.cos(), 0.0], 40.0)
+                } else if picture {
                     i.with_frame([0.0, 1.0, 0.0], 40.0)
                 } else {
                     i

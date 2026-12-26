@@ -551,6 +551,20 @@ impl Options {
         self.mount_with(install, &extra_roots())
     }
 
+    /// The PK3s [`Self::mount_with`] mounts or looks into, those of SJK's own folder aside.
+    fn archives(&self, install: &Path, extra: &[PathBuf]) -> Vec<PathBuf> {
+        let folders = self
+            .directory_groups(install, extra)
+            .into_iter()
+            .flatten()
+            .chain(sjk_vfs::assets_folders(install))
+            .chain(self.eternaljk_directory(install));
+        folders
+            .flat_map(|folder| sjk_vfs::pk3_search_order(folder).unwrap_or_default())
+            .filter(|archive| self.disabled.allows(archive))
+            .collect()
+    }
+
     /// [`Self::mount`] with these extra roots ([`set_extra_root`]).
     fn mount_with(
         &self,
@@ -567,6 +581,9 @@ impl Options {
             .checked_mul(1024 * 1024)
             .filter(|&n| n > 0)
             .ok_or("SJK_MAX_ASSET_MIB must be positive and fit in u64")?;
+        // Opened on several threads and kept open until the mount is done: the EternalJK
+        // folder's archives are looked into once for every kind of picture below.
+        let _open = sjk_vfs::open_pk3s(&self.archives(install, extra));
         let mut vfs = VirtualFileSystem::with_max_asset_bytes(limit);
         vfs.set_read_diagnostics(self.debug);
         // SJK's own content (Illuminate's holocron, the card's outline, the hub's
@@ -829,6 +846,39 @@ mod tests {
             zip.write_all(b"x").unwrap();
         }
         zip.finish().unwrap();
+    }
+
+    /// What mounting the installed game data costs, as every start and join pays it: the
+    /// PK3s' directories, then the shader scripts, three times over (the first may read the
+    /// disk). `cargo test --release -p sjk-viewer --bin sjk mount_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "reads the installed game data named by JKA_GAME_DATA"]
+    fn mount_cost() {
+        let install =
+            PathBuf::from(std::env::var_os("JKA_GAME_DATA").expect("JKA_GAME_DATA is set"));
+        for round in 0..3 {
+            let started = std::time::Instant::now();
+            let vfs = Options::default().mount(&install).expect("the mounts");
+            let mounted = started.elapsed();
+            let started = std::time::Instant::now();
+            let shaders = crate::assets::load_shaders(&vfs);
+            println!(
+                "round {round}: {} mounts, {} files in {:.0} ms; {} shaders in {:.0} ms",
+                vfs.mounts().count(),
+                vfs.mounts().map(|mount| mount.entries).sum::<usize>(),
+                mounted.as_secs_f64() * 1e3,
+                shaders.len(),
+                started.elapsed().as_secs_f64() * 1e3,
+            );
+            let started = std::time::Instant::now();
+            for index in 0..2_000 {
+                assert!(!vfs.contains(&format!("textures/none/{index}.tga")).unwrap());
+            }
+            println!(
+                "  a path no mount has: {:.1} us",
+                started.elapsed().as_secs_f64() * 1e6 / 2_000.0
+            );
+        }
     }
 
     #[test]

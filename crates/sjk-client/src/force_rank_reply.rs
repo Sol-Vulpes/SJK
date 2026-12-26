@@ -72,6 +72,19 @@ pub fn serverinfo_shows_free_saber(game_state: &GameState) -> bool {
     }
 }
 
+/// Whether `CS_SERVERINFO` says nobody has a saber: its bit in `g_duelWeaponDisable` in
+/// duels, `g_weaponDisable` otherwise.
+pub fn serverinfo_disables_saber(game_state: &GameState) -> bool {
+    let Some(info) = game_state.server_info() else {
+        return false;
+    };
+    let key = match info.get_i32("g_gametype").unwrap_or(0) {
+        GT_DUEL | GT_POWERDUEL => "g_duelWeaponDisable",
+        _ => "g_weaponDisable",
+    };
+    info.get_i32(key).unwrap_or(0) & (1 << WP_SABER) != 0
+}
+
 /// Mirror `HasSetSaberOnly` (`codemp/game/w_saber.c:9459-9489`).
 fn has_set_saber_only(gametype: i32, weapon_disable: u32, duel_weapon_disable: u32) -> bool {
     if gametype == GT_JEDIMASTER {

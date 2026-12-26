@@ -4,6 +4,13 @@ use glam::{EulerRot, Mat3, Quat, Vec3};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// A bone where the model was made.
+const IDENTITY: BoltMatrix = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+];
+
 static NEXT_IDENTITY: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy)]
@@ -32,6 +39,18 @@ impl Bolt {
         })
     }
     fn matrix(self, preview: &PlayerPreview, matrices: &[[[f32; 4]; 3]]) -> Option<BoltMatrix> {
+        self.posed(preview, matrices, true)
+    }
+    /// The bolt with every bone where the model was made (`still`, identities).
+    fn at_rest(self, preview: &PlayerPreview, still: &[[[f32; 4]; 3]]) -> Option<BoltMatrix> {
+        self.posed(preview, still, false)
+    }
+    fn posed(
+        self,
+        preview: &PlayerPreview,
+        matrices: &[[[f32; 4]; 3]],
+        this_frame: bool,
+    ) -> Option<BoltMatrix> {
         let (bolt, bone) = match self {
             Self::Surface { index, bone } => (
                 preview
@@ -57,9 +76,12 @@ impl Bolt {
             }
         };
         Some(match (&preview.rig, bone) {
-            (Some(rig), Some(bone)) => {
-                rig.retarget_bolt(bone, matrices, Some(&preview.rig_pose), bolt)
-            }
+            (Some(rig), Some(bone)) => rig.retarget_bolt(
+                bone,
+                matrices,
+                this_frame.then_some(&preview.rig_pose),
+                bolt,
+            ),
             _ => bolt,
         })
     }
@@ -71,6 +93,8 @@ pub(crate) struct Worn {
     cached: Cell<[Option<BoltMatrix>; 3]>,
     wanted: Cell<bool>,
     identity: Cell<u64>,
+    /// The `*back` tag of the model as it was made, upright ([`Self::back`]).
+    upright: Cell<Option<BoltMatrix>>,
     pub(crate) swap: super::staff::Swap,
 }
 
@@ -85,6 +109,7 @@ impl Worn {
             cached: Cell::new([None; 3]),
             wanted: Cell::new(false),
             identity: Cell::new(NEXT_IDENTITY.fetch_add(1, Ordering::Relaxed)),
+            upright: Cell::new(None),
             swap: Default::default(),
         }
     }
@@ -113,6 +138,22 @@ impl Worn {
             current
         };
         placements(cached, back, geometry)
+    }
+    /// How the model's back stands this frame against how it stands upright, for a sword on
+    /// it (`crate::sword_carry`); `None` without a `*back` tag.
+    pub(crate) fn back(&self, mesh: &crate::ActorMesh) -> Option<crate::sword_carry::Back> {
+        let bolt = self.bolts[2]?;
+        let now = bolt.matrix(&mesh.preview, mesh.animator.matrices())?;
+        let upright = match self.upright.get() {
+            Some(upright) => upright,
+            None => {
+                let still = vec![IDENTITY; mesh.animator.matrices().len()];
+                let upright = bolt.at_rest(&mesh.preview, &still)?;
+                self.upright.set(Some(upright));
+                upright
+            }
+        };
+        crate::sword_carry::Back::new(upright, now)
     }
     /// Whether the model has the `*back` tag a staff is stowed on.
     pub(crate) fn has_back_tag(&self) -> bool {

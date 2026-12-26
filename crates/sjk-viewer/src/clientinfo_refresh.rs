@@ -69,7 +69,8 @@ pub(crate) struct ClientInfoWatch {
 
 /// One material list [`ClientInfoWatch::appended`] keeps.
 pub(crate) struct Appended {
-    materials: Vec<ViewerMaterial>,
+    /// Shared with the workers ([`player_loads::Sources::warm`]).
+    materials: Arc<[ViewerMaterial]>,
     base: usize,
     keys: std::ops::Range<usize>,
 }
@@ -308,6 +309,8 @@ impl GpuState {
                 (appearance, names, body)
             }
         };
+        let mut saber_names = saber_names;
+        self.dress_sabers(client, &mut saber_names);
         for name in saber_names.iter().flatten() {
             self.want_hilt(name);
         }

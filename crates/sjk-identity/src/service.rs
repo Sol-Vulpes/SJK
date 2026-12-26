@@ -82,6 +82,11 @@ const MODEL_CHECKS_MAX: usize = 256;
 /// First wait after a failure, doubled up to [`RETRY_MAX`].
 const RETRY_MIN: Duration = Duration::from_secs(10);
 const RETRY_MAX: Duration = Duration::from_secs(120);
+/// A translation that failed for a passing reason is asked once more after
+/// [`TRANSLATE_AGAIN`], when its first try failed within [`TRANSLATE_AGAIN_WITHIN`] (a
+/// hub that let the request time out is not waited for twice).
+const TRANSLATE_AGAIN: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 900 });
+const TRANSLATE_AGAIN_WITHIN: Duration = Duration::from_secs(3);
 /// Longest the worker sleeps without looking at its commands.
 const IDLE_MAX: Duration = Duration::from_secs(60);
 /// Shortest time between two looks sent: the hub takes one a second.
@@ -1196,6 +1201,10 @@ struct Worker {
     /// The hub refused a look's `finisher` as an unknown field (a hub from before
     /// 04/11/2026): looks go without it until the hub changes.
     finisher_unsupported: bool,
+    /// As that, for a look's `hilt` (a hub from before 22/12/2026).
+    hilt_unsupported: bool,
+    /// As that, for a look's `saber_mix` and `sword_rest` (a hub from before 23/12/2026).
+    mix_unsupported: bool,
     /// The feed id of the last look the hub took from this worker.
     look_id: Option<u64>,
     /// When the own profile may next be read early ([`Worker::profile_soon`]).
@@ -1586,6 +1595,8 @@ impl Worker {
             look_refused: Vec::new(),
             look_sounds_unsupported: false,
             finisher_unsupported: false,
+            hilt_unsupported: false,
+            mix_unsupported: false,
             look_refused_for: Vec::new(),
             saber2_unknown: None,
             extras_unknown: None,
@@ -1776,7 +1787,16 @@ impl Worker {
                     Some(kept) => Ok(kept),
                     None => match (self.hub.as_mut(), self.registered) {
                         (Some(hub), true) => {
-                            let result = hub.translate(&self.identity, text, to);
+                            let asked = Instant::now();
+                            let mut result = hub.translate(&self.identity, text, to);
+                            // The hub restarting or its translator hiccuping: one quiet
+                            // second try, unless the first took its time to fail.
+                            if result.as_ref().is_err_and(TranslateError::passing)
+                                && asked.elapsed() < TRANSLATE_AGAIN_WITHIN
+                            {
+                                std::thread::sleep(TRANSLATE_AGAIN);
+                                result = hub.translate(&self.identity, text, to);
+                            }
                             if let Ok(translation) = &result {
                                 self.translations.put(&kept_as, translation.clone());
                             }
@@ -2234,6 +2254,8 @@ impl Worker {
         self.hub = None;
         self.look_sounds_unsupported = false;
         self.finisher_unsupported = false;
+        self.hilt_unsupported = false;
+        self.mix_unsupported = false;
         self.registered = false;
         self.name_sent = None;
         self.saber2_unknown = None;
@@ -4000,6 +4022,15 @@ impl Worker {
         if self.finisher_unsupported || self.look_refused.contains(&look.finisher) {
             look.finisher.clear();
         }
+        if self.hilt_unsupported || self.look_refused.contains(&look.hilt) {
+            look.hilt.clear();
+        }
+        if self.mix_unsupported {
+            look.sword_rest.clear();
+        }
+        if self.mix_unsupported || self.look_refused.contains(&look.saber_mix) {
+            look.saber_mix.clear();
+        }
         if self.tag_unknown.is_some()
             || look
                 .tag
@@ -4076,14 +4107,60 @@ impl Worker {
                 }
                 self.due_look = now;
             }
-            // A hub from before 27/10/2026 refuses the tag, the newest field: the look goes
+            // A hub from before 23/12/2026 refuses the mix and the sword's place, the newest
+            // fields: the look goes again without them.
+            Err(HubError::Rejected {
+                status: 400, code, ..
+            }) if code == "bad_body"
+                && !(look.saber_mix.is_empty() && look.sword_rest.is_empty()) =>
+            {
+                self.mix_unsupported = true;
+                self.due_look = now;
+            }
+            // A mix with a shader's part the key does not hold, or one the hub cannot read:
+            // the look goes again without it until the profile changes.
+            Err(HubError::Rejected { code, .. })
+                if (code == "mix_not_unlocked" || code == "bad_saber_mix")
+                    && !look.saber_mix.is_empty() =>
+            {
+                self.profile_soon(now);
+                self.look_refused_for = lock(&self.snapshot)
+                    .me
+                    .as_ref()
+                    .map(|me| me.unlocks.clone())
+                    .unwrap_or_default();
+                self.look_refused.push(look.saber_mix.clone());
+                self.due_look = now;
+            }
+            // A hub from before 22/12/2026 refuses the hilt: the look goes again without
+            // it, the next newest field, before any older one is suspected.
+            Err(HubError::Rejected {
+                status: 400, code, ..
+            }) if code == "bad_body" && !look.hilt.is_empty() => {
+                self.hilt_unsupported = true;
+                self.due_look = now;
+            }
+            // A hub from before 27/10/2026 refuses the tag, the next newest: the look goes
             // again without it (before the older fields are suspected).
             Err(HubError::Rejected { code, .. }) if code == "bad_body" && look.tag.is_some() => {
                 self.tag_unknown = Some(now + SABER2_RETRY);
                 self.due_look = now;
             }
+            // A hilt the key does not hold, or one the hub does not know, as a finisher.
+            Err(HubError::Rejected { code, .. })
+                if (code == "hilt_not_unlocked" || code == "bad_hilt") && !look.hilt.is_empty() =>
+            {
+                self.profile_soon(now);
+                self.look_refused_for = lock(&self.snapshot)
+                    .me
+                    .as_ref()
+                    .map(|me| me.unlocks.clone())
+                    .unwrap_or_default();
+                self.look_refused.push(look.hilt.clone());
+                self.due_look = now;
+            }
             // A hub from before 04/11/2026 refuses the finisher: the look goes again
-            // without it, the newest field, before any older one is suspected.
+            // without it.
             Err(HubError::Rejected {
                 status: 400, code, ..
             }) if code == "bad_body" && !look.finisher.is_empty() => {
@@ -6490,6 +6567,16 @@ mod tests {
             } else {
                 format!("{second} finisher {}", look.finisher)
             };
+            let second = if look.hilt.is_empty() {
+                second
+            } else {
+                format!("{second} hilt {}", look.hilt)
+            };
+            let second = if look.saber_mix.is_empty() {
+                second
+            } else {
+                format!("{second} mix {} rest {}", look.saber_mix, look.sword_rest)
+            };
             Fake::record(
                 self,
                 if look.saber_sounds.is_empty() {
@@ -7971,6 +8058,26 @@ mod tests {
             lock_chat(&worker.chat).translations.back().unwrap().result,
             Err(crate::TranslateError::BadText)
         );
+        // The hub out of reach: asked a second time, then said in plain words.
+        let before = fake.log().len();
+        fake.fail.store(true, Ordering::SeqCst);
+        worker.handle(Command::Translate(8, "bonjour".into(), "en".into()), t0);
+        fake.fail.store(false, Ordering::SeqCst);
+        assert_eq!(
+            fake.log()[before..],
+            ["translate bonjour", "translate bonjour"]
+        );
+        let failed = lock_chat(&worker.chat)
+            .translations
+            .back()
+            .unwrap()
+            .result
+            .clone()
+            .unwrap_err();
+        assert_eq!(
+            failed.to_string(),
+            "The SJK hub did not answer; try again in a moment"
+        );
         worker.handle(Command::Translate(7, "salut".into(), "slovak".into()), t0);
         assert_eq!(
             lock_chat(&worker.chat).translations.back().unwrap().result,
@@ -8151,6 +8258,9 @@ mod tests {
             saber_sounds: String::new(),
             tag: None,
             finisher: String::new(),
+            hilt: String::new(),
+            saber_mix: String::new(),
+            sword_rest: String::new(),
         }
     }
 
@@ -8675,6 +8785,90 @@ mod tests {
         worker.tick(at);
         assert!(worker.look_claim.is_none());
         assert!(worker.due_claim <= at + Duration::from_millis(50));
+    }
+
+    /// A hub from before SJK hilts (22/12/2026) refuses `hilt` as an unknown field: the look
+    /// goes again at once without it, its finisher kept. A hilt the key does not hold, or the
+    /// hub does not know, is left out the same way.
+    #[test]
+    fn a_hilt_an_older_hub_refuses_or_the_key_lacks_is_left_out() {
+        let t0 = Instant::now();
+        for (status, code) in [
+            (400, "bad_body"),
+            (403, "hilt_not_unlocked"),
+            (400, "bad_hilt"),
+        ] {
+            let fake = Fake::default();
+            fake.owned.lock().unwrap().push("saber_sun".to_owned());
+            let (mut worker, _) = worker(&fake, t0);
+            worker.handle(Command::Configure(on("https://hub")), t0);
+            worker.handle(Command::Enter(here(3, "Sol")), t0);
+            worker.tick(t0);
+            let sent = fake.looks().len();
+            fake.look_refusals
+                .lock()
+                .unwrap()
+                .push_back(refused(status, code));
+            let at = t0 + LOOK_EVERY;
+            let armed = Look {
+                hilt: "hilt_anduril".to_owned(),
+                finisher: "finisher_disintegrate".to_owned(),
+                ..lit("saber_sun")
+            };
+            worker.handle(Command::Look(armed), at);
+            worker.tick(at);
+            worker.tick(at);
+            let plain = "look 1.2.3.4:29070 \"saber_sun\" true finisher finisher_disintegrate";
+            assert_eq!(
+                fake.looks()[sent..],
+                [format!("{plain} hilt hilt_anduril"), plain.to_owned()],
+                "{code}"
+            );
+        }
+    }
+
+    /// A hub from before saber sound mixes (23/12/2026) refuses `saber_mix` as an unknown
+    /// field: the look goes again at once without it, its hilt kept. A mix the key may not
+    /// have, or the hub cannot read, is left out the same way.
+    #[test]
+    fn a_mix_an_older_hub_refuses_or_the_key_lacks_is_left_out() {
+        let t0 = Instant::now();
+        for (status, code) in [
+            (400, "bad_body"),
+            (403, "mix_not_unlocked"),
+            (400, "bad_saber_mix"),
+        ] {
+            let fake = Fake::default();
+            fake.owned.lock().unwrap().push("saber_sun".to_owned());
+            let (mut worker, _) = worker(&fake, t0);
+            worker.handle(Command::Configure(on("https://hub")), t0);
+            worker.handle(Command::Enter(here(3, "Sol")), t0);
+            worker.tick(t0);
+            let sent = fake.looks().len();
+            fake.look_refusals
+                .lock()
+                .unwrap()
+                .push_back(refused(status, code));
+            let at = t0 + LOOK_EVERY;
+            let mixed = Look {
+                hilt: "hilt_anduril".to_owned(),
+                saber_mix: "on:set_choir@2".to_owned(),
+                sword_rest: "hip".to_owned(),
+                ..lit("saber_sun")
+            };
+            worker.handle(Command::Look(mixed), at);
+            worker.tick(at);
+            worker.tick(at);
+            let plain = "look 1.2.3.4:29070 \"saber_sun\" true hilt hilt_anduril";
+            assert_eq!(
+                fake.looks()[sent..],
+                [
+                    format!("{plain} mix on:set_choir@2 rest hip"),
+                    plain.to_owned()
+                ],
+                "{code}"
+            );
+        }
     }
 
     /// A hub from before finishers (04/11/2026) refuses `finisher` as an unknown field:

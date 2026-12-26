@@ -91,7 +91,7 @@ impl Settings {
             SHARPEN_CVAR,
             0_i64,
             CvarFlags::ARCHIVE,
-            "Scene sharpening against blur, 0 off to 100 (RCAS); the HUD and menus are not              sharpened; applies immediately",
+            "Scene sharpening against blur, 0 off to 100 (RCAS); the HUD and menus are not sharpened; applies immediately",
         ))?;
         cvars.register(CvarDefinition::new(
             grade::MOOD_CVAR,

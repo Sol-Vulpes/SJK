@@ -349,11 +349,11 @@ impl Chalk<'_, '_> {
         let mut pen = x;
         let mut browser_hit = None;
         let hints: [(&[&str], &str); 5] = [
-            (&["Tab"], "Complete"),
-            (&["Up", "Down"], "History"),
-            (&["PgUp", "PgDn"], "Scroll"),
-            (&["F3"], "Commands and cvars"),
-            (&["Ctrl", "C"], "Copy"),
+            (&["Tab"], "complete"),
+            (&["Up", "Down"], "history"),
+            (&["PgUp", "PgDn"], "scroll"),
+            (&["F3"], "commands and cvars"),
+            (&["Ctrl", "C"], "copy"),
         ];
         for (keys, action) in hints {
             let (next, rect) = self.hint(keys, action, pen, middle, limit);

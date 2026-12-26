@@ -30,6 +30,10 @@ pub(crate) struct Prepared {
 
 /// Defer swapchain acquisition when the scene already has an offscreen target.
 pub(crate) fn prepare(gpu: &mut GpuState) -> Result<Prepared, FrameStatus> {
+    // The last frame was drawn for nothing: a card that far behind gets no more work.
+    if gpu.queue.shown().behind() && !gpu.queue.shown().caught_up(&gpu.device) {
+        return Err(FrameStatus::Skip);
+    }
     if let Some(scene) = gpu.offscreen_scene_target().cloned() {
         Ok(Prepared { scene, early: None })
     } else {
@@ -121,7 +125,8 @@ pub(crate) fn world_load(global_fog: Option<[f32; 3]>) -> wgpu::LoadOp<wgpu::Col
 
 impl GpuState {
     /// Wait until the previous frame is submitted and presented, map its readbacks, then
-    /// acquire this frame's swapchain image.
+    /// acquire this frame's swapchain image. `Skip` while the card is far behind
+    /// ([`crate::frame_lag`]).
     fn acquire_output(&mut self) -> Result<Output, FrameStatus> {
         self.frame_pacer.split.wait_previous();
         if let Some(phases) = &self.gpu_phases {
@@ -129,6 +134,9 @@ impl GpuState {
             phases.report();
         }
         self.screenshots.after_submit();
+        if self.context.surface.is_some() && !self.queue.shown().caught_up(&self.device) {
+            return Err(FrameStatus::Skip);
+        }
         acquire(self)
     }
 }

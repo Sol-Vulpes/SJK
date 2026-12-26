@@ -38,6 +38,7 @@ mod achievements;
 mod cards;
 #[path = "collection_finishers.rs"]
 mod finishers;
+pub(crate) use finishers::SaberPage;
 #[path = "collection_forge.rs"]
 pub(crate) mod forge;
 #[path = "collection_forge_view.rs"]
@@ -432,6 +433,8 @@ pub(crate) enum PanelAction {
     Wear(&'static str),
     /// Set `cg_saberFinisher` to this finisher's id (`""` for none, `crate::finishers`).
     WearFinisher(&'static str),
+    /// Open the Saber page of the Profile screen.
+    SaberPage,
     /// Set `cg_saberSkin2` to this (`""`: the first saber's skin, `stock`, or an id).
     WearSecond(&'static str),
     /// Set `cg_saberSkin` to `first` and `cg_saberSkin2` to `second` (what the second wore,
@@ -611,7 +614,7 @@ pub(crate) enum Backstage {
 /// The blade the model on the stage holds while the page shows it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PreviewSkin {
-    /// What the player wears ([`crate::GpuState::local_saber_skin`]).
+    /// What the player wears ([`crate::looks::Looks::own_saber_skin`]).
     Worn,
     /// The stock blade.
     Stock,
@@ -888,10 +891,10 @@ pub(crate) struct Panel {
     /// The ones of them the player holds, as the last frame's rows said (a lock needs one).
     shader_owned: Vec<&'static str>,
     shader_count: usize,
-    /// The Shaders tab shows the finishers rather than the saber's shaders (its kinds'
-    /// pills, `collection_finishers.rs`), and the finisher worn as last drawn.
-    finishers_shown: bool,
-    finisher_worn: Option<&'static str>,
+    /// What the Shaders tab shows (its kinds' pills, `collection_finishers.rs`), and the
+    /// finisher worn as last drawn.
+    saber_page: SaberPage,
+    extras_worn: Option<&'static str>,
     shader_filter: ShaderFilter,
     /// The Shaders tab offers Secret's chip: the player holds a Secret shader, as the last
     /// frame's holdings said ([`Panel::tier_chips`]).
@@ -1102,8 +1105,8 @@ impl Panel {
             shader_list: Holdings::IdentityOff.listed().collect(),
             shader_owned: Vec::new(),
             shader_count: 1 + Holdings::IdentityOff.listed_count(),
-            finishers_shown: false,
-            finisher_worn: None,
+            saber_page: SaberPage::default(),
+            extras_worn: None,
             shader_filter: ShaderFilter::default(),
             unique_chip: false,
             search_focus: false,
@@ -1894,7 +1897,7 @@ impl Panel {
 
     /// Mark every New shader seen (N, or Mark all seen).
     fn see_all(&mut self) -> PanelAction {
-        if self.finishers_shown {
+        if self.saber_page.is_extra() {
             return self.see_kind_all();
         }
         if self.marks.new_count() > 0 {
@@ -2018,7 +2021,7 @@ impl Panel {
     /// stays out until then.
     fn held_off(&self) -> bool {
         use crate::collection_seen::Kind;
-        if self.finishers_shown || self.shader == 0 {
+        if self.saber_page.is_extra() || self.shader == 0 {
             return false;
         }
         self.skin_at(self.shader).is_some_and(|skin| {
@@ -2139,8 +2142,8 @@ impl Panel {
             self.extras_note = false;
             return PanelAction::None;
         }
-        // The finishers page has no rows to step: Escape and Tab only.
-        if self.tab == Tab::Shaders && self.finishers_shown {
+        // The finishers' page has no rows to step: Escape and Tab only.
+        if self.tab == Tab::Shaders && self.saber_page.is_extra() {
             return match key {
                 KeyCode::Escape | KeyCode::Tab => self.key_any(key, shift, illuminate, false),
                 _ => PanelAction::None,
@@ -2732,7 +2735,7 @@ impl Panel {
             return action;
         }
         if self.tab == Tab::Shaders
-            && let Some(action) = self.finishers_click(token)
+            && let Some(action) = self.extras_click(token)
         {
             return action;
         }
@@ -3012,7 +3015,7 @@ impl Panel {
         match self.tab {
             Tab::Medals => MEDAL_BASE + self.medal as u16,
             Tab::Achievements => ACHIEVEMENT_BASE + self.achievement.min(WALL_MAX - 1) as u16,
-            Tab::Shaders => SHADER_BASE + self.shader as u16,
+            Tab::Shaders => SHADER_BASE + self.shader.min(SHADER_ROWS - 1) as u16,
             Tab::Toys => TOY_TOKENS[self.toy.min(TOY_COUNT - 1)],
             Tab::Tags => TAG_BASE + self.tag.min(self.tag_entries.len().saturating_sub(1)) as u16,
             Tab::Cards if self.cards_shown > 0 => CARD_BASE + self.card as u16,
@@ -3934,10 +3937,13 @@ mod tests {
 
     /// Finishers (04/11/2026): the Shaders tab's Finishers pill shows them, a held one's
     /// Equip wears it and its Unequip takes it off, an unheld one has no button, and the
-    /// Saber pill goes back to the shaders.
+    /// Saber pill goes back to the shaders. "My saber" after them opens the Saber page. A
+    /// sword's hilt is nothing of its own, held or not (Sol, 23/12/2026).
     #[test]
     fn the_finishers_pill_shows_them_and_equips_a_held_one() {
-        use super::finishers::{FINISHER_WEAR_BASE, FINISHERS_KIND_TOKEN, SABER_KIND_TOKEN};
+        use super::finishers::{
+            EXTRA_WEAR_BASE, FINISHERS_KIND_TOKEN, SABER_KIND_TOKEN, SABER_PAGE_TOKEN,
+        };
         let click = |panel: &mut Panel, token: u16| {
             let rect = panel.ui.rect_for(token).expect("a pointer area");
             let at = sjk_ui::Vec2::new(rect.x + rect.width * 0.5, rect.y + rect.height * 0.5);
@@ -3960,23 +3966,23 @@ mod tests {
             }
             action
         };
-        let held = [Unlock {
-            id: "finisher_disintegrate".into(),
+        let held = ["finisher_disintegrate", "hilt_anduril"].map(|id| Unlock {
+            id: id.into(),
             ..sun()
-        }];
+        });
         let fonts = crate::text::load_modern(1.0, None).expect("Inter");
         // Not held: the page shows it without a button.
         let none = inputs(Holdings::Known(&[]), "");
         let mut panel = drawn(Tab::Shaders, &none);
         assert_eq!(click(&mut panel, FINISHERS_KIND_TOKEN), PanelAction::None);
         panel.build(&none, &fonts.font, [1920.0, 1080.0]);
-        assert!(panel.ui.rect_for(FINISHER_WEAR_BASE).is_none());
+        assert!(panel.ui.rect_for(EXTRA_WEAR_BASE).is_none());
         assert!(!panel.overflowed());
         // Held: Equip wears it; worn, Unequip takes it off.
         let holding = inputs(Holdings::Known(&held), "");
         panel.build(&holding, &fonts.font, [1920.0, 1080.0]);
         assert_eq!(
-            click(&mut panel, FINISHER_WEAR_BASE),
+            click(&mut panel, EXTRA_WEAR_BASE),
             PanelAction::WearFinisher("finisher_disintegrate")
         );
         let wearing = Inputs {
@@ -3985,14 +3991,22 @@ mod tests {
         };
         panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);
         assert_eq!(
-            click(&mut panel, FINISHER_WEAR_BASE),
+            click(&mut panel, EXTRA_WEAR_BASE),
             PanelAction::WearFinisher("")
         );
+        // The Saber page is the SJK UI's.
+        assert_eq!(click(&mut panel, SABER_PAGE_TOKEN), PanelAction::SaberPage);
+        assert!(!panel.overflowed());
+        panel.hub = false;
+        panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);
+        assert!(panel.ui.rect_for(SABER_PAGE_TOKEN).is_none());
+        panel.hub = true;
+        panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);
         // The Saber pill brings the shaders back.
         assert_eq!(click(&mut panel, SABER_KIND_TOKEN), PanelAction::None);
         panel.build(&wearing, &fonts.font, [1920.0, 1080.0]);
         assert!(!panel.shader_list.is_empty());
-        assert!(panel.ui.rect_for(FINISHER_WEAR_BASE).is_none());
+        assert!(panel.ui.rect_for(EXTRA_WEAR_BASE).is_none());
     }
 
     #[test]

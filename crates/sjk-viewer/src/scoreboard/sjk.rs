@@ -27,6 +27,7 @@ use super::classic::{FlagIcons, LocalStatus};
 use super::motion::Motion;
 use crate::menu::sjk::{Frame, color, fade, fade_across, text};
 use crate::menu_widgets::{MenuCanvas, TextFamily};
+use crate::text::counted::Counted;
 use crate::text::{Plain, TextFace, UiFont};
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
 use std::fmt::{self, Write as _};
@@ -53,6 +54,10 @@ const RANK_TIED: u32 = 0x4000;
 const LEFT: f32 = 96.0;
 const RIGHT: f32 = 1824.0;
 const BAR_Y: f32 = 87.0;
+/// Down to here (under "Killed by") the ground behind the header keeps its full depth,
+/// [`HEADER_DIM`].
+const HEADER_UNDER: f32 = 150.0;
+const HEADER_DIM: f32 = 0.6;
 /// The columns start right of the chat column the scoreboard keeps for
 /// messages (40 + 600 pixels of a 1080-line window, `scoreboard::layout`).
 const BOARD_LEFT: f32 = 680.0;
@@ -355,16 +360,24 @@ impl fmt::Display for LimitWords {
         let Self(limits, gametype) = *self;
         if matches!(gametype, CTF | CTY) {
             if limits.captures > 0 {
-                write!(formatter, " · {} captures", limits.captures)?;
+                write!(
+                    formatter,
+                    " · {}",
+                    Counted(limits.captures.into(), "capture")
+                )?;
             }
         } else if gametype != SIEGE && limits.frags > 0 {
-            write!(formatter, " · {} frags", limits.frags)?;
+            write!(formatter, " · {}", Counted(limits.frags.into(), "frag"))?;
         }
         if matches!(gametype, DUEL | POWER_DUEL) && limits.duel_wins > 0 {
-            write!(formatter, " · {} duel wins", limits.duel_wins)?;
+            write!(
+                formatter,
+                " · {}",
+                Counted(limits.duel_wins.into(), "duel win")
+            )?;
         }
         if limits.minutes > 0 {
-            write!(formatter, " · {} minutes", limits.minutes)?;
+            write!(formatter, " · {}", Counted(limits.minutes.into(), "minute"))?;
         }
         Ok(())
     }
@@ -812,8 +825,17 @@ fn dim(ui: &mut MenuCanvas, frame: &Frame, viewport: [f32; 2], span: Option<[f32
         });
     };
     ui.accent_bar(Rect::new(0.0, 0.0, width, height), navy(0.32));
-    let header = frame.point(0.0, 230.0)[1];
-    fade(ui, Rect::new(0.0, 0.0, width, header), navy(0.6), navy(0.0));
+    // Full depth down to under the header's lines, then a fade: a bright sky behind
+    // them must not wash them out, whatever the window's shape.
+    let [_, under] = frame.point(0.0, HEADER_UNDER);
+    let [_, faded] = frame.point(0.0, HEADER_UNDER + 150.0);
+    ui.accent_bar(Rect::new(0.0, 0.0, width, under), navy(HEADER_DIM));
+    fade(
+        ui,
+        Rect::new(0.0, under, width, faded - under),
+        navy(HEADER_DIM),
+        navy(0.0),
+    );
     let [left, right] = span.unwrap_or([BOARD_LEFT, f32::INFINITY]);
     let [start, _] = frame.point(left - 170.0, 0.0);
     let [full, _] = frame.point(left - 30.0, 0.0);
@@ -1359,9 +1381,12 @@ impl Painter<'_> {
                 TextAlign::Start,
             );
         }
-        let standing_left = self.standing(rows);
-        let clock_left = self.clock(standing_left - 44.0);
-        self.frame_rate(clock_left - 44.0);
+        // Each keeps clear of what stands right of it; with nothing there (a duel has no
+        // standing, a server may send no clock) it takes the edge itself.
+        let clear_of = |left: f32, right: f32| if left < right { left - 44.0 } else { right };
+        let right = clear_of(self.standing(rows), RIGHT);
+        let right = clear_of(self.clock(right), right);
+        self.frame_rate(right);
     }
 
     /// The frame rate ("240 fps") as the clock reads, ending at `right` (Sol's request,

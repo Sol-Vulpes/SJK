@@ -160,7 +160,7 @@ pub(crate) const TABLE: &[Entry] = &[
     entry(
         crate::chat::style::CVAR,
         "classic",
-        "JoF EJK's chat: the message field at the top left with its channels (cl_console.cpp),          the chat box as CG_ChatBox_DrawStrings lays it out (cg_draw.c), plain names, retail's          drop shadow, SJK chat lines as its cl_sjk.cpp shows them",
+        "JoF EJK's chat: the message field at the top left with its channels (cl_console.cpp), the chat box as CG_ChatBox_DrawStrings lays it out (cg_draw.c), plain names, retail's drop shadow, SJK chat lines as its cl_sjk.cpp shows them",
     ),
     entry(
         "cg_chatBoxFontSize",
@@ -224,6 +224,11 @@ pub(crate) const TABLE: &[Entry] = &[
         crate::finishers::SHOW_CVAR,
         "0",
         "A saber kill leaves the body as the game does",
+    ),
+    entry(
+        crate::sjk_hilts::SHOW_CVAR,
+        "0",
+        "Everyone holds the saber they chose in the game, not an SJK hilt",
     ),
     // The world.
     entry(

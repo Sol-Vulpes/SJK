@@ -400,7 +400,8 @@ pub(crate) fn submit(
             gpu.console.as_ref(),
             &mut gpu.holster_server,
             game_state,
-        ),
+        )
+        .with_rests(&gpu.looks),
         holster_geometry: crate::holstered_sabers::pose::Geometry::read(gpu.console.as_ref()),
         cosmetics,
         material_overrides: gpu.model_material_overrides,
@@ -428,7 +429,10 @@ pub(crate) fn submit(
         detached_camera: gpu.detached_camera,
         detached_flight,
         first_person_saber: saber_body,
-        hooks: grapple_rope::Hooks::collect(snapshot, game_state, presentation_time as i32),
+        // A flying hook led with its player, held where it takes hold (`missile_lead`).
+        hooks: grapple_rope::Hooks::collect(snapshot, game_state, |state| {
+            gpu.missile_lead.held(state)
+        }),
         charges: crate::charge_flash::Charges::collect(
             snapshot,
             gpu.live_session
@@ -1001,6 +1005,7 @@ fn submit_actor(
             presentation_time,
             visual_now,
             attacking,
+            &holster.carry,
         );
     }
     let ghosts = match (mesh, snapshot) {
@@ -1476,15 +1481,21 @@ fn submit_equipment(
     presentation_time: i64,
     visual_now: Instant,
     attacking: Option<bool>,
+    carry: &crate::sword_carry::Carry,
 ) {
     let rotation = weapon_view::actor_world_rotation(transform.rotation);
     let origin = Vec3::from_array(transform.translation);
     let team_plain = crate::team_sabers::of(&sinks.team_blades, entity.id.get()).plain;
+    // A body on the ground keeps its player's skins: without them a sword would lose its steel.
+    let wearer = sinks.actor_meshes[actor_mesh]
+        .body_identity
+        .as_ref()
+        .map_or(entity.id.get(), |body| u64::from(body.client_num) + 1);
     if saber_submission::submit(
         entity.id.get(),
         sinks
             .saber_skins
-            .get_both(entity.id.get())
+            .get_both(wearer)
             .map(|skin| skin.filter(|_| !team_plain)),
         // A team colour replaces a black blade too (it is past `SABER_PURPLE`).
         sinks.black_sabers.without(
@@ -1520,6 +1531,7 @@ fn submit_equipment(
         sinks.lights,
         attacking,
         sinks.saber_core,
+        carry,
         &mut crate::saber_smoke::Sink {
             particles: sinks.particles,
             effects: sinks.effects,
