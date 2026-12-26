@@ -765,6 +765,8 @@ pub(crate) struct RigModel {
     head_clearance: Option<blade::HeadClearance>,
     /// The arms, for a seated rig's hands on its thighs or the ground ([`rest`]).
     hand_rest: Option<rest::HandRest>,
+    /// The face, for the animations that bring it to another player's ([`meet`]).
+    meet: Option<meet::Meet>,
 }
 
 /// The capsules dynamic chains are kept out of: one per bone map entry on a
@@ -1040,6 +1042,7 @@ impl RigModel {
         rig.left_grip = grip::LeftGrip::new(&rig, driver, driver_mesh);
         rig.head_clearance = blade::HeadClearance::new(&rig, driver, driver_mesh);
         rig.hand_rest = rest::HandRest::new(&rig, driver, driver_mesh);
+        rig.meet = meet::Meet::new(&rig, driver, driver_mesh);
         // After the feet: a shell's sole lies the outline's width under the surface's.
         for problem in outline::unknown_materials(&rig.surfaces, &manifest.outlines) {
             crate::log::progress(format_args!("rig model {directory}: {problem}"));
@@ -1675,6 +1678,7 @@ impl RigModel {
             left_grip: None,
             head_clearance: None,
             hand_rest: None,
+            meet: None,
         })
     }
 
@@ -1793,6 +1797,7 @@ impl RigModel {
             water: found_water,
             plant,
             rest: rest_state,
+            meeting,
             last: _,
         } = scratch;
         pose.clear();
@@ -1854,6 +1859,10 @@ impl RigModel {
                 rest.apply(self, bones, (ground, self.lift), pose, rest_state, step);
             }
             _ => *rest_state = rest::State::default(),
+        }
+        match &self.meet {
+            Some(meet) if !*blended => meet.apply(self, bones, pose, meeting, step),
+            _ => (meeting.back, meeting.tilt) = (0.0, 0.0),
         }
         if !self.eyes.is_empty() {
             // The target where the eyes stand before the lift raises the rig.
@@ -2133,6 +2142,9 @@ pub(crate) struct Scratch {
     plant: Option<f32>,
     /// How its seated hands have settled ([`rest`]).
     rest: rest::State,
+    /// Whether its animation brings its face to another player's, and how far it stands
+    /// and tilts its head back for that ([`meet`]).
+    meeting: meet::State,
     last: Option<std::time::Instant>,
 }
 
@@ -2173,6 +2185,14 @@ impl Scratch {
     /// The point the actor's eyes look at, in the model's space (`None`: straight ahead).
     pub(crate) fn look_at(&mut self, point: Option<[f32; 3]>) {
         self.look = point.map(Vec3A::from_array);
+    }
+
+    /// The driver plays the animation `clip` (its number in the game's table, not its
+    /// line in `animation.cfg`) on its torso: one that brings its face to another
+    /// player's stands the rig back by as much as its own is longer, and tilts a short
+    /// rig's head ([`meet`]).
+    pub(crate) fn play_animation(&mut self, clip: usize) {
+        self.meeting.meeting = meet::meets(clip);
     }
 
     /// The ground under the actor ([`ground_plane`]), which its colliding chains stay above;
@@ -2313,6 +2333,8 @@ mod dynamics;
 mod eyes;
 #[path = "rig_grip.rs"]
 mod grip;
+#[path = "rig_meet.rs"]
+mod meet;
 #[path = "rig_outline.rs"]
 pub(crate) mod outline;
 #[path = "rig_rest.rs"]

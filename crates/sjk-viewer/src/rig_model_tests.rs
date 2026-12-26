@@ -3027,3 +3027,123 @@ fn borrowed_clips_of_installed_rigs() {
         );
     }
 }
+
+/// Print how far installed rigs' faces go past the driver's in JA+'s kiss, before and
+/// after [`super::meet`] stands them back, and check that nothing else moves them.
+/// `SJK_TEST_RIGS` as for the seated hands; `SJK_TEST_ANIMATIONS` is a pack with JA+'s
+/// animations.
+#[test]
+#[ignore = "needs JKA_GAME_DATA, JA+'s animations and installed rig models"]
+fn a_kissing_rigs_face_stops_where_the_drivers_does() {
+    let (Some(data), Ok(names), Ok(animations)) = (
+        std::env::var_os("JKA_GAME_DATA").map(std::path::PathBuf::from),
+        std::env::var("SJK_TEST_RIGS"),
+        std::env::var("SJK_TEST_ANIMATIONS"),
+    ) else {
+        println!("JKA_GAME_DATA, SJK_TEST_RIGS or SJK_TEST_ANIMATIONS is not set: skipped");
+        return;
+    };
+    let names: Vec<(String, String)> = names
+        .split(',')
+        .map(|name| {
+            let name = name.trim().to_ascii_lowercase();
+            let (name, variant) = name.split_once('/').unwrap_or((&name, "default"));
+            (name.to_owned(), variant.to_owned())
+        })
+        .collect();
+    let mut packs: Vec<_> = std::fs::read_dir(data.join("base"))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let file = path.file_name().unwrap().to_string_lossy();
+            let file = file.to_ascii_lowercase();
+            file.ends_with(".pk3")
+                && (file.starts_with("assets")
+                    || file == animations.to_ascii_lowercase()
+                    || names
+                        .iter()
+                        .any(|(name, _)| file.replace('_', "").contains(&name.replace('_', ""))))
+        })
+        .collect();
+    // As the game mounts them, or `JoF_` would lie under the retail `assets`.
+    packs.sort_by_key(|path| path.to_string_lossy().to_ascii_lowercase());
+    let mut vfs = VirtualFileSystem::new();
+    for pack in &packs {
+        vfs.mount_pk3(pack).unwrap();
+    }
+    let read = |path: &str| vfs.read(path).unwrap().unwrap().bytes;
+    let gla = Gla::parse(&read("models/players/_humanoid/_humanoid.gla")).unwrap();
+    let kyle = sjk_model::Glm::parse(&read("models/players/kyle/model.glm")).unwrap();
+    let config =
+        sjk_model::AnimationConfig::parse(&read("models/players/_humanoid/animation.cfg")).unwrap();
+    for (name, variant) in &names {
+        let directory = format!("models/players/{name}");
+        let manifest = super::manifest(&vfs, &directory, variant).unwrap().unwrap();
+        let rig = RigModel::load(&vfs, &directory, &manifest, &gla, &kyle).unwrap();
+        let Some(meet) = rig.meet.clone() else {
+            println!("{name}/{variant}: no face");
+            continue;
+        };
+        let head = |scratch: &Scratch| scratch.pose[rig.order[0]].translation;
+        for animation in ["BOTH_KISSER", "BOTH_KISSEE", "BOTH_STAND1"] {
+            let clip = config.get(animation).unwrap();
+            let matrices = gla.frame_matrices(clip.first_frame + 36).unwrap();
+            let mut scratch = Scratch::default();
+            rig.pose_after(&matrices, None, &mut scratch, None);
+            let (before, at) = (meet.beyond(&rig, &matrices, &scratch.pose), head(&scratch));
+            scratch.play_animation(sjk_game_jka::legacy_animation_index(animation).unwrap());
+            rig.pose_after(&matrices, None, &mut scratch, None);
+            let after = meet.beyond(&rig, &matrices, &scratch.pose);
+            let tilt = scratch.meeting.tilt.to_degrees();
+            println!(
+                "{name}/{variant} {animation}: face past the driver's {before:.1} -> {after:.1}, head back {tilt:.0} degrees"
+            );
+            if animation == "BOTH_KISSER" {
+                assert!(
+                    (-0.55..0.05).contains(&after) || !(0.0..7.5).contains(&before),
+                    "{name}: {after}"
+                );
+            } else {
+                assert!(
+                    head(&scratch).distance(at) < 1e-3,
+                    "{name} {animation} moved"
+                );
+            }
+        }
+        // Played at its own speed, 8 ms a pose, from standing to standing: no jump.
+        let mut scratch = Scratch::default();
+        let stand = gla
+            .frame_matrices(config.get("BOTH_STAND1").unwrap().first_frame)
+            .unwrap();
+        rig.pose_after(&stand, None, &mut scratch, None);
+        let (mut last, mut most) = (0.0f32, 0.0f32);
+        let (mut leant, mut turn) = (0.0f32, 0.0f32);
+        for tick in 0..900 {
+            let seconds = tick as f32 * 0.008;
+            let frame = (seconds * 20.0) as usize;
+            let kiss = config.get("BOTH_KISSER").unwrap().first_frame;
+            let matrices = match frame {
+                0..72 => gla.frame_matrices(kiss + frame).unwrap(),
+                _ => stand.clone(),
+            };
+            let name = if frame < 72 {
+                "BOTH_KISSER"
+            } else {
+                "BOTH_STAND1"
+            };
+            scratch.play_animation(sjk_game_jka::legacy_animation_index(name).unwrap());
+            rig.pose_after(&matrices, None, &mut scratch, Some(0.008));
+            let super::meet::State { back, tilt, .. } = scratch.meeting;
+            most = most.max((back - last).abs());
+            last = back;
+            turn = turn.max((tilt - leant).abs().to_degrees());
+            leant = tilt;
+        }
+        println!(
+            "{name}/{variant}: at most {most:.2} and {turn:.1} degrees a pose, {last:.2} left over"
+        );
+        assert!(most < 0.4 && last == 0.0, "{name}: {most} {last}");
+        assert!(turn < 3.0 && leant == 0.0, "{name}: {turn} {leant}");
+    }
+}
