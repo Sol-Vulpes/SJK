@@ -16,13 +16,24 @@ pub(crate) fn mode(
     player: &PlayerState,
     eweb: bool,
 ) -> Option<Interpolation> {
+    let following = !crate::local_prediction::predicts_local_view(player.movement_flags());
+    // A free spectator's flight (`cg_spectatorFreeFly`) is a local noclip the server never
+    // corrects: no `cg_noPredict`, synchronous server or unmodelled movement style holds
+    // it to the server's spectator, whose box stops at walls and floors.
+    if crate::fake_noclip::spectator_flies(
+        player,
+        following,
+        console.and_then(|console| console.bool_cvar(crate::fake_noclip::SPECTATOR_FLIGHT_CVAR)),
+    ) {
+        return None;
+    }
     let no_predict = console
         .and_then(|console| console.integer_cvar("cg_noPredict"))
         .unwrap_or(0);
     prediction_policy::interpolation(
         player,
         NoPredict(no_predict),
-        !crate::local_prediction::predicts_local_view(player.movement_flags()),
+        following,
         server_synchronous(game),
         || sjk_game_jka::pmove_japlus::JaPlusRules::from_game_state(game).enabled,
     )

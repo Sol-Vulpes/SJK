@@ -215,6 +215,7 @@ const GAMEPLAY: &[Section] = &[
     section(
         "Camera",
         &[
+            "cg_spectatorFreeFly",
             "cg_cameraStyle",
             "cg_drawGun",
             "cg_fovViewmodel",

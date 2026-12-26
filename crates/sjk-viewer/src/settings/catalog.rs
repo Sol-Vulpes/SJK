@@ -1888,6 +1888,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "Spectator free flight",
+        cvar: crate::fake_noclip::SPECTATOR_FLIGHT_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Prediction",
         cvar: "cg_predictLegacy",
         kind: ValueKind::Choice(&["0", "255"]),

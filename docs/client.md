@@ -1776,6 +1776,44 @@ switch under HUD, and first/third-person switching remains the Camera key rather
 than a persistent option. The damping rows (timing preset, camera and target damping)
 only act under `cg_cameraStyle sjk`; the default `ejk` style keeps its own camera.
 
+### Spectator free flight
+
+A free spectator is moved by the server (`SpectatorThink`, `g_active.c`) as a player-sized
+box (`PM_CheckDuck`'s 30 by 30 by 64 units, `MASK_PLAYERSOLID`): it stops at walls, does
+not fit through narrow gaps and cannot come down to the floor. With `cg_spectatorFreeFly`
+(archived, off by default; Settings > Advanced > Gameplay > Camera, Spectator free flight)
+the camera flies as the drone's (`freecam`) does instead: the fake noclip's flight
+([fake_noclip.rs](../crates/sjk-viewer/src/fake_noclip.rs)), through walls and up to
+anything, every map area drawn. Unlike `freecam`, the server's spectator is still sent
+the command as it is (`LocalPrediction::command_for_server`), so it follows the camera
+as far as its box goes (what the server sends is still seen from there), and attack still
+cycles to a player to follow (`Cmd_FollowCycle_f`): following, the flight ends and the
+view locks onto them; leaving follow (jump), it flies again from there. The flight is
+predicted whatever else would show the view from the snapshots (`cg_noPredict`, a
+synchronous server, a jaPRO movement style SJK does not model:
+[interpolated_view.rs](../crates/sjk-viewer/src/interpolated_view.rs)), and one that
+starts with no prediction yet (joining as a spectator, a map change, leaving follow) is
+seeded from the snapshot (`LocalPrediction::apply_snapshot`). Off, the stock spectator
+box moves the view.
+
+**Limit: the camera and the server's spectator part.** The server goes on moving its
+spectator as the box, so it stops at the first wall while the camera flies on, and in
+open air it moves with `PM_SPECTATOR`'s speed and friction while the camera has the
+fake noclip's (`pmove_flight.rs`). Snapshots are built from where the box stands: once
+the camera is in another room, players there are outside the box's view and are not
+sent, so the room looks empty (every area's walls are drawn, as the area mask is
+cleared while flying, but not its players). The help text says so. The camera keeps
+nothing of the box's place: it is not pulled back to it.
+
+It is off by default (Sol's review, 18/12/2026: spectating does not change for players
+who touched nothing). While it flies, `LocalPrediction::fake_noclip()` is true as for
+the player's own flight; its readers were checked for a spectator: a ghost replay and
+mimic are only stopped when running (`live_session.rs`), the mouse input and the held
+view ignore the predicted view as for any flight (`input/motion.rs`, `held_view.rs`),
+and `peek` is still allowed (`LocalPrediction::spectator_flight`, `peek.rs`), as a
+spectator could peek before it. A free spectator with the switch off never flies
+(`fake_noclip.rs` tests).
+
 ### Camera control
 
 Camera control (named Shot controls until 08/10/2026) is a panel for framing

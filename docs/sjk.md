@@ -114,6 +114,7 @@ migrated, except where the table says so. Where each is documented:
 | `ui_seasonalMenu` | on: around Christmas (1 December to 6 January) light snow falls over the main page, never over a match | [Seasonal menu](sjk-ui.md#seasonal-menu) |
 | `ui_sliderPeek` | on: over a match, a Settings slider held a moment fades the rest of the screen away | [Settings](sjk-ui.md#settings) |
 | `ui_launcherNotice` | on: without the SJK Launcher on the computer, the main page says it is out, with a link | [Main page](sjk-ui.md#main-page) |
+| `cg_spectatorFreeFly` | off (stock's spectator box; on, a free spectator's camera flies through walls as the drone's, Kushina, PR #514) | [Spectator free flight](client.md#spectator-free-flight) |
 
 The HUD look (`cg_hudStyle game`) and the console (`con_style auto`: the SJK UI's
 console with its menus, else the classic one; a saved `classic` moved once to

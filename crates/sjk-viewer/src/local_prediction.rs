@@ -128,6 +128,8 @@ pub(crate) struct LocalPrediction {
     rides: ride::Rides,
     /// `cg_fakeNoclip`: the predictor flies on its own while the server is sent a still player.
     fake_noclip: bool,
+    /// The fake noclip is a free spectator's flight ([`Self::set_spectator_flight`]).
+    spectator_flight: bool,
     /// Reset without smoothing on the next usable snapshot (returning from fake noclip,
     /// or a discontinuity received while incomplete history prevents reseeding).
     snap_back: bool,
@@ -237,6 +239,7 @@ impl LocalPrediction {
             miss_log: telemetry::MissLog::default(),
             rides,
             fake_noclip: false,
+            spectator_flight: false,
             snap_back: false,
             frozen_angles: [0; 3],
             free_camera: false,
@@ -292,6 +295,14 @@ impl LocalPrediction {
         true
     }
 
+    /// A free spectator's flight (`cg_spectatorFreeFly`): the fake noclip flies the
+    /// camera, and the server's spectator is sent the command as it is
+    /// ([`Self::command_for_server`]), so it follows the camera as far as its box goes and
+    /// attack still locks onto a player (`Cmd_FollowCycle_f`).
+    pub(crate) fn set_spectator_flight(&mut self, on: bool) {
+        self.spectator_flight = on;
+    }
+
     /// Free camera additionally suppresses gameplay actions and weapon changes.
     pub(crate) fn set_free_camera(&mut self, on: bool, weapon: u8) {
         if on && !self.free_camera {
@@ -308,11 +319,16 @@ impl LocalPrediction {
         self.fake_noclip
     }
 
+    /// Whether the fake noclip is a free spectator's flight (`cg_spectatorFreeFly`).
+    pub(crate) fn spectator_flight(&self) -> bool {
+        self.spectator_flight
+    }
+
     /// What the server is sent for `command`: while flying, a player with the talk balloon
     /// up, standing still with a frozen view (`CL_WritePacket`, `cl_input.cpp:2175-2196`).
     /// The time stays, so command timing keeps in step.
     pub(crate) fn command_for_server(&self, command: UserCommand) -> UserCommand {
-        if !self.fake_noclip {
+        if !self.fake_noclip || self.spectator_flight {
             return command;
         }
         UserCommand {
@@ -902,6 +918,54 @@ mod fake_noclip_tests {
             0,
             "the server is sent no move"
         );
+    }
+
+    /// A spectator's flight that starts with no prediction (joining as a spectator, after
+    /// a map change or back from following someone) is seeded from the snapshot and flies,
+    /// where before it stayed on the server's spectator and never moved.
+    #[test]
+    fn a_flight_with_no_prediction_yet_starts_from_the_snapshot_and_flies() {
+        let mut prediction = prediction();
+        prediction.set_spectator_flight(true);
+        prediction.set_fake_noclip(true);
+        assert!(prediction.predictor.is_none());
+        let mut player = sjk_protocol::PlayerState::default();
+        player.set_raw_field(63, u32::from(sjk_game_jka::PM_SPECTATOR));
+        player.set_origin([0.0, 0.0, 100.0]);
+        player.set_command_time(100);
+        let snapshot = Snapshot {
+            message_sequence: 1,
+            reliable_acknowledge: 0,
+            server_commands: Vec::new(),
+            server_time: 100,
+            delta_from: None,
+            flags: 0,
+            area_mask: Vec::new(),
+            player,
+            vehicle_player: None,
+            entities: Vec::new(),
+            consumed_bits: 0,
+        };
+        let bsp = Bsp::empty([-2000.0; 3], [2000.0; 3]);
+        let mut scratch = TraceScratch::new();
+        prediction.apply_snapshot(&snapshot, &bsp, &mut scratch);
+        assert_eq!(
+            prediction.committed_state().unwrap().origin,
+            [0.0, 0.0, 100.0]
+        );
+        // Straight down, well past where any floor would stop a box.
+        let mut down = UserCommand {
+            server_time: 100,
+            up_move: -127,
+            ..UserCommand::default()
+        };
+        for _ in 0..100 {
+            down.server_time += 8;
+            prediction.apply_command(down, down, &bsp, &mut scratch);
+        }
+        let origin = prediction.committed_state().unwrap().origin;
+        assert!(origin[2] < 0.0, "flew down through z 0: {origin:?}");
+        assert_eq!(prediction.command_for_server(down), down, "sent as it is");
     }
 }
 

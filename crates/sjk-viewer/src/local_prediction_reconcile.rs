@@ -36,6 +36,20 @@ impl LocalPrediction {
         }
         let acknowledged = player.command_time();
         if self.fake_noclip {
+            // A flight with nothing yet to fly (a spectator joining, after a map change or
+            // back from following someone) starts where the server has the player; from
+            // then on it is never reseeded.
+            if self.predictor.is_none() {
+                let mut predictor = Predictor::from_player_state(player, self.movement_config);
+                predictor.set_fake_noclip(true);
+                if let Some(lengths) = &self.animation_lengths {
+                    predictor.set_animation_lengths(Arc::clone(lengths));
+                }
+                self.view_height = predictor.state().view_height as f32;
+                self.predictor = Some(predictor);
+                self.preview = None;
+                self.presented = None;
+            }
             // `cg_predict.c:1355-1390`: the predicted state is not reseeded from the snapshot,
             // so the flight is not pulled back. The commands it acknowledges are done with.
             self.pending

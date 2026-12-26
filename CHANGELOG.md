@@ -35,6 +35,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Collection: a kyber's blade stays on its tile when the pointer is on it. Until its picture was ready the blade slid onto the tiles beside it; menus with many of these blades also cost the graphics card less _(Sol, after headshotsmcgee117's report)_
 - Map fog has the colour its map gives it: every map's fog was too bright, so a sky made to match it stood out dark against the fogged walls, as down in the pit of BenduSummit; distant walls in fog are now darker, as in the original game _(Sol, after Neffie's report)_
 - A crash report carries the lines of the game that crashed, never those of an older session, and a build made from the source names its commit _(Sol)_
+- Spectator free flight (`cg_spectatorFreeFly`, Settings > Camera, off by default): spectating, the camera flies like the drone, through walls and close to anything, on any server and whatever `cg_noPredict` or the jaPRO movement style, from joining, a map change or after following someone, instead of an invisible player-sized box; attack still locks onto a player to follow. The server still moves its spectator as that box, which stops at the first wall, and sends only the players seen from there: past a wall a room can look empty _(Kushina, PR #514)_
 
 ## 2026.1222.1 (Beta) | 22/12/2026
 
