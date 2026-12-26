@@ -644,6 +644,32 @@ under to 6.7 over; the fit never moves a wrist more than 0.8 units in a pose, no
 in the hand by 0.05. Other held poses it touches: kneeling (`BOTH_KNEES1`), riding
 (`BOTH_VT_WALK_REV`), `BOTH_FORCE_PROTECT`.
 
+### A face brought to another player's
+
+JA+'s kiss (`amkiss`, `BOTH_KISSER`) leans one player's face onto the other's, made for
+two heads of Kyle's size: with the players' boxes touching, their faces just meet. A
+muzzle, a cap's brim or a longer neck went on into the other's head. `Meet`
+([rig_meet.rs](../crates/sjk-viewer/src/rig_meet.rs)) stands the whole rig back while that
+animation plays, by as much as its face is further forward than the driver's in the pose
+(and half a unit for the width of a muzzle or brim; 8 at most), eased over 0.2 s in and
+out. The animations are named in its table, `MEETINGS`; the one kissed leans away and is
+left alone. The face is measured at load: the foremost vertices on the head's own joint, in bands 2 units high within 1.5 units of the
+middle, so whiskers do not count. Bolts follow the rig; the player's place, traces and hits
+stay the driver's. A stock model is not moved.
+
+A shorter rig bends as far down as Kyle does and meets the other's mouth with its brow. So
+first `Meet::tilt` tips its head back about the head's joint, the way it faces, until its
+nose is as high as the driver's (46 degrees at most): not at all when it is under 0.75 of a
+unit low, nor while the driver's head is still upright. The nose is found at load on the
+face's profile, as the first point from the chin up that stands out by 0.35 units.
+
+Measured with the ignored test `a_kissing_rigs_face_stops_where_the_drivers_does`
+(25/12/2026) on 13 looks of 9 installed rigs: faces up to 5.0 units past Kyle's in the
+middle of the kiss end half a unit short of his, the four behind his do not step back, and
+the step never exceeds 0.18 units in an 8 ms pose. Heads tilt back 46 degrees for `kushina_sjk`
+(2.6 units low), 25 for `bramble`, 16 for `sanjigato_xmas` and 9 for `hinatasjk`; the
+others are high enough.
+
 ### Code map
 
 | Step | Where |
@@ -660,6 +686,7 @@ in the hand by 0.05. Other held poses it touches: kneeling (`BOTH_KNEES1`), ridi
 | Outlines: lines, shells, their shader | `parse`, `shells` and `mount` in [rig_outline.rs](../crates/sjk-viewer/src/rig_outline.rs), `RigModel::load`, the vertex colour in `rig_gpu_vertex` ([actor_load.rs](../crates/sjk-viewer/src/actor_load.rs)) |
 | Left hand put on a two-handed hilt | `LeftGrip` in [rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs), `RigModel::grip_hilt`, called after the pose in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `lineup_beside_a_stock_model` |
 | Seated hands on the thighs or the ground | `HandRest` in [rig_rest.rs](../crates/sjk-viewer/src/rig_rest.rs), applied in `RigModel::pose_after`; the ignored test `seated_hands_rest_where_the_drivers_do` |
+| Face kept where the driver's is in a kiss | `Meet` in [rig_meet.rs](../crates/sjk-viewer/src/rig_meet.rs), applied in `RigModel::pose_after`, the animation from `Scratch::play_animation`; the ignored test `a_kissing_rigs_face_stops_where_the_drivers_does` |
 | Saber blade kept out of the head | `HeadClearance` in [rig_blade.rs](../crates/sjk-viewer/src/rig_blade.rs), `RigModel::clear_head`, called before `grip_hilt` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `saber_stances_keep_the_blade_out_of_the_head` |
 | Bolts and Force points moved onto the rig | `PlayerPreview::bolt`, `RigModel::retarget_bolt` and `retarget_point`, [force_bones.rs](../crates/sjk-viewer/src/force_bones.rs) |
 | Dismemberment skipped, JoF first-person body off | [dismember.rs](../crates/sjk-viewer/src/dismember.rs), [actor_world_submission.rs](../crates/sjk-viewer/src/actor_world_submission.rs) |

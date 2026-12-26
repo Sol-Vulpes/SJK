@@ -375,6 +375,9 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
             dead,
         );
     }
+    if mesh.preview.rig.is_some() {
+        mesh.preview.rig_pose.play_animation(state.upper.clip);
+    }
     mesh.animator.requested = Some(state);
     Ok(())
 }
