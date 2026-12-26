@@ -1,8 +1,8 @@
 //! A fall to death's scream plays out whole: the landing (`EV_FALL`, `EV_ROLL`), the fall
 //! damage's pain (`EV_PAIN`), the death cry (`EV_DEATH1-3`) and the death's voice mute
 //! (`EV_MUTE_SOUND`) that follow it stay silent until the player respawns. A deadly fall
-//! onto solid ground, with no scream, sounds as before. A body killed in the air by a
-//! fall or a map's hurt (a void with no scream) lands silently until it respawns.
+//! onto solid ground, with no scream, sounds as before. With `s_pitScreamWhole` a body
+//! killed in the air by a fall or a map's hurt (a void with no scream) lands silently.
 use super::*;
 use crate::maintained_sounds::LegacyMaintainedActionKind;
 use sjk_protocol::{CS_PLAYERS, LEGACY_ENTITY_FIELDS, PlayerState};
@@ -325,11 +325,41 @@ fn obituary(number: u16, client: u16, means: u8) -> EntityState {
     state
 }
 
-/// Killed in the air by a map's hurt (a void with no scream): the body reaching a floor
-/// later makes no impact, land cry or pain; after its respawn a landing sounds again.
+/// [`player_event`] of a dead player (`EF_DEAD`).
+fn body_event(client: u16, event: u16, parameter: u8, sequence: u32) -> EntityState {
+    let mut state = player_event(client, event, parameter, sequence);
+    state.set_raw_field(19, 1 << 1);
+    state
+}
+
+/// Off (the default), a body killed in the air thuds as stock's does, and makes no land
+/// cry (`DoFall`: "corpses crack into the ground").
 #[test]
-fn a_body_killed_in_the_air_lands_silently() {
+fn by_default_a_body_killed_in_the_air_thuds_as_stock() {
     let mut adapter = adapter();
+    played(
+        &mut adapter,
+        &snapshot(
+            1_000,
+            vec![
+                player_on(FALLER, 1_023),
+                obituary(400, FALLER, MOD_TRIGGER_HURT),
+            ],
+        ),
+    );
+    let landing = played(
+        &mut adapter,
+        &snapshot(4_000, vec![body_event(FALLER, EV_FALL, 60, 1)]),
+    );
+    assert_eq!(landing, [(FALLER, "sound/player/fallsplat.wav".to_owned())]);
+}
+
+/// Respawned out of sight, no `EV_PLAYER_TELEPORT_IN` seen, a player landing within the
+/// ten seconds is alive and is heard.
+#[test]
+fn a_player_respawned_out_of_sight_is_heard_landing() {
+    let mut adapter = adapter();
+    adapter.set_whole_pit_scream(true);
     played(
         &mut adapter,
         &snapshot(
@@ -344,10 +374,37 @@ fn a_body_killed_in_the_air_lands_silently() {
         &mut adapter,
         &snapshot(4_000, vec![player_event(FALLER, EV_FALL, 60, 1)]),
     );
+    assert!(
+        landing.contains(&(FALLER, "sound/player/fallsplat.wav".to_owned())),
+        "{landing:?}"
+    );
+}
+
+/// With `s_pitScreamWhole`, killed in the air by a map's hurt (a void with no scream): the
+/// body reaching a floor later makes no impact or pain; after its respawn a landing sounds
+/// again.
+#[test]
+fn a_body_killed_in_the_air_lands_silently() {
+    let mut adapter = adapter();
+    adapter.set_whole_pit_scream(true);
+    played(
+        &mut adapter,
+        &snapshot(
+            1_000,
+            vec![
+                player_on(FALLER, 1_023),
+                obituary(400, FALLER, MOD_TRIGGER_HURT),
+            ],
+        ),
+    );
+    let landing = played(
+        &mut adapter,
+        &snapshot(4_000, vec![body_event(FALLER, EV_FALL, 60, 1)]),
+    );
     assert_eq!(landing, []);
     let pain = played(
         &mut adapter,
-        &snapshot(4_050, vec![player_event(FALLER, EV_PAIN, 20, 2)]),
+        &snapshot(4_050, vec![body_event(FALLER, EV_PAIN, 20, 2)]),
     );
     assert_eq!(pain, []);
     played(
@@ -373,6 +430,7 @@ fn a_body_killed_in_the_air_lands_silently() {
 fn other_deaths_leave_the_landing_as_it_was() {
     for (ground, means) in [(1_023, MOD_SABER), (1_022, MOD_TRIGGER_HURT)] {
         let mut adapter = adapter();
+        adapter.set_whole_pit_scream(true);
         played(
             &mut adapter,
             &snapshot(
@@ -382,7 +440,7 @@ fn other_deaths_leave_the_landing_as_it_was() {
         );
         let landing = played(
             &mut adapter,
-            &snapshot(2_000, vec![player_event(FALLER, EV_FALL, 60, 1)]),
+            &snapshot(2_000, vec![body_event(FALLER, EV_FALL, 60, 1)]),
         );
         assert!(
             landing.contains(&(FALLER, "sound/player/fallsplat.wav".to_owned())),

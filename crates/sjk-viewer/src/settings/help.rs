@@ -733,7 +733,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::audio::WHOLE_PIT_SCREAM_CVAR,
-        "On: falling into a pit you hear only the long scream, to its end; the death cry no longer cuts it.",
+        "On: a pit death is only its long scream, no death cry over it; a body killed in the air lands silently.",
     ),
     (
         "cg_hitsounds",
