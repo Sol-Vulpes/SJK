@@ -108,11 +108,10 @@ impl Turn {
 }
 
 impl PlayerMenu {
-    /// Whether the screen turns the model with the pointer: the SJK UI's, on each of its
-    /// pages opened from a game; over the menu map on the pages whose shot shows the model.
+    /// Whether the screen turns the model with the pointer: the SJK UI's, on the pages that
+    /// show it (the Saber page has the saber alone, `saber_bench.rs`).
     pub(super) fn model_turns(&self) -> bool {
-        self.is_sjk()
-            && (self.return_target == ReturnTarget::InGame || self.page != ProfilePage::Saber)
+        self.is_sjk() && self.page != ProfilePage::Saber
     }
 
     /// Over the menu map, whether a drag has taken the model off the stage into the live
@@ -308,21 +307,15 @@ mod tests {
         assert_eq!(angle, Some(-28.0 - 45.0));
         draw(&mut menu);
         assert!(shows(&menu, "turn the model"), "it stays once dragged");
-        // The Saber and Force pages turn it too, from where it stands.
-        for (page, pixels, turned) in [
-            (ProfilePage::Saber, -40.0, 27.0),
-            (ProfilePage::Force, -60.0, 0.0),
-        ] {
-            menu.set_page(page);
-            draw(&mut menu);
-            assert!(shows(&menu, "turn the model"), "{page:?}");
-            drag(&mut menu, &mut console, pixels);
-            assert!(
-                (menu.model_turn() - turned).abs() < 0.01,
-                "{page:?}: {}",
-                menu.model_turn()
-            );
-        }
+        // The Force page turns it too, from where it stands; the Saber page has the saber.
+        menu.set_page(ProfilePage::Saber);
+        draw(&mut menu);
+        assert!(!shows(&menu, "turn the model"));
+        menu.set_page(ProfilePage::Force);
+        draw(&mut menu);
+        assert!(shows(&menu, "turn the model"));
+        drag(&mut menu, &mut console, -100.0);
+        assert!(menu.model_turn().abs() < 0.01, "{}", menu.model_turn());
     }
 
     /// A drag on the model with `button`, `by` window pixels.

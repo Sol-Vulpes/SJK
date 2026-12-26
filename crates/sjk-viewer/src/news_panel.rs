@@ -391,7 +391,7 @@ pub(crate) fn entries(sources: &Sources<'_>) -> Vec<Entry> {
             entry.images.extend(announcement.images.clone());
             continue;
         }
-        let date = crate::holocrons::when_text(announcement.at);
+        let date = sjk_identity::history::local_date_time(announcement.at);
         entries.push(Entry {
             key: Key::Announcement(announcement.id),
             kicker: if announcement.is_release() {

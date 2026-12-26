@@ -223,11 +223,13 @@ impl Display for LaunchError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::GameDataNotFound => formatter.write_str(concat!(
-                "Jedi Academy GameData was not found, neither beside SJK nor in a Steam ",
-                "library or GOG's games. Put SJK in the game's GameData ",
-                "folder beside base/ (containing assets0.pk3 through assets3.pk3), ",
-                "then launch it again. For a separate installation, set JKA_GAME_DATA, ",
-                "set fs_gameData in the SJK config, or pass GameData as the first argument."
+                "Star Wars Jedi Knight: Jedi Academy was not found, neither beside SJK nor in ",
+                "a Steam library or GOG's games. SJK needs your own copy of the game.\n\n",
+                "Extract every file of SJK's ZIP into the game's GameData folder, beside its ",
+                "base folder (the one with assets0.pk3 to assets3.pk3), and start it from ",
+                "there. On Steam: right-click Jedi Academy > Manage > Browse local files > ",
+                "GameData.\n\n",
+                "To keep SJK elsewhere, start it with the GameData folder as its first argument."
             )),
             Self::InvalidGameData(path) => write!(
                 formatter,
@@ -258,6 +260,15 @@ mod tests {
             std::fs::write(folder.path().join("base").join(archive), b"").expect("archive");
         }
         folder
+    }
+
+    #[test]
+    fn a_game_not_found_says_where_sjk_goes_and_nothing_of_graphics_cards() {
+        let missing: Box<dyn std::error::Error> = LaunchError::GameDataNotFound.into();
+        let text = crate::start_failure_text(missing.as_ref());
+        assert!(text.contains("GameData folder") && !text.contains("graphics"));
+        let other: Box<dyn std::error::Error> = "no graphics adapter".into();
+        assert!(crate::start_failure_text(other.as_ref()).contains("graphics driver"));
     }
 
     #[test]

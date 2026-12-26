@@ -1329,6 +1329,10 @@ const HELP: &[(&str, &str)] = &[
         "Finishers play on saber kills, yours and others'. Off: a body is left as the game leaves it, on this PC.",
     ),
     (
+        crate::sjk_hilts::SHOW_CVAR,
+        "Swords only SJK draws, yours and others'. Off: everyone holds the saber they chose in the game.",
+    ),
+    (
         crate::duel_blades::CVAR,
         "In a duel you play or follow, and on Duel servers, every blade is a normal one in its own colour.",
     ),
@@ -1616,6 +1620,10 @@ const HELP: &[(&str, &str)] = &[
         "SJK UI flourishes: a lamp over titles, meteors, a light round the focused button, sparkles. Off keeps the menus still.",
     ),
     (
+        crate::menu::sjk::effects::snow::CVAR,
+        "Light snow over the SJK UI's main page from 1 December to 6 January, never over a match. Off keeps the page clear.",
+    ),
+    (
         crate::console::collection_panel::hall::CVAR,
         "The Collection opens on its hall, a tile to each kind with what is new in it. Off: your kybers, then the kind you used last.",
     ),
@@ -1847,7 +1855,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::high_ping_helper::CVAR,
-        "For a ping of 100 or more: others drawn nearer to where the server has them, lost packets covered, corrections smoothed.",
+        "For a ping of 60 or more: others drawn nearer to where the server has them, lost packets covered, corrections smoothed.",
     ),
     (
         "cl_allowDownload",
@@ -2147,7 +2155,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         crate::weather::CVAR,
-        "The rain, snow and mist a map asks for. It stays under open sky: roofs keep it out.",
+        "The rain, snow and mist a map asks for, under open sky. Off, its rain is not heard either.",
     ),
     (
         crate::weather::DENSITY_CVAR,
@@ -2169,7 +2177,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "r_drawfog",
-        "The map's own fog: pits and misty rooms, and its haze. Off hides it all; Original          draws it as the game does.",
+        "The map's own fog: pits and misty rooms, and its haze. Off hides it all; Original draws it as the game does.",
     ),
     (
         crate::weather::CLOUDS_CVAR,

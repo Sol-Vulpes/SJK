@@ -270,6 +270,15 @@ impl MenuHud {
         self.active
     }
 
+    /// Whether the game HUD has a score line of its own ("Score: 7", `score_line`).
+    pub(crate) fn draws_score(&self) -> bool {
+        self.active
+            && matches!(
+                &self.loaded,
+                Loaded::Menus { layout, .. } if layout.right.is_some() && layout.score_line.is_some()
+            )
+    }
+
     /// Whether the game HUD draws the vehicle HUD, in place of SJK's vector vehicle
     /// strip: from its own `swoopvehiclehud` pictures, or as the text HUD's hull number.
     pub(crate) fn draws_vehicle(&self) -> bool {

@@ -130,14 +130,15 @@ impl Batch {
 
     /// Finish the last cut, gather earlier cuts in recording order, apply the frame's
     /// uploads, submit once and present.
-    fn submit(&mut self, queue: &wgpu::Queue) {
+    fn submit(&mut self, frames: &FrameQueue) {
+        let queue = frames.raw();
         let last = self.last.take().expect("frame encoder handed off").finish();
         for _ in 0..std::mem::take(&mut self.sent) {
             let (order, command) = self.done.recv().expect("frame encode worker stopped");
             self.ordered[order] = Some(command.expect("frame encoder cut failed on its worker"));
         }
         self.writes.apply(queue);
-        queue.submit(
+        let index = queue.submit(
             self.ordered
                 .iter_mut()
                 .filter_map(Option::take)
@@ -145,6 +146,7 @@ impl Batch {
         );
         if let Some(frame) = self.present.take() {
             queue.present(frame);
+            frames.shown().push(index);
         }
     }
 }
@@ -220,10 +222,9 @@ impl Submitter {
         let queue = queue.clone();
         let landed = Arc::clone(landed);
         let frames = Fed::spawn("sjk-submit", 1, move |mut batch: Batch| {
-            let submitted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                batch.submit(queue.raw())
-            }))
-            .is_ok();
+            let submitted =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| batch.submit(&queue)))
+                    .is_ok();
             if submitted {
                 landed.fetch_add(1, Ordering::Release);
             }
@@ -321,7 +322,7 @@ impl Splitter {
         queue.take_writes(&mut batch.writes);
         self.handed.set(self.handed.get() + 1);
         let Some(submitter) = submitter else {
-            batch.submit(queue.raw());
+            batch.submit(queue);
             self.landed.fetch_add(1, Ordering::Release);
             *self.current.borrow_mut() = Some(batch);
             return;

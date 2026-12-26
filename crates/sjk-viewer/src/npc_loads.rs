@@ -19,7 +19,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 struct Read {
     built: Built,
     cache: GlaCache,
-    textures: crate::world_materials::WarmTextures,
+    textures: Option<crate::world_materials::WarmTextures>,
 }
 
 enum Stage {
@@ -54,18 +54,12 @@ fn read(
     appearance: Appearance,
     entity_id: EntityId,
     saber_names: [Option<String>; 2],
-    sources: crate::clientinfo_refresh::player_loads::Sources,
+    mut sources: crate::clientinfo_refresh::player_loads::Sources,
 ) -> Result<Read, String> {
-    let crate::clientinfo_refresh::player_loads::Sources {
-        vfs,
-        shaders,
-        lightmap,
-        mut cache,
-        mipmapped,
-    } = sources;
-    let preview =
-        load_npc_appearance_with(&vfs, &appearance.model, &appearance.variant, &mut cache)
-            .map_err(|error| error.to_string())?;
+    let mut cache = std::mem::take(&mut sources.cache);
+    let (model, variant) = (&appearance.model, &appearance.variant);
+    let preview = load_npc_appearance_with(&sources.vfs, model, variant, &mut cache)
+        .map_err(|error| error.to_string())?;
     let mut scene = FlattenedScene::default();
     let mesh = build_actor_mesh(
         &mut scene,
@@ -76,13 +70,7 @@ fn read(
         saber_names,
     )
     .map_err(|error| error.to_string())?;
-    let textures = crate::world_materials::warm_entity_materials(
-        &vfs,
-        &shaders,
-        &lightmap,
-        &scene.materials,
-        mipmapped,
-    );
+    let textures = sources.warm(&scene.materials);
     Ok(Read {
         built: Built::new(mesh, scene),
         cache,

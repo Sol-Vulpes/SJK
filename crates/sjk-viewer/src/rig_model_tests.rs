@@ -774,15 +774,13 @@ fn longer_rig() -> GltfModel {
 
 #[test]
 fn a_rig_with_the_same_joint_names_borrows_a_clip_and_keeps_its_lengths() {
-    let source = RigModel::fit(rig(), "", &manifest(""), &driver()).unwrap();
+    let source = Arc::new(RigModel::fit(rig(), "", &manifest(""), &driver()).unwrap());
     let mut target = RigModel::fit(longer_rig(), "", &manifest(""), &driver()).unwrap();
-    assert!(target.clips.is_empty());
-    let clip = target
-        .borrowed(&source, &source.clips[0])
-        .expect("the same names");
-    assert_eq!(clip.name, "Nod");
-    assert_eq!(clip.duration, 1.0);
-    target.clips.push(clip);
+    assert!(!target.has_clips());
+    let lender = Arc::new(target.lent_by(source));
+    assert!(target.lend(lender, 0), "the same names");
+    let (index, clip) = target.clip_named("Nod").expect("borrowed");
+    assert_eq!((index, clip.duration), (0, 1.0));
     let bones = vec![identity_rows(); 3];
     let mut scratch = Scratch::default();
     target.pose(&bones, target.play("Nod", 1.0, None, false), &mut scratch);
@@ -801,13 +799,15 @@ fn a_rig_with_the_same_joint_names_borrows_a_clip_and_keeps_its_lengths() {
 
 #[test]
 fn a_rig_without_the_clips_joints_does_not_borrow_it() {
-    let source = RigModel::fit(rig(), "", &manifest(""), &driver()).unwrap();
+    let source = Arc::new(RigModel::fit(rig(), "", &manifest(""), &driver()).unwrap());
     let mut other = longer_rig();
     other.joints[1].name = "skull".into();
     let mut map = manifest("map skull cranium");
     map.preset = "mannequin".into();
-    let target = RigModel::fit(other, "", &map, &driver()).unwrap();
-    assert!(target.borrowed(&source, &source.clips[0]).is_none());
+    let mut target = RigModel::fit(other, "", &map, &driver()).unwrap();
+    let lender = Arc::new(target.lent_by(source));
+    assert!(!target.lend(lender, 0));
+    assert!(!target.has_clips());
 }
 
 #[test]
@@ -2931,5 +2931,99 @@ fn seated_hands_rest_where_the_drivers_do() {
                 );
             }
         }
+    }
+}
+
+/// What the installed emotes cost each rig model `SJK_TEST_RIG` names (separated by
+/// commas): the time of loading it, a frame of one clip, and the farthest a joint is from
+/// where the clip baked onto the model's skeleton at 30 keys a second has it (borrowing one
+/// baked it so, at its own keys, until 22/12/2026). `cargo test --release -p sjk-viewer --bin sjk borrowed_clips_of -- --ignored
+/// --nocapture`.
+#[test]
+#[ignore = "reads the installed game data (JKA_GAME_DATA, SJK_TEST_RIG)"]
+fn borrowed_clips_of_installed_rigs() {
+    let (Some(data), Ok(names)) = (
+        std::env::var_os("JKA_GAME_DATA").map(std::path::PathBuf::from),
+        std::env::var("SJK_TEST_RIG"),
+    ) else {
+        println!("JKA_GAME_DATA or SJK_TEST_RIG is not set: skipped");
+        return;
+    };
+    let vfs = crate::assets::mount_game_data(&data).unwrap();
+    let read = |path: &str| vfs.read(path).unwrap().unwrap().bytes;
+    let gla = Gla::parse(&read("models/players/_humanoid/_humanoid.gla")).unwrap();
+    let glm = sjk_model::Glm::parse(&read("models/players/kyle/model.glm")).unwrap();
+    for name in names.split(',') {
+        let directory = format!("models/players/{name}");
+        let manifest = super::manifest(&vfs, &directory, "default")
+            .unwrap()
+            .expect("a rig model");
+        let load = || RigModel::load(&vfs, &directory, &manifest, &gla, &glm).unwrap();
+        // The first load also reads the rigs the clips were made on.
+        drop(load());
+        let started = std::time::Instant::now();
+        let rig = load();
+        let loaded = started.elapsed();
+        let Some(longest) = rig
+            .borrowed
+            .iter()
+            .max_by(|a, b| a.clip().duration.total_cmp(&b.clip().duration))
+        else {
+            println!("{name}: no borrowed clips");
+            continue;
+        };
+        let (mut lent, mut pose, mut baked_pose) = (Vec::new(), Vec::new(), Vec::new());
+        let started = std::time::Instant::now();
+        let frames = 2_000;
+        for frame in 0..frames {
+            let time = longest.clip().duration * frame as f32 / frames as f32;
+            rig.lent_pose(longest, time, &mut lent, &mut pose);
+        }
+        let cost = started.elapsed().as_secs_f64() * 1e6 / f64::from(frames);
+        // (the farthest a joint is from its baked place, the clip, the joint)
+        let mut worst = (0.0f32, "", "");
+        for borrowed in &rig.borrowed {
+            let clip = borrowed.clip();
+            let keys = (clip.duration * 30.0).ceil().max(1.0) as usize;
+            let times: Vec<f32> = (0..=keys)
+                .map(|key| (key as f32 / 30.0).min(clip.duration))
+                .collect();
+            let locals: Vec<Vec<Affine3A>> = times
+                .iter()
+                .map(|&time| {
+                    rig.lent_pose(borrowed, time, &mut lent, &mut pose);
+                    rig.joints
+                        .iter()
+                        .zip(&pose)
+                        .map(|(joint, placed)| match joint.parent {
+                            Some(parent) => pose[parent].inverse() * *placed,
+                            None => joint.above.inverse() * *placed,
+                        })
+                        .collect()
+                })
+                .collect();
+            let baked = Clip::from_frames(&clip.name, &times, &locals);
+            for step in 0..200 {
+                let time = clip.duration * step as f32 / 200.0;
+                rig.lent_pose(borrowed, time, &mut lent, &mut pose);
+                rig.clip_pose(&baked, time, &mut baked_pose);
+                for (joint, (live, baked)) in pose.iter().zip(&baked_pose).enumerate() {
+                    let apart = live.translation.distance(baked.translation);
+                    if apart > worst.0 {
+                        worst = (apart, &clip.name, &rig.joints[joint].name);
+                    }
+                }
+            }
+        }
+        println!(
+            "{name}: loaded in {:.1} ms, {} clips borrowed, {} joints, {cost:.1} us a frame, \
+             at most {:.4} units from the baked clip ({}, {})",
+            loaded.as_secs_f64() * 1e3,
+            rig.borrowed.len(),
+            rig.joints.len(),
+            worst.0,
+            worst.1,
+            worst.2,
+        );
     }
 }

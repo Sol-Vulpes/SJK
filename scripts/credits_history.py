@@ -70,6 +70,9 @@ QUIET = {
     "personal/sun-fire-tip",
     "personal/sun-fire-length",
     "personal/secret-tier",
+    "personal/anduril",
+    "personal/sjk-hilts",
+    "personal/vibro-weapons",
 }
 
 HEADER = """\

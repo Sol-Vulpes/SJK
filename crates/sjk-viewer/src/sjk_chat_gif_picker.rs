@@ -910,7 +910,7 @@ impl Panel {
         let (line, colour) = match notice {
             Some(notice) => (notice, color::ember()),
             None => (
-                "Kept on this PC only, in Settings > Network > GIPHY key. It allows 100 searches an hour.",
+                "Kept on this PC only, in Settings > GIPHY key. It allows 100 searches an hour.",
                 color::quiet(),
             ),
         };

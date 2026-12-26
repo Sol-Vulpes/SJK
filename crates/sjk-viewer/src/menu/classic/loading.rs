@@ -295,10 +295,12 @@ pub(crate) fn server_info(game: &GameState) -> Option<InfoString> {
     game.server_info()
 }
 
-/// Config string `index` as text.
-pub(crate) fn config_text(game: &GameState, index: usize) -> Option<&str> {
+/// Config string `index` as text, legacy bytes decoded: a French server's message of
+/// the day is Latin-1.
+pub(crate) fn config_text(game: &GameState, index: usize) -> std::borrow::Cow<'_, str> {
     game.config_string(index)
-        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .map(sjk_client::decode_legacy)
+        .unwrap_or_default()
 }
 
 /// Text without `^n` colour codes, as `Q_CleanAsciiStr` leaves it readable.
@@ -351,7 +353,7 @@ pub(crate) fn information(
             .map_or_else(|| english.to_owned(), Clone::clone)
     };
     let info = server_info(game);
-    let system = config_text(game, 1).and_then(|text| InfoString::parse(text).ok());
+    let system = game.system_info();
     let value = |key: &str| info.as_ref().and_then(|info| info.get(key)).unwrap_or("");
     let number = |key: &str| value(key).trim().parse::<i32>().unwrap_or(0);
     let mut lines = Vec::with_capacity(16);
@@ -371,11 +373,7 @@ pub(crate) fn information(
         {
             push(&mut lines, text("PURE_SERVER", "Pure Server"), &mut gap);
         }
-        push(
-            &mut lines,
-            plain(config_text(game, CS_MOTD).unwrap_or("")),
-            &mut gap,
-        );
+        push(&mut lines, plain(&config_text(game, CS_MOTD)), &mut gap);
         let gamename = value("gamename");
         if !gamename.eq_ignore_ascii_case("japro") {
             push(&mut lines, plain(gamename), &mut gap);
@@ -383,11 +381,7 @@ pub(crate) fn information(
         // Some extra space after the hostname and message of the day.
         gap = 10.0;
     }
-    push(
-        &mut lines,
-        plain(config_text(game, CS_MESSAGE).unwrap_or("")),
-        &mut gap,
-    );
+    push(&mut lines, plain(&config_text(game, CS_MESSAGE)), &mut gap);
     if system
         .as_ref()
         .and_then(|system| system.get("sv_cheats"))
@@ -611,7 +605,7 @@ fn error_lines(
         line(
             canvas,
             place,
-            &format!("Server: {}", failure.detail),
+            &format!("{}: {}", failure.detail_label(), failure.detail),
             y,
             12.0,
         );

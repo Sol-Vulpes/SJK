@@ -6,6 +6,75 @@ use crate::holstered_sabers::{Body, staff::Phase};
 pub(super) struct Plan {
     pub(super) on_back: bool,
     pub(super) blades_in: bool,
+    /// Where the player's swords go when they are not in the hand.
+    pub(super) carry: crate::sword_carry::Carry,
+}
+
+/// Which of the sabers of actor `index` are swords: an SJK hilt wearing the blade its steel
+/// is for (`crate::sjk_hilts`).
+fn swords(sinks: &Sinks<'_>, index: usize, entity: u64) -> [bool; 2] {
+    let names = &sinks.actor_meshes[index].saber_names;
+    let Some(catalog) = sinks.saber_hilts else {
+        return [false; 2];
+    };
+    if names
+        .iter()
+        .flatten()
+        .all(|name| crate::sjk_hilts::split(name).is_none())
+    {
+        return [false; 2];
+    }
+    if crate::team_sabers::of(&sinks.team_blades, entity).plain {
+        return [false; 2];
+    }
+    let skins = sinks.saber_skins.get_both(entity);
+    let two_sabers = names[1].is_some();
+    std::array::from_fn(|hand| {
+        names[hand].as_deref().is_some_and(|name| {
+            let skin = crate::saber_skins::skin_of_blade(skins, two_sabers, hand, false);
+            catalog
+                .get(name)
+                .steel
+                .is_some_and(|steel| steel.worn_by(skin))
+        })
+    })
+}
+
+/// Where the `swords` of actor `index` rest in the world, if they may.
+fn carry(
+    sinks: &Sinks<'_>,
+    index: usize,
+    swords: [bool; 2],
+    body: Body,
+    transform: sjk_runtime::Transform,
+    draw_actor: bool,
+    rest: crate::sword_carry::Rest,
+) -> crate::sword_carry::Carry {
+    let mesh = &sinks.actor_meshes[index];
+    let mut carry = crate::sword_carry::Carry {
+        dead: body.dead,
+        view_flags: sinks.entity_view_flags | u32::from(!draw_actor),
+        ..Default::default()
+    };
+    // A body on the ground keeps its sword in the hand.
+    let corpse = mesh.body_identity.is_some() || mesh.corpse_pool || mesh.limb.is_some();
+    if swords == [false; 2] || corpse || !sinks.holsters.swords_visible(body) {
+        return carry;
+    }
+    let Some(back) = mesh.holsters.back(mesh) else {
+        return carry;
+    };
+    let rotation = weapon_view::actor_world_rotation(transform.rotation);
+    carry.places = std::array::from_fn(|hand| {
+        swords[hand].then(|| {
+            saber::world_attachment(
+                Vec3::from_array(transform.translation),
+                rotation,
+                back.place(rest, hand).scaled(transform.scale),
+            )
+        })
+    });
+    carry
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -23,9 +92,11 @@ pub(super) fn submit(
     look: crate::bolt_on_look::BoltOnLook,
 ) -> Plan {
     let mesh = &sinks.actor_meshes[index];
+    // The sabers this player wears as swords, which go on the back.
+    let swords = swords(sinks, index, entity.id.get());
     // Off (setting, plugin bit or a server without the contract): no per-actor work.
     // The audio slot, no longer reported, is released by `end_holsters`.
-    if !sinks.holsters.enabled {
+    if !sinks.holsters.enabled && swords == [false; 2] {
         mesh.holsters.hide();
         mesh.holsters.swap.reset();
         return Plan::default();
@@ -78,11 +149,12 @@ pub(super) fn submit(
         hidden: hidden
             || mesh.surfaces.weapon_lost
             || entity.kind != EntityKind::Actor
-            || state.is_some_and(|s| {
-                !sinks
-                    .holsters
-                    .allows_subject(s.entity_type(), s.npc_class())
-            }),
+            || (swords == [false; 2]
+                && state.is_some_and(|s| {
+                    !sinks
+                        .holsters
+                        .allows_subject(s.entity_type(), s.npc_class())
+                })),
         flags,
         cloaked: if local {
             player.is_some_and(|p| p.powerup_active(11, sinks.presentation_time as i32))
@@ -93,9 +165,15 @@ pub(super) fn submit(
         viewed_player,
         third_person: sinks.third_person || sinks.detached_camera,
     };
-    let Some(catalog) = sinks.saber_hilts else {
+    let rest = sinks.holsters.rest_of(entity.id.get(), local);
+    let carry = carry(sinks, index, swords, body, transform, draw_actor, rest);
+    let Some(catalog) = sinks.saber_hilts.filter(|_| sinks.holsters.enabled) else {
         mesh.holsters.hide();
-        return Plan::default();
+        mesh.holsters.swap.reset();
+        return Plan {
+            carry,
+            ..Plan::default()
+        };
     };
     let staff = mesh.saber_names[1].is_none()
         && mesh.saber_names[0]
@@ -120,6 +198,7 @@ pub(super) fn submit(
     let plan = Plan {
         on_back: phase == Phase::OnBack,
         blades_in: phase == Phase::OnBack || putting_away,
+        carry,
     };
     let audio_enabled = back_tag
         && crate::holstered_sabers::staff::installed(mesh)
@@ -154,7 +233,7 @@ pub(super) fn submit(
     let rotation = weapon_view::actor_world_rotation(transform.rotation);
     let scale = Vec3::from_array(transform.scale);
     for (hand, attachment) in attachments.into_iter().enumerate() {
-        if hand == 0 && in_flight {
+        if (hand == 0 && in_flight) || swords[hand] {
             continue;
         }
         let Some((name, mut attachment)) = mesh.saber_names[hand].as_deref().zip(attachment) else {

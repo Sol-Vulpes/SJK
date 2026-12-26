@@ -35,10 +35,10 @@ const SIZE_WIDTH: f32 = 220.0;
 const DOT_ROOM: f32 = 26.0;
 /// The keys' line under the card, and the room between its hints.
 const KEYS: [(&[&str], &str); 4] = [
-    (&["Up", "Down"], "Choose"),
-    (&["PgUp", "PgDn"], "Page"),
-    (&["Enter"], "Pick"),
-    (&["Esc"], "Back"),
+    (&["Up", "Down"], "choose"),
+    (&["PgUp", "PgDn"], "page"),
+    (&["Enter"], "pick"),
+    (&["Esc"], "back"),
 ];
 const KEY_GAP: f32 = 22.0;
 

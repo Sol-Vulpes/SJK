@@ -184,7 +184,7 @@ impl Page {
             &mut self.ui,
             TextFamily::Body,
             format_args!(
-                "Download shared models automatically: {} (Settings > Mods)",
+                "Download shared models automatically: {} (Settings > Shared player models)",
                 if self.auto_on { "on" } else { "off" }
             ),
             frame.rect(auto_x, SEARCH_Y + 16.0, RIGHT_X - auto_x, 24.0),

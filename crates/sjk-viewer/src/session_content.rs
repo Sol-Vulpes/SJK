@@ -26,7 +26,8 @@ impl Selection {
     }
 
     fn from_system_info(raw: &[u8]) -> Result<Self, Box<dyn Error>> {
-        let info = InfoString::parse(std::str::from_utf8(raw)?)?;
+        // A pk3 name with an accented letter is no UTF-8 (`GameState::system_info`).
+        let info = InfoString::parse(&String::from_utf8_lossy(raw))?;
         let checksums = sjk_client::referenced_paks::parse(
             info.get("sv_referencedPaks").unwrap_or(""),
             info.get("sv_referencedPakNames").unwrap_or(""),
@@ -102,14 +103,11 @@ impl Selection {
         // Downloads are screened against the content mounted before them.
         let base = vfs.clone();
         let mut candidates = Vec::new();
-        let installed: Vec<_> = vfs
-            .mounts()
-            .filter_map(|mount| {
-                Pk3Fingerprint::open(mount.name.as_ref())
-                    .ok()
-                    .map(|p| (p.checksum(), std::path::PathBuf::from(mount.name.as_ref())))
-            })
-            .collect();
+        let installed = if self.checksums.is_empty() {
+            Vec::new()
+        } else {
+            vfs.pk3_checksums()
+        };
         for path in files {
             match Pk3Fingerprint::open(&path) {
                 Ok(pak) => candidates.push((pak.checksum(), path)),

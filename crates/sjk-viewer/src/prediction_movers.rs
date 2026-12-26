@@ -500,6 +500,19 @@ impl Movers {
         }
     }
 
+    /// Place a player's or NPC's box (not a vehicle's, shaped by its turn) at `origin`:
+    /// where the high ping helper draws it.
+    pub(crate) fn place_actor(&mut self, number: u16, origin: [f32; 3]) {
+        let Some(index) = self.by_entity.get(usize::from(number)).copied().flatten() else {
+            return;
+        };
+        let collider = &mut self.colliders[index];
+        if collider.actor && collider.bounds.is_some() && !collider.vehicle {
+            collider.origin = origin;
+            collider.contents_origin = origin;
+        }
+    }
+
     /// Presented packed-solid origin, including snapshot interpolation.
     pub(super) fn entity_origin(&self, number: u16) -> Option<[f32; 3]> {
         let index = self.by_entity.get(usize::from(number)).copied().flatten()?;

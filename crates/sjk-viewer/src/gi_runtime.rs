@@ -208,15 +208,11 @@ impl super::Runtime {
         ));
         runtime.fixtures = Some(fixtures);
         let started = std::time::Instant::now();
-        for occluder in &mut self.mover_occluders {
-            occluder.seen_by = Some(if occluder.endless {
-                Vec::new()
-            } else {
-                super::mover_occlusion::seen_by(&self.lamps.lamps, occluder.reach, |from, to| {
-                    geometry.blocked(from, to)
-                })
-            });
-        }
+        super::mover_occlusion::find_lamps(
+            &mut self.mover_occluders,
+            &self.lamps.lamps,
+            |from, to| geometry.blocked(from, to),
+        );
         crate::log::progress(format_args!(
             "Mover occluders: {} movers, lamps that see them found in {:.0} ms",
             self.mover_occluders.len(),

@@ -212,7 +212,7 @@ pub use force_profile_negotiation::{
 };
 pub use force_rank_reply::{
     ForceRankReply, force_rank_reply, force_rules_from_serverinfo, free_saber_event,
-    server_force_rules, serverinfo_shows_free_saber,
+    server_force_rules, serverinfo_disables_saber, serverinfo_shows_free_saber,
 };
 pub use ghoul2_pose::{LegacyGhoul2Animator, LegacyGhoul2PosePolicy};
 pub use impact_events::{
@@ -315,8 +315,8 @@ pub use siege_result::siege_round_winner;
 pub use snapshot_ping::NO_MATCH_PING;
 pub use sound_events::{
     LegacyMusicAction, LegacySaberView, LegacySoundAdapter, LegacySoundDecision, LegacySoundEvent,
-    LegacySoundLedger, RegisteredLegacySound, SABER_SOUND_CLIENTS, SaberSoundSet, TOGGLE_REACH,
-    normal_attenuation as legacy_sound_attenuation,
+    LegacySoundLedger, RegisteredLegacySound, SABER_SOUND_CLIENTS, SaberSoundParts, SaberSoundSet,
+    TOGGLE_REACH, normal_attenuation as legacy_sound_attenuation,
 };
 pub use taystjk_cosmetics::{
     CosmeticUnlock, CosmeticUnlockTable, MAX_COSMETIC_UNLOCKS, apply_taystjk_cosmetics,
@@ -357,9 +357,8 @@ use sjk_network::{
     query_server_info,
 };
 use sjk_protocol::{
-    GameState, GameStateError, InfoString, InfoStringError, MessageError, MessageReader,
-    ServiceCommand, Snapshot, SnapshotError, UserCommand, decode_initial_gamestate_offering,
-    decode_snapshot,
+    GameState, GameStateError, MessageError, MessageReader, ServiceCommand, Snapshot,
+    SnapshotError, UserCommand, decode_initial_gamestate_offering, decode_snapshot,
 };
 use std::collections::VecDeque;
 use std::error::Error;
@@ -1067,18 +1066,8 @@ impl ClientSession {
                     }
                     let old_map = legacy_map_name(&self.game_state);
                     let new_map = legacy_map_name(&initial.game_state);
-                    let system_info = initial
-                        .game_state
-                        .config_string(1)
-                        .ok_or(ClientError::MissingSystemInfo)?;
-                    let system_info = std::str::from_utf8(system_info)
-                        .map_err(|_| ClientError::NonUtf8SystemInfo)?;
-                    let system_info_text = system_info;
-                    let system_info = InfoString::parse(system_info)?;
                     let previous_server_id = self.server_id;
-                    self.server_id = system_info
-                        .get_i32("sv_serverid")
-                        .ok_or(ClientError::MissingServerId)?;
+                    self.server_id = game_state_server_id(&initial.game_state)?;
                     diagnostics::line(format_args!(
                         "received replacement gamestate: serverId={} sequence={} map={:?}",
                         self.server_id, message.sequence, new_map
@@ -1087,7 +1076,9 @@ impl ClientSession {
                         Instant::now(),
                         previous_server_id,
                         self.server_id,
-                        system_info_text,
+                        &String::from_utf8_lossy(
+                            initial.game_state.config_string(1).unwrap_or_default(),
+                        ),
                     );
                     // The commands the server flushed ahead of this
                     // gamestate carry the text both sides key packets with
@@ -1482,14 +1473,7 @@ impl ClientSession {
     }
 
     fn refresh_server_id(&mut self) -> Result<(), ClientError> {
-        let bytes = self
-            .game_state
-            .config_string(1)
-            .ok_or(ClientError::MissingSystemInfo)?;
-        let text = std::str::from_utf8(bytes).map_err(|_| ClientError::NonUtf8SystemInfo)?;
-        self.server_id = InfoString::parse(text)?
-            .get_i32("sv_serverid")
-            .ok_or(ClientError::MissingServerId)?;
+        self.server_id = game_state_server_id(&self.game_state)?;
         Ok(())
     }
 
@@ -1688,6 +1672,18 @@ fn tokenize_command(command: &[u8]) -> Vec<Vec<u8>> {
     arguments
 }
 
+/// `sv_serverid` of a gamestate. Read as `Info_ValueForKey` reads it, from the bytes of
+/// `CS_SYSTEMINFO`: the string also names the server's pk3 files, and a server whose
+/// `Sélection.pk3` made it no UTF-8 could not be joined at all.
+fn game_state_server_id(game_state: &GameState) -> Result<i32, ClientError> {
+    let system_info = game_state
+        .config_string(1)
+        .ok_or(ClientError::MissingSystemInfo)?;
+    LegacyClientInfo::new(system_info)
+        .integer("sv_serverid")
+        .ok_or(ClientError::MissingServerId)
+}
+
 fn legacy_map_name(game_state: &GameState) -> Option<String> {
     game_state
         .server_info()
@@ -1709,11 +1705,9 @@ pub enum ClientError {
     GameState(GameStateError),
     Snapshot(SnapshotError),
     Message(MessageError),
-    Info(InfoStringError),
     TeamInfo(TeamInfoError),
     DemoRecorder(DemoRecorderError),
     MissingSystemInfo,
-    NonUtf8SystemInfo,
     MissingServerId,
     MalformedConfigStringCommand,
     BigConfigStringTooLarge,
@@ -1735,11 +1729,9 @@ impl fmt::Display for ClientError {
             Self::GameState(error) => error.fmt(formatter),
             Self::Snapshot(error) => error.fmt(formatter),
             Self::Message(error) => error.fmt(formatter),
-            Self::Info(error) => error.fmt(formatter),
             Self::TeamInfo(error) => error.fmt(formatter),
             Self::DemoRecorder(error) => error.fmt(formatter),
             Self::MissingSystemInfo => formatter.write_str("gamestate has no CS_SYSTEMINFO"),
-            Self::NonUtf8SystemInfo => formatter.write_str("CS_SYSTEMINFO is not UTF-8"),
             Self::MissingServerId => formatter.write_str("CS_SYSTEMINFO has no sv_serverid"),
             Self::MalformedConfigStringCommand => {
                 formatter.write_str("malformed configstring server command")
@@ -1762,7 +1754,6 @@ impl Error for ClientError {
             Self::GameState(error) => Some(error),
             Self::Snapshot(error) => Some(error),
             Self::Message(error) => Some(error),
-            Self::Info(error) => Some(error),
             Self::TeamInfo(error) => Some(error),
             Self::DemoRecorder(error) => Some(error),
             _ => None,
@@ -1788,11 +1779,6 @@ impl From<SnapshotError> for ClientError {
 impl From<MessageError> for ClientError {
     fn from(value: MessageError) -> Self {
         Self::Message(value)
-    }
-}
-impl From<InfoStringError> for ClientError {
-    fn from(value: InfoStringError) -> Self {
-        Self::Info(value)
     }
 }
 impl From<TeamInfoError> for ClientError {
@@ -1821,6 +1807,25 @@ mod score_tests {
             .iter()
             .map(|row| (row.client_num, row.score, row.ping, row.deaths))
             .collect()
+    }
+
+    /// `CS_SYSTEMINFO` lists the server's pk3 files: one accented name made the whole
+    /// string no UTF-8, and the server could not be joined at all.
+    #[test]
+    fn a_server_with_an_accented_pak_name_can_be_joined() {
+        let mut game = super::GameState::empty_local(0);
+        assert!(matches!(
+            super::game_state_server_id(&game),
+            Err(super::ClientError::MissingSystemInfo)
+        ));
+        game.replace_config_string(
+            1,
+            b"\\sv_referencedPakNames\\base/S\xe9lection\\sv_pure\\1\\sv_serverid\\1234".to_vec(),
+        )
+        .unwrap();
+        assert_eq!(super::game_state_server_id(&game).unwrap(), 1234);
+        assert!(super::legacy_server_is_pure(&game));
+        assert_eq!(game.system_info().unwrap().get("sv_pure"), Some("1"));
     }
 
     #[test]

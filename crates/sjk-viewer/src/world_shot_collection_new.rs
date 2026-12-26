@@ -136,7 +136,7 @@ fn duel6_sjk_collection_new() {
                     console.collection_tag_for_shot(tag.id, 2);
                 }
                 if finishers {
-                    console.preview_finishers();
+                    console.preview_extras(crate::console::collection_panel::SaberPage::Finishers);
                 }
             }
             println!("{}", shoot(&mut gpu, 60, name).display());

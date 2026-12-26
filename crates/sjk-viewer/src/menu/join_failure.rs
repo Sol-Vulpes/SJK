@@ -30,6 +30,8 @@ pub(crate) enum Kind {
     TimedOut,
     Closed,
     Download,
+    MapMissing,
+    MapDiffers,
     Address,
     /// No entry knows the line: it is shown as it came.
     Other,
@@ -72,6 +74,20 @@ const NOTHING: Offers = Offers {
     keep_trying: false,
     password: false,
 };
+
+/// Ends the line of a missing map while `cl_allowDownload` is off
+/// ([`missing_map_reason`]).
+const DOWNLOADS_OFF: &str = "(download server files is off)";
+const MAP_MISSING_TITLE: &str = "You do not have this server's map";
+
+/// The line of a failed map load, saying so when the map is missing because downloads are
+/// off (`downloads` is `cl_allowDownload`).
+pub(crate) fn missing_map_reason(error: String, downloads: bool) -> String {
+    if downloads || !error.starts_with("session map missing") {
+        return error;
+    }
+    format!("{error} {DOWNLOADS_OFF}")
+}
 
 /// Every reason the screen words, first match wins. The needles are what
 /// stock Jedi Academy (`sv_client.cpp` `SV_DirectConnect`, `SV_DropClient`,
@@ -147,6 +163,13 @@ const REASONS: &[Reason] = &[
             "connection refused",
             "forcibly closed",
             "unreachable",
+            // Windows words its errors in the player's language: the codes of the
+            // three above (WSAECONNRESET, WSAECONNREFUSED, WSAENETUNREACH,
+            // WSAEHOSTUNREACH).
+            "os error 10054",
+            "os error 10061",
+            "os error 10051",
+            "os error 10065",
         ],
         title: "The server did not answer",
         advice: "It may be offline, restarting or behind a firewall. Try again, or pick another server.",
@@ -154,7 +177,14 @@ const REASONS: &[Reason] = &[
     },
     Reason {
         kind: Kind::TimedOut,
-        needles: &["timed out", "timeout", "lost connection", "connection_lost"],
+        needles: &[
+            "timed out",
+            "timeout",
+            "lost connection",
+            "connection_lost",
+            // WSAETIMEDOUT, in any language.
+            "os error 10060",
+        ],
         title: "The connection timed out",
         advice: "The server stopped answering. Check your connection, then try again.",
         offers: RETRY,
@@ -180,6 +210,28 @@ const REASONS: &[Reason] = &[
         advice: "A file the server needs could not be fetched. Try again, or check the server's downloads.",
         offers: RETRY,
     },
+    // Before the next entry: the same line with the setting named at its end.
+    Reason {
+        kind: Kind::MapMissing,
+        needles: &[DOWNLOADS_OFF],
+        title: MAP_MISSING_TITLE,
+        advice: "Turn on Settings > Download server files, or put its PK3 in GameData/base.",
+        offers: RETRY,
+    },
+    Reason {
+        kind: Kind::MapMissing,
+        needles: &["session map missing"],
+        title: MAP_MISSING_TITLE,
+        advice: "The server did not send it. Put its PK3 in GameData/base (jkhub.org has most), then join again.",
+        offers: RETRY,
+    },
+    Reason {
+        kind: Kind::MapDiffers,
+        needles: &["session map checksum mismatch"],
+        title: "Your copy of this map is another version",
+        advice: "The server runs a different one. Put the server's PK3 in GameData/base, then join again.",
+        offers: RETRY,
+    },
     Reason {
         kind: Kind::Address,
         needles: &[
@@ -187,6 +239,10 @@ const REASONS: &[Reason] = &[
             "resolved to no addresses",
             "no such host",
             "not known",
+            // WSAHOST_NOT_FOUND, WSATRY_AGAIN and WSANO_DATA, in any language.
+            "os error 11001",
+            "os error 11002",
+            "os error 11004",
         ],
         title: "That address does not work",
         advice: "Check the server's address and port, for example 203.0.113.5:29070.",
@@ -231,6 +287,20 @@ impl<'a> Failure<'a> {
                 detail: "",
                 offers: RETRY,
             },
+        }
+    }
+
+    /// What to put before the detail line: the server's own words, or what this client
+    /// and the network found.
+    pub(crate) fn detail_label(&self) -> &'static str {
+        match self.kind {
+            Kind::NoAnswer
+            | Kind::TimedOut
+            | Kind::Download
+            | Kind::MapMissing
+            | Kind::MapDiffers
+            | Kind::Address => "Details",
+            _ => "The server said",
         }
     }
 
@@ -510,9 +580,55 @@ mod tests {
             ("Server closed the connection", Kind::Closed),
             ("content download: refused", Kind::Download),
             ("Bad server address: empty host", Kind::Address),
+            (
+                "session map missing: maps/mp/somewhere.bsp",
+                Kind::MapMissing,
+            ),
+            (
+                "session map checksum mismatch: maps/a.bsp from a.pk3",
+                Kind::MapDiffers,
+            ),
+            // The same three failures on a French Windows.
+            (
+                "Une connexion existante a dû être fermée par l’hôte distant. (os error 10054)",
+                Kind::NoAnswer,
+            ),
+            ("Hôte inconnu. (os error 11001)", Kind::Address),
+            (
+                "Une opération a été tentée sur un réseau impossible à atteindre. (os error 10051)",
+                Kind::NoAnswer,
+            ),
         ];
         for (reason, kind) in cases {
             assert_eq!(Failure::of(reason).kind, kind, "{reason}");
+        }
+    }
+
+    #[test]
+    fn a_missing_map_says_when_downloads_are_off() {
+        let line = "session map missing: maps/mp/somewhere.bsp";
+        let on = missing_map_reason(line.to_owned(), true);
+        let off = missing_map_reason(line.to_owned(), false);
+        assert_eq!(on, line);
+        assert!(Failure::of(&on).advice.contains("GameData/base"));
+        let failure = Failure::of(&off);
+        assert_eq!(failure.kind, Kind::MapMissing);
+        assert!(failure.advice.contains("Download server files"));
+        // Another failure stays as it came.
+        assert_eq!(missing_map_reason("map broken".into(), false), "map broken");
+    }
+
+    #[test]
+    fn only_the_servers_words_are_given_as_its_own() {
+        assert_eq!(
+            Failure::of("was kicked: spam").detail_label(),
+            "The server said"
+        );
+        for own in [
+            "timed out waiting for gamestate",
+            "session map missing: maps/a.bsp",
+        ] {
+            assert_eq!(Failure::of(own).detail_label(), "Details");
         }
     }
 

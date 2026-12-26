@@ -335,7 +335,7 @@ fn fullscreen_for(
                 .and_then(|size| exclusive_video_mode(window, size, refresh));
             if mode.is_none() {
                 eprintln!(
-                    "exclusive fullscreen unavailable at r_resolution {resolution:?};                     using borderless fullscreen"
+                    "exclusive fullscreen unavailable at r_resolution {resolution:?}; using borderless fullscreen"
                 );
             }
             Some(mode.map_or(Fullscreen::Borderless(None), Fullscreen::Exclusive))
@@ -343,7 +343,8 @@ fn fullscreen_for(
     }
 }
 
-fn parse_resolution(value: &str) -> Option<[u32; 2]> {
+/// `r_resolution`'s `value`, `1920x1080`, as width and height.
+pub(crate) fn parse_resolution(value: &str) -> Option<[u32; 2]> {
     let (width, height) = value.split_once('x')?;
     let width = width.parse().ok()?;
     let height = height.parse().ok()?;

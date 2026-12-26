@@ -434,7 +434,7 @@ impl Panel {
     /// The tile of the kind on show: the one the hall chooses when the player comes back.
     fn tile_of_kind(&self) -> Option<usize> {
         let tile = match self.tab {
-            Tab::Shaders if self.finishers_shown => Tile::Finishers,
+            Tab::Shaders if self.saber_page == SaberPage::Finishers => Tile::Finishers,
             tab => *tiles().iter().find(|tile| tile.tab() == tab)?,
         };
         tiles().iter().position(|each| *each == tile)
@@ -474,8 +474,8 @@ impl Panel {
         }
         self.show(tile.tab());
         match tile {
-            Tile::Finishers => self.finishers_shown = true,
-            Tile::Shaders => self.finishers_shown = false,
+            Tile::Finishers => self.saber_page = SaberPage::Finishers,
+            Tile::Shaders => self.saber_page = SaberPage::Shaders,
             _ => {}
         }
         PanelAction::None
@@ -606,7 +606,7 @@ impl Panel {
                             crate::shader_marks::worn_of(inputs.setting, inputs.second, owned);
                         let blade = |skin: &'static Unlockable, note| art::Blade {
                             id: Some(skin.id),
-                            name: skin.name.to_owned(),
+                            name: skin.shown_name().to_owned(),
                             colour: skin.tier.colour(),
                             tier: Some(skin.tier),
                             note,
@@ -1259,7 +1259,7 @@ impl Panel {
         };
         let worn = crate::shader_marks::worn_of(inputs.setting, inputs.second, owned);
         let (blade, blade_colour, blade_tier) = match worn[0].and_then(unlockables::blade_skin) {
-            Some(skin) => (skin.name, skin.tier.colour(), Some(skin.tier)),
+            Some(skin) => (skin.shown_name(), skin.tier.colour(), Some(skin.tier)),
             None => ("Stock blade", inputs.stock, None),
         };
         let held = |id: &str| inputs.holdings.debug() || inputs.holdings.unlock(id).is_some();
@@ -1500,7 +1500,7 @@ mod tests {
         assert_eq!(press(&mut panel, KeyCode::Enter), PanelAction::None);
         assert!(!panel.on_hall());
         assert_eq!(panel.tab(), Tab::Shaders);
-        assert!(panel.finishers_shown);
+        assert_eq!(panel.saber_page, SaberPage::Finishers);
         // Escape inside a kind: back to the hall, never closed.
         let action = panel.key(KeyCode::Escape, false, false);
         assert_eq!(action, PanelAction::Close, "the tab's own answer");
@@ -1520,7 +1520,7 @@ mod tests {
         assert_eq!(press(&mut panel, KeyCode::Home), PanelAction::None);
         assert_eq!(press(&mut panel, KeyCode::Enter), PanelAction::None);
         assert_eq!(panel.tab(), Tab::Shaders);
-        assert!(!panel.finishers_shown);
+        assert_eq!(panel.saber_page, SaberPage::Shaders);
         // Back on the hall, Escape leaves the Collection.
         panel.show(Tab::Hall);
         assert_eq!(press(&mut panel, KeyCode::Escape), PanelAction::Close);

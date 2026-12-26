@@ -222,12 +222,12 @@ impl GpuState {
             && wanted == model
         {
             // A texture already up (a model shown again) costs no frame of its own.
-            while let Some(texture) = read.textures.pop() {
-                if self
-                    .world_materials
-                    .upload_prepared_texture(&self.device, &self.queue, texture)
-                    && !blocking
-                {
+            while self.world_materials.upload_next_texture(
+                &self.device,
+                &self.queue,
+                &mut read.textures,
+            ) {
+                if !blocking {
                     load.uploading = Some((wanted, read));
                     return Step::Waiting;
                 }

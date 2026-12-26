@@ -561,7 +561,7 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::brush_view::TYPES_CVAR,
             "",
             archive,
-            "Brush kinds r_showBrushes shows instead of its set: clip playerclip npcclip shotclip              solid trigger teleport push hurt ladder nodrop slick cushion door lift button train endless weather botclip caulk nodraw breakable travel",
+            "Brush kinds r_showBrushes shows instead of its set: clip playerclip npcclip shotclip solid trigger teleport push hurt ladder nodrop slick cushion door lift button train endless weather botclip caulk nodraw breakable travel",
         ),
         CvarDefinition::new(
             crate::entity_view::CVAR,
@@ -1004,6 +1004,13 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             archive,
             "Chance (0-100) that games you host cut off limbs",
         ),
+        // The local server's in the reference; not archived there either.
+        CvarDefinition::new(
+            crate::connection::local_game::devmap::GAMETYPE_CVAR,
+            0_i64,
+            CvarFlags::NONE,
+            "Game type the next devmap starts in: 0 FFA, 1 Holocron, 2 Jedi Master, 3 Duel, 4 Power Duel, 6 Team FFA, 7 Siege, 8 CTF, 9 CTY",
+        ),
         // The reference's `g_forceRegenTime` default (`g_xcvar.h`), and EternalJK's for
         // its duels.
         CvarDefinition::new(
@@ -1276,6 +1283,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "Holster server contract: 0 off, 1 auto, 2 force JA+",
         ),
         CvarDefinition::new(
+            crate::sword_carry::CVAR,
+            "back",
+            archive,
+            "Where your sword goes when you put it away: back (over the right shoulder), back_left, low (across the small of the back) or hip",
+        ),
+        CvarDefinition::new(
             crate::holstered_sabers::SWAP_CVAR,
             0.45_f64,
             archive,
@@ -1361,6 +1374,12 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "The kyber your second saber wears, by unlock id; empty for the same as the first (cg_saberSkin), stock for the stock blade",
         ),
         CvarDefinition::new(
+            crate::sjk_hilts::SHOW_CVAR,
+            true,
+            archive,
+            "Draw the swords only SJK players see, yours and other players' (off: everyone holds the saber they chose in the game)",
+        ),
+        CvarDefinition::new(
             crate::finishers::CVAR,
             "",
             archive,
@@ -1377,6 +1396,24 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             "",
             archive,
             "The saber sounds you hear and other SJK players hear for your sabers: empty follows your kyber, stock the stock sounds, or a kyber you own by unlock id (saber_sun: the Sun blade's)",
+        ),
+        CvarDefinition::new(
+            crate::saber_mix::CVAR,
+            "",
+            archive,
+            "Your own mix of saber sounds over cg_saberSounds, heard by you and other SJK players: part:source@semitones apart by ; with the parts on, hum, swing and off, and a source of set_choir and the like, stock or a kyber you own (on:set_choir@2;hum:saber_sun)",
+        ),
+        CvarDefinition::new(
+            crate::saber_mix::OWN_CVAR,
+            "",
+            archive,
+            "The last mix of saber sounds you made on the Saber sounds page, kept to go back to",
+        ),
+        CvarDefinition::new(
+            crate::saber_mix::LOUDNESS_CVAR,
+            "100 100 100 100",
+            archive,
+            "How loud your saber's draw, hum, swings and putting away are, in per cent up to 130, for your ears only",
         ),
         CvarDefinition::new(
             crate::saber_skin_options::CVAR,
@@ -1720,7 +1757,7 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::high_ping_helper::CVAR,
             false,
             archive,
-            "High ping helper: from a 60 ms ping draws other players half your ping ahead (at most 100 ms), repeats more commands while packets are lost and smooths corrections longer",
+            "High ping helper: from a 60 ms ping draws other players and missiles ahead by the measured gap to the server (at most 250 ms), gliding when a guess was wrong, repeats more commands while packets are lost and smooths corrections longer",
         ),
         CvarDefinition::new(
             "cl_timeNudge",
@@ -1788,13 +1825,13 @@ pub(super) fn register_daily_cvars(cvars: &mut CvarRegistry) -> Result<(), sjk_s
             crate::tactical::CVAR,
             0_i64,
             archive,
-            "Tactical mode: 0 off, 1 minimal (no emotes, toys or pop-ups from others), 2              medium (also Vanilla graphics, no weather, fog or kybers), 3 max (also a              flat world, others plain in cg_tacticalModel with a blue stock saber); your              settings come back when it drops",
+            "Tactical mode: 0 off, 1 minimal (no emotes, toys or pop-ups from others), 2 medium (also Vanilla graphics, no weather, fog or kybers), 3 max (also a flat world, others plain in cg_tacticalModel with a blue stock saber); your settings come back when it drops",
         ),
         CvarDefinition::new(
             crate::tactical::DUEL_CVAR,
             0_i64,
             archive,
-            "Tactical mode while you duel (a private duel, or a Duel server): 0 none, 1              minimal, 2 medium, 3 max; back to cg_tactical when the duel ends",
+            "Tactical mode while you duel (a private duel, or a Duel server): 0 none, 1 minimal, 2 medium, 3 max; back to cg_tactical when the duel ends",
         ),
         CvarDefinition::new(
             crate::tactical::REMAPS_CVAR,

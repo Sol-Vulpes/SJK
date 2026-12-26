@@ -459,6 +459,7 @@ impl Group {
                 crate::duel_blades::CVAR,
                 crate::stock_blades::CVAR,
                 crate::finishers::SHOW_CVAR,
+                crate::sjk_hilts::SHOW_CVAR,
                 crate::effect_aux::saber_rain_steam::CVAR,
                 "cg_speedTrail",
                 crate::actor_world_submission::force_powers::victim::CVAR,
@@ -580,6 +581,7 @@ impl Group {
                 super::slider_peek::CVAR,
                 crate::rarity_fx::CVAR,
                 crate::menu::sjk::effects::CVAR,
+                crate::menu::sjk::effects::snow::CVAR,
                 crate::console::collection_panel::hall::CVAR,
                 crate::game_font::CVAR,
                 crate::text::style::SCALE_CVAR,
@@ -849,6 +851,7 @@ impl Group {
                 "sith.downloads",
                 "sith.cloudAuto",
                 "cl_autoUpdate",
+                "cl_identity",
                 "cl_sjkChat",
                 crate::holocron_banners::NOTIFICATIONS_CVAR,
                 crate::crash_report::CVAR,
@@ -1155,9 +1158,10 @@ mod tests {
     fn simple_mode_keeps_its_categories_short() {
         for simple in Simple::ALL {
             let rows = Group::Simple(simple).rows();
-            // General holds the two content collections' automatic updates too, and
-            // EJK mode, which a player coming from JoF EJK looks for first.
-            let most = if simple == Simple::General { 16 } else { 15 };
+            // General holds the two content collections' automatic updates too, EJK mode,
+            // which a player coming from JoF EJK looks for first, and the SJK identity,
+            // which the chat and the Collection need.
+            let most = if simple == Simple::General { 17 } else { 15 };
             assert!(
                 (3..=most).contains(&rows.len()),
                 "{simple:?}: {} rows",

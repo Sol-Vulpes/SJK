@@ -391,21 +391,24 @@ fn duel6_sjk_collection() {
 /// `duel6-rarity-grid-<n>`), the list at two moments, and the Holocrons tab.
 /// The Loadouts card over the Collection (Lex's idea, 03/11/2026), two slots kept, at
 /// 1080 lines and 4:3; the Shaders tab's Loadouts button under the tally first.
-/// The Shaders tab's Finishers page (Sol, 04/11/2026): Disintegrate held and worn, at
-/// 1080 lines and 4:3.
+/// The Shaders tab's Finishers page (Sol, 04/11/2026), Disintegrate held and worn, and its
+/// Kybers page with a sword worn (Anduril), then the Inventory's chips over both,
+/// at 1080 lines and 4:3.
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
 fn duel6_sjk_finishers() {
     on_big_stack(|| {
+        super::saber_skins::mount_test_packs();
         let cvars = [
             ("ui_menuStyle", "sjk"),
             (crate::settings::quick::HIDE_CVAR, "1"),
             ("name", "^1Sol^7Vulpes"),
             (crate::discord_presence::CVAR, "0"),
             (crate::finishers::CVAR, "finisher_disintegrate"),
+            (crate::unlockables::SABER_SKIN_CVAR, "saber_anduril"),
         ];
-        let disintegrate = sjk_identity::Unlock {
-            id: "finisher_disintegrate".to_owned(),
+        let extra = |id: &str| sjk_identity::Unlock {
+            id: id.to_owned(),
             ..sun()
         };
         for size in [[1920, 1080], [1440, 1080]] {
@@ -422,13 +425,27 @@ fn duel6_sjk_finishers() {
             let _ = frame(&mut gpu, 10);
             if let Some(console) = gpu.console.as_mut() {
                 console.preview_profile(preview());
-                console.preview_collection(Some(vec![sun(), disintegrate.clone()]), 0.8);
+                let held = ["finisher_disintegrate", "saber_anduril"].map(extra);
+                let unlocks = [sun()].into_iter().chain(held).collect();
+                console.preview_collection(Some(unlocks), 0.8);
                 console.open_profile_hub_page(Tab::Shaders, ReturnTarget::MainMenu);
-                console.preview_finishers();
+                console.preview_extras(crate::console::collection_panel::SaberPage::Finishers);
             }
             gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
             let name = format!("duel6-collection-finishers{suffix}");
             println!("{}", shoot(&mut gpu, 120, &name).display());
+            assert!(!overflowed(&gpu), "{suffix}");
+            if let Some(console) = gpu.console.as_mut() {
+                console.preview_extras(crate::console::collection_panel::SaberPage::Shaders);
+            }
+            let name = format!("duel6-collection-sword{suffix}");
+            println!("{}", shoot(&mut gpu, 120, &name).display());
+            assert!(!overflowed(&gpu), "{suffix}");
+            if let Some(console) = gpu.console.as_mut() {
+                console.open_profile_hub_page(Tab::Inventory, ReturnTarget::MainMenu);
+            }
+            let name = format!("duel6-collection-sword-inventory{suffix}");
+            println!("{}", shoot(&mut gpu, 30, &name).display());
             assert!(!overflowed(&gpu), "{suffix}");
         }
     });

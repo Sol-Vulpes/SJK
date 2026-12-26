@@ -51,6 +51,8 @@ impl GpuState {
                 hilts.is_some_and(|catalog| catalog.is_staff(name))
             });
         }
+        // In the hilt they wore (`sjk_hilts.rs`).
+        self.dress_sabers(u16::from(body.client_num), &mut body.sabers);
         body.appearance = self.body_appearance(u16::from(body.client_num), &body.appearance);
         let id = EntityId::new(u64::from(body.entity_num) + 1);
         for name in body.sabers.iter().flatten() {

@@ -26,7 +26,7 @@ impl Lists {
     pub fn len(&self) -> usize {
         self.data.len()
     }
-    fn hash(values: &[u32]) -> u64 {
+    pub fn hash(values: &[u32]) -> u64 {
         let mut hash = std::collections::hash_map::DefaultHasher::new();
         values.hash(&mut hash);
         hash.finish()
@@ -45,10 +45,14 @@ impl Lists {
         None
     }
     pub fn insert(&mut self, values: &[u32]) -> u32 {
+        self.insert_hashed(values, Self::hash(values))
+    }
+    /// [`Self::insert`] of a list whose hash is known.
+    pub fn insert_hashed(&mut self, values: &[u32], hash: u64) -> u32 {
         if values.is_empty() {
             return 0;
         }
-        let hash = self.heads.as_ref().map(|_| Self::hash(values));
+        let hash = self.heads.as_ref().map(|_| hash);
         if let Some(first) = hash.and_then(|hash| self.find(hash, values)) {
             return first;
         }
@@ -67,7 +71,7 @@ impl Lists {
     }
     /// Extra storage for one root's at most 64 child lists, including duplicates
     /// within that root. Scratch is stack-bound and no lists are copied.
-    pub fn additional(&self, values: &[u32], children: &[[u32; 2]]) -> usize {
+    pub fn additional(&self, values: &[u32], children: &[([u32; 2], u64)]) -> usize {
         if self.heads.is_none() {
             return values.len();
         }
@@ -75,13 +79,12 @@ impl Lists {
         let mut known = [(0u64, 0usize, 0usize); 64];
         let mut used = 0;
         let mut extra = 0;
-        for &[start, count] in children {
+        for &([start, count], hash) in children {
             let (start, count) = (start as usize, count as usize);
             if count == 0 {
                 continue;
             }
             let run = &values[start..start + count];
-            let hash = Self::hash(run);
             if self.find(hash, run).is_some()
                 || known[..used]
                     .iter()

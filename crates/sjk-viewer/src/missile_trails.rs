@@ -30,6 +30,7 @@ pub(crate) fn update_and_spawn(
     runtime: &mut LegacyMissileEffects,
     snapshot: &Snapshot,
     presentation_time: i32,
+    missiles: &crate::missile_lead::MissileLead,
     particles: &mut Vec<Particle>,
     auxiliary: &mut crate::effect_aux::Runtime,
     effects: &mut EffectLibrary,
@@ -38,7 +39,8 @@ pub(crate) fn update_and_spawn(
     lights: &mut PointLightList,
     now: Instant,
 ) -> LegacyMissileEffectMetrics {
-    let metrics = runtime.update(snapshot, presentation_time);
+    // Each missile where it is drawn (`missile_lead`); none while a led one is hidden.
+    let metrics = runtime.update_with(snapshot, |state| missiles.shown(state));
     // Trail EFX on the reference 8 ms cadence (`effect_cadence.rs`); lights every frame.
     let play = auxiliary.continuous.due(now);
     for request in runtime.requests() {

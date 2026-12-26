@@ -41,12 +41,13 @@ impl Hooks {
         len: 0,
     };
 
-    /// Gather the hooks of a JA+ server's `snapshot` at `presentation_time`; none on
-    /// other servers or while the local player duels ("Don't show grapple in duels").
+    /// Gather the hooks of a JA+ server's `snapshot`, each at the time `time` gives it
+    /// (the presentation time, or led with the players: `missile_lead`); none on other
+    /// servers or while the local player duels ("Don't show grapple in duels").
     pub(super) fn collect(
         snapshot: Option<&Snapshot>,
         game_state: Option<&GameState>,
-        presentation_time: i32,
+        time: impl Fn(&sjk_protocol::EntityState) -> i32,
     ) -> Self {
         let mut hooks = Self::EMPTY;
         let ja_plus = game_state
@@ -72,7 +73,7 @@ impl Hooks {
                 state.trajectory_type(),
                 state.trajectory_time(),
                 state.trajectory_duration(),
-                presentation_time,
+                time(state),
             );
             hooks.entries[hooks.len] = (state.other_entity_num(), position);
             hooks.len += 1;
@@ -157,6 +158,6 @@ mod tests {
 
     #[test]
     fn non_ja_plus_servers_and_missing_snapshots_have_no_hooks() {
-        assert_eq!(Hooks::collect(None, None, 0).len, 0);
+        assert_eq!(Hooks::collect(None, None, |_| 0).len, 0);
     }
 }

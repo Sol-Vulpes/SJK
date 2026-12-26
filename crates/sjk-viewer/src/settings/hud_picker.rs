@@ -58,9 +58,9 @@ const PREVIEW: [f32; 4] = [
 ];
 /// The keys' line under the card, and the room between its hints.
 const KEYS: [(&[&str], &str); 3] = [
-    (&["Up", "Down"], "Choose"),
-    (&["Enter"], "Use"),
-    (&["Esc"], "Back"),
+    (&["Up", "Down"], "choose"),
+    (&["Enter"], "use"),
+    (&["Esc"], "back"),
 ];
 const KEY_GAP: f32 = 22.0;
 

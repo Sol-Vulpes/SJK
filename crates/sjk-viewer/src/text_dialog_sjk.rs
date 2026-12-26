@@ -865,7 +865,7 @@ mod tests {
             Phase::Writing,
             Phase::Sending,
             Phase::Sent("report #123456".into()),
-            Phase::Failed("not connected to the hub (is identity on, cl_identity 1?)".into()),
+            Phase::Failed("not connected to the hub (is Settings > SJK identity on?)".into()),
         ];
         for kind in [Kind::Report, note(), player()] {
             let mut dialog = sjk(kind.clone());
@@ -926,8 +926,8 @@ mod tests {
     #[test]
     fn a_reason_reads_as_a_sentence() {
         assert_eq!(
-            Sentence("the SJK identity is off (cl_identity 1 turns it on)").to_string(),
-            "The SJK identity is off (cl_identity 1 turns it on)"
+            Sentence("the SJK identity is off (Settings > SJK identity)").to_string(),
+            "The SJK identity is off (Settings > SJK identity)"
         );
         assert_eq!(
             Sentence("too many reports").to_string(),

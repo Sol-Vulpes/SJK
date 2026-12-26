@@ -132,6 +132,7 @@ const GAMEPLAY: &[Section] = &[
             "cg_idleAnimations",
             // What a saber kill does to the body; Sabers is full.
             "cg_finishers",
+            "cg_sjkHilts",
             "cg_tactical",
             "cg_tacticalDuel",
             "cg_tacticalRemaps",
@@ -256,6 +257,7 @@ const INTERFACE: &[Section] = &[
             "ui_sliderPeek",
             "ui_rarityEffects",
             "ui_effects",
+            "ui_seasonalMenu",
             "ui_collectionHall",
             "cl_tradeWindowSize",
             "ui_launcherNotice",

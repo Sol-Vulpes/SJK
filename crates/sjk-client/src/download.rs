@@ -2,7 +2,7 @@
 
 use crate::ClientError;
 use sjk_network::{LegacyConnection, NetworkError, ServerMessage};
-use sjk_protocol::{GameState, InfoString, MessageReader, ServiceCommand};
+use sjk_protocol::{GameState, MessageReader, ServiceCommand};
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -107,15 +107,7 @@ pub(crate) fn run(
     if requests.is_empty() {
         return Ok(message);
     }
-    let info = initial
-        .game_state
-        .config_string(1)
-        .ok_or(ClientError::MissingSystemInfo)?;
-    let info =
-        InfoString::parse(std::str::from_utf8(info).map_err(|_| ClientError::NonUtf8SystemInfo)?)?;
-    let server_id = info
-        .get_i32("sv_serverid")
-        .ok_or(ClientError::MissingServerId)?;
+    let server_id = crate::game_state_server_id(&initial.game_state)?;
     for command in &initial.server_commands {
         connection.record_server_command(command.sequence, &command.command);
     }

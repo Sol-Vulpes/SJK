@@ -131,7 +131,7 @@ fn valid_id(id: &str) -> bool {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Seen {
     things: BTreeSet<Thing>,
-    known: [bool; 4],
+    known: [bool; Kind::ALL.len()],
 }
 
 impl Seen {
@@ -256,7 +256,7 @@ pub(crate) fn held(me: &sjk_identity::Profile) -> Vec<Thing> {
 /// without finishes). What the pages draw from, without allocating.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct News {
-    new: [BTreeMap<String, u8>; 4],
+    new: [BTreeMap<String, u8>; Kind::ALL.len()],
 }
 
 impl News {
@@ -441,11 +441,11 @@ struct State {
 static STATE: Mutex<State> = Mutex::new(State {
     seen: Seen {
         things: BTreeSet::new(),
-        known: [false; 4],
+        known: [false; Kind::ALL.len()],
     },
     held: Vec::new(),
     news: News {
-        new: [const { BTreeMap::new() }; 4],
+        new: [const { BTreeMap::new() }; Kind::ALL.len()],
     },
     path: None,
     followed: None,
@@ -720,6 +720,7 @@ mod tests {
         me.unlocks = vec![
             unlock(skin.id, 2, 0, 0),
             unlock(finisher.id, 1, 0, 0),
+            unlock("hilt_anduril", 1, 0, 0),
             unlock(dropped.id, 3, 0, 2),
             unlock(free.id, 1, 0, 0),
         ];
@@ -727,6 +728,7 @@ mod tests {
         let things = held(&me);
         assert!(things.contains(&thing(Kind::Kyber, skin.id, 0)));
         assert!(things.contains(&thing(Kind::Finisher, finisher.id, 0)));
+        assert!(!things.iter().any(|thing| thing.id == "hilt_anduril"));
         assert!(things.contains(&thing(Kind::Tag, dropped.id, 0)));
         assert!(things.contains(&thing(Kind::Tag, dropped.id, 2)));
         assert!(!things.contains(&thing(Kind::Tag, dropped.id, 1)));

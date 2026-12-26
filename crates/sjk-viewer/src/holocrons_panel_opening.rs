@@ -2636,7 +2636,7 @@ pub(crate) fn shards_line(
     let s = frame.s;
     let mark = size * 0.95;
     let gap = size * 0.3;
-    let words_width = crate::text::display_width(words, size) * crate::text::style::current().scale;
+    let words_width = crate::text::styled_display_width(words, size);
     let total = cards::shard::width(mark) + gap + words_width;
     let left = x - total * 0.5;
     let kyber = cards::shard::KYBER;
@@ -2678,7 +2678,7 @@ pub(crate) fn credits_line(
     let s = frame.s;
     let mark = size * 0.8;
     let gap = size * 0.28;
-    let words_width = crate::text::display_width(words, size) * crate::text::style::current().scale;
+    let words_width = crate::text::styled_display_width(words, size);
     let total = cards::mark::width(mark) + gap + words_width;
     let left = x - total * 0.5;
     let gold = Color::new(color::gold().r, color::gold().g, color::gold().b, alpha);

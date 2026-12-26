@@ -79,7 +79,7 @@ migrated, except where the table says so. Where each is documented:
 | `r_toonModels` | on (Sol, 08/11/2026): players' own toon shading choices (`cg_toonModel`, off) show; saved values reset once by the what's-new card | [Toon models](rendering.md#toon-models) |
 | `cg_statusBalloons` | 1, SJK animations (Sol, 09/11/2026, release 2026.1109.2); choices: stock, SJK, clan static or clan animated | [Status balloons](client.md#status-balloons) |
 | `r_wetPlayers` | off (rain and water leave players as stock draws them; on soaks them) | [Wet players](rendering.md#weather) |
-| `cg_highPingHelper` | off (other players drawn where the server sent them, as in the stock game; on, from a 60 ms ping they are drawn ahead, lost packets are covered and corrections smoothed; Kushina, PR #518) | [High ping helper](networking.md#high-ping-helper) |
+| `cg_highPingHelper` | off (other players drawn where the server sent them, as in the stock game; on, from a 60 ms ping they are drawn ahead, lost packets are covered and corrections smoothed; Kushina, PRs #518 and #521) | [High ping helper](networking.md#high-ping-helper) |
 | `s_pitScreamWhole` | off (a pit death's cry and the server's cut at death stop the scream, as in the stock game; on, only the long scream is heard, to its end) | [Sound events](client.md) |
 | `s_muteDuels` | off (the players duelling are heard, as in the stock game; on, a player in no duel does not hear them) | [Private duels](client.md) |
 | `cg_hitMarker` | off (red damage-direction indicator) | [Client](client.md#launch) |
@@ -111,6 +111,7 @@ migrated, except where the table says so. Where each is documented:
 | `cl_chatTranslate` | on: a click on a chat line (feed or console), `/tr`, `tr` and the SJK chat page's Translate put a chosen line into the `cl_chatTranslateTo` language (English by default) through the hub; nothing is translated unasked | [Chat translation](client.md#chat-translation) |
 | `cl_sjkChatMentions` | on (Sol, 09/12/2026): a chat line with `@` and the player's name is highlighted, pings, flashes the taskbar and shows a banner; offered in the News panel | [Mentions](hub-chat.md#mentions) |
 | `cl_experimentalShowcase` | off (the experimental `ghost` and `mimic` commands, staff keys only) | [Ghost replay](client.md#ghost-replay) |
+| `ui_seasonalMenu` | on: around Christmas (1 December to 6 January) light snow falls over the main page, never over a match | [Seasonal menu](sjk-ui.md#seasonal-menu) |
 | `ui_sliderPeek` | on: over a match, a Settings slider held a moment fades the rest of the screen away | [Settings](sjk-ui.md#settings) |
 | `ui_launcherNotice` | on: without the SJK Launcher on the computer, the main page says it is out, with a link | [Main page](sjk-ui.md#main-page) |
 | `cg_spectatorFreeFly` | off (stock's spectator box; on, a free spectator's camera flies through walls as the drone's, Kushina, PR #514) | [Spectator free flight](client.md#spectator-free-flight) |

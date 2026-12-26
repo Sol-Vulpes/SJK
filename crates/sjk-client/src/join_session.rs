@@ -96,16 +96,7 @@ impl ClientSession {
         let (gamestate_sequence, initial) = initial;
         sjk_protocol::set_player_slots_for(&initial.game_state);
         observe(JoinPhase::Gamestate);
-        let system_info = initial
-            .game_state
-            .config_string(1)
-            .ok_or(ClientError::MissingSystemInfo)?;
-        let system_info =
-            std::str::from_utf8(system_info).map_err(|_| ClientError::NonUtf8SystemInfo)?;
-        let system_info = InfoString::parse(system_info)?;
-        let server_id = system_info
-            .get_i32("sv_serverid")
-            .ok_or(ClientError::MissingServerId)?;
+        let server_id = game_state_server_id(&initial.game_state)?;
         let build_pure_command: PureCommandBuilder = Box::new(build_pure_command);
         if let Some(command) = build_pure_command(&initial.game_state) {
             client_reliable_sequence += 1;

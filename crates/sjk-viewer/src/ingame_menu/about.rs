@@ -43,7 +43,7 @@ impl State {
         self.push("Map", info.get("mapname").unwrap_or("?"));
         self.push("Game type", gametype_name(gametype));
         self.push("Max players", info.get("sv_maxclients").unwrap_or("?"));
-        self.push_limit("Time limit", info.get("timelimit"), "minutes");
+        self.push_limit("Time limit", info.get("timelimit"), "minute");
         // The one score limit the stock about screen shows for this type
         // (`ui/jamp/ingame_about.menu`: frag, capture or duel limit).
         let (label, key) = match gametype {
@@ -62,16 +62,23 @@ impl State {
         }
     }
 
-    /// A numeric limit, where 0 or absent means "none".
+    /// A numeric limit in `unit` (singular, empty for a bare number), where 0 or absent
+    /// means "none".
     fn push_limit(&mut self, label: &str, value: Option<&str>, unit: &str) {
         match value.and_then(|value| value.trim().parse::<i32>().ok()) {
             Some(limit) if limit > 0 => {
                 if let Some(line) = self.lines.get_mut(self.len) {
                     line.clear();
-                    let _ = write!(line, "{label}  /  {limit}");
-                    if !unit.is_empty() {
-                        let _ = write!(line, " {unit}");
-                    }
+                    let _ = write!(line, "{label}  /  ");
+                    let _ = if unit.is_empty() {
+                        write!(line, "{limit}")
+                    } else {
+                        write!(
+                            line,
+                            "{}",
+                            crate::text::counted::Counted(limit.into(), unit)
+                        )
+                    };
                     self.len += 1;
                 }
             }

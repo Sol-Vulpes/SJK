@@ -15,6 +15,8 @@ pub(crate) mod policy;
 
 const FILE_LIMIT: u64 = 256 * 1024 * 1024;
 const CONNECT_LIMIT: u64 = 1024 * 1024 * 1024;
+/// The most paks one join asks for.
+const REQUEST_LIMIT: usize = 64;
 const EXPANDED_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 
 /// Isolated content home; never the configuration file or the retail installation.
@@ -206,11 +208,9 @@ fn requests(game: &GameState, checksums: &[i32]) -> Result<Vec<PakRequest>, Stri
         ));
         return Ok(Vec::new());
     }
-    let Some(raw) = game.config_string(1) else {
+    let Some(info) = game.system_info() else {
         return Ok(Vec::new());
     };
-    let info = InfoString::parse(std::str::from_utf8(raw).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
     let references = sjk_client::referenced_paks::parse(
         info.get("sv_referencedPaks").unwrap_or(""),
         info.get("sv_referencedPakNames").unwrap_or(""),
@@ -260,8 +260,12 @@ fn requests(game: &GameState, checksums: &[i32]) -> Result<Vec<PakRequest>, Stri
                 checksum,
             });
         }
-        if missing.len() > 64 {
-            return Err("too many missing paks (limit 64)".into());
+        // The references are not an install list: a longer one is cut, never refused.
+        if missing.len() == REQUEST_LIMIT {
+            crate::log::progress(format_args!(
+                "session content: the server names more missing paks; asking for the first {REQUEST_LIMIT}"
+            ));
+            break;
         }
     }
     Ok(missing)
@@ -425,4 +429,66 @@ fn verify(path: &Path, checksum: i32) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn server(paks: &[(String, i32)]) -> GameState {
+        let mut info = b"\\sv_serverid\\1\\sv_referencedPaks\\".to_vec();
+        for (_, checksum) in paks {
+            info.extend_from_slice(format!("{checksum} ").as_bytes());
+        }
+        info.extend_from_slice(b"\\sv_referencedPakNames\\");
+        for (name, _) in paks {
+            // One byte a character, as a server writes its file names.
+            info.extend(name.chars().map(|c| c as u8));
+            info.push(b' ');
+        }
+        let mut game = GameState::empty_local(0);
+        game.replace_config_string(1, info).unwrap();
+        game
+    }
+
+    #[test]
+    fn an_accented_pak_name_is_skipped_and_the_others_keep_their_checksums() {
+        let paks = [("base/a", 1), ("base/S\u{e9}lection", 2), ("base/c", 3)];
+        let game = server(&paks.map(|(name, checksum)| (name.to_owned(), checksum)));
+        let missing = requests(&game, &[]).unwrap();
+        let named: Vec<_> = missing
+            .iter()
+            .map(|request| (request.filename.as_str(), request.checksum))
+            .collect();
+        assert_eq!(named, [("a.pk3", 1), ("c.pk3", 3)]);
+    }
+
+    /// The references are not a list of what the player must have: a server with more of
+    /// them than one join asks for used to be refused.
+    #[test]
+    fn a_long_list_of_missing_paks_is_cut_and_never_refused() {
+        let paks: Vec<_> = (0..100).map(|i| (format!("base/map{i}"), i)).collect();
+        let missing = requests(&server(&paks), &[]).unwrap();
+        assert_eq!(missing.len(), REQUEST_LIMIT);
+    }
+
+    #[test]
+    fn a_name_that_leaves_the_folder_is_never_asked_for() {
+        let names = [
+            "base/../../evil",
+            "../evil",
+            "base/..\\evil",
+            "base/c:evil",
+            "base/sub/evil",
+            "base/CON",
+            "base/nul.x",
+            "base/trailing.",
+            "/evil",
+            "base/",
+        ];
+        for name in names {
+            let missing = requests(&server(&[(name.to_owned(), 7)]), &[]).unwrap_or_default();
+            assert!(missing.is_empty(), "{name:?}: {missing:?}");
+        }
+    }
 }

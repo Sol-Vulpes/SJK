@@ -1102,7 +1102,7 @@ or off from it) set it. Each level holds the ones below it:
 | Level | What goes |
 | --- | --- |
 | Minimal (1) | Other players' emotes (playing ones end) and toys, as for a muted player but seen and heard otherwise; the toys' own "See ..." switches, tags and GIF tags off; status balloon pictures return to stock; the playstyle badges over nameplates off (`cg_nameplatePlaystyle 0`, since 10/12/2026); every notification banner in a game, holocrons' included, waits until Tactical is off (holocron notifications went off until 16/11/2026, when the game menu's pop-up still showed the holocron) |
-| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
+| Medium (2) | Also the Vanilla graphics preset, no weather, clouds, lightning, weather sounds or map fog (`r_drawfog 0`), every blade stock (`cg_stockBlades 2`), no finishers or SJK swords, Force Speed afterimages or toon shading, no feats' medals or announcer (`cg_feats 0`, since 10/12/2026) |
 | Max (3) | Also the flat world (`r_flatWorld`), no server remaps (by default, below), and every other player drawn plain: in `cg_tacticalModel` (`kyle` by default, `model` or `model/skin`; a team game's red or blue kept), the default saber (the stock staff for a staff) in the default blue, without hat, cape or blade skin, as a [blocked player](hub-chat.md#blocking-a-player) is drawn, their names, chat and sounds untouched |
 
 **Server remaps under Tactical** (`cg_tacticalRemaps`, archived, default 3; Settings > Game
@@ -1180,7 +1180,7 @@ own row in Settings and can be changed again there.
 | Scoreboard | `cg_scoreboardStyle classic`, `cg_showClientIDs 0` and `cg_drawScoreboardIcons 0` (JoF EJK's defaults), `cg_scoreboardAfk 0` |
 | Chat | `cg_chatStyle classic` (JoF EJK's message field and chat box, [Chat style](#chat-style)), `cg_chatBoxFontSize 1` (JoF EJK's default and size), `cg_chatBoxEmojis 0`, `cg_chatBoxBackdrop 0`, `cg_chatBoxOutline 0`, `cg_statusBalloons 0` (the stock talk balloon) |
 | Over the players | `cg_nameplate 0`, `cg_nameplatePlaystyle 0`, `cg_worldPings 0`, `r_toonModels 0` |
-| Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `r_saberNearFade 0`, `s_saberSkinSounds 0`, `cg_finishers 0` |
+| Sabers | `cg_stockBlades 2` (every blade stock, the player's too), `r_saberNearFade 0`, `s_saberSkinSounds 0`, `cg_finishers 0`, `cg_sjkHilts 0` |
 | The world | `cg_footprints 0`, `cg_jumpFootsteps 0`, the toys' sight switches (`cg_toyIlluminateShow`, `cg_toyRagdollShow`, `cg_toyDroneShow`, `cg_toyBoomboxShow`, `cg_toyMonitorShow`), `cg_toyTags` and `cg_toyGifTags` at 0 |
 | Image and weather | The Vanilla preset (with its `r_autoExposure 0`: eye adaptation brightens dark rooms even without HDR, and its `r_sharpen 0`), then `r_toneCurve 0`, `r_colorMood 0`, `r_weatherForce 0`, `r_clouds 0`, `r_weatherLightning 0`, `r_weatherSnowCover 0`, `r_wetPlayers 0`, `s_weatherSounds 0`; the map's own weather stays (`r_weather`) |
 
@@ -1241,7 +1241,8 @@ crossed order before the update): its settings are what that build left.
 Finishers gained their viewer's switch with it: `cg_finishers` (archived, on by default;
 Settings > Gameplay > Finishers) plays them on this PC; off, a saber kill leaves the body
 as the game does, while the finisher the player wears still goes to the hub
-([unlockables.md](unlockables.md#finishers)).
+([unlockables.md](unlockables.md#finishers)). So has `cg_sjkHilts` for the swords
+(22/12/2026, [unlockables.md](unlockables.md#hilts)).
 
 Unit tests (`ejk_mode.rs`): every setting the mode names is registered, has a Settings row
 that offers its value and is named once; on then off gives a profile's settings back
@@ -2340,6 +2341,11 @@ loops, registered the first time they are heard.
 - Turning `s_weatherSounds` off silences them at once: the loops leave the next frame's
   set and a thunder or gust still sounding is stopped. It plays only these sounds: a
   map's own ambient sounds (`target_speaker`, ambient sets) are the map's and stay.
+- With the weather off (`r_weather 0`), the game's two rain recordings
+  (`RAIN_RECORDINGS`: `rainy_lp` and `yavin_ext_rain`) are left out of every loop, a map's
+  or a server's own included, as no rain falls (hub report #369, 13/12/2026: JoF's
+  `T1_Fatal`, where the server sets the rain, kept its sound). With it on, the default,
+  they play as in the game.
 - Shelter: the weather cover's columns ([rendering.md](rendering.md#weather)) within 192
   units of the listener, every 64, count by nearness; a column counts as open when its
   weather comes down to 64 units above the listener and its sky is above them. Under open
@@ -3409,6 +3415,12 @@ binding press are ignored rather than synthesizing a button release.
 Run `devmap mp/ffa3` in the client console to start and join an owned local
 FFA server with cheats enabled, no bots and no match limits. Other installed
 maps work too, including `devmap t2_rancor`; `maps/` and `.bsp` are optional.
+Set `g_gametype` first for another game type, by its stock number: `g_gametype 8`, then
+`devmap mp/ctf1`, starts Capture the Flag (0 FFA, 1 Holocron, 2 Jedi Master, 3 Duel,
+4 Power Duel, 6 Team FFA, 7 Siege, 8 CTF, 9 CTY). It is read when `devmap` runs, so a
+running map keeps its game type until the next `devmap`; any other number is refused
+with the list. It lasts until SJK closes and does not touch Create game, which has its
+own mode row.
 The command appears in console completion/help. It uses the same `sjk-dedicated`
 binary lookup as Create game (`JKA_DEDICATED` overrides the adjacent binary).
 
@@ -3694,9 +3706,9 @@ first frame 8.7 s after connecting, the server's first snapshot at 1.4 s):
   the remaps against the session's own and the real `cg_remaps` mode
   (`remap_mode_for` reads it without writing the map's choice), which costs little
   when nothing differs.
-- A rig model fits the emote clips it borrows from other rigs on all cores, once per
-  rig file and source until `rig_reload` (`rig_model.rs`, `BORROWED`), and logs one
-  line for them.
+- A rig model plays the emote clips it borrows from other rigs straight from them
+  ([rig-models.md](rig-models.md)) instead of fitting each to its own skeleton first,
+  and logs one line for them.
 
 Finishing the browser's world with the gamestate instead of building a second one
 is not done: the build makes the pickup, first-person weapon, jetpack and hilt
@@ -3838,7 +3850,8 @@ main thread boxed: through the worker's channel, `WorldInstallPoll::Ready`,
 was a stack copy, and the main thread's nested frames (`window_event` 3.1 MB,
 `Destination::poll`, `WorldInstallTask::poll` and the channel's `try_recv` about
 1.9 MB each) overflowed its 8 MiB while joining JoF's public server (02/11/2026).
-Building the menu's first world on the main thread came within 2 MiB of the same
+Building the menu's first world on the main thread, as it was until 22/12/2026, came
+within 2 MiB of the same
 8 MiB with a clean profile and overflowed it with JoF content loaded (03/11/2026),
 so the client reserves 64 MiB for its main thread on Windows and macOS
 ([`build.rs`](../crates/sjk-viewer/build.rs)). Linux raises its inherited soft stack
@@ -3847,6 +3860,32 @@ limit or changing the hard limit; a restrictive hard limit or failed adjustment 
 logged ([`main_stack.rs`](../crates/sjk-viewer/src/platform/main_stack.rs)). The client's start must fit in a quarter of
 that: [startup_stack.rs](../crates/sjk-viewer/src/startup_stack.rs) checks it, run
 before every merge into `main` (AGENTS.md).
+
+**The first world** is built on the install worker too, since 22/12/2026
+([window_start.rs](../crates/sjk-viewer/src/window_start.rs)). The main thread reads the
+map's files, opens the window and the graphics device, paints the window dark, titles it
+"SJK is starting" and turns the event loop while the worker builds. On Windows the window
+is made hidden, given its display mode (`r_fullscreen`, `r_resolution`, `r_noborder`) and a
+dark class brush ([sjk-window-background](../crates/sjk-window-background/src/lib.rs)), and
+shown before the device opens: it used to stand there small and white for that long (1.5 s
+on an RTX 5080), then small and dark, and went fullscreen on the first frame. Exclusive
+fullscreen starts as borderless and takes the monitor's mode on the first frame. A world
+that takes over 2 s puts the emblem and "SJK is starting" in the dark
+([words.rs](../crates/sjk-viewer/src/window_start/words.rs)), as a fullscreen window has no
+title to read. The last focus,
+pointer and modifier events are given to the world once it is on show, keys and clicks
+before that are dropped, and closing the window quits. Before, the window answered
+nothing until its world stood: 10 to 60 s with a driver that had compiled nothing yet (a
+first start, a new version or driver), in which Windows and the launcher offered to end
+it. Of the reports of a freeze ended from the launcher read that day, most had never
+drawn a frame. Opening the device stays on the main thread (the window's surface needs
+it), so a driver that hangs there still freezes the window; the freeze watchdog records it
+([Crash reports](identity.md#crash-reports)). A start that fails (no device, a world that
+cannot be built) now reaches the message of `show_start_failure` and leaves a report; it
+used to print the reason and close.
+
+Closing the game hides its window first: dropping the worlds waits for the driver, which
+took seconds with a blade compiling, and Windows called the closed game frozen.
 
 Losing window focus releases held gameplay controls and discards gameplay actions
 already queued for that frame. Synthetic key events on refocus cannot re-press a
@@ -4016,7 +4055,11 @@ The translation shows under its line in the feed, in a light grey, as `» (fr) H
 to the duel?`, and in the console. Why there is none shows as a short local notice:
 the hub needs an update (a hub before translations), the hub has no translator, the
 day's 50 translations are used (until the time the hub gives), the hub's monthly
-budget is spent, or the translator failed.
+budget is spent, the hub did not answer, or the translator failed. A hub that answers
+with a passing fault (a 502 while it restarts, whose body is not its own) is asked once
+more after 0.9 s, quietly, when the first answer came fast; then the notice reads "The
+SJK hub did not answer; try again in a moment" (hub report #373, 14/12/2026: it read
+"unexpected answer from the hub: status 502, not JSON").
 
 Which line is foreign is guessed on this PC, offline (`whatlang`, MIT): colour codes and
 emoji are left out, and a line counts when the guess is sure enough and its language is
@@ -5109,7 +5152,9 @@ the original cgame reads:
   the whole box, centred. `cg_teamScoresBoxes 0` (Settings > HUD, "SJK team score boxes")
   brings back the classic look: "RED 3" and "BLUE 5" plates under the clock and the flag
   icons at the left. With the scores on, the layouts' score line drops its trailing team
-  scores (`cg_drawScore 2`), which they replace.
+  scores (`cg_drawScore 2`), which they replace. The game HUD has a score line of its own
+  ("Score: 7" beside the Force gauge), so with it the layouts' line shows only where it
+  says more (team scores) or where `cg_drawScoreX` and `cg_drawScoreY` moved it.
 - In Capture the Flag and Capture the Ysalamiri, with `cg_drawFlagStatus` too, each box
   holds its team's flag at the outer edge and says where it is: "At base", its carrier
   (named at once from the broadcast `EV_CTFMESSAGE` that `Team_TouchEnemyFlag` raises with
@@ -5299,7 +5344,8 @@ the session log too.
 All of one kill's feats show at once, in the order of the table's families (HOOKED!,
 First Blood, the chain, the spree, Spree Ended, Revenge). A medal pops in, holds 2.5 s of
 server time and fades over 0.7 s; up to four stack, the newest on top, under the vote,
-timer and warmup line. A medal's plate is edged all round in its family's colour, the edge
+timer and warmup line (and under a vote's card while one shows; its question takes the
+menus' lifted name colours, as the player card). A medal's plate is edged all round in its family's colour, the edge
 glowing over its top, and a slow sheen crosses it once as it settles (since 10/12/2026;
 no bar at its side; the glow and sheen keep still with `ui_effects 0` or Tactical mode,
 [hud_light.rs](../crates/sjk-viewer/src/hud_light.rs)). It is part of the HUD's draw list, so it hides with the HUD, and
@@ -5547,6 +5593,13 @@ command new for them (`DrawCommand::Polygon`, [rendering.md](rendering.md#submis
   saber, the hits, blocks and events they make and their voice commands. Their chat
   still beeps. In the duel the two hear each other as before; when it ends they are
   heard again. It is local: nothing is sent to the server.
+  Force sounds name no player: the server raises each as a temporary entity of its
+  own where the player stands (`EV_PREDEFSOUND`: Force jump, grip, protect, absorb;
+  `EV_GENERAL_SOUND`: push, pull, heal, speed, rage, Mind Trick and the rest). A
+  tracked one (`EF_SOUNDTRACKER`) goes by the player in its `trickedentindex`, the
+  others by the player standing nearest, within 64 units (the viewer counts unless
+  spectating), so a duellist's Force is silent too, as is a locally muted player's.
+  Until 22/12/2026 these still played (Kushina's report).
 - `cg_duelHideOthers` (1, Auto; Settings > Advanced > Gameplay > Hide others in
   duel) hides everyone but you and your duel partner while you, or the player you
   follow, are in a private duel, as JoF EJK does (EternalJK `CG_Player`,
@@ -6314,7 +6367,8 @@ world shot `card_outline_on_a_demo`
 ([world_shot_card_outline.rs](../crates/sjk-viewer/src/world_shot_card_outline.rs))
 plays the demo `SJK_TEST_DEMO` names off screen, pins the card on another player and
 renders the ring from an orbit around them and from behind the recorder. It shows what
-the server already publishes to every client (name with its colour codes, model and its
+the server already publishes to every client (name with its colour codes, in the
+menus' lifted colours so a black letter reads on the dark card, model and its
 head icon, saber hilts with their blade colours, the hat and cape worn, bot skill; not
 the duel wins and losses), the kyber they wear (a live swatch, as the Collection
 draws it, and its name; only when it draws on their blade on this PC: worn by their
@@ -7326,6 +7380,10 @@ vectors, with finite values bounded to +/-3600; invalid vectors use defaults:
 | `cg_holsteredStaffPos` | `0 0 0` | Back offset: bolt forward, right, up |
 | `cg_holsteredStaffAng` | `0 0 150` | Back pitch, yaw, roll |
 
+A sword only SJK players see does not use these: it goes on the back on
+every server, or where `cg_swordCarry` says
+([unlockables.md](unlockables.md#hilts)).
+
 These are client presentation options; they change no gameplay, wire format
 or animation timing. See [rendering](rendering.md#holstered-saber-hilts) for
 attachment ownership and [status](status.md#holstered-saber-hilts) for limits.
@@ -8157,6 +8215,13 @@ connection cannot pass one check only to fail the other on list length.
 Paired checksums, download paths and file contents remain validated; advertised
 BSP checksums are still enforced. This does not change pure-server proofs.
 
+`CS_SYSTEMINFO` and every other config string are bytes, not UTF-8: a name in Latin-1 (a
+PK3 `Forêt.pk3`, a player's `§` or `é`) is read as the game reads it, never refused.
+Until 22/12/2026 one such PK3 in the server's list ended the join with "CS_SYSTEMINFO is
+not UTF-8". A PK3 whose own name is not plain ASCII is still not asked for. A server
+naming more than 64 missing PK3s gets the first 64 asked for (`REQUEST_LIMIT`); before, it
+could not be joined.
+
 References are not a mandatory client install manifest. When the server sets
 `sv_allowDownload 0`, or the client sets `cl_allowDownload 0` (Settings > Network >
 Download server files, since 10/12/2026), UDP transfers are
@@ -8215,6 +8280,12 @@ every map using that texture would take up). Each download logs what it lost
 A map that changes retail textures for its own look loses those changes: the
 installed texture is used. Installed packs (in `GameData`) are the player's own
 choice and are not screened.
+
+What a pack holds may still be out of all measure, and never ends the game: an effect's
+numbers are held within 1e9 and a component's count within 4,096 (the largest found in
+390 installed effects is 300; a life of `1e30` ms stopped the client when the effect played), a vehicle
+whose box has crossed sides moves as a point, and a rig's limb with a bone too short to
+bend is left as it is (22/12/2026).
 
 ## Key names and binds
 
