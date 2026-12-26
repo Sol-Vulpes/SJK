@@ -1598,6 +1598,11 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
+        label: "SJK swords",
+        cvar: crate::sjk_hilts::SHOW_CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
         label: "Saber rain steam",
         cvar: crate::effect_aux::saber_rain_steam::CVAR,
         kind: ValueKind::Choice(&["0", "1", "2"]),
@@ -1904,6 +1909,11 @@ pub(super) const GAME: &[Setting] = &[
     Setting {
         label: "Menu effects",
         cvar: crate::menu::sjk::effects::CVAR,
+        kind: ValueKind::Bool,
+    },
+    Setting {
+        label: "Seasonal menu",
+        cvar: crate::menu::sjk::effects::snow::CVAR,
         kind: ValueKind::Bool,
     },
     Setting {

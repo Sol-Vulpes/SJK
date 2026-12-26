@@ -5,7 +5,7 @@
 use super::local_server::{self, HostSettings, LocalServer};
 
 #[path = "local_devmap.rs"]
-mod devmap;
+pub(crate) mod devmap;
 
 impl crate::GpuState {
     /// Start `sjk-server` for `settings`; the menu follows its start-up.

@@ -64,6 +64,10 @@ impl HudOverlay {
         ja_plus: bool,
     ) {
         self.selector = selection.view(player, time);
+        #[cfg(test)]
+        if self.shot_selector.is_some() {
+            self.selector = self.shot_selector;
+        }
         self.flamethrower.observe(player, ja_plus);
         self.flamethrower_shown = self
             .flamethrower

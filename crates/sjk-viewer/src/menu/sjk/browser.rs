@@ -1768,17 +1768,18 @@ fn draw_detail(
 /// A server's limits in words ("20 frags, 15 minutes"), from its status.
 fn limits(facts: &[Fact]) -> Option<String> {
     let words = [
-        ("Frag limit", "frags"),
-        ("Duel limit", "duel wins"),
-        ("Capture limit", "captures"),
-        ("Time limit", "minutes"),
+        ("Frag limit", "frag"),
+        ("Duel limit", "duel win"),
+        ("Capture limit", "capture"),
+        ("Time limit", "minute"),
     ];
     let parts: Vec<String> = words
         .iter()
         .filter_map(|(label, unit)| {
             let value = facts.iter().find(|fact| fact.label == *label)?;
             let value = value.value.trim();
-            (value != "0" && !value.is_empty()).then(|| format!("{value} {unit}"))
+            let plural = if value == "1" { "" } else { "s" };
+            (value != "0" && !value.is_empty()).then(|| format!("{value} {unit}{plural}"))
         })
         .collect();
     (!parts.is_empty()).then(|| parts.join(", "))

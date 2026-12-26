@@ -21,6 +21,11 @@ const RULES: &[Rule] = &[
     rule("cg_drawPlayerNames", &[off("cg_nameplate")]),
     rule("cg_drawPlayerNamesScale", &[off("cg_nameplate")]),
     rule("cg_drawPlayerNamesScale", &[not("cg_drawPlayerNames", "0")]),
+    // No snow falls with the menus' effects off (menu/sjk/effects/snow.rs).
+    rule(
+        crate::menu::sjk::effects::snow::CVAR,
+        &[on(crate::menu::sjk::effects::CVAR)],
+    ),
     // The crosshair's size is 0 while it is hidden (hud/options.rs).
     rule("cg_crosshairSize", &[not("cg_crosshair", "0")]),
     // The lagometer's widget is not drawn at 0 (hud.rs); the card's delay is the look

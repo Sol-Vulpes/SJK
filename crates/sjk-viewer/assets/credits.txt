@@ -34,6 +34,7 @@ role: Creator and developer of Sun JK
 did: Sun JK itself: its name, emblem, website, releases and self-updates
 did: Servers with more than 32 player slots: up to 64 players shown, every score row
 did: The steel-and-sun emblem, drawn from its geometry, its sun alive in the menus
+did: A page of its own for the saber, and a mixer for its sounds with eight free sets
 did: The gold starburst in 3D, its hidden JK in the sword: menus, icons, chat and site
 did: The emblem in layers and the Esc menu on its dial, with a vote card of its own
 did: Soft scrims fitted to what the menus show; polls shown whole, in their colours
@@ -633,7 +634,7 @@ link: Blackwolf1337's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=
 
 [Kushina]
 github: kushinaSJK
-role: Contributor: 67 merged pull requests; ideas for SJK
+role: Contributor: 69 merged pull requests; ideas for SJK
 did: #373 Rig model hair and other forked chains no longer jump about
 did: #374 Rig chains: limit, clearance, layer lines and levers; a bone's middle collides
 did: #377 Rig hair and capes trail behind a running player and keep out of the arms
@@ -708,6 +709,8 @@ did: #513 The death animation plays once
 did: #515 The tauntaun's camera stops bouncing when you stop
 did: #517 plugindisable: the plugin options as a numbered list in the console
 did: #518 High ping helper (cg_highPingHelper)
+did: #523 Mute others' duels silences the duellists' Force sounds too
+did: #521 High ping helper: the measured gap, glides, missiles and hits led too
 link: Kushina's pull requests | https://github.com/Sol-Vulpes/SJK/pulls?q=is%3Apr+author%3AkushinaSJK
 
 [Hormorn]
@@ -752,7 +755,7 @@ did: Join servers as a spectator instead of being put into the match
 
 [Sanjisan]
 github: crazyidiot400-cyber
-role: Contributor: 10 merged pull requests; ideas for SJK
+role: Contributor: 11 merged pull requests; ideas for SJK
 did: #467 Rig models hold a two-handed hilt with the left hand on it
 did: #477 The left hand eases along the hilt and the elbow keeps its side
 did: #468 Anti-kiss: an allow list lets chosen players kiss
@@ -763,6 +766,7 @@ did: #507 JA+: attacks out of aerials and cartwheels, predicted (plugin 13)
 did: #508 JA+: the ledge grab, predicted and switchable (plugin 10)
 did: #519 Seated rig models rest their hands on their thighs and the floor
 did: #520 SJK builds on Linux and macOS again after the freeze stacks
+did: #522 devmap starts in the game type g_gametype names
 did: Click a name in the chat to whisper them
 did: The Fishing toy (29/10 to 20/11/2026): a rod, fish anywhere, Echoes on the line
 did: Solfox's and Creyon's hands and seams fixed (03/12/2026)
@@ -809,6 +813,10 @@ did: The damage hitmarker in green for hits your shield takes
 role: Ideas for SJK
 did: Idle animations off: a still player keeps their stance, as in JK2
 
+[Erenea]
+role: Ideas for SJK
+did: devmap in any game type, as in the original game (PR #522)
+
 == Testing
 
 [Glen]
@@ -825,6 +833,16 @@ did: Drew the Gonk, EZ and Geyon tags
 did: Toys say when they are switched on or off
 did: Choose what the HUD switch hides: elements, crosshair, names, chat
 did: Tag copies: break duplicates down, trade them, craft two into a new tag
+
+[Figo]
+role: Tester of the high ping helper at 250+ ping
+did: Played the high ping helper on live servers from its first build (PR #518)
+did: Measured a 279 ms gap: other players now led further at very high pings (PR #521)
+
+[Toad]
+role: Tester of the high ping helper
+did: Tested the high ping helper's builds on live servers at about 145 ms (PR #521)
+did: Spotted players landing from a jump sinking into the ground, then pausing in the air
 
 == Made with
 

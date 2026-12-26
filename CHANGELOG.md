@@ -32,7 +32,47 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Collection: a kyber's blade stays on its tile when the pointer is on it. Until its picture was ready the blade slid onto the tiles beside it; menus with many of these blades also cost the graphics card less _(Sol, after headshotsmcgee117's report)_
+- Map fog has the colour its map gives it: every map's fog was too bright, so a sky made to match it stood out dark against the fogged walls, as down in the pit of BenduSummit; distant walls in fog are now darker, as in the original game _(Sol, after Neffie's report)_
+- A crash report carries the lines of the game that crashed, never those of an older session, and a build made from the source names its commit _(Sol)_
 - A body killed in the air lands silently: dying in a void with no scream, the body hitting a floor seconds later no longer plays the impact, the land cry and the fall damage's pain; a death on the ground or by a player's hand sounds as before _(Kushina, PR #524)_
+
+## 2026.1222.1 (Beta) | 22/12/2026
+
+The Christmas release: quicker starts, joins and maps, fewer crashes, and a cleaner interface.
+
+> Starts right away: SJK opens full screen at once, with no small white window, and the first start after an update no longer looks frozen.
+> Fewer crashes: A graphics card that falls behind for a moment no longer closes the game.
+> Lighter and faster: Over 1 GB less memory with many rig models around, less stutter when players join, quicker map loads.
+> High ping helper: Reworked; other players glide instead of jumping (Settings > Network, off by default).
+> Cleaner interface: Crisp small text, nothing cut with larger text, and plain words when a join or a start fails.
+> Snow: Light snow falls behind the main menu until 6 January; Settings > Interface > Menus turns it off.
+
+- `devmap` in any game type: set `g_gametype` first (`g_gametype 8`, then `devmap mp/ctf1` for Capture the Flag; 3 Duel, 6 Team FFA, 7 Siege), as in the original game. It goes back to FFA when SJK closes _(Sanjisan, PR #522; idea by Erenea)_
+- Mute others' duels (`s_muteDuels`) and a player muted on this PC now silence their Force sounds too: the Force jump, push, pull, grip, speed, rage and the others still played, because the server sends them on their own without naming the player; they now go by the player standing where they are raised _(Kushina, PR #523)_
+- High ping helper (`cg_highPingHelper`), reworked from tests at 145 and 255 ms: other players are drawn ahead by the gap measured between your screen and the server, not half the ping, and glide instead of jumping when a guess was wrong. Players on a lift stay on it, a player who stops no longer slides back, and shots, grapple hooks and hits go with the players. Type `highping` to see what it measures _(Kushina, PR #521; tested by Figo and Toad)_
+- The first start after an update or a new graphics driver no longer looks frozen: SJK used to stand still, sometimes for a minute, while the graphics card prepared the menu. It now does that in the background; the screen says "SJK is starting" and can be closed. A start that fails says why instead of just closing _(Sol)_
+- No more small white window when SJK starts on Windows: it opens dark and full screen at once, or as the window you chose _(Sol)_
+- A graphics card that falls a second or more behind no longer closes the game ("GPU device lost"): SJK leaves out frames until the card has caught up _(Sol)_
+- Changing a graphics setting that reloads the game while on a server takes less video memory: a card with 6 GB ran out of it there _(Sol)_
+- The window disappears as soon as you close the game, instead of staying up unresponsive while the graphics driver finishes _(Sol)_
+- Shutting the PC down with SJK open is no longer reported as a crash at the next start _(Sol)_
+- Around Christmas (1 December to 6 January) light snow falls behind the main menu's words, never over a match (Settings > Interface > Menus > Seasonal menu, `ui_seasonalMenu`, on by default) _(Sol)_
+- Servers and players with accented names: a server with one accented PK3 name in its list can be joined, players with accents in their name count in the team sizes and can be picked for a kick vote, and a vote or message of the day naming them is shown. A server that lists more than 64 PK3s you do not have can be joined too _(Sol)_
+- When a join or a start fails, SJK says what to do: where a missing map goes, that your copy of the map is another version, that server downloads are off, or where to extract SJK when it does not find the game. Network errors are understood on a Windows in any language _(Sol)_
+- With the weather off (`r_weather 0`), a map's or server's own falling rain is no longer heard either _(Sol, after Groark's report)_
+- The chat translator asks once more when the SJK hub is restarting, and says so plainly when it still does not answer _(Sol, after Groark's report)_
+- An effect, rig or vehicle with impossible numbers in a downloaded PK3 can no longer close the game _(Sol)_
+- Much less memory with rig models around: each one kept its own copy of every installed emote, about 200 MB a model. With 28 bots on `mp/ffa3` SJK now takes 2.3 to 2.6 GB of memory instead of 3.7 to 3.8 _(Sol)_
+- Less stutter when a player with a detailed model joins or changes model: the model goes to the graphics card in small steps (at most 4 ms in one frame, 6 to 32 before), and the pictures of a model already on the server are no longer prepared again _(Sol)_
+- Maps load faster, those with many lamps most of all: on Sol's PC with source lighting `t1_fatal` takes 5 seconds instead of 7.5 and JoFTempleNight 6 instead of 10 _(Sol)_
+- Starting SJK, joining and changing map are quicker with many PK3s installed: each is opened once instead of at every load _(Sol)_
+- Small text is sharper: thin letters no longer lose a stroke at 1080p ("ident ty" for "identity"), and dark words on gold buttons are no longer smeared _(Sol)_
+- Larger or wider menu text (Settings > Interface) no longer cuts or overlaps words in the Collection, the Forge's shop and the quick wheel's editor _(Sol)_
+- The HUD shows your score once with the game HUD, instead of beside and over the Force gauge; medals for kills stand under a running vote, not on it; and a black name can be read on the player card and the vote _(Sol)_
+- The scoreboard's server name, limits and time can be read over a bright sky _(Sol)_
+- Holocron finds, announcements and reward rounds show the time of your PC, as the Collection's History does; they were in UTC, an hour or more off for most players _(Sol)_
+- Clearer menus: the SJK identity is in Settings' simple list and every text that sends you to a setting names one you can find there; the chat says only why it is off; keys are named the same on every page; "1 minute", not "1 minutes"; and the Holocrons and Cards pages say that holocrons drop on any server _(Sol)_
 
 ## 2026.1221.1 (Beta) | 21/12/2026
 

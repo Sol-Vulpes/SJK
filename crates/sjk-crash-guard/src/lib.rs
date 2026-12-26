@@ -24,8 +24,8 @@
 //!
 //! The formatting and the exception names are plain code on every system; the capture
 //! itself is Windows only. This crate is allowed `unsafe` for that capture: the crash
-//! handler's callback (an `unsafe` trait by contract) and the kernel32 calls that wait
-//! for the game and read its exit code.
+//! handler's callback (an `unsafe` trait by contract) and the kernel32 and user32 calls
+//! that wait for the game, read its exit code and ask whether Windows is shutting down.
 
 #[cfg(windows)]
 mod capture;
@@ -33,7 +33,9 @@ mod capture;
 mod dump;
 
 #[cfg(windows)]
-pub use capture::{Guard, Watcher, attach, current_thread_id, watch};
+pub use capture::{
+    Guard, Watcher, attach, current_thread_id, end_after_the_game, session_ending, watch,
+};
 #[cfg(windows)]
 pub use dump::{read_dump, read_freeze};
 
@@ -137,6 +139,8 @@ pub struct Module {
 /// What an exception or exit code means, in plain words, when it is a known one.
 pub const fn describe(code: u32) -> Option<&'static str> {
     Some(match code {
+        // What Task Manager and `taskkill /F` give; SJK's own exit 1 leaves no marker.
+        1 => "ended from outside (Task Manager or another program)",
         0xC000_0005 => "a memory error (access violation)",
         0xC000_0006 => "a memory error: a page of a file could not be read (in-page error)",
         0xC000_001D => "an instruction this processor lacks",
@@ -165,7 +169,8 @@ pub const fn describe(code: u32) -> Option<&'static str> {
 /// the same words as the launcher's.
 pub fn exit_text(code: u32) -> String {
     match describe(code) {
-        Some(what) => format!("exit code 0x{code:08X}: {what}"),
+        Some(what) if code > 0xFFFF => format!("exit code 0x{code:08X}: {what}"),
+        Some(what) => format!("exit code {code}: {what}"),
         None if code > 0xFFFF => format!("exit code 0x{code:08X}"),
         None => format!("exit code {code}"),
     }
@@ -531,7 +536,11 @@ mod tests {
             exit_text(0xC000_00FD),
             "exit code 0xC00000FD: a stack overflow"
         );
-        assert_eq!(exit_text(1), "exit code 1");
+        assert_eq!(exit_text(0), "exit code 0");
+        assert_eq!(
+            exit_text(1),
+            "exit code 1: ended from outside (Task Manager or another program)"
+        );
         assert_eq!(exit_text(0xC0DE_0001), "exit code 0xC0DE0001");
         assert_eq!(describe(0xC000_0090), Some("a floating-point error"));
     }

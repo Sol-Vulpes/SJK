@@ -44,6 +44,7 @@ impl LocalPrediction {
             self.physics_movers.update(snapshot, self.presentation_time);
             self.physics_movers
                 .present_boxes(&self.render_movers, self.presentation_time);
+            self.place_led_boxes();
             self.last_sample = PredictionSample {
                 pending: self.pending.len(),
                 ..PredictionSample::default()
@@ -106,6 +107,7 @@ impl LocalPrediction {
         self.physics_movers.update(snapshot, self.presentation_time);
         self.physics_movers
             .present_boxes(&self.render_movers, self.presentation_time);
+        self.place_led_boxes();
         self.last_acknowledged = acknowledged;
         let seed_ground =
             self.physics_movers
@@ -231,6 +233,7 @@ impl LocalPrediction {
         self.render_movers.update(snapshot, time);
         self.physics_movers.set_angle_time(time);
         self.physics_movers.present_boxes(&self.render_movers, time);
+        self.place_led_boxes();
         self.saber_lock_view.update(snapshot);
         if !self.fake_noclip && self.history_gap.incomplete() {
             return self.frozen_eye();

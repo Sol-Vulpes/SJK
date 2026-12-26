@@ -196,7 +196,7 @@ impl Card {
             paragraphs.push(format!(
                 "Vanilla graphics turn off SJK's lighting, sun, shadows, reflections and material \
                  maps: the maps' baked lighting, as in EternalJK, and the most FPS. Your \
-                 settings are kept for when you turn it off (Settings > Video). {reload}"
+                 settings are kept for when you turn it off (Settings > Graphics). {reload}"
             ));
             "Use Vanilla graphics"
         };

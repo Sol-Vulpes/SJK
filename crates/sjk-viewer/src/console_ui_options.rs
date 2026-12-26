@@ -70,6 +70,7 @@ pub(super) fn register(cvars: &mut CvarRegistry) -> Result<(), sjk_shell::CvarEr
     }
     crate::rarity_fx::register(cvars)?;
     crate::menu::sjk::effects::register(cvars)?;
+    crate::menu::sjk::effects::snow::register(cvars)?;
     crate::menu_pictures::register(cvars)?;
     // Create game's last choices.
     for (name, value, help) in crate::menu::create_game::INTEGER_CVARS {

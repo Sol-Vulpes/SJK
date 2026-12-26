@@ -915,6 +915,9 @@ mod tests {
             saber_sounds: String::new(),
             tag: None,
             finisher: String::new(),
+            hilt: String::new(),
+            saber_mix: String::new(),
+            sword_rest: String::new(),
         }
     }
 

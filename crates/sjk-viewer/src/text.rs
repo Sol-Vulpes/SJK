@@ -14,6 +14,7 @@ mod bounded;
 mod cell;
 pub(crate) mod charset;
 pub(crate) mod console_font;
+pub(crate) mod counted;
 pub(crate) mod emoji;
 pub(crate) mod logo_glyph;
 pub(crate) mod retail_font;
@@ -45,10 +46,13 @@ const ATLAS_WIDTH: u32 = 4_096;
 const ATLAS_PADDING: u32 = 2 << (ATLAS_MIP_LEVELS - 1);
 /// Modern glyphs are rasterized at 3x and minified for small UI text.
 const MODERN_RASTER_SCALE: f32 = 3.0;
+/// Most a modern glyph's quad reaches past its ink, in the glyph's own units: half the
+/// gutter, so the neighbour's half of it is never sampled.
+const SOFT_EDGE_UNITS: f32 = ATLAS_PADDING as f32 * 0.5 / MODERN_RASTER_SCALE;
 /// Mip levels uploaded for the modern atlas (96 px raster down to 12 px).
 pub(crate) const ATLAS_MIP_LEVELS: u32 = 4;
-const INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
-const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
+pub(crate) const INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
+pub(crate) const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
 const RAJDHANI_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Rajdhani-SemiBold.ttf");
 pub(crate) const RAJDHANI_BOLD: &[u8] = include_bytes!("../assets/fonts/Rajdhani-Bold.ttf");
 const EXO2_REGULAR: &[u8] = include_bytes!("../assets/fonts/Exo2-Regular.ttf");
@@ -225,6 +229,17 @@ impl UiFont {
     /// line is sized from to match its words.
     pub(crate) fn capital_height(&self, scale: f32) -> f32 {
         self.glyph(TextFace::Regular, b'H').height * scale
+    }
+
+    /// How far past a glyph's ink its quad reaches at `scale`, in pixels
+    /// ([`with_soft_edge`]): one, as long as that stays in the glyph's own gutter. None
+    /// for the game's bitmap fonts, whose letters touch in their atlas.
+    pub(crate) fn soft_edge(&self, scale: f32) -> f32 {
+        if self.modern {
+            (SOFT_EDGE_UNITS * scale).min(1.0)
+        } else {
+            0.0
+        }
     }
 
     /// Whether this is the bundled vector font rather than the retail HUD font.
@@ -588,6 +603,9 @@ const HALO_BELOW: f32 = 0.3;
 /// How a glyph is set off from what is behind it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Edge {
+    /// Nothing: dark letters on a light ground (a gold button), which a dark shadow
+    /// only smears.
+    None,
     /// The dark drop shadow, a step down and right.
     Shadow,
     /// Eight copies a step out all round, each in this colour (its alpha the copy's).
@@ -669,6 +687,8 @@ impl CodePalette {
             }
             (Self::RetailFont, _) => Edge::RetailFont,
             (Self::RetailChars, _) => Edge::RetailChars,
+            // The menus' colours hold no dark one: a dark letter there is on a light ground.
+            (Self::Legible, _) if luminance(color) < HALO_BELOW => Edge::None,
             _ => Edge::Shadow,
         }
     }
@@ -814,6 +834,23 @@ fn push_quad(
     viewport: [f32; 2],
 ) {
     push_quad_within(vertices, rectangle, uv, color, viewport, MAX_TEXT_VERTICES);
+}
+
+/// A glyph's `rectangle` and `uv` grown by `edge` pixels on every side, into the atlas's
+/// gutter. A quad as tight as the ink cuts the anti-aliased edge off, and a stroke
+/// narrower than a pixel (an `i` or an apostrophe in 1080p's small text) fell between two
+/// pixel centres and was not drawn at all. A glyph without ink stays empty.
+fn with_soft_edge(rectangle: [f32; 4], uv: [f32; 4], edge: f32) -> ([f32; 4], [f32; 4]) {
+    let [x, y, width, height] = rectangle;
+    if width <= 0.0 || height <= 0.0 {
+        return (rectangle, uv);
+    }
+    let u = (uv[2] - uv[0]) / width * edge;
+    let v = (uv[3] - uv[1]) / height * edge;
+    (
+        [x - edge, y - edge, width + 2.0 * edge, height + 2.0 * edge],
+        [uv[0] - u, uv[1] - v, uv[2] + u, uv[3] + v],
+    )
 }
 
 /// [`push_quad`] into a batch of at most `limit` vertices.
@@ -987,12 +1024,16 @@ fn append_text_wrapping(
             }
         }
         let glyph = font.glyph_of(face, key);
-        let rectangle = [
-            cursor[0] + glyph.offset_x * scale,
-            cursor[1] + glyph.offset_y * scale,
-            glyph.width * scale,
-            glyph.height * scale,
-        ];
+        let (rectangle, uv) = with_soft_edge(
+            [
+                cursor[0] + glyph.offset_x * scale,
+                cursor[1] + glyph.offset_y * scale,
+                glyph.width * scale,
+                glyph.height * scale,
+            ],
+            glyph.uv,
+            font.soft_edge(scale),
+        );
         let mut shadow = rectangle;
         shadow[0] += scale.max(1.0);
         shadow[1] += scale.max(1.0);
@@ -1000,11 +1041,11 @@ fn append_text_wrapping(
         push_quad(
             vertices,
             shadow,
-            glyph.uv,
+            uv,
             [0.0, 0.0, 0.0, 0.55 * color[3]],
             viewport,
         );
-        push_quad(vertices, rectangle, glyph.uv, color, viewport);
+        push_quad(vertices, rectangle, uv, color, viewport);
         cursor[0] += glyph.advance * scale + letter_spacing;
     }
     lines
@@ -1442,6 +1483,34 @@ mod tests {
         for (index, colour) in retail.iter().enumerate() {
             assert_eq!(quake_color(index as u8), *colour, "^{index}");
         }
+    }
+
+    /// An `i` thinner than a pixel is drawn wherever it falls: its quad always holds a
+    /// pixel's centre, and grows by the same distance in the atlas, within the gutter.
+    #[test]
+    fn a_letter_thinner_than_a_pixel_is_always_drawn() {
+        let font = load_modern(1.0, None).unwrap().font;
+        let viewport = [640.0, 480.0];
+        let glyph = font.glyph(TextFace::Regular, b'i');
+        let scale = 0.6 / glyph.width;
+        for step in 0..20 {
+            let mut vertices = Vec::new();
+            let origin = [100.0 + step as f32 * 0.05, 100.0];
+            append_text(&mut vertices, &font, "i", origin, scale, viewport);
+            // The shadow's quad, then the glyph's: its first and third corners.
+            let [left, _] = vertices[6].window_position(viewport);
+            let [right, _] = vertices[8].window_position(viewport);
+            let centre = (left - 0.5).ceil() + 0.5;
+            assert!(centre < right, "{left} to {right}");
+            let grown = (glyph.uv[0] - vertices[6].texture_coordinates[0]) * ATLAS_WIDTH as f32;
+            assert!(
+                grown > 0.0 && grown <= ATLAS_PADDING as f32 * 0.5 + 0.01,
+                "{grown}"
+            );
+        }
+        // The game's bitmap fonts keep their quads: their letters touch in the atlas.
+        let retail = load_classic().unwrap().font;
+        assert_eq!(retail.soft_edge(1.0), 0.0);
     }
 
     #[test]

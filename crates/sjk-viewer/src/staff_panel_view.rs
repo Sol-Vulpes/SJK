@@ -1330,7 +1330,7 @@ impl Panel {
                 format_args!(
                     "#{} {} {kind}{}",
                     entry.id,
-                    holocrons::when_text(entry.dropped),
+                    sjk_identity::history::local_date_time(entry.dropped),
                     if *opened { ", opened" } else { "" }
                 ),
                 frame.rect(MIDDLE_X + 196.0, y + 3.0, MIDDLE_WIDTH - 332.0, 24.0),

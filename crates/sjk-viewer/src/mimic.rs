@@ -521,7 +521,7 @@ impl Following {
         }
         self.last_held_note = time;
         eprintln!(
-            "mimic: view held {:.0} (pitch) {:.0} (yaw) degrees from the asked one; own              saber move {}, legs {}, the leader's move {}",
+            "mimic: view held {:.0} (pitch) {:.0} (yaw) degrees from the asked one; own saber move {}, legs {}, the leader's move {}",
             off[0], off[1], state.saber_move, state.legs_anim, leader.saber_move
         );
     }

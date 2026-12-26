@@ -228,7 +228,10 @@ pub(crate) fn set_directory(config_directory: &Path) {
     }
     let earlier: Vec<String> =
         try_lock(&TRAIL).map_or_else(Vec::new, |trail| trail.iter().cloned().collect());
-    crate::session_log::start(config_directory, &earlier);
+    if let Err(error) = crate::session_log::start(config_directory, &earlier) {
+        // Only the trail and the marker carry this session's lines then.
+        trail(&format!("session log: could not be made: {error}"));
+    }
     let dir = config_directory.join("crashes");
     let mut state = lock(&STATE);
     if state.dir.is_some() {
@@ -303,7 +306,7 @@ fn home() -> String {
 fn session_report(state: Option<&State>, kind: Kind, log_lines: usize) -> CrashReport {
     CrashReport {
         kind,
-        build: crate::build_info::VERSION.to_owned(),
+        build: crate::build_info::report_build().to_owned(),
         os: os(),
         gpu: state.map_or_else(String::new, |state| state.gpu.clone()),
         map: state.map_or_else(String::new, |state| state.map.clone()),
@@ -460,7 +463,8 @@ fn marker_alive(path: &Path) -> bool {
 /// The report the crash guard writes for game `pid` (in crash folder `dir`) that
 /// went down after `uptime` seconds: what its marker knew (graphics adapter, map,
 /// server) when it has one, and the newest lines of its session log, which are fresher
-/// than the marker's (written every 30 s). The caller sets the message.
+/// than the marker's (written every 30 s) and kept over them only when the log is that
+/// game's. The caller sets the message.
 #[cfg(windows)] // only the crash guard (Windows) reads it
 pub(crate) fn guarded_report(dir: &Path, pid: u32, uptime: u64) -> CrashReport {
     let mut report = std::fs::read(marker_path(dir, pid))
@@ -469,14 +473,14 @@ pub(crate) fn guarded_report(dir: &Path, pid: u32, uptime: u64) -> CrashReport {
         .unwrap_or_default();
     report.kind = Kind::Unclean;
     if report.build.is_empty() {
-        crate::build_info::VERSION.clone_into(&mut report.build);
+        crate::build_info::report_build().clone_into(&mut report.build);
     }
     if report.os.is_empty() {
         report.os = os();
     }
     if let Some(lines) = dir
         .parent()
-        .and_then(|config| crate::session_log::last_lines(config, TRAIL_LINES))
+        .and_then(|config| crate::session_log::last_lines(config, pid, TRAIL_LINES))
     {
         report.log = lines;
     }

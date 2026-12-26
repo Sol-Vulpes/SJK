@@ -609,6 +609,8 @@ pub(crate) fn build(
     canvas.push_opacity(reveal);
     // The page's fades, the Esc menu's: fixed, whatever the page shows.
     super::kit::fades(canvas, &frame);
+    // Around Christmas, light snow under everything the page says.
+    effects::snow::snow(canvas, viewport, s);
 
     // The emblem in its ring, the sunburst's warmth behind it.
     let centre = frame.point(RING[0], RING[1]);
@@ -710,7 +712,8 @@ pub(crate) fn build(
                 canvas,
                 TextFamily::Body,
                 format_args!("{}", crate::terms::say(entry.hint)),
-                frame.rect(x + 2.0, y + 38.0 + (tall - size) * 0.58, 520.0, 24.0),
+                // Nearer its own entry than the next one down.
+                frame.rect(x + 2.0, y + 31.0 + (tall - size) * 0.58, 520.0, 24.0),
                 18.0 * s,
                 color::muted(),
                 FontWeight::Regular,
@@ -976,7 +979,7 @@ fn launcher(canvas: &mut MenuCanvas, frame: &Frame) {
         HIDE_LAUNCHER_TOKEN,
     );
     let hint = if canvas.token_hovered(HIDE_LAUNCHER_TOKEN) {
-        "Hides it for good: Settings > Interface > SJK Launcher notice brings it back"
+        "Hides it for good: Settings > SJK Launcher notice brings it back"
     } else {
         "It installs and updates Sun JK for you, and helps when the game won't start"
     };
@@ -1445,6 +1448,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The snow around Christmas is drawn first: it must leave the page all the room the
+    /// canvas has for its own shapes, or the last of them would be missing.
+    #[test]
+    fn the_christmas_snow_leaves_the_page_its_room() {
+        let servers = [server("JoF"), server("KR"), server("EU"), server("US")];
+        let drawn = |day| {
+            effects::snow::DAY_FOR_SHOT.set(day);
+            let mut canvas = MenuCanvas::new();
+            build(
+                &mut canvas,
+                [1920.0, 1080.0],
+                &mut Home::default(),
+                &view(&servers, Some(dock())),
+                1.0,
+            );
+            let list = canvas.draw_list();
+            assert!(list.commands().len() + 100 < list.limit(), "room to spare");
+            list.commands().len()
+        };
+        let summer = drawn((7, 1));
+        assert!(drawn((12, 24)) >= summer);
     }
 
     fn dock() -> ChatDock<'static> {

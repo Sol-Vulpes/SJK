@@ -33,7 +33,7 @@ mod saber_toggle_limit;
 #[path = "sound_taunts.rs"]
 mod taunts;
 use saber_overrides::SaberSoundOverrides;
-pub use saber_overrides::{SABER_SOUND_CLIENTS, SaberSoundSet, TOGGLE_REACH};
+pub use saber_overrides::{SABER_SOUND_CLIENTS, SaberSoundParts, SaberSoundSet, TOGGLE_REACH};
 pub use saber_switch::LegacySaberView;
 
 const CS_SOUNDS: usize = 811; // codemp/game/bg_public.h:132
@@ -1520,10 +1520,12 @@ impl LegacySoundAdapter {
                 ))
             }
             29 => {
-                layered = self
-                    .saber_overrides
-                    .swing(source, variant)
-                    .map(|swing| (swing, self.saber_overrides.alone(source)));
+                layered = self.saber_overrides.swing(source, variant).map(|swing| {
+                    (
+                        swing,
+                        self.saber_overrides.alone(source, |part| part.swings),
+                    )
+                });
                 Some((
                     LegacySoundEvent::SaberAttack,
                     self.saber_attack[variant % 8],

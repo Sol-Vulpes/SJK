@@ -29,8 +29,8 @@ use sjk_ui::Color;
 /// field, the card's buttons and the list's rows.
 pub(super) const SORT_BASE: u16 = 8_400;
 pub(super) const CHIP_BASE: u16 = 8_403;
-pub(super) const SEARCH_TOKEN: u16 = 8_410;
-pub(super) const ACTION_BASE: u16 = 8_411;
+pub(super) const SEARCH_TOKEN: u16 = 8_411;
+pub(super) const ACTION_BASE: u16 = 8_412;
 pub(super) const ROW_BASE: u16 = 8_420;
 /// How many places of the list show at once.
 pub(super) const ROWS_SHOWN: usize = 14;
@@ -532,8 +532,8 @@ pub(super) enum Act {
 /// What `act` does, for the keys line ("wear", "break down").
 pub(super) fn verb(act: Act) -> &'static str {
     match act {
-        Act::Wear(_) | Act::WearFinisher(_) if !matches!(act, Act::WearFinisher("")) => "wear",
-        Act::WearFinisher(_) | Act::Wear(_) => "take off",
+        Act::WearFinisher("") => "take off",
+        Act::Wear(_) | Act::WearFinisher(_) => "wear",
         Act::Choose(..) => "choose",
         Act::Break(_) => "break down",
         Act::ShowKyber(_) | Act::ShowCard(_) | Act::ShowTags => "show",
@@ -1141,7 +1141,7 @@ impl Panel {
             Act::Break(id) => self.forge.press(super::forge::Press::Break(id), now),
             Act::ShowKyber(id) => {
                 self.show(Tab::Shaders);
-                self.finishers_shown = false;
+                self.saber_page = SaberPage::Shaders;
                 self.shader_filter = ShaderFilter::default();
                 self.shader_focus = Some(id);
                 ui_cues_click();
@@ -1690,6 +1690,7 @@ mod tests {
             },
         );
         assert_eq!(off[0].act, Act::WearFinisher(""));
+        assert_eq!(verb(off[0].act), "take off");
         // A card is shown on Cards, where its tile is.
         let mut card = item(Section::Cards, "Sol", 3, 1);
         card.thing = Thing::Card {

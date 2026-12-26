@@ -15,6 +15,7 @@
 //! larger than its size, whatever `r_picmip`: a community model's 4096x4096 textures take
 //! four times the video memory of 2048 ones and a frame 90 MB to upload with their mips,
 //! for a player a few hundred pixels tall (08/11/2026).
+use crate::image_shrink;
 use image::{RgbaImage, imageops};
 use std::{
     error::Error,
@@ -111,12 +112,8 @@ pub(crate) fn shrunk(image: &RgbaImage) -> Option<RgbaImage> {
     let (width, height) = image.dimensions();
     let skip = skipped(width, height, picmip());
     (skip > 0).then(|| {
-        imageops::resize(
-            image,
-            (width >> skip).max(1),
-            (height >> skip).max(1),
-            imageops::FilterType::Triangle,
-        )
+        let side = |length: u32| (length >> skip).max(1);
+        image_shrink::triangle(image, side(width), side(height))
     })
 }
 
@@ -158,11 +155,11 @@ pub(crate) fn chain(image: &RgbaImage, width: u32, height: u32) -> Vec<RgbaImage
     });
     for _ in 1..levels(width, height) {
         let above = chain.last().expect("level zero is there");
-        chain.push(imageops::resize(
+        let half = |length: u32| (length / 2).max(1);
+        chain.push(image_shrink::triangle(
             above,
-            (above.width() / 2).max(1),
-            (above.height() / 2).max(1),
-            imageops::FilterType::Triangle,
+            half(above.width()),
+            half(above.height()),
         ));
     }
     chain

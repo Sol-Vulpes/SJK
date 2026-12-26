@@ -66,6 +66,19 @@ entry order, CRCs and zero-length filtering. It does not visit/decompress every
 payload during connection; normal asset reads remain responsible for payload and
 local-header validation. See [pk3_fingerprint.rs](../crates/sjk-vfs/src/pk3_fingerprint.rs).
 
+Each PK3 is opened once however many file systems mount it
+([pk3_source.rs](../crates/sjk-vfs/src/pk3_source.rs), `Pk3Source::shared`): the menu, the
+world being joined, a map change and a server's list of packs share the archive and its
+read directory while any of them has it mounted. An archive whose length or time of change
+differs is opened again, and mounts made before keep the old file. A mount opens its new
+archives on up to eight threads first (`open_pk3s`), then mounts them in the search
+order. Reading an entry takes no lock, so loading threads no longer wait for each other
+on a large pack. `mount_cost` (ignored, `asset_search_paths.rs`), Sol's folder of 506
+mounts and 109,069 files, 22/12/2026: 648 to 690 ms before, 142 to 168 ms after with
+nothing mounted yet. The connection's checksum inventory took each pack's directory
+from disk again; it now comes from the mounted packs (`pk3_checksums`), and only when the
+server lists packs.
+
 ## Source map
 
 All 32 workspace crates are listed in [Cargo.toml](../Cargo.toml).
@@ -100,10 +113,11 @@ All 32 workspace crates are listed in [Cargo.toml](../Cargo.toml).
 | [sjk-jof-content](../crates/sjk-jof-content/src/lib.rs) | JoF content: JoF's repository manifest, checked downloads and the JoF folder ([jof-content.md](jof-content.md)) |
 | [sjk-game-stores](../crates/sjk-game-stores/src/lib.rs) | Jedi Academy installs that Steam (every library) and GOG know of, for the client's launch discovery and the SJK Launcher ([client.md](client.md#launch)) |
 | [sjk-materialgen](../crates/sjk-materialgen/src/lib.rs) | Offline tool: local material maps from installed textures |
-| [sjk-mediafoundation](../crates/sjk-mediafoundation/src/lib.rs) | Windows only: silent H.264 MP4 chat clips through Media Foundation, one of the four crates allowed `unsafe` |
+| [sjk-mediafoundation](../crates/sjk-mediafoundation/src/lib.rs) | Windows only: silent H.264 MP4 chat clips through Media Foundation, one of the five crates allowed `unsafe` |
 | [sjk-gpu-memory](../crates/sjk-gpu-memory/src/lib.rs) | Windows only: the graphics card's video memory and budget from DXGI, for the small-card settings; another crate allowed `unsafe` |
 | [sjk-pipeline-cache](../crates/sjk-pipeline-cache/src/lib.rs) | A wgpu pipeline cache made from the bytes an earlier run saved ([rendering.md](rendering.md#pipeline-cache-on-disk)); the third crate allowed `unsafe`, for that one wgpu call |
 | [sjk-crash-guard](../crates/sjk-crash-guard/src/lib.rs) | Windows only: native crash capture, a helper process that writes the game's minidump, reads its exception and stack and deletes it ([identity.md](identity.md#crash-reports)); the fourth crate allowed `unsafe`, for the crash handler and waiting on the game |
+| [sjk-window-background](../crates/sjk-window-background/src/lib.rs) | Windows only: the colour a new window has before anything is drawn in it ([client.md](client.md#launch)); the fifth crate allowed `unsafe`, for the window class's brush |
 
 ## Main flows
 

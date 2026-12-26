@@ -139,6 +139,28 @@ impl SharedGeometry {
         fits
     }
 
+    #[cfg(test)]
+    pub(crate) fn quad_buffer(&self) -> &wgpu::Buffer {
+        &self.quad_buffer
+    }
+
+    /// Write `quads` (their vertices already rebased) for the vertices from `base` on, which
+    /// [`Self::reserve`] made room for.
+    pub(crate) fn write_quads(
+        &self,
+        queue: &crate::frame_queue::FrameQueue,
+        base: u32,
+        quads: &[quads::QuadRef],
+    ) {
+        if !quads.is_empty() {
+            queue.write_buffer(
+                &self.quad_buffer,
+                u64::from(base) * std::mem::size_of::<quads::QuadRef>() as u64,
+                bytemuck::cast_slice(quads),
+            );
+        }
+    }
+
     /// Upload the load-time scene.
     pub(crate) fn upload(device: &wgpu::Device, vertices: &[GpuVertex], indices: &[u32]) -> Self {
         let vertex_capacity = room(vertices.len() as u32, LEAST_VERTICES);
@@ -192,46 +214,48 @@ impl SharedGeometry {
         vertices: &[GpuVertex],
         indices: &[u32],
     ) -> Result<Placement, Box<dyn std::error::Error>> {
-        let quads = quads::references(vertices.len(), indices, 0);
-        self.append_prepared(device, queue, vertices, indices, quads)
+        let placement = self.reserve(device, queue, vertices.len(), indices.len())?;
+        let base = placement.vertex_base;
+        let rebased = indices
+            .iter()
+            .map(|index| {
+                base.checked_add(*index)
+                    .ok_or("shared geometry index overflow")
+            })
+            .collect::<Result<Vec<u32>, _>>()?;
+        self.write_vertices(queue, base, vertices);
+        self.write_indices(queue, placement.index_base, &rebased);
+        self.write_quads(
+            queue,
+            base,
+            &quads::references(vertices.len(), indices, base),
+        );
+        Ok(placement)
     }
 
-    /// [`Self::append`] with the mesh's quad lookup already made by a worker, for its own
-    /// vertices ([`quads::references`] from 0).
-    pub(crate) fn append_prepared(
+    /// Room for a mesh of `vertices` and `indices` behind what the buffers hold, for its
+    /// geometry to be written into: spare room while it lasts, else larger buffers with the
+    /// old contents copied on the GPU. A mesh is not to be drawn before it is all written.
+    pub(crate) fn reserve(
         &mut self,
         device: &wgpu::Device,
         queue: &crate::frame_queue::FrameQueue,
-        vertices: &[GpuVertex],
-        indices: &[u32],
-        mut refs: Vec<quads::QuadRef>,
+        vertices: usize,
+        indices: usize,
     ) -> Result<Placement, Box<dyn std::error::Error>> {
-        if refs.len() != vertices.len() {
-            return Err("the quad lookup is not this mesh's".into());
-        }
         let placement = Placement {
             vertex_base: self.vertex_count,
             index_base: self.index_count,
         };
-        let rebased = indices
-            .iter()
-            .map(|index| {
-                placement
-                    .vertex_base
-                    .checked_add(*index)
-                    .ok_or("shared geometry index overflow")
-            })
-            .collect::<Result<Vec<u32>, _>>()?;
-        quads::rebase(&mut refs, placement.vertex_base);
         let vertex_size = std::mem::size_of::<GpuVertex>() as u64;
         let quad_size = std::mem::size_of::<quads::QuadRef>() as u64;
-        let vertex_total = self
-            .vertex_count
-            .checked_add(vertices.len() as u32)
+        let vertex_total = u32::try_from(vertices)
+            .ok()
+            .and_then(|count| self.vertex_count.checked_add(count))
             .ok_or("shared geometry vertex overflow")?;
-        let index_total = self
-            .index_count
-            .checked_add(rebased.len() as u32)
+        let index_total = u32::try_from(indices)
+            .ok()
+            .and_then(|count| self.index_count.checked_add(count))
             .ok_or("shared geometry index overflow")?;
         if vertex_total > self.vertex_capacity || index_total > self.index_capacity {
             // Out of room: reallocate with room to spare again, the old contents
@@ -271,27 +295,7 @@ impl SharedGeometry {
             self.rebind(device);
             queue.submit(std::iter::once(encoder.finish()));
         }
-        // Into the spare room; the queue writes after the copies above.
-        let write = |buffer: &wgpu::Buffer, offset: u64, bytes: &[u8]| {
-            if !bytes.is_empty() {
-                queue.write_buffer(buffer, offset, bytes);
-            }
-        };
-        write(
-            &self.vertex_buffer,
-            u64::from(self.vertex_count) * vertex_size,
-            bytemuck::cast_slice(vertices),
-        );
-        write(
-            &self.index_buffer,
-            u64::from(self.index_count) * 4,
-            bytemuck::cast_slice(&rebased),
-        );
-        write(
-            &self.quad_buffer,
-            u64::from(self.vertex_count) * quad_size,
-            bytemuck::cast_slice(&refs),
-        );
+        // What is written into the room from now on lands after the copies above.
         self.vertex_count = vertex_total;
         self.index_count = index_total;
         Ok(placement)
@@ -312,23 +316,26 @@ impl SharedGeometry {
         );
     }
 
-    /// Rebind shared buffers after load-time skin installation or geometry growth.
-    /// Give a mesh already appended to these buffers its skinning palette, then rebind.
-    pub(crate) fn append_actor_skin(
+    /// Give a mesh already in these buffers room for its `records` skin records and its
+    /// palette, then rebind. None when this scene does not skin on the GPU.
+    pub(crate) fn reserve_actor_skin(
         &mut self,
         device: &wgpu::Device,
         queue: &crate::frame_queue::FrameQueue,
+        records: usize,
         mesh: &mut crate::ActorMesh,
-    ) -> Result<bool, Box<dyn std::error::Error>> {
-        let skinned = self
-            .skinning
-            .append_actor(device, queue, self.vertex_count, mesh)?;
-        if skinned {
-            self.rebind(device);
+    ) -> Result<Option<crate::actor_pose::gpu_skinning::Slot>, Box<dyn std::error::Error>> {
+        if !self.skinning.enabled() {
+            return Ok(None);
         }
-        Ok(skinned)
+        let slot = self
+            .skinning
+            .reserve_actor(device, queue, self.vertex_count, records, mesh)?;
+        self.rebind(device);
+        Ok(Some(slot))
     }
 
+    /// Rebind shared buffers after load-time skin installation or geometry growth.
     pub(crate) fn rebind(&mut self, device: &wgpu::Device) {
         self.deform_binding = quads::bind_with_skin(
             device,

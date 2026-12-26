@@ -539,12 +539,12 @@ impl Browser {
         let s = frame.s;
         let editing = self.editing.is_some();
         let keys: [(&[&str], &str); 6] = [
-            (&["Up", "Down"], "Choose"),
-            (&["Tab"], "Filter"),
-            (&["Enter"], if editing { "Apply" } else { "Edit" }),
-            (&["Del"], "Default"),
-            (&["Ctrl", "C"], "Copy"),
-            (&["Esc"], if editing { "Cancel" } else { "Back" }),
+            (&["Up", "Down"], "choose"),
+            (&["Tab"], "filter"),
+            (&["Enter"], if editing { "apply" } else { "edit" }),
+            (&["Del"], "default"),
+            (&["Ctrl", "C"], "copy"),
+            (&["Esc"], if editing { "cancel" } else { "back" }),
         ];
         let width: f32 = keys
             .iter()

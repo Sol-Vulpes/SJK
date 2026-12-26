@@ -246,4 +246,13 @@ fn ui_effects_gpu_cost() {
         "busiest screen (hall, 12 tiles): {without:8.1} us without effects, {with:8.1} us with, {:+.1} us",
         with - without
     );
+    // The main page's snow around Christmas, over the whole picture, on its own.
+    let mut snow = Vec::new();
+    crate::menu::sjk::effects::snow::fall(viewport, 1.0, 100_000, |command| snow.push(command));
+    println!(
+        "seasonal snow ({} shapes): {:8.1} us, an empty pass {:8.1} us",
+        snow.len(),
+        measure_all(&snow),
+        measure_all(&[]),
+    );
 }

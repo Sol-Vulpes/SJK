@@ -814,7 +814,7 @@ pub(crate) mod tests {
             number: 10,
             kind: super::super::faces::Kind::Meme,
             rarity: &super::super::RARITIES[3],
-            lore: "Tox was simply chilling when a pestering fox started taking pictures and                    turning them into art for its card collection, who knows why."
+            lore: "Tox was simply chilling when a pestering fox started taking pictures and turning them into art for its card collection, who knows why."
                 .to_owned(),
             artist: "Sol".to_owned(),
             art: "cards/sjk_alpha_010.jpg".to_owned(),

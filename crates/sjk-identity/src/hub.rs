@@ -1138,8 +1138,22 @@ fn read_json_up_to(
         .limit(limit)
         .read_to_string()
         .map_err(|error| HubError::Network(error.to_string()))?;
-    serde_json::from_str(&text)
-        .map_err(|_| HubError::Protocol(format!("status {status}, not JSON")))
+    read_answer(&text, status)
+}
+
+/// The JSON of an answer's `text`. A server error that is not the hub's own JSON is a
+/// page of the proxy in front of it, which stands for the hub while that restarts or
+/// answers 502 itself: not an odd answer but a hub that cannot be reached for now.
+fn read_answer(text: &str, status: u16) -> Result<Value, HubError> {
+    serde_json::from_str(text).map_err(|_| {
+        if status >= 500 {
+            HubError::Network(format!(
+                "it is not answering right now (error {status}), try again in a moment"
+            ))
+        } else {
+            HubError::Protocol(format!("status {status}, not JSON"))
+        }
+    })
 }
 
 /// The error after the hub refused the timestamp twice.
@@ -1579,6 +1593,17 @@ fn look_body(server: &str, look: &Look) -> Value {
     }
     if !look.finisher.is_empty() {
         body["finisher"] = json!(look.finisher);
+    }
+    // As the finisher: hubs before 22/12/2026 refuse it.
+    if !look.hilt.is_empty() {
+        body["hilt"] = json!(look.hilt);
+    }
+    // Hubs before 23/12/2026 refuse these two.
+    if !look.saber_mix.is_empty() {
+        body["saber_mix"] = json!(look.saber_mix);
+    }
+    if !look.sword_rest.is_empty() {
+        body["sword_rest"] = json!(look.sword_rest);
     }
     body
 }
@@ -3532,6 +3557,33 @@ mod tests {
         );
     }
 
+    /// A look's SJK hilt (22/12/2026) goes only while one is worn.
+    #[test]
+    fn a_look_body_names_the_hilt_only_when_one_is_worn() {
+        let plain = look_body("1.2.3.4:29070", &Look::default());
+        assert!(plain.get("hilt").is_none());
+        let armed = Look {
+            hilt: "hilt_anduril".to_owned(),
+            ..Look::default()
+        };
+        assert_eq!(look_body("1.2.3.4:29070", &armed)["hilt"], "hilt_anduril");
+    }
+
+    /// A look's saber sound mix and sword's place (23/12/2026) go only when there are any.
+    #[test]
+    fn a_look_body_names_the_mix_and_the_swords_place_only_when_chosen() {
+        let plain = look_body("1.2.3.4:29070", &Look::default());
+        assert!(plain.get("saber_mix").is_none() && plain.get("sword_rest").is_none());
+        let mixed = Look {
+            saber_mix: "on:set_choir@2".to_owned(),
+            sword_rest: "hip".to_owned(),
+            ..Look::default()
+        };
+        let body = look_body("1.2.3.4:29070", &mixed);
+        assert_eq!(body["saber_mix"], "on:set_choir@2");
+        assert_eq!(body["sword_rest"], "hip");
+    }
+
     /// A look's finisher (04/11/2026) goes only while one is worn.
     #[test]
     fn a_look_body_names_the_finisher_only_when_one_is_worn() {
@@ -3561,6 +3613,9 @@ mod tests {
             saber_sounds: String::new(),
             tag: None,
             finisher: String::new(),
+            hilt: String::new(),
+            saber_mix: String::new(),
+            sword_rest: String::new(),
         };
         assert_eq!(
             look_body("1.2.3.4:29070", &look),
@@ -3975,6 +4030,30 @@ mod tests {
             upload.body(5),
             json!({"request": 5, "logs": "a\n", "build": "2026.1011.2",
                    "os": "Windows 11", "gpu": "RTX"})
+        );
+    }
+
+    #[test]
+    fn a_proxys_error_page_is_a_hub_out_of_reach_and_not_an_odd_answer() {
+        let page = "<html><head><title>502 Bad Gateway</title></head></html>";
+        for status in [502, 503, 504, 530] {
+            let error = read_answer(page, status).unwrap_err();
+            assert!(matches!(error, HubError::Network(_)), "{status}: {error}");
+            let text = error.to_string();
+            assert!(
+                text.contains("try again") && !text.contains("JSON"),
+                "{text}"
+            );
+        }
+        // The hub's own error keeps its code, and a missing route stays what tells an
+        // older hub.
+        assert_eq!(
+            read_answer(r#"{"error":"translate_failed"}"#, 502).unwrap()["error"],
+            "translate_failed"
+        );
+        assert_eq!(
+            read_answer("", 404).unwrap_err(),
+            HubError::Protocol("status 404, not JSON".to_owned())
         );
     }
 

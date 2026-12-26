@@ -101,6 +101,9 @@ pub(crate) struct LocalPrediction {
     entities: entity_context::Entities,
     saber_lock_view: saber_lock_view::LockView,
     render_movers: movers::Movers,
+    /// Other players' boxes where the high ping helper draws them, led (entity
+    /// number, origin; `high_ping_helper`): prediction collides with them there.
+    led_boxes: Vec<(u16, [f32; 3])>,
     presentation_time: i32,
     pending: VecDeque<UserCommand>,
     history_gap: history_gap::HistoryGap,
@@ -215,6 +218,7 @@ impl LocalPrediction {
             entities: entity_context::Entities::new(snapshot),
             saber_lock_view: saber_lock_view::LockView::new(snapshot),
             render_movers,
+            led_boxes: Vec::new(),
             presentation_time: snapshot.map_or(0, |s| s.server_time),
             pending: VecDeque::with_capacity(COMMAND_BACKUP),
             history_gap: Default::default(),
@@ -371,6 +375,26 @@ impl LocalPrediction {
         self.movement_config.saber_definitions = Some(legacy_saber_combat(vfs, game, client));
         for predictor in self.predictor.iter_mut().chain(self.preview.iter_mut()) {
             predictor.set_config(self.movement_config);
+        }
+    }
+
+    /// Collide with the other players the high ping helper leads where it draws them
+    /// (entity number, origin), as stock collides with `cent->lerpOrigin`, the place
+    /// drawn. The server runs our commands against where it has them then, which the
+    /// lead is measured to match; against the boxes a lead behind, a player pressed
+    /// against another was stopped where the server let them on and let on where the
+    /// server stopped them, and both were pulled back and forth: they trembled. None
+    /// while no one is led.
+    pub(crate) fn set_led_boxes(&mut self, boxes: impl IntoIterator<Item = (u16, [f32; 3])>) {
+        self.led_boxes.clear();
+        self.led_boxes.extend(boxes);
+        self.place_led_boxes();
+    }
+
+    /// Move the led players' boxes to where they are drawn ([`Self::set_led_boxes`]).
+    fn place_led_boxes(&mut self) {
+        for &(number, origin) in &self.led_boxes {
+            self.physics_movers.place_actor(number, origin);
         }
     }
 

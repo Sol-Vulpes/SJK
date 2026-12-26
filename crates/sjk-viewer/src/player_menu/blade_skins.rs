@@ -14,6 +14,7 @@
 //! once when the screen opens or a choice is made.
 
 use crate::console::ViewerConsole;
+use crate::sword_carry::Rest;
 use crate::unlockables::{self, Holdings, SABER_SKIN_CVAR, Unlockable};
 use std::sync::Arc;
 
@@ -38,6 +39,13 @@ pub(super) struct BladeChoice {
     /// The first choice the row shows while the player browses it (the wheel, the
     /// arrows); `None` keeps the chosen one in view.
     browsed: Option<usize>,
+    /// The kybers among [`Self::owned`]: all but the swords (`crate::sjk_hilts`), which are
+    /// worn whole; one already on a blade the row dresses (a staff's) stays among them.
+    kybers: Vec<&'static Unlockable>,
+    /// Where a sword is put away (`cg_swordCarry`).
+    rest: Rest,
+    /// The two blades' settings from before the player took a sword, to go back to.
+    before: [String; 2],
     /// The blade skins the hub's packs brought, the swatches' looks.
     skins: Arc<crate::saber_skins::LoadedSkins>,
     /// What a world shot or test shows in place of the own profile's unlocks.
@@ -55,6 +63,9 @@ impl BladeChoice {
             hint: hint(&Holdings::IdentityOff),
             next_read: 0.0,
             browsed: None,
+            kybers: Vec::with_capacity(unlockables::ALL.len()),
+            rest: Rest::default(),
+            before: Default::default(),
             skins: Default::default(),
             #[cfg(test)]
             preview: None,
@@ -79,6 +90,11 @@ impl BladeChoice {
         let second = console
             .text_value(crate::looks::SECOND_CVAR)
             .unwrap_or_default();
+        self.rest = Rest::parse(
+            console
+                .text_value(crate::sword_carry::CVAR)
+                .unwrap_or_default(),
+        );
         #[cfg(test)]
         if let Some(unlocks) = &self.preview {
             let holdings = Holdings::Known(unlocks);
@@ -90,6 +106,7 @@ impl BladeChoice {
                 &holdings,
                 [setting, second],
             );
+            self.list_kybers();
             return;
         }
         let enabled = console.bool_cvar("cl_identity") == Some(true);
@@ -118,6 +135,17 @@ impl BladeChoice {
                 [setting, second],
             );
         }
+        self.list_kybers();
+    }
+
+    fn list_kybers(&mut self) {
+        let worn = [self.worn, self.second.flatten()];
+        self.kybers.clear();
+        self.kybers
+            .extend(self.owned.iter().copied().filter(|skin| {
+                crate::sjk_hilts::sword(skin.id).is_none()
+                    || worn.iter().flatten().any(|worn| worn.id == skin.id)
+            }));
     }
 
     /// Keep what `holdings` and the first's and second's settings say.
@@ -147,9 +175,9 @@ impl BladeChoice {
         *hint = self::hint(holdings);
     }
 
-    /// How many choices there are: the stock blade and the skins owned.
+    /// How many choices there are: the stock blade and the kybers owned.
     pub(super) fn count(&self) -> usize {
-        1 + self.owned.len()
+        1 + self.kybers.len()
     }
 
     /// Choice `index`: `None` the stock blade, else a blade skin; `None` past the end
@@ -157,7 +185,7 @@ impl BladeChoice {
     pub(super) fn get(&self, index: usize) -> Option<Option<&'static Unlockable>> {
         match index {
             0 => Some(None),
-            _ => self.owned.get(index - 1).copied().map(Some),
+            _ => self.kybers.get(index - 1).copied().map(Some),
         }
     }
 
@@ -165,7 +193,7 @@ impl BladeChoice {
     /// blade.
     pub(super) fn chosen(&self) -> usize {
         self.target_worn()
-            .and_then(|worn| self.owned.iter().position(|skin| skin.id == worn.id))
+            .and_then(|worn| self.kybers.iter().position(|skin| skin.id == worn.id))
             .map_or(0, |at| at + 1)
     }
 
@@ -207,7 +235,61 @@ impl BladeChoice {
     /// Why only the stock blade is offered: the identity is off, no hub is set or
     /// answered yet, or no skin is owned. `None` while skins are offered.
     pub(super) fn hint(&self) -> Option<&'static str> {
-        self.owned.is_empty().then_some(self.hint)
+        self.kybers.is_empty().then_some(self.hint)
+    }
+
+    /// The swords the player may wear.
+    pub(super) fn swords(&self) -> impl Iterator<Item = &'static Unlockable> + '_ {
+        let sword = |skin: &&'static Unlockable| crate::sjk_hilts::sword(skin.id).is_some();
+        self.owned.iter().copied().filter(sword)
+    }
+
+    /// The swords the two blades' skins are; `None` for a lightsaber.
+    pub(super) fn swords_worn(&self) -> [Option<&'static Unlockable>; 2] {
+        [self.worn, self.second.unwrap_or(self.worn)]
+            .map(|skin| skin.filter(|skin| crate::sjk_hilts::sword(skin.id).is_some()))
+    }
+
+    /// Take `sword` in place of the saber, in both hands; `None` goes back to the saber and
+    /// the kybers it had.
+    pub(super) fn take_sword(
+        &mut self,
+        console: &mut ViewerConsole,
+        sword: Option<&'static Unlockable>,
+    ) {
+        let settings = [SABER_SKIN_CVAR, crate::looks::SECOND_CVAR];
+        let armed = self.swords_worn()[0].is_some();
+        let [first, second] = match sword {
+            Some(sword) => {
+                if !armed {
+                    self.before = settings
+                        .map(|cvar| console.text_value(cvar).unwrap_or_default().to_owned());
+                }
+                [sword.id.to_owned(), String::new()]
+            }
+            None if armed => std::mem::take(&mut self.before),
+            None => return,
+        };
+        unlockables::wear(console, &first);
+        let _ = console.set_cvar(crate::looks::SECOND_CVAR, &second);
+        self.browsed = None;
+        self.read(console);
+    }
+
+    /// Where a sword is put away.
+    pub(super) fn rest(&self) -> Rest {
+        self.rest
+    }
+
+    /// Put a sword away at `rest`.
+    pub(super) fn carry(&mut self, console: &mut ViewerConsole, rest: Rest) {
+        let _ = console.set_cvar(crate::sword_carry::CVAR, rest.word());
+        self.rest = rest;
+    }
+
+    /// The blade skins loaded.
+    pub(super) fn skins(&self) -> &crate::saber_skins::LoadedSkins {
+        &self.skins
     }
 
     /// The loaded look of blade skin `id`, when its pack has come.

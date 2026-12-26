@@ -86,7 +86,7 @@ pub(crate) enum State {
 pub(crate) struct Recent {
     /// Position in [`holocrons::TIERS`].
     pub(crate) tier: usize,
-    /// `dd/mm/yyyy HH:MM` (UTC), empty when the hub did not say.
+    /// `dd/mm/yyyy HH:MM` in this PC's time, empty when the hub did not say.
     pub(crate) when: String,
     /// Staff gave it rather than play.
     pub(crate) gift: bool,
@@ -234,7 +234,7 @@ impl Data {
             .take(RECENT_SHOWN)
             .map(|(entry, opened)| Recent {
                 tier: entry.tier.index,
-                when: holocrons::when_text(entry.dropped),
+                when: sjk_identity::history::local_date_time(entry.dropped),
                 gift: entry.gift,
                 trade: entry.trade_line(now, lock),
                 note: entry.note,
@@ -1276,7 +1276,9 @@ mod tests {
         assert_eq!(data.recent[0].tier, 2);
         assert!(data.recent[0].gift);
         assert_eq!(data.recent[0].note, "For the fog bug");
-        assert_eq!(data.recent[0].when, "10/10/2026 14:05");
+        // As the History page writes it: 10/10/2026 14:05 UTC in this PC's time.
+        let when = sjk_identity::history::local_date_time(1_791_641_100);
+        assert_eq!(data.recent[0].when, when);
         assert_eq!(data.recent[1].tier, 1, "the unknown tier is left out");
         assert!(!data.recent[1].gift);
         assert_eq!(data.next, "Next holocron in about 20 minutes of play");

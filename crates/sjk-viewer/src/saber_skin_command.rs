@@ -4,7 +4,7 @@
 //! locked, with its number, and which one is worn; `saberskin <id>` (or its number,
 //! `saberskin 42`) or `saberskin none` sets
 //! `cg_saberSkin`. A locked skin is set all the same and shows once the player's own hub
-//! profile lists it (the gate is `GpuState::local_saber_skin`'s). `saberskin <id> parts`
+//! profile lists it (the gate is `Looks::own_saber_skin`'s). `saberskin <id> parts`
 //! lists the parts a skin's file lets its wearer switch off and its extras
 //! ([`crate::blade_extras`], off until switched on, each locked until the player holds its
 //! card in its finish), and `saberskin <id> <part> on|off` switches one

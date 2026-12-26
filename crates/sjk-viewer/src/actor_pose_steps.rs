@@ -441,7 +441,7 @@ pub(super) fn apply(
     if let Some(rig) = mesh.preview.rig.clone() {
         let play = mesh
             .entity_id
-            .filter(|_| !rig.clips.is_empty())
+            .filter(|_| rig.has_clips())
             .and_then(|id| u8::try_from(id.get().checked_sub(1)?).ok())
             .and_then(|slot| crate::emotes::playing(slot, std::time::Instant::now()))
             .and_then(|playing| {

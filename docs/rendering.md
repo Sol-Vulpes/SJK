@@ -500,6 +500,22 @@ texture cannot select a stale chain by filename. Active uploads may temporarily
 retain evicted data. These budgets do not describe total process memory. Cache
 locking and allocation happen during loading, not during drawing.
 
+The mips are the `image` crate's triangle filter to the byte, made by
+[image_shrink.rs](../crates/sjk-viewer/src/image_shrink.rs), which skips the crate's
+generic pixel and float paths: a 1024x1024 texture's chain takes 3.8 ms instead of 9.1
+(`shrink_cost`), the texture preparation of mp/ffa3 123 to 162 ms instead of 177 to 221
+with four workers (`world_build_cost`, Sol's PC, 22/12/2026).
+
+Two more steps of a world's build stopped waiting on 22/12/2026. The effect atlas is read,
+decoded and laid out on a thread of its own while the materials are made
+(`particle_atlas::prepare_ahead`) and only uploaded in its turn: 127 to 135 ms of the build
+before, 11 to 14 after, on Sol's PC (351 ms was the median of players' logs). The threads
+that compile the map's materials (`world_material_build.rs`, `compile_all`) take four at a
+time instead of an equal share each, which left one of them alone with the largest
+pictures: the first build of a map, its pictures not decoded yet, went from 197 to 399 ms
+to 117 to 159 on `t1_fatal` and from 629 to 1346 ms to 400 to 405 on `JoFTempleNight`.
+The whole build of mp/ffa3 went from 1.62 to 1.65 s to 1.37 to 1.44 s.
+
 With texture compression on (`r_textureCompression`, [GPU memory](#gpu-memory)) the
 workers also encode each array's kept levels (those `r_picmip` leaves) into BC1 or BC3
 blocks ([texture_compression.rs](../crates/sjk-viewer/src/texture_compression.rs)), with
@@ -548,13 +564,27 @@ memory and the same 302 shared textures. Not holding the images in the shared te
 as well (keys by content rather than address) would free only 200 to 350 MiB more of
 that: the rest is held by other world structures.
 
-Lamp extraction uses up to four workers for ordinary maps as well as large ones,
+Lamp extraction uses up to eight workers for ordinary maps as well as large ones,
 preserving emitter output order. Each emitter reuses sorted neighboring patch
 IDs while its spatial cell and patch count remain unchanged; live patch moments
 and the lowest-eligible-patch selection are preserved. Emission masks use an
 exact single-cell reduction for aligned power-of-two blocks and the previous
 area-overlap calculation for other dimensions. These changes reduce preparation
 work without reducing source count, texture resolution or lighting quality.
+
+The lamp grid's crowded cells are split on up to eight threads and stored by one in the
+order of the cells (`lamp_grid_refine.rs`), and the movers share the threads that look for
+the lamps each can block (`mover_occlusion::find_lamps`): a map with 208 small movers used
+to start four threads for each. Both give the lists one thread gives. World build with
+source lighting on Sol's PC, `world_build_cost`, two rounds of four builds, 22/12/2026:
+
+| Map | Build before | After | Refining the grid | Movers' lamps |
+| --- | --- | --- | --- | --- |
+| `t1_fatal`, 13,142 lamps | 7.4 to 7.5 s | 4.7 to 4.9 s | 2.0 to 0.4 s | 0.73 to 0.22 s |
+| `JoFTempleNight`, 32,966 lamps | 9.7 to 9.8 s | 6.1 to 6.3 s | 1.0 to 0.2 s | 2.0 to 0.44 s |
+
+(The build times also hold the same day's two changes above, to the effect atlas and the
+materials: about 0.2 to 0.4 s of the difference.)
 
 A material whose emission mask would cut it into more than 4,096 patches is cooked
 again from a coarser mask, one level (four times fewer texels) then two, and last
@@ -849,7 +879,7 @@ Heimdall's kicks). A windowless client (world shots) takes every step in the fra
 
 The same worker also builds the model's texture mip chains (`warm_entity_materials`
 with `mipmapped`), and the render thread uploads them under their material keys
-(`Runtime::upload_prepared_texture`, one a frame) before appending the materials, as the map
+(`Runtime::upload_next_texture`, one a frame) before appending the materials, as the map
 loader does (`world_texture_prepare.rs`). Built on the render thread, a chain cost
 6.5 ms for a 1024x1024 texture and 25 ms for a 2048x2048 one (release build): 56 and
 182 ms hitches for two player models in Sol's log, with their pipelines already off
@@ -879,8 +909,12 @@ appended once in a world is reused by every later install of the same list
 32 to 55 ms a time with its textures cached. A reused list still asks for what its
 pipelines lack (`Runtime::reused_pipeline_jobs`), so a second player on a model whose
 pipelines are still compiling for the first waits too rather than compiling them on its
-first draw, and textures already up cost no frame. The worker also builds the model's body
-copy, which a later frame of its own puts in the body pool drawing with the model's
+first draw, and textures already up cost no frame. A worker prepares no texture and no
+material for a list the world already has (`Sources::warm`): until 22/12/2026 it made them
+all for every further player on one model, and the render thread, which had no use for
+them, spent 8 to 24 ms of one frame giving the memory back. What is left of a model's
+pictures once they are up is freed on a thread too (`WarmTextures`). The worker also
+builds the model's body copy, which a later frame of its own puts in the body pool drawing with the model's
 materials (as one hilt mesh serves every player): a player's first death with a model
 built that copy on the render thread (`corpse_actors.rs`), the 35 to 310 ms
 `pose+skin+upload` hitches of the same log at kills. Only a body the player will leave is
@@ -893,10 +927,11 @@ vertices, skin)`, a pooled body `body copy <model>: ...`.
 
 Once the textures are up, the rest of a player's or NPC's model goes in over as many
 frames as it needs ([actor_install.rs](../crates/sjk-viewer/src/actor_install.rs)): its
-materials, its geometry, its skin, the next one left to the next frame once a frame has
-spent 1 ms on them, so a stock model still goes in at once. The worker makes the geometry's
-quad lookup too. In Kushina's 10/12/2026 logs (GTX 1660, full public servers, 7.0 ms
-median frame) whole installs in one frame cost:
+materials, the room for it in the shared buffers, then its bytes 512 KiB at a time, the
+next step left to the next frame once a frame has spent 1 ms on them, so a stock model
+still goes in at once. Nothing draws the model before its last byte. The worker makes the
+geometry's quad lookup and the GPU skin's records too. In Kushina's 10/12/2026 logs (GTX
+1660, full public servers, 7.0 ms median frame) whole installs in one frame cost:
 
 | Model | Materials | Geometry | Skin |
 | --- | --- | --- | --- |
@@ -909,7 +944,14 @@ median frame) whole installs in one frame cost:
 The skin's time was its buffers made again for every model and body copy: the copy of the
 old ones is a submission of its own, which waits for the frames in flight
 (`frame_queue.rs`). The log does not say what the stock models' materials spent their time
-on. Not measured since.
+on.
+
+Until 22/12/2026 the geometry and the skin were a step each, whatever their size: 20 to 31
+ms in one frame for 70,000 to 80,000 vertices in players' logs of December 2026. On Sol's
+PC (`live_map_cost` with 16 bots all in `kushinasjkv2`, 70,395 vertices) a whole install,
+materials included, held one frame 6 to 32 ms before; after, the longest took 3.8 ms of
+one frame, when the skin buffers grew, and the others logged at most 1.6. The log line now says
+over how many frames an install went and the most it took in one.
 
 ## Which graphics card
 
@@ -931,7 +973,8 @@ the NVIDIA Control Panel fixed it). Three things handle it now:
   discrete before integrated and Vulkan before DX12, each failure written to the log
   ([gpu_context.rs](../crates/sjk-viewer/src/gpu_context.rs), `open_device`).
 - **A message when nothing opens.** A start that fails shows a dialog with the error and
-  what to try (setting `sjk.exe` to the fast card, updating the driver) before the
+  what to try (setting `sjk.exe` to the fast card, updating the driver; for a game that was
+  not found, where to extract SJK instead, `start_failure_text`) before the
   game closes, as well as the crash report (`main.rs`, `show_start_failure`); a release
   build on Windows has no console. `SJK_NO_START_DIALOG` set leaves the dialog out, for
   unattended runs: the release's package smoke check, whose client fails on purpose,
@@ -1169,6 +1212,13 @@ frees, after the first map. Measured on Sol's PC (RTX 5080, Vanilla, 30/11/2026)
   now shared by the whole process by path and content, held weakly, and parsed under
   one lock ([player_assets.rs](../crates/sjk-viewer/src/player_assets.rs)
   `shared_gla`): one copy.
+- Every rig model kept each installed emote's clip baked onto its own skeleton, twice:
+  1.1 GB of the heap with 28 bots on ffa3 and Sol's packs installed (22/12/2026). The
+  clips are now played from the model they were made on
+  ([rig-models.md](rig-models.md)), and a track that never changes keeps one key:
+  3799 and 3665 to 2612 and 2409 MiB private in play there (`live_map_memory`, two runs
+  each). It grew with every different rig model seen until the game closed: 8 to 13 GB
+  after some hours in players' logs of December 2026.
 - A model's mesh (`PlayerPreview::mesh`) is an `Arc` shared by its slot, body and limb
   copies instead of a deep copy each (0.6 MiB a retail model, more for community ones),
   and a new body or limb copy takes the place of an idle copy of a model no one wears
@@ -1354,6 +1404,12 @@ process's RAM in Task Manager.
   level) from the old RGBA upload and from the R8 one, for all eight atlases and a
   distance field, with no pixel different. The emoji atlas stays RGBA (colour
   pictures) and the wide-glyph atlas was already R8.
+- A vector glyph's quad reaches one pixel past its ink on every side, into the atlas's
+  gutter ([text.rs](../crates/sjk-viewer/src/text.rs) `with_soft_edge`, 22/12/2026), so
+  its anti-aliased edge is drawn. Quads as tight as the ink cut it off: at 1080p the
+  stems of small text were one pixel or two by where they fell, and a stroke thinner than
+  a pixel (an `i`, an apostrophe) between two pixel centres was missing ("ident ty"). The
+  game's bitmap fonts keep tight quads, as their letters touch in the atlas.
 - Work on the render thread after a world is built runs inside wgpu error scopes
   ([gpu_guard.rs](../crates/sjk-viewer/src/gpu_guard.rs)) where it can fail alone: the
   menu stage's model (the creator's head, torso and legs), which then is not shown and
@@ -1367,8 +1423,7 @@ process's RAM in Task Manager.
   crash report says which texture a small card could not take; wgpu's own said only
   `Out of Memory` (Vin's crash in the main menu, 21/10/2026).
 - A lost device is named for what it is (`gpu_guard::watch_device_loss`, since
-  13/12/2026). When the driver gives up on the device (mostly a 3 to 6 GB card at the
-  end of its video memory), wgpu drops the errors that follow and only calls the
+  13/12/2026). When the device is lost, wgpu drops the errors that follow and only calls the
   device-lost callback, which SJK did not set: the next buffer SJK made was silently
   invalid and its first use panicked with "Buffer with '...' label is invalid", a
   different crash group for each buffer (about 130 hub reports: 'SJK immutable Q3
@@ -1382,6 +1437,20 @@ process's RAM in Task Manager.
   reported the same way by the crash report's hook, with its own place and message
   below ([Crash reports](identity.md#crash-reports)). Not tried on a real loss: SJK
   cannot cause one on purpose.
+- Most losses were none. Of 20 `GPU device lost` reports read on 22/12/2026, 19 said
+  `Unexpected error variant (driver implementation is at fault)`, on cards far below their
+  budget as well as full ones, within about a second of a map's first frames or in a
+  stall. On Windows wgpu-hal 30 waits at most a second for the window's next image and
+  takes a wait that ran out for a lost device, so a GPU busy for over a second closed the
+  game (with vsync off; with it on the same stall is a harmless timeout). wgpu's fix
+  (gfx-rs/wgpu#11000) is in no release yet. Until it is, SJK waits itself for the frame
+  that image hangs on, the one shown two before, in turns of 250 ms
+  ([frame_lag.rs](../crates/sjk-viewer/src/frame_lag.rs)): a turn that runs out gives the
+  frame up (`FrameStatus::Skip`), and the next one looks again before it draws, so a card
+  far behind gets no more work. Tried with a small program that keeps an RTX 5080 busy
+  for 2.5 s, not in the game: with vsync off the device was lost every time without the
+  wait and never with it, and the frame rate was the same within the noise (1 to 2 %).
+  A real loss still ends the game as above.
 - At start SJK reads the card's video memory before the first map
   ([video_memory.rs](../crates/sjk-viewer/src/video_memory.rs), through
   [sjk-gpu-memory](../crates/sjk-gpu-memory/src/lib.rs): DXGI's high-performance
@@ -1528,7 +1597,9 @@ second build: about 3 s in release, 1.4 s of it hidden behind the file read, abo
 The world shots above build their client from a fresh profile, whose renderer cvars are
 their defaults: the Experimental preset, not the SJK (recommended) one players start on.
 `SJK_SHOT_CVARS` (`name=value`, comma separated) sets more cvars on any world shot's
-profile, after the shot's own (`world_shot::world_input`).
+profile, after the shot's own (`world_shot::world_input`). That profile
+shows nothing on the Discord status of whoever runs the shot (it did until 22/12/2026) and
+registers no identity.
 `low_end_vram_audit` (`world_shot_vram.rs`) builds each map at each preset
 (`graphics_quality::preset_cvars`) and texture detail and prints every label, the
 allocator's reserved bytes and what DXGI says the process uses (`VideoMemory::usage`);
@@ -5695,6 +5766,18 @@ it as sand-coloured cut-outs, as if the fog were see-through (hub reports #179, 
 uses it ([fog_volumes.rs](../crates/sjk-viewer/src/fog_volumes.rs) `Table::global_color`,
 [frame_target.rs](../crates/sjk-viewer/src/frame_target.rs) `world_load`); maps without
 global fog keep the night tint, and boxes and clouds still cover the clear as before.
+
+### Fog colours are display values
+
+A `fogparms` colour is what the reference writes to the screen, as a texture's texels are,
+and SJK's scene holds linear light, so `GpuFog::new`
+([fog_volumes.rs](../crates/sjk-viewer/src/fog_volumes.rs)) decodes it once, for brush fogs,
+the global fog and the clear colour. Until 22/12/2026 it was used undecoded: every map fog
+was too bright (0.5 showed as 188 instead of 127). JoF's `bendu_sum_ladder` made it plain:
+its pit's fog is 0.5 and its sky portal shows a flat grey box of texels 128 from down there,
+so the sky stood out dark against the walls and trees that should fade into it (Neffie's
+report). The ignored shots `bendu_summit_pit_sky` and `taspir1_global_fog`
+([world_shot_fog_volume.rs](../crates/sjk-viewer/src/world_shot_fog_volume.rs)) draw both kinds.
 
 ## UI ownership
 

@@ -620,8 +620,7 @@ impl Panel {
         if let Some(tier) = crate::kyber::reward(kind.id) {
             let words = crate::kyber::reward_line(tier);
             let size = 20.0;
-            let wide =
-                crate::text::display_width(words, size) * crate::text::style::current().scale;
+            let wide = crate::text::styled_display_width(words, size);
             let left = middle - (wide + 26.0) * 0.5;
             let [gx, gy] = frame.point(left + 9.0, y + 56.0);
             crate::holocrons::gem::draw(
