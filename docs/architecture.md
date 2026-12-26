@@ -66,6 +66,14 @@ entry order, CRCs and zero-length filtering. It does not visit/decompress every
 payload during connection; normal asset reads remain responsible for payload and
 local-header validation. See [pk3_fingerprint.rs](../crates/sjk-vfs/src/pk3_fingerprint.rs).
 
+A file system refuses files above its ceiling (256 MiB by default, 1 GiB in the client,
+`SJK_MAX_ASSET_MIB` to change it). Maps are the exception: a `.bsp` may be as large as
+its 32-bit offsets allow (4 GiB), so the client and the dedicated server load the same
+ones. Offsets and lengths in its header are read as unsigned. Curved surfaces and brush
+polygons reaching beyond 65,535 units are cut from windings of 131,071 units
+([patch_geometry.rs](../crates/sjk-bsp/src/patch_geometry.rs), `winding_extent`); all
+others keep the reference's size and so its exact collision.
+
 Each PK3 is opened once however many file systems mount it
 ([pk3_source.rs](../crates/sjk-vfs/src/pk3_source.rs), `Pk3Source::shared`): the menu, the
 world being joined, a map change and a server's list of packs share the archive and its

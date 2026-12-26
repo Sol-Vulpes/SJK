@@ -23,18 +23,10 @@ pub(super) fn parse_header(data: &[u8]) -> Result<[Lump; HEADER_LUMPS], BspError
     }; HEADER_LUMPS];
     for (index, kind) in LumpKind::ALL.into_iter().enumerate() {
         let base = 8 + index * 8;
-        let wire_offset = read_i32(data, base);
-        let wire_length = read_i32(data, base + 4);
-        let offset = usize::try_from(wire_offset).map_err(|_| BspError::NegativeLump {
-            lump: kind,
-            offset: wire_offset,
-            length: wire_length,
-        })?;
-        let length = usize::try_from(wire_length).map_err(|_| BspError::NegativeLump {
-            lump: kind,
-            offset: wire_offset,
-            length: wire_length,
-        })?;
+        // Unsigned, so a file of 2 to 4 GB still finds its lumps. A negative value from a
+        // damaged file becomes one past the end, refused below.
+        let offset = read_u32(data, base) as usize;
+        let length = read_u32(data, base + 4) as usize;
         let end = offset
             .checked_add(length)
             .filter(|end| *end <= data.len())
@@ -193,4 +185,28 @@ pub(super) fn parse_brush_sides(data: &[u8], lump: Lump) -> Result<Vec<BrushSide
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lump_offsets_past_two_gigabytes_are_not_negative() {
+        let mut header = vec![0_u8; HEADER_BYTES];
+        header[..4].copy_from_slice(&RBSP_MAGIC);
+        header[4..8].copy_from_slice(&RBSP_VERSION.to_le_bytes());
+        header[8..12].copy_from_slice(&3_000_000_000_u32.to_le_bytes());
+        header[12..16].copy_from_slice(&16_u32.to_le_bytes());
+        // Read as the place it names, which this short file does not reach.
+        assert_eq!(
+            parse_header(&header).unwrap_err(),
+            BspError::LumpOutOfBounds {
+                lump: LumpKind::ALL[0],
+                offset: 3_000_000_000,
+                length: 16,
+                file_bytes: HEADER_BYTES,
+            }
+        );
+    }
 }

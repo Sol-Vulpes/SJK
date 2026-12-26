@@ -258,7 +258,7 @@ impl AssetSourceBackend for Pk3Source {
         let mut bytes = Vec::with_capacity(entry.size().min(usize::MAX as u64) as usize);
         entry
             .by_ref()
-            .take(max_bytes.saturating_add(1))
+            .take(size_limit(path, max_bytes).saturating_add(1))
             .read_to_end(&mut bytes)
             .map_err(|source| VfsError::Io {
                 operation: "decompress PK3 asset",

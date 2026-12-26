@@ -2,7 +2,7 @@
 //! `cm_patch.cpp` (GPL-2.0-only); no renderer LOD or process-global state.
 use super::collision::TraceWork;
 use super::patch_facets::{Builder, Facet};
-use super::patch_geometry::{bounds, flipped};
+use super::patch_geometry::{bounds, flipped, winding_extent};
 use super::patch_grid::Grid;
 use super::{BspError, CollisionTrace, Plane, RenderData, Shader, dot};
 
@@ -63,11 +63,11 @@ impl Patch {
         let grid = Grid::generate(width, height, points)?;
         let points: Vec<_> = grid.columns.iter().flatten().copied().collect();
         let mut bounds = bounds(&points);
+        let builder = Builder::generate(&grid, winding_extent(bounds))?;
         for i in 0..3 {
             bounds[0][i] -= 1.0;
             bounds[1][i] += 1.0;
         }
-        let builder = Builder::generate(&grid)?;
         Ok(Self {
             bounds,
             planes: builder.planes.into_boxed_slice(),
@@ -214,4 +214,44 @@ fn check_plane(plane: Plane, work: &TraceWork, enter: &mut f32, leave: &mut f32)
         *leave = leave.min(((d1 + 0.125) / (d1 - d2)).min(1.0));
     }
     Some(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An arch of 3 by 3 control points at `x`.
+    fn arch(x: f32) -> Patch {
+        let points: Vec<[f32; 3]> = (0..9)
+            .map(|i| {
+                let (across, along) = ((i % 3) as f32, (i / 3) as f32);
+                let height = if i % 3 == 1 { 256.0 } else { 0.0 };
+                [x + across * 128.0, along * 128.0, height]
+            })
+            .collect();
+        let shader = Shader {
+            name: b"textures/test/arch".as_slice().into(),
+            surface_flags: 0,
+            content_flags: 1,
+        };
+        Patch::generate(3, 3, &points, &shader).unwrap()
+    }
+
+    #[test]
+    fn a_patch_beyond_the_stock_world_keeps_its_facets() {
+        let near = arch(0.0);
+        assert!(!near.facets.is_empty());
+        for x in [70_000.0, 100_000.0, -100_000.0] {
+            assert_eq!(arch(x).facets.len(), near.facets.len(), "at {x}");
+        }
+    }
+
+    #[test]
+    fn only_geometry_beyond_the_stock_world_gets_larger_windings() {
+        use crate::patch_geometry::{LARGE_MAP_BOUNDS, MAP_BOUNDS};
+        let extent = |x: f32| winding_extent([[-8.0, 0.0, 0.0], [x, 8.0, 8.0]]);
+        assert_eq!(extent(64.0), MAP_BOUNDS);
+        assert_eq!(extent(65_535.0), MAP_BOUNDS);
+        assert_eq!(extent(65_536.0), LARGE_MAP_BOUNDS);
+    }
 }

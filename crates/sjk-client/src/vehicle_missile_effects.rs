@@ -30,7 +30,7 @@ impl VehicleMissiles {
     fn from_files(files: VehicleFiles, game: &GameState) -> Self {
         let files = Arc::new(files);
         let mut result = Self {
-            table: VehicleTable::new(Arc::clone(&files), VehicleCapacity::REFERENCE),
+            table: VehicleTable::new(Arc::clone(&files), VehicleCapacity::NATIVE),
             files,
             weapons: vec![WeaponPresentation::default()],
             by_model: vec![None; MAX_MODELS],

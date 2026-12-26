@@ -2,7 +2,10 @@
 use super::{Plane, dot};
 
 pub(super) type Point = [f32; 3];
+/// `MAX_MAP_BOUNDS`: half the side of the square a winding is cut from.
 pub(super) const MAP_BOUNDS: f32 = 65535.0;
+/// The same for geometry beyond [`MAP_BOUNDS`], in a world twice as wide each way.
+pub(super) const LARGE_MAP_BOUNDS: f32 = 131_071.0;
 pub(super) const NORMAL_EPSILON: f32 = 0.00015;
 
 pub(super) fn sub(a: Point, b: Point) -> Point {
@@ -62,7 +65,16 @@ pub(super) fn bounds(points: &[Point]) -> [Point; 2] {
     }
     bounds
 }
-pub(super) fn base_winding(plane: Plane) -> Vec<Point> {
+/// The winding size for geometry within `bounds`. Geometry inside the stock world keeps
+/// [`MAP_BOUNDS`], so its collision stays the reference's bit for bit.
+pub(super) fn winding_extent(bounds: [Point; 2]) -> f32 {
+    if bounds.iter().flatten().any(|v| v.abs() > MAP_BOUNDS) {
+        LARGE_MAP_BOUNDS
+    } else {
+        MAP_BOUNDS
+    }
+}
+pub(super) fn base_winding(plane: Plane, extent: f32) -> Vec<Point> {
     let mut axis = 0;
     for i in 1..3 {
         if plane.normal[i].abs() > plane.normal[axis].abs() {
@@ -74,8 +86,8 @@ pub(super) fn base_winding(plane: Plane) -> Vec<Point> {
     up = add(up, scale(plane.normal, -dot(up, plane.normal)));
     normalize(&mut up);
     let origin = scale(plane.normal, plane.distance);
-    let right = scale(cross(up, plane.normal), MAP_BOUNDS);
-    up = scale(up, MAP_BOUNDS);
+    let right = scale(cross(up, plane.normal), extent);
+    up = scale(up, extent);
     vec![
         add(sub(origin, right), up),
         add(add(origin, right), up),

@@ -9,11 +9,6 @@ pub enum BspError {
     },
     InvalidMagic([u8; 4]),
     UnsupportedVersion(i32),
-    NegativeLump {
-        lump: LumpKind,
-        offset: i32,
-        length: i32,
-    },
     LumpOutOfBounds {
         lump: LumpKind,
         offset: usize,
@@ -95,14 +90,6 @@ impl fmt::Display for BspError {
             Self::UnsupportedVersion(version) => {
                 write!(formatter, "unsupported RBSP version {version}")
             }
-            Self::NegativeLump {
-                lump,
-                offset,
-                length,
-            } => write!(
-                formatter,
-                "{lump:?} lump has negative offset/length {offset}/{length}"
-            ),
             Self::LumpOutOfBounds {
                 lump,
                 offset,

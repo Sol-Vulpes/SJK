@@ -197,6 +197,12 @@ impl VehicleCapacity {
         vehicles: 16,
         weapons: 16,
     };
+    /// SJK's own, outside the stock rules. A client uses it on every server: entries are
+    /// numbered in the order they load, so a stock server's first 16 are the same.
+    pub const NATIVE: Self = Self {
+        vehicles: 256,
+        weapons: 256,
+    };
 }
 
 /// `g_vehicleInfo`, `g_vehWeaponInfo` and their counts, for one level.
@@ -681,4 +687,49 @@ fn truncated(value: &[u8], size: usize) -> &[u8] {
 
 fn text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     String::from_utf8_lossy(bytes)
+}
+
+#[cfg(test)]
+mod capacity_tests {
+    use super::*;
+
+    struct Unregistered;
+    impl VehicleRegistry for Unregistered {
+        fn model_index(&mut self, _: &[u8]) -> i32 {
+            0
+        }
+        fn sound_index(&mut self, _: &[u8]) -> i32 {
+            0
+        }
+        fn effect_index(&mut self, _: &[u8]) -> i32 {
+            0
+        }
+        fn print(&mut self, _: &str) {}
+    }
+
+    #[test]
+    fn the_native_table_goes_on_where_the_reference_stops() {
+        let text: String = (1..=40)
+            .map(|i| format!("ship{i}\n{{\nname ship{i}\ntype VH_SPEEDER\n}}\n"))
+            .collect();
+        let files = std::sync::Arc::new(VehicleFiles::from_listing(
+            |_, extension| match extension {
+                ".veh" => vec!["ships.veh".to_owned()],
+                _ => Vec::new(),
+            },
+            |_| Some(text.clone().into_bytes()),
+        ));
+        let load = |capacity| {
+            let mut table = VehicleTable::new(std::sync::Arc::clone(&files), capacity);
+            (1..=40)
+                .map(|i| table.index_for_name(format!("ship{i}").as_bytes(), &mut Unregistered))
+                .collect::<Vec<_>>()
+        };
+        let stock = load(VehicleCapacity::REFERENCE);
+        let native = load(VehicleCapacity::NATIVE);
+        // The default vehicle takes the first of the reference's 16 entries.
+        assert_eq!(stock[..15], native[..15]);
+        assert!(stock[15..].iter().all(Option::is_none));
+        assert!(native.iter().all(Option::is_some));
+    }
 }

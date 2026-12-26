@@ -1,7 +1,7 @@
 //! Load-time polygons of the convex brush boundaries retained in a BSP.
 use super::{
     Bsp, Plane,
-    patch_geometry::{base_winding, chop, flipped},
+    patch_geometry::{base_winding, chop, flipped, winding_extent},
 };
 
 impl Bsp {
@@ -27,7 +27,13 @@ impl Bsp {
 }
 
 fn polygon(face: Plane, boundaries: impl Iterator<Item = Plane>) -> Vec<[f32; 3]> {
-    let mut points = base_winding(face);
+    let boundaries: Vec<Plane> = boundaries.collect();
+    // A brush reaches beyond the stock world only if one of its planes does.
+    let farthest = boundaries
+        .iter()
+        .chain([&face])
+        .fold(0.0_f32, |far, plane| far.max(plane.distance.abs()));
+    let mut points = base_winding(face, winding_extent([[farthest; 3]; 2]));
     for plane in boundaries {
         // Redundant coplanar sides describe the same boundary, not an empty
         // brush. The collision winding helper otherwise discards all-on points.

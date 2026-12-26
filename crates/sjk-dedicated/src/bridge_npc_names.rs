@@ -17,11 +17,6 @@ use sjk_game_jka::vehicle_parms::VehicleCapacity;
 
 /// The level's entities outside the stock rules: sixteen times the stock budget.
 const NATIVE_ENTITY_BUDGET: usize = 16 * sjk_game_jka::entity_pool::JKA_PROFILE_BUDGET;
-/// The vehicle table outside the stock rules.
-const NATIVE_VEHICLES: VehicleCapacity = VehicleCapacity {
-    vehicles: 256,
-    weapons: 256,
-};
 
 impl NativeGame {
     /// The NPC definitions the level spawns from: the stock ones, or the native ones.
@@ -38,7 +33,7 @@ impl NativeGame {
         if self.stock_rules() {
             VehicleCapacity::REFERENCE
         } else {
-            NATIVE_VEHICLES
+            VehicleCapacity::NATIVE
         }
     }
 

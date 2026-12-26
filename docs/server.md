@@ -606,6 +606,10 @@ rider, vehicle-type and team checks. Empty vehicles marked `SUSPENDED` also allo
 boarding while standing on them, including fighters and walkers. These are
 server decisions; a client connected to another server uses that server's rules.
 
+A level holds 256 vehicle types and 256 vehicle weapons (`VehicleCapacity::NATIVE`), or
+multiplayer's 16 of each with `g_stockRules 1`. The client's own tables hold 256 on every
+server: entries are numbered as they load, so a stock server's 16 keep their numbers.
+
 With `g_stockRules 0` (the default), `npc spawn sand_creature` and
 `npc spawn sand_creature_fast` use native burrowing AI. Set the rule before
 loading the map; the NPC roster keeps that selection for the map's lifetime.

@@ -28,6 +28,9 @@ use md4::{Digest, Md4};
 use pk3_source::Pk3Source;
 
 const DEFAULT_MAX_ASSET_BYTES: u64 = 256 * 1024 * 1024;
+/// A map may be as large as its format allows (32-bit offsets), whatever the ceiling for
+/// other files: a server and its clients must agree on which maps they can load.
+const MAX_MAP_BYTES: u64 = u32::MAX as u64;
 
 static NEXT_GENERATION_ID: AtomicU64 = AtomicU64::new(1);
 static LIVE_GENERATIONS: AtomicUsize = AtomicUsize::new(0);
@@ -682,7 +685,17 @@ impl AssetSourceBackend for DirectorySource {
     }
 }
 
+/// The ceiling for `path`: a map's own, else the file system's.
+fn size_limit(path: &VirtualPath, maximum: u64) -> u64 {
+    if path.as_str().ends_with(".bsp") {
+        maximum.max(MAX_MAP_BYTES)
+    } else {
+        maximum
+    }
+}
+
 fn ensure_size(path: &VirtualPath, actual: u64, maximum: u64) -> Result<(), VfsError> {
+    let maximum = size_limit(path, maximum);
     if actual > maximum {
         return Err(VfsError::AssetTooLarge {
             path: path.clone(),
@@ -1030,5 +1043,50 @@ mod mount_contains_tests {
                 .mount_contains(lower, "tool/manifest.json")
                 .unwrap()
         );
+    }
+}
+
+#[cfg(test)]
+mod map_size_tests {
+    use super::*;
+    use std::io::Write as _;
+
+    #[test]
+    fn a_map_is_read_whole_above_the_ceiling_for_other_files() {
+        let path = std::env::temp_dir().join(format!(
+            "sjk-vfs-map-size-{}-{:?}.pk3",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        {
+            let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+            for name in ["maps/packed.bsp", "textures/packed.tga"] {
+                zip.start_file(name, zip::write::SimpleFileOptions::default())
+                    .unwrap();
+                zip.write_all(&[7_u8; 5_000]).unwrap();
+            }
+            zip.finish().unwrap();
+        }
+        let mut vfs = VirtualFileSystem::with_max_asset_bytes(100);
+        vfs.mount_pk3(&path).unwrap();
+        vfs.mount_memory(
+            "memory",
+            [
+                ("maps/Loose.BSP", vec![7_u8; 5_000]),
+                ("textures/loose.tga", vec![7_u8; 5_000]),
+            ],
+        )
+        .unwrap();
+        for map in ["maps/packed.bsp", "maps/loose.bsp"] {
+            assert_eq!(vfs.read(map).unwrap().unwrap().bytes.len(), 5_000, "{map}");
+        }
+        for other in ["textures/packed.tga", "textures/loose.tga"] {
+            assert!(
+                matches!(vfs.read(other), Err(VfsError::AssetTooLarge { .. })),
+                "{other}"
+            );
+        }
+        drop(vfs);
+        std::fs::remove_file(&path).unwrap();
     }
 }

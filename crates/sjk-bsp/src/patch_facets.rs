@@ -16,8 +16,9 @@ pub(super) struct Facet {
     pub borders: Box<[Border]>,
 }
 
-#[derive(Default)]
 pub(super) struct Builder {
+    /// Size of the windings the facets are cut from ([`winding_extent`]).
+    extent: f32,
     pub planes: Vec<Plane>,
     pub facets: Vec<Facet>,
 }
@@ -61,8 +62,12 @@ impl Builder {
         })
     }
 
-    pub fn generate(grid: &Grid) -> Result<Self, &'static str> {
-        let mut out = Self::default();
+    pub fn generate(grid: &Grid, extent: f32) -> Result<Self, &'static str> {
+        let mut out = Self {
+            extent,
+            planes: Vec::new(),
+            facets: Vec::new(),
+        };
         let width = grid.width().saturating_sub(1);
         let height = grid.height().saturating_sub(1);
         let mut cells = vec![[None; 2]; width * height];
@@ -208,7 +213,7 @@ impl Builder {
                 inward: front && !back,
             });
         }
-        let mut winding = base_winding(self.planes[surface]);
+        let mut winding = base_winding(self.planes[surface], self.extent);
         for border in &borders {
             let p = self.planes[border.plane];
             chop(&mut winding, if border.inward { p } else { flipped(p) });
@@ -218,7 +223,7 @@ impl Builder {
         }
         let b = bounds(&winding);
         if (0..3).any(|i| {
-            b[1][i] - b[0][i] > MAP_BOUNDS || b[0][i] >= MAP_BOUNDS || b[1][i] <= -MAP_BOUNDS
+            b[1][i] - b[0][i] > self.extent || b[0][i] >= self.extent || b[1][i] <= -self.extent
         }) {
             return Ok(());
         }

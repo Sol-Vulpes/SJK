@@ -137,7 +137,7 @@ impl Rides {
             },
         );
         Self {
-            table: VehicleTable::new(Arc::new(files), VehicleCapacity::REFERENCE),
+            table: VehicleTable::new(Arc::new(files), VehicleCapacity::NATIVE),
             collision_models: collision_models::Models::new(),
             templates: Vec::new(),
             piloting: None,
