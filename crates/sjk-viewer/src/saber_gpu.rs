@@ -91,9 +91,6 @@ pub(crate) struct Runtime {
     /// How many times `saber_loadall` had asked for every signature when these skins last
     /// asked ([`crate::blade_load_all::asked`]); 0 for not since they loaded.
     load_all_asked: u64,
-    /// The blade shader loader asked for every loaded signature not kept on this PC
-    /// ([`Self::loader_ask`]); false again when the skins load again.
-    loader_asked: bool,
     /// The revision of the worn skins last asked for ahead ([`Self::build_ahead`]); 0 for
     /// none since the skins loaded.
     ahead_asked: u64,
@@ -205,7 +202,6 @@ impl BuildQueue {
                             if let Some(Some(built)) = signed.built.get() {
                                 builder.build_menu(signed.signature, built);
                             }
-                            crate::blade_shader_loader::built(signed.signature.id);
                             if wanted != WANTED_NOW {
                                 // A rest, so the game keeps its frames and its connection
                                 // (round 20: building several at once at launch stuttered it).
@@ -949,7 +945,6 @@ impl Runtime {
             signatures: signatures.clone(),
             signed: Vec::new(),
             load_all_asked: 0,
-            loader_asked: false,
             ahead_asked: 0,
             trails,
             ribbons: crate::saber_ribbons::Gpu::new(device, camera_layout, format),
@@ -998,7 +993,6 @@ impl Runtime {
         self.signed = signed;
         // Skins loaded since `saber_loadall` asked: theirs are asked for too.
         self.load_all_asked = 0;
-        self.loader_asked = false;
         self.ahead_asked = 0;
         // The skins' slots only: the black pair sits after them (2026.1021.2 lost it here,
         // black blades drawn with the neutral pair's opaque squares).
@@ -1092,56 +1086,6 @@ impl Runtime {
             ));
         }
         self.ahead_asked = 0;
-        self.loader_asked = false;
-        crate::blade_shader_loader::pause();
-    }
-
-    /// The blade shader loader's count ([`crate::blade_shader_loader`]): the loaded
-    /// signatures (each once, though several skins draw one) built this run or kept on this
-    /// PC, and how many are loaded.
-    pub(crate) fn loader_count(&self) -> (usize, usize) {
-        let mut built = std::collections::HashMap::new();
-        for signed in self.signed.iter().flatten() {
-            *built.entry(signed.signature.id).or_insert(false) |= signed.built.get().is_some();
-        }
-        let built_now = built.values().filter(|built| **built).count();
-        let kept = crate::blade_shader_loader::kept_of(
-            built
-                .iter()
-                .filter(|(_, built)| !**built)
-                .map(|(id, _)| *id),
-        );
-        (built_now + kept, built.len())
-    }
-
-    /// The loader's Load: ask once (again after the skins load again) for every loaded
-    /// signature neither built nor kept on this PC, with the lowest urgency. The one
-    /// background builder takes them one at a time with a rest between.
-    pub(crate) fn loader_ask(&mut self) {
-        if self.loader_asked || self.signed.is_empty() {
-            return;
-        }
-        self.loader_asked = true;
-        let mut asked = 0;
-        for signed in self.signed.iter().flatten() {
-            if signed.built.get().is_none()
-                && !crate::blade_shader_loader::kept(signed.signature.id)
-            {
-                self.builds.ask(signed, WANTED_LATER);
-                asked += 1;
-            }
-        }
-        crate::log::progress(format_args!(
-            "blade shader loader: {asked} blade shaders asked for"
-        ));
-    }
-
-    /// The loader's Pause: the builds waiting that are not wanted now are dropped (the one
-    /// under way ends first), and the blades worn are asked for again.
-    pub(crate) fn loader_pause(&mut self) {
-        self.builds.drop_background();
-        self.ahead_asked = 0;
-        self.loader_asked = false;
     }
 
     /// Whether skin `index` draws as it looks in the menus: it has no signature, or its own

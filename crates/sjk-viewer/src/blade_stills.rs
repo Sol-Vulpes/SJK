@@ -895,8 +895,8 @@ pub(crate) struct Stills {
 }
 
 impl Stills {
-    /// The builds the menus asked for were dropped (a game joined, the blade shader
-    /// loader's Pause: [`crate::saber_gpu::Runtime::leave_menu_builds`]): forget which
+    /// The builds the menus asked for were dropped (a game joined:
+    /// [`crate::saber_gpu::Runtime::leave_menu_builds`]): forget which
     /// skins' pipelines were asked for, so a picture still wanted is asked for again.
     /// Remembered, a picture whose build was dropped was never asked for again, its loop
     /// never baked, and the background walk skipped it on every round (Sol's review of

@@ -35,8 +35,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Collection: a kyber's blade stays on its tile when the pointer is on it. Until its picture was ready the blade slid onto the tiles beside it; menus with many of these blades also cost the graphics card less _(Sol, after headshotsmcgee117's report)_
 - Map fog has the colour its map gives it: every map's fog was too bright, so a sky made to match it stood out dark against the fogged walls, as down in the pit of BenduSummit; distant walls in fog are now darker, as in the original game _(Sol, after Neffie's report)_
 - A crash report carries the lines of the game that crashed, never those of an older session, and a build made from the source names its commit _(Sol)_
-- New blade shader loader on the main menu: while some blades' shaders are not loaded on your PC (on a first start, all of them), a card shows how many are loaded (22/300) and lets you Load them here, one at a time, or Pause; it recommends `cg_stockBlades` 1 in games until all are loaded, and does not show again once they are _(Kushina)_
-- Blade shaders built while you play hold the game up less: they compile with a cache of their own, so the game's own pictures never wait behind a blade being built (issue #509); blades not on screen build one at a time with a rest between; and the blade shaders the Collection or `saber_loadall` asked for in the menus stop building once you join a game _(Kushina)_
+- Blade shaders built while you play hold the game up less: they compile with a cache of their own, so the game's own pictures never wait behind a blade being built (issue #509); blades not on screen build one at a time with a rest between; and the blade shaders the Collection or `saber_loadall` asked for in the menus stop building once you join a game _(Kushina, PR #516)_
 
 ## 2026.1222.1 (Beta) | 22/12/2026
 

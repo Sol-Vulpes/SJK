@@ -152,12 +152,6 @@ impl GpuState {
             self.small_card_notice_choice(choice);
             return;
         }
-        // And the blade shader loader.
-        if !console_open && self.blade_loader_card.is_open() {
-            let choice = self.blade_loader_card.handle_key(&event);
-            self.blade_loader_choice(choice);
-            return;
-        }
         // And the effects gallery.
         if !console_open && self.ui_effects_gallery.card.is_open() {
             let choice = self.ui_effects_gallery.card.handle_key(&event);

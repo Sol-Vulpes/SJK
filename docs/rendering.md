@@ -689,8 +689,11 @@ run is handed back to it in the next, so a pipeline built once does not start fr
   for all, a blade build on its builder thread (3.5 to 25 s on a first compile) held every
   pipeline the render thread made meanwhile: a player joining with a model not seen yet, a
   map material coming into view. The frame waited for the blade, 15.8 s in issue #509's log,
-  and Windows ended the game as hung (`0xCFFFFFFF`). Deleting the file is safe; the first
-  start after this change compiles each blade once more.
+  and Windows ended the game as hung (`0xCFFFFFFF`). While the file does
+  not exist it starts from the first cache's (`read_or_seed`; same card and driver, and the
+  blades built before are in it), so no blade is compiled again for the change. Over 256 MiB
+  it is emptied rather than removed, or it would start from the first's again. Deleting it
+  is safe.
 
 On the RTX 5080 of Sol's logs of 08/11/2026 most signature builds took about 20 ms, with the
 driver's own cache warm; Abyssal Eye and Eclipse took 6.8 and 8.2 s in one run and 25 ms in the
@@ -716,9 +719,8 @@ urgency whenever that set changes, so the second builder makes them while the ma
 plays, and a blade first drawn finds its pipelines ready instead of drawing plain until its
 build ends. A blade drawn meanwhile moves its build up to "now". Blades `cg_stockBlades` draws
 stock are left out; a duel's stock blades are not, as the skins come back after it. Nothing
-else is built ahead: never every signature (only `saber_loadall`, the main menu's
-[blade shader loader](sjk-ui.md#blade-shader-loader) when the player chooses Load, and the
-world shots' `build_every_signature` ask for them all), and the Collection's pictures still ask for theirs
+else is built ahead: never every signature (only `saber_loadall` and the world shots'
+`build_every_signature` ask for them all), and the Collection's pictures still ask for theirs
 when they are drawn.
 
 Only one builder ever builds what is not wanted now (18/12/2026, issue #509): the others wait

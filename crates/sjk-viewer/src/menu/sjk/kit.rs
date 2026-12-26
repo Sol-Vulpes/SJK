@@ -550,22 +550,6 @@ pub(crate) fn slider(
     );
 }
 
-/// A progress bar over `rect` (frame pixels): a slider's track, gold up to `ratio`,
-/// without a knob.
-pub(crate) fn progress(canvas: &mut MenuCanvas, frame: &Frame, rect: [f32; 4], ratio: f32) {
-    let [x, y, width, height] = rect;
-    pill(canvas, frame, rect, color::alpha(color::holo(), 0.22));
-    let ratio = ratio.clamp(0.0, 1.0);
-    if ratio > 0.0 {
-        pill(
-            canvas,
-            frame,
-            [x, y, (width * ratio).max(height), height],
-            color::gold(),
-        );
-    }
-}
-
 /// The mark of a slider's default on its track (see [`slider`], drawn after this
 /// so its knob covers the mark when the value is the default): a short tick across
 /// the track at `ratio`, so the player sees where stock is and how far they are
