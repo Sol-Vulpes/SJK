@@ -3500,6 +3500,8 @@ impl GpuState {
             self.camera_position,
             crate::card_outline::Group::ALL
                 .map(|group| self.model_material_overrides.outline(group)),
+            self.model_material_overrides
+                .force(crate::duel_ghost::SHADER),
         );
         // The smoke ribbons move on to this frame, then are drawn with the blades.
         let ribbons_then = self

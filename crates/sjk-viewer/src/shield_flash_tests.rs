@@ -64,6 +64,8 @@ fn body_shield_gpu_comparison() {
                 gpu.camera_position,
                 crate::card_outline::Group::ALL
                     .map(|group| gpu.model_material_overrides.outline(group)),
+                gpu.model_material_overrides
+                    .force(crate::duel_ghost::SHADER),
             );
             assert!(!overlays.is_empty() || passes == 0);
             assert_eq!(ranges.len(), passes);

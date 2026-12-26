@@ -70,6 +70,9 @@ struct Submission {
     material: Option<usize>,
     no_depth: bool,
     forced_alpha: bool,
+    /// The body in one material of another look: its own blended surfaces are left out
+    /// ([`Figure`]).
+    figure: bool,
 }
 
 impl Submission {
@@ -77,7 +80,47 @@ impl Submission {
         material: None,
         no_depth: false,
         forced_alpha: false,
+        figure: false,
     };
+}
+
+/// Which of a body's surfaces a figure or an outline's mask draws, one material in the
+/// place of all of theirs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Figure {
+    /// Those whose own material is not blended: a glow plane or an effect card showed as a
+    /// whole flat sheet. Alpha-tested ones stay, as many models test the alpha of the body
+    /// itself (Sharad Hett's body, head and legs; Sol's review of PR #525).
+    Solid,
+    /// Every one: the model is blended everywhere (a ghost) and would not show at all.
+    Whole,
+}
+
+impl Figure {
+    /// For a body whose visible surfaces' own materials are `blended` (`None`: no material).
+    fn of(mut blended: impl Iterator<Item = Option<bool>>) -> Self {
+        if blended.any(|blended| blended != Some(true)) {
+            Self::Solid
+        } else {
+            Self::Whole
+        }
+    }
+
+    /// [`Self::of`] `draws`, of which `visible` hides some.
+    fn of_draws(runtime: &Runtime, draws: &[ActorDraw], visible: &[bool]) -> Self {
+        Self::of(
+            draws
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| visible.get(*index).copied().unwrap_or(true))
+                .map(|(_, surface)| runtime.material_blended(surface.material)),
+        )
+    }
+
+    /// Whether it draws a surface whose own material is `blended`.
+    fn draws(self, blended: Option<bool>) -> bool {
+        self == Self::Whole || blended != Some(true)
+    }
 }
 
 /// Reused fixed-capacity opaque and blended entity draw lists.
@@ -102,7 +145,10 @@ impl Queue {
 
     /// Rebuild draw references without cloning meshes or growing storage. Overrides
     /// drawn with one of `outlines` (the player outlines' mask materials) go to
-    /// [`Self::outline`].
+    /// [`Self::outline`]. Those and the ones drawn with `figure` (the duel figure,
+    /// [`crate::duel_ghost`]) leave out the body's blended surfaces ([`Figure`]): a glow
+    /// plane or an effect card showed as a whole sheet in the figure's blue or the
+    /// outline's ring.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn rebuild(
         &mut self,
@@ -115,6 +161,7 @@ impl Queue {
         instances: &[ActorInstance],
         camera: Vec3,
         outlines: [usize; 3],
+        figure: Option<usize>,
     ) {
         self.opaque.clear();
         self.blended.clear();
@@ -158,8 +205,10 @@ impl Queue {
                 .material
                 .filter(|material| outlines.contains(material))
             {
+                let figure = Figure::of_draws(runtime, draws, visible);
                 for (index, surface) in draws.iter().enumerate() {
                     if visible.get(index).copied().unwrap_or(true)
+                        && figure.draws(runtime.material_blended(surface.material))
                         && self.outline.len() < self.outline.capacity()
                     {
                         self.outline.push(Draw {
@@ -179,6 +228,7 @@ impl Queue {
                 material: entry.material,
                 no_depth: entry.no_depth,
                 forced_alpha: entry.forced_alpha,
+                figure: entry.material.is_some() && entry.material == figure,
             };
             self.append_mesh(
                 runtime,
@@ -232,9 +282,14 @@ impl Queue {
             material: override_material,
             no_depth,
             forced_alpha,
+            figure,
         } = submission;
+        let figure = figure.then(|| Figure::of_draws(runtime, draws, visible));
         for (index, surface) in draws.iter().enumerate() {
-            if !visible.get(index).copied().unwrap_or(true) {
+            if !visible.get(index).copied().unwrap_or(true)
+                || figure
+                    .is_some_and(|figure| !figure.draws(runtime.material_blended(surface.material)))
+            {
                 continue;
             }
             let material = override_material.unwrap_or(surface.material);
@@ -325,5 +380,28 @@ pub(crate) fn append_override_ranges(
             no_depth: entry.no_depth,
             forced_alpha: entry.forced_alpha,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_figure_leaves_out_blended_surfaces_and_keeps_the_rest() {
+        // A body, a surface with no material and a glow plane. An alpha-tested surface
+        // is not blended: it counts as the body.
+        let figure = Figure::of([Some(false), None, Some(true)].into_iter());
+        assert_eq!(figure, Figure::Solid);
+        assert!(figure.draws(Some(false)));
+        assert!(figure.draws(None));
+        assert!(!figure.draws(Some(true)));
+    }
+
+    #[test]
+    fn a_model_blended_everywhere_is_drawn_whole() {
+        let figure = Figure::of([Some(true), Some(true)].into_iter());
+        assert_eq!(figure, Figure::Whole);
+        assert!(figure.draws(Some(true)));
     }
 }

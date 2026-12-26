@@ -8,7 +8,9 @@
 //! in free-for-all, duel or power duel, while spectating freely (a followed player's
 //! team counts as the viewer's), nor a dead, cloaked or mind-tricking player. Each
 //! outlined player costs one more draw of their body into a one-channel mask and the
-//! ring's lookups inside a box around them, so a full server stays cheap.
+//! ring's lookups inside a box around them, so a full server stays cheap. The
+//! body's blended surfaces stay out of the mask: a glow plane or an effect card was
+//! ringed as a whole sheet ([`crate::entity_materials::Queue::rebuild`]).
 //!
 //! The box hunt's mark (Sol's request, 29/10/2026) is ringed in the enemies' red for
 //! a hunter who sees them, in every game type and whatever `cg_teamOutline` says
