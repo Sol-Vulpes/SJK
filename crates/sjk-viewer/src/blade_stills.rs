@@ -894,6 +894,18 @@ pub(crate) struct Stills {
     pub(crate) baked: u64,
 }
 
+impl Stills {
+    /// The builds the menus asked for were dropped (a game joined:
+    /// [`crate::saber_gpu::Runtime::leave_menu_builds`]): forget which
+    /// skins' pipelines were asked for, so a picture still wanted is asked for again.
+    /// Remembered, a picture whose build was dropped was never asked for again, its loop
+    /// never baked, and the background walk skipped it on every round (Sol's review of
+    /// #516). Asking again for one built or building costs nothing.
+    pub(crate) fn forget_build_asks(&mut self) {
+        self.asked.clear();
+    }
+}
+
 impl crate::GpuState {
     /// This frame's pictures: take the swatches' wishes, keep the slots they hold, read the
     /// loops on disk and plan the bakes (drawn by [`Self::encode_blade_pictures`]).
@@ -1687,6 +1699,17 @@ mod tests {
         assert_eq!(from, 0, "round again");
         assert_eq!(playing(1, 12.3, 4.0), (0, 0, 0.0));
         assert_ne!(offset_of("saber_sun"), offset_of("saber_moon"));
+    }
+
+    /// A picture asked for before a game was joined, whose build joining dropped, is asked
+    /// for again when the Collection wants it after: the asks are forgotten with the builds.
+    #[test]
+    fn a_picture_whose_build_was_dropped_is_asked_for_again() {
+        let mut stills = Stills::default();
+        assert!(stills.asked.insert("saber_sun"), "asked before the join");
+        assert!(!stills.asked.insert("saber_sun"), "asked once");
+        stills.forget_build_asks();
+        assert!(stills.asked.insert("saber_sun"), "asked again after it");
     }
 
     #[test]

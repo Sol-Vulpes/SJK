@@ -9,6 +9,17 @@
 //! or a damaged one, is dropped by wgpu and the cache starts empty. It is saved, written to a
 //! temporary file then renamed over the old one, 10 s after the last new pipeline and at a
 //! clean exit, by a thread of its own.
+//!
+//! The blade signature builds have a cache of their own ([`of_blades`], `<key>-blades.bin`).
+//! A Vulkan pipeline cache is locked inside the driver while a pipeline is compiled with it,
+//! so with one cache for all, a blade build on its builder thread (3.5 to 25 s on a first
+//! compile) held every pipeline the render thread made meanwhile: a player joining with a
+//! new model, a map's material coming into view. The frame waited for the blade, up to the
+//! 15.8 s seen in issue #509, and Windows ended the game as hung (`0xCFFFFFFF`).
+//!
+//! Until that file exists it starts from the client's ([`read_or_seed`]): the blades built
+//! before they had a cache of their own are in there, for the same card and driver, and are
+//! not compiled again.
 
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -64,6 +75,19 @@ pub(crate) fn read(path: &Path) -> Read {
     }
 }
 
+/// The bytes of the cache file `path`, or while there is none those of `seed`; whether they
+/// are the seed's. Only a missing file is seeded: one emptied at [`MAX_BYTES`]
+/// ([`Disk::save`]), damaged or unreadable starts empty.
+fn read_or_seed(path: &Path, seed: &Path) -> (Read, bool) {
+    match read(path) {
+        Read::Missing => match read(seed) {
+            loaded @ Read::Loaded(_) => (loaded, true),
+            _ => (Read::Missing, false),
+        },
+        found => (found, false),
+    }
+}
+
 /// Write `data` to `path` whole or not at all: into a temporary file beside it, then renamed
 /// over it, so a crash or a second client mid-save never leaves half a file.
 pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
@@ -97,6 +121,8 @@ pub(crate) struct Disk {
     waiting: AtomicU64,
     /// The hash of the data saved last, held while saving so two saves never overlap.
     saved: Mutex<Option<u64>>,
+    /// Whether a missing file is started from another cache's ([`Self::open_seeded`]).
+    seeded: bool,
 }
 
 impl Disk {
@@ -107,8 +133,28 @@ impl Disk {
             return None;
         }
         let read = read(&path);
+        Some(Self::with(device, path, read))
+    }
+
+    /// [`Self::open`], but started from the cache file `seed` while `path` does not exist.
+    fn open_seeded(device: &wgpu::Device, path: PathBuf, seed: &Path) -> Option<(Self, String)> {
+        if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
+            return None;
+        }
+        let (read, from_seed) = read_or_seed(&path, seed);
+        let (mut disk, mut line) = Self::with(device, path, read);
+        disk.seeded = true;
+        if from_seed {
+            line.push_str(&format!(", started from {}", seed.display()));
+        }
+        Some((disk, line))
+    }
+
+    /// `device`'s cache holding what was `read`, saved to `path`, and the log line.
+    fn with(device: &wgpu::Device, path: PathBuf, read: Read) -> (Self, String) {
         let data = match &read {
-            Read::Loaded(bytes) => Some(bytes.as_slice()),
+            // An emptied file ([`Self::save`]) holds nothing to hand over.
+            Read::Loaded(bytes) if !bytes.is_empty() => Some(bytes.as_slice()),
             _ => None,
         };
         // Only ever what `get_data` wrote under this card's key; wgpu checks its header and
@@ -139,8 +185,9 @@ impl Disk {
             touched: AtomicU64::new(0),
             waiting: AtomicU64::new(0),
             saved: Mutex::new(None),
+            seeded: false,
         };
-        Some((disk, line))
+        (disk, line)
     }
 
     /// Note a pipeline made with the cache, for the next save.
@@ -179,8 +226,13 @@ impl Disk {
         if data.len() > MAX_BYTES {
             // The cache only grows: rather than keep a file frozen at what it held when it
             // reached the limit, drop it so the next start fills a fresh one with what is
-            // played now.
-            let removed = std::fs::remove_file(&self.path).is_ok();
+            // played now. A seeded one is emptied instead: removed, it would start from the
+            // client's file again, soon be over the limit again and never be kept.
+            let removed = if self.seeded {
+                write_atomic(&self.path, &[]).is_ok()
+            } else {
+                std::fs::remove_file(&self.path).is_ok()
+            };
             return Some(format!(
                 "pipeline cache: not saved, {} bytes is over {MAX_BYTES}{}",
                 data.len(),
@@ -216,6 +268,21 @@ impl Disk {
 
 /// The client's cache, once [`open_for_client`] made it.
 static DISK: OnceLock<Disk> = OnceLock::new();
+/// The blade signature builds' own cache, opened with [`DISK`].
+static BLADES: OnceLock<Disk> = OnceLock::new();
+
+/// The blade builds' cache file's name beside `name`, the client's.
+fn blades_name(name: &str) -> String {
+    match name.strip_suffix(".bin") {
+        Some(stem) => format!("{stem}-blades.bin"),
+        None => format!("{name}-blades"),
+    }
+}
+
+/// Both caches, the client's then the blades'.
+fn disks() -> impl Iterator<Item = &'static Disk> {
+    DISK.get().into_iter().chain(BLADES.get())
+}
 
 /// Open the client's pipeline cache for `device` on the card `info` describes, in `folder`
 /// (the settings' `cache/`), log what was found, and start the thread that saves it. Once per
@@ -228,7 +295,9 @@ pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, f
         ));
         return;
     };
-    let Some((disk, line)) = Disk::open(device, folder.join(name)) else {
+    let blades = folder.join(blades_name(&name));
+    let client = folder.join(name);
+    let Some((disk, line)) = Disk::open(device, client.clone()) else {
         crate::log::progress(format_args!(
             "pipeline cache: unsupported, {} offers none on {:?}",
             info.name, info.backend
@@ -239,16 +308,21 @@ pub(crate) fn open_for_client(device: &wgpu::Device, info: &wgpu::AdapterInfo, f
     if DISK.set(disk).is_err() {
         return;
     }
+    if let Some((disk, line)) = Disk::open_seeded(device, blades, &client) {
+        crate::log::progress(format_args!("blades' {line}"));
+        let _ = BLADES.set(disk);
+    }
     let spawned = std::thread::Builder::new()
         .name("sjk-pipeline-cache".to_owned())
         .spawn(|| {
             loop {
                 std::thread::sleep(Duration::from_secs(1));
-                if let Some(disk) = DISK.get()
-                    && (disk.settled(SETTLE).is_some() || disk.overdue(LONGEST))
-                    && let Some(line) = disk.save()
-                {
-                    crate::log::progress(format_args!("{line}"));
+                for disk in disks() {
+                    if (disk.settled(SETTLE).is_some() || disk.overdue(LONGEST))
+                        && let Some(line) = disk.save()
+                    {
+                        crate::log::progress(format_args!("{line}"));
+                    }
                 }
             }
         });
@@ -265,13 +339,27 @@ pub(crate) fn of(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
     Some(disk.cache.clone())
 }
 
-/// Save the client's cache if pipelines were made since it was last saved (a clean exit).
+/// The cache the blade signature builds make their pipelines with: their own, so the render
+/// thread never waits on one (see the module's notes); the client's where the blades' could
+/// not be opened, else none.
+pub(crate) fn of_blades(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
+    match BLADES.get().filter(|disk| disk.device == *device) {
+        Some(disk) => {
+            disk.touch();
+            Some(disk.cache.clone())
+        }
+        None => of(device),
+    }
+}
+
+/// Save the caches pipelines were made with since they were last saved (a clean exit).
 pub(crate) fn save_at_exit() {
-    if let Some(disk) = DISK.get()
-        && disk.touched.load(Ordering::Acquire) != 0
-        && let Some(line) = disk.save()
-    {
-        crate::log::progress(format_args!("{line}"));
+    for disk in disks() {
+        if disk.touched.load(Ordering::Acquire) != 0
+            && let Some(line) = disk.save()
+        {
+            crate::log::progress(format_args!("{line}"));
+        }
     }
 }
 
@@ -284,6 +372,14 @@ mod tests {
             std::env::temp_dir().join(format!("sjk-pipeline-cache-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         folder
+    }
+
+    #[test]
+    fn the_blades_have_a_file_of_their_own_beside_the_clients() {
+        assert_eq!(
+            blades_name("wgpu_pipeline_cache_vulkan_4318_11266.bin"),
+            "wgpu_pipeline_cache_vulkan_4318_11266-blades.bin"
+        );
     }
 
     #[test]
@@ -314,6 +410,32 @@ mod tests {
         file.set_len(MAX_BYTES as u64 + 1).unwrap();
         drop(file);
         assert_eq!(read(&path), Read::TooLarge(MAX_BYTES as u64 + 1));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_missing_blades_file_starts_from_the_clients_and_an_emptied_one_does_not() {
+        let folder = folder("seed");
+        std::fs::create_dir_all(&folder).unwrap();
+        let (client, blades) = (folder.join("key.bin"), folder.join("key-blades.bin"));
+        // A first start: neither is there.
+        assert_eq!(read_or_seed(&blades, &client), (Read::Missing, false));
+        std::fs::write(&client, b"the client's").unwrap();
+        assert_eq!(
+            read_or_seed(&blades, &client),
+            (Read::Loaded(b"the client's".to_vec()), true)
+        );
+        // Once saved, its own; emptied at the limit, empty.
+        std::fs::write(&blades, b"the blades'").unwrap();
+        assert_eq!(
+            read_or_seed(&blades, &client),
+            (Read::Loaded(b"the blades'".to_vec()), false)
+        );
+        std::fs::write(&blades, b"").unwrap();
+        assert_eq!(
+            read_or_seed(&blades, &client),
+            (Read::Loaded(Vec::new()), false)
+        );
         let _ = std::fs::remove_dir_all(&folder);
     }
 

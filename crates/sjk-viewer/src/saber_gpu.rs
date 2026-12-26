@@ -150,6 +150,9 @@ impl Signatures {
 /// times as often (hub #365, five in a row on Senkyr's GTX 1060), as Foshin's had when the
 /// Collection asked for them all (hub #354); removed 09/12/2026 (`docs/rendering.md`).
 const WANTED_NOW: u8 = 2;
+/// The rest after a build not wanted now, before the next one (40 ms after the blades
+/// worn around until 18/12/2026, none after the Collection's pictures).
+const BACKGROUND_REST: std::time::Duration = std::time::Duration::from_millis(250);
 const WANTED_PICTURE: u8 = 1;
 const WANTED_LATER: u8 = 0;
 
@@ -183,9 +186,13 @@ impl BuildQueue {
                 .name("sjk-blade-signatures".to_owned())
                 .spawn(move || {
                     loop {
-                        // The first builder waits for the blade in hand or in the preview alone, so it
-                        // never queues behind the Collection's pictures (update 22).
-                        let (wanted, asked, signed) = queue.next(worker == 0);
+                        // Every builder but the last waits for the blades in hand or in the
+                        // preview alone (update 22: the first never queues behind the
+                        // Collection's pictures). The last alone builds the rest, one at a time
+                        // with a rest between: `saber_loadall`, the Collection's pictures and the
+                        // blades worn around came to two or three driver compiles at once in
+                        // play, asked again at every map (issue #509).
+                        let (wanted, asked, signed) = queue.next(worker + 1 < workers);
                         if signed.claim() {
                             let _ = signed.built.set(builder.build(
                                 signed.signature,
@@ -195,10 +202,10 @@ impl BuildQueue {
                             if let Some(Some(built)) = signed.built.get() {
                                 builder.build_menu(signed.signature, built);
                             }
-                            if wanted == WANTED_LATER {
-                                // A short rest, so the game keeps its frames and its connection
+                            if wanted != WANTED_NOW {
+                                // A rest, so the game keeps its frames and its connection
                                 // (round 20: building several at once at launch stuttered it).
-                                std::thread::sleep(std::time::Duration::from_millis(40));
+                                std::thread::sleep(BACKGROUND_REST);
                             }
                         }
                     }
@@ -233,6 +240,19 @@ impl BuildQueue {
         jobs.push((wanted, order, std::time::Instant::now(), signed.clone()));
         drop(jobs);
         self.ready.notify_all();
+    }
+
+    /// Forget every build waiting that is not wanted now, and say how many: the queue
+    /// outlives the world that asked (it is the graphics context's), and the Collection's
+    /// pictures or `saber_loadall` asked in the menus went on building, two or three
+    /// compiles at once, through the match the player then joined (issue #509).
+    fn drop_background(&self) -> usize {
+        let Ok(mut jobs) = self.jobs.lock() else {
+            return 0;
+        };
+        let before = jobs.len();
+        jobs.retain(|job| job.0 == WANTED_NOW);
+        before - jobs.len()
     }
 
     /// The build wanted soonest (the first asked among those) and when it was asked, waiting
@@ -338,7 +358,7 @@ impl SignatureBuilder {
             "vertex_main",
             "fragment_main_deep",
             Some(wgpu::BlendState::ADDITIVE),
-            crate::pipeline_cache::of(&self.device).as_ref(),
+            crate::pipeline_cache::of_blades(&self.device).as_ref(),
         );
         if pollster::block_on(scope.pop()).is_none() {
             let _ = built.main.set(pipeline);
@@ -359,7 +379,9 @@ impl SignatureBuilder {
         let side_by_side = wanted == WANTED_NOW;
         let started = std::time::Instant::now();
         let source = signature.module_source();
-        let cache = crate::pipeline_cache::of(&self.device);
+        // The blades' own cache: a build here never holds the render thread's pipelines
+        // (`pipeline_cache.rs`, issue #509).
+        let cache = crate::pipeline_cache::of_blades(&self.device);
         let cache = cache.as_ref();
         let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let module = self
@@ -1053,6 +1075,19 @@ impl Runtime {
         }
     }
 
+    /// The world on a server took over: forget the builds the menus asked for and not yet
+    /// started ([`BuildQueue::drop_background`]), then ask again for the blades worn there.
+    /// A blade drawn asks for its own as ever; `saber_loadall` asks again when typed again.
+    pub(crate) fn leave_menu_builds(&mut self) {
+        let dropped = self.builds.drop_background();
+        if dropped > 0 {
+            crate::log::progress(format_args!(
+                "blade skins: signature shaders: {dropped} menu builds dropped on joining a game"
+            ));
+        }
+        self.ahead_asked = 0;
+    }
+
     /// Whether skin `index` draws as it looks in the menus: it has no signature, or its own
     /// whole-blade pipeline is built (a failed build draws the shared ones for good). The
     /// Collection's stills wait for it ([`crate::blade_stills`]).
@@ -1705,6 +1740,35 @@ mod cost_test;
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    fn queued(signature: &str) -> Signed {
+        Signed {
+            signature: crate::blade_signatures::of(signature).unwrap(),
+            built: Arc::default(),
+            started: Arc::default(),
+        }
+    }
+
+    #[test]
+    fn joining_a_game_forgets_the_menus_builds_but_not_the_blades_drawn() {
+        let queue = BuildQueue {
+            jobs: std::sync::Mutex::new(Vec::new()),
+            ready: std::sync::Condvar::new(),
+            asked: std::sync::atomic::AtomicU64::new(0),
+        };
+        let (sun, moon) = (queued("saber_sun"), queued("saber_moon"));
+        queue.ask(&sun, WANTED_PICTURE);
+        queue.ask(&moon, WANTED_NOW);
+        queue.ask(&queued("saber_sun"), WANTED_LATER);
+        assert_eq!(queue.drop_background(), 2);
+        let jobs = queue.jobs.lock().unwrap();
+        assert_eq!(jobs.len(), 1);
+        assert!(Arc::ptr_eq(&jobs[0].3.built, &moon.built));
+        drop(jobs);
+        // Asked again (a blade worn there), it is queued again.
+        queue.ask(&sun, WANTED_LATER);
+        assert_eq!(queue.jobs.lock().unwrap().len(), 2);
+    }
 
     #[test]
     fn a_build_line_tells_waiting_from_compiling_on_one_line() {

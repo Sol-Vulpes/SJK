@@ -606,6 +606,9 @@ impl GpuState {
         }
         if loaded.live_map_installed && loaded.live_session.is_some() {
             loaded.reset_live_presentation();
+            // Blade shaders the menus asked for are not built through the match (#509).
+            loaded.saber_gpu.leave_menu_builds();
+            loaded.blade_stills.forget_build_asks();
         }
         loaded.world_load_state = self.world_load_state;
         loaded.world_load_started = self.world_load_started;
