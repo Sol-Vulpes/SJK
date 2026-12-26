@@ -18,9 +18,9 @@
 //! Its `textures/colors/red` and `textures/colors/blue` are plain colours; SJK
 //! mounts its own below game data in case an installation lacks them.
 //!
-//! Only the body's solid surfaces take it: glow planes, effect cards and cut-out hair
-//! cards are left out ([`crate::entity_materials::Queue::rebuild`]), or each showed
-//! as a whole flat sheet of blue.
+//! The body's blended surfaces (glow planes, effect cards) do not take it
+//! ([`crate::entity_materials::Queue::rebuild`]), or each showed as a whole flat sheet of
+//! blue; a model blended everywhere is drawn whole.
 //!
 //! `cg_duelGhost` ([`Look`]) chooses it (1, the default); 0 keeps the stock look, and
 //! 2 hides the duellists altogether, with their sabers, shots, events and sounds

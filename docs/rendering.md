@@ -2632,12 +2632,13 @@ Private duels are drawn as JoF EJK's `CG_Player` draws them (EternalJK
   through `tcGen environment`, a faint body-lit red wash that writes depth, and a pulsing
   blue added over all, at 0.6 of full rather than EternalJK's 0.9 (at 0.9 the figure read
   as solid in SJK). Its plain `textures/colors/red` and `blue` are mounted below game
-  data in case an installation lacks them. Only the body's solid surfaces take it:
-  one whose own material is blended (a glow plane, an effect card) or cut out by its
-  first texture's alpha (`alphaFunc`: hair cards, lace) is left out
-  (`Runtime::material_see_through`, `entity_materials.rs`), as it is from an outline's
-  mask (the box hunt's red ring, the team and card outlines). The one material in its
-  place keeps no holes, so each such surface showed as a whole flat sheet.
+  data in case an installation lacks them. A surface whose own
+  material is blended (a glow plane, an effect card) is left out (`Figure`,
+  `entity_materials.rs`), as it is from an outline's mask (the box hunt's red ring, the
+  team and card outlines): with the one material in its place it showed as a whole flat
+  sheet. A model blended everywhere (a ghost) is drawn whole. Alpha-tested surfaces
+  (`alphaFunc`) are drawn, without their holes: some are hair cards, but many models test
+  the alpha of the body itself (Sol's review of PR #525).
 - What is bolted on the body (the JoF hat and cape, the saber hilts held or holstered,
   the gun, the jetpack, the boombox) takes its look: the figure's shader, the dark grey
   below and a mind trick's fade

@@ -35,7 +35,7 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 - Collection: a kyber's blade stays on its tile when the pointer is on it. Until its picture was ready the blade slid onto the tiles beside it; menus with many of these blades also cost the graphics card less _(Sol, after headshotsmcgee117's report)_
 - Map fog has the colour its map gives it: every map's fog was too bright, so a sky made to match it stood out dark against the fogged walls, as down in the pit of BenduSummit; distant walls in fog are now darker, as in the original game _(Sol, after Neffie's report)_
 - A crash report carries the lines of the game that crashed, never those of an older session, and a build made from the source names its commit _(Sol)_
-- Duellists' blue figures and the red ring of the box hunt's mark (and the team and card outlines) show only the body: a model's glow planes, effect cards and cut-out hair cards no longer show as whole flat sheets _(Kushina, PR #525)_
+- Duellists' blue figures and the red ring of the box hunt's mark (and the team and card outlines) no longer show a model's glow planes and effect cards as whole flat sheets _(Kushina, PR #525)_
 
 ## 2026.1222.1 (Beta) | 22/12/2026
 

@@ -243,9 +243,6 @@ struct StagePass {
     /// Opaque with an alpha test on its first texture (leaves, grates): the light pass draws
     /// it through the alpha-testing entity pipeline, so its holes stay holes.
     light_cutout: bool,
-    /// Its first texture's alpha is tested (`alphaFunc`), deformed or not: a cut-out
-    /// card (hair, lace, a fur fringe) whose holes only that test makes.
-    alpha_tested: bool,
     ao_receiver: bool,
     bind_group: wgpu::BindGroup,
     /// The colour passes' group of a material-mapped stage (`material_maps`): the stage
