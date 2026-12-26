@@ -406,7 +406,7 @@ pub(super) const STEPS: &[Step] = &[
         aside: Some(Aside {
             when: None,
             text: Words::Fixed(
-                "Done closes First setup for good: it no longer opens at start. The firstsetup command opens it again.",
+                "Done closes First setup for good: it no longer opens at start. Find it again in Settings (Advanced) or on the quick wheel.",
             ),
         }),
         field: None,

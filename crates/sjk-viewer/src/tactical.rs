@@ -212,6 +212,7 @@ const MEDIUM: &[(&str, &str)] = &[
     ("r_drawfog", "0"),
     (crate::stock_blades::CVAR, "2"),
     (crate::finishers::CVAR, "0"),
+    (crate::sjk_hilts::SHOW_CVAR, "0"),
     ("cg_speedTrail", "0"),
     (crate::dynamic_lights::TOON_MODELS_CVAR, "0"),
     (crate::hud::feats::CVAR, "0"),

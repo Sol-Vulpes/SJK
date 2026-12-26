@@ -96,7 +96,7 @@ impl Panel {
         }
         notes.extend(wrapped(
             &format!(
-                "Your FPS cap is {} (Settings > Video): the frames drawn, and Auto's movement.",
+                "Your FPS cap is {} (Settings > FPS cap): the frames drawn, and Auto's movement.",
                 info.cap
             ),
             1,

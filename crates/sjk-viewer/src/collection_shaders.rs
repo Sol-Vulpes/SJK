@@ -458,7 +458,7 @@ fn held_words(word: &str, count: u32) -> String {
 
 impl Row {
     fn name(self) -> &'static str {
-        self.skin.map_or("Stock blade", |skin| skin.name)
+        self.skin.map_or("Stock blade", |skin| skin.shown_name())
     }
 
     /// The colour its name is always drawn in, if it has one (DOOM's red,
@@ -704,14 +704,12 @@ impl Panel {
             self.second_target = false;
         }
         self.shader_numbers = inputs.holdings.debug();
-        self.finisher_worn = crate::finishers::own(inputs.finisher, |id| {
-            inputs.holdings.debug() || inputs.holdings.unlock(id).is_some()
-        });
-        if self.finishers_shown {
+        self.extras_worn = super::finishers::worn(inputs);
+        if self.saber_page.is_extra() {
             let owned = unlockables::blade_skins()
                 .filter(|skin| inputs.holdings.unlock(skin.id).is_some())
                 .count();
-            self.finishers_page(frame, inputs, (owned, inputs.holdings.listed_count()));
+            self.extras_page(frame, inputs, (owned, inputs.holdings.listed_count()));
             return;
         }
         if self.shader_sort == ShaderSort::Number && !self.shader_numbers {
@@ -792,7 +790,7 @@ impl Panel {
                 shown_words.as_str()
             }
             unlockables::Holdings::IdentityOff => {
-                "Kybers are kept on the SJK hub: switch the identity on in Settings, Network."
+                "Kybers are kept on the SJK hub: turn on Settings > SJK identity."
             }
             unlockables::Holdings::NoHub => {
                 "Kybers are kept on the SJK hub: no hub is set (cl_hubUrl)."
@@ -811,15 +809,7 @@ impl Panel {
         // the line's room goes to the kinds' pills.
         self.lead(frame, "", lab.as_deref().unwrap_or(line));
         self.new_count(frame, "");
-        let finishers_held = crate::finishers::CATALOGUE
-            .iter()
-            .filter(|f| inputs.holdings.debug() || inputs.holdings.unlock(f.id).is_some())
-            .count();
-        self.kind_pills(
-            frame,
-            (owned, total),
-            (finishers_held, crate::finishers::CATALOGUE.len()),
-        );
+        self.kind_pills(frame, inputs, (owned, total));
         self.view_switches(frame);
         self.toolbar(frame);
         self.tier_strip(frame, inputs);
@@ -1112,7 +1102,7 @@ impl Panel {
             _ => None,
         };
         let words_y = y + height - 30.0;
-        let width = crate::text::display_width(&name, 20.0) * text_scale() + 16.0;
+        let width = crate::text::styled_display_width(&name, 20.0) + 16.0;
         text(
             &mut self.ui,
             TextFamily::Display,
@@ -1127,7 +1117,7 @@ impl Panel {
         if let Some(tier) = tier.filter(|_| inputs.holdings.reason().is_none()) {
             let (held, total) = tier_count(inputs, Some(tier), self.shader_filter.edition);
             let count = format!("{held} of {total}");
-            let count_width = crate::text::display_width(&count, 15.0) * text_scale() + 12.0;
+            let count_width = crate::text::styled_display_width(&count, 15.0) + 12.0;
             text(
                 &mut self.ui,
                 TextFamily::Body,
@@ -1188,7 +1178,7 @@ impl Panel {
         let shown = if self.marks.stars() { 5 } else { 4 };
         for (token, label, lit, chroma) in chips.into_iter().take(shown) {
             let mark = if chroma { MARK + 8.0 } else { 0.0 };
-            let width = crate::text::display_width(label, 15.0) * text_scale() + 36.0 + mark;
+            let width = crate::text::styled_display_width(label, 15.0) + 36.0 + mark;
             let rect = frame.rect(left, y, width, TOOLBAR_HEIGHT);
             let hovered = self.ui.token_hovered(token);
             // Each control is a pill of acrylic glass, lit gold when on.
@@ -1375,7 +1365,7 @@ impl Panel {
             } else {
                 total.to_string()
             };
-            let words_width = crate::text::display_width(&full, 14.0) * text_scale() + 6.0;
+            let words_width = crate::text::styled_display_width(&full, 14.0) + 6.0;
             text(
                 &mut self.ui,
                 TextFamily::Display,
@@ -1461,7 +1451,7 @@ impl Panel {
             );
             if lit {
                 // The order's mark: three bars, shortening.
-                let mark_x = x + crate::text::display_width(label, 15.0) * text_scale() + 8.0;
+                let mark_x = x + crate::text::styled_display_width(label, 15.0) + 8.0;
                 for (bar, length) in [12.0, 8.0, 4.0].into_iter().enumerate() {
                     let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                         rect: frame.rect(mark_x, y + 7.0 + bar as f32 * 4.0, length, 2.0),
@@ -2232,8 +2222,7 @@ impl Panel {
                 TextAlign::End,
             );
             if row.new {
-                let kind_width =
-                    crate::text::display_width(&kind, 21.0) * text_scale() * self.widen;
+                let kind_width = crate::text::styled_display_width(&kind, 21.0) * self.widen;
                 let _ = marks_view::new_sticker(
                     &mut self.ui,
                     frame,
@@ -2253,7 +2242,7 @@ impl Panel {
                     x,
                     y,
                     width,
-                    crate::text::display_width(tag, 15.0) * text_scale() + 40.0,
+                    crate::text::styled_display_width(tag, 15.0) + 40.0,
                 );
                 (name, Some(pill))
             }
@@ -2437,7 +2426,7 @@ impl Panel {
             }
         });
         if let Some((label, primary)) = label {
-            let button_width = (crate::text::display_width(label, 18.0) + 56.0).max(180.0);
+            let button_width = (crate::text::styled_display_width(label, 18.0) + 56.0).max(180.0);
             kit::button(
                 &mut self.ui,
                 frame,
@@ -2548,13 +2537,14 @@ impl Panel {
                 forge::Section::Break,
                 "Break down in the Forge".to_owned(),
                 format!(
-                    "{}  +{} kyber shards a copy",
+                    "{}  +{} kyber shards{}",
                     symbols::SHARD,
-                    crate::economy::shards_text(crate::economy::shatter_yield(skin.tier))
+                    crate::economy::shards_text(crate::economy::shatter_yield(skin.tier)),
+                    if own > 1 { " a copy" } else { "" }
                 ),
             ),
         };
-        let width = (crate::text::display_width(&label, 20.0) * text_scale() + 56.0).max(200.0);
+        let width = (crate::text::styled_display_width(&label, 20.0) + 56.0).max(200.0);
         kit::button(
             &mut self.ui,
             frame,
@@ -2653,7 +2643,7 @@ impl Panel {
         );
         if !row.owned {
             let words = "Preview: not yours yet";
-            let pill = crate::text::display_width(words, 16.0) * text_scale() + 40.0;
+            let pill = crate::text::styled_display_width(words, 16.0) + 40.0;
             let rect = frame.rect(x, switch_bottom, pill, 34.0);
             let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
                 rect,
@@ -2710,13 +2700,13 @@ impl Panel {
             crate::saber_skins::Pair::Staff => ("1st half", "Other half"),
         };
         let first = inputs.holdings.worn_blade_skin(inputs.setting);
-        let first_name = first.map_or("Stock blade", |skin| skin.name);
+        let first_name = first.map_or("Stock blade", |skin| skin.shown_name());
         let second_name = match inputs.second.trim() {
             "" => "Same as the 1st",
             crate::looks::STOCK_SECOND => "Stock blade",
             id => unlockables::blade_skin(id)
                 .filter(|skin| inputs.holdings.unlock(skin.id).is_some())
-                .map_or("Same as the 1st", |skin| skin.name),
+                .map_or("Same as the 1st", |skin| skin.shown_name()),
         };
         let (width, height) = (236.0, 52.0);
         for (index, (word, name, token)) in [
@@ -2786,7 +2776,7 @@ impl Panel {
         };
         // Drawn in the face it is measured in, with room to spare (Creyon, 21/10/2026: in
         // the body face it was wider than measured and cut to "Both sab...").
-        let label_width = crate::text::display_width(both_word, 16.0) + 16.0;
+        let label_width = crate::text::styled_display_width(both_word, 16.0) + 16.0;
         let hovered = self.ui.token_hovered(BOTH_TOKEN);
         let after = kit::tick(&mut self.ui, frame, left, middle, self.both, hovered);
         text(
@@ -2877,8 +2867,7 @@ impl Panel {
         tint: sjk_ui::Color,
     ) -> f32 {
         let s = frame.s;
-        let width =
-            14.0 + FACT_ICON + 8.0 + crate::text::display_width(words, 16.0) * text_scale() + 16.0;
+        let width = 14.0 + FACT_ICON + 8.0 + crate::text::styled_display_width(words, 16.0) + 16.0;
         let rect = frame.rect(x, y, width, FACT_HEIGHT);
         let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
             rect,

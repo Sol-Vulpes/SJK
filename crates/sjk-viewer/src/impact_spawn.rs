@@ -67,11 +67,13 @@ impl LocalView {
 }
 
 /// Decode a received snapshot's impacts and spawn their visuals at `now`.
+/// A hit on a led player plays where they are drawn (`hit_shift`, `missile_lead`).
 pub(crate) fn observe_snapshot(
     pool: &mut impacts::Pool,
     clash_flare: &mut LegacySaberClashFlare,
     snapshot: &Snapshot,
     local: LocalView,
+    hit_shift: crate::missile_lead::HitShift<'_>,
     mut sinks: Sinks<'_>,
     now: Instant,
 ) -> Observation {
@@ -80,9 +82,15 @@ pub(crate) fn observe_snapshot(
     let mut visual_requests = 0;
     let mut flare_latches = 0;
     for index in 0..count {
-        let Some(impact) = pool.event(index) else {
+        let Some(mut impact) = pool.event(index) else {
             continue;
         };
+        if on_a_player(impact.kind, impact.weapon) {
+            let shift = hit_shift.of(impact.origin, snapshot.server_time);
+            for axis in 0..3 {
+                impact.origin[axis] += shift[axis];
+            }
+        }
         flare_latches += usize::from(latch_clash_flare(clash_flare, impact, snapshot.server_time));
         visual_requests += spawn_impact(impact, local, flesh_sparks, &mut sinks, now);
     }
@@ -90,6 +98,17 @@ pub(crate) fn observe_snapshot(
         events: count,
         visual_requests,
         flare_latches,
+    }
+}
+
+/// Whether an impact of `kind` lands on a player or their blade, which a lead draws
+/// elsewhere, not on the map. A sniper hit with a `weapon` is on a player.
+fn on_a_player(kind: sjk_client::LegacyImpactKind, weapon: u8) -> bool {
+    use sjk_client::LegacyImpactKind as Kind;
+    match kind {
+        Kind::SaberHit | Kind::SaberBlock | Kind::SaberClashFlare | Kind::MissileHitPlayer => true,
+        Kind::DisruptorHit => weapon != 0,
+        _ => false,
     }
 }
 

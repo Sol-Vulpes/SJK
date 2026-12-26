@@ -112,19 +112,15 @@ pub(crate) fn update(gpu: &mut GpuState, time: i64, audio: &mut Option<GameAudio
                 // game data (yet) is left out, the stock one playing alone.
                 let swing = skin
                     .filter(|_| !audio.skin_sounds_off)
-                    .and_then(|skin| skin_swing(&skins, skin, standard, variant))
-                    .filter(|swing| audio.has_sound(swing));
-                let alone = audio.skin_sounds_only
-                    || skin
-                        .and_then(|skin| skins.sounds(skin))
-                        .is_some_and(|sounds| sounds.replace);
+                    .and_then(|skin| skin_swing(&skins, &gpu.saber_mixes, skin, standard, variant))
+                    .filter(|(swing, _)| audio.has_sound(swing));
                 match swing {
-                    Some(swing) if alone => {
+                    Some((swing, alone)) if alone || audio.skin_sounds_only => {
                         audio.play_animation(swing, *channel, false, origin, id, is_local);
                     }
                     _ => {
                         audio.play_animation(path, *channel, false, origin, id, is_local);
-                        if let Some(swing) = swing {
+                        if let Some((swing, _)) = swing {
                             audio.play_animation(swing, 0, false, origin, id, is_local);
                         }
                     }
@@ -233,14 +229,15 @@ pub(crate) fn update(gpu: &mut GpuState, time: i64, audio: &mut Option<GameAudio
 /// plays for a stock `saberhup` animation cue.
 fn skin_swing<'a>(
     skins: &'a crate::saber_skins::LoadedSkins,
+    mixes: &'a crate::saber_mix::Mixes,
     skin: crate::saber_skins::SkinIndex,
     standard: &str,
     variant: usize,
-) -> Option<&'a str> {
+) -> Option<(&'a str, bool)> {
     if !standard.starts_with("sound/weapons/saber/saberhup") {
         return None;
     }
-    skins.swing(skin, variant)
+    mixes.swing(skins, skin, variant)
 }
 
 #[cfg(test)]
@@ -250,13 +247,21 @@ mod tests {
     #[test]
     fn a_skin_adds_to_only_the_stock_swing_cues() {
         let skins = crate::saber_skins::tests::loaded_sample(1);
+        let mut mixes = crate::saber_mix::Mixes::default();
+        mixes.follow(&skins);
         let skin = skins.color_of("saber_tidal").unwrap().index;
         assert_eq!(
-            skin_swing(&skins, skin, "sound/weapons/saber/saberhup3.wav", 4),
-            Some("sound/test/blade/s2.wav")
+            skin_swing(&skins, &mixes, skin, "sound/weapons/saber/saberhup3.wav", 4),
+            Some(("sound/test/blade/s2.wav", false))
         );
         assert_eq!(
-            skin_swing(&skins, skin, "sound/weapons/saber/saberspin1.wav", 0),
+            skin_swing(
+                &skins,
+                &mixes,
+                skin,
+                "sound/weapons/saber/saberspin1.wav",
+                0
+            ),
             None
         );
     }

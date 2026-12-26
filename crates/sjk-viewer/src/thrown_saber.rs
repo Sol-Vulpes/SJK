@@ -55,6 +55,18 @@ pub(super) fn submit(
         owner.name = crate::muted_players::SABER;
         owner.color = crate::muted_players::BLADE;
     }
+    // The hilt its owner wears over it flies with it (`sjk_hilts.rs`).
+    if let Some(worn) = sinks
+        .actor_meshes
+        .iter()
+        .find(|mesh| {
+            !mesh.corpse_pool && mesh.entity_id == Some(EntityId::new(u64::from(owner.owner) + 1))
+        })
+        .and_then(|mesh| mesh.saber_names[0].as_deref())
+        .filter(|worn| crate::sjk_hilts::saber(worn).eq_ignore_ascii_case(owner.name))
+    {
+        owner.name = worn;
+    }
     // In team games the primary's team colour; with CTF team sabers no skin over it.
     let team_blade = crate::team_sabers::of(&sinks.team_blades, u64::from(owner.owner) + 1);
     let team_color = team_blade.colors[0];
@@ -207,10 +219,16 @@ pub(super) fn submit_hilt(
         if index > 0 && !owner.extra_blades {
             break;
         }
-        let Some(blade) = hilt.blade(index) else {
+        let Some(hilt_blade) = hilt.blade(index) else {
             continue;
         };
-        let blade = saber::world_blade(origin, rotation, blade.socket, blade.length, blade.radius);
+        let blade = saber::world_blade(
+            origin,
+            rotation,
+            hilt_blade.socket,
+            hilt_blade.length,
+            hilt_blade.radius,
+        );
         // The seed of the same blade in the hand, so its animation carries on in flight.
         let key = owner_entity.wrapping_mul(24) + index as u64;
         // The hand's state of this blade (its trail's too, `add_trails`), so the parts the
@@ -221,15 +239,37 @@ pub(super) fn submit_hilt(
             .map_or(crate::saber_motion::STILL, |(state, _)| {
                 flight_motion(state, blade, color, presentation_time)
             });
-        blades.extend(Instance::pair(blade, color).map(|i| {
-            i.with_core_scale(core_scale)
+        // A sword's own blade in its own light, as in the hand.
+        let mut drawn = color;
+        let mut frame = None;
+        if let Some(steel) = hilt.steel
+            && let Some(worn) = crate::saber_hilts::steel_worn(steel.skin, color)
+        {
+            drawn = worn;
+            frame = Some(crate::saber_hilts::steel_frame(rotation));
+            objects[steel.mesh_index].push(crate::saber_hilts::steel_instance(
+                steel.length,
+                hilt_blade.socket,
+                hilt_blade.length,
+                origin,
+                rotation,
+                transform.scale,
+            ));
+        }
+        blades.extend(Instance::pair(blade, drawn).map(|i| {
+            let i = i
+                .with_core_scale(core_scale)
                 .with_contact(owner_entity, 2, index, !hilt.no_wall_marks, hilt.no_dlight)
                 .with_animation(presentation_time as f64 * 0.001, key as u32)
-                .with_motion(motion)
+                .with_motion(motion);
+            match frame {
+                Some(across) => i.with_frame(across, hilt_blade.length),
+                None => i,
+            }
         }));
         blades.extend(saber::skin_extras(
             blade,
-            color,
+            drawn,
             presentation_time as f64 * 0.001,
             key as u32,
         ));

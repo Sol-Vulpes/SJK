@@ -9,15 +9,9 @@
 //! traits ([`HiltCatalog::want`](crate::saber::HiltCatalog::want)).
 
 use super::*;
-use crate::saber::BladeSocket;
+use crate::saber_hilts::HiltModel as Hilt;
 use crate::world_materials::pipeline_jobs::Compiled;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-
-/// A hilt model: its mesh and its numbered blade sockets.
-struct Hilt {
-    mesh: StaticModelMesh,
-    sockets: [Option<BladeSocket>; 8],
-}
 
 /// What the worker prepared for one hilt model.
 struct Read {
@@ -57,7 +51,7 @@ impl Loads {
 /// The worker: the hilt's model and its textures' mip chains.
 fn read(model: &str, sources: player_loads::Sources) -> Result<Box<Read>, String> {
     let mut scene = FlattenedScene::default();
-    let (mesh, sockets) = crate::saber_hilts::read_hilt_model(&sources.vfs, model, &mut scene)
+    let hilt = crate::saber_hilts::read_hilt_model(&sources.vfs, model, &mut scene)
         .map_err(|error| error.to_string())?;
     let textures = crate::world_materials::warm_entity_materials(
         &sources.vfs,
@@ -67,7 +61,7 @@ fn read(model: &str, sources: player_loads::Sources) -> Result<Box<Read>, String
         sources.mipmapped,
     );
     Ok(Box::new(Read {
-        hilt: Hilt { mesh, sockets },
+        hilt,
         scene,
         textures,
     }))
@@ -75,8 +69,12 @@ fn read(model: &str, sources: player_loads::Sources) -> Result<Box<Read>, String
 
 impl GpuState {
     /// Make sure the hilt catalog can answer for the saber `name`, loading its model off
-    /// the render thread if this world has not shown it yet.
+    /// the render thread if this world has not shown it yet. With an SJK hilt over it, the
+    /// saber's own hilt too, which shows until the other is in and once it is taken off.
     pub(crate) fn want_hilt(&mut self, name: &str) {
+        if let Some((saber, _)) = crate::sjk_hilts::split(name) {
+            self.want_hilt(saber);
+        }
         if let Some(model) = self
             .saber_hilts
             .as_mut()
@@ -108,17 +106,17 @@ impl GpuState {
                     None
                 }
             },
-            Stage::Uploading(mut read) => match read.textures.pop() {
-                Some(texture) => {
-                    self.world_materials.upload_prepared_texture(
-                        &self.device,
-                        &self.queue,
-                        texture,
-                    );
+            Stage::Uploading(mut read) => {
+                if self.world_materials.upload_next_texture(
+                    &self.device,
+                    &self.queue,
+                    &mut read.textures,
+                ) {
                     Some(Stage::Uploading(read))
+                } else {
+                    self.install_hilt(&model, *read)
                 }
-                None => self.install_hilt(&model, *read),
-            },
+            }
             Stage::Compiling(hilt, receiver) => match receiver.try_recv() {
                 Err(TryRecvError::Empty) => Some(Stage::Compiling(hilt, receiver)),
                 compiled => {
@@ -201,6 +199,9 @@ impl GpuState {
         self.world_materials.bind_geometry(&self.geometry);
         let mut hilt = read.hilt;
         relocate(&mut hilt.mesh.draws, &mut [], placement, base);
+        if let Some((steel, _)) = &mut hilt.steel {
+            relocate(&mut steel.draws, &mut [], placement, base);
+        }
         Ok((hilt, jobs))
     }
 
@@ -209,10 +210,9 @@ impl GpuState {
         let Some(catalog) = &mut self.saber_hilts else {
             return;
         };
-        catalog.loaded(model, self.object_meshes.len(), hilt.sockets);
-        self.object_meshes.push(hilt.mesh);
+        catalog.loaded(model, hilt.place(&mut self.object_meshes));
         self.object_groups
-            .push(crate::saber_hilts::instance_group());
+            .resize_with(self.object_meshes.len(), crate::saber_hilts::instance_group);
         log::progress(format_args!("loaded saber hilt {model} mid-match"));
     }
 

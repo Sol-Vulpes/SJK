@@ -511,11 +511,11 @@ impl DockCache {
     /// not go shows under the field.
     pub(crate) fn send(&mut self, text: String, chat_on: bool) {
         self.local = if !chat_on {
-            "SJK chat is off (Settings > Network)"
+            "SJK chat is off: turn it on in Settings"
         } else if player_identity::chat(text) {
             ""
         } else {
-            "Turn the SJK identity on to chat"
+            "SJK identity is off: turn it on in Settings"
         };
     }
 
@@ -541,7 +541,7 @@ impl DockCache {
         let notice = if !self.local.is_empty() {
             self.local
         } else if self.mark == Some(None) {
-            "Turn the SJK identity on to chat"
+            "SJK identity is off: turn it on in Settings"
         } else {
             self.refused.as_str()
         };
@@ -821,6 +821,8 @@ pub(crate) fn draw(
                 format_args!("{}{mark}{}", &draft[start..caret], &draft[caret..end]),
             );
         }
+        // Nobody would hear it without the chat: the line under the field says why.
+        None if !view.live => {}
         None if lit => body(
             canvas,
             inside,
@@ -942,6 +944,10 @@ fn messages(
     }
     let bottom = place.top + BOX_TOP + BOX;
     if count == 0 {
+        // Known only once the chat is read; until then "Not connected" above says it.
+        if !view.live {
+            return;
+        }
         text(
             canvas,
             TextFamily::Body,
@@ -1367,6 +1373,49 @@ mod tests {
             })
             .collect();
         (runs, dock)
+    }
+
+    /// Without the chat the dock says so and asks for nothing: no "nobody has said
+    /// anything" (it cannot know) and no invitation to write.
+    #[test]
+    fn a_dock_without_the_chat_only_says_why() {
+        let words = |live: bool| {
+            let mut canvas = MenuCanvas::new();
+            canvas.begin_transparent(VIEWPORT);
+            let view = ChatDock {
+                lines: &[],
+                online: 0,
+                live,
+                notice: "SJK chat is off: turn it on in Settings",
+                measure: None,
+            };
+            draw(
+                &mut canvas,
+                &Frame::new(VIEWPORT),
+                PLACE,
+                &mut Dock::default(),
+                &view,
+                false,
+                TOKENS,
+            );
+            let mut words = String::new();
+            for command in canvas.draw_list().commands() {
+                if let DrawCommand::Text { text, .. } = command {
+                    words.push_str(canvas.stored_text(*text));
+                    words.push('\n');
+                }
+            }
+            words
+        };
+        let (on, off) = (words(true), words(false));
+        for invitation in ["Nobody has said anything yet", "Say something"] {
+            assert!(on.contains(invitation), "{on}");
+            assert!(!off.contains(invitation), "{off}");
+        }
+        assert!(
+            off.contains("SJK chat is off: turn it on in Settings"),
+            "{off}"
+        );
     }
 
     const LONG: &str = "the new HUD looks great, but the force bar in the corner feels a bit too \

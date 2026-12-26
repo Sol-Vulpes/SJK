@@ -30,9 +30,10 @@ use crate::menu::sjk::{
     Frame, TextTarget, color, fade_across, key_hint, key_hint_width, kit, text,
 };
 use crate::menu_widgets::{MenuCanvas, TextFamily};
+use crate::text::counted::Counted;
 use crate::text::{TextVertex, UiFont};
 use sjk_identity::Trust;
-use sjk_protocol::{GameState, InfoString};
+use sjk_protocol::GameState;
 use sjk_ui::{Color, DrawCommand, FontWeight, Rect, TextAlign};
 use std::fmt::Write as _;
 
@@ -697,8 +698,11 @@ pub(super) fn build(
             CARD_TOKEN,
         );
     });
-    let chat = extras.chat.as_ref().map(|chat| chat.dock.is_typing());
-    keys(canvas, &frame, view.page, extras.focus, chat);
+    let typing = extras
+        .chat
+        .as_ref()
+        .is_some_and(|chat| chat.dock.is_typing());
+    keys(canvas, &frame, view.page, extras.focus, typing);
     text(
         canvas,
         TextFamily::Display,
@@ -891,27 +895,21 @@ fn entries(canvas: &mut MenuCanvas, frame: &Frame, view: &View<'_>, rows: &Rows<
 }
 
 /// The keys of the page, bottom centre: on the main page those of what has the
-/// keyboard (the list, the row, the card or the chat). `chat` says whether the chat is
-/// docked and typed in.
+/// keyboard (the list, the row, the card or the chat), `typing` in the docked chat or not.
 fn keys(
     canvas: &mut MenuCanvas,
     frame: &Frame,
     page: Page,
     focus: Focus,
-    chat: Option<bool>,
+    typing: bool,
 ) -> [f32; 2] {
-    let typing = chat == Some(true);
-    let (list_tab, card_tab) = if chat.is_some() {
-        ("next area", "chat")
-    } else {
-        ("tools and match", "list")
-    };
     let s = frame.s;
     let back = if page == Page::Main { "resume" } else { "back" };
     let enter = match page {
         Page::Players => "report",
         Page::ReportPlayer => "write",
-        _ => "open",
+        Page::Main | Page::CallVote => "open",
+        _ => "select",
     };
     let rows: [(&[&str], &str); 5] = match (page, focus) {
         (Page::Main, _) if typing => [
@@ -923,28 +921,28 @@ fn keys(
         ],
         (Page::Main, Focus::Chat) => [
             (&["Enter"], "type"),
-            (&["Tab"], "list"),
-            (&["Esc"], "list"),
+            (&["Tab"], "next area"),
+            (&["Esc"], "back"),
             (&[], ""),
             (&[], ""),
         ],
         (Page::Main, Focus::List) => [
             (&["Up", "Down"], "choose"),
             (&["1-7"], "open"),
-            (&["Tab"], list_tab),
+            (&["Tab"], "next area"),
             (&["Enter"], enter),
             (&["Esc"], back),
         ],
         (Page::Main, Focus::Row(_)) => [
             (&["Left", "Right"], "choose"),
-            (&["Tab"], "match"),
+            (&["Tab"], "next area"),
             (&["Enter"], "open"),
-            (&["Down", "Esc"], "list"),
+            (&["Down", "Esc"], "back"),
             (&[], ""),
         ],
         (Page::Main, Focus::Card(control)) => [
             (&["Arrows"], "choose"),
-            (&["Tab"], card_tab),
+            (&["Tab"], "next area"),
             (
                 &["Enter"],
                 match control {
@@ -954,7 +952,7 @@ fn keys(
                     Control::Teams | Control::SiegeClass | Control::CallVote => "open",
                 },
             ),
-            (&["Esc"], "list"),
+            (&["Esc"], "back"),
             (&[], ""),
         ],
         _ => [
@@ -1032,7 +1030,7 @@ fn players_table(
     text(
         canvas,
         TextFamily::Body,
-        format_args!("{} on the server.  {line}", Players(roster.count())),
+        format_args!("{} on the server. {line}", Players(roster.count())),
         frame.rect(TABLE_X, TABLE_TITLE_Y + 38.0, TABLE_WIDTH, 24.0),
         17.0 * s,
         colour,
@@ -1051,10 +1049,10 @@ fn players_table(
             align,
         );
     };
-    head(canvas, TABLE_NAME, 400.0, "NAME", TextAlign::Start);
-    head(canvas, TABLE_SCORE - 100.0, 100.0, "SCORE", TextAlign::End);
-    head(canvas, TABLE_PING - 90.0, 90.0, "PING", TextAlign::End);
-    head(canvas, TABLE_HUB, 150.0, "SJK HUB", TextAlign::Start);
+    head(canvas, TABLE_NAME, 400.0, "Name", TextAlign::Start);
+    head(canvas, TABLE_SCORE - 100.0, 100.0, "Score", TextAlign::End);
+    head(canvas, TABLE_PING - 90.0, 90.0, "Ping", TextAlign::End);
+    head(canvas, TABLE_HUB, 150.0, "SJK hub", TextAlign::Start);
     fade_across(
         canvas,
         frame.rect(TABLE_X, TABLE_TOP - 6.0, TABLE_WIDTH, 1.0),
@@ -1159,7 +1157,7 @@ fn table_row(
         _ => number(canvas, TABLE_SCORE, 100.0, format_args!("-")),
     }
     match (player.bot, player.ping) {
-        (true, _) => number(canvas, TABLE_PING, 90.0, format_args!("bot")),
+        (true, _) => number(canvas, TABLE_PING, 90.0, format_args!("Bot")),
         (false, Some(ping)) => number(canvas, TABLE_PING, 90.0, format_args!("{ping}")),
         (false, None) => number(canvas, TABLE_PING, 90.0, format_args!("-")),
     }
@@ -1598,7 +1596,7 @@ impl Card {
         self.vote_poll = false;
         if vote.active {
             let global = vote.scope == sjk_client::LegacyVoteScope::Global;
-            let ask = sjk_client::VoteAsk::read(vote.text, poll.filter(|_| global));
+            let ask = sjk_client::VoteAsk::read(&vote.text, poll.filter(|_| global));
             let _ = write!(self.vote, "{ask}");
             if let sjk_client::VoteAsk::Poll { asker, .. } = ask {
                 self.vote_poll = true;
@@ -1659,21 +1657,21 @@ impl Card {
         self.limit_ms = minutes.saturating_mul(60_000);
         // The one score limit the game type plays to, as the stock about
         // screen shows it (`ingame_about.menu`).
-        let (key, words) = match gametype {
-            Some(3 | 4) => ("duellimit", "duel wins"),
-            Some(8 | 9) => ("capturelimit", "captures"),
-            _ => ("fraglimit", "frags"),
+        let (key, unit) = match gametype {
+            Some(3 | 4) => ("duellimit", "duel win"),
+            Some(8 | 9) => ("capturelimit", "capture"),
+            _ => ("fraglimit", "frag"),
         };
         let score = number(key);
         self.limits.clear();
         if score > 0 {
-            let _ = write!(self.limits, "{score} {words}");
+            let _ = write!(self.limits, "{}", Counted(score.into(), unit));
         }
         if minutes > 0 {
             if !self.limits.is_empty() {
                 self.limits.push_str(", ");
             }
-            let _ = write!(self.limits, "{minutes} minutes");
+            let _ = write!(self.limits, "{}", Counted(minutes.into(), "minute"));
         }
         if self.limits.is_empty() {
             self.limits.push_str("no limits");
@@ -1682,16 +1680,12 @@ impl Card {
         self.playing = 0;
         self.watching = 0;
         for client in 0..sjk_protocol::player_slots() {
-            let Some(text) = crate::player_info::player_info(game, client)
-                .filter(|bytes| !bytes.is_empty())
-                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            let Some(info) =
+                crate::player_info::player_info(game, client).filter(|bytes| !bytes.is_empty())
             else {
                 continue;
             };
-            let team = InfoString::parse(text)
-                .ok()
-                .and_then(|info| info.get_i32("t"));
-            if team == Some(3) {
+            if sjk_client::LegacyClientInfo::new(info).integer("t") == Some(3) {
                 self.watching += 1;
             } else {
                 self.playing += 1;
@@ -2123,7 +2117,7 @@ mod tests {
                     lines: &CHAT,
                     online: 12,
                     live: true,
-                    notice: "Turn the SJK identity on to chat",
+                    notice: "SJK identity is off: turn it on in Settings",
                     measure: None,
                 },
             }),
@@ -2679,7 +2673,7 @@ mod tests {
             })
             .collect();
         let has = |wanted: &str| texts.iter().any(|text| text == wanted);
-        assert!(has("POLL  \u{b7}  18 s left"), "{texts:?}");
+        assert!(has("Poll  \u{b7}  18 s left"), "{texts:?}");
         assert!(has("Asked by ^5JoF^7 Rain"), "{texts:?}");
         assert!(has("9 yes, 3 no"));
         // It fits its fixed part whole: four lines at most, no ellipsis.
@@ -2757,7 +2751,7 @@ mod tests {
             })
             .collect();
         for wanted in [
-            "VOTE  \u{b7}  18 s left",
+            "Vote  \u{b7}  18 s left",
             "4 yes, 1 no",
             "Change map to mp/ffa3",
             "F1",

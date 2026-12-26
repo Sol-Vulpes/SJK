@@ -20,7 +20,7 @@ pub(super) fn mount_test_packs() {
     crate::cards::faces::decode_inline_for_shots();
     match std::env::var_os("SJK_TEST_PACKS") {
         Some(directory) => {
-            let skins = crate::sjk_packs::mount(std::path::Path::new(&directory));
+            let skins = crate::sjk_packs::mount_for_shots(std::path::Path::new(&directory));
             println!(
                 "test packs from {}: blade skins {:?}",
                 std::path::Path::new(&directory).display(),
@@ -135,11 +135,9 @@ fn held_on_the_stage() {
     println!("{}", shoot(&mut gpu, 8, "duel6-sun-blade-held").display());
 }
 
-/// The SJK UI Profile screen's Saber tab from the main page, on the menu map's stage:
-/// the hilt search being typed ("ka") with its matches, and the blade choice offering
-/// the stock blade and every blade skin (made-up grants; the Storm worn, the model
-/// holding it); then a kept search that finds nothing with no skin owned; then Dual
-/// with every skin; the Sounds row under the blade, the Void's sounds chosen. At 1080p, with the menu text at its largest (`ui_textScale` 1.4),
+/// The SJK UI Profile screen's Saber tab from the main page: the saber on its bench over the
+/// menu map, each of its parts' strips in turn and the sounds' page (made-up grants of every
+/// blade skin; the Storm worn). At 1080p, with the menu text at its largest (`ui_textScale` 1.4),
 /// and at 4K with it, as Sol plays. No canvas runs out of room.
 #[test]
 #[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
@@ -148,10 +146,11 @@ fn duel6_sjk_saber_page() {
         mount_test_packs();
         let unlocks = || {
             crate::unlockables::blade_skins()
-                .map(|skin| sjk_identity::Unlock {
+                .map(|skin| skin.id)
+                .map(|id| sjk_identity::Unlock {
                     holo: 0,
                     solar: 0,
-                    id: skin.id.to_owned(),
+                    id: id.to_owned(),
                     granted: 1_791_336_225,
                     note: String::new(),
                     count: 1,
@@ -186,25 +185,39 @@ fn duel6_sjk_saber_page() {
             if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
                 menu.open_player_hub(console, crate::player_menu::ReturnTarget::MainMenu);
             }
-            // Search typed, then (the same rows: Style, Search, Hilt, Blade, Sounds) the
-            // search kept finding nothing and no skin, then the Sounds row chosen (the
-            // Void's sounds under the Storm blade), then Dual on its blade row.
-            let steps: [(&str, bool, bool, usize, &str); 4] = [
-                ("ka", true, true, 1, "search"),
-                ("zzz", false, false, 3, "none"),
-                ("", false, true, 4, "sounds"),
-                ("", false, true, 3, "dual"),
+            // The hilts with a search typed, then finding nothing with nothing owned; the
+            // kybers, the sounds (the Void's under the Storm blade), the sounds' page, where a
+            // sword goes and the sword itself; then Dual's hilts and its kybers.
+            let steps: [(&str, usize, bool, &str); 9] = [
+                ("ka", 0, true, "search"),
+                ("zzz", 0, false, "none"),
+                ("", 1, true, "kybers"),
+                ("", 2, true, "sounds"),
+                ("", 4, true, "mixer"),
+                ("", 3, true, "carried"),
+                ("", 0, true, "sword"),
+                ("", 0, true, "dual"),
+                ("", 1, true, "dual-kybers"),
             ];
-            for (search, typing, owned, row, part) in steps {
+            for (search, strip, owned, part) in steps {
                 if let (Some(menu), Some(console)) =
-                    (gpu.client_menu.as_mut(), gpu.console.as_ref())
+                    (gpu.client_menu.as_mut(), gpu.console.as_mut())
                 {
                     if part == "dual" {
+                        console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, "saber_storm");
                         menu.player_dual_for_shot();
                     }
-                    menu.player_page_for_shot(1, row);
+                    if part == "carried" {
+                        // The sword SJK_SHOT_HILT names.
+                        let hilt = std::env::var("SJK_SHOT_HILT").unwrap_or_default();
+                        if let Some(hilt) = crate::sjk_hilts::get(&hilt) {
+                            console.set_cvar(crate::unlockables::SABER_SKIN_CVAR, hilt.skin);
+                        }
+                    }
+                    menu.player_page_for_shot(1, 0);
+                    menu.player_bench_for_shot(strip);
                     let owned = if owned { unlocks() } else { Vec::new() };
-                    menu.player_saber_for_shot(console, search, typing, owned);
+                    menu.player_saber_for_shot(console, search, search == "ka", owned);
                 }
                 let _ = frame(&mut gpu, 2);
                 gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
@@ -260,7 +273,8 @@ fn duel6_sjk_saber_blade_2() {
         if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
             menu.open_player_hub(console, crate::player_menu::ReturnTarget::MainMenu);
             menu.player_dual_for_shot();
-            menu.player_page_for_shot(1, 3);
+            menu.player_page_for_shot(1, 0);
+            menu.player_bench_for_shot(1);
             menu.player_saber_for_shot(console, "", false, unlocks());
         }
         let _ = frame(&mut gpu, 2);
@@ -875,6 +889,92 @@ fn duel6_rule_of_two_blade() {
             "{}",
             sheet(&shots, 4, 700, "duel6-rule-of-two-blade").display()
         );
+    });
+}
+
+/// Slash's Anduril (22/12/2026) beside a stock blade, broad side to the camera, at two times
+/// (`duel6-anduril-blade`).
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_anduril_blade() {
+    on_big_stack(|| {
+        mount_test_packs();
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1280, 720], None, &[]) else {
+            return;
+        };
+        let (spawn, yaw) = assets::initial_camera(&gpu.bsp).expect("a spawn point");
+        // Looking along the world's x, which a blade with no hilt takes for its front.
+        let yaw = if yaw.cos() >= 0.0 {
+            0.0
+        } else {
+            std::f32::consts::PI
+        };
+        let turn = glam::Quat::from_rotation_z(yaw);
+        let eye = Vec3::from_array(spawn);
+        let ahead = |x: f32, y: f32, z: f32| eye + turn * Vec3::new(x, y, z);
+        let blade = |y: f32| Blade {
+            base: ahead(32.0, y, -22.0).to_array(),
+            direction: (turn * Vec3::new(0.0, y * 0.008, 1.0))
+                .normalize()
+                .to_array(),
+            length: 40.0,
+            radius: 3.0,
+        };
+        let (look_yaw, look_pitch) = look(eye.to_array(), ahead(32.0, 0.0, -3.0).to_array());
+        aim(&mut gpu, eye.to_array(), look_yaw, look_pitch);
+        gpu.saber_skins.shot_blades = vec![
+            (blade(11.0), ShotColor::Skin("saber_anduril"), 2),
+            (
+                blade(-11.0),
+                ShotColor::Stock(BladeColor::Retail(crate::saber::Color::Blue)),
+                4,
+            ),
+        ];
+        gpu.saber_skins.shot_seconds = Some(3.0);
+        let started = std::time::Instant::now();
+        while started.elapsed().as_secs() < 20 {
+            let _ = frame(&mut gpu, 10);
+        }
+        println!("signatures built: {:?}", gpu.saber_gpu.signatures_built());
+        let mut shots = Vec::new();
+        for (index, seconds) in [3.0, 10.4].into_iter().enumerate() {
+            gpu.saber_skins.shot_seconds = Some(seconds);
+            shots.push(frame(&mut gpu, if index == 0 { 40 } else { 4 }));
+        }
+        println!(
+            "{}",
+            sheet(&shots, 1, 1280, "duel6-anduril-blade").display()
+        );
+    });
+}
+
+/// Slash's Anduril in the player screen's model's hand (`duel6-anduril-held`).
+#[test]
+#[ignore = "renders with the GPU and the installed game data named by JKA_GAME_DATA"]
+fn duel6_anduril_held() {
+    on_big_stack(|| {
+        mount_test_packs();
+        let menu = menu::ClientMenu::new(true, String::new());
+        let cvars = [
+            ("ui_menuStyle", "sjk"),
+            (crate::settings::quick::HIDE_CVAR, "1"),
+            (crate::unlockables::SABER_SKIN_CVAR, "saber_anduril"),
+        ];
+        let Some((mut gpu, _profile)) = open("maps/mp/duel6.bsp", [1920, 1080], Some(menu), &cvars)
+        else {
+            return;
+        };
+        gpu.looks.shot_owns_unlocks = true;
+        let _ = frame(&mut gpu, 4);
+        if let (Some(menu), Some(console)) = (gpu.client_menu.as_mut(), gpu.console.as_ref()) {
+            menu.open_player(console, crate::player_menu::ReturnTarget::MainMenu);
+        }
+        let started = std::time::Instant::now();
+        while started.elapsed().as_secs() < 20 {
+            let _ = frame(&mut gpu, 10);
+        }
+        gpu.ui_epoch -= std::time::Duration::from_millis(3_000);
+        println!("{}", shoot(&mut gpu, 8, "duel6-anduril-held").display());
     });
 }
 

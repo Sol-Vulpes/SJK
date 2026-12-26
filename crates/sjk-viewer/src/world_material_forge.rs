@@ -735,7 +735,7 @@ pub(super) fn compile_profile() -> [u64; 2] {
 ///
 /// With `mipmapped`, the textures' mip chains are built too (and block-compressed, with
 /// `r_textureCompression`) and returned, for
-/// [`Runtime::upload_prepared_texture`]: resizing a model's textures down to one texel
+/// [`Runtime::upload_next_texture`]: resizing a model's textures down to one texel
 /// on the render thread cost 50 to 180 ms for some player models. A model's normal maps
 /// get their levels here either way.
 ///
@@ -808,6 +808,7 @@ pub(crate) fn warm_entity_materials(
     }
     WarmTextures {
         textures: prepared,
+        spent: Vec::new(),
         compiled,
         shaders: Arc::clone(shaders),
         lightmap: lightmap.clone(),
@@ -818,6 +819,8 @@ pub(crate) fn warm_entity_materials(
 /// compiled materials, which hold the decoded images they are made from.
 pub(crate) struct WarmTextures {
     textures: Vec<PreparedTexture>,
+    /// The textures uploaded, or found so: freed with the rest.
+    spent: Vec<PreparedTexture>,
     /// One per material of the model's list; `None` for one that failed or was taken.
     compiled: Vec<Option<(ViewerMaterial, CompiledMaterial)>>,
     /// What they were compiled with and against.
@@ -825,12 +828,25 @@ pub(crate) struct WarmTextures {
     lightmap: wgpu::TextureView,
 }
 
-impl WarmTextures {
-    /// The next texture to upload.
-    pub(crate) fn pop(&mut self) -> Option<PreparedTexture> {
-        self.textures.pop()
+/// Freed on a thread of its own: giving a model's pictures back to the system, hundreds of
+/// megabytes for some, held the render thread 14 to 28 ms (22/12/2026).
+impl Drop for WarmTextures {
+    fn drop(&mut self) {
+        let textures = (
+            std::mem::take(&mut self.textures),
+            std::mem::take(&mut self.spent),
+        );
+        let compiled = std::mem::take(&mut self.compiled);
+        if !(textures.0.is_empty() && textures.1.is_empty()) {
+            // Without a thread the closure, and what it holds, is dropped here.
+            let _ = std::thread::Builder::new()
+                .name("sjk-free-textures".into())
+                .spawn(move || drop((textures, compiled)));
+        }
     }
+}
 
+impl WarmTextures {
     /// The material compiled for `key`, at `index` in the model's list, unless the scripts
     /// were read again meanwhile (`rig_reload`) or it belongs to another world.
     fn take(
@@ -868,15 +884,32 @@ enum PreparedLevels {
 }
 
 impl Runtime {
-    /// Upload one texture a worker prepared, under its material key, so the materials
-    /// appended next find it uploaded and only copy it to the GPU: an HD pack's texture
-    /// with its mips is near 90 MB to copy, so a model's textures go up one a frame.
-    /// False when there was nothing to copy (already uploaded, or mipmaps off).
-    pub(crate) fn upload_prepared_texture(
+    /// Upload the next of `textures`, under its material key, so the materials appended
+    /// next find it uploaded: an HD pack's texture with its mips is near 90 MB to copy, so
+    /// a model's textures go up one a frame. Those already up are passed over; false when
+    /// none was left to copy.
+    pub(crate) fn upload_next_texture(
         &mut self,
         device: &wgpu::Device,
         queue: &crate::frame_queue::FrameQueue,
-        texture: PreparedTexture,
+        textures: &mut WarmTextures,
+    ) -> bool {
+        while let Some(texture) = textures.textures.pop() {
+            let copied = self.upload_prepared_texture(device, queue, &texture);
+            textures.spent.push(texture);
+            if copied {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// False when there was nothing to copy (already uploaded, or mipmaps off).
+    fn upload_prepared_texture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &crate::frame_queue::FrameQueue,
+        texture: &PreparedTexture,
     ) -> bool {
         let colour = matches!(texture.levels, PreparedLevels::Colour { .. });
         if (colour && !self.forge.filtering.mipmapped())
@@ -905,7 +938,7 @@ impl Runtime {
         });
         match uploaded {
             Ok(Ok(view)) => {
-                self.forge.texture_cache.insert(texture.key, view);
+                self.forge.texture_cache.insert(texture.key.clone(), view);
             }
             Ok(Err(_)) => {}
             Err(error) => crate::log::progress(format_args!(

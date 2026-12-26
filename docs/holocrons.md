@@ -524,7 +524,7 @@ the time until the hub's `resets_at`, counted from the hub's clock when it answe
 worked the end of the hub's rolling 24 hours out of the play drops the profile lists, and
 a holocron received in a trade, listed as a play drop but not counted by the hub, put it
 off: the page could say hours while the next one came at once. A player's
-report (#77, 19/10/2026) had read "8 of 8 today" as a calendar day that had not reset), the newest eight holocrons (ten until the dormant kybers took a row; tier, `dd/mm/yyyy HH:MM` in UTC, and for a gift
+report (#77, 19/10/2026) had read "8 of 8 today" as a calendar day that had not reset), the newest eight holocrons (ten until the dormant kybers took a row; tier, `dd/mm/yyyy HH:MM` in the PC's own time (UTC until 22/12/2026), and for a gift
 "Gift from the SJK team" with the note) and, when the identity is off, no hub is set or the
 hub has not answered, the reason ("Holocrons need the SJK identity"). Since 12/10/2026 the
 counts are the holocrons not opened yet, the player's credits (and since 17/10/2026 their

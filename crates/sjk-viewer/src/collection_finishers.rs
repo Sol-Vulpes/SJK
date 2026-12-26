@@ -1,24 +1,110 @@
 //! Collection > Shaders, Finishers (Sol, 04/11/2026: "a new finisher, make a category for
 //! it"): the kinds' pills over the Shaders tab switch between the saber's shaders and the
 //! finishers (`crate::finishers`), what a saber kill does to the body. Each finisher is a
-//! card: its name in its tier's colour, its tier and maker, what it does, and Equip or
-//! Unequip while the player holds it (`cg_saberFinisher`), how to get it otherwise. One is
-//! worn at a time, with any blade.
+//! card: its name in its tier's colour, its tier and maker, what it is, and Equip or Unequip
+//! while the player holds it (`cg_saberFinisher`), how to get it otherwise. One is worn at a
+//! time, with any blade.
 
 use super::view::{LEAD_Y, LEFT_X};
 use super::*;
-use crate::finishers::{CATALOGUE, Finisher};
 use crate::menu::sjk::{Frame, color, kit, text};
 use crate::menu_widgets::TextFamily;
 use crate::symbols;
 use sjk_ui::{DrawCommand, FontWeight, TextAlign};
 
-/// The kinds' pills: the saber's shaders and the finishers, clickable.
+/// The kinds' pills, the saber's shaders and the finishers, and the way to the Saber page
+/// after them, clickable.
 pub(super) const SABER_KIND_TOKEN: u16 = 8_500;
 pub(super) const FINISHERS_KIND_TOKEN: u16 = 8_501;
-/// Each finisher's Equip or Unequip, by its place in [`CATALOGUE`].
-pub(super) const FINISHER_WEAR_BASE: u16 = 8_510;
-const _: () = assert!(CATALOGUE.len() <= 40);
+pub(super) const SABER_PAGE_TOKEN: u16 = 8_502;
+/// Each finisher's Equip or Unequip, by its place in its page's list.
+pub(super) const EXTRA_WEAR_BASE: u16 = 8_510;
+const _: () = assert!(crate::finishers::CATALOGUE.len() <= 40);
+
+/// What the Shaders tab shows, by its kinds' pills.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum SaberPage {
+    /// The saber's shaders.
+    #[default]
+    Shaders,
+    /// The finishers (`crate::finishers`).
+    Finishers,
+}
+
+impl SaberPage {
+    /// Its place among the pills.
+    pub(super) const fn index(self) -> usize {
+        match self {
+            Self::Shaders => 0,
+            Self::Finishers => 1,
+        }
+    }
+
+    /// Whether it lists things worn with a blade rather than the blades themselves.
+    pub(super) const fn is_extra(self) -> bool {
+        !matches!(self, Self::Shaders)
+    }
+
+    /// Its name in the breadcrumb.
+    pub(super) const fn title(self) -> &'static str {
+        match self {
+            Self::Shaders => "Kybers",
+            Self::Finishers => "Finishers",
+        }
+    }
+
+    /// The kind its things are New as.
+    pub(super) const fn kind(self) -> crate::collection_seen::Kind {
+        use crate::collection_seen::Kind;
+        match self {
+            Self::Shaders => Kind::Kyber,
+            Self::Finishers => Kind::Finisher,
+        }
+    }
+
+    /// The finishers it lists (none for the shaders).
+    fn extras(self) -> Vec<Extra> {
+        match self {
+            Self::Shaders => Vec::new(),
+            Self::Finishers => crate::finishers::CATALOGUE
+                .iter()
+                .map(|finisher| Extra {
+                    id: finisher.id,
+                    name: finisher.name,
+                    tier: finisher.tier,
+                    description: finisher.description,
+                    how_to_get: finisher.how_to_get,
+                    smith: finisher.smith,
+                })
+                .collect(),
+        }
+    }
+
+    /// How many of its things the player holds, of how many are listed.
+    pub(super) fn counts(self, inputs: &Inputs<'_>) -> (usize, usize) {
+        let extras = self.extras();
+        let held = extras.iter().filter(|extra| held(inputs, extra.id)).count();
+        let listed = extras.iter().filter(|extra| extra.listed(inputs)).count();
+        (held, listed)
+    }
+}
+
+/// A finisher, as its card shows it.
+struct Extra {
+    id: &'static str,
+    name: &'static str,
+    tier: crate::unlockables::Rarity,
+    description: &'static str,
+    how_to_get: &'static str,
+    smith: &'static str,
+}
+
+impl Extra {
+    /// Whether its page lists it: a Secret one only for whoever holds it, as the kybers.
+    fn listed(&self, inputs: &Inputs<'_>) -> bool {
+        self.tier != crate::unlockables::Rarity::Secret || held(inputs, self.id)
+    }
+}
 
 /// From the first view switch to the first kind pill (two switches of 36 and their gaps).
 const PILLS_AFTER_SWITCHES: f32 = 94.0;
@@ -26,12 +112,13 @@ const PILLS_AFTER_SWITCHES: f32 = 94.0;
 fn pill_width(name: &str) -> f32 {
     match name {
         "Saber" => 152.0,
-        "Finishers" => 168.0,
-        _ => 132.0,
+        _ => 168.0,
     }
 }
-/// The three pills and the gaps between them.
-const PILLS_WIDTH: f32 = 152.0 + 168.0 + 132.0 + 2.0 * 12.0;
+/// The width of the button to the Saber page.
+const SABER_PAGE_WIDTH: f32 = 132.0;
+/// The two pills, the button and the gaps between them.
+const PILLS_WIDTH: f32 = 152.0 + 168.0 + SABER_PAGE_WIDTH + 2.0 * 12.0;
 // The pills end well before the stage's saber switch.
 const _: () = assert!(
     super::shaders::SWITCH_X + PILLS_AFTER_SWITCHES + PILLS_WIDTH
@@ -52,45 +139,35 @@ fn held(inputs: &Inputs<'_>, id: &str) -> bool {
 }
 
 /// The finisher worn: the setting's, while it is held.
-fn worn(inputs: &Inputs<'_>) -> Option<&'static str> {
+pub(super) fn worn(inputs: &Inputs<'_>) -> Option<&'static str> {
     crate::finishers::own(inputs.finisher, |id| held(inputs, id))
 }
 
 impl Panel {
-    /// The kinds' pills over the Shaders tab: the saber's shaders (held of total), the
-    /// finishers (held of total), both clickable to switch the page, and the body's,
-    /// still to come. They follow the view switches and end well before the stage's
+    /// The kinds' pills over the Shaders tab: the saber's shaders and the finishers (held of
+    /// total), clickable to switch the page; then "My saber", which opens the Saber page,
+    /// where the hilt, the sounds and the rest are chosen. They follow the view switches and end well before the stage's
     /// saber switch ([`super::view::SABER_AREA`]), which two sabers or a staff show at
     /// the same height.
-    pub(super) fn kind_pills(
-        &mut self,
-        frame: &Frame,
-        saber: (usize, usize),
-        finishers: (usize, usize),
-    ) {
+    pub(super) fn kind_pills(&mut self, frame: &Frame, inputs: &Inputs<'_>, saber: (usize, usize)) {
         let s = frame.s;
         let x = super::shaders::SWITCH_X + PILLS_AFTER_SWITCHES;
         let y = LEAD_Y - 2.0;
-        let pills: [(&str, String, Option<u16>, bool); 3] = [
-            (
-                "Saber",
-                format!("{}/{}", saber.0, saber.1),
-                Some(SABER_KIND_TOKEN),
-                !self.finishers_shown,
-            ),
+        let pills = [
+            ("Saber", saber, SABER_KIND_TOKEN, SaberPage::Shaders),
             (
                 "Finishers",
-                format!("{}/{}", finishers.0, finishers.1),
-                Some(FINISHERS_KIND_TOKEN),
-                self.finishers_shown,
+                SaberPage::Finishers.counts(inputs),
+                FINISHERS_KIND_TOKEN,
+                SaberPage::Finishers,
             ),
-            ("Body", "soon".to_owned(), None, false),
         ];
         let mut left = x;
-        for (name, count, token, lit) in pills {
+        for (name, (held, total), token, page) in pills {
+            let lit = self.saber_page == page;
             let width = pill_width(name);
             let rect = frame.rect(left, y, width, 36.0);
-            let hovered = token.is_some_and(|token| self.ui.token_hovered(token));
+            let hovered = self.ui.token_hovered(token);
             let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
                 rect,
                 radius: 18.0 * s,
@@ -103,7 +180,6 @@ impl Panel {
                     color::alpha(color::holo(), 0.25)
                 },
             });
-            let active = token.is_some();
             text(
                 &mut self.ui,
                 TextFamily::Display,
@@ -112,10 +188,8 @@ impl Panel {
                 19.0 * s,
                 if lit {
                     color::gold_bright()
-                } else if active {
-                    color::text()
                 } else {
-                    color::quiet()
+                    color::text()
                 },
                 FontWeight::Semibold,
                 TextAlign::Start,
@@ -123,7 +197,7 @@ impl Panel {
             text(
                 &mut self.ui,
                 TextFamily::Body,
-                format_args!("{count}"),
+                format_args!("{held}/{total}"),
                 // Right-aligned 14 from the pill's end, room for "146/299".
                 frame.rect(left + width - 84.0, y + 7.0, 70.0, 22.0),
                 14.0 * s,
@@ -131,51 +205,68 @@ impl Panel {
                 FontWeight::Regular,
                 TextAlign::End,
             );
-            if let Some(token) = token {
-                self.ui.hit_region(token, rect);
-            }
+            self.ui.hit_region(token, rect);
             left += width + 12.0;
+        }
+        // The classic menus have no such page.
+        if self.is_hub() {
+            crate::menu::sjk::kit::button(
+                &mut self.ui,
+                frame,
+                [left, y, SABER_PAGE_WIDTH, 36.0],
+                "My saber",
+                false,
+                true,
+                false,
+                SABER_PAGE_TOKEN,
+            );
         }
     }
 
-    /// The finishers page in place of the shaders, with the saber's counts for its pill.
-    pub(super) fn finishers_page(
+    /// The finishers' page in place of the shaders, with the saber's counts
+    /// for its pill.
+    pub(super) fn extras_page(
         &mut self,
         frame: &Frame,
         inputs: &Inputs<'_>,
         saber: (usize, usize),
     ) {
-        let owned = CATALOGUE.iter().filter(|f| held(inputs, f.id)).count();
-        // No headline, as the shaders' page: the count is the Finishers pill's.
+        let page = self.saber_page;
+        // No headline, as the shaders' page: the count is the pill's.
         self.lead(
             frame,
             "",
             "What your saber kills do to the body, for every SJK player on your server. One at a time, with any blade.",
         );
-        self.kind_pills(frame, saber, (owned, CATALOGUE.len()));
-        self.kind_new_count(frame, "", crate::collection_seen::Kind::Finisher);
+        self.kind_pills(frame, inputs, saber);
+        self.kind_new_count(frame, "", page.kind());
         // All shown at once: the New ones are seen once the page has stayed a second.
-        self.watch_finishers();
+        self.watch_extras(page.kind());
         let worn = worn(inputs);
-        for (index, finisher) in CATALOGUE.iter().enumerate() {
-            let y = CARD_TOP + index as f32 * (CARD_HEIGHT + CARD_GAP);
-            self.finisher_card(frame, inputs, index, finisher, worn == Some(finisher.id), y);
+        let mut y = CARD_TOP;
+        for (index, extra) in page.extras().iter().enumerate() {
+            if !extra.listed(inputs) {
+                continue;
+            }
+            self.extra_card(frame, inputs, index, extra, worn == Some(extra.id), y);
+            y += CARD_HEIGHT + CARD_GAP;
         }
     }
 
     /// One finisher's card at `y`.
-    fn finisher_card(
+    fn extra_card(
         &mut self,
         frame: &Frame,
         inputs: &Inputs<'_>,
         index: usize,
-        finisher: &'static Finisher,
+        extra: &Extra,
         is_worn: bool,
         y: f32,
     ) {
         let s = frame.s;
-        let held = held(inputs, finisher.id);
-        let tier = finisher.tier.colour();
+        let kind = self.saber_page.kind();
+        let held = held(inputs, extra.id);
+        let tier = extra.tier.colour();
         // A soft band over the whole card (no mark down its side).
         let _ = self.ui.draw_list_mut().push(DrawCommand::RoundedRect {
             rect: frame.rect(CARD_X, y, CARD_WIDTH, CARD_HEIGHT),
@@ -189,7 +280,7 @@ impl Panel {
             color: color::alpha(tier, if held { 0.9 } else { 0.4 }),
         });
         // A first look: the card's edge flashes once in its tier's colour.
-        let flash = self.first_look(crate::collection_seen::Kind::Finisher, finisher.id);
+        let flash = self.first_look(kind, extra.id);
         if flash > 0.0 {
             let out = 4.0 + 6.0 * (1.0 - flash);
             let _ = self.ui.draw_list_mut().push(DrawCommand::Border {
@@ -214,15 +305,15 @@ impl Panel {
         text(
             &mut self.ui,
             TextFamily::Display,
-            format_args!("{}", finisher.name),
+            format_args!("{}", extra.name),
             frame.rect(left, y + 16.0, 420.0, 34.0),
             26.0 * s,
             tier,
             FontWeight::Semibold,
             TextAlign::Start,
         );
-        if self.is_new(crate::collection_seen::Kind::Finisher, finisher.id) {
-            let name = super::view::label_width(finisher.name, 26.0, self.widen);
+        if self.is_new(kind, extra.id) {
+            let name = super::view::label_width(extra.name, 26.0, self.widen);
             let _ = super::marks_view::new_sticker(
                 &mut self.ui,
                 frame,
@@ -240,11 +331,7 @@ impl Panel {
         text(
             &mut self.ui,
             TextFamily::Body,
-            format_args!(
-                "{}  ·  by {}  ·  {state}",
-                finisher.tier.label(),
-                finisher.smith
-            ),
+            format_args!("{}  ·  by {}  ·  {state}", extra.tier.label(), extra.smith),
             frame.rect(left, y + 52.0, 560.0, 22.0),
             15.0 * s,
             color::quiet(),
@@ -252,9 +339,9 @@ impl Panel {
             TextAlign::Start,
         );
         let words = if held {
-            finisher.description.to_owned()
+            extra.description.to_owned()
         } else {
-            format!("{} {}", finisher.description, finisher.how_to_get)
+            format!("{} {}", extra.description, extra.how_to_get)
         };
         super::shaders::paragraph(
             &mut self.ui,
@@ -282,42 +369,36 @@ impl Panel {
                 !is_worn,
                 true,
                 false,
-                FINISHER_WEAR_BASE + index as u16,
+                EXTRA_WEAR_BASE + index as u16,
             );
         }
     }
 
-    /// Show the finishers page, for the world shots.
+    /// Show the finishers' page, for the world shots.
     #[cfg(test)]
-    pub(crate) fn show_finishers(&mut self) {
-        self.finishers_shown = true;
+    pub(crate) fn show_extras(&mut self, page: SaberPage) {
+        self.saber_page = page;
     }
 
-    /// A click on the finishers' pills or cards, if it was one: the page switched, or the
-    /// finisher worn or taken off.
-    pub(super) fn finishers_click(&mut self, token: u16) -> Option<PanelAction> {
-        match token {
-            SABER_KIND_TOKEN => {
-                self.finishers_shown = false;
-                self.leave_news();
-                Some(PanelAction::None)
+    /// A click on the kinds' pills, the way to the Saber page or the finishers' cards, if it
+    /// was one: the page switched, or the finisher worn or taken off.
+    pub(super) fn extras_click(&mut self, token: u16) -> Option<PanelAction> {
+        let page = match token {
+            SABER_KIND_TOKEN => SaberPage::Shaders,
+            FINISHERS_KIND_TOKEN => SaberPage::Finishers,
+            SABER_PAGE_TOKEN => return Some(PanelAction::SaberPage),
+            token if self.saber_page.is_extra() => {
+                let index = usize::from(token.checked_sub(EXTRA_WEAR_BASE)?);
+                let id = self.saber_page.extras().get(index)?.id;
+                let worn = self.extras_worn == Some(id);
+                return Some(PanelAction::WearFinisher(if worn { "" } else { id }));
             }
-            FINISHERS_KIND_TOKEN => {
-                self.finishers_shown = true;
-                Some(PanelAction::None)
-            }
-            token if self.finishers_shown => {
-                let finisher =
-                    CATALOGUE.get(usize::from(token.checked_sub(FINISHER_WEAR_BASE)?))?;
-                Some(PanelAction::WearFinisher(
-                    if self.finisher_worn == Some(finisher.id) {
-                        ""
-                    } else {
-                        finisher.id
-                    },
-                ))
-            }
-            _ => None,
+            _ => return None,
+        };
+        if page != self.saber_page {
+            self.saber_page = page;
+            self.leave_news();
         }
+        Some(PanelAction::None)
     }
 }

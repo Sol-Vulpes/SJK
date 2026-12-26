@@ -271,6 +271,7 @@ impl ViewerConsole {
                 self.close_collection_panel();
                 self.pending_servers = true;
             }
+            PanelAction::SaberPage => self.pending_saber_page = true,
             PanelAction::OpenHolocron(slot) => {
                 self.collection_panel_action(PanelAction::Hub(Tab::Holocrons));
                 self.holocrons_panel.open_on(slot);
@@ -344,6 +345,11 @@ impl ViewerConsole {
     /// The Toys tab asked to turn Quests on (`true`) or off, once.
     pub(crate) fn take_quests_request(&mut self) -> Option<bool> {
         self.pending_quests.take()
+    }
+
+    /// The Kybers page asked for the Profile screen's Saber page, once.
+    pub(crate) fn take_saber_page_request(&mut self) -> bool {
+        std::mem::take(&mut self.pending_saber_page)
     }
 
     /// An empty Collection or Holocrons page asked for the server list, once.
@@ -785,8 +791,8 @@ impl ViewerConsole {
 
     /// Show the Shaders tab's Finishers page, for a world shot.
     #[cfg(test)]
-    pub(crate) fn preview_finishers(&mut self) {
-        self.collection_panel.show_finishers();
+    pub(crate) fn preview_extras(&mut self, page: super::collection_panel::SaberPage) {
+        self.collection_panel.show_extras(page);
     }
 
     /// Open the page on its own on `tab` with `unlocks` in place of the own profile's,

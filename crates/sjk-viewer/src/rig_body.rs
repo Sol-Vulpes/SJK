@@ -297,7 +297,9 @@ pub(super) fn fit_limb(
 ) -> Option<(Quat, Vec3A, Quat)> {
     let upper = (elbow - shoulder).length();
     let lower = (wrist - elbow).length();
-    if upper <= f32::EPSILON || lower <= f32::EPSILON {
+    // Bones too short to bend by a thousandth (a player's own rig may hold any), or not a
+    // number: the two bounds below would cross.
+    if !(upper > 2e-3 && lower > 2e-3 && (upper + lower).is_finite()) {
         return None;
     }
     let goal = wrist + wrist_push;
@@ -342,6 +344,16 @@ pub(super) fn turned(pose: &Affine3A, rotation: Quat, pivot: Vec3A) -> Affine3A 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_limb_with_a_speck_of_a_bone_is_left_alone() {
+        let at = |x: f32| Vec3A::new(x, 0.0, 0.0);
+        let push = Vec3A::new(0.0, 0.0, 2.0);
+        for wrist in [10.0005, 10.0, f32::NAN, f32::INFINITY] {
+            assert!(fit_limb(at(0.0), at(10.0), at(wrist), push, push).is_none());
+        }
+        assert!(fit_limb(at(0.0), at(10.0), at(20.0), push, push).is_some());
+    }
 
     fn gla(bones: &[(&str, Option<usize>, Vec3A)]) -> Gla {
         Gla {

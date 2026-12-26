@@ -382,6 +382,9 @@ Blades 170 to 299, Creyon's Star Wars round (PR #370, merged 06/11/2026), are th
 | 303 | `saber_sun_sol` | Sol's Sun blade | Secret | Sol | no |
 | 304 | `saber_moon_creyon` | Creyon's Moon blade | Secret | Creyon | no |
 | 305 | `saber_varykino_blossom_kushina` | Kushina's Varykino Blossom blade | Secret | Sol | no |
+| 306 | `saber_anduril` | Anduril blade | Secret | Slash | no |
+| 307 | `saber_vibroblade` | Vibroblade blade | Secret | Sol | no |
+| 308 | `saber_vibrosword` | Vibrosword blade | Secret | Sol | no |
 
 A client ignores an id it does not know. Both catalogues' tests pin this exact list
 (ids, names, order), so a change to one fails until the other follows.
@@ -752,6 +755,37 @@ the hub's, described in its `scripts/blade_skin_sounds.py` and `saber_skin_sound
   force burst out from it. Its swings shed DOOM's black cinders burning red at their edges
   (Cinders) and its trail is Ragnos's black and crimson (`@trail ragnos`). Its file points at
   `sound/sjk/sol/rule_of_two/`. Alpha edition, as the other Secret blades.
+- **Anduril** (22/12/2026, blade 306, Slash's idea and his [signature blade](#signature-blades),
+  which a Solar copy of his card brings; `blade_signatures/anduril.glsl`): a steel sword, not a blade of light. The blade is
+  a flat diamond in section traced in three dimensions in the hilt's frame (`sig_vol_solid`), its
+  broad side to its wearer's front and back, so it is thin seen edge on; its steel reflects a
+  made-up sky, darker in the shader than it looks, since the game brightens it. Down its fuller
+  runs the film's inscription in Tolkien's Cirth, "I am Anduril who was Narsil, the sword of
+  Elendil", each rune up to five strokes on a three by five lattice, packed as numbers; it glows
+  softly, a flash runs up it on a swing and it blazes on a clash (Glowing runes). Lit, seven
+  broken shards of light draw together from the hilt up and cool to steel, then the runes kindle.
+  The blade draws the sword's winged crossguard over whatever hilt is held (Winged crossguard),
+  as a blade cannot change its hilt. Its sounds are steel's too (`sound/sjk/sol/anduril/`, the hub's
+  `scripts/anduril_sounds.py`): seven strikes climb as the shards join, swings ring, it hums
+  faintly. A draft of it as a lightsaber was made to compare and dropped. Not tried in a game;
+  seen in the signature sheets and world shots only (`duel6_anduril_blade`, `duel6_anduril_held`).
+- **Vibroblade and Vibrosword** (22/12/2026, blades 307 and 308, Sol's idea, [Secret](#secret-kybers),
+  given by hand for now; signatures `blade_signatures/vibroblade.glsl` and `vibrosword.glsl`):
+  the two vibroweapons of Knights of the Old Republic, drawn and modelled anew. Steel with one
+  edge, traced as a prism whose edge and spine follow the outline (`vb_edge`, `vb_spine`), which
+  is also their models' ([hilts](#hilts)). What shows of the vibration is where the edge dwells:
+  a string of lenses between still points that creep along it (`vb_wave`, `vb_blur`), two bright
+  limits and the edge caught between them. A beat runs up it from the motor, a swing shakes it
+  harder, a clash rings it in two fronts from the blow and throws orange sparks. Fringes of
+  light race up the ground face (Shimmer on the steel), the motor sparks at its mouth now and
+  then (Motor lightning). The steel is
+  always there; drawn, the motor crackles and its light runs up it. The vibroblade
+  is quick and ice blue, its point clipped; the vibrosword slow, deep and gold, its point swept
+  back into a hook, its housing running up its back with a lit seam. On a hilt that is not
+  theirs they draw a short motor housing (Motor housing). The two files are one text with
+  their own outline, colours and measures: change both. Their sounds and `.bladeskin` files are
+  in the hub's `sjk_hilts` pack (`scripts/vibro_sounds.py`). Not tried in a game; seen in world
+  shots only (`world_shot_sjk_hilts.rs` with `SJK_SHOT_HILT`).
 - **Speed of the round** (1/11/2026, updates 17 and 18): the round's blades looked like slow motion beside Sol's (their time factors had a median of 0.4 against 1.1). A blade's motion now runs at its own `@speed` (`uTime`), tuned per blade; its cycles and moments keep real time (`uClock`), so a period named in a description is in real seconds. A woven bolt's writhing speed followed the storm's phase and raced, the bug update 16 fixed elsewhere; it is steady now. Update 18 also reworked Trayus (straight point, fine outline, scything arcs, spectral blades), Korriban (cursed flames as real fire), Zeffo (blue to silver), Rakata (six Star Forge suns, a visible god ki body, forked threads), Dromund Kaas (slimmer effects, a smooth run of colour), Bendu (a seam and two winding currents), Kalevala (beskar shards, black lightning) and Ruusan (a dawn haze). Update 19 replaced the bare look of the Mythicals with something each blade is: Zeffo a storm in glass with tomb stones, Trayus with orbiting scythes, Dromund Kaas with devoured worlds, Kalevala a true sword whose shards form a crown, Ruusan with its thought bomb, Tund with its mirage, Ossus with drifting pages, Atollon with gathered lights. Tund went to Legendary; Haruun Kal and Lira San to Rare; Atollon, Ossus and Utapau to Mythical. Update 20, after Creyon named Tund, Prism, Unstable, Neon, Abyssal, World Shift and the beskar blades as what he means: the blade itself must be the effect. Moon is rock, Zeffo a standing wave, Dromund Kaas flesh and veins, Ossus one brush stroke; Crait no longer has a red front climbing it, and Wobani's block of mist is gone. Update 21: `halo(d, w)` is 1 for every negative `d`, so a wave written `halo(y - front, w)` lit everything below its front and snapped back when it wrapped, the sudden resets Creyon saw; every round blade takes `abs()` there now. New blades in place of Ziost Dark Anvil and Nur Shadowflame: Tatooine Krayt Spine and Byss Force Storm. Nihilus (a wound in the blade, no mask at his wish), Zeffo, Vardos Phrik and Nightsister Ichor were rebuilt; Garel Corona went to Common and Trandosha Scorekeeper to Rare. Update 22: Lotho Minor Furnace and Vulptex Spiritfire became Lotho Minor Lavaglass and Vulptex Crystalfire; Hyperlane became a new blade named Fondor Mass Driver under its old unlock id `saber_hyperlane`, so those who own it keep it; Nihilus, Rodia and Polis Massa were rebuilt. rxRibbon stays on Moraband, Bendu, Lehon, Utapau and Tund; 35 other blades draw their paths with `xBeads`, `xDust`, `xComets` or `xPuffs`. Crooked lines writhe with `xZigT` instead of jumping to a new random path. Peridea and Zonama went to Legendary, Nightsister Ichor to Mythical with RGB, and the round's Uncommons have no RGB. Update 23, each Legendary a body of its own: Kuat a ship on the slip, Nar Kreeta racing bars, Wroshyr bark, Iktotch crossing ripples, Kowak a silk cocoon, Mimban bubbling mud. Update 24 (Creyon's last round of the list): seen along the blade, as its wearer does, short zigzags and lumps fold into steps that look like tears (Zeffo's "glitching thunder"), so what runs along a round blade now stays long and slow. Sixty-odd Commons, Uncommons, Rares and Legendaries that were a bright rod with dust became a material of their own (slate, pewter, amber, coral, silk, hide, kolto, a night sky): the blade itself is the effect, written from a short recipe. Ossus Scroll lost its black ink for gold, Utapau Whirlwind became a tornado with no bright strands, Nihilus Hunger lost its arms and eats the light round it, Crait Salt Flats became a chroma, Atollon Gathering a Legendary. Trail styles 28 to 33 are new (Bone, Hunger, Hex, Gilded, Gale, Salt) and style 23 is now Byss's violet storm. Every round blade's file now has the colours its header names, which is what the trail and the Collection icon read. The round's sounds (not in the repository) got a swing made of each blade's own material. Update 25 (Creyon: beside the Legendaries already in the client the new ones looked cheap and bare): a round blade is a bright saber again, with its material showing round a white heart and large effects round it that read from afar, as Reactor's or Big Bang's do; effects rise with the blade as it lights and sink as it goes out; tips are round, not pointed (the Moon keeps its point); nothing small sits in a blade (Kuat's lattice, Iktotch's beads, Vardos's discs, Polis Massa's rocks and Byss's wreckage went); Zeffo's sideways forks, which looked like cuts, went; Wellspring Triad and Kuat Shipwright became chromas. Update 26: `blade_place` takes a place's side from the ray and the axis, not the quad's `blade.x` (under a close perspective a slice of the blade drew mirrored; pixel-identical otherwise); Rakata's trail follows its surge; a round blade's body starts softly in the emitter.rs`, `pipeline_cache/` in the player's folder, one file a blade, Vulkan only) and those not yet there are compiled one by one in the background, so a blade compiles once. Update 27 (Creyon's list after testing): extras on Trayus (Energy aura), Chirrut (cloth, motes always faintly seen), Fondor Mass Driver, Wroshyr and Kalevala; Nihilus's dying worlds slower; the Moon's purple at its ends removed; effects start a little above the hilt. Update 28: Trayus Scythe's run is straight and only its tip curves; Wayland, Sullust, Iridonia, Atollon, Crait, Scipio and Wobani had the stock glow they lean on calmed (it wobbled quickly); the Moon's body takes a chroma's colour, and its shatter costs less (fewer pieces, and a ray skips those far from its height).
 - **Creyon's Star Wars round** (29/10/2026, blades 170 to 269, `feat/blade-round-anime`): a
   hundred blades on Creyon's ideas, every one named for a place, a person or a piece of Star Wars
@@ -1050,7 +1084,7 @@ Built.
   identity, no hub, the hub not answered yet or the unlock missing, the stock blade
   shows and nothing is sent. The looks read it twice a second and gate it
   (`Looks::own_saber_skin`); the renderer takes the gated skin from there
-  (`GpuState::local_saber_skin`, [saber_skins.rs](../crates/sjk-viewer/src/saber_skins.rs)),
+  (`Looks::own_saber_skin`, [saber_skins.rs](../crates/sjk-viewer/src/saber_skins.rs)),
   for the hand, first person, a thrown saber, the sounds and the Character page's
   preview.
 - `cg_saberSkin2` (archived, default empty, `looks::SECOND_CVAR`; 21/10/2026, Creyon):
@@ -1988,6 +2022,10 @@ the card no longer brings the base blade, and whoever held one on 01/12/2026 kep
 | Sol's Sun blade (303) | `saber_sun_sol` | SJK Alpha 000 (Sol) | Sun |
 | Creyon's Moon blade (304) | `saber_moon_creyon` | SJK Alpha 002 (Creyon) | Moon |
 | Kushina's Varykino Blossom blade (305) | `saber_varykino_blossom_kushina` | SJK Alpha 014 (Kushina) | Varykino Blossom |
+| Anduril blade (306) | `saber_anduril` | SJK Alpha 005 (Slash) | none |
+
+Anduril (22/12/2026) is a blade of its own rather than a version of another: it has its own
+shader, file and sounds, no extras, and its card makes nothing cheaper to craft.
 
 The client keeps the table in `unlockables::SIGNATURE_BLADES` and the hub in
 `cards::SIGNATURES`; a new one goes in both, with its skin file in the hub's pack (the base
@@ -2338,15 +2376,30 @@ heard with apart from the kyber they wear, and every SJK player hears that choic
   switching off, hum and swings whatever the blade, the stock one included. A kyber's
   sounds hold only while the own hub profile lists it, as for wearing it
   (`SoundChoice::own`); one not owned (or taken back) follows the blade, the setting kept.
-- Chosen on the Profile screen's Saber tab, the Sounds row under the Blade row
+- Chosen on the Profile screen's Saber page, its Sounds strip, or on the page it opens
   ([player_menu/saber_sounds.rs](../crates/sjk-viewer/src/player_menu/saber_sounds.rs),
   [sjk-ui.md](sjk-ui.md#character)): "Follow kyber (<the blade worn>)", "Stock sounds",
-  then the owned kybers, the rarest tier first as the Blade row lists them (the same
-  holdings). Left and Right (or a click on the control's halves) write the setting;
-  Preview, or Enter on the row, plays the choice's ignition and hum once, as the worn
-  blade would be heard with it (a kyber whose pack is not loaded plays the stock
-  ones). An SJK UI page, drawn in its look in every menu style; the classic menus set the
-  cvar from the console.
+  "Your own mix" once there is one, the eight SJK sets below, then the owned kybers. Choosing
+  one plays it. An SJK UI page, drawn in its look in every menu style; the classic menus set
+  the cvars from the console.
+- **Sound sets and mixes** (23/12/2026, Sol;
+  [saber_mix.rs](../crates/sjk-viewer/src/saber_mix.rs)). Eight sets are free for everyone:
+  Unstable, Choir, Colossus, Whisper, Steel, Turbine, Song and Arcade (`SETS`, ids
+  `set_unstable` and so on), their files `sound/sjk/sabers/<set>/on|off|hum|swing1..3.wav` in
+  the hub's `sjk_sounds` pack; a set whose pack is not there plays as if it was not chosen.
+  Any of the four sounds (`on`, `hum`, `swing`, `off`) may come from another set, at another
+  pitch: `cg_saberMix` (archived) is `on:set_choir@2;hum:saber_sun;swing:@-3`, a source empty
+  for the part as the whole set plays it, `stock`, a set or a held kyber, and up to five
+  semitones either way. A whole SJK set is a mix of its four parts. `cg_saberMixOwn` keeps the
+  last mix made by hand, so trying a whole set does not lose it; it never leaves the client.
+- `s_saberMixLoudness` ("100 100 100 100", 0 to 130 % for on, hum, swing and off) is how
+  loud the player hears their own saber. It is for their ears only and is never sent: a saber
+  others cannot hear would be an unfair advantage.
+- A mix is sent with the look as `saber_mix`, and a sword's place as `sword_rest`, each only
+  when chosen. The hub takes both since 23/12/2026 (400 `bad_saber_mix` or `bad_sword_rest`,
+  403 `mix_not_unlocked` for a kyber in the mix the key does not hold; a kyber taken back
+  clears a mix using it). A hub from before answers 400 `bad_body`, and the look goes again
+  at once without the two. Older clients ignore them and hear `saber_sounds`.
 - Sent with the look as `saber_sounds`, only when not following (`Worn::to_look`), and
   read back from presence and feed looks (`Worn::of`; an unknown id, a newer client's
   kyber, follows the blade). A look without the field, from an older client or hub,
@@ -2402,7 +2455,7 @@ catalogue is `crate::finishers` (`finishers.rs`), the hub's the unlocks of kind 
 - **Wearing:** one at a time, `cg_saberFinisher` (archived, empty for none), worn and sent
   only while the own profile lists it. Collection > Kybers has a Finishers pill beside
   Saber (and Body, to come): its page lists each finisher as a card, Equip or Unequip
-  while held, how to get it otherwise.
+  while held, how to get it otherwise. (Since 23/12/2026 "My saber" is in Body's place: it opens Profile > Saber.)
 - **Seeing them:** `cg_finishers` (archived, on by default; Settings > Gameplay >
   Finishers, 22/11/2026) plays finishers on this PC, the player's own and others'. Off,
   `observe_saber_kills` counts the kills as seen and starts none, so a saber kill leaves the
@@ -2415,6 +2468,73 @@ catalogue is `crate::finishers` (`finishers.rs`), the hub's the unlocks of kind 
   Clients before ignore it.
 - **Getting one:** not droppable yet. The hub grants it by hand (`unlock KEY
   finisher_disintegrate`, the panel or staff); Sol decides when finishers enter holocrons.
+
+## Hilts
+
+Sol's decision, 22/12/2026: whole swords of SJK's own, each a hilt and a steel blade, that
+only SJK players see. The game server and every other client keep the saber the player chose in the
+game (`saber1`, `saber2`), so its moves, reach and hits are that saber's. The client's
+catalogue is `crate::sjk_hilts` (`sjk_hilts.rs`), the hub's the unlocks of kind `hilt`; the
+models are in the hub's `sjk_hilts` pack.
+
+- **Anduril** (`hilt_anduril`, Secret): a longsword's winged guard, leather grip and fan
+  pommel, its blade (306) a model of steel. A Solar copy of SJK Alpha 005 (Slash)
+  brings it, as it brings the blade; the hub keeps that in `cards::CARD_HILTS`.
+- **Vibroblade** and **Vibrosword** (`hilt_vibroblade`, `hilt_vibrosword`, Secret, given by
+  hand for now): bronze motor housings over an upturned guard, coils alight behind the vents
+  and a readout of the tremor (animated shaders with `glow` stages), with the blades of their
+  names (307, 308). Modelled and painted by the hub's `scripts/vibro_hilts.py`; about
+  27,000 triangles each, painted at 2048. Their metal is what it mirrors with the paint blended over it, the
+  paint's alpha saying how matt it is.
+  Seen from its back a thin sword hides its own lit edge, so there the edge's light spills
+  round it (`sig_vol`): nobody faces a blade they cannot see. `sjk_hilts_up_close`
+  (`world_shot_sjk_hilts.rs`) takes both swords in a local match, from the sides, swung and as
+  they are lit.
+- **Carrying a sword** (22/12/2026, Sol's test: the edge looked backward, and a sword of metal
+  is not switched off): `sword_carry.rs`, for every sword.
+  - The edge looks ahead of its wearer at rest and leads each cut of an attack, a backhand's
+    too: the hilt turns round its blade, as a wrist would do it, and the blade itself stays
+    where the animation puts it. A sword with two edges (`SjkHilt::edges`) turns a quarter at
+    most.
+  - Switching the saber off puts the sword on the back (360 ms, over the shoulder); switching
+    it on draws it (270 ms), and only then its light or motor starts. It is also on the back
+    beside another weapon. `cg_swordCarry` (archived) says where: `back` (over the right
+    shoulder), `back_left`, `low` (across the small of the back) or `hip`. The others
+    see the choice too, once the hub carries it (`sword_rest`).
+  - Not on the back: with `cg_drawHolsteredSaber` off, where the server's `g_weaponDisable`
+    (`g_duelWeaponDisable` in a duel) takes the saber away, and on a body, which keeps its
+    sword in the hand.
+  - `swords_are_carried` (`world_shot_sjk_hilts.rs`) takes it all in a local match.
+- **Wearing:** a sword is one thing (Sol, 23/12/2026): its blade skin (`cg_saberSkin`,
+  `cg_saberSkin2` for a second saber) brings its hilt (`sjk_hilts::sword`), and neither goes
+  with anything else. Hilts are for kybers: a sword has neither to choose. There is no
+  setting, no page and no Inventory row for a sword's hilt; the hub's `hilt_` unlocks that
+  come with a sword are left unlisted. Profile > Saber offers "Lightsaber" and the swords held
+  ([sjk-ui.md](sjk-ui.md)); Collection > Kybers equips one as any kyber, and shows it whole
+  on the stage. Each of two sabers goes by its own skin, so a sword and a lightsaber can be
+  held together; a staff, or a saber of several blades, keeps its own hilt
+  (`HiltCatalog::takes_hilt`).
+- **Seeing them:** `cg_sjkHilts` (archived, on by default; Settings > Gameplay > SJK swords).
+  Off, everyone holds the saber they chose. EJK mode and Tactical Medium turn it off, and a
+  muted player is drawn without theirs.
+- **Drawing:** a player's saber is named for both, `single_1+hilt_anduril`
+  (`sjk_hilts::over`), and that name goes wherever a saber's does: in the hand, on the belt,
+  thrown, on a body and on the menus' stage. Until its model is read, or when it cannot be,
+  the saber's own hilt is drawn. The blade keeps the saber's length.
+- **A sword's steel** is a second model in the same file, always drawn while the hilt's own
+  blade skin (`steel_skin`) is worn, in the hand or on the back, stretched to the saber's blade. The skin's shader is
+  told: its part 6 is off while the hilt has a guard of its own, its part 7 while the steel
+  is drawn, so it draws only its light (runes, flashes, glow). Anduril's shards
+  join on another hilt only; on its own the steel is whole and its runes kindle.
+- **Making one:** a `.glb` exported from Blender (`hilt_glb.rs`), one unit to a game unit,
+  the blade up Z, a sword seen from the front (edges along X). An empty `blade1` marks where
+  the blade starts; objects named `steel` are the sword's blade; a material is named after
+  its shader. The client turns it a quarter round the blade, so its edge lies along the hilt's
+  Y, from where the carrying above turns it. Then
+  an entry in `sjk_hilts::CATALOGUE`, one in the hub's catalogue, and the files in the pack.
+- **The look:** other players' swords come from the kyber in their look (`saber`, `saber2`):
+  nothing more is sent, so a hub that knows the skin is enough. The look's `hilt` field stays
+  in the protocol for hilts that go with a kyber; this client sends none.
 
 <a id="medal-shaders"></a>
 
@@ -2643,11 +2763,11 @@ tables.
 ## Saber smiths
 
 14/10/2026 (Sol's request): every kyber names its **saber smith**, the person who gave
-its idea, even when it was made together (`Unlockable::smith`, the names `SOL` and
-`CREYON` in [unlockables.rs](../crates/sjk-viewer/src/unlockables.rs)). Creyon's "Saber
+its idea, even when it was made together (`Unlockable::smith`, the names `SOL`,
+`CREYON` and `SLASH` in [unlockables.rs](../crates/sjk-viewer/src/unlockables.rs)). Creyon's "Saber
 ideas" page gave the 21 plain ones (Tidal to Firefly, Slate to Moonlight) and his
 "Blade Lab" page the sixteen after them (Neon to Obsidian Edge, 15/10/2026); Sol gave the
-fourteen before them. It reads "Saber smith: Creyon" at the right of the kyber's big
+fourteen before them, and Slash Anduril (22/12/2026). It reads "Saber smith: Creyon" at the right of the kyber's big
 card, beside its description, and on its hover card; the Kybers search matches it. A
 new kyber names its smith in its catalogue entry (a test lists Creyon's).
 

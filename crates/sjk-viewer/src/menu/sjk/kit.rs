@@ -1416,6 +1416,12 @@ pub(crate) fn attention_dot(canvas: &mut MenuCanvas, frame: &Frame, [x, y]: [f32
     });
 }
 
+/// A [`heading`]'s words and the room before its rule, in frame pixels: measured at the
+/// player's text size and letter spacing, so the rule never touches the words.
+pub(crate) fn heading_width(label: &str) -> f32 {
+    crate::text::styled_display_width(label, 22.0) + 22.0
+}
+
 /// A sub-heading at (`x`, `y`) with a rule after it to `x + width`.
 pub(crate) fn heading(
     canvas: &mut MenuCanvas,
@@ -1438,8 +1444,7 @@ pub(crate) fn heading_in(
     label: &str,
     colour: Color,
 ) {
-    // Rajdhani SemiBold at 22 is about 8.5 pixels a character.
-    let label_width = 8.5 * label.chars().count() as f32 + 22.0;
+    let label_width = heading_width(label);
     text(
         canvas,
         TextFamily::Display,
@@ -1481,7 +1486,7 @@ pub(crate) fn heading_revealed(
         return;
     }
     let colour = color::holo();
-    let label_width = 8.5 * label.chars().count() as f32 + 22.0;
+    let label_width = heading_width(label);
     effects::reveal_in(
         canvas,
         frame,
@@ -1501,6 +1506,17 @@ pub(crate) fn heading_revealed(
                 color: color::alpha(colour, 0.22),
             },
         );
+    }
+}
+
+/// `prompt` where it fits in `room` (frame pixels), else its first word ("Search" for
+/// "Search kybers"): a narrow search pill never cuts a word.
+fn fitting_prompt(prompt: &str, room: f32) -> &str {
+    // The body family runs about a seventh wider than the display one measured here.
+    if crate::text::styled_display_width(prompt, 17.0) * 1.15 <= room {
+        prompt
+    } else {
+        prompt.split(' ').next().unwrap_or(prompt)
     }
 }
 
@@ -1566,11 +1582,13 @@ pub(crate) fn search(
     }
     let text_rect = frame.rect(x + 48.0, y + (height - 24.0) * 0.5, width - 150.0, 24.0);
     if query.is_empty() && !active {
+        // Up to the `/` cap: no count stands there before a search.
+        let room = width - 102.0;
         text(
             canvas,
             TextFamily::Body,
-            format_args!("{prompt}"),
-            text_rect,
+            format_args!("{}", fitting_prompt(prompt, room)),
+            frame.rect(x + 48.0, y + (height - 24.0) * 0.5, room, 24.0),
             17.0 * s,
             color::muted(),
             FontWeight::Regular,
@@ -1803,5 +1821,16 @@ mod fade_tests {
         assert_eq!(draw([1920.0, 1080.0]), FADE_STEPS * 4);
         // A 4:3 window's bands above and below take the edges' depth.
         assert_eq!(draw([1440.0, 1080.0]), FADE_STEPS * 4 + 2);
+    }
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::fitting_prompt;
+
+    #[test]
+    fn a_narrow_search_pill_asks_in_one_word() {
+        assert_eq!(fitting_prompt("Search kybers", 218.0), "Search kybers");
+        assert_eq!(fitting_prompt("Search kybers", 60.0), "Search");
     }
 }

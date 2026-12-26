@@ -465,6 +465,36 @@ fn only_lamps_that_see_into_the_reach_past_the_world_count() {
 }
 
 #[test]
+fn many_movers_find_their_lamps_as_each_would_alone() {
+    let lamps: Vec<_> = (0..1_500)
+        .map(|index| {
+            let at = [index % 40 * 60, index % 7 * 50, index / 40 * 50].map(|v| v as f32);
+            lamp(at, 300., 1.)
+        })
+        .collect();
+    let blocked = |from: Vec3, to: Vec3| (from.x - 300.) * (to.x - 300.) < 0.;
+    let mut occluders: Vec<_> = (0..5)
+        .map(|index| {
+            let mut occluder = door(index, [index as f32 * 200., 0., 0.]);
+            let origin = Vec3::X * index as f32 * 200.;
+            occluder.reach = (origin, origin + Vec3::new(64., 8., 128.));
+            occluder.endless = index == 3;
+            occluder
+        })
+        .collect();
+    find_lamps(&mut occluders, &lamps, blocked);
+    for occluder in &occluders {
+        let expected = if occluder.endless {
+            Vec::new()
+        } else {
+            seen_by(&lamps, occluder.reach, blocked)
+        };
+        assert_eq!(expected.is_empty(), occluder.endless);
+        assert_eq!(occluder.seen_by, Some(expected));
+    }
+}
+
+#[test]
 fn only_cells_behind_a_mover_from_the_lamp_can_be_in_its_shadow() {
     let lamp = Vec3::new(-200., 4., 64.);
     let (lower, upper) = (Vec3::new(0., 0., 0.), Vec3::new(8., 8., 128.));

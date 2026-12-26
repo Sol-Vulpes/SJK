@@ -82,7 +82,7 @@ impl ViewerConsole {
             PanelAction::Open(ids) => {
                 if !crate::player_identity::open_holocrons(ids) {
                     self.holocrons_panel.refused(
-                        "Holocrons need the SJK identity: switch it on in Settings, Network.",
+                        "Holocrons need the SJK identity: turn on Settings > SJK identity.",
                         std::time::Instant::now(),
                     );
                 }

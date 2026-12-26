@@ -17,7 +17,7 @@ use sjk_client::ServerEventKind;
 use std::time::Instant;
 
 /// Why a report cannot go while the identity service has not started.
-pub(crate) const IDENTITY_OFF: &str = "the SJK identity is off (cl_identity 1 turns it on)";
+pub(crate) const IDENTITY_OFF: &str = "the SJK identity is off (Settings > SJK identity)";
 
 /// The map a report sent from the main menu names.
 pub(crate) const MENU_MAP: &str = "menu";

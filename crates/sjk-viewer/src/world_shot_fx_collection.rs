@@ -224,7 +224,7 @@ fn fx_collection_shots() {
         );
         if let Some(console) = gpu.console.as_mut() {
             let _ = console.set_cvar(crate::console::collection_panel::SHADER_VIEW_CVAR, "0");
-            console.preview_finishers();
+            console.preview_extras(crate::console::collection_panel::SaberPage::Finishers);
         }
         settle(&mut gpu, BASE + 210.0, 30);
         at(

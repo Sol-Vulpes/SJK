@@ -305,16 +305,6 @@ pub(crate) fn counts_of(counts: &HolocronCounts) -> [u32; COUNT] {
     std::array::from_fn(|index| counts.of(TIERS[index].id))
 }
 
-/// `dd/mm/yyyy HH:MM` (UTC) of unix `seconds`; empty when it is not after 1970.
-pub(crate) fn when_text(seconds: i64) -> String {
-    let date = crate::medals::date_text(seconds);
-    if date.is_empty() {
-        return date;
-    }
-    let of_day = seconds.rem_euclid(86_400);
-    format!("{date} {:02}:{:02}", of_day / 3_600, of_day % 3_600 / 60)
-}
-
 /// Ask the hub for fresh progress (a page that shows it, as it opens); at most once
 /// every 30 seconds.
 pub(crate) fn refresh() {
@@ -555,9 +545,6 @@ mod tests {
             mythical: 0,
         };
         assert_eq!(counts_of(&counts), [5, 3, 1, 0]);
-        assert_eq!(when_text(0), "");
-        assert_eq!(when_text(1_791_641_100), "10/10/2026 14:05");
-        assert_eq!(when_text(86_399), "01/01/1970 23:59");
     }
 
     fn progress(progress_secs: u64, today: u32) -> HolocronProgress {

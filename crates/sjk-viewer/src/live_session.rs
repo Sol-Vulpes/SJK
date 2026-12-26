@@ -156,6 +156,9 @@ impl GpuState {
                     snapshot.player.command_time(),
                     now,
                 );
+                // How far ahead of the screen the server ran our commands (`high_ping_helper`).
+                self.high_ping_helper
+                    .observe_execution(snapshot.server_time, snapshot.player.command_time());
                 // The top bar's ping, from the snapshots that time our own packets.
                 if let Some(ping) = self
                     .live_session
@@ -449,6 +452,7 @@ impl GpuState {
             let sent = self.local_prediction.command_for_server(command);
             session.queue_command(&sent);
             self.server_view.command(sent.server_time);
+            self.high_ping_helper.command_sent(sent.server_time);
             crate::emote_end_debug::observe_command(&sent, held_weapon, now);
             // With `cg_emoteAttackStop`, an attack or alt attack ends the player's
             // own emote, here and, as `sjkemote stop` does, for the other SJK

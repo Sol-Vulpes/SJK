@@ -48,7 +48,7 @@ pub(crate) fn showcase_off(command: &str) -> String {
     if !crate::player_identity::is_staff() {
         return format!("{command}: showcase tools are for SJK staff");
     }
-    format!("{command} is off: turn on Settings > Mods > Showcase tools ({SHOWCASE_CVAR} 1)")
+    format!("{command} is off: turn on Settings > Showcase tools ({SHOWCASE_CVAR} 1)")
 }
 
 pub(crate) const HELP: &str = "Showcase tools, SJK staff only: ghost record <name>, ghost stop, \
@@ -726,7 +726,7 @@ fn save(directory: &Path, recording: Recording) -> Result<String, String> {
         .map_err(|error| format!("^1ghost: could not save {}: {error}", path.display()))?;
     let confirmed = run.frames.iter().filter(|frame| frame.confirmed).count();
     Ok(format!(
-        "^2ghost: saved {name} ({:.1} s, {} commands, {}% confirmed by the server).          Start: {}.",
+        "^2ghost: saved {name} ({:.1} s, {} commands, {}% confirmed by the server). Start: {}.",
         run.seconds(),
         run.frames.len(),
         confirmed * 100 / run.frames.len(),

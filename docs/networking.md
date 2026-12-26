@@ -1089,26 +1089,105 @@ is still not done.
 
 `cg_highPingHelper` (archived, off; Settings > Network, under Packets per second;
 Kushina, 18/12/2026, [high_ping_helper.rs](../crates/sjk-viewer/src/high_ping_helper.rs))
-is one switch for players far from the server, 100 ms and more. It goes by an
+is one switch for players far from the server, from a ping of 60. It goes by an
 average of the snapshot ping (a sixteenth of the way a snapshot, our own commands'
 snapshots only, 999 left out), forgotten with the session's presentation, and works
 in a remote live game only, never a demo or a local game. Three parts:
 
 - **Other players led.** From an average of 60 ms every actor but our own player
-  (the followed one while spectating) and the vehicle ridden is drawn half the ping
-  ahead, at most 100 ms (`World::lead_actors` in
-  [sjk-runtime](../crates/sjk-runtime/src/lib.rs)). Within the kept samples that is
-  the later pair; past the newest it carries on at the newest two samples' speed for
-  at most 50 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, but not
-  across a discontinuity, from samples more than 250 ms apart, at more than 3 units a
-  millisecond (a jump in place), or from a newest sample older than 150 ms (a player
-  no longer sent holds where last seen). Rotation and pose come from the led time's
-  samples, held at the newest past it. The server decides saber hits and blocks on
-  where it has players when our commands arrive, about half a round trip after we
-  drew them, so led players stand nearer to that; a sharp turn is drawn on the old
-  line for up to 50 ms and then caught up (about 15 units at a run). The short cap
-  is for duels, where players change direction all the time. Only what is drawn moves: command stamps
-  and `cl_timeNudge` are untouched, so Heimdall sees nothing new.
+  (the followed one while spectating), the vehicle ridden and players standing on
+  something drawn as sent (a lift, a door or another mover; our own player, the
+  vehicle ridden, or a player on a lift, however they are stacked; led, they would
+  be drawn off it) is drawn ahead by the measured gap, at most 250 ms
+  (`World::lead_actors` in [sjk-runtime](../crates/sjk-runtime/src/lib.rs), given a
+  `Lead`). A player standing on a led player or NPC is led with them: exempted, two
+  players pressed together, one now and then reading as on the other, switched each
+  snapshot and both trembled.
+  - **The same lead and reach for everyone, never changed.** Every player is carried
+    on at most 100 ms past the newest sample (`MAX_LEAD_PAST_NEWEST`), and the lead
+    is taken as measured; a lead past that reach holds the player there until the
+    next snapshot comes. This is what Figo's first test client did (a 260 ms ping, a
+    285 ms gap, 250 drawn ahead), and it felt right. Later test builds carried
+    players on 150 and then 300 ms, enough to show the whole gap, but guessed so
+    much more that players sank into floors, walked into ledges and jumped back on
+    turns, which traces of the floor and the walls only partly mended. They also
+    fitted each player's lead under how far its guess reached and eased it, and cut
+    the reach of a player whose guesses missed (a duellist turning every swing): the
+    player jumped back and forth as that reach changed, or, eased, sped up and
+    slowed down with it. All of that is gone.
+  - **Our prediction collides where they are drawn.** Stock collides with other
+    players at `cent->lerpOrigin`, where they are drawn; with the lead that is where
+    the server has them when it runs our commands, so led players' boxes are placed
+    there for prediction too (`LocalPrediction::set_led_boxes`; vehicles keep theirs,
+    shaped by their turn). Against boxes a lead behind, a player pressed against
+    another was stopped where the server let them on and let on where it stopped
+    them, and was pulled back and forth each snapshot.
+  - **Lead switched, glided.** While others stay led, a player whose own lead
+    switches on or off (onto or off a lift) glides from where it was drawn over
+    100 ms instead of jumping the whole lead. A new player, and everyone when the
+    helper is switched, takes their place at once.
+  - **The gap, measured.** Each command made is remembered with the time the frame on
+    screen drew (`HighPingHelper::command_sent`); the first snapshot that shows it run
+    (`commandTime`) was built at most one snapshot interval after the server ran it
+    (`SV_UserMove` runs a packet's commands on arrival), so half that interval before
+    the snapshot's time, less the time on screen, is how far behind the server's view
+    of the other players the screen was when the player acted
+    (`HighPingHelper::observe_execution`, averaged a sixteenth of the way a sample).
+    The command is the newest made at or before `commandTime`: with `pmove_fixed`
+    the server rounds a command's time up to `pmove_msec` (`ClientThink_real`), so
+    `commandTime` need not be a stamp sent, and matching it exactly measured nothing
+    on those servers. A snapshot with no new command run (a lost packet), or no
+    interval to the one before, measures nothing.
+    Half the ping, used until a gap is measured, leaves out the way back to us and the
+    interpolation behind the newest snapshot (and `cl_timeNudge`): at an 80 ms ping
+    the gap is about 150 ms, not 40.
+  - Within the kept samples the lead is the later pair; past the newest it carries on
+    for at most 100 ms (`MAX_LEAD_PAST_NEWEST`), as `cg_smoothClients` extrapolates, at the velocity the
+  server sent with the newest sample (the pose's `trDelta`, which already has a turn
+  the newest two samples only average; their speed only when no velocity is sent: a
+  zero sent after a velocity is a stop, and carried on at the average, a player who
+  stopped ran past where they stood and glided back), falling at the
+  player's `g_gravity` while in the air (`TR_GRAVITY`, about 4 units over 100 ms);
+  in the air on both of the newest two samples, only as fast as their velocities were
+  seen to fall, never faster than gravity nor upwards, so a player a jetpack or water
+  holds up is not pulled down each snapshot and glided back.
+  Not across a discontinuity, from samples more than 250 ms apart, at more than 3
+  units a millisecond (a jump in place), or from a newest sample more than 150 ms
+  behind the time drawn before the lead (a player no longer sent holds where last
+  seen). Rotation and pose come from the led
+  time's samples, held at the newest past it. The server decides saber hits and
+  blocks on where it has players when our commands arrive, about half a round trip
+  after we drew them, so led players stand nearer to that.
+  - **Glide, not jump.** When a new sample shows the guess was wrong (a sharp turn),
+    the guess is kept and, at the next frame's led time (`Lead::now_millis`), the
+    player glides from exactly where it was drawn to where the samples now put it over
+    100 ms (`CORRECTION_MILLIS`), on top of what was left of the glide before, as
+    `cg_errorDecay` does for our own view. A miss over 64 units (a teleport, a
+    respawn) is jumped.
+  - **Missiles with them** ([missile_lead.rs](../crates/sjk-viewer/src/missile_lead.rs)).
+    Missiles are drawn from their trajectories, not the samples; while players are
+    led every missile in flight is evaluated as far ahead (the players' lead, at
+    most 100 ms past the newest snapshot), so a shot leaves the led shooter's gun and
+    a flying grapple hook stays at the end of its rope. Its model, trail, light and
+    looping sound follow. Each trajectory is traced against the map once
+    (`MASK_SOLID`, in 50 ms steps when falling): a bolt or rocket is hidden there
+    until its explosion comes, a falling one and a hook are held there; a missile the
+    server still has in flight 100 ms past that point is shown on. One that passes
+    through a led player's drawn box, or our own predicted one (not its shooter's:
+    a player within 64 units of where it set off when it did), is hidden until the
+    hit comes, or shown again if a newer snapshot has it fly on (a miss, a saber
+    deflection).
+  - **Hits with them.** A saber hit, block or clash and a shot's hit on a player
+    come where the server had them, a lead behind where they are drawn: each moves
+    by how far the led players within 48 units of its box then are drawn from there
+    now (their average; none past 192 units, a teleport). Walls stay put
+    (`HitShift`). The sounds are left where they came: a few dozen units, not heard.
+  - **Vehicles.** Riders are seated at their vehicle's led seat (`vehicle_pose`), so
+    a led vehicle and its pilot move together; the vehicle we ride is drawn as the
+    prediction has it.
+
+  Only what is drawn moves: command stamps and `cl_timeNudge` are untouched, so
+  Heimdall sees nothing new. Switching off clears the lead once, not every frame.
 - **Lost packets covered.** When the lagometer lost one or two of its newest 64
   snapshots, every packet repeats at least two earlier packets' commands, three past
   that (`cl_packetdup` raised, never lowered; without loss it stands as set). The
@@ -1118,8 +1197,19 @@ in a remote live game only, never a demo or a local game. Three parts:
   pings, at most 250 ms (never lowered), so a push or knockback the prediction missed
   glides back instead of jumping.
 
-It cannot change the ping, nor that the server decides hits on its own time. Not
-verified on a live server.
+For testers, the console command `highping` prints what it measures and does: the
+switch, the averaged ping, the measured gap beside half the ping, how far other
+players are drawn ahead and how many, how far ahead they really show (the lead
+stops where it would reach past the newest snapshot further than a player is
+carried on), how far past the newest snapshot they are carried on at most (100 ms)
+and how long a wrong guess glides, the lost snapshots with the
+packet repeat in force, and the correction smoothing.
+
+It cannot change the ping, nor that the server decides hits on its own time. Figo
+(about 255 ms) and Toad (about 145 ms) tested it on live servers, with the
+`highping` report, through December 2026; the measured gap came from their tests,
+and their verdict that the first build, with the short reach, played best; the
+players' feedback was very good.
 
 ## Prediction regression review, 30/10/2026
 

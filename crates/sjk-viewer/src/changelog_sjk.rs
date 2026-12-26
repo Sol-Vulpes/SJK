@@ -336,7 +336,7 @@ impl Panel {
         let s = frame.s;
         let keys: [(&[&str], &str); 3] = [
             (&["Up", "Down"], "release"),
-            (&["Page up", "Page down"], "scroll"),
+            (&["PgUp", "PgDn"], "scroll"),
             (&["Esc"], "back"),
         ];
         let gap = 30.0 * s;

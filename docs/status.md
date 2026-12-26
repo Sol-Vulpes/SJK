@@ -1,3 +1,97 @@
+## Interface: sharper text and a page by page review (22/12/2026)
+
+`personal/xmas-ui`, from off-screen pictures of the menus, the HUD and the scoreboard at
+1080p, 4:3 and with larger text, looked at one by one ([sjk-ui.md](sjk-ui.md)):
+
+- a vector glyph's quad reaches one pixel past its ink, inside its gutter in the atlas
+  ([rendering.md](rendering.md)): strokes thinner than a pixel were lost. The bitmap game
+  fonts are unchanged, and there are no more draws or vertices;
+- widths are measured with the player's text size and letter spacing in the Collection, the
+  Forge's shop, the headings and the quick wheel's editor;
+- with the game HUD the score shows once; feats stand under a vote's card; the player card
+  and the vote card lift black names as the menus do;
+- the scoreboard's top ground keeps its depth behind the small lines;
+- one wording for the key hints, and directions that name a row of Settings' simple list.
+
+Verified: unit tests and the pictures before and after. Not verified: the game itself.
+
+## Memory, joining players and map loads (22/12/2026)
+
+`personal/xmas-perf`; every number is from Sol's PC (RTX 5080), old and new builds run in
+turns:
+
+- borrowed emote clips are posed on the rig they were made on instead of baked onto each rig
+  model ([rig-models.md](rig-models.md)): private memory with 28 bots on `mp/ffa3` 3.7 to 3.8
+  GB before, 2.3 to 2.6 after;
+- a model added to a match goes into the shared buffers 512 KiB at a time, 1 ms a frame
+  ([rendering.md](rendering.md)): at most 3.8 ms in one frame, 6 to 32 before, for a model of
+  70,000 vertices;
+- an open PK3 is shared by every mount and read without a lock
+  ([architecture.md](architecture.md)): 506 mounts in 142 to 168 ms, 645 to 690 before;
+- lamps, mip chains and effect pictures are made on more threads: `t1_fatal` builds in 4.7 to
+  4.9 s (7.4 to 7.5 before), JoFTempleNight in 6.1 to 6.3 s (9.7 to 9.8 before), `mp/ffa3` in
+  1.37 to 1.44 s (1.62 to 1.65 before the last step).
+
+The steady frame time did not change. Verified: unit tests (the lamp table and the mip bytes
+are the ones made before), a GPU test that a model written in pieces is the one a map load
+writes, and spawn views of two maps. Not verified: the game itself, and any weaker graphics
+card. Known and left: the room of a departed player's model is reused only at the next map.
+
+## Reported bugs, plain words for failures, hostile packs, seasonal menu (22/12/2026)
+
+`personal/xmas-polish`, from the hub's reports and a reading of what a new player meets:
+
+- config strings are read byte by byte, so one accented PK3 or player name no longer ends a
+  join or drops a player from the team sizes, the kick vote and the vote card
+  ([client.md](client.md));
+- a failed join or start says what to do
+  ([join_failure.rs](../crates/sjk-viewer/src/menu/join_failure.rs));
+- with `r_weather 0` the game's two rain recordings are left out of the loops (report #369);
+  the cause is inferred: the retail map has no rain sound, so the server loops it;
+- a 5xx page that is not the hub's own JSON counts as the hub out of reach, for every hub
+  call; only the translator asks again, once (report #373);
+- an effect, rig or vehicle with numbers out of all measure is held, not a panic;
+- light snow on the SJK UI's main page from 1 December to 6 January, on by default
+  ([sjk-ui.md](sjk-ui.md)).
+
+Verified: the tests of the five crates touched, off-screen pictures of the menu at 1080p and
+4K, and 28,000 broken map and model files with no parser crash. Not verified: the rain, the
+accented joins and the failure texts in a real game; the snow in motion.
+
+## No small white window at the start (22/12/2026)
+
+`personal/start-fullscreen` (Sol's request). On Windows the window is made hidden, set to the
+player's display mode, given a dark background and shown before the graphics device opens
+([window_start.rs](../crates/sjk-viewer/src/window_start.rs),
+[client.md](client.md#launch)); a start over 2 s says "SJK is starting" in the picture.
+Linux and macOS keep the start they had.
+
+Verified: a test window has its dark from the moment it is shown, before a message is handled
+or anything drawn; the long start's picture read back from the graphics card at 720p, 1080p
+and 4K, without a seam. Not verified: a real start, and the three display modes.
+
+## Slow first starts, busy graphics cards, false crash reports (22/12/2026)
+
+`personal/xmas-stability`, from the hub's crash reports. Five changes, one commit each:
+
+- the first world is built on the install worker, as every later one, while the window
+  stays dark, says "SJK is starting" and can be closed
+  ([window_start.rs](../crates/sjk-viewer/src/window_start.rs),
+  [client.md](client.md)); the freeze watchdog runs from just before the window and looks
+  after 6 s instead of 8;
+- before it asks for a window image, SJK waits for the frame shown two before it, in turns
+  of 250 ms, and skips frames until the card has caught up
+  ([frame_lag.rs](../crates/sjk-viewer/src/frame_lag.rs), [rendering.md](rendering.md)):
+  wgpu 30 takes an image that is a second late on Windows for a lost device;
+- a graphics reload on a server builds its empty world on the old context;
+- the window is hidden as soon as the game is closed;
+- the crash guard leaves no report when Windows is ending the session.
+
+Verified: unit tests, five off-screen tests of the reload and the start, and a test program
+that stalls the graphics card (the device was lost 3 times of 3 without the wait, none of 3
+with it); the frame rate off screen moved by -0.9 to +0.5 %. Not verified: a real start with
+an empty driver cache, a real Windows shutdown, AMD cards, or the game itself.
+
 ## Favourite kybers kept on this PC (18/12/2026)
 
 `personal/favourite-kybers`, based on `main` `a1833f589`, Creo's idea ("I have to type the
@@ -3077,6 +3171,42 @@ deploys first. Verified on Windows 11: unit tests (finishers, looks, the panel's
 Equip/Unequip, the identity's body and refusals, the hub's look, feed and API), the world
 shot `duel6_sjk_finishers` at 16:9 and 4:3. Not verified: the burn in a real match with a
 second SJK client.
+
+## SJK swords (Anduril first)
+
+22/12/2026, `personal/sjk-hilts` from `main` `cd53602b3`, Sol's decision: hilts and whole
+swords only SJK players see, everyone else seeing the saber the player chose
+([unlockables.md](unlockables.md#hilts)). `crate::sjk_hilts` holds Anduril, `hilt_glb.rs`
+reads its `.glb`, `cg_saberHilt` wears it, `cg_sjkHilts` shows them, the look carries it
+(`sjk_identity::Look::hilt`). Collection > Kybers has a Hilts pill where "Body, soon" was.
+Hub branch `hilts` (`Kind::Hilt`, look `hilt`, `bad_hilt`, `hilt_not_unlocked`, the
+`sjk_hilts` pack) deploys first. Verified on Windows 11: unit tests, and off-screen pictures
+of the menus' stage, the Collection's page and a local match (held, lit, saber off, swung,
+other blades, hilts off: `world_shot_sjk_hilts.rs`). Not verified: the thrown sword's
+picture, two sabers at once, a second SJK client, the live hub, first person.
+
+22/12/2026, `personal/vibro-weapons` from `main` `6eff5b23a`: the vibroblade and vibrosword,
+two more whole swords with their own blades (307, 308), sounds and animated readouts
+([unlockables.md](unlockables.md#hilts)). Hub branch `vibro-weapons` deploys first. Verified on
+Windows 11: unit tests and off-screen pictures (the menus' stage, a local match). Not
+verified: in a game by a player, first person, two at once, a second client.
+
+23/12/2026, `personal/swords-and-saber-menu` from `main` `ea62897ee`, after Sol's test: a
+sword is held edge forward and goes on the back (or low, or on the hip, `cg_swordCarry`)
+instead of switching off; both vibro models have more detail and new sounds. The Saber page
+is the bench, the saber alone with a callout on each part, and its Sounds open a mixer: eight
+free sound sets, each of the four sounds from any set with its pitch and loudness
+([sjk-ui.md](sjk-ui.md#character), [unlockables.md](unlockables.md#saber-sounds)). Hub branch
+`swords-and-saber-menu` (`saber_mix`, `sword_rest`, the `sjk_sounds` pack) deploys first; on
+a hub from before, the look goes without the two. Verified: unit tests, and off-screen
+pictures of every page and of a local match. Not verified: in a game by a player, the sounds
+by ear, a second client.
+
+23/12/2026, same branch, after Sol's next test: a sword is one thing. Its blade skin brings
+its hilt, so `cg_saberHilt`, the Collection's Hilts page and the Inventory's Hilts are gone,
+and the Saber page offers Lightsaber or a sword, which has no hilt and no kyber to choose.
+Collection > Kybers has "My saber", the way to that page. Other players' swords come from
+their look's `saber`, so nothing here waits for the hub.
 
 ## Linux startup stack allowance
 

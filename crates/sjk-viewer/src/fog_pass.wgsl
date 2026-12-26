@@ -127,9 +127,5 @@ fn fog_alpha(st: vec2<f32>, fog: Fog, global_exp2: bool) -> f32 {
     if input.fog_index == 0u { return vec4(0.0); }
     let fog = fogs.entries[input.fog_index];
     let global_exp2 = selector.global_exp2 != 0u;
-    var color = fog.color.rgb;
-    if fog.color.w != 0.0 && !global_exp2 {
-        color = floor(clamp(color, vec3(0.0), vec3(1.0)) * 255.0) / 255.0;
-    }
-    return vec4(color, fog_alpha(input.st, fog, global_exp2));
+    return vec4(fog.color.rgb, fog_alpha(input.st, fog, global_exp2));
 }
