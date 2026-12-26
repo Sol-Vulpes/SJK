@@ -2274,6 +2274,17 @@ as far either way; the manifest word) and a probe on an installed rig's back hai
 gravity 800 changed its bends 2.7 degrees on average with `shape` and 7.2 without. Not tried in
 a game.
 
+## Rig model eyes take a share of the head's turn (26/12/2026)
+
+26/12/2026, `feat/rig-eye-share` based on `main` `ac68196a3`. A rig model's eyes looked up and
+down at a look target but hardly to the side, where the neck and head had already turned to it.
+An `eyeshare <share>` line (0 to 0.6) in `sjk_rig.cfg` takes that share off the neck's and the
+head's yaw towards the target, before the skeleton is posed; the eyes make up the rest, as
+they aim at the target from wherever the head is ([rig-models.md](rig-models.md#eyes)). Rigs
+without the line are unchanged, and so is the server's skeleton. Covered by unit tests (the
+share off the two bones' yaw only, no share or no look, the manifest line, a rig without
+eyes). Not tried in a game.
+
 ## Rig model eyes follow the look target (19/11/2026)
 
 19/11/2026, `feat/rig-eye-look` based on `main` `afd16b60`. A rig model's `sjk_rig.cfg` can

@@ -17,6 +17,10 @@ use glam::{Affine3A, Mat3A, Quat, Vec3A};
 
 /// The furthest an eye turns from where it rests in the head, degrees.
 pub(super) const LIMIT: f32 = 30.0;
+/// The most of the head's turn to a look target an `eyeshare` line may leave to the eyes:
+/// the head still turns, and what it leaves (up to 0.9 of 55 degrees, `bg_pmove.c:8804-8863`)
+/// stays within [`LIMIT`], so the eyes reach a target at their own height.
+pub(super) const MOST_SHARE: f32 = 0.6;
 /// How fast an eye takes up its turn, per second (about a tenth of a second to most of it).
 pub(super) const RATE: f32 = 14.0;
 /// A step longer than this (a hitch, the first pose) sets the eyes at once.

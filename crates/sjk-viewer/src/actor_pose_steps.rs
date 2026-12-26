@@ -277,9 +277,12 @@ pub(super) fn prepare(mesh: &mut ActorMesh, frame: &Frame<'_>) -> Result<(), Box
                 .animator
                 .player_motion_angles(&mesh.preview.animation, presentation_time)?;
         }
-        let angles = mesh
-            .angle_controller
-            .evaluate_with_inputs(pose, presentation_time, inputs);
+        let mut angles =
+            mesh.angle_controller
+                .evaluate_with_inputs(pose, presentation_time, inputs);
+        if let Some(rig) = &mesh.preview.rig {
+            angles.leave_yaw_to_eyes(rig.eye_share());
+        }
         mesh.animator
             .set_player_angles(&mesh.preview.animation, angles)?;
         mesh.render_yaw_degrees = Some(angles.legs_yaw_degrees);
