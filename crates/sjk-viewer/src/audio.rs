@@ -9,7 +9,7 @@
 pub(crate) mod sjk_chat_sound;
 
 /// `s_pitScreamWhole` (archived, off): a pit death's cry and the server's cut at death
-/// leave the long scream to play to its end
+/// leave the long scream to play to its end, and a body killed in the air lands silently
 /// ([`sjk_client::LegacySoundAdapter::set_whole_pit_scream`]).
 pub(crate) const WHOLE_PIT_SCREAM_CVAR: &str = "s_pitScreamWhole";
 pub(crate) mod ui_cues;

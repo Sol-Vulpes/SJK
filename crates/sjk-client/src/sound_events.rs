@@ -72,6 +72,20 @@ const EV_PAIN: u16 = 89;
 /// server kills the faller 3 s after the scream (`g_active.c`, `fallingToDeath`), and the
 /// body may land a little later.
 const FALL_SCREAM_MS: i32 = 5_000;
+/// `EV_OBITUARY`: a death, its victim in `otherEntityNum`, its means in `eventParm`.
+const EV_OBITUARY: u16 = 93;
+/// `MOD_FALLING` and `MOD_TRIGGER_HURT`: a death by falling or by a map's hurt.
+const MOD_FALLING: u8 = 38;
+const MOD_TRIGGER_HURT: u8 = 41;
+/// `ENTITYNUM_WORLD` as a killer: no player's kill (a map's hurt, a door, the void).
+const KILLED_BY_WORLD: u16 = 1022;
+/// `ENTITYNUM_NONE` as a ground entity: in the air.
+const IN_THE_AIR: u16 = 1023;
+/// `EF_DEAD`: the player is a body.
+const EF_DEAD: u32 = 1 << 1;
+/// How long after a death in the air its body's landing and pain stay silent with
+/// `s_pitScreamWhole`, unless it respawns sooner: a body may fall a long way into a void.
+const FELL_DEAD_MS: i32 = 10_000;
 const EV_STOPLOOPINGSOUND: u16 = 113;
 const EV_STARTLOOPINGSOUND: u16 = 114;
 const TRACKED_LOOP_CHANNELS: [u32; 3] = [52, 53, 55];
@@ -591,7 +605,13 @@ impl EventSubject {
             origin: snapshot.player.origin(),
             general_channel: CHAN_AUTO,
             entity_channel: CHAN_AUTO,
-            e_flags: snapshot.player.entity_flags(),
+            // `BG_PlayerStateToEntityState`: the playerstate itself never carries
+            // `EF_DEAD`, so the local player's body made the living's landing cry.
+            e_flags: if snapshot.player.health() <= 0 {
+                snapshot.player.entity_flags() | EF_DEAD
+            } else {
+                snapshot.player.entity_flags() & !EF_DEAD
+            },
             owner: snapshot.player.client_num(),
             other: 0,
             other2: 0,
@@ -686,7 +706,12 @@ pub struct LegacySoundAdapter {
     /// Until when each client's pit scream (`*falling1`, [`FALL_SCREAM_MS`]) is left to
     /// play out: their landing and pain sounds stay silent meanwhile.
     fall_scream: Box<[i32]>,
-    /// `s_pitScreamWhole`: the death cry and the death's voice mute leave a pit scream
+    /// Until when each client killed in the air by a fall or a map's hurt
+    /// ([`FELL_DEAD_MS`]) lands silently, no scream voiced, with `s_pitScreamWhole`
+    /// ([`Self::pit_scream`]).
+    fell_dead: Box<[i32]>,
+    /// `s_pitScreamWhole`: a body killed in the air lands silently, and the death cry
+    /// and the death's voice mute leave a pit scream
     /// alone too ([`Self::set_whole_pit_scream`]); off, they cut it as stock's do.
     whole_pit_scream: bool,
     local_health_pain: bool,
@@ -717,9 +742,10 @@ impl LegacySoundAdapter {
     }
 
     /// `s_pitScreamWhole`: a pit death's cry (`EV_DEATH1-3`) and the server's
-    /// `G_MuteSound(CHAN_VOICE)` at death leave the pit scream to play to its end. Off
-    /// (the default), they cut it as in the stock game; the landing, a roll's landing and
-    /// the fall damage cry stay silent either way ([`Self::pit_scream`]).
+    /// `G_MuteSound(CHAN_VOICE)` at death leave the pit scream to play to its end, and a
+    /// body killed in the air with no scream lands silently. Off (the default), they cut
+    /// it and the body thuds as in the stock game; a scream's landing, a roll's landing
+    /// and the fall damage cry stay silent either way ([`Self::pit_scream`]).
     pub fn set_whole_pit_scream(&mut self, enabled: bool) {
         self.whole_pit_scream = enabled;
     }
@@ -969,6 +995,7 @@ impl LegacySoundAdapter {
             player_external_client: None,
             pain_deadline: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
             fall_scream: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
+            fell_dead: vec![i32::MIN; MAX_ENTITIES].into_boxed_slice(),
             whole_pit_scream: false,
             local_health_pain: false,
             flesh_sparks: 7,
@@ -1369,7 +1396,7 @@ impl LegacySoundAdapter {
                 ))
             }
             11 => {
-                let sound = if entity.e_flags & (1 << 1) != 0 {
+                let sound = if entity.e_flags & EF_DEAD != 0 {
                     if parameter > 25 {
                         self.fall
                     } else {
@@ -1837,7 +1864,7 @@ impl LegacySoundAdapter {
                 _ => return,
             }
         }
-        if event == 11 && parameter > 44 && entity.e_flags & (1 << 1) == 0 {
+        if event == 11 && parameter > 44 && entity.e_flags & EF_DEAD == 0 {
             let sound = custom.land;
             self.pain_deadline[usize::from(source)] = time.saturating_add(500);
             self.emit(
@@ -1983,6 +2010,16 @@ impl LegacySoundAdapter {
     ///   its local `dramaticFailure` to the one who died. Off, they cut it as stock's do
     ///   (Sol's review of PR #511: the stock sound stays the default). Its respawn
     ///   (`EV_PLAYER_TELEPORT_IN`) ends it.
+    /// - **Into a void** with no scream (a map's `trigger_hurt` that kills outright,
+    ///   `MOD_TRIGGER_HURT`, or `MOD_FALLING`): the player dies in the air, and the body
+    ///   that later reaches a floor thuds long after the death. Stock means that
+    ///   ("corpses crack into the ground", `DoFall`, `cg_event.c`), so it stays unless
+    ///   `s_pitScreamWhole` is on (Sol's review of PR #524): a death in the air by either
+    ///   means, or by the world (`otherEntityNum2` `ENTITYNUM_WORLD`), its `EV_OBITUARY`
+    ///   with the victim's ground entity none, then leaves the body's landing, roll and
+    ///   pain silent while it is dead ([`EF_DEAD`]: a respawn out of sight sends no
+    ///   `EV_PLAYER_TELEPORT_IN`), [`FELL_DEAD_MS`] at most. The death cry is left as it
+    ///   is: the death's own sound.
     /// - **Fall damage** onto solid ground (`EV_FALL` with a deadly height): no scream
     ///   is voiced, the impact and the death cry are the death's sound, and nothing
     ///   changes.
@@ -2007,11 +2044,30 @@ impl LegacySoundAdapter {
                     time.saturating_add(FALL_SCREAM_MS);
                 false
             }
-            EV_PLAYER_TELEPORT_IN => {
-                self.fall_scream[usize::from(entity.client_num)] = i32::MIN;
+            EV_OBITUARY
+                if matches!(parameter, MOD_FALLING | MOD_TRIGGER_HURT)
+                    || entity.other2 == KILLED_BY_WORLD =>
+            {
+                let victim = entity.other;
+                if is_player_number(usize::from(victim)) && in_the_air(victim, snapshot) {
+                    self.fell_dead[usize::from(victim)] = time.saturating_add(FELL_DEAD_MS);
+                }
                 false
             }
-            EV_FALL | EV_ROLL | EV_PAIN => self.screaming(entity.number, snapshot, time),
+            EV_PLAYER_TELEPORT_IN => {
+                self.fall_scream[usize::from(entity.client_num)] = i32::MIN;
+                self.fell_dead[usize::from(entity.client_num)] = i32::MIN;
+                false
+            }
+            EV_FALL | EV_ROLL | EV_PAIN => {
+                self.screaming(entity.number, snapshot, time)
+                    || (self.whole_pit_scream
+                        && entity.e_flags & EF_DEAD != 0
+                        && self
+                            .fell_dead
+                            .get(usize::from(entity.number))
+                            .is_some_and(|until| *until > time))
+            }
             EV_MUTE_SOUND if self.whole_pit_scream => {
                 // The death's mute: its loops still stop (`CG_S_StopLoopingSound`), its
                 // voice channel, the scream, is left to play.
@@ -2066,6 +2122,18 @@ impl LegacySoundAdapter {
             npc_sounds::Voice::Npc(refs) => self.npc.configured(refs, parameter),
         })
     }
+}
+
+/// Whether player `number` is in the air in `snapshot` (its ground entity none).
+fn in_the_air(number: u16, snapshot: &Snapshot) -> bool {
+    if number == snapshot.player.client_num() {
+        return snapshot.player.ground_entity_num() == IN_THE_AIR;
+    }
+    snapshot
+        .entities
+        .iter()
+        .find(|state| state.number() == number)
+        .is_some_and(|state| state.ground_entity_num() == IN_THE_AIR)
 }
 
 fn custom_kind(path: &str) -> Option<CustomKind> {

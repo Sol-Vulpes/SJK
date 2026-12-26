@@ -13,6 +13,7 @@ fn snapshot(time: i32, client: u16, event: u16) -> Snapshot {
     let mut player = PlayerState::zero();
     player.set_raw_field(43, u32::from(client));
     player.set_raw_field(56, u32::from(event));
+    player.stats[0] = 100;
     player.set_raw_field(64, 51); // authoritative EV_FALL strength, including land voice
     Snapshot {
         message_sequence: 1,
@@ -49,6 +50,18 @@ fn authoritative_fall_plays_once_and_clearing_rearms_at_each_command_step() {
         adapter.observe_snapshot(&snapshot(1000 + 4 * step, 0, 0x100 | 11));
         assert_eq!(falls(&adapter), 2);
     }
+}
+
+/// `DoFall` (`cg_event.c`): the local player's body only cracks into the ground, without
+/// the living's landing cry.
+#[test]
+fn the_local_players_body_lands_without_a_cry() {
+    let mut adapter = adapter();
+    let mut landing = snapshot(1008, 0, 0x100 | 11);
+    landing.player.stats[0] = 0;
+    adapter.observe_snapshot(&snapshot(1000, 0, 0));
+    adapter.observe_snapshot(&landing);
+    assert_eq!(falls(&adapter), 1);
 }
 
 #[test]

@@ -9301,6 +9301,18 @@ server on `JoFCrucible`). Sources are JoF EJK `codemp/cgame`.
   (`EV_PLAYER_TELEPORT_IN`) ends it. A deadly fall onto solid ground voices no scream
   and sounds as before, and other players' landings are not touched
   ([sound_events.rs](../crates/sjk-client/src/sound_events.rs), `pit_scream`).
+- **The local player's body lands without a cry.** As in stock's `DoFall`, a body only
+  thuds; the local player's own, whose playerstate does not carry `EF_DEAD` (it is made
+  from the health), also voiced the living's `*land1`.
+- **A body killed in the air lands silently, with `s_pitScreamWhole`.** A void with no
+  scream (a map's `trigger_hurt` that kills outright) kills the player in mid-air, and the
+  body that reaches a floor seconds later thuds (`fallsplat`), long after the death. An
+  `EV_OBITUARY` by `MOD_FALLING`, `MOD_TRIGGER_HURT` or the world (`otherEntityNum2` `ENTITYNUM_WORLD`) whose victim is
+  in the air (`groundEntityNum` `ENTITYNUM_NONE`) leaves that body's landing, roll and
+  pain silent while it is dead (`EF_DEAD`), 10 s at most (`FELL_DEAD_MS`). The death cry
+  stays; a death on the ground, or by another player in a jump, lands as before. Off, the
+  default, the body thuds as stock means it to ("corpses crack into the ground", `DoFall`
+  in `cg_event.c`; Sol's review of PR #524).
 
 ## Shader remap controls
 
