@@ -167,6 +167,35 @@ fn an_eyes_line_names_the_joints_that_look() {
 }
 
 #[test]
+fn an_eyeshare_line_leaves_a_share_of_the_heads_turn_to_the_eyes() {
+    assert_eq!(manifest("").eye_share, 0.0);
+    assert_eq!(manifest("eyeshare 0.4\n").eye_share, 0.4);
+    assert_eq!(manifest("eyeshare 0.6\n").eye_share, 0.6);
+    // The most the head may leave is still within the eyes' reach.
+    const { assert!(55.0 * 0.9 * eyes::MOST_SHARE <= eyes::LIMIT) };
+    for bad in [
+        "eyeshare",
+        "eyeshare x",
+        "eyeshare -0.1",
+        "eyeshare 0.61",
+        "eyeshare NaN",
+        "eyeshare 0.4 0.4",
+    ] {
+        assert!(Manifest::parse(bad).is_err(), "{bad}");
+    }
+    let share = |lines: &str| {
+        RigModel::fit(rig(), "", &manifest(lines), &driver())
+            .unwrap()
+            .eye_share()
+    };
+    let eye = rig().joints[0].name.clone();
+    assert_eq!(share(&format!("eyes {eye}\neyeshare 0.4\n")), 0.4);
+    // Eyes the glTF does not have cannot take it, nor can none.
+    assert_eq!(share("eyes no_such_joint\neyeshare 0.4\n"), 0.0);
+    assert_eq!(share("eyeshare 0.4\n"), 0.0);
+}
+
+#[test]
 fn outline_lines_are_read_in_order_and_a_bad_one_rejects_the_manifest() {
     let parsed = manifest("outline 0.4 #2a1a1a\noutline Hair 0.3\noutline Eyes none\n");
     let named: Vec<_> = parsed

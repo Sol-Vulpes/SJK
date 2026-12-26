@@ -42,6 +42,15 @@ impl LegacyPlayerAngleSample {
             self.cranium,
         ]
     }
+
+    /// Take `share` (0 to 1) of the look's yaw off the neck and the head, for a model whose
+    /// eyes look the rest of the way. Those two bones' yaw is the look's alone (bg_pmove.c:
+    /// 8804-8863), so without a look target nothing changes; the chest keeps its tenth.
+    pub fn leave_yaw_to_eyes(&mut self, share: f32) {
+        for bone in [&mut self.cervical, &mut self.cranium] {
+            bone[1] *= 1.0 - share;
+        }
+    }
 }
 
 /// Model/world inputs supplied by the cgame adapter alongside the generic pose.
@@ -283,6 +292,60 @@ fn legs_destination(pose: PoseState, origin: [f32; 3]) -> f32 {
         destination += difference;
     }
     destination
+}
+
+#[cfg(test)]
+mod eye_share_tests {
+    use super::*;
+
+    /// The angles once the head has had time to turn to a target `yaw` degrees to the side.
+    fn looking(yaw: f32) -> LegacyPlayerAngleSample {
+        let mut controller = LegacyPlayerAngleController::new();
+        let pose = PoseState {
+            view_angles_degrees: [20.0, 0.0, 0.0],
+            ..PoseState::default()
+        };
+        let inputs = LegacyPlayerAngleInputs {
+            look_target_angles: Some([0.0, yaw, 0.0]),
+            ..Default::default()
+        };
+        for time in 1..200 {
+            controller.evaluate_with_inputs(pose, time * 16, inputs);
+        }
+        controller.evaluate_with_inputs(pose, 200 * 16, inputs)
+    }
+
+    /// The eyes' share comes off the neck's and the head's yaw, to either side, and off
+    /// nothing else.
+    #[test]
+    fn the_eyes_share_comes_off_the_head_and_neck_yaw_only() {
+        for yaw in [40.0f32, -40.0] {
+            let full = looking(yaw);
+            let turned = full.cervical[1] + full.cranium[1];
+            assert!((turned - yaw * 0.9).abs() < 0.5, "{full:?}");
+            let mut left = full;
+            left.leave_yaw_to_eyes(0.25);
+            let kept = left.cervical[1] + left.cranium[1];
+            assert!((kept - turned * 0.75).abs() < 1e-3, "{left:?}");
+            left.cervical[1] = full.cervical[1];
+            left.cranium[1] = full.cranium[1];
+            assert_eq!(left.commands(), full.commands());
+            assert_eq!(left.legs_yaw_degrees, full.legs_yaw_degrees);
+        }
+    }
+
+    /// No share, or no look, changes nothing.
+    #[test]
+    fn no_share_or_no_look_changes_nothing() {
+        let full = looking(40.0);
+        let mut same = full;
+        same.leave_yaw_to_eyes(0.0);
+        assert_eq!(same.commands(), full.commands());
+        let ahead = looking(0.0);
+        let mut same = ahead;
+        same.leave_yaw_to_eyes(1.0);
+        assert_eq!(same.commands(), ahead.commands());
+    }
 }
 
 #[cfg(test)]

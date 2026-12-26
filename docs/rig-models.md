@@ -452,6 +452,16 @@ turning with the eye would drag the skin round it. The turn comes after the anim
 any clip and before the dynamic chains. A joint the line names that the glTF does not have
 is logged when the model loads.
 
+To the side the head already turns to the target, up to 50 to 55 degrees, so the eyes stay
+in the middle until the target is further round than that; up and down, where the head does
+not follow, they do all of it. An `eyeshare <share>` line (26/12/2026; 0 to 0.6, 0 when left
+out) takes that share off the neck's and the head's sideways turn, and the eyes, which look at
+the target anyway, make it up: with `eyeshare 0.4` and a target 40 degrees to the side, the
+neck and head turn some 22 degrees instead of 36 and the eyes the rest. The head always
+keeps at least 0.4 of its turn, and what it leaves is within the eyes' 30 degrees (which looking up or down shares). The chest's
+small part, the view's own turn and every rig without `eyes` stay as they are. Only the drawn
+model changes: the server poses its own skeleton.
+
 ### Round light (anime faces)
 
 A face modelled for anime is drawn flat in its own engine: its nose, lips and cheeks carry
@@ -685,6 +695,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `scale <n>` or `scale auto` | game units per glTF metre | `auto` |
 | `lift <units>` | raise (negative: lower) the planted rig by hand | `0` |
 | `eyes <joint> [<joint> ...]` | these joints look at the player's look target (see [Eyes](#eyes)) | none |
+| `eyeshare <share>` | this much of the neck's and head's sideways turn to the look target is left to the eyes, 0 to 0.6 (see [Eyes](#eyes)) | 0 |
 | `roundlight <material> [<share>]` | that glTF material is lit as if round, its normals turned by the share (0 to 1) out from its middle (see [Round light](#round-light-anime-faces)) | none; share 0.7 |
 | `outline <width> [#rrggbb]`, `outline <material> <width> [#rrggbb]`, `outline <material> none` | a toon outline round every surface, or one glTF material's own, width in game units (see [Outlines](#outlines)) | none; black |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
@@ -696,7 +707,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`, `float`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`, `float`, `eyeshare`) does not load at all,
 rather than dropping that line.
 
 ### Variants

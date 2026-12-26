@@ -197,6 +197,9 @@ pub(crate) struct Manifest {
     pub(crate) layers: Vec<(String, String, Option<f32>)>,
     /// The `eyes` line's joints, which turn towards the player's look target ([`eyes`]).
     pub(crate) eyes: Vec<String>,
+    /// `eyeshare`: how much of the head's turn to the look target the eyes make instead, 0 to
+    /// [`eyes::MOST_SHARE`].
+    pub(crate) eye_share: f32,
     /// `roundlight` lines: a glTF material lit as if round ([`round_normals`]), and how
     /// much (0 to 1).
     pub(crate) rounds: Vec<(String, f32)>,
@@ -356,6 +359,7 @@ impl Manifest {
             dynamic: Vec::new(),
             layers: Vec::new(),
             eyes: Vec::new(),
+            eye_share: 0.0,
             rounds: Vec::new(),
             outlines: Vec::new(),
         };
@@ -419,6 +423,13 @@ impl Manifest {
                 ["eyes", joints @ ..] if !joints.is_empty() => manifest
                     .eyes
                     .extend(joints.iter().map(|joint| (*joint).to_owned())),
+                ["eyeshare", share] => {
+                    manifest.eye_share = share
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|share| (0.0..=eyes::MOST_SHARE).contains(share))
+                        .ok_or_else(bad)?;
+                }
                 ["outline", rest @ ..] => manifest
                     .outlines
                     .push(outline::parse(rest).ok_or_else(bad)?),
@@ -750,6 +761,8 @@ pub(crate) struct RigModel {
     chains: dynamics::Chains,
     /// The joints that look at the player's look target.
     eyes: eyes::Eyes,
+    /// The manifest's `eyeshare`.
+    eye_share: f32,
     /// Its own clips.
     pub(crate) clips: Vec<Clip>,
     /// The installed emotes' clips made on other rigs ([`Self::borrow_clips`]), played
@@ -1668,6 +1681,7 @@ impl RigModel {
             lift: manifest.lift,
             chains,
             eyes,
+            eye_share: manifest.eye_share,
             clips,
             borrowed: Vec::new(),
             surfaces,
@@ -1744,6 +1758,16 @@ impl RigModel {
     /// Whether it has eyes, so [`Scratch::look_at`] is worth calling.
     pub(crate) fn wants_look(&self) -> bool {
         !self.eyes.is_empty()
+    }
+
+    /// The share of the head's turn to a look target its eyes make instead: none without
+    /// eyes, whose head would only turn less.
+    pub(crate) fn eye_share(&self) -> f32 {
+        if self.eyes.is_empty() {
+            0.0
+        } else {
+            self.eye_share
+        }
     }
 
     /// Whether a chain floats in water, so [`Scratch::swim_in`] is worth calling.
