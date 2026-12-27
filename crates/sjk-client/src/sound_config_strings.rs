@@ -12,8 +12,12 @@ impl LegacySoundAdapter {
     }
 
     /// Registered global sound for a protocol sound-table slot, for diagnostics.
-    pub fn registered_config_sound(&self, slot: u8) -> Option<&RegisteredLegacySound> {
-        self.cs_sounds[usize::from(slot)].and_then(|sound| self.sound(sound))
+    pub fn registered_config_sound(&self, slot: u16) -> Option<&RegisteredLegacySound> {
+        self.cs_sounds
+            .get(usize::from(slot))
+            .copied()
+            .flatten()
+            .and_then(|sound| self.sound(sound))
     }
 
     /// Re-intern one changed sound/ambient slot without resetting playing sounds,
@@ -30,10 +34,10 @@ impl LegacySoundAdapter {
             .and_then(|bytes| std::str::from_utf8(bytes).ok())
             .unwrap_or_default();
         let mut intern = |path: &str| intern_sound(&mut self.sounds, vfs, path, &mut register);
-        match index {
-            CS_SOUNDS..=1066 => {
-                let slot = index - CS_SOUNDS;
+        match (sjk_protocol::config_string_sound(index), index) {
+            (Some(slot), _) => {
                 self.npc.refresh(slot, game_state, vfs, &mut intern);
+                self.extra_sounds |= slot >= STOCK_SOUNDS && !path.is_empty();
                 self.cs_custom[slot] = custom_kind(path);
                 self.cs_voice[slot] = crate::LegacyVoiceLine::custom_token(path);
                 self.cs_sounds[slot] = if path.is_empty() || path.starts_with('*') {
@@ -42,7 +46,7 @@ impl LegacySoundAdapter {
                     Some(intern(path))
                 };
             }
-            CS_AMBIENT_SET..=292 => {
+            (None, CS_AMBIENT_SET..=292) => {
                 let stages = &mut self.ambient_stages[index - CS_AMBIENT_SET];
                 *stages = [None; 3];
                 if let Some(set) = self
@@ -55,7 +59,7 @@ impl LegacySoundAdapter {
                     }
                 }
             }
-            crate::ambient_world::CS_GLOBAL_AMBIENT_SET => {}
+            (None, crate::ambient_world::CS_GLOBAL_AMBIENT_SET) => {}
             _ => return,
         }
         self.loops

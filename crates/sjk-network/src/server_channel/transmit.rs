@@ -1,6 +1,6 @@
 use super::ServerChannelError;
 use crate::{FRAGMENT_BIT, FRAGMENT_SIZE, xor_protocol_tail};
-use sjk_protocol::MAX_LEGACY_MESSAGE_BYTES;
+use sjk_protocol::MAX_EXTENDED_MESSAGE_BYTES;
 
 pub(super) struct Sender {
     pub sequence: i32,
@@ -14,7 +14,7 @@ impl Sender {
         Self {
             sequence: 1,
             pending: false,
-            message: Vec::with_capacity(MAX_LEGACY_MESSAGE_BYTES),
+            message: Vec::with_capacity(MAX_EXTENDED_MESSAGE_BYTES),
             cursor: 0,
         }
     }
@@ -28,7 +28,7 @@ impl Sender {
         if self.pending {
             return Err(ServerChannelError::PendingMessage);
         }
-        if payload.len() > MAX_LEGACY_MESSAGE_BYTES {
+        if payload.len() > MAX_EXTENDED_MESSAGE_BYTES {
             return Err(ServerChannelError::MessageTooLarge);
         }
         // The high bit denotes fragments; all-ones is an OOB prefix. Never wrap.

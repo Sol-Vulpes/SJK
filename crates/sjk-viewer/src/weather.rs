@@ -79,9 +79,6 @@ pub(crate) fn check_command(command: &str) -> Result<(), &'static str> {
     Effects::default().apply(command)
 }
 
-/// `CS_EFFECTS` and `MAX_FX`.
-const CS_EFFECTS: usize = 1355;
-const MAX_FX: usize = 64;
 /// Terminal speed of a weather particle per unit of force over mass: the reference adds
 /// force / mass to the velocity and keeps 0.7 of it every frame (`mFrictionInverse`).
 const TERMINAL: f64 = 0.7 / 0.3;
@@ -952,8 +949,8 @@ impl Runtime {
 
 /// The `*` effect names of the gamestate, in slot order, without the `*`.
 fn server_commands(game: &sjk_protocol::GameState) -> Vec<String> {
-    (1..MAX_FX)
-        .filter_map(|slot| game.config_string(CS_EFFECTS + slot))
+    (1..sjk_protocol::EFFECT_CAPACITY as u16)
+        .filter_map(|slot| game.effect_name(slot))
         .filter_map(|bytes| bytes.strip_prefix(b"*"))
         .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
         .collect()

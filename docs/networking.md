@@ -436,6 +436,38 @@ SJK's own server, and a local game, number entities as protocol 26 does: the wri
 (`write_delta_entity`, the snapshot and player-state writers) are classic, and only the
 demo gamestate writer follows its gamestate's format.
 
+## More sounds and effects per map (`jofcs`)
+
+Protocol 26 has room for 255 sounds and 63 effects per map. Their names are configstrings
+(`CS_SOUNDS` 811 and `CS_EFFECTS` 1355, plus the number), and an entity names one in 8
+bits. A server that can have more (SJK's own does) sends up to 1023 sounds and 255
+effects to a client that asks, per connection. Without the negotiation nothing changes,
+bit for bit.
+
+- **Asking** works as for `jofents` above, with `jofcs\2660`: offered in the `getinfo`
+  answer, asked for in the connect userinfo and every update (`sjk_protocol::WireOffer`),
+  and confirmed in *that connection's* serverinfo (`WireOffer::negotiated`).
+- **The configstrings.** There are 2660 instead of 1700. Sounds 256 to 1023 are 1700 to
+  2467 and effects 64 to 255 are 2468 to 2659, so no stock configstring moves
+  (`sound_config_string`, `effect_config_string` and their inverses, `sound_wire.rs`).
+- **The numbers.** Every field that names a sound or an effect has 10 bits instead of 8.
+  They are marked, not found by width: `EntityFieldEncoding::SoundNumber` in the entity
+  schema (`eventParm`, `loopSound`, the four `csSounds_*`) and `N` in the player-state
+  tables (`eventParms[1]`, `externalEventParm`). `eventParms[0]` and the player's
+  `loopSound` have 16 bits already.
+- **The message length.** A gamestate with that many names can pass `MAX_MSGLEN` (49152),
+  so such a connection's messages may be 65532 bytes long, what a fragment's 16-bit offset
+  reaches. Its configstring text may be 98304 characters (`MAX_GAMESTATE_CHARS_EXTENDED`).
+- **Other clients on the same map** are never sent a configstring past 1699. Where a field
+  holds a number they cannot have, they are sent 0, no sound: its low 8 bits would name
+  another one (`SoundWire::sent`). An effect past 63 fits in 8 bits but not in a stock
+  client's table of 64, which it does not check, so wherever an entity names one (an
+  `ET_FX`, an effect event, a missile's trail and impact) they are sent 0, no effect
+  (`extra_effects.rs`).
+- **SJK's server** (`sjk-dedicated`) offers it unless `g_stockRules` is 1, which also keeps
+  its tables at the stock sizes. Demos of such a connection, a client's or the server's,
+  keep its format; a client without `jofcs` cannot play them.
+
 ## JA+ grapple hook
 
 On JA+ servers the client predicts the grapple hook (`+button12`) with the rules

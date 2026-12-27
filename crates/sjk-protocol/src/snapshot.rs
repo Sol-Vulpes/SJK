@@ -1,6 +1,6 @@
 use crate::{
-    ENTITY_NUMBER_NONE, EntityDeltaError, EntityState, EntityWire, GameState, LEGACY_ENTITY_FIELDS,
-    MessageError, MessageReader, ServiceCommand, read_delta_entity_on,
+    ENTITY_NUMBER_NONE, EntityDeltaError, EntityState, GameState, LEGACY_ENTITY_FIELDS,
+    MessageError, MessageReader, ServiceCommand, WireFormat, read_delta_entity_on,
 };
 use std::error::Error;
 use std::fmt;
@@ -17,14 +17,20 @@ use vehicle_fields::{
 
 /// A width that marks a `GENTITYNUM_BITS` field in the tables below: an entity
 /// number, 10 bits on a classic connection and 11 on a `jofents` one
-/// ([`EntityWire`]). Fields that are 10 bits wide without naming an entity (the
+/// ([`crate::EntityWire`]). Fields that are 10 bits wide without naming an entity (the
 /// events, `standheight`, `eFlags2`, `iModelScale`...) are written `10`.
 const E: i8 = i8::MAX;
 
+/// A width that marks a field naming a sound or an effect: 8 bits on a stock connection
+/// and 10 on a `jofcs` one ([`crate::SoundWire`]).
+const N: i8 = i8::MAX - 1;
+
 /// A table width as it is on the wire of a `wire` connection.
-const fn wire_width(width: i8, wire: EntityWire) -> i8 {
+const fn wire_width(width: i8, wire: WireFormat) -> i8 {
     if width == E {
-        wire.number_bits() as i8
+        wire.entities.number_bits() as i8
+    } else if width == N {
+        wire.sounds.number_bits() as i8
     } else {
         width
     }
@@ -33,7 +39,7 @@ const fn wire_width(width: i8, wire: EntityWire) -> i8 {
 const PLAYER_FIELD_WIDTHS: [i8; 137] = [
     32, 0, 0, 0, 0, 0, 0, 0, 0, 8, -16, 16, 0, 16, 16, 16, E, 32, 8, 16, 16, 16, -8, 4, E, 4, 32,
     10, 10, 8, 4, E, 8, 4, 32, 10, 10, -16, 16, 8, 8, -16, 8, E, E, 8, 16, 8, 16, 1, 0, 32, 2, 32,
-    8, 1, 10, 8, 8, 1, 8, 2, 4, 8, 8, -16, E, 32, 32, 1, 8, 32, 6, 32, 0, 16, 1, 8, 2, 32, 8, 2,
+    8, 1, 10, 8, 8, 1, N, 2, 4, 8, N, -16, E, 32, 32, 1, 8, 32, 6, 32, 0, 16, 1, 8, 2, 32, 8, 2,
     32, 8, E, 8, E, 1, 1, 16, 2, 32, 32, 8, 1, 0, 32, 32, 16, 16, 0, 16, 0, 10, 16, 0, 1, 32, 16,
     2, E, 1, E, 32, 1, 1, 1, 1, 32, 1, 1, 6, E, 10, 16, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 ];
@@ -66,9 +72,9 @@ const PILOT_FIELD_SPECS: &[(Slot, i8)] = &[
     (Field(48), 16),                // delta_angles[2]
     (Field(50), 0),                 // viewangles[2]
     (Field(56), 10),                // externalEvent
-    (Field(60), 8),                 // eventParms[1]
+    (Field(60), N),                 // eventParms[1]
     (Field(63), 8),                 // pm_type
-    (Field(64), 8),                 // externalEventParm
+    (Field(64), N),                 // externalEventParm
     (Field(65), -16),               // eventParms[0]
     (Field(67), 32),                // weaponChargeSubtractTime
     (Field(68), 32),                // weaponChargeTime
@@ -216,9 +222,9 @@ const VEHICLE_FIELD_SPECS: &[(Slot, i8)] = &[
     (Field(48), 16),                         // delta_angles[2]
     (Field(50), 0),                          // viewangles[2]
     (Field(56), 10),                         // externalEvent
-    (Field(60), 8),                          // eventParms[1]
+    (Field(60), N),                          // eventParms[1]
     (Field(63), 8),                          // pm_type
-    (Field(64), 8),                          // externalEventParm
+    (Field(64), N),                          // externalEventParm
     (Field(65), -16),                        // eventParms[0]
     (VehicleOnly(ORIENTATION), 0),           // vehOrientation[0]
     (VehicleOnly(ORIENTATION + 1), 0),       // vehOrientation[1]
@@ -690,8 +696,8 @@ impl PlayerState {
         self.fields[56] as u16
     }
 
-    pub fn external_event_parameter(&self) -> u8 {
-        self.fields[64] as u8
+    pub fn external_event_parameter(&self) -> u16 {
+        self.fields[64] as u16
     }
 
     pub fn force_power(&self) -> u8 {
@@ -904,12 +910,13 @@ pub fn decode_snapshot(
     for _ in 0..area_length {
         area_mask.push(reader.read_u8()?);
     }
-    let wire = gamestate.entity_wire();
+    let format = gamestate.wire_format();
+    let wire = format.entities;
     let zero_player = PlayerState::zero();
     let player = read_player_state(
         &mut reader,
         previous.map_or(&zero_player, |snapshot| &snapshot.player),
-        wire,
+        format,
     )?;
     let vehicle_player = if player.vehicle_entity_num() != 0 {
         let zero_vehicle = PlayerState::zero();
@@ -918,7 +925,7 @@ pub fn decode_snapshot(
             previous
                 .and_then(|snapshot| snapshot.vehicle_player.as_ref())
                 .unwrap_or(&zero_vehicle),
-            wire,
+            format,
         )?)
     } else {
         None
@@ -952,7 +959,8 @@ pub fn decode_snapshot(
                 .cloned()
                 .unwrap_or_else(|| EntityState::zero(number, &LEGACY_ENTITY_FIELDS))
         };
-        let entity = read_delta_entity_on(&mut reader, &from, number, &LEGACY_ENTITY_FIELDS, wire)?;
+        let entity =
+            read_delta_entity_on(&mut reader, &from, number, &LEGACY_ENTITY_FIELDS, format)?;
         // A removed entity comes back numbered `ENTITY_NUMBER_NONE`, which no real
         // entity has on either format.
         if entity.number() != ENTITY_NUMBER_NONE {
@@ -979,7 +987,7 @@ pub fn decode_snapshot(
 fn read_player_state(
     reader: &mut MessageReader<'_>,
     previous: &PlayerState,
-    wire: EntityWire,
+    wire: WireFormat,
 ) -> Result<PlayerState, SnapshotError> {
     let is_pilot = reader.read_bits(1)? != 0;
     read_player_state_fields(
@@ -993,7 +1001,7 @@ fn read_player_state(
 fn read_vehicle_player_state(
     reader: &mut MessageReader<'_>,
     previous: &PlayerState,
-    wire: EntityWire,
+    wire: WireFormat,
 ) -> Result<PlayerState, SnapshotError> {
     read_player_state_fields(reader, previous, Some(VEHICLE_FIELD_SPECS), wire)
 }
@@ -1002,7 +1010,7 @@ fn read_player_state_fields(
     reader: &mut MessageReader<'_>,
     previous: &PlayerState,
     mapped_fields: Option<&[(Slot, i8)]>,
-    wire: EntityWire,
+    wire: WireFormat,
 ) -> Result<PlayerState, SnapshotError> {
     let changed_count = usize::from(reader.read_u8()?);
     let field_count = mapped_fields.map_or(PLAYER_FIELD_WIDTHS.len(), <[_]>::len);

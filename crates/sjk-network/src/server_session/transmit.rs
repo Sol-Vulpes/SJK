@@ -105,6 +105,7 @@ impl Slot {
         (rates, downloads): (&mut LegacyRateSettings, DownloadPolicy),
         message: &mut MessageWriter,
     ) -> Result<usize, Box<dyn std::error::Error>> {
+        let sounds = self.sound_wire(game);
         let wire = &mut self.wire;
         message.clear();
         message.write_i32(wire.reliable.counters().client_sequence)?;
@@ -123,6 +124,7 @@ impl Slot {
                 rate_delayed: self.rate_delayed,
                 active: self.phase == LegacyClientPhase::Active,
                 demo_forbids_delta: self.demo.forbids_delta(delta_message),
+                sounds,
             },
             // A zombie's frame is not built (`SV_BuildClientSnapshot`); every other
             // client is shown the world, flagged not active until it has entered.

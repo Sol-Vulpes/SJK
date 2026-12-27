@@ -108,3 +108,30 @@ fn a_missing_model_speaks_with_the_players_own_gender() {
     assert_eq!(path(her), "sound/chars/mp_generic_female/misc/jump1.wav");
     assert_eq!(path(him), "sound/chars/mp_generic_male/misc/jump1.wav");
 }
+
+#[test]
+fn an_event_names_a_sound_past_the_stock_ones_only_on_a_map_that_has_them() {
+    let mut game = GameState::empty_local(0);
+    let vfs = VirtualFileSystem::new();
+    game.replace_config_string(CS_SOUNDS + 44, b"sound/low.wav".to_vec())
+        .unwrap();
+    let mut adapter = LegacySoundAdapter::new(&game, &vfs, |_, _| None);
+    // 300 & 255 is 44: a stock map's fields are cut to 8 bits.
+    assert_eq!(adapter.sound_slot(300), 44);
+    let extra = sjk_protocol::sound_config_string(300);
+    game.replace_config_string(extra, b"sound/high.wav".to_vec())
+        .unwrap();
+    adapter.refresh_sound_table(extra, &game, &vfs, |_, _| None);
+    assert_eq!(adapter.sound_slot(300), 300);
+    let path = |adapter: &LegacySoundAdapter, slot| {
+        adapter
+            .registered_config_sound(slot)
+            .map(|sound| sound.path.to_string())
+    };
+    assert_eq!(path(&adapter, 300).as_deref(), Some("sound/high.wav"));
+    assert_eq!(path(&adapter, 44).as_deref(), Some("sound/low.wav"));
+    // The same from a gamestate that has it from the start.
+    let adapter = LegacySoundAdapter::new(&game, &vfs, |_, _| None);
+    assert_eq!(adapter.sound_slot(300), 300);
+    assert_eq!(path(&adapter, 300).as_deref(), Some("sound/high.wav"));
+}

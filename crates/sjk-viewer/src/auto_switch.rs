@@ -169,12 +169,7 @@ impl crate::GpuState {
             self.auto_switch.external = external;
             selected = self
                 .auto_switch
-                .event(
-                    external,
-                    u16::from(player.external_event_parameter()),
-                    mode,
-                    player,
-                )
+                .event(external, player.external_event_parameter(), mode, player)
                 .or(selected);
         }
         if let Some(weapon) = selected {

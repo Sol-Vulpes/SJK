@@ -32,9 +32,8 @@ pub(crate) fn for_event<'a>(
     // index. Reading the effect table with a sound index both lost every
     // effect-by-id and spawned a stray effect on ordinary entity sounds.
     if matches!(event, 69 | 70) {
-        const CS_EFFECTS: usize = 1_355;
         return game_state
-            .config_string(CS_EFFECTS + usize::from(entity.event_parameter()))
+            .effect_name(entity.event_index())
             .and_then(|value| std::str::from_utf8(value).ok())
             .filter(|value| !value.is_empty());
     }

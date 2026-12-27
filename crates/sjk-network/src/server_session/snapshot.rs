@@ -1,7 +1,7 @@
 //! Snapshot history and delta-base selection: `SV_WriteSnapshotToClient`.
 use sjk_protocol::{
     EntityState, LEGACY_ENTITY_FIELDS, MessageWriter, PlayerState, SnapshotHeader, SnapshotPlayer,
-    SnapshotWriteError, SnapshotWriter,
+    SnapshotWriteError, SnapshotWriter, SoundWire,
 };
 
 /// `PACKET_BACKUP`: messages a client may still ask to delta from.
@@ -125,6 +125,8 @@ pub(super) struct SnapshotRequest {
     /// A server demo forbids a delta (`sv_snapshot.cpp:151-161`): it waits for a whole
     /// frame, or the requested base is older than the oldest frame it holds.
     pub demo_forbids_delta: bool,
+    /// How the client is sent sound and effect numbers.
+    pub sounds: SoundWire,
 }
 
 impl SnapshotHistory {
@@ -219,6 +221,7 @@ impl SnapshotHistory {
                 distance: if base.is_some() { distance as u8 } else { 0 },
                 flags,
                 area_mask: &frame.list.area[..frame.list.area_bytes],
+                sounds: request.sounds,
             },
             base.map(|base| (base.sent(), list(base))),
             frame.sent(),

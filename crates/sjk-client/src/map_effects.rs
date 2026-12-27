@@ -7,13 +7,11 @@
 //! the state constants are from `codemp/game/bg_public.h:1387-1392`.
 
 use crate::legacy_evaluate_trajectory;
-use sjk_protocol::{ENTITY_CAPACITY, GameState, Snapshot};
+use sjk_protocol::{EFFECT_CAPACITY, ENTITY_CAPACITY, GameState, Snapshot};
 
 const ET_FX: u8 = 17; // codemp/game/bg_public.h:1262
 const FX_STATE_OFF: u8 = 0; // codemp/game/bg_public.h:1389
 const FX_STATE_ONE_SHOT_LIMIT: u8 = 10; // codemp/game/bg_public.h:1391
-const CS_EFFECTS: usize = 1_355; // codemp/game/bg_public.h:145-148
-const MAX_FX: usize = 64; // shared/qcommon/q_shared.h:936
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct EntitySideState {
@@ -58,7 +56,7 @@ pub struct LegacyMapEffectMetrics {
 /// (`codemp/cgame/cg_snapshot.c:42-70`). A replacement gamestate constructs a
 /// new adapter and therefore performs the map/session reset.
 pub struct LegacyMapEffects {
-    effects: [Option<Box<str>>; MAX_FX],
+    effects: Box<[Option<Box<str>>]>,
     entities: Box<[EntitySideState]>,
     requests: Vec<PendingRequest>,
 }
@@ -67,7 +65,7 @@ impl LegacyMapEffects {
     /// Empty registry for the client-shell backdrop before a server gamestate.
     pub fn empty() -> Self {
         Self {
-            effects: std::array::from_fn(|_| None),
+            effects: vec![None; EFFECT_CAPACITY].into_boxed_slice(),
             entities: vec![EntitySideState::default(); ENTITY_CAPACITY].into_boxed_slice(),
             requests: Vec::with_capacity(ENTITY_CAPACITY),
         }
@@ -75,17 +73,19 @@ impl LegacyMapEffects {
 
     /// Register all `CS_EFFECTS` strings once when a gamestate becomes active.
     ///
-    /// This is the owned equivalent of `cgs.gameEffects[MAX_FX]` populated by
+    /// This is the owned equivalent of `cgs.gameEffects[EFFECT_CAPACITY]` populated by
     /// `CG_FX` (`codemp/cgame/cg_ents.c:3709-3720`).
     pub fn from_game_state(game_state: &GameState) -> Self {
-        let effects = std::array::from_fn(|index| {
-            game_state
-                .config_string(CS_EFFECTS + index)
-                .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(|value| value.to_ascii_lowercase().into_boxed_str())
-        });
+        let effects = (0..EFFECT_CAPACITY as u16)
+            .map(|index| {
+                game_state
+                    .effect_name(index)
+                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(|value| value.to_ascii_lowercase().into_boxed_str())
+            })
+            .collect();
         Self {
             effects,
             ..Self::empty()
@@ -94,7 +94,7 @@ impl LegacyMapEffects {
 
     /// Replace one `CS_EFFECTS` slot while retaining entity latches and deadlines.
     pub fn refresh_config_string(&mut self, index: usize, game_state: &GameState) -> Option<&str> {
-        let slot = index.checked_sub(CS_EFFECTS)?;
+        let slot = sjk_protocol::config_string_effect(index)?;
         let effect = self.effects.get_mut(slot)?;
         *effect = game_state
             .config_string(index)
@@ -142,7 +142,9 @@ impl LegacyMapEffects {
                 Schedule::Latched => metrics.latched_one_shots += 1,
                 Schedule::Play => {
                     let effect_index = match usize::try_from(entity.model_index()) {
-                        Ok(index) if index < MAX_FX && self.effects[index].is_some() => index,
+                        Ok(index) if index < EFFECT_CAPACITY && self.effects[index].is_some() => {
+                            index
+                        }
                         _ => {
                             metrics.missing_effects += 1;
                             continue;

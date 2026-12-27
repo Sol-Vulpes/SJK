@@ -4,10 +4,13 @@
 //! scoreboard and the duel (`g_main.c:340-354`). Held against the configstring lines of
 //! the whole-game transcripts, in the reference's order.
 
+use sjk_protocol::{
+    EFFECT_CAPACITY, SOUND_CAPACITY, STOCK_EFFECTS, STOCK_SOUNDS, effect_config_string,
+    sound_config_string,
+};
+
 /// `CS_SOUNDS`: the first sound index is one, at this string.
 pub const CS_SOUNDS: usize = 811;
-/// `MAX_SOUNDS`.
-const SOUNDS: usize = 256;
 const CS_ITEMS: usize = 27;
 const CS_CLIENT_DUELWINNER: usize = 29;
 const CS_CLIENT_DUELISTS: usize = 30;
@@ -18,10 +21,13 @@ const GT_POWER_DUEL: i32 = 4;
 /// `bg_numItems`: how many items the item list has, for the mask of the ones present.
 const ITEMS: usize = 51;
 
-/// The sound table: names in registration order, each at `CS_SOUNDS + index`.
+/// The sound table: names in registration order, each at `CS_SOUNDS + index`; from
+/// `MAX_SOUNDS` (256) up, where only clients with more sounds hear them, at
+/// [`sound_config_string`].
 #[derive(Clone, Debug, Default)]
 pub struct SoundTable {
     names: Vec<Vec<u8>>,
+    stock_size: bool,
 }
 
 impl SoundTable {
@@ -31,7 +37,17 @@ impl SoundTable {
     pub fn index(&mut self, name: &[u8], set: &mut impl FnMut(usize, &[u8])) -> u16 {
         // `G_FindConfigstringIndex` compares with `strcmp`: a name in another case is
         // another sound.
-        find_or_register(&mut self.names, CS_SOUNDS, SOUNDS, name, set)
+        let capacity = if self.stock_size {
+            STOCK_SOUNDS
+        } else {
+            SOUND_CAPACITY
+        };
+        find_or_register(&mut self.names, sound_config_string, capacity, name, set)
+    }
+
+    /// Whether the table is full at the stock 255 sounds (`g_stockRules`).
+    pub fn set_stock_size(&mut self, stock_size: bool) {
+        self.stock_size = stock_size;
     }
 
     /// The names registered, the first at index one.
@@ -66,7 +82,13 @@ impl ModelTable {
     /// `G_ModelIndex`: the index of `name`, registering and publishing it through `set`
     /// the first time. Zero for an empty name or a full table.
     pub fn index(&mut self, name: &[u8], set: &mut impl FnMut(usize, &[u8])) -> u16 {
-        find_or_register(&mut self.names, CS_MODELS, MODELS, name, set)
+        find_or_register(
+            &mut self.names,
+            |index| CS_MODELS + index,
+            MODELS,
+            name,
+            set,
+        )
     }
 
     /// The names registered, the first at index one.
@@ -77,21 +99,30 @@ impl ModelTable {
 
 /// `CS_EFFECTS` (`bg_public.h:148`): the effects' configstrings, at `CS_EFFECTS + index`.
 pub const CS_EFFECTS: usize = 1_355;
-/// `MAX_FX`.
-const EFFECTS: usize = 64;
 
 /// The effect table (`G_EffectIndex`): names in registration order, each at
-/// `CS_EFFECTS + index`.
+/// `CS_EFFECTS + index`; from `MAX_FX` (64) up at [`effect_config_string`].
 #[derive(Clone, Debug, Default)]
 pub struct EffectTable {
     names: Vec<Vec<u8>>,
+    stock_size: bool,
 }
 
 impl EffectTable {
     /// `G_EffectIndex`: the index of `name`, registering and publishing it through `set`
     /// the first time. Zero for an empty name or a full table.
     pub fn index(&mut self, name: &[u8], set: &mut impl FnMut(usize, &[u8])) -> u16 {
-        find_or_register(&mut self.names, CS_EFFECTS, EFFECTS, name, set)
+        let capacity = if self.stock_size {
+            STOCK_EFFECTS
+        } else {
+            EFFECT_CAPACITY
+        };
+        find_or_register(&mut self.names, effect_config_string, capacity, name, set)
+    }
+
+    /// Whether the table is full at the stock 63 effects (`g_stockRules`).
+    pub fn set_stock_size(&mut self, stock_size: bool) {
+        self.stock_size = stock_size;
     }
 
     /// The names registered, the first at index one.
@@ -116,7 +147,7 @@ impl IconTable {
     /// `G_IconIndex`: the index of `name`, registering and publishing it through `set` the
     /// first time. Zero for an empty name or a full table.
     pub fn index(&mut self, name: &[u8], set: &mut impl FnMut(usize, &[u8])) -> u16 {
-        find_or_register(&mut self.names, CS_ICONS, ICONS, name, set)
+        find_or_register(&mut self.names, |index| CS_ICONS + index, ICONS, name, set)
     }
 }
 
@@ -137,7 +168,13 @@ impl BoneTable {
     /// `G_BoneIndex`: the index of bone `name`, registering and publishing it through `set`
     /// the first time. Zero for an empty name or a full table.
     pub fn index(&mut self, name: &[u8], set: &mut impl FnMut(usize, &[u8])) -> u16 {
-        find_or_register(&mut self.names, CS_G2BONES, G2BONES, name, set)
+        find_or_register(
+            &mut self.names,
+            |index| CS_G2BONES + index,
+            G2BONES,
+            name,
+            set,
+        )
     }
 
     /// The names registered, the first at index one.
@@ -163,7 +200,13 @@ impl SoundSetTable {
     /// `G_SoundSetIndex`: the index of `name`, registering and publishing it through
     /// `set` the first time. Zero for an empty name or a full table.
     pub fn index(&mut self, name: &[u8], set: &mut impl FnMut(usize, &[u8])) -> u16 {
-        find_or_register(&mut self.names, CS_AMBIENT_SET, AMBIENT_SETS, name, set)
+        find_or_register(
+            &mut self.names,
+            |index| CS_AMBIENT_SET + index,
+            AMBIENT_SETS,
+            name,
+            set,
+        )
     }
 
     /// The index `name` was registered at, without registering it.
@@ -180,13 +223,13 @@ impl SoundSetTable {
     }
 }
 
-/// `G_FindConfigstringIndex` with `create` over one table of `capacity` strings from
-/// `base`: the index of `name` (compared with `strcmp`), registered and published through
-/// `set` the first time; zero for an empty name or a full table (where the reference
-/// drops the server, this one has no more to give).
+/// `G_FindConfigstringIndex` with `create` over one table of `capacity` strings, number
+/// `n` at configstring `at(n)`: the index of `name` (compared with `strcmp`), registered
+/// and published through `set` the first time; zero for an empty name or a full table
+/// (where the reference drops the server, this one has no more to give).
 fn find_or_register(
     names: &mut Vec<Vec<u8>>,
-    base: usize,
+    at: impl Fn(usize) -> usize,
     capacity: usize,
     name: &[u8],
     set: &mut impl FnMut(usize, &[u8]),
@@ -201,7 +244,7 @@ fn find_or_register(
         return 0;
     }
     names.push(name.to_vec());
-    set(base + names.len(), name);
+    set(at(names.len()), name);
     names.len() as u16
 }
 
@@ -258,5 +301,47 @@ pub fn first_begin_sounds(sounds: &mut SoundTable, set: &mut impl FnMut(usize, &
         b"sound/weapons/saber/saberspin.wav",
     ] {
         sounds.index(name, set);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sounds_and_effects_past_the_stock_ones_follow_the_last_configstring() {
+        let mut told = Vec::new();
+        let mut set = |index: usize, _: &[u8]| told.push(index);
+        let (mut sounds, mut effects) = (SoundTable::default(), EffectTable::default());
+        for number in 1..=1_100_u16 {
+            let name = number.to_string();
+            let sound = sounds.index(name.as_bytes(), &mut set);
+            assert_eq!(sound, if number < 1_024 { number } else { 0 });
+        }
+        for number in 1..=300_u16 {
+            let name = number.to_string();
+            let effect = effects.index(name.as_bytes(), &mut set);
+            assert_eq!(effect, if number < 256 { number } else { 0 });
+        }
+        let expected: Vec<usize> = (812..=1_066)
+            .chain(1_700..=2_467)
+            .chain(1_356..=1_418)
+            .chain(2_468..=2_659)
+            .collect();
+        assert_eq!(told, expected);
+    }
+
+    #[test]
+    fn stock_rules_keep_the_stock_sizes() {
+        let (mut sounds, mut effects) = (SoundTable::default(), EffectTable::default());
+        sounds.set_stock_size(true);
+        effects.set_stock_size(true);
+        for number in 1..=300_u16 {
+            let name = number.to_string();
+            let sound = sounds.index(name.as_bytes(), &mut |_, _| {});
+            let effect = effects.index(name.as_bytes(), &mut |_, _| {});
+            assert_eq!(sound, if number < 256 { number } else { 0 });
+            assert_eq!(effect, if number < 64 { number } else { 0 });
+        }
     }
 }

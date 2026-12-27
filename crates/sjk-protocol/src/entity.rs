@@ -1,4 +1,4 @@
-use crate::{EntityWire, MessageError, MessageReader};
+use crate::{EntityWire, MessageError, MessageReader, WireFormat};
 use std::error::Error;
 use std::fmt;
 
@@ -18,6 +18,9 @@ pub enum EntityFieldEncoding {
     /// A field the source declares `GENTITYNUM_BITS` wide: an unsigned entity number
     /// in the connection's [`EntityWire::number_bits`] (10, or 11 with `jofents`).
     EntityNumber,
+    /// A sound's or an effect's number, unsigned, in the connection's
+    /// [`SoundWire::number_bits`](crate::SoundWire::number_bits) (8, or 10 with `jofcs`).
+    SoundNumber,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -39,6 +42,14 @@ impl EntityField {
         Self {
             name,
             encoding: EntityFieldEncoding::EntityNumber,
+        }
+    }
+
+    /// A field that names a sound or an effect: see [`EntityFieldEncoding::SoundNumber`].
+    pub const fn sound_number(name: &'static str) -> Self {
+        Self {
+            name,
+            encoding: EntityFieldEncoding::SoundNumber,
         }
     }
 
@@ -93,7 +104,7 @@ pub const LEGACY_ENTITY_FIELDS: [EntityField; 132] = [
     EntityField::entity_number("otherEntityNum2"),
     EntityField::entity_number("owner"),
     EntityField::integer("modelindex2", 8, false),
-    EntityField::integer("eventParm", 8, false),
+    EntityField::sound_number("eventParm"),
     EntityField::integer("saberMove", 8, false),
     EntityField::float("apos.trDelta[1]"),
     EntityField::float("boneAngles1[1]"),
@@ -106,7 +117,7 @@ pub const LEGACY_ENTITY_FIELDS: [EntityField; 132] = [
     EntityField::entity_number("lookTarget"),
     EntityField::float("origin2[2]"),
     EntityField::integer("modelGhoul2", 8, false),
-    EntityField::integer("loopSound", 8, false),
+    EntityField::sound_number("loopSound"),
     EntityField::float("origin2[0]"),
     EntityField::integer("shouldtarget", 1, false),
     EntityField::integer("trickedentindex", 16, false),
@@ -131,7 +142,7 @@ pub const LEGACY_ENTITY_FIELDS: [EntityField; 132] = [
     EntityField::integer("powerups", 16, false),
     EntityField::integer("soundSetIndex", 8, false),
     EntityField::integer("brokenLimbs", 8, false),
-    EntityField::integer("csSounds_Std", 8, false),
+    EntityField::sound_number("csSounds_Std"),
     EntityField::integer("saberInFlight", 1, false),
     EntityField::float("angles2[0]"),
     EntityField::integer("frame", 16, false),
@@ -154,9 +165,9 @@ pub const LEGACY_ENTITY_FIELDS: [EntityField; 132] = [
     EntityField::entity_number("ragAttach"),
     EntityField::integer("boltToPlayer", 6, false),
     EntityField::integer("npcSaber2", 9, false),
-    EntityField::integer("csSounds_Combat", 8, false),
-    EntityField::integer("csSounds_Extra", 8, false),
-    EntityField::integer("csSounds_Jedi", 8, false),
+    EntityField::sound_number("csSounds_Combat"),
+    EntityField::sound_number("csSounds_Extra"),
+    EntityField::sound_number("csSounds_Jedi"),
     EntityField::integer("surfacesOn", 32, false),
     EntityField::integer("boneIndex2", 6, false),
     EntityField::integer("boneIndex3", 6, false),
@@ -449,6 +460,12 @@ impl EntityState {
         self.raw_field(42).unwrap_or(0) as u8
     }
 
+    /// [`Self::event_parameter`] of an event that names a sound or an effect: its number,
+    /// which passes 255 where the server has more of them ([`crate::SoundWire`]).
+    pub fn event_index(&self) -> u16 {
+        self.raw_field(42).unwrap_or(0) as u16
+    }
+
     /// Overloaded protocol-26 `saberEntityNum`, used as the sound channel by
     /// `EV_GENERAL_SOUND` (netfield 37).
     pub fn event_sound_channel(&self) -> u16 {
@@ -488,8 +505,10 @@ impl EntityState {
         self.raw_field(74).unwrap_or(0) as u16
     }
 
-    pub fn loop_sound(&self) -> u8 {
-        self.raw_field(55).unwrap_or(0) as u8
+    /// Protocol-26 `entityState_t::loopSound` (netfield 55), a sound's number or a
+    /// soundset's stage.
+    pub fn loop_sound(&self) -> u16 {
+        self.raw_field(55).unwrap_or(0) as u16
     }
 
     /// Protocol-26 `entityState_t::loopIsSoundset` (netfield 70).
@@ -612,8 +631,8 @@ impl EntityState {
     /// `CS_SOUNDS` indices of an NPC's `*$<dir>` custom sound directories, zero
     /// when the NPC has none of that kind (`NPC_stats.c:757-814`, read back by
     /// `CG_HandleNPCSounds`, `cg_servercmds.c:718`).
-    pub fn npc_sound_sets(&self) -> [u8; 4] {
-        [80, 103, 104, 105].map(|field| self.raw_field(field).unwrap_or(0) as u8)
+    pub fn npc_sound_sets(&self) -> [u16; 4] {
+        [80, 103, 104, 105].map(|field| self.raw_field(field).unwrap_or(0) as u16)
     }
 
     /// Protocol-26 `entityState_t::boltToPlayer` (netfield 101). NPCs reuse
@@ -686,14 +705,18 @@ pub fn read_delta_entity(
     read_delta_entity_on(message, from, number, schema, EntityWire::Classic)
 }
 
-/// [`read_delta_entity`] for a connection whose entity numbers are `wire` wide.
+/// [`read_delta_entity`] for a connection whose entity and sound numbers are `wire` wide.
 pub fn read_delta_entity_on(
     message: &mut MessageReader<'_>,
     from: &EntityState,
     number: u16,
     schema: &[EntityField],
-    wire: EntityWire,
+    wire: impl Into<WireFormat>,
 ) -> Result<EntityState, EntityDeltaError> {
+    let WireFormat {
+        entities: wire,
+        sounds,
+    } = wire.into();
     if usize::from(number) >= wire.capacity() {
         return Err(EntityDeltaError::InvalidEntityNumber(number));
     }
@@ -743,6 +766,13 @@ pub fn read_delta_entity_on(
                     0
                 } else {
                     message.read_bits(wire.number_bits())?
+                }
+            }
+            EntityFieldEncoding::SoundNumber => {
+                if message.read_bits(1)? == 0 {
+                    0
+                } else {
+                    message.read_bits(sounds.number_bits())?
                 }
             }
         };

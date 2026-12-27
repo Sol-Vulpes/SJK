@@ -26,7 +26,8 @@ impl<R: Read> DemoReader<R> {
     pub fn new(input: R) -> Self {
         Self {
             input,
-            maximum_message_bytes: MAX_LEGACY_MESSAGE_BYTES,
+            // A demo of a connection with more sounds and effects has longer messages.
+            maximum_message_bytes: crate::MAX_EXTENDED_MESSAGE_BYTES,
             ended: false,
             record_index: 0,
         }

@@ -213,7 +213,7 @@ impl PlayerProfile {
             // Stamped per server when the connection is made.
             guid: None,
             // Asked for per server when the connection is made.
-            wide_entities: false,
+            wire_offer: Default::default(),
         }
     }
 }

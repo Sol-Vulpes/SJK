@@ -24,15 +24,15 @@ impl LegacyLoopAdapter {
             .and_then(|bytes| std::str::from_utf8(bytes).ok())
             .unwrap_or_default();
         let mut intern = |path: &str| intern_sound(&mut self.sounds, vfs, path, register);
-        match index {
-            CS_SOUNDS..=1066 => {
-                self.cs_sounds[index - CS_SOUNDS] = if path.is_empty() || path.starts_with('*') {
+        match (sjk_protocol::config_string_sound(index), index) {
+            (Some(slot), _) => {
+                self.cs_sounds[slot] = if path.is_empty() || path.starts_with('*') {
                     None
                 } else {
                     Some(intern(path))
                 };
             }
-            CS_AMBIENT_SET..=292 => {
+            (None, CS_AMBIENT_SET..=292) => {
                 let stages = &mut self.soundsets[index - CS_AMBIENT_SET];
                 *stages = SoundsetStages::default();
                 if let Some(set) = self
@@ -52,7 +52,7 @@ impl LegacyLoopAdapter {
                     &mut intern,
                 );
             }
-            CS_GLOBAL_AMBIENT_SET => self.ambient.refresh_config_string(
+            (None, CS_GLOBAL_AMBIENT_SET) => self.ambient.refresh_config_string(
                 index,
                 game_state,
                 &self.ambient_catalog,

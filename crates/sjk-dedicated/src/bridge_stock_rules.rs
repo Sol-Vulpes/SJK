@@ -6,7 +6,8 @@
 //! name spawns the vehicle, friendly names find their NPC, MD3 NPCs spawn with a Ghoul2
 //! stand-in, and the entity budget, NPC files and vehicle table are not capped
 //! (`bridge_npc_names`); native sand-creature AI runs outside stock mode
-//! (`bridge_npcs`, `sjk_game_jka::npc_sand_creature`).
+//! (`bridge_npcs`, `sjk_game_jka::npc_sand_creature`); a map may have 1023 sounds and 255
+//! effects, for clients that can be sent them (`sjk_protocol::SoundWire`).
 
 use super::NativeGame;
 

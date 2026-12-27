@@ -58,7 +58,8 @@ impl GameAudio {
                 self.flame.detected =
                     crate::actor_world_submission::force_powers::flame::detect(Some(game));
             }
-            if matches!(index, 32 | 37..=292 | 811..=1066) {
+            if matches!(index, 32 | 37..=292) || sjk_protocol::config_string_sound(index).is_some()
+            {
                 self.refresh_sound_table(index, game, vfs);
             }
         });

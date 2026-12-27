@@ -1,17 +1,25 @@
 //! Change notifications owned by command appliers, independent of `GameState`.
 
-use crate::MAX_CONFIGSTRINGS;
+use crate::MAX_CONFIGSTRINGS_EXTENDED;
 
 /// Fixed storage for deduplicated configstring indices awaiting consumption.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ConfigStringDirty {
-    words: [u64; MAX_CONFIGSTRINGS.div_ceil(64)],
+    words: [u64; MAX_CONFIGSTRINGS_EXTENDED.div_ceil(64)],
+}
+
+impl Default for ConfigStringDirty {
+    fn default() -> Self {
+        Self {
+            words: [0; MAX_CONFIGSTRINGS_EXTENDED.div_ceil(64)],
+        }
+    }
 }
 
 impl ConfigStringDirty {
     /// Mark a validated configstring index. Out-of-range indices are ignored.
     pub fn mark(&mut self, index: usize) {
-        if index < MAX_CONFIGSTRINGS {
+        if index < MAX_CONFIGSTRINGS_EXTENDED {
             self.words[index / 64] |= 1 << (index % 64);
         }
     }
@@ -19,7 +27,7 @@ impl ConfigStringDirty {
     /// Notify every slot, including removed strings after a gamestate replacement.
     pub fn mark_all(&mut self) {
         self.words.fill(u64::MAX);
-        let remainder = MAX_CONFIGSTRINGS % 64;
+        let remainder = MAX_CONFIGSTRINGS_EXTENDED % 64;
         if remainder != 0 {
             *self.words.last_mut().expect("nonempty configstring table") = (1 << remainder) - 1;
         }

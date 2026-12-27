@@ -66,6 +66,7 @@ impl LegacyGameHost for NativeGame {
                 .server
                 .world(self.world)
                 .map_or(0, |world| world.entity_capacity() as i32),
+            more_sounds: !self.stock_rules(),
             gametype: 0,
             needpass: 0,
             true_jedi: 0,

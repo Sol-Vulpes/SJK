@@ -24,13 +24,14 @@ use crate::sound_events::{RegisteredLegacySound, intern_sound, normal_attenuatio
 use crate::{AmbientSetKind, AmbientSets};
 use sjk_audio::{ChannelId, DopplerConfig, PlayRequest, SoundHandle, SourceId};
 use sjk_protocol::{
-    EntityState, GameState, PLAYER_CAPACITY, Snapshot, is_player_number, player_slots,
+    EntityState, GameState, PLAYER_CAPACITY, SOUND_CAPACITY, Snapshot, is_player_number,
+    player_slots,
 };
 use sjk_vfs::VirtualFileSystem;
 
-const CS_SOUNDS: usize = 811; // codemp/game/bg_public.h:135 after expanded limits
 const CS_AMBIENT_SET: usize = 37; // codemp/game/bg_public.h:125
-const MAX_SOUNDS: usize = 256;
+/// `MAX_AMBIENT_SETS`; also what a soundset's stage is held against.
+const MAX_SOUNDSETS: usize = 256;
 /// Every entity number a connection can use (2048 with `jofents`).
 const MAX_ENTITIES: usize = sjk_protocol::ENTITY_CAPACITY;
 const MAX_CG_LOOPSOUNDS: u8 = 8; // codemp/cgame/cg_local.h:319
@@ -126,7 +127,7 @@ pub struct LegacyLoopDecision {
     /// Engine sound-bank handle when the asset decoded successfully.
     pub handle: Option<SoundHandle>,
     /// Original `CS_SOUNDS` index for generic entity loops.
-    pub configured_index: Option<u8>,
+    pub configured_index: Option<u16>,
     /// `CS_AMBIENT_SET` index for a BMODEL stage, when applicable.
     pub soundset_index: Option<u8>,
     /// Engine-generic spatial playback parameters.
@@ -152,8 +153,8 @@ struct SoundsetStages {
 /// Fixed-capacity state that compiles snapshot loop fields into mixer work.
 pub(crate) struct LegacyLoopAdapter {
     sounds: Vec<RegisteredLegacySound>,
-    cs_sounds: [Option<u16>; MAX_SOUNDS],
-    soundsets: [SoundsetStages; MAX_SOUNDS],
+    cs_sounds: Box<[Option<u16>]>,
+    soundsets: [SoundsetStages; MAX_SOUNDSETS],
     weapon_firing: [Option<u16>; 19],
     weapon_ready: [Option<u16>; 19],
     jetpack: [u16; 3],
@@ -191,9 +192,9 @@ impl LegacyLoopAdapter {
         register: &mut impl FnMut(&str, &[u8]) -> Option<SoundHandle>,
     ) -> Self {
         let mut sounds = Vec::with_capacity(384);
-        let mut cs_sounds = [None; MAX_SOUNDS];
+        let mut cs_sounds = vec![None; SOUND_CAPACITY].into_boxed_slice();
         for (index, slot) in cs_sounds.iter_mut().enumerate() {
-            let Some(bytes) = game_state.config_string(CS_SOUNDS + index) else {
+            let Some(bytes) = game_state.sound_name(index as u16) else {
                 continue;
             };
             let Ok(path) = std::str::from_utf8(bytes) else {
@@ -223,7 +224,7 @@ impl LegacyLoopAdapter {
             .map(|asset| AmbientSets::parse(&String::from_utf8_lossy(&asset.bytes)))
             .unwrap_or_default();
         let parsed_bmodel_sets = ambient.declaration_count(AmbientSetKind::Bmodel);
-        let mut soundsets = [SoundsetStages::default(); MAX_SOUNDS];
+        let mut soundsets = [SoundsetStages::default(); MAX_SOUNDSETS];
         for (index, stages) in soundsets.iter_mut().enumerate() {
             let Some(bytes) = game_state.config_string(CS_AMBIENT_SET + index) else {
                 continue;
@@ -322,7 +323,7 @@ impl LegacyLoopAdapter {
             let configured_loop = state.loop_sound() != 0
                 || (state.loop_is_soundset()
                     && !is_player_number(usize::from(state.number()))
-                    && usize::from(state.loop_sound()) < MAX_SOUNDS);
+                    && usize::from(state.loop_sound()) < MAX_SOUNDSETS);
             let weapon = usize::from(state.weapon());
             let weapon_loop = matches!(state.entity_type(), ET_PLAYER | ET_NPC)
                 && state.weapon() != WP_SABER
@@ -368,12 +369,12 @@ impl LegacyLoopAdapter {
         // gives `cg.predictedPlayerEntity`): a hacker's `hacking.wav` among others. Its
         // entity is not among the snapshot's.
         let own_loop = snapshot.player.raw_field(PS_LOOP_SOUND).unwrap_or(0) as usize;
-        if own_loop != 0 && own_loop < MAX_SOUNDS && !snapshot.player.is_spectator() {
+        if own_loop != 0 && own_loop < SOUND_CAPACITY && !snapshot.player.is_spectator() {
             let sound = self.cs_sounds[own_loop];
             self.push(
                 LegacyLoopKind::Entity,
                 sound,
-                Some(own_loop as u8),
+                Some(own_loop as u16),
                 snapshot.player.client_num(),
                 listener_origin,
                 [0.0; 3],
@@ -482,7 +483,7 @@ impl LegacyLoopAdapter {
         let configured = state.loop_sound();
         let deferred_soundset = state.loop_is_soundset()
             && !is_player_number(usize::from(state.number()))
-            && usize::from(configured) < MAX_SOUNDS;
+            && usize::from(configured) < MAX_SOUNDSETS;
         if configured == 0 && !deferred_soundset {
             return;
         }
@@ -501,7 +502,11 @@ impl LegacyLoopAdapter {
             self.push_soundset(sound, set_index, state.number(), origin);
             return;
         }
-        let sound = self.cs_sounds[usize::from(configured)];
+        let sound = self
+            .cs_sounds
+            .get(usize::from(configured))
+            .copied()
+            .flatten();
         let velocity = if state.entity_type() == ET_MISSILE {
             legacy_evaluate_trajectory_delta(
                 state.trajectory_delta(),
@@ -759,7 +764,7 @@ impl LegacyLoopAdapter {
         &mut self,
         kind: LegacyLoopKind,
         sound: Option<u16>,
-        configured_index: Option<u8>,
+        configured_index: Option<u16>,
         source: u16,
         origin: [f32; 3],
         velocity: [f32; 3],

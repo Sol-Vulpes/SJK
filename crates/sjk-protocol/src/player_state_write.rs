@@ -2,16 +2,18 @@
 //! `_OPTIMIZED_VEHICLE_NETWORKING` (the stock build): the ordinary schema, the pilot
 //! schema for a rider hidden inside its vehicle, and the vehicle's own schema.
 use super::super::{
-    FLOAT_INT_BIAS, FLOAT_INT_BITS, MAX_WEAPONS, PILOT_FIELD_SPECS, PLAYER_FIELD_WIDTHS,
+    FLOAT_INT_BIAS, FLOAT_INT_BITS, MAX_WEAPONS, N, PILOT_FIELD_SPECS, PLAYER_FIELD_WIDTHS,
     PlayerState, STAT_WEAPONS, Slot, VEHICLE_FIELD_SPECS, wire_width,
 };
-use crate::{MessageError, MessageWriter};
+use crate::{MessageError, MessageWriter, SoundWire};
 
 /// `EF_NODRAW` (`codemp/game/bg_public.h:647`).
 const EF_NODRAW: u32 = 1 << 8;
 /// `m_iVehicleNum` and `eFlags` in the ordinary schema.
 const VEHICLE_NUM: usize = 84;
 const ENTITY_FLAGS: usize = 17;
+/// `eventParms[0]` and `loopSound`, 16 bits on every connection.
+const WHOLE_SOUNDS: [usize; 2] = [65, 75];
 
 /// A client's own player state (`isVehiclePS == qfalse`). One bit picks the schema:
 /// the pilot fields while the player rides *inside* a vehicle (`m_iVehicleNum` set and
@@ -20,10 +22,17 @@ pub(super) fn write(
     message: &mut MessageWriter,
     from: Option<&PlayerState>,
     to: &PlayerState,
+    sounds: SoundWire,
 ) -> Result<(), MessageError> {
     let inside = to.fields[VEHICLE_NUM] != 0 && to.fields[ENTITY_FLAGS] & EF_NODRAW != 0;
     message.write_bits(u32::from(inside), 1)?;
-    write_fields(message, from, to, inside.then_some(PILOT_FIELD_SPECS))
+    write_fields(
+        message,
+        from,
+        to,
+        inside.then_some(PILOT_FIELD_SPECS),
+        sounds,
+    )
 }
 
 /// The ridden vehicle's player state (`isVehiclePS == qtrue`): no schema bit, and
@@ -32,8 +41,9 @@ pub(super) fn write_vehicle(
     message: &mut MessageWriter,
     from: Option<&PlayerState>,
     to: &PlayerState,
+    sounds: SoundWire,
 ) -> Result<(), MessageError> {
-    write_fields(message, from, to, Some(VEHICLE_FIELD_SPECS))
+    write_fields(message, from, to, Some(VEHICLE_FIELD_SPECS), sounds)
 }
 
 /// The field section and the four arrays. `schema` maps each wire field to its
@@ -43,6 +53,7 @@ fn write_fields(
     from: Option<&PlayerState>,
     to: &PlayerState,
     schema: Option<&[(Slot, i8)]>,
+    sounds: SoundWire,
 ) -> Result<(), MessageError> {
     let field = |i: usize| {
         schema.map_or_else(
@@ -51,23 +62,32 @@ fn write_fields(
         )
     };
     let count = schema.map_or(PLAYER_FIELD_WIDTHS.len(), <[_]>::len);
-    let before = |slot: Slot| from.map_or(0, |state| state.slot(slot));
+    let sent = |state: &PlayerState, slot: Slot| match slot {
+        Slot::Field(index) => sounds.player_field(state, index, state.slot(slot)),
+        _ => state.slot(slot),
+    };
+    let before = |slot: Slot| from.map_or(0, |state| sent(state, slot));
     let changed = |i: usize| {
         let slot = field(i).0;
-        before(slot) != to.slot(slot)
+        before(slot) != sent(to, slot)
     };
     let last = (0..count).rfind(|&i| changed(i)).map_or(0, |i| i + 1);
     message.write_u8(last as u8)?;
     for i in 0..last {
         let (slot, width) = field(i);
         // SJK's server numbers entities as protocol 26 does.
-        let width = wire_width(width, crate::EntityWire::Classic);
+        let names_sound = width == N;
+        let width = wire_width(width, sounds.into());
         if !changed(i) {
             message.write_bits(0, 1)?;
             continue;
         }
         message.write_bits(1, 1)?;
-        let value = to.slot(slot);
+        let value = match slot {
+            _ if names_sound => sounds.sent(sent(to, slot)),
+            Slot::Field(index) if WHOLE_SOUNDS.contains(&index) => sounds.sent_whole(to.slot(slot)),
+            _ => to.slot(slot),
+        };
         if width != 0 {
             message.write_bits(value, width.unsigned_abs())?;
         } else {

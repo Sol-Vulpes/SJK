@@ -99,6 +99,7 @@ const EV_OBITUARY: u16 = 93;
 const EV_FORCE_DRAINED: u16 = 96;
 const EV_SHIELD_HIT: u16 = 110;
 /// `CS_SOUNDS`.
+#[cfg(test)]
 const CS_SOUNDS: usize = 811;
 /// `PERS_HITS`, `PERS_ATTACKEE_ARMOR`.
 const PERS_HITS: usize = 1;
@@ -654,7 +655,7 @@ impl Estimator {
                     }
                 }
                 EV_ENTITY_SOUND if temporary => {
-                    if let Some(bounds) = pain_sound(game, entity.event_parameter())
+                    if let Some(bounds) = pain_sound(game, entity.event_index())
                         && let Some(slot) = about(entity.client_num())
                     {
                         facts[slot].pain_cue = Some(bounds);
@@ -670,7 +671,7 @@ impl Estimator {
                     }
                 }
                 EV_GENERAL_SOUND if temporary => {
-                    if is_heal_sound(game, entity.event_parameter())
+                    if is_heal_sound(game, entity.event_index())
                         && let Some(slot) = nearest_player(snapshot, entity.trajectory_base())
                     {
                         facts[slot].heals = facts[slot].heals.saturating_add(1);
@@ -792,9 +793,9 @@ fn struck(fact: &mut Facts, (low, best, high): (f32, f32, f32)) {
 }
 
 /// Whether sound `index` is Force heal's.
-fn is_heal_sound(game: &GameState, index: u8) -> bool {
+fn is_heal_sound(game: &GameState, index: u16) -> bool {
     const HEAL_SOUND: &[u8] = b"weapons/force/heal.wav";
-    game.config_string(CS_SOUNDS + usize::from(index))
+    game.sound_name(index)
         .and_then(|name| {
             name.len()
                 .checked_sub(HEAL_SOUND.len())
@@ -831,8 +832,8 @@ fn in_action(entity: &EntityState, melee: &[Option<u16>]) -> bool {
 
 /// The health a pain sound means (`*pain25.wav` to `*pain100.wav`, which a server
 /// hiding the pain value plays for 25 or less, 50 or less, 75 or less, or more).
-fn pain_sound(game: &GameState, index: u8) -> Option<(f32, f32)> {
-    let name = game.config_string(CS_SOUNDS + usize::from(index))?;
+fn pain_sound(game: &GameState, index: u16) -> Option<(f32, f32)> {
+    let name = game.sound_name(index)?;
     let name = name.strip_prefix(b"*")?;
     let quarter = [
         (b"pain25".as_slice(), (1.0, 25.0)),

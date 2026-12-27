@@ -1,8 +1,8 @@
 //! Synthesized gamestate messages used to begin legacy demo files.
 
 use crate::{
-    EntityState, EntityWire, EntityWriteError, GameState, LEGACY_ENTITY_FIELDS,
-    MAX_LEGACY_MESSAGE_BYTES, MessageError, MessageWriter, ServiceCommand, write_delta_entity_on,
+    EntityState, EntityWriteError, GameState, LEGACY_ENTITY_FIELDS, MessageError, MessageWriter,
+    ServiceCommand, WireFormat, write_delta_entity_on,
 };
 use std::error::Error;
 use std::fmt;
@@ -17,12 +17,13 @@ pub fn write_initial_gamestate(
     reliable_sequence: i32,
     state: &GameState,
 ) -> Result<Vec<u8>, GameStateWriteError> {
-    let mut message = MessageWriter::new(MAX_LEGACY_MESSAGE_BYTES);
+    let mut message = MessageWriter::new(state.sound_wire().message_bytes());
     message.write_i32(reliable_sequence)?;
     // `CL_Record_f` synthesizes the obsolete RMG filler as zero rather than
     // copying any value from the source gamestate (`cl_main.cpp:382-383`).
     // A `jofents` connection's snapshots follow with 11-bit entity numbers, so its
-    // baselines are written the same way (the serverinfo copied here says so).
+    // baselines are written the same way (the serverinfo copied here says so); a `jofcs`
+    // one's with its sound numbers.
     write_gamestate_block_on(
         &mut message,
         state.server_command_sequence,
@@ -30,7 +31,7 @@ pub fn write_initial_gamestate(
         state.baselines(),
         state.client_num,
         state.checksum_feed,
-        state.entity_wire(),
+        state.wire_format(),
     )?;
     message.write_u8(ServiceCommand::End as u8)?;
     Ok(message.finish()?)
@@ -59,18 +60,20 @@ pub fn write_gamestate_block<'a>(
         baselines,
         client_num,
         checksum_feed,
-        EntityWire::Classic,
+        WireFormat::default(),
     )
 }
 
-pub(crate) fn write_gamestate_block_on<'a>(
+/// [`write_gamestate_block`] for a connection that negotiated `wire`. The caller leaves out
+/// the configstrings the connection cannot have ([`crate::SoundWire::config_strings`]).
+pub fn write_gamestate_block_on<'a>(
     message: &mut MessageWriter,
     server_command_sequence: i32,
     config_strings: impl IntoIterator<Item = (usize, &'a [u8])>,
     baselines: impl IntoIterator<Item = &'a EntityState>,
     client_num: i32,
     checksum_feed: i32,
-    wire: EntityWire,
+    wire: WireFormat,
 ) -> Result<(), GameStateWriteError> {
     message.write_u8(ServiceCommand::GameState as u8)?;
     message.write_i32(server_command_sequence)?;

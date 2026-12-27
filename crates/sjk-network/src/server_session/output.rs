@@ -216,6 +216,9 @@ impl<G: LegacyGameHost> LegacyConfigStringHost for View<'_, G> {
     fn withholds_server_info(&self, _: usize) -> bool {
         false
     }
+    fn has_more_sounds(&self, client: usize) -> bool {
+        self.slots[client].more_sounds
+    }
     fn marks(&mut self, client: usize) -> &mut LegacyConfigStringMarks {
         &mut self.slots[client].marks
     }
@@ -227,6 +230,7 @@ impl<G: LegacyGameHost> LegacyConfigStringHost for View<'_, G> {
 /// The client whose packet is executing, entering the world: its reliable history is
 /// out of its slot, so its catch-up is written to the history passed along.
 struct Entering<'a> {
+    more_sounds: bool,
     marks: &'a mut LegacyConfigStringMarks,
     reliable: &'a mut LegacyReliableState,
     overflowed: bool,
@@ -241,6 +245,9 @@ impl LegacyConfigStringHost for Entering<'_> {
     }
     fn withholds_server_info(&self, _: usize) -> bool {
         false
+    }
+    fn has_more_sounds(&self, _: usize) -> bool {
+        self.more_sounds
     }
     fn marks(&mut self, _: usize) -> &mut LegacyConfigStringMarks {
         self.marks
@@ -259,6 +266,7 @@ pub(super) fn catch_up<G: LegacyGameHost>(
 ) -> bool {
     let View { slots, game, .. } = view;
     let mut entering = Entering {
+        more_sounds: slots[client].more_sounds,
         marks: &mut slots[client].marks,
         reliable,
         overflowed: false,

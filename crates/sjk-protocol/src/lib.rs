@@ -12,6 +12,7 @@ mod dialect;
 mod entity;
 mod entity_wire;
 mod entity_write;
+mod extra_effects;
 pub use config_string_dirty::ConfigStringDirty;
 mod gamestate;
 mod gamestate_write;
@@ -25,6 +26,7 @@ mod legacy_text;
 mod message;
 mod player_slots;
 mod snapshot;
+mod sound_wire;
 mod usercmd;
 
 pub use adaptive_huffman::{
@@ -45,10 +47,12 @@ pub use entity_wire::{ENTITY_CAPACITY, EntityWire, WIDE_ENTITIES_KEY, WIDE_ENTIT
 pub use entity_write::{EntityWriteError, write_delta_entity, write_delta_entity_on};
 pub use gamestate::{
     GameState, GameStateError, InitialGameStateMessage, MAX_BIG_INFO_STRING_BYTES,
-    MAX_CONFIGSTRINGS, MAX_GAMESTATE_CHARS, decode_initial_gamestate,
+    MAX_CONFIGSTRINGS, MAX_GAMESTATE_CHARS, MAX_GAMESTATE_CHARS_EXTENDED, decode_initial_gamestate,
     decode_initial_gamestate_offering, decode_initial_gamestate_with_schema,
 };
-pub use gamestate_write::{GameStateWriteError, write_gamestate_block, write_initial_gamestate};
+pub use gamestate_write::{
+    GameStateWriteError, write_gamestate_block, write_gamestate_block_on, write_initial_gamestate,
+};
 pub use info_bytes::{info_pairs, info_remove_key, info_set_value, info_value};
 pub use info_string::{InfoString, InfoStringError, set_value};
 pub use legacy_client_numbers::{LEGACY_MAX_CLIENTS, LegacyClientNumbers};
@@ -72,6 +76,12 @@ pub use snapshot::write::{
 pub use snapshot::{
     PlayerState, ReliableServerCommand, Snapshot, SnapshotError, VehicleNetFields,
     decode_base_snapshot, decode_snapshot,
+};
+pub use sound_wire::{
+    EFFECT_CAPACITY, MAX_CONFIGSTRINGS_EXTENDED, MAX_EXTENDED_MESSAGE_BYTES, MORE_SOUNDS_KEY,
+    MORE_SOUNDS_VALUE, SOUND_CAPACITY, STOCK_EFFECTS, STOCK_SOUNDS, SoundWire, WireFormat,
+    WireOffer, config_string_effect, config_string_sound, effect_config_string,
+    sound_config_string,
 };
 pub use usercmd::{
     UserCommand, legacy_command_hash, read_delta_user_command, write_delta_user_command,

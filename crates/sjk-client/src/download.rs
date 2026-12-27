@@ -95,11 +95,10 @@ pub(crate) fn run(
     storage: &mut dyn DownloadStorage,
     sequence: &mut i32,
     pending: &mut VecDeque<(i32, Vec<u8>)>,
-    wide_entities_offered: bool,
+    wire_offer: sjk_protocol::WireOffer,
 ) -> Result<ServerMessage, ClientError> {
-    let decode = |payload: &[u8]| {
-        sjk_protocol::decode_initial_gamestate_offering(payload, wide_entities_offered)
-    };
+    let decode =
+        |payload: &[u8]| sjk_protocol::decode_initial_gamestate_offering(payload, wire_offer);
     let initial = decode(&message.payload)?;
     let requests = storage
         .missing(&initial.game_state)

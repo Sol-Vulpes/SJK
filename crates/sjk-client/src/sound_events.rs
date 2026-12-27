@@ -17,7 +17,8 @@ use crate::maintained_sounds::{
 use crate::{AmbientSetKind, AmbientSets};
 use sjk_audio::{Attenuation, ChannelId, PlayRequest, SoundHandle, SourceId};
 use sjk_protocol::{
-    EntityState, GameState, PLAYER_CAPACITY, Snapshot, is_player_number, player_slots,
+    EntityState, GameState, PLAYER_CAPACITY, SOUND_CAPACITY, STOCK_SOUNDS, Snapshot,
+    is_player_number, player_slots,
 };
 use sjk_vfs::VirtualFileSystem;
 #[path = "sound_feedback.rs"]
@@ -36,8 +37,11 @@ use saber_overrides::SaberSoundOverrides;
 pub use saber_overrides::{SABER_SOUND_CLIENTS, SaberSoundParts, SaberSoundSet, TOGGLE_REACH};
 pub use saber_switch::LegacySaberView;
 
-const CS_SOUNDS: usize = 811; // codemp/game/bg_public.h:132
-const MAX_SOUNDS: usize = 256;
+/// Where the tests put their sounds.
+#[cfg(test)]
+const CS_SOUNDS: usize = 811;
+/// `MAX_AMBIENT_SETS`.
+const MAX_SOUNDSETS: usize = 256;
 /// Every entity number a connection can use (2048 with `jofents`).
 const MAX_ENTITIES: usize = sjk_protocol::ENTITY_CAPACITY;
 const ET_EVENTS: u8 = 18; // codemp/game/bg_public.h:1270
@@ -521,7 +525,7 @@ impl CustomSet {
 struct EventSubject {
     /// An `ET_NPC`'s own `csSounds_Std`/`_Combat`/`_Extra`/`_Jedi`
     /// ([`npc_sounds::entity_banks`]).
-    npc_banks: Option<[u8; 4]>,
+    npc_banks: Option<[u16; 4]>,
     predicted_zoom: Option<u8>,
     number: u16,
     client_num: u16,
@@ -627,9 +631,11 @@ fn event_cause(event: u16, entity: &EventSubject) -> Option<u16> {
 pub struct LegacySoundAdapter {
     predicted_events: crate::predicted_events::PredictedEventLedger,
     sounds: Vec<RegisteredLegacySound>,
-    cs_sounds: [Option<u16>; MAX_SOUNDS],
-    cs_custom: [Option<CustomKind>; MAX_SOUNDS],
-    cs_voice: [Option<crate::LegacyVoiceLine>; MAX_SOUNDS],
+    cs_sounds: Box<[Option<u16>]>,
+    cs_custom: Box<[Option<CustomKind>]>,
+    cs_voice: Box<[Option<crate::LegacyVoiceLine>]>,
+    /// The map uses sound numbers past the stock ones ([`Self::sound_slot`]).
+    extra_sounds: bool,
     weapons: [[Option<u16>; 2]; 19],
     footsteps: [[Option<u16>; 4]; 11],
     water_steps: [[Option<u16>; 4]; 3],
@@ -656,7 +662,7 @@ pub struct LegacySoundAdapter {
     weapon_select: [Option<u16>; 19],
     weapon_charge: [[Option<u16>; 2]; 19],
     predefined: [Option<u16>; 6],
-    ambient_stages: [[Option<u16>; 3]; MAX_SOUNDS],
+    ambient_stages: [[Option<u16>; 3]; MAX_SOUNDSETS],
     ambient_catalog: AmbientSets,
     roll: Option<u16>,
     water: [Option<u16>; 3],
@@ -749,11 +755,11 @@ impl LegacySoundAdapter {
     ) -> Self {
         let mut sounds = Vec::with_capacity(512);
         let mut intern = |path: &str| intern_sound(&mut sounds, vfs, path, &mut register);
-        let mut cs_sounds = [None; MAX_SOUNDS];
-        let mut cs_custom = [None; MAX_SOUNDS];
-        let mut cs_voice = [None; MAX_SOUNDS];
+        let mut cs_sounds = vec![None; SOUND_CAPACITY].into_boxed_slice();
+        let mut cs_custom = vec![None; SOUND_CAPACITY].into_boxed_slice();
+        let mut cs_voice = vec![None; SOUND_CAPACITY].into_boxed_slice();
         for (index, slot) in cs_sounds.iter_mut().enumerate() {
-            let Some(bytes) = game_state.config_string(CS_SOUNDS + index) else {
+            let Some(bytes) = game_state.sound_name(index as u16) else {
                 continue;
             };
             let Ok(path) = std::str::from_utf8(bytes) else {
@@ -844,7 +850,7 @@ impl LegacySoundAdapter {
             .flatten()
             .map(|asset| AmbientSets::parse(&String::from_utf8_lossy(&asset.bytes)))
             .unwrap_or_default();
-        let mut ambient_stages = [[None; 3]; MAX_SOUNDS];
+        let mut ambient_stages = [[None; 3]; MAX_SOUNDSETS];
         for (index, stages) in ambient_stages.iter_mut().enumerate() {
             let Some(bytes) = game_state.config_string(CS_AMBIENT_SET + index) else {
                 continue;
@@ -918,6 +924,11 @@ impl LegacySoundAdapter {
         let maintained = MaintainedSounds::new();
         Self {
             sounds,
+            extra_sounds: (STOCK_SOUNDS..SOUND_CAPACITY).any(|number| {
+                game_state
+                    .sound_name(number as u16)
+                    .is_some_and(|name| !name.is_empty())
+            }),
             cs_sounds,
             cs_custom,
             cs_voice,
@@ -1215,13 +1226,14 @@ impl LegacySoundAdapter {
         time: i32,
     ) {
         let parameter = raw as u8;
+        let sound_slot = self.sound_slot(raw);
         if event == 78 {
             self.local.team_event(parameter);
             return;
         }
         self.cause = event_cause(event, &entity);
         let source = entity.number;
-        if self.pit_scream(event, parameter, &entity, snapshot, time) {
+        if self.pit_scream(event, raw, &entity, snapshot, time) {
             return;
         }
         // `CG_CustomSound`'s speaker: `es->clientNum` for `EV_ENTITY_SOUND`
@@ -1261,7 +1273,7 @@ impl LegacySoundAdapter {
                 // Unlike the ordinary branch at cg_event.c:3184-3191, the
                 // tracked-loop branch at :3176-3183 does not custom-sound
                 // fallback when cgs.gameSounds[eventParm] is absent.
-                let sound = self.cs_sounds[usize::from(parameter)];
+                let sound = self.cs_sounds[sound_slot];
                 let tracker = (entity.e_flags & (1 << 24) != 0).then_some(entity.tracked_entity);
                 self.start_maintained(
                     LegacyMaintainedEvent::TrackedGeneralSound,
@@ -1278,7 +1290,7 @@ impl LegacySoundAdapter {
                 return;
             }
             Some(MaintainedRule::Start) => {
-                let sound = self.configured_sound(parameter, voice);
+                let sound = self.configured_sound(sound_slot, voice);
                 self.start_maintained(
                     LegacyMaintainedEvent::StartLoopingSound,
                     source,
@@ -1601,7 +1613,7 @@ impl LegacySoundAdapter {
                     )
                 }),
             76 => {
-                let sound = self.configured_sound(parameter, voice);
+                let sound = self.configured_sound(sound_slot, voice);
                 if self.saber_toggle_muted(sound, entity.origin, snapshot) {
                     return;
                 }
@@ -1626,14 +1638,14 @@ impl LegacySoundAdapter {
             }
             77 => Some((
                 LegacySoundEvent::Global,
-                self.configured_sound(parameter, voice),
+                self.configured_sound(sound_slot, voice),
                 snapshot.player.client_num(),
                 CHAN_MENU1,
                 true,
             )),
             79 => Some((
                 LegacySoundEvent::Entity,
-                self.configured_sound(parameter, voice),
+                self.configured_sound(sound_slot, voice),
                 entity.client_num,
                 entity.entity_channel,
                 false,
@@ -1712,7 +1724,7 @@ impl LegacySoundAdapter {
             if matches!(kind, LegacySoundEvent::General | LegacySoundEvent::Entity)
                 && let Some(decision) = self.decisions.last_mut()
             {
-                decision.voice_line = self.cs_voice[usize::from(parameter)];
+                decision.voice_line = self.cs_voice[sound_slot];
             }
             // A blade skin's sound plays over the stock one, on a channel of its own
             // that the stock sound's does not cut.
@@ -1820,7 +1832,7 @@ impl LegacySoundAdapter {
                         }
                     }
                 }
-                75 => self.emit_voice_command(parameter, entity, snapshot),
+                75 => self.emit_voice_command(sound_slot, entity, snapshot),
                 115 => {
                     let sound = self.taunt_sound(custom, parameter);
                     self.emit(
@@ -1934,12 +1946,12 @@ impl LegacySoundAdapter {
             .start(event, source, sound, handle, origin, tracker_target);
     }
 
-    fn emit_voice_command(&mut self, parameter: u8, entity: EventSubject, snapshot: &Snapshot) {
+    fn emit_voice_command(&mut self, sound_slot: usize, entity: EventSubject, snapshot: &Snapshot) {
         let client = usize::from(entity.ground);
         if !is_player_number(client) {
             return;
         }
-        let sound = self.configured_sound(parameter, npc_sounds::Voice::Player(client));
+        let sound = self.configured_sound(sound_slot, npc_sounds::Voice::Player(client));
         let same_team = self.client_teams[client] == snapshot.player.team();
         if entity.ground != snapshot.player.client_num() && same_team {
             self.emit(
@@ -1991,7 +2003,7 @@ impl LegacySoundAdapter {
     fn pit_scream(
         &mut self,
         event: u16,
-        parameter: u8,
+        raw: u16,
         entity: &EventSubject,
         snapshot: &Snapshot,
         time: i32,
@@ -1999,7 +2011,7 @@ impl LegacySoundAdapter {
         match event {
             EV_ENTITY_SOUND
                 if matches!(
-                    self.cs_custom[usize::from(parameter)],
+                    self.cs_custom[self.sound_slot(raw)],
                     Some(CustomKind::Falling)
                 ) && is_player_number(usize::from(entity.client_num)) =>
             {
@@ -2028,7 +2040,7 @@ impl LegacySoundAdapter {
                 if !self.screaming(entity.number, snapshot, time) {
                     return false;
                 }
-                if parameter != 0 && entity.number == snapshot.player.client_num() {
+                if raw as u8 != 0 && entity.number == snapshot.player.client_num() {
                     self.emit(
                         LegacySoundEvent::Death,
                         self.dramatic_failure,
@@ -2058,12 +2070,23 @@ impl LegacySoundAdapter {
                 .is_some_and(|until| *until > time)
     }
 
+    /// The sound an event's parameter names: whole on a map with more sounds than stock
+    /// (`sjk_protocol::SoundWire`), its low 8 bits, as ever, on any other.
+    fn sound_slot(&self, raw: u16) -> usize {
+        if self.extra_sounds && usize::from(raw) < SOUND_CAPACITY {
+            raw.into()
+        } else {
+            usize::from(raw as u8)
+        }
+    }
+
     /// A `CS_SOUNDS` slot's sound: a plain path, or a `*name` in the speaker's voice.
-    fn configured_sound(&self, parameter: u8, voice: npc_sounds::Voice) -> Option<u16> {
-        self.cs_sounds[usize::from(parameter)].or_else(|| match voice {
-            npc_sounds::Voice::Player(client) => self.cs_custom[usize::from(parameter)]
-                .and_then(|kind| self.custom[client].get(kind)),
-            npc_sounds::Voice::Npc(refs) => self.npc.configured(refs, parameter),
+    fn configured_sound(&self, sound_slot: usize, voice: npc_sounds::Voice) -> Option<u16> {
+        self.cs_sounds[sound_slot].or_else(|| match voice {
+            npc_sounds::Voice::Player(client) => {
+                self.cs_custom[sound_slot].and_then(|kind| self.custom[client].get(kind))
+            }
+            npc_sounds::Voice::Npc(refs) => self.npc.configured(refs, sound_slot),
         })
     }
 }

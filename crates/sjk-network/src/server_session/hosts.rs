@@ -6,6 +6,7 @@ use crate::{
     LegacyMoveAdmission, LegacyMoveEvent, LegacyPeer, LegacyPeerAddress, LegacyReliableState,
     LegacyRosterHost, LegacyTokens, drop_legacy_client,
 };
+use sjk_protocol::SoundWire;
 use std::net::SocketAddrV4;
 
 /// Everything a coordinator may touch while one datagram or frame is handled.
@@ -88,6 +89,8 @@ impl<G: LegacyGameHost> LegacyRosterHost for View<'_, G> {
             Some(LegacyPeerAddress::Ip(address)) => address.to_string(),
             _ => "localhost".to_owned(),
         };
+        self.slots[slot].more_sounds =
+            self.game.server_info().more_sounds && SoundWire::advertised(userinfo);
         let info = &mut self.slots[slot].userinfo;
         *info = LegacyInfoString::from_truncated(userinfo);
         info.set(b"ip", ip.as_bytes());

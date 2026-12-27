@@ -72,8 +72,16 @@ pub trait LegacyGameHost {
     fn status_players(&self) -> impl Iterator<Item = LegacyStatusPlayer<'_>>;
     /// Current legacy map generation and the oldest one of this restart interval.
     fn server_ids(&self) -> (i32, i32);
-    /// The running map's non-empty configstrings, in index order.
+    /// The running map's non-empty configstrings, in index order. Those from
+    /// [`sjk_protocol::MAX_CONFIGSTRINGS`] up, the extra sounds and effects, reach only the
+    /// clients that have them.
     fn config_strings(&self) -> impl Iterator<Item = (usize, &[u8])>;
+    /// Whether the map uses a sound or effect number past the stock ones, which only a
+    /// client with more of them can be told.
+    fn uses_more_sounds(&self) -> bool {
+        self.config_strings()
+            .any(|(index, _)| index >= sjk_protocol::MAX_CONFIGSTRINGS)
+    }
     /// The running map's entity baselines, in wire entity-number order.
     fn baselines(&self) -> impl Iterator<Item = &EntityState>;
     /// The map's checksum feed, which keys every movement packet.
@@ -333,6 +341,8 @@ struct Slot {
     last_userinfo_count: i32,
     /// A gamestate was requested and leaves as soon as the channel is free.
     gamestate_due: bool,
+    /// The client asked for more sounds and effects at connect and has them (`jofcs`).
+    more_sounds: bool,
     /// `client->oldServerTime`: the clock the last world stopped at, which a client
     /// carries across a map change so that its own does not jump. Zero until this
     /// client has ridden one.
@@ -370,6 +380,7 @@ impl Slot {
             last_userinfo_change: 0,
             last_userinfo_count: 0,
             gamestate_due: false,
+            more_sounds: false,
             old_server_time: 0,
             pure_authentic: false,
             got_cp: false,

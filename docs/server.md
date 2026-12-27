@@ -606,6 +606,11 @@ rider, vehicle-type and team checks. Empty vehicles marked `SUSPENDED` also allo
 boarding while standing on them, including fighters and walkers. These are
 server decisions; a client connected to another server uses that server's rules.
 
+With `g_stockRules 0` (the default), a map can register 1023 sounds and 255 effects, for
+clients that ask for them ([networking.md](networking.md#more-sounds-and-effects-per-map-jofcs));
+any other client is sent the first 255 and 63. `g_stockRules 1` ends the tables there and
+does not offer more.
+
 With `g_stockRules 0` (the default), `npc spawn sand_creature` and
 `npc spawn sand_creature_fast` use native burrowing AI. Set the rule before
 loading the map; the NPC roster keeps that selection for the map's lifetime.

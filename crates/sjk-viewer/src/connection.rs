@@ -380,14 +380,14 @@ fn join_with_storage(
     map_known: impl FnOnce(String),
 ) -> Result<JoinedSession, Box<dyn Error>> {
     let server = resolve_server(address)?;
-    let (profile, wide_entities) = match server_info(server) {
+    let (profile, wire_offer) = match server_info(server) {
         Some(info) => {
             if let Some(map) = info.get("mapname") {
                 map_known(map.to_owned());
             }
             (
                 CompatProfile::from_server_info(&info),
-                sjk_protocol::EntityWire::offered_by(&info),
+                sjk_protocol::WireOffer::offered_by(&info),
             )
         }
         None => {
@@ -396,17 +396,22 @@ fn join_with_storage(
                 "connect: {server} did not answer getinfo; connecting as {}",
                 known.as_ref().map_or("base JKA", CompatProfile::id)
             ));
-            // Entity numbers past 1023 are asked for only where `getinfo` offers them.
-            (known.unwrap_or(CompatProfile::BaseJka), false)
+            // `jofents` and `jofcs` are asked for only where `getinfo` offers them.
+            (known.unwrap_or(CompatProfile::BaseJka), Default::default())
         }
     };
-    if wide_entities {
+    if wire_offer.wide_entities {
         log::progress(format_args!(
             "connect: {server} offers entity numbers past 1023 (jofents); asking for them"
         ));
     }
+    if wire_offer.more_sounds {
+        log::progress(format_args!(
+            "connect: {server} offers more sounds and effects (jofcs); asking for them"
+        ));
+    }
     let userinfo = &LegacyUserInfo {
-        wide_entities,
+        wire_offer,
         ..userinfo.clone()
     };
     let joined = join_socket(

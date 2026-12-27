@@ -65,7 +65,7 @@ impl ClientSession {
                 }
                 result => result?,
             };
-            match decode_initial_gamestate_offering(&message.payload, userinfo.wide_entities) {
+            match decode_initial_gamestate_offering(&message.payload, userinfo.wire_offer) {
                 Ok(_) => {
                     let message = if let Some(storage) = &mut download_storage {
                         download::run(
@@ -74,17 +74,14 @@ impl ClientSession {
                             storage.as_mut(),
                             &mut client_reliable_sequence,
                             &mut pending_client_commands,
-                            userinfo.wide_entities,
+                            userinfo.wire_offer,
                         )?
                     } else {
                         message
                     };
                     break (
                         message.sequence,
-                        decode_initial_gamestate_offering(
-                            &message.payload,
-                            userinfo.wide_entities,
-                        )?,
+                        decode_initial_gamestate_offering(&message.payload, userinfo.wire_offer)?,
                     );
                 }
                 Err(GameStateError::ExpectedCommand { .. }) => {
@@ -161,7 +158,7 @@ impl ClientSession {
             base_command_events: VecDeque::with_capacity(64),
             unknown_command_names: Vec::new(),
             compat_profile,
-            wide_entities_offered: userinfo.wide_entities,
+            wire_offer: userinfo.wire_offer,
             cosmetic_unlocks: CosmeticUnlockTable::default(),
             userinfo_updates: userinfo_update::UserinfoUpdateTracker::new(
                 initial_userinfo,

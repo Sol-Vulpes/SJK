@@ -1,7 +1,7 @@
 //! Streaming protocol-26 demo recording.
 
 use sjk_protocol::{
-    GameState, GameStateWriteError, MAX_LEGACY_MESSAGE_BYTES, write_initial_gamestate,
+    GameState, GameStateWriteError, MAX_EXTENDED_MESSAGE_BYTES, write_initial_gamestate,
 };
 use std::error::Error;
 use std::fmt;
@@ -85,7 +85,7 @@ impl DemoRecorder {
             })?;
         let payload = write_initial_gamestate(reliable_sequence, game_state)?;
         let mut output = BufWriter::new(file);
-        let mut frame = Vec::with_capacity(MAX_LEGACY_MESSAGE_BYTES + 8);
+        let mut frame = Vec::with_capacity(MAX_EXTENDED_MESSAGE_BYTES + 8);
         write_record(&mut output, &mut frame, first_sequence, &payload)?;
         self.stats = DemoRecordingStats {
             records_written: 1,
@@ -187,10 +187,10 @@ fn write_record(
     sequence: i32,
     payload: &[u8],
 ) -> io::Result<()> {
-    if payload.len() > MAX_LEGACY_MESSAGE_BYTES {
+    if payload.len() > MAX_EXTENDED_MESSAGE_BYTES {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "demo payload exceeds legacy message limit",
+            "demo payload exceeds the message limit",
         ));
     }
     let length = i32::try_from(payload.len())

@@ -124,7 +124,7 @@ fn update_payload(
     profile: &crate::CompatProfile,
     tracker: &UserinfoUpdateTracker,
     userinfo: &LegacyUserInfo,
-    wide_entities: bool,
+    wire_offer: sjk_protocol::WireOffer,
     team_overlay: Option<bool>,
     mod_fields: &[(&str, &str)],
 ) -> Result<String, NetworkError> {
@@ -134,9 +134,9 @@ fn update_payload(
         extensions.push(("teamoverlay", if enabled { "1" } else { "0" }));
     }
     let mut userinfo = profile.userinfo_for(userinfo);
-    // The connect userinfo's `jofents`, kept as `jof64` is: a server connects the
-    // player again with the stored userinfo at every map change.
-    userinfo.wide_entities = wide_entities;
+    // The connect userinfo's `jofents` and `jofcs`, kept as `jof64` is: a server connects
+    // the player again with the stored userinfo at every map change.
+    userinfo.wire_offer = wire_offer;
     tracker.payload(&userinfo, &extensions)
 }
 
@@ -165,7 +165,7 @@ impl crate::ClientSession {
             &self.compat_profile,
             &self.userinfo_updates,
             userinfo,
-            self.wide_entities_offered,
+            self.wire_offer,
             team_overlay,
             mod_fields,
         )?;
@@ -198,6 +198,7 @@ impl crate::ClientSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sjk_protocol::WireOffer;
 
     /// Drag a slider for `seconds`, a new value every 100 ms, sending whenever the
     /// tracker allows; returns the values sent and when (ms after the start).
@@ -285,7 +286,8 @@ mod tests {
             .unwrap();
             let tracker =
                 UserinfoUpdateTracker::new(String::new(), connected.guid.clone(), Instant::now());
-            let update = update_payload(&profile, &tracker, &user, false, None, &[]).unwrap();
+            let update =
+                update_payload(&profile, &tracker, &user, WireOffer::default(), None, &[]).unwrap();
             assert_eq!(
                 format!("{update}\\protocol\\26\\qport\\1234\\challenge\\7"),
                 connect,
@@ -306,7 +308,7 @@ mod tests {
                 &profile,
                 &tracker,
                 &user,
-                false,
+                WireOffer::default(),
                 Some(true),
                 &[("x_mod", "1")],
             )
@@ -323,24 +325,26 @@ mod tests {
             &ja_plus,
             &tracker,
             &LegacyUserInfo::with_name("Sol"),
-            false,
+            WireOffer::default(),
             None,
             &[],
         )
         .unwrap();
         let keys = sjk_protocol::InfoString::parse(&update).unwrap();
         assert_eq!(keys.get("jofents"), None, "asked for only where offered");
+        assert_eq!(keys.get("jofcs"), None, "asked for only where offered");
         let wide = update_payload(
             &ja_plus,
             &tracker,
             &LegacyUserInfo::with_name("Sol"),
-            true,
+            WireOffer::ALL,
             None,
             &[],
         )
         .unwrap();
         let wide = sjk_protocol::InfoString::parse(&wide).unwrap();
         assert_eq!(wide.get("jofents"), Some("2048"));
+        assert_eq!(wide.get("jofcs"), Some("2660"));
         for key in ["cjp_client", "cp_clanPwd", "cp_pluginDisable", "jof64"] {
             assert!(keys.get(key).is_some(), "a JA+ update lacks {key}");
         }

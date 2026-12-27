@@ -2,7 +2,7 @@
 
 use crate::{
     ENTITY_NUMBER_NONE, EntityField, EntityFieldEncoding, EntityState, EntityWire, MessageError,
-    MessageWriter,
+    MessageWriter, SoundWire, WireFormat,
 };
 use std::error::Error;
 use std::fmt;
@@ -26,16 +26,19 @@ pub fn write_delta_entity(
     write_delta_entity_on(message, from, to, force, schema, EntityWire::Classic)
 }
 
-/// [`write_delta_entity`] for a stream whose entity numbers are `wire` wide: a demo
-/// recorded on a `jofents` connection writes its gamestate's baselines this way.
+/// [`write_delta_entity`] for a stream whose entity and sound numbers are `wire` wide: a
+/// server's messages to a `jofcs` connection, and the gamestate's baselines of a demo
+/// recorded on a `jofents` or `jofcs` one.
 pub fn write_delta_entity_on(
     message: &mut MessageWriter,
     from: &EntityState,
     to: Option<&EntityState>,
     force: bool,
     schema: &[EntityField],
-    wire: EntityWire,
+    wire: impl Into<WireFormat>,
 ) -> Result<bool, EntityWriteError> {
+    let format = wire.into();
+    let wire = format.entities;
     validate_state(from, schema)?;
     let Some(to) = to else {
         if from.number() == ENTITY_NUMBER_NONE {
@@ -49,7 +52,8 @@ pub fn write_delta_entity_on(
     validate_state(to, schema)?;
     validate_number(to.number(), wire)?;
 
-    let changed = last_changed_field(from, to, schema);
+    let sounds = format.sounds;
+    let changed = last_changed_field(from, to, schema, sounds);
     if changed == 0 && !force {
         return Ok(false);
     }
@@ -62,14 +66,18 @@ pub fn write_delta_entity_on(
     message.write_bits(1, 1)?;
     message.write_u8(changed as u8)?;
     for (index, field) in schema.iter().take(changed).enumerate() {
-        let before = from.raw_field(index).expect("validated state field");
-        let after = to.raw_field(index).expect("validated state field");
+        let before = sounds
+            .entity_field(from, index)
+            .expect("validated state field");
+        let after = sounds
+            .entity_field(to, index)
+            .expect("validated state field");
         if before == after {
             message.write_bits(0, 1)?;
             continue;
         }
         message.write_bits(1, 1)?;
-        write_field(message, field, after, wire)?;
+        write_field(message, field, after, format)?;
     }
     Ok(true)
 }
@@ -91,11 +99,16 @@ fn validate_number(number: u16, wire: EntityWire) -> Result<(), EntityWriteError
     Ok(())
 }
 
-fn last_changed_field(from: &EntityState, to: &EntityState, schema: &[EntityField]) -> usize {
+fn last_changed_field(
+    from: &EntityState,
+    to: &EntityState,
+    schema: &[EntityField],
+    sounds: SoundWire,
+) -> usize {
     schema
         .iter()
         .enumerate()
-        .filter(|(index, _)| from.raw_field(*index) != to.raw_field(*index))
+        .filter(|(index, _)| sounds.entity_field(from, *index) != sounds.entity_field(to, *index))
         .map(|(index, _)| index + 1)
         .last()
         .unwrap_or(0)
@@ -105,12 +118,13 @@ fn write_field(
     message: &mut MessageWriter,
     field: &EntityField,
     value: u32,
-    wire: EntityWire,
+    wire: WireFormat,
 ) -> Result<(), MessageError> {
-    let width = match field.encoding {
+    let (value, width) = match field.encoding {
         EntityFieldEncoding::Float => return write_float(message, value),
-        EntityFieldEncoding::Integer { width, .. } => width,
-        EntityFieldEncoding::EntityNumber => wire.number_bits(),
+        EntityFieldEncoding::Integer { width, .. } => (value, width),
+        EntityFieldEncoding::EntityNumber => (value, wire.entities.number_bits()),
+        EntityFieldEncoding::SoundNumber => (wire.sounds.sent(value), wire.sounds.number_bits()),
     };
     if value == 0 {
         message.write_bits(0, 1)

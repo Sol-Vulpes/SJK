@@ -2,8 +2,8 @@
 use super::Snapshot;
 use crate::{
     ENTITY_NUMBER_NONE, EntityState, EntityWriteError, GameState, LEGACY_ENTITY_FIELDS,
-    LEGACY_ENTITY_NUMBER_BITS, MessageError, MessageWriter, PlayerState, ServiceCommand,
-    write_delta_entity,
+    LEGACY_ENTITY_NUMBER_BITS, MessageError, MessageWriter, PlayerState, ServiceCommand, SoundWire,
+    write_delta_entity_on,
 };
 use std::{error::Error, fmt};
 #[path = "player_state_write.rs"]
@@ -16,12 +16,12 @@ mod player;
 /// `None` if the state does not fit a message, which no single state does.
 pub fn player_state_as_received(state: &PlayerState) -> Option<PlayerState> {
     let mut message = MessageWriter::new(16_384);
-    player::write(&mut message, None, state).ok()?;
+    player::write(&mut message, None, state, SoundWire::default()).ok()?;
     let bytes = message.finish().ok()?;
     super::read_player_state(
         &mut crate::MessageReader::new(&bytes),
         &PlayerState::zero(),
-        crate::EntityWire::Classic,
+        crate::WireFormat::default(),
     )
     .ok()
 }
@@ -77,6 +77,7 @@ impl SnapshotWriter {
                 distance,
                 flags: snapshot.flags,
                 area_mask: &snapshot.area_mask,
+                sounds: game.sound_wire(),
             },
             previous.map(|state| (SnapshotPlayer::of(state), state.entities.iter())),
             SnapshotPlayer::of(snapshot),
@@ -151,9 +152,14 @@ impl SnapshotWriter {
         for &byte in header.area_mask {
             message.write_u8(byte)?;
         }
-        player::write(message, old_player.map(|old| old.player), player.player)?;
+        player::write(
+            message,
+            old_player.map(|old| old.player),
+            player.player,
+            header.sounds,
+        )?;
         if let Some((old, vehicle)) = vehicle {
-            player::write_vehicle(message, old, vehicle)?;
+            player::write_vehicle(message, old, vehicle, header.sounds)?;
         }
         let (mut old, mut new) = (old.into_iter().flatten().peekable(), entities.peekable());
         while old.peek().is_some() || new.peek().is_some() {
@@ -165,26 +171,35 @@ impl SnapshotWriter {
                 .map_or(ENTITY_NUMBER_NONE, |entity| entity.number());
             match new_number.cmp(&old_number) {
                 std::cmp::Ordering::Equal => {
-                    write_delta_entity(
+                    write_delta_entity_on(
                         message,
                         old.next().unwrap(),
                         new.next(),
                         false,
                         &LEGACY_ENTITY_FIELDS,
+                        header.sounds,
                     )?;
                 }
                 std::cmp::Ordering::Less => {
                     let entity = new.next().unwrap();
                     let base = baseline(new_number).unwrap_or(&self.zero_entity);
-                    write_delta_entity(message, base, Some(entity), true, &LEGACY_ENTITY_FIELDS)?;
+                    write_delta_entity_on(
+                        message,
+                        base,
+                        Some(entity),
+                        true,
+                        &LEGACY_ENTITY_FIELDS,
+                        header.sounds,
+                    )?;
                 }
                 std::cmp::Ordering::Greater => {
-                    write_delta_entity(
+                    write_delta_entity_on(
                         message,
                         old.next().unwrap(),
                         None,
                         true,
                         &LEGACY_ENTITY_FIELDS,
+                        header.sounds,
                     )?;
                 }
             }
@@ -237,6 +252,8 @@ pub struct SnapshotHeader<'a> {
     pub flags: u8,
     /// Portal-area visibility, at most 32 bytes.
     pub area_mask: &'a [u8],
+    /// How the connection is sent sound and effect numbers (`jofcs`).
+    pub sounds: SoundWire,
 }
 
 fn validate<'a>(

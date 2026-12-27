@@ -98,7 +98,7 @@ impl LegacySoundAdapter {
             }
             self.resolve(
                 event,
-                u16::from(entity.event_parameter()),
+                entity.event_index(),
                 subject,
                 snapshot,
                 snapshot.server_time,
@@ -121,7 +121,7 @@ impl LegacySoundAdapter {
         if !changed_view && external != 0 && external != self.player_external_event {
             self.resolve(
                 external & 0xff,
-                u16::from(snapshot.player.external_event_parameter()),
+                snapshot.player.external_event_parameter(),
                 EventSubject::player(snapshot),
                 snapshot,
                 snapshot.server_time,

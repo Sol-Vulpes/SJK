@@ -1,7 +1,7 @@
 //! `CG_ConfigStringModified` dispatch at the legacy viewer boundary.
 
 use super::*;
-use sjk_protocol::{ConfigStringDirty, MAX_CONFIGSTRINGS};
+use sjk_protocol::{ConfigStringDirty, MAX_CONFIGSTRINGS_EXTENDED};
 
 #[path = "model_demand.rs"]
 mod model_demand;
@@ -21,13 +21,18 @@ fn consumer(index: usize) -> Option<Consumer> {
     if let Some(client) = sjk_protocol::configstring_player(index) {
         return Some(Consumer::Player(client as u16));
     }
+    if sjk_protocol::config_string_sound(index).is_some() {
+        return Some(Consumer::Sound);
+    }
+    if sjk_protocol::config_string_effect(index).is_some() {
+        return Some(Consumer::Effect);
+    }
     Some(match index {
         0 => Consumer::ServerInfo,
         1 => Consumer::SystemInfo,
         2 => Consumer::Music,
-        32 | 37..=292 | 811..=1066 => Consumer::Sound,
+        32 | 37..=292 => Consumer::Sound,
         298..=809 => Consumer::Model((index - 298) as i16),
-        1355..=1418 => Consumer::Effect,
         _ => return None,
     })
 }
@@ -47,7 +52,7 @@ impl ConfigStringRefresh {
             models: Default::default(),
             initial_remaps: game_state
                 .map_or_else(Default::default, sjk_client::ShaderRemaps::from_game_state),
-            values: (0..MAX_CONFIGSTRINGS)
+            values: (0..MAX_CONFIGSTRINGS_EXTENDED)
                 .map(|index| {
                     game_state
                         .and_then(|game| game.config_string(index))

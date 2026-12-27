@@ -11,6 +11,7 @@ mod info;
 pub use info::LegacyInfoString;
 use info::c_string;
 pub(crate) use sjk_protocol::info_value;
+use sjk_protocol::{MORE_SOUNDS_KEY, MORE_SOUNDS_VALUE};
 
 /// Longest query argument the reference answers; longer requests get no reply.
 const MAX_QUERY_CHALLENGE: usize = 128;
@@ -34,6 +35,9 @@ pub struct LegacyServerInfo<'a> {
     pub humans: i32,
     /// Public capacity advertised (`sv_maxclients - sv_privateClients` in stock).
     pub max_clients: i32,
+    /// The server has more sounds and effects than protocol 26 for a client that asks
+    /// (`jofcs`, [`sjk_protocol::SoundWire`]).
+    pub more_sounds: bool,
     /// `g_gametype`.
     pub gametype: i32,
     /// `g_needpass`.
@@ -119,6 +123,9 @@ pub fn write_legacy_info_response(
         number(&mut info, b"maxPing", server.max_ping);
     }
     info.set(b"game", server.game_directory);
+    if server.more_sounds {
+        info.set(MORE_SOUNDS_KEY.as_bytes(), MORE_SOUNDS_VALUE.as_bytes());
+    }
     out.extend_from_slice(b"\xff\xff\xff\xffinfoResponse\n");
     out.extend_from_slice(info.as_bytes());
     true

@@ -89,7 +89,7 @@ const NAMES: [&[&str]; 4] = [
 const BANK_FIELDS: [usize; 4] = [80, 103, 104, 105];
 
 /// An `ET_NPC`'s `csSounds_*` indices ([`EntityState::npc_sound_sets`]).
-pub(super) fn entity_banks(state: &EntityState) -> Option<[u8; 4]> {
+pub(super) fn entity_banks(state: &EntityState) -> Option<[u16; 4]> {
     (state.entity_type() == crate::npc_identity::ET_NPC
         && !is_player_number(usize::from(state.number())))
     .then(|| state.npc_sound_sets())
@@ -102,7 +102,7 @@ pub(super) enum Voice {
     Player(usize),
     /// An NPC's `npcClient` banks; all zero (silent) when the speaker is past
     /// the player slots but no NPC in the snapshot (`npcClient` is `NULL`).
-    Npc([u8; 4]),
+    Npc([u16; 4]),
 }
 
 impl LegacySoundAdapter {
@@ -155,8 +155,8 @@ type Banks = [[Option<u16>; 36]; 4];
 
 pub(super) struct NpcSounds {
     banks: Box<[Option<Box<Banks>>]>,
-    keys: [Option<Key>; MAX_SOUNDS],
-    sources: Box<[Option<[u8; 4]>]>,
+    keys: Box<[Option<Key>]>,
+    sources: Box<[Option<[u16; 4]>]>,
 }
 
 impl NpcSounds {
@@ -166,11 +166,11 @@ impl NpcSounds {
         intern: &mut impl FnMut(&str) -> u16,
     ) -> Self {
         let mut this = Self {
-            banks: (0..MAX_SOUNDS).map(|_| None).collect(),
-            keys: [None; MAX_SOUNDS],
+            banks: (0..SOUND_CAPACITY).map(|_| None).collect(),
+            keys: vec![None; SOUND_CAPACITY].into_boxed_slice(),
             sources: vec![None; MAX_ENTITIES].into_boxed_slice(),
         };
-        for slot in 0..MAX_SOUNDS {
+        for slot in 0..SOUND_CAPACITY {
             this.refresh(slot, game, vfs, intern);
         }
         this
@@ -187,7 +187,7 @@ impl NpcSounds {
         }
     }
 
-    pub(super) fn source_banks(&self, source: u16) -> Option<[u8; 4]> {
+    pub(super) fn source_banks(&self, source: u16) -> Option<[u16; 4]> {
         self.sources.get(usize::from(source)).copied().flatten()
     }
 
@@ -200,7 +200,7 @@ impl NpcSounds {
     ) {
         self.banks[slot] = None;
         let path = game
-            .config_string(CS_SOUNDS + slot)
+            .sound_name(slot as u16)
             .and_then(|bytes| std::str::from_utf8(bytes).ok())
             .unwrap_or_default();
         self.keys[slot] = Key::parse(path);
@@ -222,7 +222,7 @@ impl NpcSounds {
         self.banks[slot] = Some(banks);
     }
 
-    pub(super) fn get(&self, refs: [u8; 4], key: Key) -> Option<u16> {
+    pub(super) fn get(&self, refs: [u16; 4], key: Key) -> Option<u16> {
         let slot = usize::from(refs[key.bank]);
         self.banks
             .get(slot)?
@@ -233,11 +233,11 @@ impl NpcSounds {
             .flatten()
     }
 
-    pub(super) fn configured(&self, refs: [u8; 4], slot: u8) -> Option<u16> {
-        self.get(refs, self.keys[usize::from(slot)]?)
+    pub(super) fn configured(&self, refs: [u16; 4], slot: usize) -> Option<u16> {
+        self.get(refs, self.keys[slot]?)
     }
 
-    pub(super) fn custom_set(&self, refs: [u8; 4]) -> CustomSet {
+    pub(super) fn custom_set(&self, refs: [u16; 4]) -> CustomSet {
         let at = |bank, index| self.get(refs, Key { bank, index });
         CustomSet {
             pushed: std::array::from_fn(|i| at(1, 9 + i)),

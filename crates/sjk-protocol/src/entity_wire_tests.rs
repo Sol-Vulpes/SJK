@@ -5,7 +5,7 @@
 use crate::gamestate_write::write_gamestate_block_on;
 use crate::{
     EntityState, EntityWire, GameState, LEGACY_ENTITY_FIELDS, MessageWriter, ServiceCommand,
-    decode_initial_gamestate, decode_initial_gamestate_offering, decode_snapshot,
+    WireOffer, decode_initial_gamestate, decode_initial_gamestate_offering, decode_snapshot,
     write_delta_entity_on, write_initial_gamestate,
 };
 
@@ -39,7 +39,7 @@ fn gamestate_payload(server_info: &[u8], baselines: &[EntityState], wire: Entity
         baselines,
         0,
         0,
-        wire,
+        wire.into(),
     )
     .unwrap();
     message.write_u8(ServiceCommand::End as u8).unwrap();
@@ -48,7 +48,7 @@ fn gamestate_payload(server_info: &[u8], baselines: &[EntityState], wire: Entity
 
 fn wide_gamestate() -> GameState {
     let payload = gamestate_payload(WIDE_SERVERINFO, &[far_entity()], EntityWire::Wide);
-    decode_initial_gamestate_offering(&payload, true)
+    decode_initial_gamestate_offering(&payload, WireOffer::ALL)
         .unwrap()
         .game_state
 }
@@ -75,7 +75,7 @@ fn a_classic_gamestate_is_unchanged_whatever_was_offered() {
         std::slice::from_ref(&near),
         EntityWire::Classic,
     );
-    for offered in [false, true] {
+    for offered in [WireOffer::default(), WireOffer::ALL] {
         let game = decode_initial_gamestate_offering(&classic, offered)
             .unwrap()
             .game_state;
@@ -84,7 +84,7 @@ fn a_classic_gamestate_is_unchanged_whatever_was_offered() {
     }
     assert_eq!(
         decode_initial_gamestate(&classic).unwrap().game_state,
-        decode_initial_gamestate_offering(&classic, true)
+        decode_initial_gamestate_offering(&classic, WireOffer::ALL)
             .unwrap()
             .game_state
     );
@@ -95,7 +95,7 @@ fn a_recorded_demo_gamestate_keeps_the_wide_format() {
     let game = wide_gamestate();
     let payload = write_initial_gamestate(3, &game).unwrap();
     // A demo has no connect: its serverinfo alone says how it was recorded.
-    let replayed = decode_initial_gamestate_offering(&payload, true)
+    let replayed = decode_initial_gamestate_offering(&payload, WireOffer::ALL)
         .unwrap()
         .game_state;
     assert_eq!(replayed.entity_wire(), EntityWire::Wide);
@@ -180,7 +180,7 @@ fn a_snapshot_before_the_gamestate_is_skipped_unread() {
         message.write_bits(0x7ff, 11).unwrap();
     }
     let payload = message.finish().unwrap();
-    for offered in [false, true] {
+    for offered in [WireOffer::default(), WireOffer::ALL] {
         assert_eq!(
             decode_initial_gamestate_offering(&payload, offered),
             Err(crate::GameStateError::ExpectedCommand {

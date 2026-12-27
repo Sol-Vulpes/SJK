@@ -18,7 +18,7 @@
 //! `cg_main.c:998-1004,1148-1154`.
 
 use crate::legacy_evaluate_trajectory;
-use sjk_protocol::{ENTITY_CAPACITY, EntityState, GameState, Snapshot};
+use sjk_protocol::{EFFECT_CAPACITY, ENTITY_CAPACITY, EntityState, GameState, Snapshot};
 
 const ET_MISSILE: u8 = 3; // codemp/game/bg_public.h:1248
 const EF_NODRAW: u32 = 1 << 8; // codemp/game/bg_public.h:647
@@ -27,8 +27,6 @@ const EF_JETPACK_ACTIVE: u32 = 1 << 11; // codemp/game/bg_public.h:650
 const WP_SABER: u8 = 3; // codemp/game/bg_weapons.h:34
 const WP_NUM_WEAPONS: u8 = 19; // codemp/game/bg_weapons.h:54
 const G2_MODEL_PART: u8 = 50; // codemp/game/bg_public.h:189
-const CS_EFFECTS: usize = 1_355; // codemp/game/bg_public.h:145-148
-const MAX_FX: usize = 64; // codemp/qcommon/q_shared.h:923
 
 /// The generic point light authored by one legacy missile weapon mode.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -179,7 +177,7 @@ pub fn legacy_missile_mode(weapon: u8, alternate: bool) -> LegacyMissileMode {
 
 /// Map-lifetime effect cache and fixed-capacity per-frame request pool.
 pub struct LegacyMissileEffects {
-    config_effects: [Option<Box<str>>; MAX_FX],
+    config_effects: Box<[Option<Box<str>>]>,
     vehicles: Option<crate::vehicle_missile_effects::VehicleMissiles>,
     requests: Vec<PendingRequest>,
 }
@@ -188,7 +186,7 @@ impl LegacyMissileEffects {
     /// Construct an empty runtime for menu/backdrop scenes.
     pub fn empty() -> Self {
         Self {
-            config_effects: std::array::from_fn(|_| None),
+            config_effects: vec![None; EFFECT_CAPACITY].into_boxed_slice(),
             vehicles: None,
             requests: Vec::with_capacity(ENTITY_CAPACITY),
         }
@@ -198,14 +196,16 @@ impl LegacyMissileEffects {
     /// override (`cg_ents.c:2493-2529`).
     pub fn from_game_state(game_state: &GameState) -> Self {
         Self {
-            config_effects: std::array::from_fn(|index| {
-                game_state
-                    .config_string(CS_EFFECTS + index)
-                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                    .map(str::trim)
-                    .filter(|name| !name.is_empty())
-                    .map(|name| name.to_ascii_lowercase().into_boxed_str())
-            }),
+            config_effects: (0..EFFECT_CAPACITY as u16)
+                .map(|index| {
+                    game_state
+                        .effect_name(index)
+                        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .map(|name| name.to_ascii_lowercase().into_boxed_str())
+                })
+                .collect(),
             ..Self::empty()
         }
     }
@@ -262,7 +262,7 @@ impl LegacyMissileEffects {
 
     /// Replace one `CS_EFFECTS` slot while retaining entity latches and deadlines.
     pub fn refresh_config_string(&mut self, index: usize, game_state: &GameState) -> Option<&str> {
-        let slot = index.checked_sub(CS_EFFECTS)?;
+        let slot = sjk_protocol::config_string_effect(index)?;
         let effect = self.config_effects.get_mut(slot)?;
         *effect = game_state
             .config_string(index)
@@ -351,7 +351,9 @@ impl LegacyMissileEffects {
                     metrics.unsupported_vehicle_overrides += 1;
                     // With no vehicle override stock tries the CS_EFFECTS slot below.
                 }
-                if override_index >= MAX_FX || self.config_effects[override_index].is_none() {
+                if override_index >= EFFECT_CAPACITY
+                    || self.config_effects[override_index].is_none()
+                {
                     metrics.missing_custom_effects += 1;
                     continue;
                 }

@@ -1,7 +1,7 @@
 use crate::{
     ENTITY_CAPACITY, EntityDeltaError, EntityField, EntityState, EntityWire, LEGACY_ENTITY_FIELDS,
-    MAX_LEGACY_ENTITIES, MessageError, MessageReader, ReliableServerCommand, ServiceCommand,
-    read_delta_entity_on,
+    MAX_CONFIGSTRINGS_EXTENDED, MAX_LEGACY_ENTITIES, MessageError, MessageReader,
+    ReliableServerCommand, ServiceCommand, SoundWire, WireFormat, WireOffer, read_delta_entity_on,
 };
 use std::error::Error;
 use std::fmt;
@@ -11,6 +11,9 @@ pub const MAX_CONFIGSTRINGS: usize = 1_700;
 /// real players' configstrings on a `jof64` server can pass; the gamestate still has
 /// to fit one server message (`MAX_MSGLEN` 49152), so that is the useful ceiling.
 pub const MAX_GAMESTATE_CHARS: usize = 49_152;
+/// [`MAX_GAMESTATE_CHARS`] on a connection with more sounds and effects: its message is
+/// longer too, and compressed.
+pub const MAX_GAMESTATE_CHARS_EXTENDED: usize = 98_304;
 pub const MAX_BIG_INFO_STRING_BYTES: usize = 8_191;
 
 /// The state carried by JKA's initial `svc_gamestate` command.
@@ -22,8 +25,8 @@ pub struct GameState {
     pub server_command_sequence: i32,
     config_strings: Vec<Option<Vec<u8>>>,
     baselines: Vec<Option<EntityState>>,
-    /// How this connection's server messages number entities ([`EntityWire`]).
-    entity_wire: EntityWire,
+    /// How this connection's server messages number entities, sounds and effects.
+    wire: WireFormat,
     pub client_num: i32,
     pub checksum_feed: i32,
     pub rmg_marker: i16,
@@ -31,13 +34,14 @@ pub struct GameState {
 
 impl GameState {
     /// Empty state for a local game host using the compatibility presentation schema.
-    /// This does not encode, decode or change any network message.
+    /// This does not encode, decode or change any network message. It holds every sound and
+    /// effect the game can register.
     pub fn empty_local(client_num: i32) -> Self {
         Self {
             server_command_sequence: 0,
-            config_strings: vec![None; MAX_CONFIGSTRINGS],
+            config_strings: vec![None; MAX_CONFIGSTRINGS_EXTENDED],
             baselines: vec![None; MAX_LEGACY_ENTITIES],
-            entity_wire: EntityWire::Classic,
+            wire: WireFormat::default(),
             client_num,
             checksum_feed: 0,
             rmg_marker: 0,
@@ -46,7 +50,33 @@ impl GameState {
 
     /// How the server numbers entities in this gamestate and the snapshots after it.
     pub fn entity_wire(&self) -> EntityWire {
-        self.entity_wire
+        self.wire.entities
+    }
+
+    /// How the server numbers sounds and effects in this gamestate and the snapshots
+    /// after it.
+    pub fn sound_wire(&self) -> SoundWire {
+        self.wire.sounds
+    }
+
+    pub(crate) fn wire_format(&self) -> WireFormat {
+        self.wire
+    }
+
+    /// The name of sound `number`.
+    pub fn sound_name(&self, number: u16) -> Option<&[u8]> {
+        self.config_string(crate::sound_config_string(number.into()))
+    }
+
+    /// The name of effect `number`.
+    pub fn effect_name(&self, number: u16) -> Option<&[u8]> {
+        self.config_string(crate::effect_config_string(number.into()))
+    }
+
+    /// Room for configstring text: a table of the extended size is a local game's or an
+    /// extended connection's.
+    fn text_capacity(&self) -> usize {
+        text_capacity(self.config_strings.len())
     }
 
     pub fn config_string(&self, index: usize) -> Option<&[u8]> {
@@ -89,7 +119,7 @@ impl GameState {
         index: usize,
         value: Vec<u8>,
     ) -> Result<bool, GameStateError> {
-        if index >= MAX_CONFIGSTRINGS {
+        if index >= self.config_strings.len() {
             return Err(GameStateError::InvalidConfigStringUpdateIndex(index));
         }
         if value.len() > MAX_BIG_INFO_STRING_BYTES {
@@ -111,9 +141,9 @@ impl GameState {
             .map(|string| string.len() + 1)
             .sum::<usize>();
         let next_bytes = current_bytes - old_bytes + value.len() + 1;
-        if next_bytes > MAX_GAMESTATE_CHARS {
+        if next_bytes > self.text_capacity() {
             return Err(GameStateError::ConfigStringStorageExceeded {
-                maximum_bytes: MAX_GAMESTATE_CHARS,
+                maximum_bytes: self.text_capacity(),
             });
         }
         self.config_strings[index] = Some(value);
@@ -150,17 +180,26 @@ pub struct InitialGameStateMessage {
     pub server_commands: Vec<ReliableServerCommand>,
 }
 
-/// A gamestate on a connection that did not ask for wide entity numbers: protocol 26.
+/// Room for the configstring text of a table of `strings` entries.
+const fn text_capacity(strings: usize) -> usize {
+    if strings > MAX_CONFIGSTRINGS {
+        MAX_GAMESTATE_CHARS_EXTENDED
+    } else {
+        MAX_GAMESTATE_CHARS
+    }
+}
+
+/// A gamestate on a connection that asked for nothing (`jofents`, `jofcs`): protocol 26.
 pub fn decode_initial_gamestate(payload: &[u8]) -> Result<InitialGameStateMessage, GameStateError> {
     decode_initial_gamestate_with_schema(payload, &LEGACY_ENTITY_FIELDS)
 }
 
-/// A gamestate on a connection that asked for wide entity numbers (`jofents`) when
-/// `offered`: it is read wide when its own serverinfo says the server gives them
-/// ([`EntityWire::negotiated`]), as stock otherwise.
+/// A gamestate on a connection that asked for what `offered` holds (`jofents`, `jofcs`):
+/// each is read so when its own serverinfo says the server gives it
+/// ([`WireOffer::negotiated`]), as stock otherwise.
 pub fn decode_initial_gamestate_offering(
     payload: &[u8],
-    offered: bool,
+    offered: WireOffer,
 ) -> Result<InitialGameStateMessage, GameStateError> {
     decode_initial_gamestate_inner(payload, &LEGACY_ENTITY_FIELDS, offered)
 }
@@ -169,13 +208,13 @@ pub fn decode_initial_gamestate_with_schema(
     payload: &[u8],
     entity_schema: &[EntityField],
 ) -> Result<InitialGameStateMessage, GameStateError> {
-    decode_initial_gamestate_inner(payload, entity_schema, false)
+    decode_initial_gamestate_inner(payload, entity_schema, WireOffer::default())
 }
 
 fn decode_initial_gamestate_inner(
     payload: &[u8],
     entity_schema: &[EntityField],
-    offered: bool,
+    offered: WireOffer,
 ) -> Result<InitialGameStateMessage, GameStateError> {
     let mut message = MessageReader::new(payload);
     let reliable_acknowledge = message.read_i32()?;
@@ -211,17 +250,16 @@ fn decode_initial_gamestate_inner(
 fn decode_gamestate_command(
     message: &mut MessageReader<'_>,
     entity_schema: &[EntityField],
-    offered: bool,
+    offered: WireOffer,
 ) -> Result<GameState, GameStateError> {
     let server_command_sequence = message.read_i32()?;
     let mut config_strings: Vec<Option<Vec<u8>>> = vec![None; MAX_CONFIGSTRINGS];
     let mut baselines = vec![None; MAX_LEGACY_ENTITIES];
-    // Settled by the serverinfo, which a server sends before any baseline
-    // (`SV_CreateClientGameStateMessage`: every configstring, then the baselines).
-    let mut entity_wire = None;
-    let negotiated = |config_strings: &[Option<Vec<u8>>]| {
-        EntityWire::negotiated(offered, config_strings[0].as_deref())
-    };
+    // Settled by the serverinfo, which a server sends before any other configstring and
+    // any baseline (`SV_CreateClientGameStateMessage`: in index order, then the baselines).
+    let mut settled = None;
+    let negotiated =
+        |config_strings: &[Option<Vec<u8>>]| offered.negotiated(config_strings[0].as_deref());
     // The legacy string table reserves byte zero for the empty string.
     let mut string_storage_bytes = 1_usize;
 
@@ -229,10 +267,18 @@ fn decode_gamestate_command(
         match message.read_service_command()? {
             ServiceCommand::ConfigString => {
                 let wire_index = message.read_i16()?;
-                let index = usize::try_from(wire_index)
-                    .ok()
-                    .filter(|index| *index < MAX_CONFIGSTRINGS)
-                    .ok_or(GameStateError::InvalidConfigStringIndex(wire_index))?;
+                let index = usize::try_from(wire_index).unwrap_or(usize::MAX);
+                if (config_strings.len()..MAX_CONFIGSTRINGS_EXTENDED).contains(&index)
+                    && settled
+                        .get_or_insert_with(|| negotiated(&config_strings))
+                        .sounds
+                        .extended
+                {
+                    config_strings.resize(MAX_CONFIGSTRINGS_EXTENDED, None);
+                }
+                if index >= config_strings.len() {
+                    return Err(GameStateError::InvalidConfigStringIndex(wire_index));
+                }
                 let mut value = message.read_c_string(MAX_BIG_INFO_STRING_BYTES)?;
                 // MSG_ReadBigString neutralizes printf format markers before
                 // placing the value in the legacy gamestate table.
@@ -243,20 +289,21 @@ fn decode_gamestate_command(
                 });
                 string_storage_bytes = string_storage_bytes
                     .checked_add(value.len() + 1)
-                    .filter(|bytes| *bytes <= MAX_GAMESTATE_CHARS)
+                    .filter(|bytes| *bytes <= text_capacity(config_strings.len()))
                     .ok_or(GameStateError::ConfigStringStorageExceeded {
-                        maximum_bytes: MAX_GAMESTATE_CHARS,
+                        maximum_bytes: text_capacity(config_strings.len()),
                     })?;
                 config_strings[index] = Some(value);
             }
             ServiceCommand::Baseline => {
-                let wire = *entity_wire.get_or_insert_with(|| negotiated(&config_strings));
+                let format = *settled.get_or_insert_with(|| negotiated(&config_strings));
+                let wire = format.entities;
                 if baselines.len() < wire.capacity() {
                     baselines.resize(wire.capacity(), None);
                 }
                 let number = message.read_bits(wire.number_bits())? as u16;
                 let zero = EntityState::zero(number, entity_schema);
-                let baseline = read_delta_entity_on(message, &zero, number, entity_schema, wire)?;
+                let baseline = read_delta_entity_on(message, &zero, number, entity_schema, format)?;
                 baselines[usize::from(number)] = Some(baseline);
             }
             ServiceCommand::End => break,
@@ -266,16 +313,20 @@ fn decode_gamestate_command(
         }
     }
 
-    let entity_wire = entity_wire.unwrap_or_else(|| negotiated(&config_strings));
-    if baselines.len() < entity_wire.capacity() {
-        baselines.resize(entity_wire.capacity(), None);
+    let wire = settled.unwrap_or_else(|| negotiated(&config_strings));
+    if baselines.len() < wire.entities.capacity() {
+        baselines.resize(wire.entities.capacity(), None);
+    }
+    // A later `cs` command may be the first to use an extra one.
+    if wire.sounds.extended {
+        config_strings.resize(MAX_CONFIGSTRINGS_EXTENDED, None);
     }
     debug_assert!(baselines.len() <= ENTITY_CAPACITY);
     Ok(GameState {
         server_command_sequence,
         config_strings,
         baselines,
-        entity_wire,
+        wire,
         client_num: message.read_i32()?,
         checksum_feed: message.read_i32()?,
         rmg_marker: message.read_i16()?,

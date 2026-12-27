@@ -7,9 +7,7 @@
 //! whose snapshot has no base; from then on no snapshot is sent against a frame older
 //! than that one, so that every delta in the file has its base in the file.
 use super::{LegacyGameHost, Slot};
-use sjk_protocol::{
-    MAX_LEGACY_MESSAGE_BYTES, MessageWriter, ServiceCommand, write_gamestate_block,
-};
+use sjk_protocol::{MessageWriter, ServiceCommand};
 
 /// A slot's demo state (`client->demo`).
 #[derive(Clone, Debug, Default)]
@@ -63,24 +61,16 @@ impl Slot {
     /// starts with the gamestate this client would be sent now, numbered one before its
     /// next message. Nothing of the client's own state changes.
     pub(super) fn start_demo(&mut self, client: usize, name: &[u8], game: &impl LegacyGameHost) {
+        let mut message = MessageWriter::new(self.sound_wire(game).message_bytes());
         let wire = &mut self.wire;
-        let mut message = MessageWriter::new(MAX_LEGACY_MESSAGE_BYTES);
         let mut written = message
             .write_i32(wire.reliable.counters().client_sequence)
             .is_ok()
             && wire.reliable.write_pending_unsent(&mut message).is_ok();
         written = written
-            && write_gamestate_block(
-                &mut message,
-                wire.reliable.counters().server_sequence,
-                game.config_strings(),
-                game.baselines(),
-                client as i32,
-                game.checksum_feed(),
-            )
-            .is_ok()
+            && self.write_gamestate(&mut message, client, game).is_ok()
             && message.write_u8(ServiceCommand::End as u8).is_ok();
-        let sequence = wire.channel.outgoing_sequence().wrapping_sub(1);
+        let sequence = self.wire.channel.outgoing_sequence().wrapping_sub(1);
         self.demo.recording = Some(name.to_vec());
         self.demo.waiting = true;
         match message.finish() {

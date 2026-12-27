@@ -76,6 +76,9 @@ impl NativeGame {
     /// of the new.
     pub(super) fn spawn_level_entities(&mut self) {
         self.pool = EntityPool::with_budget(0, self.entity_budget());
+        let stock_size = self.stock_rules();
+        self.sounds.set_stock_size(stock_size);
+        self.map_effects.effects.set_stock_size(stock_size);
         self.missiles.clear();
         self.fired.clear();
         self.husks.clear();
