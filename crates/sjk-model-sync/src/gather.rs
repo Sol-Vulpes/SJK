@@ -70,8 +70,9 @@ pub fn gather(name: &str, source: &impl Source) -> Gathered {
             }
             if let Some(mut bytes) = source.read(&path) {
                 // Tables are read without case: lower case keeps the references below
-                // comparable.
-                if matches!(extension, ".skin" | ".cfg") {
+                // comparable. A rig manifest names joints and bones (`lhumerusX`), which
+                // have one: it goes as it is.
+                if matches!(extension, ".skin" | ".cfg") && !is_rig_manifest(file) {
                     bytes.make_ascii_lowercase();
                 }
                 files.insert(path, bytes);
@@ -575,6 +576,25 @@ mod tests {
         assert_eq!(gathered.sounds, 4);
         assert_eq!(gathered.pulled_in, 3);
         assert!(gathered.missing.is_empty() && gathered.other_voice.is_none());
+    }
+
+    #[test]
+    fn a_rig_manifest_keeps_the_case_of_its_joints_and_bones() {
+        let manifest = "map upperarm_twist_l lhumerusX as upperarm_l\ndynamic Hair_BL_00\n";
+        let game = Game(vec![
+            file("models/players/fox/sjk_rig.cfg", manifest),
+            file("models/players/fox/sjk_rig_cape.cfg", manifest),
+            file("models/players/fox/sounds.cfg", "Fox\nf"),
+        ]);
+        let gathered = gather("fox", &game);
+        for path in ["sjk_rig.cfg", "sjk_rig_cape.cfg"] {
+            let path = format!("models/players/fox/{path}");
+            assert_eq!(get(&gathered, &path), Some(manifest));
+        }
+        assert_eq!(
+            get(&gathered, "models/players/fox/sounds.cfg"),
+            Some("fox\nf")
+        );
     }
 
     #[test]
