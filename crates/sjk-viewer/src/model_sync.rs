@@ -6,7 +6,7 @@
 //!   hub for an upload ticket and sends the pack to the Sith cloud; it says what went
 //!   in first. `modelsync check` does the same without sending.
 //! - `getmodel <name>` fetches a synced model, `getmodel all` those of the players on
-//!   the server this game lacks; `cl_autoModels` (off by default) fetches those of the
+//!   the server this game lacks, or has an older download of; `cl_autoModels` (off by default) fetches those of the
 //!   players met, and new versions of fetched ones every hour.
 //! - `modelsync share|get|check|rollback ...` are the same commands under one name;
 //!   `modelsync` alone opens the page.
@@ -25,7 +25,7 @@ use crate::console::ViewerConsole;
 use sjk_model_sync::Limits;
 use sjk_model_sync::client::{Cloud, Index, Record};
 use sjk_shell::{CvarDefinition, CvarFlags, CvarRegistry};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -69,6 +69,11 @@ pub(crate) const COMMANDS: &[(&str, &str)] = &[
 const TICKET_WAIT: Duration = Duration::from_secs(30);
 /// How often the players met are looked at, with `cl_autoModels` on.
 const MET_EVERY: Duration = Duration::from_secs(20);
+/// How long until a met player's model is asked for by itself again: it may have been
+/// shared since, or the first answer lost.
+const ASK_AGAIN: Duration = Duration::from_secs(600);
+/// How often a version is downloaded by itself in a session, at most, when it fails.
+const TRIES: u32 = 3;
 /// How often the fetched models are checked for new versions.
 const UPDATE_EVERY: Duration = Duration::from_secs(3600);
 /// How long an index is used before it is read again.
@@ -140,6 +145,8 @@ struct Worker {
     index: Option<(Instant, String, Arc<Index>)>,
     /// The models written during the current job.
     installed: std::cell::RefCell<Vec<String>>,
+    /// How often each version (by its MD5) was downloaded by itself ([`TRIES`]).
+    tries: std::cell::RefCell<BTreeMap<String, u32>>,
 }
 
 impl Worker {
@@ -212,9 +219,13 @@ impl Worker {
             }
             Job::FetchAll(names) => {
                 let index = self.index(&cloud, place, true)?;
-                let (shared, unshared): (Vec<&String>, Vec<&String>) = names
-                    .iter()
-                    .partition(|name| index.models.contains_key(*name));
+                let record = Record::load(&place.game_data);
+                let (shared, unshared) = to_fetch(&names, &index, &record);
+                if shared.is_empty() && unshared.is_empty() {
+                    return Ok(vec![
+                        "Model sync: you have the latest model of every player here.".to_owned(),
+                    ]);
+                }
                 let mut lines: Vec<String> = shared
                     .iter()
                     .filter_map(|name| self.fetch(&cloud, &index, place, name, false))
@@ -263,7 +274,7 @@ impl Worker {
                     )
                 } else {
                     format!(
-                        "Model sync: {name} shared, version {}. Players with it download it from their next map.",
+                        "Model sync: {name} shared, version {}. Players get it with getmodel {name}, or by itself with {AUTO} 1.",
                         uploaded.version
                     )
                 }])
@@ -305,6 +316,14 @@ impl Worker {
         if !record.wants(name, entry) {
             return loud(format!("Model sync: you have the latest {name}."));
         }
+        if quiet {
+            let mut tries = self.tries.borrow_mut();
+            let tried = tries.entry(entry.md5.clone()).or_default();
+            if *tried >= TRIES {
+                return None;
+            }
+            *tried += 1;
+        }
         let result = cloud
             .download(&self.agent, name, entry, &Limits::DEFAULT)
             .map_err(|error| error.to_string())
@@ -321,6 +340,28 @@ impl Worker {
             Err(why) => format!("^3Model sync: {name}: {why}."),
         })
     }
+}
+
+/// Of the models `names`, those on the cloud to fetch (none fetched yet, or an older
+/// version), and those nobody shared.
+fn to_fetch<'a>(
+    names: &'a [String],
+    index: &Index,
+    record: &Record,
+) -> (Vec<&'a String>, Vec<&'a String>) {
+    let (shared, unshared): (Vec<&String>, Vec<&String>) = names
+        .iter()
+        .partition(|name| index.models.contains_key(*name));
+    (
+        shared
+            .into_iter()
+            .filter(|name| record.wants(name, &index.models[*name]))
+            .collect(),
+        unshared
+            .into_iter()
+            .filter(|name| !record.models.contains_key(*name))
+            .collect(),
+    )
 }
 
 /// Delete model `name`'s file that model sync fetched, and its record.
@@ -365,8 +406,10 @@ const RECENT: usize = 6;
 struct State {
     jobs: Option<Channels>,
     waiting: Option<Waiting>,
-    /// Models asked for this session, so a met player's is asked once.
-    asked: BTreeSet<String>,
+    /// Models asked for and when, so a met player's is asked once in [`ASK_AGAIN`].
+    asked: BTreeMap<String, Instant>,
+    /// Missing models of the players here already named in the console this session.
+    named: BTreeSet<String>,
     /// Models the Inspect card offered this session.
     offered: BTreeSet<String>,
     /// A rig model waiting for its share to be confirmed, since when.
@@ -391,7 +434,8 @@ struct State {
 static STATE: Mutex<State> = Mutex::new(State {
     jobs: None,
     waiting: None,
-    asked: BTreeSet::new(),
+    asked: BTreeMap::new(),
+    named: BTreeSet::new(),
     offered: BTreeSet::new(),
     confirm: None,
     met_at: None,
@@ -421,6 +465,7 @@ impl State {
                         cloud: None,
                         index: None,
                         installed: Default::default(),
+                        tries: Default::default(),
                     };
                     for (job, place) in incoming {
                         if answers.send(worker.run(job, &place)).is_err() {
@@ -499,7 +544,7 @@ fn run_command(
             let wanted: Vec<String> = state
                 .here
                 .iter()
-                .filter(|model| !installed(model) && !record.models.contains_key(*model))
+                .filter(|model| !installed(model) || record.models.contains_key(*model))
                 .cloned()
                 .collect::<BTreeSet<_>>()
                 .into_iter()
@@ -509,11 +554,14 @@ fn run_command(
                     "Model sync: you have the model of every player here.".to_owned(),
                 ]);
             }
-            state.asked.extend(wanted.iter().cloned());
+            let now = Instant::now();
+            state
+                .asked
+                .extend(wanted.iter().map(|model| (model.clone(), now)));
             let count = wanted.len();
             state.send(Job::FetchAll(wanted), place);
             Ok(vec![format!(
-                "Model sync: looking for the {count} model{} you lack on the Sith cloud...",
+                "Model sync: looking for {count} model{} of the players here on the Sith cloud...",
                 if count == 1 { "" } else { "s" }
             )])
         }
@@ -524,7 +572,7 @@ fn run_command(
                 .filter(|model| sjk_model_sync::valid_name(model))
                 .ok_or("usage: getmodel <name> (a-z 0-9 _ -), or getmodel all")?;
             let mut state = lock();
-            state.asked.insert(model.clone());
+            state.asked.insert(model.clone(), Instant::now());
             let has = installed(&model);
             state.send(Job::Fetch(vec![(model.clone(), has)], false), place);
             Ok(vec![format!(
@@ -804,6 +852,32 @@ fn installed(model: &str) -> bool {
         .is_some_and(|models| models.all.binary_search(&model.to_owned()).is_ok())
 }
 
+/// Whether a met player's model is to be asked for by itself: not `asked` for yet, or
+/// [`ASK_AGAIN`] ago.
+fn due(asked: Option<&Instant>, now: Instant) -> bool {
+    asked.is_none_or(|at| now.duration_since(*at) >= ASK_AGAIN)
+}
+
+/// The line naming the models `here` this game lacks (`has`) that `named` does not hold
+/// yet, which it then does; `None` without any.
+fn missing_here(
+    here: &[String],
+    named: &mut BTreeSet<String>,
+    has: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let new: Vec<&str> = here
+        .iter()
+        .filter(|model| !has(model) && named.insert((*model).clone()))
+        .map(String::as_str)
+        .collect();
+    (!new.is_empty()).then(|| {
+        format!(
+            "Model sync: players here wear models you don't have: {}. getmodel all downloads the shared ones, {AUTO} 1 does so by itself.",
+            new.join(", ")
+        )
+    })
+}
+
 /// Each frame: hand a ticket that came to its upload, print what the thread finished,
 /// and with `cl_autoModels` on, ask for the models of the players met and, hourly,
 /// for new versions. A few comparisons while nothing is due.
@@ -870,24 +944,40 @@ pub(crate) fn update(
             .into_iter()
             .filter(|model| sjk_model_sync::valid_name(model))
             .collect();
-        if console.bool_cvar(AUTO) == Some(true) {
+        // Until this game data's models are listed, none can be called missing.
+        let models = crate::installed_models::models();
+        if let Some(models) = models.filter(|_| !state.here.is_empty()) {
             let record = Record::load(game_data);
-            let wanted: Vec<(String, bool)> = state
-                .here
-                .clone()
-                .into_iter()
-                .filter(|model| !record.models.contains_key(model))
-                .filter(|model| !state.asked.contains(model))
-                .map(|model| {
-                    let has = installed(&model);
-                    (model, has)
-                })
-                .collect();
-            if !wanted.is_empty() {
-                state
-                    .asked
-                    .extend(wanted.iter().map(|(model, _)| model.clone()));
-                state.send(Job::Fetch(wanted, true), Place::of(console, game_data));
+            let has = |model: &str| {
+                models
+                    .all
+                    .binary_search_by(|known| known.as_str().cmp(model))
+                    .is_ok()
+            };
+            let state = &mut *state;
+            if console.bool_cvar(AUTO) == Some(true) {
+                let wanted: Vec<(String, bool)> = state
+                    .here
+                    .iter()
+                    .filter(|model| {
+                        !record.models.contains_key(*model)
+                            && !models.retail.contains(*model)
+                            && due(state.asked.get(*model), now)
+                    })
+                    .map(|model| (model.clone(), has(model)))
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect();
+                if !wanted.is_empty() {
+                    state
+                        .asked
+                        .extend(wanted.iter().map(|(model, _)| (model.clone(), now)));
+                    state.send(Job::Fetch(wanted, true), Place::of(console, game_data));
+                }
+            } else {
+                lines.extend(missing_here(&state.here, &mut state.named, |model| {
+                    has(model) || record.models.contains_key(model)
+                }));
             }
         }
     }
@@ -1115,6 +1205,55 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let console = ViewerConsole::new(directory.path().join("config.cfg")).unwrap();
         assert_eq!(console.bool_cvar(AUTO), Some(false));
+    }
+
+    #[test]
+    fn a_met_players_model_is_asked_for_again_after_a_while() {
+        let now = Instant::now();
+        assert!(due(None, now));
+        assert!(!due(Some(&now), now));
+        assert!(!due(Some(&now), now + ASK_AGAIN / 2));
+        assert!(due(Some(&now), now + ASK_AGAIN), "it may be shared by now");
+    }
+
+    #[test]
+    fn a_missing_model_of_a_player_here_is_named_once() {
+        let here = ["kyle", "vinfox", "vinfox", "solfox"].map(str::to_owned);
+        let mut named = BTreeSet::new();
+        let has = |model: &str| model == "kyle";
+        let line = missing_here(&here, &mut named, has).expect("two are missing");
+        assert!(line.contains(": vinfox, solfox."), "{line}");
+        assert!(line.contains("getmodel all") && line.contains(AUTO));
+        assert_eq!(missing_here(&here, &mut named, has), None);
+        assert_eq!(missing_here(&[], &mut named, has), None);
+    }
+
+    #[test]
+    fn get_all_takes_missing_and_outdated_models_and_leaves_the_latest() {
+        let entry = |md5: &str| sjk_model_sync::client::Entry {
+            version: 2,
+            size: 3,
+            md5: md5.to_owned(),
+            content_md5: String::new(),
+            at: 0,
+        };
+        let fetched = |md5: &str| sjk_model_sync::client::Fetched {
+            version: 1,
+            md5: md5.to_owned(),
+            file: PathBuf::new(),
+        };
+        let mut index = Index::default();
+        for name in ["new", "old", "latest"] {
+            index.models.insert(name.to_owned(), entry("bb"));
+        }
+        let mut record = Record::default();
+        record.models.insert("old".to_owned(), fetched("aa"));
+        record.models.insert("latest".to_owned(), fetched("bb"));
+        record.models.insert("gone".to_owned(), fetched("aa"));
+        let names = ["new", "old", "latest", "gone", "nobodys"].map(str::to_owned);
+        let (shared, unshared) = to_fetch(&names, &index, &record);
+        assert_eq!(shared, ["new", "old"]);
+        assert_eq!(unshared, ["nobodys"]);
     }
 
     #[test]
