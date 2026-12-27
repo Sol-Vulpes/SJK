@@ -242,7 +242,8 @@ fn part_bit(bone: &str) -> Option<u32> {
         .chain(ARM_BONES)
         .chain([&HEAD_BONE])
         .chain(HAND_BONES)
-        .position(|part| *part == bone)
+        // Packs shared before the fix in `sjk_model_sync::gather` came out in lower case.
+        .position(|part| part.eq_ignore_ascii_case(bone))
         .map(|at| 1 << at)
 }
 
@@ -439,6 +440,39 @@ impl Manifest {
         Ok(manifest)
     }
 
+    /// This manifest with its joint and bone names as `joints` and `bones` spell them: a
+    /// name neither has as written takes the only one that differs in case alone. Model
+    /// sync wrote shared manifests in lower case until 27/12/2026 (`lhumerusX` became
+    /// `lhumerusx`), and those lines did nothing for the players who downloaded them.
+    /// The preset's names are left alone: they name joints a rig need not have.
+    fn spelled(&self, joints: &[&str], bones: &[&str]) -> Self {
+        let mut spelled = self.clone();
+        for entry in &mut spelled.map {
+            respell(&mut entry.joint, joints);
+            respell(&mut entry.bone, bones);
+            match &mut entry.align {
+                Align::Rest => {}
+                Align::Toward {
+                    joint_end,
+                    bone_end,
+                } => {
+                    respell(joint_end, joints);
+                    respell(bone_end, bones);
+                }
+                Align::As(other) => respell(other, joints),
+            }
+        }
+        let layers = spelled.layers.iter_mut();
+        spelled
+            .dynamic
+            .iter_mut()
+            .map(|(joint, _)| joint)
+            .chain(layers.flat_map(|(outer, inner, _)| [outer, inner]))
+            .chain(&mut spelled.eyes)
+            .for_each(|joint| respell(joint, joints));
+        spelled
+    }
+
     /// The preset's entries with this manifest's `map` lines replacing or adding.
     fn bone_map(&self) -> Result<Vec<MapEntry>, String> {
         let preset = PRESETS
@@ -453,6 +487,20 @@ impl Manifest {
             }
         }
         Ok(map)
+    }
+}
+
+/// `name` as `known` spells it, when it is not there as written and only one of them
+/// differs from it in case alone ([`Manifest::spelled`]).
+fn respell(name: &mut String, known: &[&str]) {
+    if known.contains(&name.as_str()) {
+        return;
+    }
+    let mut alike = known
+        .iter()
+        .filter(|known| known.eq_ignore_ascii_case(name));
+    if let (Some(only), None) = (alike.next(), alike.next()) {
+        *name = (*only).to_owned();
     }
 }
 
@@ -1376,6 +1424,9 @@ impl RigModel {
         manifest: &Manifest,
         driver: &Gla,
     ) -> Result<Self, Box<dyn Error>> {
+        let joint_names: Vec<&str> = model.joints.iter().map(|j| j.name.as_str()).collect();
+        let bone_names: Vec<&str> = driver.bones.iter().map(|b| b.name.as_str()).collect();
+        let manifest = &manifest.spelled(&joint_names, &bone_names);
         let map = manifest.bone_map()?;
         let bone_index = |name: &str| driver.bones.iter().position(|b| b.name == name);
         let joint_index = |name: &str| model.joints.iter().position(|j| j.name == name);

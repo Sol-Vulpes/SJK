@@ -159,6 +159,40 @@ fn a_roundlight_line_turns_its_materials_normals_out_from_its_middle() {
 }
 
 #[test]
+fn names_a_share_wrote_in_lower_case_find_their_joints_and_bones() {
+    let joints = [
+        "Hair_BL_00",
+        "hair_tip",
+        "Eye_L",
+        "Twist",
+        "twist",
+        "upperarm_l",
+    ];
+    let bones = ["lhumerusX", "lhumerus", "cranium"];
+    let written = "map upperarm_l lhumerusX as Hair_BL_00\nmap hair_tip lhumerus Eye_L cranium\n\
+                   dynamic Hair_BL_00 skip lfemurYZ keepside rfemurYZ\n\
+                   layer Hair_BL_00 over hair_tip\neyes Eye_L\n";
+    let shared = manifest(&written.to_ascii_lowercase());
+    assert_ne!(shared, manifest(written));
+    assert_eq!(shared.spelled(&joints, &bones), manifest(written));
+    // A name as written wins over its like, and two that are alike are no answer.
+    let twist = manifest("eyes twist TWIST nobody").spelled(&joints, &bones);
+    assert_eq!(twist.eyes, ["twist", "TWIST", "nobody"]);
+}
+
+#[test]
+fn a_lower_case_line_drives_the_joint_and_the_preset_takes_no_joint_of_another_case() {
+    let mut model = rig();
+    model.joints[1].name = "Head".into();
+    let head = |text: &str| {
+        let rig = RigModel::fit(model.clone(), "", &manifest(text), &driver()).unwrap();
+        rig.driven[1].as_ref().map(|driven| driven.bone)
+    };
+    assert_eq!(head(""), None);
+    assert_eq!(head("map head CRANIUM"), Some(2));
+}
+
+#[test]
 fn an_eyes_line_names_the_joints_that_look() {
     let parsed = manifest("eyes eye_l eye_r\n");
     assert_eq!(parsed.eyes, ["eye_l", "eye_r"]);

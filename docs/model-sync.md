@@ -56,7 +56,10 @@ after Rollembones' hub #313: shared models had no voice and lost shaders):
 
 - **Its folder**, `models/players/<name>/`: the mesh, skins, textures, a rig model's
   manifests and glTF, the voice tables (`sounds.cfg`, `sounds_<skin>.cfg`) and
-  `animevents.cfg`.
+  `animevents.cfg`. The skins and tables go in lower case; a rig model's manifests go as
+  they are, since they name joints and bones (`lhumerusX`). Until 27/12/2026 those were
+  lowered too, and the lines naming them did nothing for whoever downloaded the model;
+  the game now finds such names whatever their case, so models shared before work too.
 - **Its shaders, from any `.shader` file**: every shader named in its folder, wherever
   it is defined (community packs keep many models' shaders in one file), goes in
   `shaders/<name>.shader`.
