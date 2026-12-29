@@ -3576,16 +3576,22 @@ impl GpuState {
         };
         let visibility = self.bsp.render().visibility();
         timing.mark(Phase::EncodeOverlays);
-        self.draw_frame_overlays(
+        if self.draw_frame_overlays(
             &mut encoder,
             &target_view,
             &output.view,
-            &output.ui,
             source_cluster,
             visibility,
-            text_vertex_count,
-            classic_text_vertex_count,
-        );
+        ) {
+            self.encode_no_hud_screenshot(&mut encoder, output.frame.as_ref(), &output.view);
+            self.draw_hud_layer(
+                &mut encoder,
+                &output.view,
+                &output.ui,
+                text_vertex_count,
+                classic_text_vertex_count,
+            );
+        }
         timing.mark(Phase::EncodeCopy);
         if let Some(phases) = &self.gpu_phases {
             phases.mark(&mut encoder, "overlays+post+hud");

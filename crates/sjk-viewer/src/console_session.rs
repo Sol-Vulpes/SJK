@@ -322,8 +322,14 @@ impl ViewerConsole {
                 "deletedemo",
                 "Delete a demo from the writable demo directory",
             ),
-            ("screenshot", "Write the current frame as PNG"),
-            ("screenshotJPEG", "Write the current frame as JPEG"),
+            (
+                "screenshot",
+                "Write the current frame as PNG; nohud leaves the HUD out",
+            ),
+            (
+                "screenshotJPEG",
+                "Write the current frame as JPEG; nohud leaves the HUD out",
+            ),
             (
                 "viewpos",
                 "Print the camera origin, yaw and pitch, and copy them to the clipboard",

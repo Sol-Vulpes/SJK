@@ -305,7 +305,7 @@ pub(crate) const ACTIONS: &[Action] = &[
     action(
         "screenshot",
         "Screenshot",
-        "screenshotJPEG",
+        "screenshotJPEG nohud",
         Interface,
         State::None,
         Some("screenshot"),

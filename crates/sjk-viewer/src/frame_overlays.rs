@@ -28,18 +28,16 @@ impl GpuState {
             && (self.context.ui_direct || !self.context.format.is_srgb())
     }
 
-    /// Filter the completed scene after flares, then draw untouched HUD/text into final color.
+    /// Filter the completed scene after flares. Whether a 2D layer goes over it: then
+    /// [`Self::draw_hud_layer`] finishes the frame, else it is finished here.
     pub(crate) fn draw_frame_overlays(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
         output: &wgpu::TextureView,
-        output_ui: &wgpu::TextureView,
         cluster: Option<usize>,
         visibility: Option<&sjk_bsp::Visibility>,
-        text: u32,
-        classic_text: u32,
-    ) {
+    ) -> bool {
         // The game menu, the ghost editor's path, the report and note dialog and a world
         // note's selection also show over a map explored without a server.
         let hud = self.live_session.is_some()
@@ -72,7 +70,7 @@ impl GpuState {
             && self.geometry.environment.data.control[3] != 0.;
         let brushes = self.brush_view.active();
         if !hud && !flares && !brushes && self.post_aa.is_none() && self.render_scale.is_none() {
-            return;
+            return false;
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("SJK flares and overlays"),
@@ -121,11 +119,13 @@ impl GpuState {
         }
         // In-world, so before FXAA and the unfiltered HUD layer.
         self.brush_view.draw(&mut pass, &self.camera_bind_group);
-        self.ground_hud.draw(
-            &mut pass,
-            &self.depth.sample_bind_group,
-            &self.text_bind_group,
-        );
+        if !self.screenshots.wants_no_hud() {
+            self.ground_hud.draw(
+                &mut pass,
+                &self.depth.sample_bind_group,
+                &self.text_bind_group,
+            );
+        }
         drop(pass);
         if let Some(scale) = &self.render_scale {
             scale.draw(
@@ -136,12 +136,21 @@ impl GpuState {
         if let Some(aa) = &self.post_aa {
             aa.draw_scene(encoder, output);
         }
-        if !hud {
-            if let Some(aa) = &self.post_aa {
-                aa.draw_display(encoder, output);
-            }
-            return;
+        if !hud && let Some(aa) = &self.post_aa {
+            aa.draw_display(encoder, output);
         }
+        hud
+    }
+
+    /// Draw the untouched HUD and text over the filtered scene into the final colour.
+    pub(crate) fn draw_hud_layer(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        output: &wgpu::TextureView,
+        output_ui: &wgpu::TextureView,
+        text: u32,
+        classic_text: u32,
+    ) {
         let hud_target = self
             .post_aa
             .as_ref()

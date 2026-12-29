@@ -12159,3 +12159,11 @@ title: Map fog has the colour its map gives it (Neffie, BenduSummit)
 change: Every map's fog was too bright: now as dark as in the original game.
 test: {JoF}BenduSummit, down in the pit: the grey sky and the fogged walls are one grey.
 test: A foggy map you know well: its far walls are darker than before. Too dark anywhere?
+
+[wheel-screenshot-clean]
+area: Menus & settings
+title: Quick wheel: Screenshot leaves the wheel and the HUD out (Kirsi)
+change: The picture is taken before the HUD is drawn; the HUD stays on your screen.
+test: In a match, wheel > Screenshot: no wheel, HUD, names or chat in the picture.
+test: The same with r_fxaa 0 and 2, and with another gamma: the colours are as on screen.
+test: Console: screenshotJPEG alone still saves everything, screenshotJPEG nohud does not.
