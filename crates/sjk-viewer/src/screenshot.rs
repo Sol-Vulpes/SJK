@@ -1,4 +1,5 @@
-//! Deferred screenshots of the final post-HUD render target.
+//! Deferred screenshots of the final render target: with everything drawn on it, or
+//! (`nohud`, the quick wheel's Screenshot) before the 2D layer goes over the world.
 
 use crate::capture;
 
@@ -53,6 +54,8 @@ pub(crate) struct Request {
     format: Format,
     name: Option<String>,
     silent: bool,
+    /// Taken before the 2D layer (HUD, quick wheel, chat, menus) is drawn.
+    no_hud: bool,
     /// The world note (its identity service tag) that also gets a smaller copy.
     note: Option<u64>,
 }
@@ -64,6 +67,7 @@ impl Request {
             format: Format::Jpeg,
             name: Some(name.to_owned()),
             silent: true,
+            no_hud: false,
             note: None,
         }
     }
@@ -77,7 +81,8 @@ impl Request {
 /// Parse OpenJK-style screenshot commands registered by the renderer.
 ///
 /// `R_ScreenShot*_f` accepts an optional explicit name at
-/// `codemp/rd-vanilla/tr_init.cpp:1164-1193,1196-1224`.
+/// `codemp/rd-vanilla/tr_init.cpp:1164-1193,1196-1224`. SJK's own `nohud` in its
+/// place leaves the 2D layer out of the picture.
 pub(crate) fn parse_request(tokens: &[String]) -> Result<Option<Request>, String> {
     let Some(command) = tokens.first() else {
         return Ok(None);
@@ -90,18 +95,20 @@ pub(crate) fn parse_request(tokens: &[String]) -> Result<Option<Request>, String
         return Ok(None);
     };
     if tokens.len() > 2 {
-        return Err(format!("usage: {command} [filename|silent]"));
+        return Err(format!("usage: {command} [filename|silent|nohud]"));
     }
     let argument = tokens.get(1).map(String::as_str);
     let silent = argument.is_some_and(|value| value.eq_ignore_ascii_case("silent"));
+    let no_hud = argument.is_some_and(|value| value.eq_ignore_ascii_case("nohud"));
     let name = argument
-        .filter(|_| !silent)
+        .filter(|_| !silent && !no_hud)
         .map(validate_name)
         .transpose()?;
     Ok(Some(Request {
         format,
         name,
         silent,
+        no_hud,
         note: None,
     }))
 }
@@ -164,6 +171,11 @@ impl Manager {
         if self.request.is_none() && matches!(self.state, State::Idle) && !self.write_pending {
             self.request = Some(request);
         }
+    }
+
+    /// Whether the frame being drawn is to be copied before its 2D layer.
+    pub(crate) fn wants_no_hud(&self) -> bool {
+        self.request.as_ref().is_some_and(|request| request.no_hud)
     }
 
     pub(crate) fn encode(
@@ -319,6 +331,25 @@ impl crate::GpuState {
         }
     }
 
+    /// A `nohud` screenshot: the finished world, copied before the 2D layer is drawn
+    /// over it, so the HUD never leaves the player's screen.
+    pub(crate) fn encode_no_hud_screenshot(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: Option<&wgpu::SurfaceTexture>,
+        output: &wgpu::TextureView,
+    ) {
+        if frame.is_none() || !self.screenshots.wants_no_hud() {
+            return;
+        }
+        // The world may still wait in an intermediate for the display gamma; the pass
+        // after the 2D layer writes the whole image again.
+        if let Some(aa) = &self.post_aa {
+            aa.draw_display(encoder, output);
+        }
+        self.encode_console_screenshot(encoder, frame);
+    }
+
     pub(crate) fn encode_console_screenshot(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
@@ -396,6 +427,31 @@ fn opaque_rgba(pixels: &mut [u8], format: wgpu::TextureFormat) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nohud_is_an_option_and_not_a_file_name() {
+        let parse = |line: &str| {
+            let tokens: Vec<_> = line.split(' ').map(str::to_owned).collect();
+            parse_request(&tokens).unwrap().unwrap()
+        };
+        let shot = parse("screenshotJPEG nohud");
+        assert!(shot.no_hud && !shot.silent);
+        assert_eq!((shot.format, shot.name), (Format::Jpeg, None));
+        assert!(!parse("screenshotJPEG").no_hud);
+        assert!(!parse("screenshot silent").no_hud);
+        let named = parse("screenshot duel");
+        assert!(!named.no_hud);
+        assert_eq!(named.name.as_deref(), Some("duel"));
+    }
+
+    /// The wheel is still on screen in the frame its choice runs in.
+    #[test]
+    fn the_quick_wheels_screenshot_leaves_the_hud_out() {
+        use crate::quick_wheel::catalog::{ACTIONS, action_index};
+        let command = ACTIONS[action_index("screenshot").unwrap()].command;
+        let tokens: Vec<_> = command.split(' ').map(str::to_owned).collect();
+        assert!(parse_request(&tokens).unwrap().unwrap().no_hud);
+    }
 
     #[test]
     fn screenshots_are_opaque_whatever_alpha_the_scene_left() {
