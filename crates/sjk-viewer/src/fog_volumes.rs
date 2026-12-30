@@ -39,7 +39,7 @@ impl Mode {
     }
 }
 
-/// Uniform entry; colour uses identityLight == 1 (see `entity_lighting`).
+/// Uniform entry; colour uses identityLight == 1 (see `entity_lighting`), in linear light.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct GpuFog {
@@ -115,16 +115,19 @@ impl Table {
 impl GpuFog {
     fn new(volume: FogVolume, parms: sjk_shader::FogParms, global: bool) -> Self {
         let [min, max] = volume.bounds;
-        // ColorBytes4 (tr_bsp.cpp:1772-1775) truncates to unsigned bytes.
-        // GL_EXP2 uses parms.color directly (tr_shade.cpp:1618); mode 1 quantizes
-        // global colour in the fragment. Brush colours retain their original bytes.
+        // ColorBytes4 (tr_bsp.cpp:1772-1775) truncates brush colours to unsigned bytes;
+        // GL_EXP2 uses the global fog's parms.color directly (tr_shade.cpp:1618).
+        // Either is a display value, as a texture's texels are, and the scene holds
+        // linear light: undecoded, a 0.5 fog showed as 188, not the 128 of the grey sky
+        // its map matches it with (bendu_sum_ladder).
         let color = if global {
             parms.color
         } else {
             parms
                 .color
                 .map(|value| (value * 255.0) as u8 as f32 / 255.0)
-        };
+        }
+        .map(crate::ui_target::srgb_to_linear);
         Self {
             color: [color[0], color[1], color[2], if global { 1.0 } else { 0.0 }],
             surface: volume.surface.unwrap_or([0.0; 4]),
@@ -181,21 +184,36 @@ mod tests {
     fn the_last_global_fog_of_the_world_is_the_clear_colour() {
         let lava = [1.0, 0.2, 0.0];
         let taspir1 = [0.8, 0.7, 0.4];
+        let shown = Some(taspir1.map(crate::ui_target::srgb_to_linear));
         assert_eq!(table(&[]).global_color(), None);
         assert_eq!(table(&[(lava, false, false)]).global_color(), None);
         // Unquantized, unlike the brush fogs' ColorBytes4 colours.
         assert_eq!(
             table(&[(lava, false, false), (taspir1, true, false)]).global_color(),
-            Some(taspir1)
+            shown
         );
         assert_eq!(
             table(&[(lava, true, false), (taspir1, true, false)]).global_color(),
-            Some(taspir1)
+            shown
         );
         // An appended asset's fogs stay in model space and never replace the world's.
         assert_eq!(
             table(&[(taspir1, true, false), (lava, true, true)]).global_color(),
-            Some(taspir1)
+            shown
         );
+    }
+
+    /// A fog of 0.5 shows as the texel 127, so it meets a grey texture it was matched with.
+    #[test]
+    fn a_fogs_colour_is_the_display_value_it_was_written_as() {
+        for global in [false, true] {
+            let color = table(&[([0.5, 1.0, 0.0], global, false)]).entries[1].color;
+            let shown = color.map(|value| crate::ui_target::linear_to_srgb(value) * 255.0);
+            assert!((shown[0] - 127.25).abs() < 0.5, "{shown:?}");
+            assert!(
+                (shown[1] - 255.0).abs() < 0.01 && shown[2] == 0.0,
+                "{shown:?}"
+            );
+        }
     }
 }

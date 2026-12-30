@@ -18,7 +18,7 @@ const SET: SaberSoundSet<'static> = SaberSoundSet {
         "sound/test/blade/swing2.wav",
         "sound/test/blade/swing3.wav",
     ],
-    replace: false,
+    replace: SaberSoundParts::all(false),
 };
 
 fn vfs() -> VirtualFileSystem {
@@ -487,7 +487,7 @@ fn a_set_that_replaces_the_stock_sounds_plays_alone_in_either_mode() {
     // The Varykino Blossom's soft breeze (`replace`), not heard over the stock hum
     // otherwise: alone for its wearer with `s_saberSkinSounds 1` too.
     let mut adapter = adapter_with(SaberSoundSet {
-        replace: true,
+        replace: SaberSoundParts::all(true),
         ..SET
     });
     wear(&mut adapter, SKINNED);
@@ -500,7 +500,7 @@ fn a_replacing_set_never_silences_a_bystanders_general_toggle() {
     // A general sound's owner is guessed by distance: with another player in reach,
     // the replacing set is layered over the stock toggle rather than dropping it.
     let mut adapter = adapter_with(SaberSoundSet {
-        replace: true,
+        replace: SaberSoundParts::all(true),
         ..SET
     });
     wear(&mut adapter, SKINNED);
@@ -607,7 +607,7 @@ fn a_set_whose_files_are_not_in_the_game_data_leaves_the_stock_sounds_even_alone
             "sound/test/missing/swing2.wav",
             "sound/test/missing/swing3.wav",
         ],
-        replace: false,
+        replace: SaberSoundParts::all(false),
     };
     let vfs = vfs();
     let mut next = 0;

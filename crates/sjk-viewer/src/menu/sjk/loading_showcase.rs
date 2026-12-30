@@ -23,7 +23,6 @@ pub(crate) enum Kind {
     Kyber,
     Tag,
     Finisher,
-    Hilt,
     Medal,
     Card,
     Toy,
@@ -36,7 +35,6 @@ impl Kind {
             Self::Kyber => "Kyber",
             Self::Tag => "Tag",
             Self::Finisher => "Finisher",
-            Self::Hilt => "Hilt",
             Self::Medal => "Medal",
             Self::Card => "Card",
             Self::Toy => "Toy",
@@ -195,8 +193,6 @@ pub(crate) fn gather(
                 (Kind::Tag, shown_tag(tag.name), tag.tier)
             } else if let Some(finisher) = crate::finishers::get(&unlock.id) {
                 (Kind::Finisher, finisher.name, finisher.tier)
-            } else if let Some(hilt) = crate::sjk_hilts::get(&unlock.id) {
-                (Kind::Hilt, hilt.name, hilt.tier)
             } else if let Some(blade) = crate::unlockables::blade_skin(&unlock.id)
                 && worn.is_none_or(|worn| worn.id != blade.id)
             {

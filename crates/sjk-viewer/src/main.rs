@@ -364,6 +364,7 @@ mod saber_gpu;
 mod saber_hilt_command;
 mod saber_hilts;
 mod saber_lab;
+mod saber_mix;
 mod saber_motion;
 mod saber_persona;
 mod saber_petals;
@@ -410,6 +411,7 @@ mod status_balloons_frame;
 mod status_bar;
 mod stock_blades;
 mod strafe_trail;
+mod sword_carry;
 mod symbols;
 mod tactical;
 mod terms;
@@ -670,6 +672,10 @@ struct GpuState {
     saber_skins: saber_skins::SaberSkins,
     /// The blade skins the packs brought (`sjk_packs.rs`), as uploaded to `saber_gpu`.
     blade_skins: std::sync::Arc<saber_skins::LoadedSkins>,
+    /// The players' own mixes of saber sounds (`cg_saberMix`).
+    saber_mixes: saber_mix::Mixes,
+    /// The sounds page's preview playing.
+    sound_preview: saber_sound_choice::Playing,
     saber_states: saber_trail::StateSlab,
     saber_trail_segments: saber_trail::SegmentPool,
     /// Blade skins' smoke ribbons, and the frame they were last moved to.
@@ -1770,6 +1776,8 @@ impl GpuState {
             dressed_hilts: Default::default(),
             saber_skins: Default::default(),
             blade_skins: Default::default(),
+            saber_mixes: Default::default(),
+            sound_preview: Default::default(),
             saber_states: saber_trail::StateSlab::default(),
             saber_trail_segments: saber_trail::SegmentPool::default(),
             smoke_ribbons: saber_ribbons::Ribbons::default(),

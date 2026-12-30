@@ -22,7 +22,7 @@ pub(crate) const FADE_MS: u64 = 120;
 /// How far a slide starts from its place, frame pixels.
 pub(crate) const SLIDE_FROM: f32 = 60.0;
 
-/// What the Collection shows: the hall, or a kind (the Finishers and Hilts pills kinds of
+/// What the Collection shows: the hall, or a kind (the Finishers pill a kind of
 /// their own).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Place {

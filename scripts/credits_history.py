@@ -72,6 +72,7 @@ QUIET = {
     "personal/secret-tier",
     "personal/anduril",
     "personal/sjk-hilts",
+    "personal/vibro-weapons",
 }
 
 HEADER = """\

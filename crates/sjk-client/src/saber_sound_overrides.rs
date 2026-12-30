@@ -51,10 +51,37 @@ pub struct SaberSoundSet<'a> {
     pub hum: &'a str,
     /// Swings, chosen like `.sab` `swingSound1`-`3`.
     pub swings: [&'a str; 3],
-    /// Whether the set's sounds replace the stock ones for its wearer in either
+    /// Which of its sounds replace the stock ones for its wearer in either
     /// `s_saberSkinSounds` mode, as `s_saberSkinSounds 2` does for every set: for a set
-    /// too soft to be heard over the stock hum (the Varykino Blossom's breeze).
-    pub replace: bool,
+    /// too soft to be heard over the stock hum (the Varykino Blossom's breeze), and for
+    /// the parts of a player's own mix.
+    pub replace: SaberSoundParts,
+}
+
+/// One flag for each part of a saber's sounds.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SaberSoundParts {
+    /// Ignition.
+    pub on: bool,
+    /// Switching off.
+    pub off: bool,
+    /// The hum.
+    pub hum: bool,
+    /// The swings.
+    pub swings: bool,
+}
+
+impl SaberSoundParts {
+    /// The same flag for every part.
+    #[must_use]
+    pub const fn all(flag: bool) -> Self {
+        Self {
+            on: flag,
+            off: flag,
+            hum: flag,
+            swings: flag,
+        }
+    }
 }
 
 /// A set's sounds in the event adapter's table; `None` where the set's file did not
@@ -66,7 +93,7 @@ pub(crate) struct EventSet {
     off: Option<u16>,
     swings: [Option<u16>; 3],
     /// [`SaberSoundSet::replace`].
-    replace: bool,
+    replace: SaberSoundParts,
 }
 
 /// Whether a sound switches a saber on or off.
@@ -127,22 +154,8 @@ impl SaberSoundOverrides {
         vfs: &VirtualFileSystem,
         register: &mut impl FnMut(&str, &[u8]) -> Option<SoundHandle>,
     ) {
-        let mut intern = |path: &str| {
-            if !sound_present(vfs, path) {
-                return None;
-            }
-            let index = intern_sound(sounds, vfs, path, register);
-            sounds[usize::from(index)].handle.map(|_| index)
-        };
-        self.sets = sets
-            .iter()
-            .map(|set| EventSet {
-                on: intern(set.on),
-                off: intern(set.off),
-                swings: set.swings.map(&mut intern),
-                replace: set.replace,
-            })
-            .collect();
+        self.sets.clear();
+        self.add(sets, sounds, vfs, register);
         self.toggles.clear();
         let definitions = crate::shared_saber_definitions(vfs).unwrap_or_default();
         for definition in definitions.values() {
@@ -168,6 +181,29 @@ impl SaberSoundOverrides {
         self.set_clients(&clients);
     }
 
+    /// `sets` after those there are.
+    fn add(
+        &mut self,
+        sets: &[SaberSoundSet<'_>],
+        sounds: &mut Vec<RegisteredLegacySound>,
+        vfs: &VirtualFileSystem,
+        register: &mut impl FnMut(&str, &[u8]) -> Option<SoundHandle>,
+    ) {
+        let mut intern = |path: &str| {
+            if !sound_present(vfs, path) {
+                return None;
+            }
+            let index = intern_sound(sounds, vfs, path, register);
+            sounds[usize::from(index)].handle.map(|_| index)
+        };
+        self.sets.extend(sets.iter().map(|set| EventSet {
+            on: intern(set.on),
+            off: intern(set.off),
+            swings: set.swings.map(&mut intern),
+            replace: set.replace,
+        }));
+    }
+
     fn set_clients(&mut self, clients: &[Option<u16>; SABER_SOUND_CLIENTS]) {
         self.clients = clients.map(|set| set.filter(|&set| usize::from(set) < self.sets.len()));
         self.active = self.clients.iter().any(Option::is_some);
@@ -182,11 +218,11 @@ impl SaberSoundOverrides {
         self.sets.get(usize::from(set)).copied()
     }
 
-    /// Whether the set entity `source` wears plays in place of the stock sounds:
-    /// with `s_saberSkinSounds 2`, or a set that always replaces them
+    /// Whether `part` of the set entity `source` wears plays in place of the stock sound:
+    /// with `s_saberSkinSounds 2`, or a set that always replaces it
     /// ([`SaberSoundSet::replace`]).
-    pub(crate) fn alone(&self, source: u16) -> bool {
-        self.only || self.for_source(source).is_some_and(|set| set.replace)
+    pub(crate) fn alone(&self, source: u16, part: impl Fn(SaberSoundParts) -> bool) -> bool {
+        self.only || self.for_source(source).is_some_and(|set| part(set.replace))
     }
 
     /// The set's swing for `variant`, as `ci->saber[0].swingSound[Q_irand(0, 2)]`.
@@ -228,14 +264,14 @@ impl SaberSoundOverrides {
         let Some(set) = self.for_source(client) else {
             return GeneralSkin::Stock;
         };
+        let (skin, replace) = match toggle {
+            Toggle::On => (set.on, set.replace.on),
+            Toggle::Off => (set.off, set.replace.off),
+        };
         // The owner of a general sound is a guess by distance: a set's `replace` drops
         // the stock sound only when no other player stands within reach, so a
         // bystander's own ignition is never silenced in mode 1.
-        let alone = self.only || (set.replace && sure);
-        let skin = match toggle {
-            Toggle::On => set.on,
-            Toggle::Off => set.off,
-        };
+        let alone = self.only || (replace && sure);
         let Some(skin) = skin else {
             return GeneralSkin::Stock;
         };
@@ -352,8 +388,27 @@ impl LegacySoundAdapter {
     ) {
         self.saber_overrides
             .register(sets, &mut self.sounds, vfs, &mut register);
-        let hums: Vec<(&str, bool)> = sets.iter().map(|set| (set.hum, set.replace)).collect();
+        let hums: Vec<(&str, bool)> = sets.iter().map(|set| (set.hum, set.replace.hum)).collect();
         self.loops.register_saber_hums(&hums, vfs, &mut register);
+        self.refresh_saber_hums();
+    }
+
+    /// Register `sets` after those registered already, numbered on from them: a player's own
+    /// mix, made while the game runs.
+    pub fn add_saber_sound_sets(
+        &mut self,
+        sets: &[SaberSoundSet<'_>],
+        vfs: &VirtualFileSystem,
+        mut register: impl FnMut(&str, &[u8]) -> Option<SoundHandle>,
+    ) {
+        self.saber_overrides
+            .add(sets, &mut self.sounds, vfs, &mut register);
+        let hums: Vec<(&str, bool)> = sets.iter().map(|set| (set.hum, set.replace.hum)).collect();
+        self.loops.add_saber_hums(&hums, vfs, &mut register);
+        self.refresh_saber_hums();
+    }
+
+    fn refresh_saber_hums(&mut self) {
         // The clients' hums point into the table just rebuilt: an unchanged client list
         // would not refresh them ([`Self::set_saber_sound_overrides`]).
         self.loops

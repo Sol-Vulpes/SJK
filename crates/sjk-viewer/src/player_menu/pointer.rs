@@ -11,8 +11,9 @@
 //! ([`half_direction`], [`chip_index`]).
 
 use super::grid::{GRID_SCROLL_TOKEN, TILE_BASE};
-use super::rows::FORCE_SIDE_ROW;
+use super::rows::{FORCE_SIDE_ROW, SaberRow};
 use super::saber::PALETTE;
+use super::sjk_view::mixer::Control as MixControl;
 use super::*;
 use crate::menu_widgets::{BACK_TOKEN, TAB_BASE, cycler_direction, palette_index};
 use sjk_ui::{InputEvent, UiEventKind};
@@ -72,6 +73,9 @@ impl PlayerMenu {
         } else if self.numeric.is_some() {
             return PlayerMenuResult::None;
         }
+        if self.bench_drag(event.kind, token, event.delta) {
+            return PlayerMenuResult::None;
+        }
         if self.is_sjk()
             && let Some(result) = self.outfit_pointer(event.kind, token, event.delta)
         {
@@ -128,6 +132,9 @@ impl PlayerMenu {
             return PlayerMenuResult::None;
         }
         if token == BACK_TOKEN {
+            if self.close_mixer() {
+                return PlayerMenuResult::None;
+            }
             return PlayerMenuResult::Back(self.return_target);
         }
         if let Some(page) = (token >= TAB_BASE)
@@ -212,6 +219,14 @@ impl PlayerMenu {
         let Some(rect) = self.canvas.rect_for(token) else {
             return false;
         };
+        if let SaberRow::Mix(part, control) = row {
+            if control == MixControl::Source {
+                return false;
+            }
+            let ratio = Self::sjk_slider_ratio(rect, pointer_x);
+            self.set_mix_ratio(console, usize::from(part), control, ratio);
+            return true;
+        }
         if let Some(channel) = row.channel() {
             let ratio = if self.is_sjk() {
                 Self::sjk_slider_ratio(rect, pointer_x)

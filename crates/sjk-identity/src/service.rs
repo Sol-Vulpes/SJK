@@ -1203,6 +1203,8 @@ struct Worker {
     finisher_unsupported: bool,
     /// As that, for a look's `hilt` (a hub from before 22/12/2026).
     hilt_unsupported: bool,
+    /// As that, for a look's `saber_mix` and `sword_rest` (a hub from before 23/12/2026).
+    mix_unsupported: bool,
     /// The feed id of the last look the hub took from this worker.
     look_id: Option<u64>,
     /// When the own profile may next be read early ([`Worker::profile_soon`]).
@@ -1594,6 +1596,7 @@ impl Worker {
             look_sounds_unsupported: false,
             finisher_unsupported: false,
             hilt_unsupported: false,
+            mix_unsupported: false,
             look_refused_for: Vec::new(),
             saber2_unknown: None,
             extras_unknown: None,
@@ -2252,6 +2255,7 @@ impl Worker {
         self.look_sounds_unsupported = false;
         self.finisher_unsupported = false;
         self.hilt_unsupported = false;
+        self.mix_unsupported = false;
         self.registered = false;
         self.name_sent = None;
         self.saber2_unknown = None;
@@ -4021,6 +4025,12 @@ impl Worker {
         if self.hilt_unsupported || self.look_refused.contains(&look.hilt) {
             look.hilt.clear();
         }
+        if self.mix_unsupported {
+            look.sword_rest.clear();
+        }
+        if self.mix_unsupported || self.look_refused.contains(&look.saber_mix) {
+            look.saber_mix.clear();
+        }
         if self.tag_unknown.is_some()
             || look
                 .tag
@@ -4097,8 +4107,33 @@ impl Worker {
                 }
                 self.due_look = now;
             }
+            // A hub from before 23/12/2026 refuses the mix and the sword's place, the newest
+            // fields: the look goes again without them.
+            Err(HubError::Rejected {
+                status: 400, code, ..
+            }) if code == "bad_body"
+                && !(look.saber_mix.is_empty() && look.sword_rest.is_empty()) =>
+            {
+                self.mix_unsupported = true;
+                self.due_look = now;
+            }
+            // A mix with a shader's part the key does not hold, or one the hub cannot read:
+            // the look goes again without it until the profile changes.
+            Err(HubError::Rejected { code, .. })
+                if (code == "mix_not_unlocked" || code == "bad_saber_mix")
+                    && !look.saber_mix.is_empty() =>
+            {
+                self.profile_soon(now);
+                self.look_refused_for = lock(&self.snapshot)
+                    .me
+                    .as_ref()
+                    .map(|me| me.unlocks.clone())
+                    .unwrap_or_default();
+                self.look_refused.push(look.saber_mix.clone());
+                self.due_look = now;
+            }
             // A hub from before 22/12/2026 refuses the hilt: the look goes again without
-            // it, the newest field, before any older one is suspected.
+            // it, the next newest field, before any older one is suspected.
             Err(HubError::Rejected {
                 status: 400, code, ..
             }) if code == "bad_body" && !look.hilt.is_empty() => {
@@ -6537,6 +6572,11 @@ mod tests {
             } else {
                 format!("{second} hilt {}", look.hilt)
             };
+            let second = if look.saber_mix.is_empty() {
+                second
+            } else {
+                format!("{second} mix {} rest {}", look.saber_mix, look.sword_rest)
+            };
             Fake::record(
                 self,
                 if look.saber_sounds.is_empty() {
@@ -8219,6 +8259,8 @@ mod tests {
             tag: None,
             finisher: String::new(),
             hilt: String::new(),
+            saber_mix: String::new(),
+            sword_rest: String::new(),
         }
     }
 
@@ -8780,6 +8822,50 @@ mod tests {
             assert_eq!(
                 fake.looks()[sent..],
                 [format!("{plain} hilt hilt_anduril"), plain.to_owned()],
+                "{code}"
+            );
+        }
+    }
+
+    /// A hub from before saber sound mixes (23/12/2026) refuses `saber_mix` as an unknown
+    /// field: the look goes again at once without it, its hilt kept. A mix the key may not
+    /// have, or the hub cannot read, is left out the same way.
+    #[test]
+    fn a_mix_an_older_hub_refuses_or_the_key_lacks_is_left_out() {
+        let t0 = Instant::now();
+        for (status, code) in [
+            (400, "bad_body"),
+            (403, "mix_not_unlocked"),
+            (400, "bad_saber_mix"),
+        ] {
+            let fake = Fake::default();
+            fake.owned.lock().unwrap().push("saber_sun".to_owned());
+            let (mut worker, _) = worker(&fake, t0);
+            worker.handle(Command::Configure(on("https://hub")), t0);
+            worker.handle(Command::Enter(here(3, "Sol")), t0);
+            worker.tick(t0);
+            let sent = fake.looks().len();
+            fake.look_refusals
+                .lock()
+                .unwrap()
+                .push_back(refused(status, code));
+            let at = t0 + LOOK_EVERY;
+            let mixed = Look {
+                hilt: "hilt_anduril".to_owned(),
+                saber_mix: "on:set_choir@2".to_owned(),
+                sword_rest: "hip".to_owned(),
+                ..lit("saber_sun")
+            };
+            worker.handle(Command::Look(mixed), at);
+            worker.tick(at);
+            worker.tick(at);
+            let plain = "look 1.2.3.4:29070 \"saber_sun\" true hilt hilt_anduril";
+            assert_eq!(
+                fake.looks()[sent..],
+                [
+                    format!("{plain} mix on:set_choir@2 rest hip"),
+                    plain.to_owned()
+                ],
                 "{code}"
             );
         }

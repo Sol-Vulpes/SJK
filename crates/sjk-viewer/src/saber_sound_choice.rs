@@ -9,12 +9,16 @@
 //! the SJK hub, and other SJK players hear it ([`SoundChoice::sound_skin`]). A look
 //! without the field (an older client or hub) follows the blade, as before.
 //!
-//! The Saber tab's Sounds row previews a choice: [`post_preview`] leaves it in a
-//! mailbox the frame plays once ([`GpuState::play_sound_preview`]), as the interface
+//! Over it a player may make a mix of their own ([`crate::saber_mix`]).
+//!
+//! The Saber page and the sounds page preview what they show: [`post_preview`] leaves it in
+//! a mailbox and the frames play it ([`GpuState::play_sound_previews`]), as the interface
 //! cues are.
 
+use crate::saber_mix::{Loudness, Mix, Mixed, Part};
 #[cfg(not(test))]
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// Archived: the saber sounds chosen apart from the blade.
 pub(crate) const CVAR: &str = "cg_saberSounds";
@@ -85,63 +89,118 @@ impl SoundChoice {
     }
 }
 
-/// The sound set a preview plays: a blade skin's, or `None` for the stock one.
+/// What a preview plays.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Preview {
+    /// The blade skin whose sounds are the whole set, `None` the stock ones.
+    pub(crate) whole: Option<&'static str>,
+    pub(crate) mix: Mix,
+    pub(crate) loudness: Loudness,
+    /// One part alone, or all four as a fight has them.
+    pub(crate) part: Option<Part>,
+}
+
 #[cfg(not(test))]
-static PREVIEW: Mutex<Option<Option<&'static str>>> = Mutex::new(None);
+static PREVIEW: Mutex<Option<Preview>> = Mutex::new(None);
 
 #[cfg(test)]
 thread_local! {
     /// Each test thread's own mailbox, as tests run side by side.
-    static PREVIEW: std::cell::Cell<Option<Option<&'static str>>> =
-        const { std::cell::Cell::new(None) };
+    static PREVIEW: std::cell::Cell<Option<Preview>> = const { std::cell::Cell::new(None) };
 }
 
-/// Ask the next frame to play the ignition and hum of `skin`'s sound set (`None` the
-/// stock sounds) once, on the interface's source.
-pub(crate) fn post_preview(skin: Option<&'static str>) {
+/// Ask the next frame to play `preview` once, on the interface's source.
+pub(crate) fn post_preview(preview: Preview) {
     #[cfg(not(test))]
-    if let Ok(mut preview) = PREVIEW.lock() {
-        *preview = Some(skin);
+    if let Ok(mut posted) = PREVIEW.lock() {
+        *posted = Some(preview);
     }
     #[cfg(test)]
-    PREVIEW.with(|preview| preview.set(Some(skin)));
+    PREVIEW.with(|posted| posted.set(Some(preview)));
 }
 
 /// The preview posted since the last call, if any.
-pub(crate) fn take_preview() -> Option<Option<&'static str>> {
+pub(crate) fn take_preview() -> Option<Preview> {
     #[cfg(not(test))]
     return PREVIEW.lock().ok().and_then(|mut preview| preview.take());
     #[cfg(test)]
     PREVIEW.with(std::cell::Cell::take)
 }
 
-/// The stock ignition and hum a preview of the stock sounds plays.
-pub(crate) const STOCK_PREVIEW: [&str; 2] = [
-    "sound/weapons/saber/saberon.wav",
-    "sound/weapons/saber/saberhum1.wav",
-];
+/// A preview's sounds still to come: when, on which of the interface's channels, and the file.
+#[derive(Default)]
+pub(crate) struct Playing(Vec<(Instant, usize, String)>);
+
+impl Playing {
+    /// The channel a hum plays on; putting the saber away cuts it.
+    const HUM: usize = 1;
+
+    /// `mixed`'s sounds from `now` on: `part` alone, or the saber drawn, humming, swung three
+    /// times and put away.
+    fn begin(&mut self, mixed: &Mixed, part: Option<Part>, now: Instant) {
+        let swing = |at: usize| (420 * at as u64, 2 + at, mixed.files(Part::Swing)[at]);
+        let one = |part: Part, at, channel| (at, channel, mixed.files(part)[0]);
+        let cues = match part {
+            Some(Part::Swing) => [0, 1, 2].map(swing).to_vec(),
+            Some(part @ Part::On) => vec![one(part, 0, 0)],
+            Some(part) => vec![one(part, 0, Self::HUM)],
+            None => {
+                let mut cues = vec![one(Part::On, 0, 0), one(Part::Hum, 150, Self::HUM)];
+                cues.extend(
+                    [0, 1, 2]
+                        .map(swing)
+                        .map(|(at, on, file)| (at + 1_300, on, file)),
+                );
+                cues.push(one(Part::Off, 2_900, Self::HUM));
+                cues
+            }
+        };
+        self.0 = cues
+            .into_iter()
+            .map(|(at, channel, file)| (now + Duration::from_millis(at), channel, file.to_owned()))
+            .collect();
+    }
+
+    /// The sounds due by `now`.
+    fn due(&mut self, now: Instant) -> Vec<(usize, String)> {
+        let mut due = Vec::new();
+        self.0.retain(|(at, channel, file)| {
+            if *at <= now {
+                due.push((*channel, file.clone()));
+            }
+            *at > now
+        });
+        due
+    }
+}
 
 impl crate::GpuState {
-    /// Play a preview the Saber tab posted: the ignition and hum of blade skin `skin`'s
-    /// sound set, read from its pack below the game data, or the stock ones (also for
-    /// a skin whose pack is not loaded).
-    pub(crate) fn play_sound_preview(
-        &self,
-        game_audio: &mut Option<crate::GameAudio>,
-        skin: Option<&'static str>,
-    ) {
-        let (Some(audio), Some(vfs)) = (game_audio.as_mut(), self.vfs.as_ref()) else {
+    /// Play what the Saber pages asked to hear and what is left of the last they did, read
+    /// from the packs below the game data.
+    pub(crate) fn play_sound_previews(&mut self, game_audio: &mut Option<crate::GameAudio>) {
+        let now = Instant::now();
+        if let Some(preview) = take_preview() {
+            let whole = preview.whole.and_then(|id| self.blade_skins.get(id));
+            let mixed = Mixed::new(
+                preview.mix,
+                preview.loudness,
+                whole.map(|skin| &skin.def.sounds),
+                &self.blade_skins,
+            );
+            self.sound_preview.begin(&mixed, preview.part, now);
+        }
+        let due = self.sound_preview.due(now);
+        let (false, Some(audio), Some(vfs)) = (due.is_empty(), game_audio.as_mut(), &self.vfs)
+        else {
             return;
         };
-        match skin.and_then(|id| self.blade_skins.get(id)) {
-            Some(skin) => {
-                let Ok(vfs) = vfs.with_lower(self.blade_skins.packs()) else {
-                    return;
-                };
-                let sounds = &skin.def.sounds;
-                audio.play_preview(&vfs, &[&sounds.on, &sounds.hum]);
+        let vfs = vfs.with_lower(self.blade_skins.packs()).and_then(|vfs| {
+            crate::saber_mix::with_tuned(&vfs, due.iter().map(|(_, file)| file.as_str()))
+        });
+        if let Ok(vfs) = vfs {
+            for (channel, file) in &due {
+                audio.play_preview(&vfs, *channel, file);
             }
-            None => audio.play_preview(vfs, &STOCK_PREVIEW),
         }
     }
 }
@@ -201,9 +260,44 @@ mod tests {
 
     #[test]
     fn a_preview_is_taken_once() {
-        post_preview(Some("saber_sun"));
-        post_preview(None);
-        assert_eq!(take_preview(), Some(None), "the latest wins");
+        let of = |whole| Preview {
+            whole,
+            mix: Mix::default(),
+            loudness: Loudness::default(),
+            part: None,
+        };
+        post_preview(of(Some("saber_sun")));
+        post_preview(of(None));
+        assert_eq!(take_preview(), Some(of(None)), "the latest wins");
         assert_eq!(take_preview(), None);
+    }
+
+    #[test]
+    fn a_whole_preview_plays_every_part_in_a_fights_order() {
+        let skins = crate::saber_skins::LoadedSkins::default();
+        let mix = Mix::parse("on:set_song;swing:set_song");
+        let mixed = Mixed::new(mix, Loudness::default(), None, &skins);
+        let start = Instant::now();
+        let mut playing = Playing::default();
+        playing.begin(&mixed, None, start);
+        assert_eq!(
+            playing.due(start),
+            [(0, "sound/sjk/sabers/song/on.wav".to_owned())]
+        );
+        assert!(playing.due(start).is_empty(), "once");
+        let rest = playing.due(start + Duration::from_secs(5));
+        let files: Vec<_> = rest.iter().map(|(_, file)| file.as_str()).collect();
+        assert_eq!(
+            files,
+            [
+                "sound/weapons/saber/saberhum1.wav",
+                "sound/sjk/sabers/song/swing1.wav",
+                "sound/sjk/sabers/song/swing2.wav",
+                "sound/sjk/sabers/song/swing3.wav",
+                "sound/weapons/saber/saberoff.wav",
+            ]
+        );
+        playing.begin(&mixed, Some(Part::Off), start);
+        assert_eq!(playing.due(start).len(), 1);
     }
 }

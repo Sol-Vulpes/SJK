@@ -20,7 +20,7 @@
 // after another behind them. A swing sends a flash up the runes, a clash sets them all blazing.
 // Its hilt gains the sword's winged silver crossguard, which its wearer can take off.
 // On the SJK hilt made for it (`sjk_hilts.rs`) the sword is a model, guard and all: this draws the
-// shards as they join, then only the runes and the light on the steel (parts 6 and 7 off).
+// runes and the light on the steel only (parts 6 and 7 off), for that steel is never broken.
 const AN_RUNE: vec3<f32> = vec3<f32>(0.86, 0.94, 1.0);
 
 const AN_MOON: vec3<f32> = vec3<f32>(0.50, 0.70, 1.0);
@@ -50,8 +50,13 @@ fn an_hot(k: f32) -> f32 {
     return 1.0 - smoothstep(an_from(k) + 0.2, an_from(k) + 0.75, an_age());
 }
 
+// the steel is a model: whole from the first
+fn an_model() -> bool {
+    return part(7.0) < 0.5;
+}
+
 fn an_whole() -> bool {
-    return an_age() > 1.6;
+    return an_model() || an_age() > 1.6;
 }
 
 // the break between shard k-1 and shard k: its height on the axis and its slant
@@ -202,7 +207,7 @@ fn an_lit(y: f32) -> f32 {
         g += 0.9 * halo(abs(y - q * (L + 14.0) + 5.0), 4.5);
     }
     // new forged, they kindle one after another behind the last shard
-    let t = an_age() - 1.6;
+    let t = an_age() - (select(1.6, 0.15, an_model()));
     let up = smoothstep(0.0, 1.0, t * 34.0 - y + 1.0);
     return min(g, 2.1) * up + 1.1 * up * (1.0 - smoothstep(0.0, 1.1, t - y / 34.0));
 }
@@ -364,7 +369,7 @@ fn an_sword(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {
     var n: vec3<f32>;
     var tn: f32;
     if an_whole() {
-        if part(7.0) < 0.5 {
+        if an_model() {
             return an_light(ro, rd, px);
         }
         let a = an_blade(ro, rd, -1.0, px, &p, &n, &tn);
@@ -484,13 +489,13 @@ fn sig_glow(g: vec3<f32>, b: vec2<f32>, r: f32, px: f32) -> vec3<f32> {
         c += AN_MOON * halo(d, 1.7) * 0.045 * an_lit(clamp(b.y, 0.0, L));
     }
     // while it grows it is only light, a thin line for the shards to gather on
-    let grow = 1.0 - smoothstep(0.08, 0.4, an_age());
+    let grow = select(1.0 - smoothstep(0.08, 0.4, an_age()), 0.0, an_model());
     c += AN_WHITE * (halo(abs(b.x), 0.16) * 0.9 + halo(abs(b.x), 0.9) * 0.25) * grow * smoothstep(-0.4, 0.4, b.y);
     return c * tipFadeB(b) * roomFade(abs(b.x));
 }
 
 fn sig_core(c: vec3<f32>, b: vec2<f32>, px: f32) -> vec3<f32> {
-    return c * (1.0 - smoothstep(0.05, 0.3, an_age()));
+    return select(c * (1.0 - smoothstep(0.05, 0.3, an_age())), vec3<f32>(0.0), an_model());
 }
 
 fn sig_vol_solid(ro: vec3<f32>, rd: vec3<f32>, px: f32) -> vec4<f32> {

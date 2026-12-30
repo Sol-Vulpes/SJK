@@ -135,7 +135,6 @@ pub(crate) fn tier_of(kind: Kind, id: &str) -> Rarity {
     match kind {
         Kind::Kyber => crate::unlockables::find(id).map(|skin| skin.tier),
         Kind::Finisher => crate::finishers::get(id).map(|finisher| finisher.tier),
-        Kind::Hilt => crate::sjk_hilts::get(id).map(|hilt| hilt.tier),
         Kind::Tag => crate::tags::get(id).map(|tag| tag.tier),
         Kind::Card => crate::cards::faces::current()
             .find(id)

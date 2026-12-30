@@ -42,6 +42,7 @@ impl GpuState {
         // go.
         let boombox_request = console.take_boombox_request();
         let servers = console.take_servers_request();
+        let saber_page = console.take_saber_page_request();
         let mut actions = [None; MAX_ACTIONS_PER_FRAME];
         console.advance_command_frame();
         console.pump_console_socket();
@@ -78,6 +79,9 @@ impl GpuState {
             && on != self.boombox.on()
         {
             self.toggle_boombox();
+        }
+        if saber_page {
+            self.open_profile_hub(crate::profile_hub::Tab::Saber);
         }
         if servers {
             self.open_servers_from_collection();

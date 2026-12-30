@@ -17,7 +17,7 @@ const ROLL_DEGREES_PER_SECOND: f32 = 50.0;
 /// Angle the turn starts from (`model_angle 180`).
 const START_DEGREES: f32 = 180.0;
 /// Distance between the two blade lines of dual sabers, the first above.
-const DUAL_GAP: f32 = 14.0;
+pub(super) const DUAL_GAP: f32 = 14.0;
 /// Half the height a saber takes across its line: hilt and blade glow.
 const HALF_THICKNESS: f32 = 5.0;
 /// Room left around the sabers in the frame.
@@ -92,8 +92,8 @@ pub(super) struct View {
 
 impl View {
     /// The showcase of the sabers on `lines` (right hand, left hand) at
-    /// `focus`, seen from `facing` (horizontal).
-    pub(super) fn new(focus: Vec3, facing: Vec3, lines: [Option<Line>; 2]) -> Self {
+    /// `focus`, seen from `facing` (horizontal), two of them `gap` apart ([`DUAL_GAP`]).
+    pub(super) fn new(focus: Vec3, facing: Vec3, lines: [Option<Line>; 2], gap: f32) -> Self {
         let facing = Vec3::new(facing.x, facing.y, 0.0).normalize_or(Vec3::X);
         let longest = lines
             .iter()
@@ -101,7 +101,7 @@ impl View {
             .map(|line| line.span.length())
             .fold(0.0, f32::max);
         let shown = lines.iter().flatten().count();
-        let rows = if shown > 1 { DUAL_GAP * 0.5 } else { 0.0 };
+        let rows = if shown > 1 { gap * 0.5 } else { 0.0 };
         Self {
             focus,
             facing,
@@ -116,13 +116,13 @@ impl View {
 
     /// Height of `hand`'s blade line above the focus: one saber on it, the
     /// first of two above the second.
-    pub(super) fn offset(hand: usize, shown: usize) -> f32 {
+    pub(super) fn offset(hand: usize, shown: usize, gap: f32) -> f32 {
         if shown < 2 {
             0.0
         } else if hand == 0 {
-            DUAL_GAP * 0.5
+            gap * 0.5
         } else {
-            -DUAL_GAP * 0.5
+            -gap * 0.5
         }
     }
 
@@ -221,7 +221,7 @@ mod tests {
     fn a_saber_lies_across_the_view_centred_on_its_length() {
         let focus = Vec3::new(100.0, 200.0, 30.0);
         let line = single();
-        let view = View::new(focus, Vec3::X, [Some(line), None]);
+        let view = View::new(focus, Vec3::X, [Some(line), None], DUAL_GAP);
         let right = view.right();
         for degrees in [0.0, 90.0, 217.0] {
             let (grip, rotation) = view.pose(&line, 0.0, degrees, 0.0);
@@ -239,12 +239,12 @@ mod tests {
 
     #[test]
     fn dual_sabers_stack_the_first_above_the_second() {
-        assert_eq!(View::offset(0, 1), 0.0);
-        assert!(View::offset(0, 2) > 0.0);
-        assert!(View::offset(1, 2) < 0.0);
+        assert_eq!(View::offset(0, 1, DUAL_GAP), 0.0);
+        assert!(View::offset(0, 2, DUAL_GAP) > 0.0);
+        assert!(View::offset(1, 2, DUAL_GAP) < 0.0);
         let line = single();
-        let one = View::new(Vec3::ZERO, Vec3::X, [Some(line), None]);
-        let two = View::new(Vec3::ZERO, Vec3::X, [Some(line), Some(line)]);
+        let one = View::new(Vec3::ZERO, Vec3::X, [Some(line), None], DUAL_GAP);
+        let two = View::new(Vec3::ZERO, Vec3::X, [Some(line), Some(line)], DUAL_GAP);
         assert!(two.half[1] > one.half[1]);
         assert_eq!(two.half[0], one.half[0]);
     }
@@ -257,7 +257,7 @@ mod tests {
             (Vec3::X, 400.0 / 206.0),
             (Vec3::new(-1.0, 1.0, 0.0), 350.0 / 130.0),
         ] {
-            let view = View::new(focus, facing, [Some(line), None]);
+            let view = View::new(focus, facing, [Some(line), None], DUAL_GAP);
             let (view_projection, eye, forward) = view.camera(aspect);
             assert!(forward.dot(view.facing) < -0.99);
             assert!((eye - focus).dot(view.facing) > 0.0);

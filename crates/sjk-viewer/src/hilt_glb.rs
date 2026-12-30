@@ -1,13 +1,12 @@
 //! A saber hilt modelled as a glTF file (`.glb`), so an SJK hilt goes from Blender to the
 //! game with no other tool. One Blender unit is one game unit. In Blender the blade runs up
-//! Z, and a sword is modelled seen from the front: its edges along X, its faces along Y. In
-//! the hand it is turned a quarter round the blade, for a saber's swings go along the hilt's
-//! own Y (measured over a match's: two thirds of the way the blade goes), so it cuts with
-//! its edge.
+//! Z, and a sword is modelled seen from the front: its edges along X, its faces along Y. The
+//! client reads it turned a quarter round the blade, so its edge lies along the hilt's own Y;
+//! which way that looks in the hand is [`crate::sword_carry`]'s.
 //!
 //! - The empty `blade1` (to `blade8`) stands where a blade starts, its Z the blade's way.
 //! - The object `steel`, and any object under a name starting with it, is a sword's blade,
-//!   drawn only while it is out ([`crate::sjk_hilts`]).
+//!   drawn while its own blade skin is worn ([`crate::sjk_hilts`]).
 //! - Every other mesh is the hilt.
 //! - A material is named after its shader or picture in the game's files.
 

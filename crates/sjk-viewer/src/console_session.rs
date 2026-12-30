@@ -717,6 +717,7 @@ impl ViewerConsole {
             quests_on: false,
             pending_quests: None,
             pending_servers: false,
+            pending_saber_page: false,
             monitor_on: false,
             pending_monitor: None,
             box_hunt_on: false,

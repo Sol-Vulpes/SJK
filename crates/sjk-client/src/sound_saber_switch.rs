@@ -495,7 +495,11 @@ impl LegacySoundAdapter {
             Switch::On => self.saber_overrides.on(client),
             Switch::Off => self.saber_overrides.off(client),
         };
-        if skin.is_some() && self.saber_overrides.alone(client) {
+        let alone = self.saber_overrides.alone(client, |part| match switch {
+            Switch::On => part.on,
+            Switch::Off => part.off,
+        });
+        if skin.is_some() && alone {
             return [None, None, skin];
         }
         let [first, second] = self.saber_switch.hands(client).sounds(switch);

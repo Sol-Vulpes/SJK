@@ -39,6 +39,7 @@ pub(crate) use saber::{SaberStyle, StageSabers};
 use sjk_client::{LegacyAssetCatalog, LegacyAssetCatalogLoader};
 use sjk_ui::DrawList;
 use sjk_vfs::VirtualFileSystem;
+pub(crate) use sjk_view::bench::{BENCH_SABER, BenchSaber};
 use std::sync::Arc;
 use team_filter::TeamSkin;
 
@@ -155,9 +156,9 @@ impl Default for Draft {
     }
 }
 
-/// Draw commands the screen has room for: the Saber page's blade choice draws
-/// up to six live swatches, a hundred and more shapes each with every effect.
-const DRAWS: usize = 1_280;
+/// Draw commands the screen has room for: the Saber page's kybers draw
+/// up to twelve live swatches, a hundred and more shapes each with every effect.
+const DRAWS: usize = 4_096;
 
 /// Fixed-storage controller and retained draw list for the player screen.
 pub(crate) struct PlayerMenu {
@@ -227,6 +228,8 @@ pub(crate) struct PlayerMenu {
     /// The first blade choice the Saber page's row showed last frame (its arrows and
     /// wheel browse from it).
     blade_first: usize,
+    /// The SJK UI Saber page's bench and its sounds' page.
+    bench: sjk_view::bench::Bench,
     /// The SJK UI Character page's turn of the model (dragged with the pointer).
     turn: sjk_outfit::Turn,
     /// The SJK UI Character page's creator: the category on show and its grid.
@@ -294,6 +297,7 @@ impl PlayerMenu {
             blade_choice: blade_skins::BladeChoice::new(),
             sound_choice: saber_sounds::SoundsChoice::new(),
             blade_first: 0,
+            bench: Default::default(),
             turn: sjk_outfit::Turn::default(),
             creator: sjk_creator::Creator::default(),
             retail_tiles: 0,
@@ -419,10 +423,10 @@ impl PlayerMenu {
     /// The sabers the stage model holds: the saber draft as it stands,
     /// thrown out to the backdrop's saber shot while the screen is `open`
     /// on its Saber tab (the tab stays selected after the screen closes;
-    /// the saber must not).
+    /// the saber must not). The SJK UI's lies on its bench instead ([`Self::bench_saber`]).
     pub(crate) fn stage_sabers(&self, open: bool) -> StageSabers<'_> {
         self.saber
-            .stage_sabers(open && self.page == ProfilePage::Saber)
+            .stage_sabers(open && self.page == ProfilePage::Saber && !self.is_sjk())
     }
 
     /// Where the screen returns when closed.
@@ -543,6 +547,12 @@ impl PlayerMenu {
         self.blade_choice.preview = Some(unlocks);
         self.blade_choice.read(console);
         self.sound_choice.read(console, &self.blade_choice);
+    }
+
+    /// Hold part `part` of the saber in the bench's strip (0 the hilt, 1 the kyber, 2 the
+    /// sounds, 3 how it is carried), or open the sounds' page (4), for the world shots.
+    pub(crate) fn bench_for_shot(&mut self, part: usize) {
+        self.show_bench(part);
     }
 
     /// Make the Blade row dress the second blade (`true`) or the first, for the world shots.

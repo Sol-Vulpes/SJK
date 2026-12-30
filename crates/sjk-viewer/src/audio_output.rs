@@ -337,6 +337,9 @@ pub(super) struct AudioOutput {
     pub(super) muted: crate::audio::muted_sounds::MutedSounds,
 }
 
+/// Turns a decoded sound's samples, at the rate given, into another's.
+type MakeVariant = Box<dyn FnOnce(&[f32], u32) -> Vec<f32> + Send>;
+
 enum DecodeJob {
     Sound {
         handle: SoundHandle,
@@ -353,7 +356,7 @@ enum DecodeJob {
         handle: SoundHandle,
         bytes: Box<[u8]>,
         extension: Box<str>,
-        make: fn(&[f32], u32) -> Vec<f32>,
+        make: MakeVariant,
     },
     /// Free a registered sound ([`AudioOutput::release`]).
     Release(SoundHandle),
@@ -622,6 +625,20 @@ impl AudioOutput {
         }
     }
 
+    /// Decode the file `path` holding `bytes`: one of a saber sound mix's changed files
+    /// ([`crate::saber_mix::Tuning::path`]) in its own pitch and loudness.
+    pub(super) fn decode_file(&self, handle: SoundHandle, bytes: &[u8], path: &str) {
+        let extension = path.rsplit('.').next().unwrap_or("wav");
+        match crate::saber_mix::Tuning::of_path(path) {
+            Some((tuning, _)) => {
+                self.decode_variant(handle, bytes, extension, move |samples, _| {
+                    tuning.apply(samples)
+                });
+            }
+            None => self.decode(handle, bytes, extension),
+        }
+    }
+
     /// Decode `bytes` on the worker, as [`Self::decode`] does, and register under `handle`
     /// what `make` makes of the samples (at [`SAMPLE_RATE`]) instead of the samples.
     pub(super) fn decode_variant(
@@ -629,7 +646,7 @@ impl AudioOutput {
         handle: SoundHandle,
         bytes: &[u8],
         extension: &str,
-        make: fn(&[f32], u32) -> Vec<f32>,
+        make: impl FnOnce(&[f32], u32) -> Vec<f32> + Send + 'static,
     ) {
         self.cache
             .borrow_mut()
@@ -641,7 +658,7 @@ impl AudioOutput {
             handle,
             bytes: bytes.into(),
             extension: extension.into(),
-            make,
+            make: Box::new(make),
         };
         if sender.try_send(job).is_err() {
             crate::log::progress(format_args!(

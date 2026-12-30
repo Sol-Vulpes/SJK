@@ -16,7 +16,12 @@ use glam::{Quat, Vec3};
 
 /// How long the longest saber lies across the window, in frame pixels (the turn shortens
 /// it as its tip comes round), at most four fifths of the area it lies over.
-pub(super) const LENGTH: f32 = 600.0;
+const LENGTH: f32 = 600.0;
+
+/// How long the longest saber lies over `area`, in frame pixels.
+pub(super) fn length_over(area: [f32; 4]) -> f32 {
+    LENGTH.min(area[2] * 0.8)
+}
 /// The nearest it may float, in world units, whatever the field (clear of the near
 /// plane).
 const NEAREST: f32 = 12.0;
@@ -33,8 +38,8 @@ pub(super) struct Place {
 impl Place {
     /// The place for sabers whose longest span is `longest` world units, before `view`,
     /// over `area` (frame pixels: the Shaders tab's [`SABER_AREA`], or the Saber Lab's
-    /// `LAB_SABER_AREA`).
-    pub(super) fn new(view: &Camera, longest: f32, area: [f32; 4]) -> Self {
+    /// `LAB_SABER_AREA`), the longest `length` frame pixels long ([`length_over`]).
+    pub(super) fn new(view: &Camera, longest: f32, area: [f32; 4], length: f32) -> Self {
         let viewport = view.viewport;
         let frame = crate::menu::sjk::Frame::new(viewport);
         let [x, y, width, height] = area;
@@ -47,9 +52,9 @@ impl Place {
         let right = forward.cross(view.up).normalize_or(Vec3::Y);
         let up = right.cross(forward);
         // At distance `d` a window pixel is `2 half d / height` world units: far enough
-        // that the longest saber is LENGTH frame pixels across, or four fifths of a
-        // narrower area (the Saber Lab's), its turned tip coming nearer within it.
-        let pixels = LENGTH.min(width * 0.8) * frame.s;
+        // that the longest saber is `length` frame pixels across, its turned tip coming
+        // nearer within the area.
+        let pixels = length * frame.s;
         let distance = (longest.max(1.0) * viewport[1] / (2.0 * half * pixels)).max(NEAREST);
         let centre = view.eye
             + forward * distance
@@ -121,7 +126,12 @@ mod tests {
                 [2560.0, 1080.0],
             ] {
                 let view = camera(viewport, fov);
-                let place = Place::new(&view, line.span.front - line.span.back, SABER_AREA);
+                let place = Place::new(
+                    &view,
+                    line.span.front - line.span.back,
+                    SABER_AREA,
+                    length_over(SABER_AREA),
+                );
                 let (grip, rotation) = place.pose(&line, 0.0, SaberTurn::default());
                 // The ends of its blade line: the hilt's end and the blade's tip.
                 let end = line.through + line.axis * (line.span.back - line.through.dot(line.axis));
@@ -156,7 +166,7 @@ mod tests {
     fn its_turn_keeps_its_middle_in_place() {
         let line = single();
         let view = camera([1920.0, 1080.0], 90.0);
-        let place = Place::new(&view, 50.0, SABER_AREA);
+        let place = Place::new(&view, 50.0, SABER_AREA, length_over(SABER_AREA));
         let middle = line.through + line.axis * (line.span.middle() - line.through.dot(line.axis));
         for (yaw, roll) in [(0.0, 0.0), (-0.32, 1.0), (2.5, -4.0)] {
             let (grip, rotation) = place.pose(&line, 0.0, SaberTurn { yaw, roll });
@@ -188,14 +198,19 @@ mod tests {
     #[test]
     fn a_longer_saber_stands_further_off() {
         let view = camera([1920.0, 1080.0], 90.0);
-        let near = Place::new(&view, 50.0, SABER_AREA)
+        let near = Place::new(&view, 50.0, SABER_AREA, length_over(SABER_AREA))
             .centre
             .distance(view.eye);
-        let far = Place::new(&view, 90.0, SABER_AREA)
+        let far = Place::new(&view, 90.0, SABER_AREA, length_over(SABER_AREA))
             .centre
             .distance(view.eye);
         assert!(far > near * 1.5);
         // Never through the near plane.
-        assert!(Place::new(&view, 0.0, SABER_AREA).centre.distance(view.eye) >= NEAREST);
+        assert!(
+            Place::new(&view, 0.0, SABER_AREA, length_over(SABER_AREA))
+                .centre
+                .distance(view.eye)
+                >= NEAREST
+        );
     }
 }

@@ -254,6 +254,8 @@ pub(crate) struct BladeState {
     pub(crate) ignition: crate::saber::Ignition,
     /// Its emitter's smoke, for a skin with some (`saber_smoke.rs`).
     pub(crate) smoke: crate::saber_smoke::Emitter,
+    /// How it is carried, on a hilt that is a sword (`sword_carry.rs`).
+    pub(crate) sword: crate::sword_carry::Sword,
 }
 
 impl BladeState {

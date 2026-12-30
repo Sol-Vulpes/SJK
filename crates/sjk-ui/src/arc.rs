@@ -120,9 +120,84 @@ pub fn arc_distance(point: [f32; 2], radius: f32, width: f32, start: f32, sweep:
     (point[0] - nearest[0]).hypot(point[1] - nearest[1]) - width * 0.5
 }
 
+/// The rectangle round the stroke of an arc, relative to its circle's centre: `[left, top,
+/// right, bottom]` in pixels, with one pixel for its anti-aliased edge. Never past the
+/// circle's own square.
+///
+/// A renderer draws an arc as one quad this large, not as large as its circle: a short piece
+/// of a huge circle (a straight stroke) then costs its own pixels, and a perspective laid on
+/// the quad's corners bends it no more than its neighbours.
+pub fn arc_bounds(radius: f32, width: f32, start: f32, sweep: f32) -> [f32; 4] {
+    use std::f32::consts::{FRAC_PI_2, TAU};
+    let margin = width * 0.5 + 1.0;
+    let extent = radius + margin;
+    let full = [-extent, -extent, extent, extent];
+    if !sweep.is_finite() || !start.is_finite() || sweep.abs() >= TAU {
+        return full;
+    }
+    let (from, to) = (start.min(start + sweep), start.max(start + sweep));
+    let point = |angle: f32| [radius * angle.cos(), radius * angle.sin()];
+    let (a, b) = (point(from), point(to));
+    let mut bounds = [
+        a[0].min(b[0]) - margin,
+        a[1].min(b[1]) - margin,
+        a[0].max(b[0]) + margin,
+        a[1].max(b[1]) + margin,
+    ];
+    // Where the arc passes right, down, left or up of the centre it reaches the square.
+    for (quarter, side) in [(0.0, 2), (1.0, 3), (2.0, 0), (3.0, 1)] {
+        let angle = quarter * FRAC_PI_2;
+        let next = angle + ((from - angle) / TAU).ceil() * TAU;
+        if next <= to {
+            bounds[side] = full[side];
+        }
+    }
+    bounds
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whatever the arc, its bounds hold every pixel its stroke touches.
+    #[test]
+    fn the_bounds_hold_the_whole_stroke() {
+        for (radius, width) in [(40.0, 6.0), (12.0, 20.0), (900.0, 3.0)] {
+            for start in [-7.0_f32, -3.2, -1.6, 0.0, 0.4, 1.5, 3.0, 5.9] {
+                for sweep in [-6.4_f32, -4.0, -1.0, -0.05, 0.0, 0.05, 1.0, 2.0, 4.0, 6.2] {
+                    let [left, top, right, bottom] = arc_bounds(radius, width, start, sweep);
+                    for step in 0..=200 {
+                        let angle = start + sweep * step as f32 / 200.0;
+                        let [x, y] = [radius * angle.cos(), radius * angle.sin()];
+                        let reach = width * 0.5 + 0.49;
+                        assert!(
+                            x - reach >= left
+                                && x + reach <= right
+                                && y - reach >= top
+                                && y + reach <= bottom,
+                            "radius {radius} width {width} start {start} sweep {sweep}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// A straight stroke drawn as a short piece of a huge circle is as small as it looks.
+    #[test]
+    fn a_straight_strokes_bounds_are_its_own() {
+        let (length, width) = (300.0_f32, 10.0);
+        let radius = length * 12.0;
+        let half = (length * 0.5 / radius).asin();
+        let [left, top, right, bottom] = arc_bounds(
+            radius,
+            width,
+            -std::f32::consts::FRAC_PI_2 - half,
+            half * 2.0,
+        );
+        assert!((right - left - (length + width + 2.0)).abs() < 0.1);
+        assert!(bottom - top < width + 2.0 + length / 90.0);
+    }
 
     #[test]
     fn the_stroke_distance_is_negative_on_the_arc_and_grows_off_it() {

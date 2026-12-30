@@ -41,6 +41,8 @@ const CONTRACTS: &[Contract] = &[Contract {
 pub(crate) struct ServerCache {
     valid: bool,
     detected: Option<usize>,
+    /// The server's rules give nobody a saber (`g_weaponDisable`, a duel's own in duels).
+    no_sabers: bool,
 }
 
 impl ServerCache {
@@ -49,8 +51,10 @@ impl ServerCache {
         self.valid = false;
     }
 
-    fn detected(&mut self, game: Option<&GameState>) -> Option<usize> {
-        let game = game?;
+    fn read(&mut self, game: Option<&GameState>) -> (Option<usize>, bool) {
+        let Some(game) = game else {
+            return (None, false);
+        };
         if !self.valid {
             let name = game
                 .config_string(0)
@@ -59,9 +63,10 @@ impl ServerCache {
             *self = Self {
                 valid: true,
                 detected: detect(name),
+                no_sabers: sjk_client::serverinfo_disables_saber(game),
             };
         }
-        self.detected
+        (self.detected, self.no_sabers)
     }
 }
 
@@ -74,6 +79,11 @@ fn detect(name: &str) -> Option<usize> {
 pub(crate) struct Policy {
     pub(crate) enabled: bool,
     pub(crate) back: bool,
+    /// Swords (`crate::sword_carry`) go on the back on any server, for they are SJK's own.
+    pub(crate) swords: bool,
+    /// Where the local player puts their own away, and each client slot's player theirs.
+    pub(crate) rest: crate::sword_carry::Rest,
+    rests: [crate::sword_carry::Rest; crate::looks::SLOTS],
     pub(crate) swap: f32,
     absent_flag: u32,
     npc_classes: &'static [u8],
@@ -92,15 +102,41 @@ impl Policy {
                 .and_then(|c| c.integer_cvar(name))
                 .unwrap_or(fallback)
         };
-        Self::resolve(
-            console.and_then(|c| c.bool_cvar(CVAR)).unwrap_or(true),
+        let (detected, no_sabers) = server.read(game);
+        let drawn = console.and_then(|c| c.bool_cvar(CVAR)).unwrap_or(true);
+        let policy = Self::resolve(
+            drawn,
             integer(SUPPORT_CVAR, 1),
-            server.detected(game),
+            detected,
             integer("cp_plugindisable", 1536),
             console
                 .and_then(|c| c.float_cvar(SWAP_CVAR))
                 .unwrap_or(0.45) as f32,
-        )
+        );
+        Self {
+            swords: drawn && !no_sabers,
+            rest: console
+                .and_then(|c| c.text_value(crate::sword_carry::CVAR))
+                .map_or_else(Default::default, crate::sword_carry::Rest::parse),
+            ..policy
+        }
+    }
+
+    /// With each client slot's place for a sword, from the players' looks.
+    pub(crate) fn with_rests(mut self, looks: &crate::looks::Looks) -> Self {
+        self.rests = std::array::from_fn(|client| looks.sword_rest(client));
+        self
+    }
+
+    /// Where the player whose body is entity `entity_id` (client + 1) puts a sword away.
+    pub(crate) fn rest_of(&self, entity_id: u64, local: bool) -> crate::sword_carry::Rest {
+        if local {
+            return self.rest;
+        }
+        entity_id
+            .checked_sub(1)
+            .and_then(|client| self.rests.get(usize::try_from(client).ok()?).copied())
+            .unwrap_or_default()
     }
 
     fn resolve(
@@ -119,6 +155,9 @@ impl Policy {
         Self {
             enabled: enabled && contract.is_some_and(|c| disabled & c.disable_all == 0),
             back: contract.is_some_and(|c| disabled & c.disable_back == 0),
+            swords: enabled,
+            rest: Default::default(),
+            rests: [Default::default(); crate::looks::SLOTS],
             absent_flag: contract.map_or(0, |c| c.absent_flag),
             npc_classes: contract.map_or(&[], |c| c.npc_classes),
             swap: if swap.is_finite() {
@@ -134,6 +173,14 @@ impl Policy {
             && body.flags & (self.absent_flag | 0x100) == 0 // EF_NODRAW
             && (!body.cloaked || (body.sight && !body.viewed_player))
             && (!body.viewed_player || body.third_person)
+    }
+    /// Whether a player's swords are drawn on their back beside another weapon, or while put
+    /// away. The rules of [`Self::visible`] that hold on every server; the view is the
+    /// caller's to mark.
+    pub(crate) fn swords_visible(self, body: Body) -> bool {
+        self.swords && body.owned && !body.hidden
+            && body.flags & (self.absent_flag | 0x100) == 0 // EF_NODRAW
+            && (!body.cloaked || (body.sight && !body.viewed_player))
     }
     pub(crate) fn allows_subject(self, entity_type: u8, npc_class: u8) -> bool {
         entity_type == 1 || (entity_type == 13 && self.npc_classes.contains(&npc_class))
@@ -195,13 +242,51 @@ mod tests {
         game.replace_config_string(0, br"\gamename\JA+ Mod".to_vec())
             .unwrap();
         let mut server = ServerCache::default();
-        assert_eq!(server.detected(Some(&game)), Some(0));
+        assert_eq!(server.read(Some(&game)).0, Some(0));
         game.replace_config_string(0, br"\gamename\basejka".to_vec())
             .unwrap();
-        assert_eq!(server.detected(Some(&game)), Some(0), "cached");
+        assert_eq!(server.read(Some(&game)).0, Some(0), "cached");
         server.invalidate();
-        assert_eq!(server.detected(Some(&game)), None);
-        assert_eq!(server.detected(None), None);
+        assert_eq!(server.read(Some(&game)).0, None);
+        assert_eq!(server.read(None).0, None);
+    }
+    /// A sword goes on the back on any server, unless hilts are not to be drawn there, the
+    /// server gives nobody a saber, or its bearer is out of sight.
+    #[test]
+    fn swords_go_on_the_back_where_sabers_exist() {
+        let mut game = GameState::empty_local(0);
+        let policy = |game: &GameState| Policy::read(None, &mut ServerCache::default(), Some(game));
+        game.replace_config_string(0, br"\gamename\basejka\g_weaponDisable\0".to_vec())
+            .unwrap();
+        let p = policy(&game);
+        assert!(!p.enabled && p.swords);
+        let b = Body {
+            owned: true,
+            ..Body::default()
+        };
+        assert!(p.swords_visible(b));
+        assert!(p.swords_visible(Body {
+            dead: true,
+            mounted: true,
+            viewed_player: true,
+            ..b
+        }));
+        for hidden in [
+            Body { owned: false, ..b },
+            Body { hidden: true, ..b },
+            Body { cloaked: true, ..b },
+            Body { flags: 0x100, ..b },
+        ] {
+            assert!(!p.swords_visible(hidden));
+        }
+        // The saber's bit, in a game of FFA and in a duel, which has a rule of its own.
+        game.replace_config_string(0, br"\g_gametype\0\g_weaponDisable\8".to_vec())
+            .unwrap();
+        assert!(!policy(&game).swords);
+        game.replace_config_string(0, br"\g_gametype\3\g_weaponDisable\8".to_vec())
+            .unwrap();
+        assert!(policy(&game).swords);
+        assert!(!Policy::resolve(false, 2, None, 0, 0.45).swords);
     }
     #[test]
     fn visibility_never_reveals_hidden_or_first_person_hilts() {

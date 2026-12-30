@@ -6,7 +6,7 @@
 // after another behind them. A swing sends a flash up the runes, a clash sets them all blazing.
 // Its hilt gains the sword's winged silver crossguard, which its wearer can take off.
 // On the SJK hilt made for it (`sjk_hilts.rs`) the sword is a model, guard and all: this draws the
-// shards as they join, then only the runes and the light on the steel (parts 6 and 7 off).
+// runes and the light on the steel only (parts 6 and 7 off), for that steel is never broken.
 // @part Glowing runes
 // @part Winged crossguard
 // @part Moonlit gleam
@@ -32,7 +32,9 @@ float an_from(float k){ return 0.42 + 0.13*k; }
 float an_join(float k){ float q = clamp((an_age() - an_from(k))/0.3, 0.0, 1.0); return q*q*(3.0 - 2.0*q); }
 // how much of shard k is still light, not yet cooled
 float an_hot(float k){ return 1.0 - smoothstep(an_from(k) + 0.2, an_from(k) + 0.75, an_age()); }
-bool an_whole(){ return an_age() > 1.6; }
+// the steel is a model: whole from the first
+bool an_model(){ return part(7.0) < 0.5; }
+bool an_whole(){ return an_model() || an_age() > 1.6; }
 // the break between shard k-1 and shard k: its height on the axis and its slant
 float an_cut(float k){ return k < 0.5 ? -0.3 : (k > AN_SHARDS - 0.5 ? uLength + 1.0 : uLength*(k + 0.34*(h11(k*7.7) - 0.5))/AN_SHARDS); }
 float an_slant(float k){ return k < 0.5 || k > AN_SHARDS - 0.5 ? 0.0 : (mod(k, 2.0) < 0.5 ? 0.9 : -0.75); }
@@ -128,7 +130,7 @@ float an_lit(float y){
   float q = rxMoment(16.0, 9.0, 3.0);
   if (q >= 0.0) g += 0.9*halo(abs(y - q*(L + 14.0) + 5.0), 4.5);
   // new forged, they kindle one after another behind the last shard
-  float t = an_age() - 1.6;
+  float t = an_age() - (an_model() ? 0.15 : 1.6);
   float up = smoothstep(0.0, 1.0, t*34.0 - y + 1.0);
   return min(g, 2.1)*up + 1.1*up*(1.0 - smoothstep(0.0, 1.1, t - y/34.0));
 }
@@ -248,7 +250,7 @@ vec4 an_sword(vec3 ro, vec3 rd, float px){
   vec3 p, n;
   float tn;
   if (an_whole()){
-    if (part(7.0) < 0.5) return an_light(ro, rd, px);
+    if (an_model()) return an_light(ro, rd, px);
     float a = an_blade(ro, rd, -1.0, px, p, n, tn);
     if (a <= 0.0) return vec4(0.0);
     vec3 c = an_steel(p, n, rd, px);
@@ -346,11 +348,11 @@ vec3 sig_glow(vec3 g, vec2 b, float r, float px){
   vec3 c = AN_MOON*(halo(d, 0.8)*0.08 + halo(d, 2.6)*0.045)*(1.0 + 0.8*sw + 1.8*cl);
   if (part(0.0) > 0.5) c += AN_MOON*halo(d, 1.7)*0.045*an_lit(clamp(b.y, 0.0, L));
   // while it grows it is only light, a thin line for the shards to gather on
-  float grow = 1.0 - smoothstep(0.08, 0.4, an_age());
+  float grow = an_model() ? 0.0 : 1.0 - smoothstep(0.08, 0.4, an_age());
   c += AN_WHITE*(halo(abs(b.x), 0.16)*0.9 + halo(abs(b.x), 0.9)*0.25)*grow*smoothstep(-0.4, 0.4, b.y);
   return c*tipFadeB(b)*roomFade(abs(b.x));
 }
-vec3 sig_core(vec3 c, vec2 b, float px){ return c*(1.0 - smoothstep(0.05, 0.3, an_age())); }
+vec3 sig_core(vec3 c, vec2 b, float px){ return an_model() ? vec3(0.0) : c*(1.0 - smoothstep(0.05, 0.3, an_age())); }
 
 vec4 sig_vol_solid(vec3 ro, vec3 rd, float px){
   vec4 o = an_sword(ro, rd, px);

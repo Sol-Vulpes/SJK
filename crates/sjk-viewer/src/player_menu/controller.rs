@@ -56,6 +56,7 @@ impl PlayerMenu {
         self.blade_choice.read(console);
         self.sound_choice.read(console, &self.blade_choice);
         self.read_toon(console);
+        self.close_mixer();
         self.page = ProfilePage::Character;
         self.selected = 0;
         self.creator.reset();
@@ -421,7 +422,15 @@ impl PlayerMenu {
                     return;
                 };
                 match row {
-                    SaberRow::Search => return,
+                    SaberRow::Search | SaberRow::Draw | SaberRow::OpenMixer | SaberRow::PlayAll => {
+                        return;
+                    }
+                    SaberRow::Part => return self.step_part(direction),
+                    SaberRow::Sword => return self.step_sword(console, direction),
+                    SaberRow::Rest => return self.step_rest(console, direction),
+                    SaberRow::Mix(part, control) => {
+                        return self.step_mix(console, usize::from(part), control, direction);
+                    }
                     SaberRow::Skin => return self.blade_choice.step(console, direction),
                     SaberRow::Sounds => return self.sound_choice.step(console, direction),
                     _ => {}
@@ -478,17 +487,22 @@ impl PlayerMenu {
                 self.name_editing = true;
             }
             _ if search_row => self.begin_search(),
-            // Enter on the Sounds row plays them.
-            (ProfilePage::Saber, row) if self.saber_rows().get(row) == Some(&SaberRow::Sounds) => {
-                self.preview_sounds();
-            }
-            // Enter on the Blade row of two blades turns it to the other blade.
-            (ProfilePage::Saber, row)
-                if self.saber_rows().get(row) == Some(&SaberRow::Skin) && self.two_blades() =>
-            {
-                let second = !self.blade_choice.second_target();
-                self.blade_choice.set_target(second);
-            }
+            (ProfilePage::Saber, row) => match self.saber_rows().get(row).copied() {
+                // Enter on the Sounds row plays them.
+                Some(SaberRow::Sounds | SaberRow::PlayAll) => self.preview_sounds(None),
+                // Enter on the Blade row of two blades turns it to the other blade.
+                Some(SaberRow::Skin) if self.two_blades() => {
+                    let second = !self.blade_choice.second_target();
+                    self.blade_choice.set_target(second);
+                }
+                Some(SaberRow::Part) => self.enter_strip(),
+                Some(SaberRow::Draw) => self.draw_saber(),
+                Some(SaberRow::OpenMixer) => self.open_mixer(),
+                Some(SaberRow::Mix(part, control)) => {
+                    self.activate_mix(console, usize::from(part), control);
+                }
+                _ => self.adjust(console, 1),
+            },
             (ProfilePage::Character, row) if self.is_sjk() => {
                 if self.character_rows().get(row) == Some(&CharacterRow::Apply) {
                     self.apply_look(console);
@@ -520,6 +534,7 @@ impl PlayerMenu {
 
     pub(super) fn set_page(&mut self, page: ProfilePage) {
         self.numeric = None;
+        self.close_mixer();
         self.page = page;
         self.selected = 0;
         self.name_editing = false;
@@ -593,9 +608,12 @@ impl PlayerMenu {
         PlayerMenuResult::None
     }
 
-    /// Escape outside a field: on the Saber page a hilt search kept after
-    /// typing clears first (the SJK UI); else the screen closes.
+    /// Escape outside a field: on the Saber page the sounds' page closes, or a hilt search
+    /// kept after typing clears, first (the SJK UI); else the screen closes.
     pub(super) fn escape(&mut self) -> PlayerMenuResult {
+        if self.close_mixer() {
+            return PlayerMenuResult::None;
+        }
         if self.page == ProfilePage::Saber && !self.saber.search().is_empty() {
             self.saber.set_search("");
             return PlayerMenuResult::None;

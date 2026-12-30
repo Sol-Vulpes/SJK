@@ -2,7 +2,7 @@
 //! player owns"; pictured rows and the item card, idea 1 of the Collection's ideas round
 //! the same day). At the top a wallet strip: the credits, kyber shards and, once the hub
 //! said, DOOM coins, each with how it is earned, and what the spare kybers are worth. Under
-//! it the kind chips (All, then each kind, keys 1 to 8, each with how many), the sort and
+//! it the kind chips (All, then each kind, keys 1 to 7, each with how many), the sort and
 //! the search; then the list, the holocrons and dormant kybers still sealed, the kybers,
 //! finishers and tags held and the cards, grouped by kind under a heading, each row its
 //! picture, its name in its tier's colour, the tier's mark and name, a note and how many,
@@ -50,7 +50,6 @@ pub(super) enum Section {
     Crystals,
     Shaders,
     Finishers,
-    Hilts,
     Tags,
     Cards,
 }
@@ -63,7 +62,6 @@ impl Section {
             Self::Crystals => "Dormant kybers".into(),
             Self::Shaders => "Kybers".into(),
             Self::Finishers => "Finishers".into(),
-            Self::Hilts => "Hilts".into(),
             Self::Tags => "Tags".into(),
             Self::Cards => "Cards".into(),
         }
@@ -78,7 +76,7 @@ impl Section {
     }
 }
 
-/// Which kinds the list shows: every one, or one alone (a chip, keys 1 to 8).
+/// Which kinds the list shows: every one, or one alone (a chip, keys 1 to 7).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum Filter {
     #[default]
@@ -88,13 +86,12 @@ pub(super) enum Filter {
 
 impl Filter {
     /// The chips, in their order (key 1 the first).
-    pub(super) const ALL: [Self; 8] = [
+    pub(super) const ALL: [Self; 7] = [
         Self::All,
         Self::Only(Section::Holocrons),
         Self::Only(Section::Crystals),
         Self::Only(Section::Shaders),
         Self::Only(Section::Finishers),
-        Self::Only(Section::Hilts),
         Self::Only(Section::Tags),
         Self::Only(Section::Cards),
     ];
@@ -187,8 +184,6 @@ pub(super) enum Thing {
     Kyber(&'static str),
     /// A finisher, by id ([`crate::finishers`]).
     Finisher(&'static str),
-    /// An SJK hilt, by id ([`crate::sjk_hilts`]).
-    Hilt(&'static str),
     /// A tag of the catalogue, by id, and since when it is held (unix seconds, 0 unknown).
     Tag(&'static str),
     /// The GIF tags the player made.
@@ -333,18 +328,6 @@ pub(super) fn items(sources: &Sources<'_>) -> Vec<Item> {
                 count: unlock.count.into(),
                 note: String::new(),
                 thing: Thing::Finisher(finisher.id),
-            });
-        } else if let Some(hilt) = crate::sjk_hilts::get(&unlock.id) {
-            items.push(Item {
-                section: Section::Hilts,
-                name: hilt.name.to_owned(),
-                tier: hilt.tier.label(),
-                rank: rank(hilt.tier),
-                rarity: Some(hilt.tier),
-                colour: hilt.tier.colour(),
-                count: unlock.count.into(),
-                note: String::new(),
-                thing: Thing::Hilt(hilt.id),
             });
         }
     }
@@ -532,8 +515,6 @@ pub(super) enum Act {
     Wear(&'static str),
     /// Wear this finisher, or take it off (`""`), as the Finishers page's cards.
     WearFinisher(&'static str),
-    /// Wear this hilt, or take it off (`""`), as the Hilts page's cards.
-    WearHilt(&'static str),
     /// Choose this tag in this finish (`cg_tag`, `cg_tagFinish`), as the Tags card.
     Choose(&'static str, &'static str),
     /// Break a spare copy of this kyber down: the Forge's press, asked twice.
@@ -551,8 +532,8 @@ pub(super) enum Act {
 /// What `act` does, for the keys line ("wear", "break down").
 pub(super) fn verb(act: Act) -> &'static str {
     match act {
-        Act::WearFinisher("") | Act::WearHilt("") => "take off",
-        Act::Wear(_) | Act::WearFinisher(_) | Act::WearHilt(_) => "wear",
+        Act::WearFinisher("") => "take off",
+        Act::Wear(_) | Act::WearFinisher(_) => "wear",
         Act::Choose(..) => "choose",
         Act::Break(_) => "break down",
         Act::ShowKyber(_) | Act::ShowCard(_) | Act::ShowTags => "show",
@@ -719,11 +700,6 @@ pub(super) fn offers(item: &Item, standing: &Standing) -> Vec<Offer> {
             Offer::new(Act::WearFinisher(""), "Take off", "Enter")
         } else {
             Offer::new(Act::WearFinisher(id), "Wear", "Enter")
-        }),
-        Thing::Hilt(id) => offers.push(if standing.worn {
-            Offer::new(Act::WearHilt(""), "Take off", "Enter")
-        } else {
-            Offer::new(Act::WearHilt(id), "Wear", "Enter")
         }),
         Thing::Card { tile, .. } => offers.push(match tile {
             Some(tile) => Offer::new(Act::ShowCard(tile), "Show in Cards", "G"),
@@ -915,7 +891,6 @@ impl Inventory {
             KeyCode::Digit5,
             KeyCode::Digit6,
             KeyCode::Digit7,
-            KeyCode::Digit8,
         ]
         .iter()
         .position(|digit| *digit == key);
@@ -1114,7 +1089,6 @@ impl Panel {
                     standing.waiting && self.forge.sent.is_some_and(|(_, sent)| sent == press);
             }
             Thing::Finisher(id) => standing.worn = inputs.finisher.trim() == id,
-            Thing::Hilt(id) => standing.worn = inputs.hilt.trim() == id,
             Thing::Tag(id) => {
                 let in_use = {
                     let chosen = inputs.tag.trim();
@@ -1159,10 +1133,6 @@ impl Panel {
             Act::WearFinisher(id) => {
                 ui_cues_click();
                 PanelAction::WearFinisher(id)
-            }
-            Act::WearHilt(id) => {
-                ui_cues_click();
-                PanelAction::WearHilt(id)
             }
             Act::Choose(id, finish) => {
                 ui_cues_click();
@@ -1413,7 +1383,7 @@ mod tests {
         assert_eq!(names(&items, &quantity)[3..6], ["Gamma", "Beta", "alpha"]);
     }
 
-    /// The kind chips: each says how many of its kind are held in all, keys 1 to 8 choose
+    /// The kind chips: each says how many of its kind are held in all, keys 1 to 7 choose
     /// them, one shows its kind alone, and All every kind again.
     #[test]
     fn the_chips_count_and_filter_the_kinds() {
@@ -1423,16 +1393,15 @@ mod tests {
             item(Section::Tags, "Fox", 0, 1),
         ];
         let labels = chip_labels(&items);
-        assert_eq!(labels.len(), 8);
+        assert_eq!(labels.len(), 7);
         assert_eq!(labels[0], "All 4");
         assert_eq!(labels[3], "Kybers 3");
-        assert_eq!(labels[5], "Hilts 0");
-        assert_eq!(labels[6], "Tags 1");
-        assert_eq!(labels[7], "Cards 0");
+        assert_eq!(labels[5], "Tags 1");
+        assert_eq!(labels[6], "Cards 0");
         assert_eq!(labels[2], "Dormant 0");
         let mut inventory = Inventory::default();
         inventory.refresh(items);
-        let _ = inventory.key(None, KeyCode::Digit7, false, false);
+        let _ = inventory.key(None, KeyCode::Digit6, false, false);
         assert_eq!(inventory.filter, Filter::Only(Section::Tags));
         assert_eq!(
             names(&inventory.items, &inventory.places),
@@ -1722,14 +1691,6 @@ mod tests {
         );
         assert_eq!(off[0].act, Act::WearFinisher(""));
         assert_eq!(verb(off[0].act), "take off");
-        // So is a hilt.
-        let mut hilt = item(Section::Hilts, "Anduril", 5, 1);
-        hilt.thing = Thing::Hilt("hilt_anduril");
-        assert_eq!(
-            acts(&hilt, &free),
-            [(Act::WearHilt("hilt_anduril"), true, "Enter")]
-        );
-        assert_eq!(verb(Act::WearHilt("hilt_anduril")), "wear");
         // A card is shown on Cards, where its tile is.
         let mut card = item(Section::Cards, "Sol", 3, 1);
         card.thing = Thing::Card {
@@ -1747,7 +1708,7 @@ mod tests {
         };
         assert!(!offers(&card, &free)[0].enabled);
         // Every kind offers at most the card's buttons.
-        for thing in [kyber, echo, crystal, row, finisher, hilt, card] {
+        for thing in [kyber, echo, crystal, row, finisher, card] {
             assert!(offers(&thing, &free).len() <= OFFERS_MAX);
         }
     }

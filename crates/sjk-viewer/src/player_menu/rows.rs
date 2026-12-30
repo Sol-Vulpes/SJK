@@ -1,6 +1,7 @@
 //! Row models of the three pages: which rows exist for the current state
 //! and what each one is called. Row tokens are row indices on every page.
 
+use super::sjk_view::mixer::Control as MixControl;
 use super::*;
 use sjk_client::SaberColor;
 /// Rows of the character page: the name and the search (the words the items listed
@@ -103,7 +104,7 @@ const OTHER_ROWS: [CharacterRow; 6] = [
 ];
 
 /// Rows of the saber page; the second-saber rows only exist for Dual, the
-/// hilt search and the blade skin only in the SJK UI. The channel sliders are
+/// hilt search, the blade skin and what follows `SecondBlue` only in the SJK UI. The channel sliders are
 /// always there: they show the stock colour's tint and moving one makes the
 /// colour custom.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -125,6 +126,20 @@ pub(super) enum SaberRow {
     SecondRed,
     SecondGreen,
     SecondBlue,
+    /// SJK UI: the part of the saber the bench's strip holds (`saber_bench.rs`).
+    Part,
+    /// SJK UI: a saber, or one of the swords held (`crate::sjk_hilts`).
+    Sword,
+    /// SJK UI: where a sword is put away (`cg_swordCarry`).
+    Rest,
+    /// SJK UI: draw the saber.
+    Draw,
+    /// SJK UI: open the sounds' own page (`saber_mixer.rs`).
+    OpenMixer,
+    /// SJK UI, the sounds' page: a control of the part of this number.
+    Mix(u8, MixControl),
+    /// SJK UI, the sounds' page: hear them all.
+    PlayAll,
 }
 
 impl SaberRow {
@@ -141,6 +156,13 @@ impl SaberRow {
             Self::Blue | Self::SecondBlue => "Blue",
             Self::SecondHilt => "Second hilt",
             Self::SecondBlade => "Second blade colour",
+            Self::Part => "Part",
+            Self::Sword => "Sword",
+            Self::Rest => "Carried",
+            Self::Draw => "Draw it",
+            Self::OpenMixer => "Open the sounds page",
+            Self::Mix(..) => "Mix",
+            Self::PlayAll => "Play it all",
         }
     }
 
@@ -171,7 +193,7 @@ impl SaberRow {
     }
 }
 
-const SABER_ROW_CAPACITY: usize = 14;
+const SABER_ROW_CAPACITY: usize = 16;
 
 /// The saber page's rows for the current draft, built without allocating.
 #[derive(Clone, Copy, Debug)]
@@ -232,15 +254,12 @@ impl PlayerMenu {
             rows: [SaberRow::Style; SABER_ROW_CAPACITY],
             len: 0,
         };
+        if self.is_sjk() {
+            self.sjk_saber_rows(&mut rows);
+            return rows;
+        }
         rows.push(SaberRow::Style);
-        if self.is_sjk() {
-            rows.push(SaberRow::Search);
-        }
         rows.push(SaberRow::Hilt);
-        if self.is_sjk() {
-            rows.push(SaberRow::Skin);
-            rows.push(SaberRow::Sounds);
-        }
         rows.push(SaberRow::Blade);
         rows.extend([SaberRow::Red, SaberRow::Green, SaberRow::Blue]);
         if self.saber.style() == saber::SaberStyle::Dual {
@@ -253,6 +272,57 @@ impl PlayerMenu {
             ]);
         }
         rows
+    }
+
+    /// The SJK UI's: the bench's own and those of the part its strip holds, or the sounds'
+    /// page's, in the order the keys go through them.
+    fn sjk_saber_rows(&self, rows: &mut SaberRows) {
+        use sjk_view::bench::Part;
+        let Some(part) = self.bench_part() else {
+            rows.push(SaberRow::Sounds);
+            for at in 0..crate::saber_mix::Part::ALL.len() as u8 {
+                rows.extend(MixControl::ALL.map(|control| SaberRow::Mix(at, control)));
+            }
+            rows.push(SaberRow::PlayAll);
+            return;
+        };
+        rows.push(SaberRow::Style);
+        rows.push(SaberRow::Part);
+        match part {
+            Part::Hilt => {
+                if self.offers_swords() {
+                    rows.push(SaberRow::Sword);
+                }
+                // A sword has no hilt to choose.
+                if !self.only_swords() {
+                    rows.push(SaberRow::Search);
+                    rows.push(SaberRow::Hilt);
+                    if self.saber.style() == saber::SaberStyle::Dual {
+                        rows.push(SaberRow::SecondHilt);
+                    }
+                }
+            }
+            Part::Kyber => {
+                rows.push(SaberRow::Skin);
+                if self.second_colours() {
+                    rows.push(SaberRow::SecondBlade);
+                    rows.extend([
+                        SaberRow::SecondRed,
+                        SaberRow::SecondGreen,
+                        SaberRow::SecondBlue,
+                    ]);
+                } else {
+                    rows.push(SaberRow::Blade);
+                    rows.extend([SaberRow::Red, SaberRow::Green, SaberRow::Blue]);
+                }
+            }
+            Part::Sounds => {
+                rows.push(SaberRow::Sounds);
+                rows.push(SaberRow::OpenMixer);
+            }
+            Part::Carried => rows.push(SaberRow::Rest),
+        }
+        rows.push(SaberRow::Draw);
     }
 
     /// Whether the saber holds two blades, a pair of sabers or a staff: the Blade row then
@@ -280,9 +350,14 @@ impl PlayerMenu {
             // The strip, the team and the tiles have controls of their own.
             ProfilePage::Character => false,
             ProfilePage::Saber => self.saber_rows().get(self.selected).is_some_and(|row| {
-                row.channel().is_none()
-                    && !row.is_blade()
-                    && !matches!(row, SaberRow::Search | SaberRow::Skin)
+                matches!(
+                    row,
+                    SaberRow::Style
+                        | SaberRow::Hilt
+                        | SaberRow::SecondHilt
+                        | SaberRow::Sounds
+                        | SaberRow::Mix(_, MixControl::Source)
+                )
             }),
             ProfilePage::Force => {
                 self.selected < FORCE_RESET_ROW

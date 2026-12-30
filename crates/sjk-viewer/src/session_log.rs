@@ -9,7 +9,7 @@
 //! SJK team ([`gather`], `log_request_card`).
 
 use std::fs::File;
-use std::io::{LineWriter, Read, Seek, SeekFrom, Write};
+use std::io::{self, LineWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
@@ -75,42 +75,52 @@ fn unix_now() -> u64 {
 
 /// Start the session's file in `logs/` beside the configuration, keeping the one
 /// there as the previous session's, and write the lines kept so far (`earlier`).
-/// Once per process; nothing is written in tests.
-pub(crate) fn start(config_directory: &Path, earlier: &[String]) {
+/// Once per process; nothing is written in tests. The error says why there is no file.
+pub(crate) fn start(config_directory: &Path, earlier: &[String]) -> io::Result<()> {
     if cfg!(test) {
-        return;
+        return Ok(());
     }
     let mut session = lock();
     if session.is_some() {
-        return;
+        return Ok(());
     }
     let dir = config_directory.join(FOLDER);
-    let file = open(&dir);
+    let (file, made) = match open(&dir) {
+        Ok(file) => (Some(file), Ok(())),
+        Err(error) => (None, Err(error)),
+    };
     let mut started = Session {
         dir,
         file,
         written: 0,
     };
     started.line(&format!(
-        "SJK {} session started {} (pid {})",
+        "SJK {} session started {} {}",
         crate::build_info::VERSION,
         stamp(unix_now()),
-        std::process::id()
+        owner(std::process::id())
     ));
     for line in earlier {
         started.line(line);
     }
     *session = Some(started);
+    made
+}
+
+/// How a session's file names its game, at the end of its first line: what
+/// [`last_lines`] knows it by.
+fn owner(pid: u32) -> String {
+    format!("(pid {pid})")
 }
 
 /// Keep the last session's file as the previous one's and open a new one.
-fn open(dir: &Path) -> Option<LineWriter<File>> {
-    std::fs::create_dir_all(dir).ok()?;
+fn open(dir: &Path) -> io::Result<LineWriter<File>> {
+    std::fs::create_dir_all(dir)?;
     let current = dir.join(CURRENT);
     if current.exists() {
         let _ = std::fs::rename(&current, dir.join(PREVIOUS));
     }
-    File::create(current).ok().map(LineWriter::new)
+    File::create(current).map(LineWriter::new)
 }
 
 impl Session {
@@ -122,7 +132,11 @@ impl Session {
         if self.written > FILE_MAX {
             let restarted = file.get_mut().set_len(0).and_then(|()| {
                 file.get_mut().seek(SeekFrom::Start(0))?;
-                writeln!(file, "[earlier lines of this session left out: over 16 MB]")
+                writeln!(
+                    file,
+                    "[earlier lines of this session left out: over 16 MB] {}",
+                    owner(std::process::id())
+                )
             });
             self.written = 0;
             if restarted.is_err() {
@@ -158,14 +172,40 @@ pub(crate) fn write(line: &str) {
     }
 }
 
-/// The last `lines` lines of the session log in `config_directory` (the crash guard
-/// reads the crashed game's from its own process). `None` when there is none.
-#[cfg(windows)] // only the crash guard (Windows) reads it
-pub(crate) fn last_lines(config_directory: &Path, lines: usize) -> Option<String> {
-    let (text, _) = tail(&config_directory.join(FOLDER).join(CURRENT), 64 * 1024)?;
+/// The last `lines` lines of game `pid`'s session log in `config_directory` (the crash
+/// guard reads the crashed game's from its own process): the current file, or the previous
+/// one when another game started since. `None` when neither is that game's: a file that
+/// could not be replaced holds an older session, which seven reports of one player carried
+/// over four days (December 2026).
+#[cfg(any(windows, test))] // only the crash guard (Windows) reads it
+pub(crate) fn last_lines(config_directory: &Path, pid: u32, lines: usize) -> Option<String> {
+    let logs = config_directory.join(FOLDER);
+    let path = [CURRENT, PREVIOUS]
+        .into_iter()
+        .map(|name| logs.join(name))
+        .find(|path| is_of(path, pid))?;
+    let (text, _) = tail(&path, 64 * 1024)?;
     let kept: Vec<&str> = text.lines().collect();
     let kept = &kept[kept.len().saturating_sub(lines)..];
     (!kept.is_empty()).then(|| kept.join("\n"))
+}
+
+/// Whether the session's file at `path` is game `pid`'s, by its first line.
+#[cfg(any(windows, test))]
+fn is_of(path: &Path, pid: u32) -> bool {
+    use std::io::BufRead;
+    let mut first = Vec::new();
+    File::open(path)
+        .and_then(|file| {
+            io::BufReader::new(file)
+                .take(1024)
+                .read_until(b'\n', &mut first)
+        })
+        .is_ok_and(|_| {
+            String::from_utf8_lossy(&first)
+                .trim_end()
+                .ends_with(&owner(pid))
+        })
 }
 
 /// The last `max` bytes of `path`, from the first whole line in them, and whether
@@ -314,7 +354,7 @@ mod tests {
         let dir = temp_dir("rotate");
         std::fs::write(dir.join(CURRENT), "old session\n").unwrap();
         let mut session = Session {
-            file: open(&dir),
+            file: open(&dir).ok(),
             dir: dir.clone(),
             written: 0,
         };
@@ -332,9 +372,48 @@ mod tests {
         session.line("after");
         assert_eq!(
             std::fs::read_to_string(dir.join(CURRENT)).unwrap(),
-            "[earlier lines of this session left out: over 16 MB]\nafter\n"
+            format!(
+                "[earlier lines of this session left out: over 16 MB] (pid {})\nafter\n",
+                std::process::id()
+            )
         );
+        assert!(is_of(&dir.join(CURRENT), std::process::id()));
         drop(session);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_games_last_lines_come_from_its_own_log() {
+        let config = temp_dir("owner");
+        let logs = config.join(FOLDER);
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(
+            logs.join(CURRENT),
+            "SJK dev session started 22/12/2026 12:00 UTC (pid 42)\nnew game\n",
+        )
+        .unwrap();
+        std::fs::write(
+            logs.join(PREVIOUS),
+            "SJK dev session started 22/12/2026 11:00 UTC (pid 41)\none\ntwo\n",
+        )
+        .unwrap();
+        assert_eq!(last_lines(&config, 42, 1).as_deref(), Some("new game"));
+        // Another game started before the guard read the crashed one's log.
+        assert_eq!(last_lines(&config, 41, 1).as_deref(), Some("two"));
+        // An older session's file is no one else's, and 1 is not 41.
+        assert_eq!(last_lines(&config, 7, 1), None);
+        assert_eq!(last_lines(&config, 1, 1), None);
+        let _ = std::fs::remove_dir_all(&config);
+    }
+
+    #[test]
+    fn a_log_that_cannot_be_made_says_why() {
+        let dir = temp_dir("refused");
+        // A folder in the file's place, which neither a rename over a full folder nor a
+        // create can replace.
+        std::fs::create_dir_all(dir.join(CURRENT)).unwrap();
+        std::fs::create_dir_all(dir.join(PREVIOUS).join("full")).unwrap();
+        assert!(open(&dir).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

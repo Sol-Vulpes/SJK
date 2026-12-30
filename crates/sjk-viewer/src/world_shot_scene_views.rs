@@ -87,7 +87,7 @@ fn face_on(gpu: &mut GpuState, center: Vec3, normal: Vec3, distance: f32, raise:
     aim(gpu, eye.to_array(), yaw, pitch);
 }
 
-fn snapshot(entities: Vec<sjk_protocol::EntityState>) -> sjk_protocol::Snapshot {
+pub(super) fn snapshot(entities: Vec<sjk_protocol::EntityState>) -> sjk_protocol::Snapshot {
     sjk_protocol::Snapshot {
         message_sequence: 0,
         reliable_acknowledge: 0,

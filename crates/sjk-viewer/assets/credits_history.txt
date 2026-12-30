@@ -9,6 +9,15 @@
 #                               made it when that is not the piece's owner.
 
 = Sol
++ 23/12/2026 | - | A sword is one thing, and My saber in the Collection
+- 26f2d22 |  | A sword is one thing: its blade brings its hilt, and hilts are for kybers
++ 23/12/2026 | - | Swords on the back, the saber page, a mixer for saber sounds
+- a64f6ce |  | Swords carried on the back, a page for the saber, and a mixer for its sounds
++ 22/12/2026 | - | Crash reports carry the crashed game's own log
+- f0633ce |  | Crash reports carry the crashed game's own log
++ 22/12/2026 | - | Map fog in its own colour, kyber blades stay on their tile
+- cc1df78 |  | Collection: a kyber's blade stays on its leaning tile (hub #375)
+- 826b291 |  | Map fog has the colour its map gives it
 + 22/12/2026 | - | Release 2026.1222.1
 - 84abf38 |  | Release 2026.1222.1
 + 22/12/2026 | - | Windows: SJK starts full screen at once, no small white window first

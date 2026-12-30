@@ -592,6 +592,10 @@ impl ClientMenu {
         if self.holocron_shot {
             return None;
         }
+        // Nor behind the saber sounds' page.
+        if self.player.is_mixing() {
+            return None;
+        }
         // Dragged, the model has left the stage for its own preview, while the screen shows.
         if self.preview_model().is_some() {
             return None;
@@ -638,6 +642,13 @@ impl ClientMenu {
     pub(crate) fn stage_sabers(&self) -> crate::player_menu::StageSabers<'_> {
         let open = matches!(self.state.phase(), ClientPhase::Player);
         self.player.stage_sabers(open)
+    }
+
+    /// The saber the Saber page shows on its own, while it does.
+    pub(crate) fn bench_saber(&self) -> Option<crate::player_menu::BenchSaber> {
+        (self.is_visible() && matches!(self.state.phase(), ClientPhase::Player))
+            .then(|| self.player.bench_saber())
+            .flatten()
     }
 
     /// Where the thrown saber floats on this map's saber shot.
@@ -1590,6 +1601,12 @@ impl ClientMenu {
     #[cfg(test)]
     pub(crate) fn player_server_rules_for_shot(&mut self, rules: sjk_client::ForceLegalizeRules) {
         self.player.server_rules_for_shot(rules);
+    }
+
+    /// The Saber page's bench on part `part`, or its sounds' page (4) (world shots).
+    #[cfg(test)]
+    pub(crate) fn player_bench_for_shot(&mut self, part: usize) {
+        self.player.bench_for_shot(part);
     }
 
     #[cfg(test)]

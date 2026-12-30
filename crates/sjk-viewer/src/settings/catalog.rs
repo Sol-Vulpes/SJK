@@ -1598,7 +1598,7 @@ pub(super) const GAME: &[Setting] = &[
         kind: ValueKind::Bool,
     },
     Setting {
-        label: "SJK hilts",
+        label: "SJK swords",
         cvar: crate::sjk_hilts::SHOW_CVAR,
         kind: ValueKind::Bool,
     },
