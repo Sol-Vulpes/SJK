@@ -32,6 +32,8 @@ Add each release's notes here when it is tagged (docs/sjk.md "Releases").
 -->
 ## Unreleased
 
+- Box hunt: a JA+ `amkiss` now takes out the one kissed, not always the hunter: the mark's kiss still puts a hunter out, and a hunter who kisses the mark hunts them, as a kill does _(Sanjisan)_
+- Box hunt: the mark no longer loses the mark for opening the chat a moment: they count as away only after 10 seconds in it; staying in it 30 seconds still blows them up _(Sanjisan)_
 - Collection: a kyber's blade stays on its tile when the pointer is on it. Until its picture was ready the blade slid onto the tiles beside it; menus with many of these blades also cost the graphics card less _(Sol, after headshotsmcgee117's report)_
 - Map fog has the colour its map gives it: every map's fog was too bright, so a sky made to match it stood out dark against the fogged walls, as down in the pit of BenduSummit; distant walls in fog are now darker, as in the original game _(Sol, after Neffie's report)_
 - A crash report carries the lines of the game that crashed, never those of an older session, and a build made from the source names its commit _(Sol)_
