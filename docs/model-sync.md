@@ -160,7 +160,8 @@ cloud: v3", "In the Sith cloud's packs", "Not shared", "Downloaded v2") and offe
   packs): only to players with a JoF or Sith tick, or staff. It runs
   `sharemodel <name>`.
 - **Get players' models** (beside Refresh): `getmodel all`, the shared models of the
-  players on the server that this game lacks; the lines name those nobody shared.
+  players on the server that this game lacks, or downloaded an older version of (since
+  27/12/2026); the lines name those nobody shared.
 - **Download**: a version on the cloud this game did not fetch (none fetched, or an
   older one), even of a model it has from elsewhere: the shared version then wins over
   the local copy, as the player chose (since 11/11/2026; before, an installed model
@@ -182,8 +183,11 @@ press, Esc to close; the mouse clicks and the wheel scrolls.
 
 - `cl_autoModels` (0, Settings > Mods, "Shared player models"): download, by themselves, the
   synced models of players you meet, and their new versions at the Sith cloud's
-  hourly check. Off by default.
-- Off: inspecting a player (the Inspect key pins their card) whose model is missing
+  hourly check. Off by default. A model nobody shared yet, or whose download failed, is
+  asked for again after ten minutes (since 27/12/2026; before, once until the game was
+  restarted), and one version is tried three times a session at most.
+- Off: the console names the models of the players here this game lacks, each once a
+  session, and how to get them (since 27/12/2026); inspecting a player (the Inspect key pins their card) whose model is missing
   says once in the console how to get it; `getmodel <name>` or the Model sync page's
   Download fetches it.
 - On, a met player's model the game already has is fetched only when it is a name of
