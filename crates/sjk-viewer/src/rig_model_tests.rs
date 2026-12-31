@@ -1076,6 +1076,48 @@ fn a_manifest_names_its_dynamic_joints() {
 }
 
 #[test]
+fn a_manifest_names_its_cloths() {
+    let default = dynamics::Fabric::default();
+    let parsed = manifest(
+        "cloth cape_l cape_m cape_r\n\
+         cloth a b gravity 300 drag 2 inertia 0.5 damping 0 breeze 0 ripple 0.2 bend 6 hold 9",
+    );
+    assert_eq!(
+        parsed.cloths,
+        [
+            (
+                ["cape_l", "cape_m", "cape_r"].map(str::to_owned).to_vec(),
+                default
+            ),
+            (
+                ["a", "b"].map(str::to_owned).to_vec(),
+                dynamics::Fabric {
+                    gravity: 300.0,
+                    drag: 2.0,
+                    inertia: 0.5,
+                    damping: 0.0,
+                    breeze: 0.0,
+                    ripple: 0.2,
+                    bend: 6.0,
+                    hold: 9.0,
+                }
+            ),
+        ]
+    );
+    for bad in [
+        "cloth",
+        "cloth a",
+        "cloth a drag 1",
+        "cloth a b drag",
+        "cloth a b drag -1",
+        "cloth a b drag NaN",
+        "cloth a b drag 1 c",
+    ] {
+        assert!(Manifest::parse(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn gravity_hangs_a_tail_and_a_dynamic_line_can_turn_it_off() {
     let still = vec![identity_rows(); 3];
     let tip_drop = |text: &str| {
