@@ -1475,6 +1475,7 @@ models/players/other/x { }"
             cloud: None,
             index: None,
             installed: Default::default(),
+            tries: Default::default(),
         };
         let done = worker.run(Job::Delete("vinfox".into()), &place);
         assert_eq!(done.lines.len(), 1);
