@@ -433,6 +433,52 @@ hair that should clear the legs but slide over the floor when the player crouche
 than be laid out flat on it at its bones' lengths and spread. A rig whose colliding chains
 all say it traces no ground.
 
+### Cloth sheets (capes)
+
+The columns of a cape on `dynamic` lines alone know nothing of one another: where one is
+pushed and its neighbour is not, the mesh between them creases or is crushed. A `cloth` line
+names the columns' `dynamic` joints from one edge to the other, and they move as one piece:
+
+```
+dynamic cape_0 clearance 3.5 arms keepside pelvis
+dynamic cape_1 clearance 3.5 arms keepside pelvis
+dynamic cape_2 clearance 3.5 arms keepside pelvis
+cloth cape_0 cape_1 cape_2
+```
+
+Each joint is a point with a weight. In steps of at most 1/120 s the points move by gravity,
+the air (by how squarely the cloth faces it, with ripples running down it) and the player's
+change of movement; then the bones get their length back, the cloth between two columns
+stretches and narrows only a little, squares do not shear flat and the body's capsules push
+out the points and the cloth between them. A joint is drawn turned with the cloth round it,
+along its bone and across to its neighbours. Joints of the same number down the columns are
+sewn together, so the columns should have as many joints each.
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `gravity <n>` | weight, units per second squared | 450 |
+| `drag <n>` | the air's push square on; more is lighter cloth | 3 |
+| `inertia <share>` | how much of the player's change of movement it feels | 0.6 |
+| `damping <n>` | how fast its movement dies down on its own, per second | 1 |
+| `breeze <n>` | the breeze at its strongest, units per second | 25 |
+| `ripple <share>` | how strongly passing air ripples it | 0.15 |
+| `bend <n>` | how stiffly it keeps its modelled shape, per second | 20 |
+| `hold <n>` | how stiffly its top leaves the anchors as modelled, per second | 25 |
+
+From the `dynamic` lines a sheet takes only what it meets: `clearance`, `arms`, `hands`,
+`head`, `skip`, `keepside`, `noground`, `nocollide` and `float`. The springs' settings
+(`stiffness`, `limit`, `drag`...) do nothing in it, nor does a `layer` line with it as the
+outer chain; other chains may still lie over it.
+
+- `keepside pelvis` on the columns keeps the cape behind the hips, and lays it out on the
+  floor behind a player who sits or kneels.
+- Do not `keepside` arms or shins: they swing right round the cape, and it jumps to follow.
+- Give every column `arms`. (Chains on their own should not have it at the edges, where
+  the arm shoves one column and not the next; a sheet shares the push.)
+
+A `cloth` line that makes no sheet (a joint without a `dynamic` line, one chain in two
+cloths) is named in the log, and its chains move on their own.
+
 ### Eyes
 
 An `eyes <joint> [<joint> ...]` line names the rig's eye joints, which then look at the
@@ -656,6 +702,7 @@ in the hand by 0.05. Other held poses it touches: kneeling (`BOTH_KNEES1`), ridi
 | Per-frame pose and palette upload (GPU and CPU paths) | [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `rig_skin_records` in [gpu_skinning.rs](../crates/sjk-viewer/src/gpu_skinning.rs) |
 | Eyes on the look target | `Eyes` and `turn` in [rig_eyes.rs](../crates/sjk-viewer/src/rig_eyes.rs), `look_point` and `Scratch::look_at` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs) |
 | Dynamic joints (tails, capes), their settings and body capsules | `Settings`, `Capsule`, `Chains`, `simulate` and `on_the_ground` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs), `ground_under` in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs), `ground_plane` and `Scratch::stand_on` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `dynamic_settings` and `body_capsules` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), `RigModel::pose_after` |
+| Cloth sheets | `Fabric`, `Sheet` in [rig_sheet.rs](../crates/sjk-viewer/src/rig_sheet.rs), `Chains::sew` in [rig_dynamics.rs](../crates/sjk-viewer/src/rig_dynamics.rs), `cloth` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs) |
 | Feet planted on the driver's ground | `Feet`, `Soles`, `sole`, `RigModel::with_feet`, `with_soles` and `planted` in [rig_model.rs](../crates/sjk-viewer/src/rig_model.rs), the ignored tests `feet_against_the_driver` and `walk_against_the_driver` |
 | Outlines: lines, shells, their shader | `parse`, `shells` and `mount` in [rig_outline.rs](../crates/sjk-viewer/src/rig_outline.rs), `RigModel::load`, the vertex colour in `rig_gpu_vertex` ([actor_load.rs](../crates/sjk-viewer/src/actor_load.rs)) |
 | Left hand put on a two-handed hilt | `LeftGrip` in [rig_grip.rs](../crates/sjk-viewer/src/rig_grip.rs), `RigModel::grip_hilt`, called after the pose in [actor_pose_steps.rs](../crates/sjk-viewer/src/actor_pose_steps.rs); the ignored test `lineup_beside_a_stock_model` |
@@ -689,6 +736,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 | `outline <width> [#rrggbb]`, `outline <material> <width> [#rrggbb]`, `outline <material> none` | a toon outline round every surface, or one glTF material's own, width in game units (see [Outlines](#outlines)) | none; black |
 | `layer <joint> over <joint> [within <units>]` | the first's chain stays on its side of the second's, one line per column of a sheet, and with `within` no more than that further from it than at rest (see [Dynamic joints](#dynamic-joints-tails-capes)) | none |
 | `dynamic <joint> [gravity] [gravity <n>] [wag <units>] [stiffness <n>] [damping <n>] [limit <degrees>] [clearance <units>] [drag <n>] [arms] [hands] [head] [breeze <units>] [shape] [thickness <units>] [skip <bone>...] [keepside <bone>...] [drape] [taper <ratio>] [inertia <share>] [vary <share>] [float] [noground] [nocollide]` | the joints under it move on their own (spring, wag, gravity in units per second squared), kept out of the body unless `nocollide` (but for the parts after `skip`, and out the side they lie on at rest of the parts after `keepside`, a push carrying the chain below along without turning it with `drape`) and off the ground unless `noground`, the arms too with `arms`, the hands with `hands` and the head with `head`, trailing behind the player's movement with `drag`, swinging on as the player starts, stops, lands or turns with `inertia`, blown by a gusting breeze with `breeze`, floating in water with `float`, keeping their modelled curve as they hang with `shape`, one line per chain (see [Dynamic joints](#dynamic-joints-tails-capes)) | none; gravity 1600, wag 2.5, stiffness 70, damping 7, no limit, clearance 0, drag 0, no arms, no hands, no head, breeze 0, no shape, taper 1, inertia 0, vary 0, no float |
+| `cloth <joint> <joint>... [gravity <n>] [drag <n>] [inertia <share>] [damping <n>] [breeze <n>] [ripple <share>] [bend <n>] [hold <n>]` | the chains under these `dynamic` joints, edge to edge, move as one sheet (see [Cloth sheets](#cloth-sheets-capes)) | none |
 | `map <joint> <bone>` | the joint follows the JKA bone, bind orientation kept | |
 | `map <joint> <bone> <joint end> <bone end>` | ... aimed along the bone | |
 | `map <joint> <bone> as <other joint>` | ... with another joint's alignment (finger chains) | |
@@ -696,7 +744,7 @@ A model folder (`models/players/<name>/`) with `sjk_rig.cfg` is a rig model; `/m
 `map` lines replace the preset's entry for that joint or add one.
 
 A client rejects the whole manifest over a line or option it does not know, so on an older
-client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`, `float`) does not load at all,
+client a rig model using a newer one (`limit`, `clearance`, `layer`, `drag`, `arms`, `head`, `breeze`, `eyes`, `shape`, `thickness`, `skip`, `keepside`, `drape`, `noground`, `within`, `roundlight`, `taper`, `hands`, `outline`, `inertia`, `vary`, `float`, `cloth`) does not load at all,
 rather than dropping that line.
 
 ### Variants

@@ -195,6 +195,9 @@ pub(crate) struct Manifest {
     /// `layer` lines: the chain under the first joint stays outside that under the second,
     /// and with `within`, no more than that further out than at rest.
     pub(crate) layers: Vec<(String, String, Option<f32>)>,
+    /// `cloth` lines: the chains under these joints, from one edge to the other, move as one
+    /// sheet of cloth.
+    pub(crate) cloths: Vec<(Vec<String>, dynamics::Fabric)>,
     /// The `eyes` line's joints, which turn towards the player's look target ([`eyes`]).
     pub(crate) eyes: Vec<String>,
     /// `roundlight` lines: a glTF material lit as if round ([`round_normals`]), and how
@@ -294,6 +297,39 @@ fn dynamic_settings(words: &[&str]) -> Option<dynamics::Settings> {
     Some(settings)
 }
 
+/// A `cloth` line's words: two joints or more, then `[gravity <n>] [drag <n>] [inertia
+/// <share>] [damping <n>] [breeze <n>] [ripple <share>] [bend <n>] [hold <n>]` in any order.
+fn cloth(words: &[&str]) -> Option<(Vec<String>, dynamics::Fabric)> {
+    let mut fabric = dynamics::Fabric::default();
+    let mut joints = Vec::new();
+    let mut words = words.iter().copied();
+    let mut set = false;
+    while let Some(word) = words.next() {
+        let value = match word {
+            "gravity" => &mut fabric.gravity,
+            "drag" => &mut fabric.drag,
+            "inertia" => &mut fabric.inertia,
+            "damping" => &mut fabric.damping,
+            "breeze" => &mut fabric.breeze,
+            "ripple" => &mut fabric.ripple,
+            "bend" => &mut fabric.bend,
+            "hold" => &mut fabric.hold,
+            joint if !set => {
+                joints.push(joint.to_owned());
+                continue;
+            }
+            _ => return None,
+        };
+        set = true;
+        *value = words
+            .next()?
+            .parse()
+            .ok()
+            .filter(|n: &f32| n.is_finite() && *n >= 0.0)?;
+    }
+    (joints.len() >= 2).then_some((joints, fabric))
+}
+
 /// One or more body parts' names from `words` ([`part_bit`]) as a mask, as far as they go:
 /// `None` when the first is none.
 fn parts<'a>(words: &mut std::iter::Peekable<impl Iterator<Item = &'a str>>) -> Option<u32> {
@@ -355,6 +391,7 @@ impl Manifest {
             map: Vec::new(),
             dynamic: Vec::new(),
             layers: Vec::new(),
+            cloths: Vec::new(),
             eyes: Vec::new(),
             rounds: Vec::new(),
             outlines: Vec::new(),
@@ -405,6 +442,7 @@ impl Manifest {
                         .layers
                         .push(((*outer).to_owned(), (*inner).to_owned(), Some(within)));
                 }
+                ["cloth", rest @ ..] => manifest.cloths.push(cloth(rest).ok_or_else(bad)?),
                 ["roundlight", material] => {
                     manifest.rounds.push(((*material).to_owned(), ROUND_SHARE));
                 }
@@ -1466,6 +1504,25 @@ impl RigModel {
         }
         chains.layer(&joints, &layers);
         chains.apart(&joints);
+        let cloths: Vec<(Vec<usize>, dynamics::Fabric)> = manifest
+            .cloths
+            .iter()
+            .filter_map(|(names, fabric)| {
+                let found: Option<Vec<usize>> =
+                    names.iter().map(|name| joint_index(name)).collect();
+                if found.is_none() {
+                    crate::log::progress(format_args!(
+                        "rig model {base}: {MANIFEST}: no joints for cloth {names:?}"
+                    ));
+                }
+                Some((found?, *fabric))
+            })
+            .collect();
+        for problem in chains.sew(&joints, &cloths) {
+            crate::log::progress(format_args!(
+                "rig model {base}: {MANIFEST}: cloth: {problem}"
+            ));
+        }
         let eye_joints: Vec<usize> = manifest
             .eyes
             .iter()

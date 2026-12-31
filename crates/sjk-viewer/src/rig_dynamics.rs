@@ -22,6 +22,10 @@
 use super::Joint;
 use glam::{Affine3A, Mat3A, Quat, Vec3A};
 
+#[path = "rig_sheet.rs"]
+mod sheet;
+pub(crate) use sheet::Fabric;
+
 /// The spring pulling a joint towards its animated place, per second squared.
 pub(super) const STIFFNESS: f32 = 70.0;
 /// How fast the swing dies down, per second.
@@ -612,6 +616,10 @@ pub(super) struct Chains {
     piece_of: Vec<usize>,
     /// Each joint's children with a thickness, whose bones start where it stands.
     thick_children: Vec<Vec<usize>>,
+    /// The chains that move together as sheets of cloth ([`Self::sew`]).
+    sheets: Vec<sheet::Sheet>,
+    /// Which joints a sheet moves rather than their own springs.
+    sheeted: Vec<bool>,
     /// Test only: every joint tries every bone of the other strands, with no sphere and
     /// no quick test, to check that they skip nothing that would push.
     #[cfg(test)]
@@ -825,9 +833,39 @@ impl Chains {
             pieces: Vec::new(),
             piece_of: Vec::new(),
             thick_children: vec![Vec::new(); found.len()],
+            sheets: Vec::new(),
+            sheeted: vec![false; found.len()],
             #[cfg(test)]
             every_pair: false,
         }
+    }
+
+    /// Join the chains under each of `cloths`' anchors, from one edge to the other, into a
+    /// sheet of cloth ([`sheet`]). Why not, for each that makes none. Call this after
+    /// [`Self::layer`], which puts the joints in another order, and before
+    /// [`Self::collide_with`].
+    pub(super) fn sew(&mut self, joints: &[Joint], cloths: &[(Vec<usize>, Fabric)]) -> Vec<String> {
+        let mut problems = Vec::new();
+        for (anchors, fabric) in cloths {
+            let sheet = match sheet::Sheet::sew(joints, self, anchors, *fabric) {
+                Ok(sheet) => sheet,
+                Err(problem) => {
+                    problems.push(problem);
+                    continue;
+                }
+            };
+            let slots: Vec<usize> = sheet.joints().filter_map(|(_, slot)| slot).collect();
+            if slots.iter().any(|&slot| self.sheeted[slot]) {
+                problems.push("a chain is in two cloths".to_owned());
+                continue;
+            }
+            for slot in slots {
+                self.sheeted[slot] = true;
+            }
+            self.motion = true;
+            self.sheets.push(sheet);
+        }
+        problems
     }
 
     /// Keep the strands of chains with a [`Settings::thickness`] off one another: each
@@ -1231,6 +1269,11 @@ impl Chains {
             self.ignored[slot] = ignored;
             self.ignored_middle[slot] = ignored_middle;
         }
+        let mut sheets = std::mem::take(&mut self.sheets);
+        for sheet in &mut sheets {
+            sheet.collide_with(joints, self);
+        }
+        self.sheets = sheets;
     }
 }
 
@@ -1264,6 +1307,8 @@ pub(crate) struct State {
     /// Each joint's frame as its chain would hang with nothing pushing it, the turns of its
     /// swing only, for chains that drape ([`Settings::drape`]; scratch).
     hung: Vec<Mat3A>,
+    /// The sheets of cloth, as in [`Chains::sheets`].
+    sheets: Vec<sheet::State>,
 }
 
 /// Move `chains` in `pose` by `step` seconds (`None`: start again at the animated
@@ -1308,7 +1353,8 @@ pub(super) fn simulate(
         state.lags = vec![Vec3A::ZERO; count];
         state.drawn = vec![Vec3A::ZERO; count];
     } else {
-        for slot in (0..count).filter(|slot| !chains.settings[*slot].shape) {
+        for slot in (0..count).filter(|&slot| !chains.settings[slot].shape && !chains.sheeted[slot])
+        {
             spring(
                 chains,
                 slot,
@@ -1328,6 +1374,26 @@ pub(super) fn simulate(
     if draping {
         state.hung.clear();
         state.hung.extend(pose.iter().map(|joint| joint.matrix3));
+    }
+    // The sheets first, whole: other chains may hang from their joints or lie over them.
+    state
+        .sheets
+        .resize_with(chains.sheets.len(), Default::default);
+    for (sheet, sheet_state) in chains.sheets.iter().zip(&mut state.sheets) {
+        let around = sheet::Around {
+            motion: &state.motion,
+            ground: state.ground,
+            water: state.water,
+            time: state.time,
+        };
+        let step = (!restart).then_some(step);
+        sheet.simulate(joints, chains, pose, sheet_state, &around, step);
+        for (joint, _) in sheet.joints() {
+            state.aimed[joint] = true;
+            if draping {
+                state.hung[joint] = pose[joint].matrix3;
+            }
+        }
     }
     // A strand joint's bone while the chains move, `moved` joints in: its ends already
     // moved where they now stand, the rest where they were drawn last frame (on a restart,
@@ -1374,6 +1440,11 @@ pub(super) fn simulate(
     // Parents first, so each joint's parent already stands where it will be drawn.
     for slot in 0..count {
         let index = chains.joints[slot];
+        if chains.sheeted[slot] {
+            state.points[slot] = pose[index].translation;
+            state.drawn[slot] = pose[index].translation;
+            continue;
+        }
         let Some(parent) = joints[index].parent else {
             continue;
         };

@@ -1,3 +1,20 @@
+## Rig models: capes as one sheet of cloth
+
+31/12/2026, `feat/rig-cloth-sheet` from `main` `ac68196a3`. A cape's columns were chains that
+knew nothing of one another, so the mesh between them creased and was crushed. A new `cloth`
+manifest line sews them into a sheet, position based dynamics in steps of 1/120 s
+([rig-models.md](rig-models.md#cloth-sheets-capes)). Models without the line are unchanged.
+Measured outside the game with SJK's own posing code on two local caped rigs, old manifest
+against new, over 25 movements and 55 held poses: cloth under 70% of its area 26.4 to 3.0%
+and 17.7 to 2.6%, stretched over 1.2 times 27.6 to 5.3% and 29.3 to 3.9%; much less of the
+legs and arms through it; one rig checked at 250, 125, 60 and 30 fps. Cost for a whole pose at
+125 fps: about 50 to 95 us. Known limits: a limb still shows a little in some kicks and
+jumps, the hem goes up to 1.6 units under the floor in a roll, and right after a flip the
+cape whips over the head before it settles.
+Verified on Windows 11: unit tests, fmt, clippy, build, workspace tests, the startup stack check, both
+rigs drawn on a recorded game (`rig_model_on_a_demo`), and played in a game. Not verified: Linux and
+macOS, other rigs, many caped players at once.
+
 ## Interface: sharper text and a page by page review (22/12/2026)
 
 `personal/xmas-ui`, from off-screen pictures of the menus, the HUD and the scoreboard at
@@ -14,6 +31,7 @@
 - one wording for the key hints, and directions that name a row of Settings' simple list.
 
 Verified: unit tests and the pictures before and after. Not verified: the game itself.
+
 
 ## Memory, joining players and map loads (22/12/2026)
 
